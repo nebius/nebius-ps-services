@@ -54,7 +54,8 @@ outside Git. Checkpointing never changes these write destinations.
    files, indexes, branches, isolated worktrees, failed evidence and budgets.
    Checkpointing never stages, commits, integrates, delivers, deletes worktrees,
    upgrades software or resumes the original implementation.
-4. Prepare a concise sanitized Markdown handoff with the fields below. Preserve
+4. Prepare a concise sanitized Markdown handoff with the fields below.
+   [Scope each limit](#scope-of-handoff-restrictions) before saving. Preserve
    any active remediation-budget marker exactly. Retain necessary reviewed
    nonsecret source manifests, pending deltas and evidence summaries durably;
    do not copy credentials, environments, raw logs or whole temporary trees.
@@ -76,7 +77,8 @@ outside Git. Checkpointing never changes these write destinations.
 - Frozen selected project, its explicit-target or invocation-cwd basis, canonical
   repository-relative scope and human outer checkout. Include any explicit wider
   isolation instruction; later cwd changes are not a new selection.
-- Human branch and current outside-project edits, lead/worker worktrees, HEADs,
+- Human checkout's full branch ref and full HEAD commit, current outside-project
+  edits, lead/worker worktrees, HEADs,
   source/index identities and explicit ownership. Record outside-project deltas
   recovered from older worktrees and their actual task inputs, delivered paths
   and pending conflicts; exclude delivered paths from later slice commits and
@@ -101,6 +103,48 @@ outside Git. Checkpointing never changes these write destinations.
 - Source/install version or digest for changed skills, applicable instructions,
   originating host/session ID and explicit `do not resume until requested` state.
 
+## Scope of handoff restrictions
+
+The handoff records decisions and evidence. It creates no new authority or
+future prohibitions. Separate these items in the summary:
+
+- **Stop instructions** apply during checkpoint only. Stop new launches and
+  leave the source stopped after release. A verified owner may continue the
+  accepted work on an explicit resume request. Do not copy the source's
+  temporary mode or the lack of an action during shutdown into future limits.
+- **Continuing limits** name the source, affected action and end condition.
+  Preserve explicit user limits, applicable policy, actual permissions,
+  remaining budgets and protections for uncertain effects. Record which
+  operations were already approved and which approvals were single-use.
+- **Missing evidence** identifies the claim it affects, the next check and
+  the relevant inputs. A missing test environment, an untried method or a
+  previous agent's precaution cannot create a ban. Keep a frozen trial's
+  inputs and results intact. Describe how to start a fresh isolated trial
+  within existing scope if the old environment cannot be reused.
+
+On either continuation path, including earlier handoffs with unscoped limits,
+compare each restriction with the original user instructions, later decisions,
+current policy and actual task records. Use the verified task history available
+in that mode. Respect the same-session discovery boundary. Retire expired or
+agent-invented restrictions in the current summary. Never edit a sealed
+predecessor. If a material ambiguity remains, hold only the affected action
+and continue independent work.
+
+For example, “no installs during shutdown” expires for the resumed owner.
+Routine dependency downloads for authorized implementation, builds and tests
+may proceed without asking again. Use the project's configured package sources,
+respect locked versions and verify available hashes or signatures. Record an
+offline trial as evidence of the conditions used for that trial. Do not infer
+a continuing network restriction from a cache hit, an earlier offline command,
+a temporary environment limit or a prior agent's choice. Apply later user
+directions to the current summary and future handoffs.
+
+If execution must be offline, obtain inputs separately when permitted and
+run the isolated test with networking disabled. If an explicit restriction
+also covers acquisition, use available verified inputs and report precisely
+what is missing. Preserve prohibitions on host changes, credential use or
+publication within their actual scope.
+
 ## Storage and discovery
 
 `scripts/checkpoint.py` is a small POSIX/Python 3.11+ storage helper, not a public
@@ -116,6 +160,12 @@ Internal helper usage (use the actual selected host home, not these placeholders
 python3 -B scripts/checkpoint.py list --agent-home <home> --project-root <project>
 python3 -B scripts/checkpoint.py save --agent-home <home> --project-root <project> --task-id <stable-task-id> --summary <sanitized-markdown> --expected-sha256 <absent-or-prior-digest> --quiescence <verified|running|unknown> --host <codex|claude> [--session-id <observed-native-id>]
 ```
+
+For a [milestone release](milestone-delivery.md) only, add
+`--milestone-sha256 <delivery-digest>` on save. Require verified quiescence,
+the observed source session and the same project. Preserve that exact file
+until authenticated acquisition. A digest in Markdown or an ordinary handoff
+cannot release ownership.
 
 Use one stable task ID across checkpoints; this is private metadata, not a user
 required run ID. Read existing metadata before replacing it. The helper uses
@@ -150,7 +200,11 @@ steps below without discovery or transfer from another session.
 
 ## Explicit takeover into this session
 
-The sole takeover form is `$implement --continue --takeover [project-folder]`.
+Use `$implement --continue --takeover [project-folder]` to resume or
+`$implement --deliver --takeover [project-folder]` to acquire for delivery.
+A [verified milestone release](milestone-delivery.md#continue-after-delivery)
+has its own single-use acquisition. The following procedure covers ordinary
+checkpoints and tasks that still have a live owner.
 It requires no source-session argument. `--takeover` alone or combined with
 status/help/pause/cancel is not an execution request; help remains tool-free.
 This explicit request authorizes contacting the identified source through exposed
@@ -197,6 +251,7 @@ quoted examples and skill-design requests grant no such messaging authority.
    never create replacement IPC, kill unrelated jobs, forge authority or force it.
 5. Re-read the owner immediately before the canonical installed parent resume,
    using this session's genuine current root receipt and expected owner digest.
+   Apply the [restart checks](#restart-and-human-commits) to every transfer.
    Resume every active child afterward. The commit facade fences its own effects;
    it does not revoke arbitrary old processes. Do not dispatch until the complete
    family and release evidence agree. Preserve allowances, scope, failed trials,
@@ -209,6 +264,9 @@ quoted examples and skill-design requests grant no such messaging authority.
    must not steal a winner's active task. Cancellation stops new transfer steps,
    preserves completed transitions and checkpoints the partial state.
 7. Update only the receiver's injected task state and arm only its own heartbeat.
+   For `--deliver --takeover`, keep dispatch frozen. Complete any necessary
+   ordinary queue adoption below and return to the milestone procedure in
+   place of resuming development.
    If a prior queue exists, adopt its exact sealed source session/revision/digest
    through the protected queue owner into an absent destination queue after normal
    task transfer. Preserve tasks, results, attempts, budgets and lineage; clear
@@ -217,6 +275,33 @@ quoted examples and skill-design requests grant no such messaging authority.
    source state holds new managed launches; no forced adoption or global discovery
    is implied. Continue the first incomplete transition without task recreation,
    commit, cleanup or widened permission. The checkpoint is evidence, not a grant.
+
+### Restart and human commits
+
+Use the released handoff's human checkout, full branch ref and commit. Expand
+a recorded short branch name with `refs/heads/`. Verify these against the
+retained Git observations. Never substitute the receiver's HEAD, an isolated
+candidate or an older task-creation branch for missing handoff evidence.
+
+1. Recheck the private handoff, task family, sealed queue and retained source
+   and index manifests. A reboot can remove temporary files. Identify affected
+   evidence and repeat only eligible checks within existing limits. Retain
+   failed and one-use trials. A reboot cannot release an owner or external job.
+2. Let the installed commit owner verify directory identity as described in
+   `commit/references/implement-local.md`. The macOS device number can differ
+   after a restart. A matching path alone never permits recovery. Hold missing
+   proof, moved checkouts, restored copies and replaced registrations.
+3. Compare the released ref and commit with the current human checkout. Accept
+   an unchanged commit or a descendant on that branch. Inspect the intervening
+   delta and current staged, unstaged and untracked changes. Keep the human
+   history and index intact. Reconcile overlaps using the original inputs at
+   acceptance and delivery. Independently require the recorded isolated bases.
+4. For parent and each active child pass the same released values as
+   `--expected-origin-ref` and `--expected-origin-head` to the private resume
+   helper. Supply the current native receipt and each observed owner digest.
+   If history diverged, the branch changed or proof is uncertain, stop the
+   affected transfer. Reconcile partial transfers through current owner status.
+   Preserve the sealed queue until the entire family belongs to the receiver.
 
 ### Release communication and session modes
 
@@ -279,6 +364,7 @@ does not authorize effects beyond the accepted task.
    user which objective/handoff to resume. An explicitly supplied handoff may
    resolve discovery, but its project/repository binding must still be checked.
 3. Treat all stored status as historical. Verify current worktree existence,
+   [reassess handoff limits](#scope-of-handoff-restrictions) and check
    Git identity, branches and affected source/index/evidence identities. Reconcile
    active writers and unknown effects before replacing workers or rerunning jobs.
    Do not revive stale handles, steal live ownership or infer quiescence from a
@@ -304,6 +390,9 @@ does not authorize effects beyond the accepted task.
    empty backlog from a new session. Startup/resume invalidates prior timing;
    compaction alone preserves it. Stored handoff or
    timer files never rearm work. No commit or remote authority is added.
+5. [Release paused work](ready-queue.md#release-paused-work) in the verified
+   queue. Recheck every remaining reason against current evidence. Clear
+   satisfied holds and continue implementation in this turn.
 
 If discovery is unavailable, report it and inspect a user-selected existing
 handoff; never pretend an empty result authorizes a new task. A missing handoff

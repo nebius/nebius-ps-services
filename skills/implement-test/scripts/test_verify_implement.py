@@ -193,6 +193,20 @@ class VerifyTests(unittest.TestCase):
         self.assertEqual(self.run_cli("--worktree-source-root", ".").returncode, 2)
         self.assertEqual({p.name for p in self.root.iterdir()}, {"source"})
 
+    def test_container_modifier_is_limited_to_start_and_continuation(self):
+        skill = self.source / "implement/SKILL.md"
+        original = skill.read_text()
+        for command in (
+            "$implement --test-in-container [implementation request]\n",
+            "$implement continue --test-in-container [project-folder]\n",
+            "$implement --continue --test-in-container [project-folder]\n",
+            "$implement --continue --takeover --test-in-container [project-folder]\n",
+        ):
+            for replacement in ("", command * 2, "$implement status --test-in-container\n"):
+                with self.subTest(command=command, replacement=replacement):
+                    skill.write_text(original.replace(command, replacement))
+                    self.assertEqual(verifier.contract(skill.parent)[0], "FAIL")
+
     def test_each_public_action_and_native_policy_is_required(self):
         skill = self.source / "implement/SKILL.md"
         original = skill.read_text()
@@ -201,7 +215,7 @@ class VerifyTests(unittest.TestCase):
             skill.write_text(original.replace(takeover, replacement))
             self.assertEqual(verifier.contract(skill.parent)[0], "FAIL")
         skill.write_text(original)
-        for action in ("continue", "status", "pause", "cancel"):
+        for action in ("continue", "status", "pause", "cancel", "--deliver", "--deliver --takeover"):
             command = f"$implement {action} [project-folder]\n"
             for replacement in ("", command * 2):
                 with self.subTest(action=action, replacement=replacement):

@@ -6,9 +6,14 @@ use `$implement-test --destroy` only to clean an existing historical fixture.
 
 The default verifier uses an explicit local source closure and Python's
 standard library. It checks explicit-only metadata, public session actions,
-instructions, checkpoints and deterministic queue behavior. It checks local
+instructions, checkpoints and deterministic queue behavior. The public contract
+also checks that `--test-in-container` occurs only on start and continuation
+forms. This static check never starts a container. It checks local
 section links against the declared Implement documents. Repository tests
-check links between Implement and Commit in both directions.
+check links between Implement and Commit in both directions. The source profile
+also checks local milestone commands and the delivery reference. Real Git
+recovery tests live in `commit/scripts/test_implement_milestone.py`. Source
+checks alone do not establish native delivery or hook activation.
 
 The verifier compares heartbeat state module bytes without importing the
 module. Protected storage and concurrent observers run separately in the

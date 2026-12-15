@@ -119,6 +119,11 @@ def decode(data: bytes, identity: dict[str, str]) -> dict:
         or not TASK.fullmatch(value["task_id"])
         or value.get("quiescence") not in {"verified", "running", "unknown"}
         or value.get("host") not in {"codex", "claude"}
+        or ("milestone_sha256" in value and (
+            not isinstance(value["milestone_sha256"], str)
+            or not re.fullmatch(r"[a-f0-9]{64}", value["milestone_sha256"])
+            or value["quiescence"] != "verified" or not value.get("source_session_id")
+        ))
         or not body.strip()
     ):
         raise ValueError("checkpoint identity or metadata mismatch")
@@ -152,6 +157,7 @@ def save(
     quiescence: str,
     host: str,
     session_id: str | None,
+    milestone_sha256: str | None = None,
 ) -> dict:
     if not TASK.fullmatch(task_id):
         raise ValueError("invalid task identifier")
@@ -178,6 +184,10 @@ def save(
         "quiescence": quiescence,
         "recorded_at": datetime.now(timezone.utc).isoformat(),
     }
+    if milestone_sha256 is not None:
+        if not re.fullmatch(r"[a-f0-9]{64}", milestone_sha256) or quiescence != "verified" or not session_id:
+            raise ValueError("milestone requires a verified session handoff")
+        metadata["milestone_sha256"] = milestone_sha256
     with locked(directory):
         previous = safe_read(path) if path.exists() or path.is_symlink() else None
         actual = (
@@ -187,7 +197,7 @@ def save(
             raise ValueError("checkpoint changed; reread before replacing")
         if previous is not None:
             prior = decode(previous, identity)
-            same = all(
+            same = set(prior) == set(metadata) and all(
                 prior.get(k) == v for k, v in metadata.items() if k != "recorded_at"
             )
             if same and previous.decode().split("\n", 1)[1] == body:
@@ -267,6 +277,7 @@ def main() -> int:
     parser.add_argument("--quiescence", choices=("verified", "running", "unknown"))
     parser.add_argument("--host", choices=("codex", "claude"))
     parser.add_argument("--session-id")
+    parser.add_argument("--milestone-sha256")
     args = parser.parse_args()
     try:
         if args.action == "list":
@@ -278,6 +289,7 @@ def main() -> int:
                     args.quiescence,
                     args.host,
                     args.session_id,
+                    args.milestone_sha256,
                 )
             ):
                 parser.error("save options are not valid for read-only discovery")
@@ -304,6 +316,7 @@ def main() -> int:
                 args.quiescence,
                 args.host,
                 args.session_id,
+                args.milestone_sha256,
             )
         print(json.dumps(result, sort_keys=True))
         return 0

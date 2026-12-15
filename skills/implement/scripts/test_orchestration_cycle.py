@@ -258,13 +258,94 @@ class OrchestrationTests(QueueFixture):
             self.open_cycle()
         self.apply("assign-planner", task_id=task_id, area_id=area, unit_ids=["unit-a"], **evidence())
 
-    def open_cycle(self, token=None, areas=None):
-        request = self.request("open-cycle", trigger="heartbeat" if token else "result", heartbeat_token=token,
+    def open_cycle(self, token=None, areas=None, trigger="result"):
+        request = self.request("open-cycle", trigger="heartbeat" if token else trigger, heartbeat_token=token,
                                backlog_ref="plan/backlog", backlog_sha256="c" * 64,
                                eligible_areas=["area-a"] if areas is None else areas,
                                unit_catalog=[{"id": "unit-a", "definition_sha256": "b" * 64}])
         self.apply_request(request)
         return request["request_id"]
+
+    def test_resume_releases_only_pauses_and_requires_new_observations(self):
+        paused = task_spec("resume-me", hold="pause", attempt_limit=2)
+        held = task_spec("other", hold="pause-until-approved")
+        self.put(paused, held, task_spec("child", hold="pause", depends_on=["other"]),
+                 task_spec("old", hold="pause", base_id="a" * 40))
+        self.reconcile()
+        cycle = self.open_cycle(trigger="resume")
+        revision = self.state["revision"]
+        self.assertIsNone(self.summary()["counts"]["ready_coding"])
+        self.reject("claim", task_id="resume-me", worker_id=None)
+        self.reconcile(native=False)
+        self.reject("claim", task_id="resume-me", worker_id=None)
+        self.reconcile()
+        tasks = self.state["tasks"]
+        self.assertEqual(tasks["resume-me"]["spec"], {**paused, "hold": None})
+        self.assertEqual(tasks["resume-me"]["replans"], [
+            {"prior_spec_sha256": queue.digest(paused), "reason_ref": "resume/" + cycle, "revision": revision}])
+        self.assertEqual(tasks["other"]["spec"], held)
+        self.assertEqual(tasks["other"]["replans"], [])
+        view = self.summary()
+        self.assertEqual(view["dispatchable_ids"], ["resume-me"])
+        reasons = {row["id"]: row["readiness_reason"] for row in view["tasks"]}
+        self.assertEqual(reasons, {"resume-me": None, "other": "held", "child": "dependency_unaccepted",
+                                   "old": "base_stale"})
+        self.assertTrue(self.apply("claim", task_id="resume-me", worker_id=None)["dispatch_allowed"])
+
+    def test_resume_keeps_budget_and_history_and_replay_does_not_release_again(self):
+        spec = task_spec("limited", attempt_limit=1)
+        self.put(spec)
+        self.reconcile()
+        self.propose("limited")
+        self.apply("replan", task_id="limited", reason_ref="pause/first", spec={**spec, "hold": "pause"})
+        prior = deepcopy(self.state)
+        request = self.request("open-cycle", trigger="resume", heartbeat_token=None,
+                               backlog_ref="plan/backlog", backlog_sha256="c" * 64, eligible_areas=[],
+                               unit_catalog=[{"id": "unit-a", "definition_sha256": "b" * 64}])
+        self.apply_request(request)
+        self.reconcile()
+        self.assertEqual(self.state["tasks"]["limited"]["attempts"], prior["tasks"]["limited"]["attempts"])
+        self.assertEqual(self.summary()["tasks"][0]["readiness_reason"], "attempt_budget")
+        self.reject("claim", task_id="limited", worker_id=None)
+        self.apply("replan", task_id="limited", reason_ref="pause/again", spec={**spec, "hold": "pause"})
+        before = deepcopy(self.state)
+        self.assertFalse(self.apply_request(request, expected=prior["revision"])["dispatch_allowed"])
+        self.assertEqual(self.state, before)
+
+    def test_resume_does_not_mask_other_prerequisites_or_change_terminal_results(self):
+        self.put(task_spec("manual", hold="missing-input", depends_on=["paused"]),
+                 task_spec("paused", hold="pause"), task_spec("retired", hold="pause"))
+        self.reconcile()
+        self.apply("retire", task_id="retired", **evidence())
+        retired = deepcopy(self.state["tasks"]["retired"])
+        self.open_cycle(trigger="resume")
+        self.reconcile()
+        view = {row["id"]: row for row in self.summary()["tasks"]}
+        self.assertEqual(view["manual"]["hold"], "missing-input")
+        self.assertEqual(view["manual"]["prerequisite_reason"], "dependency_unaccepted")
+        self.assertEqual(self.state["tasks"]["retired"], retired)
+
+    def test_non_resume_cycles_preserve_pause(self):
+        self.put(task_spec("item", hold="pause"))
+        self.open_cycle()
+        self.reconcile()
+        self.assertEqual(self.summary()["counts"]["ready_coding"], 0)
+        self.reject("claim", task_id="item", worker_id=None)
+
+    def test_resume_preserves_unknown_workers_and_full_replan_history(self):
+        spec = task_spec("full", hold="pause")
+        self.put(spec, task_spec("other", hold="pause"))
+        with patch.object(queue, "MAX_REPLANS", 1):
+            self.apply("replan", task_id="full", reason_ref="review/previous", spec=spec)
+            self.reconcile([{"id": "worker", "state": "active"}])
+            before = deepcopy(self.state["tasks"]["full"])
+            self.open_cycle(trigger="resume")
+            self.reconcile()
+            self.assertEqual(self.state["tasks"]["full"], before)
+            self.assertIsNone(self.state["tasks"]["other"]["spec"]["hold"])
+            self.reject("claim", task_id="other", worker_id=None)
+            self.reconcile([{"id": "worker", "state": "quiescent"}])
+            self.assertEqual(self.summary()["dispatchable_ids"], ["other"])
 
     def close_cycle(self, cycle, actions, units=None, resolved=None):
         request = self.request("close-cycle", cycle_id=cycle, report_ref="evidence/report", report_sha256="d" * 64,
@@ -334,6 +415,14 @@ class OrchestrationTests(QueueFixture):
         replay = self.apply_request(proposal, expected=before["revision"])
         self.assertTrue(replay["replayed"])
         self.assertFalse(replay["dispatch_allowed"])
+
+    def test_milestone_completion_requires_planner_submission_and_decision(self):
+        self.historical_accepted_planner()
+        self.assertFalse(queue.milestone_complete(self.state))
+        proposal = self.submit(contract("code-a"))
+        self.assertFalse(queue.milestone_complete(self.state))
+        self.apply("decide-plan", proposal_id=proposal["request_id"], decision="reject", **evidence())
+        self.assertTrue(queue.milestone_complete(self.state))
 
     def test_historical_accepted_planner_has_submission_debt(self):
         self.historical_accepted_planner()

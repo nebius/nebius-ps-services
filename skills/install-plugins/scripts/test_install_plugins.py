@@ -733,6 +733,53 @@ class LifecycleTests(unittest.TestCase):
         self.assertTrue((outside / "one@fixture-market.json").is_file())
         self.assertEqual([r["id"] for r in native.rows], ["one@fixture-market"])
 
+    def test_invalid_explicit_values_cannot_select_another_operation(self):
+        for argv in (["--local", ""], ["--remote", ""], ["--update", ""], ["--remove", ""],
+                     ["--ref", ""], ["--remote", "./repo", "--all"], ["--remote", "../repo", "--all"],
+                     ["--remote=-bad/repo", "--all"], ["--remote", "owner/..", "--all"],
+                     ["--remote", "org/repo", "--all", "--ref", "refs//heads/main"]):
+            with self.subTest(argv=argv), self.assertRaises(InstallError):
+                installer.validate(self.args(*argv))
+
+    def test_unchanged_local_update_preserves_hook_work(self):
+        for agent in ("codex", "claude"):
+            with self.subTest(agent=agent):
+                native = FakeNative(self.base / agent, agent)
+                root = marketplace(self.base / agent / "repo", agent, names=("one",))
+                installer.run(self.args("--local", str(root), "--agent", agent), native)
+                if agent == "claude":
+                    native.sources[0]["source"] = "directory"
+                opts = self.args("--update", "one@fixture-market", "--agent", agent, "--trust-and-enable-hooks")
+                report = installer.run(opts, native)["results"][0]
+                self.assertEqual(report["status"], "unchanged")
+                self.assertIn(("hooks", "one@fixture-market"), native.effects)
+
+    def test_local_update_respects_unavailable_catalog_entry(self):
+        native = FakeNative(self.base)
+        root = marketplace(self.base / "source", "codex", names=("one",))
+        installer.run(self.args("--local", str(root)), native)
+        path = root / ".agents/plugins/marketplace.json"
+        catalog = json.loads(path.read_bytes())
+        catalog["plugins"][0]["policy"] = {"installation": "NOT_AVAILABLE"}
+        write(path, catalog)
+        native.effects.clear()
+        with self.assertRaises(InstallError) as err:
+            installer.run(self.args("--update", "one@fixture-market"), native)
+        self.assertEqual(err.exception.code, "PLUGIN_UNAVAILABLE")
+        self.assertFalse(native.effects)
+
+    def test_malformed_pending_recovery_returns_safe_structured_error(self):
+        native = FakeNative(self.base)
+        journal = native.home / "plugins/install-plugins/backups/unfinished/journal.json"
+        for malformed in ("[]", json.dumps(dict(version=1, agent="codex", home=str(native.home),
+                                               plugin="skills@nebius-ps-services", status="prepared"))):
+            with self.subTest(size=len(malformed)):
+                write(journal, malformed)
+                with self.assertRaises(InstallError) as error:
+                    recover_pending(native)
+                self.assertEqual(error.exception.code, "RECOVERY_REQUIRED")
+                self.assertEqual(journal.read_text(), malformed)
+
     def test_update_scope_is_explicit(self):
         native = FakeNative(self.base)
         root = marketplace(self.base / "source", "codex")
@@ -1068,6 +1115,19 @@ class ForceTests(unittest.TestCase):
                     installer.run(self.args(), self.native)
                 stop.assert_not_called()
                 self.assertEqual(self.native.effects, [])
+
+    def test_empty_selection_cannot_stop_sessions(self):
+        write(self.root / ".agents/plugins/marketplace.json", {"name": "empty", "plugins": []})
+        with patch.object(installer, "force_shutdown") as stop, self.assertRaises(InstallError):
+            installer.run(self.args(), self.native)
+        stop.assert_not_called()
+
+    def test_bad_journal_status_refuses_shutdown_with_structured_error(self):
+        write(self.native.home / "plugins/install-plugins/backups/unfinished/journal.json", {"status": []})
+        with patch.object(installer, "force_shutdown") as stop, self.assertRaises(InstallError) as error:
+            installer.run(self.args(), self.native)
+        self.assertEqual(error.exception.code, "RECOVERY_REQUIRED")
+        stop.assert_not_called()
 
     def test_pending_recovery_precedes_shutdown(self):
         write(self.native.home / "plugins/install-plugins/backups/unfinished/journal.json", {"status": "moving"})

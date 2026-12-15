@@ -8,6 +8,14 @@ bounded planned, ready and dispatchable-now counts and task details, but never
 launches workers, infers product completion, changes authority
 or substitutes for actual ownership and resource checks.
 
+While [delivering a milestone](milestone-delivery.md), suppress dispatch and
+refill even on a reminder. Continue safety and progress reporting. Seal the
+quiescent queue before disarming. Only a cooperative transfer of an active
+task with a sealed predecessor needs receiver startup for ordinary adoption.
+Never arm a generation for a suggestion. After a verified milestone release,
+acquire ownership and restore the queue
+before ordinary continuation starts a fresh heartbeat.
+
 ## Activation and host boundary
 
 The default interval is thirty minutes. Honor an explicit natural-language request
@@ -148,6 +156,9 @@ inspect any more complex preparation script and its effects before running it.
 Inline Python mentioning the heartbeat filename remains ambiguous because that
 string could feed execution. Do not embed heartbeat calls in preparation scripts,
 hide helper names, disable a guard, or retry the same blocked shell form.
+For Codex plugin maintenance, use the PID-only process lookup in the
+`install-plugins` active-consumer assessment. Confirm ownership separately
+before drawing conclusions about active work.
 
 For protected source inspection, use a fixed system reader with literal inputs:
 `/usr/bin/grep -n -E '<pattern>' <literal-source-path>` or

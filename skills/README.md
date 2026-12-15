@@ -4,6 +4,14 @@ Reusable engineering procedures for Codex and Claude Code. Install the complete
 catalog as the Nebius Platform Services native plugin; no cloud service or background daemon is
 required for local software delivery.
 
+Use `$implement --continue --takeover` in a new session after an in-place
+restart. The receiver verifies the released checkout and preserves later commits
+on the same branch. See [handoff checks](implement/references/checkpoint-handoff.md#restart-and-human-commits).
+
+Use `$implement --continue` to [release paused work](implement/references/ready-queue.md#release-paused-work)
+and resume implementation. The lead clears resolved holds and pursues independent
+work while remaining prerequisites are addressed.
+
 Implement retains long-running queue history in private immutable segments
 while its existing owner keeps a bounded current projection. Revisions, retry
 budgets, planner obligations and takeover roots survive archival; no new service,
@@ -12,11 +20,34 @@ cap increase or dispatch authority is introduced. See the
 
 ## Local software delivery
 
+Use `$skills:implement --deliver [project-folder]` for a
+[local milestone](implement/references/milestone-delivery.md). It finishes
+started work, verifies integration on the recorded feature branch, retires
+only verified task worktrees and pauses the remaining plan. Add `--takeover`
+after `--deliver` to acquire a different active session's task cooperatively.
+Resume after verified release with `--continue` in the same session or
+`--continue --takeover` in a new one. A new feature branch after a squash
+needs evidence of the delivered content. Publication remains separate.
+
+Implement [investigates blocked work](implement/references/implementation-loop.md#resolve-blocked-work)
+before parking it. It repairs in-scope prerequisites and verifies the original
+behavior before resuming dependent work.
+Necessary dependency downloads remain in scope across takeover. A previous
+offline test does not impose an offline requirement on later work.
+
+Use `$skills:implement --test-in-container` or add `--test-in-container` after
+`--continue` or `--continue --takeover` for [disposable package or source
+checks](implement/references/implementation-loop.md#optional-container-testing).
+The option explicitly selects `test-software-in-container` and keeps live
+deployment separate.
+
 Before exiting an active Implement task, use `$implement --checkpoint` and wait
 for its safe-to-exit report. In the same native session use `$implement --continue`.
 A different session uses `$implement --continue --takeover` from the same project;
 private handoffs retain native session identity, isolated
-worktrees, evidence and limits. No commit or background service is introduced.
+worktrees, evidence and limits. [Checkpoint pauses](implement/references/checkpoint-handoff.md#scope-of-handoff-restrictions)
+expire for the verified owner on explicit resumption. Preserve applicable
+constraints and recheck missing evidence. No commit or background service is introduced.
 
 Use `$implement [request]` for ordinary brownfield changes. The selected project,
 from an explicit folder or the invocation working directory, stays in isolated
@@ -262,7 +293,7 @@ measuring performance.
 | `scaffold-project` | Implicit allowed | Own repository topology, exact technology-to-unit binding, per-path routing, candidate validation, digest integrity, validation, and guarded scaffold apply after architecture approval. |
 | `shell-scripting` | Implicit allowed | Create, refactor, or review Bash automation with strict mode, safe argument parsing, idempotency, and readable CLI output. |
 | `system-design-rules` | Implicit allowed | Evaluate system designs, ADRs, architecture options, APIs, data ownership, reliability, security, observability, scale, cost, and team boundaries with a practical design checklist. |
-| `implement` | Explicit only | Isolate the selected project in lead and worker worktrees; make authorized outside-project edits in the human checkout. Use focused checks, reviewed integration, and continue or status by project folder; not remote publication. |
+| `implement` | Explicit only | Isolate the selected project in lead and worker worktrees; make authorized outside-project edits in the human checkout. Use focused checks, reviewed integration, local milestone delivery, continuation or status by project folder. |
 | `implement-test` | Explicit only | Check standalone Implement source and optional installed parity; clean only an existing historical fixture when explicitly requested. |
 | `terraform` | Implicit allowed | Scaffold, standardize, or improve Terraform repositories and modules with state guidance, validation, security controls, examples, and CI. |
 | `troubleshoot` | Implicit allowed | Trace failures with bounded evidence and causal proof; report blocked state, safe errors, reviewable evidence, actual budget use and concrete operator actions. |
@@ -799,6 +830,12 @@ Skills CI runs focused helper and pytest-adapter regressions plus Ruff.
 
 `code-review` performs a neutral, evidence-based review of the current local
 branch, local diff, changed files, module, repository area, or provided patch.
+The [review workflow](code-review/README.md#how-review-works) starts with
+accepted intent, traces unchanged callers and downstream projects and checks
+the actual interface. Each validation result names its tested version.
+A checkout correction cannot clear a staged regression. The reviewer checks
+counterevidence, compares alternatives and uses read-only research for
+significant technical decisions within existing permissions.
 Use it when the user wants findings-first feedback on bugs, regressions, test
 gaps, reliability risks, security-adjacent issues, maintainability,
 abstraction quality, modularity, type boundaries, file-size growth, spaghetti
@@ -1699,6 +1736,7 @@ invocations, not a shell executable named `install-plugins`:
 $install-plugins --local
 $install-plugins --local /path/to/nebius-ps-services
 $install-plugins --local --trust-and-enable-hooks
+$install-plugins --local --agent codex --pause-mcp
 $install-plugins --remote nebius/nebius-ps-services --plugin skills
 $install-plugins --remote owner/marketplace --all --ref main
 $install-plugins --update skills@nebius-ps-services
@@ -1717,14 +1755,24 @@ Claude's packaged skill invocation is `/skills:install-plugins`.
 
 Add `--trust-and-enable-hooks` to install/update to authorize selected installed
 hook trust and enablement without a second confirmation, including unchanged
-packages. Omission preserves native review. Managed policy and global disabling
+packages. Changing one skill can invalidate approval of all hooks in its plugin.
+Include the flag on the authorized reinstall so Codex refreshes discovery before
+approval. Check the next hook event in the affected session after reload.
+Omission preserves native review. Managed policy and global disabling
 remain effective. Hook failures retain successful installation and return nonzero;
 Claude effective hook policy remains unverified by this adapter. See the
 [hook activation contract](install-plugins/references/hook-activation.md).
 
+For approved local upgrades blocked by a bundled MCP server, use
+[`--pause-mcp`](install-plugins/README.md#upgrade-a-busy-application-while-keeping-codex-running)
+to pause only that server and retry preflight with Codex running. The MCP
+refresh may reach all loaded conversations. This opt-in never implies force.
+
 Active tasks do not automatically delay installation. The installer skill's
 [consumer assessment](install-plugins/references/native-lifecycle.md#active-consumer-assessment)
 checks actual replacement/reload effects against pinned inputs and later reads.
+Use its direct PID-only lookup for Codex heartbeat consumers. Searching for the
+protected filename in inline Python can trigger the execution guard.
 Independent work may continue; real migration quiescence and ownership gates remain.
 
 ### First installation
@@ -1981,6 +2029,7 @@ Use the native plugin for the full catalog.
 ```bash
 python3 -B global-context-management/scripts/check-plugin-manifests.py --catalogs
 python3 -B install-plugins/scripts/test_install_plugins.py
+python3 -B install-plugins/scripts/test_plugin_pause.py
 python3 -B config-codex/scripts/test-plugin-hooks.py
 python3 -B global-context-management/scripts/test-agent-installation.py
 python3 -B worktree/scripts/test_lead_workflow_install.py

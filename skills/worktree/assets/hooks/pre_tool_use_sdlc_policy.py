@@ -649,7 +649,7 @@ def _implement_command_reason(payload, command, cwd):
         return "Implement transaction commands must be direct and unambiguous."
     if len(words) > 1 and words[1] == "-B":
         words = [words[0], *words[2:]]
-    actions = {"implement-" + name for name in ("begin", "allocate", "resume", "register", "merge", "prepare", "execute", "discover", "status", "close")}
+    actions = {"implement-" + name for name in ("begin", "allocate", "resume", "register", "merge", "prepare", "execute", "discover", "status", "close", "baseline", "deliver", "retire", "release", "restart")}
     if (len(words) < 3 or re.fullmatch(r"python(?:[0-9]+(?:\.[0-9]+)*)?", Path(words[0]).name) is None
             or words[1] != str(expected) or words[2] not in actions or not expected.is_file()
             or expected.is_symlink() or not (expected.parent / "implement_local.py").is_file()):
@@ -852,6 +852,28 @@ _HEARTBEAT_DATA_HINT = (
 )
 
 
+def _heartbeat_pid_query():
+    """One PID-only lookup. Use the raw spelling so no shell syntax is admitted."""
+    return f"/usr/bin/pgrep -u {os.geteuid()} -f 'implement_dispatch_heartbeat[.]py'"
+
+
+def _heartbeat_pid_lookup_reason(payload, command, native_session):
+    if command != _heartbeat_pid_query():
+        return f"For heartbeat process IDs, run only {_heartbeat_pid_query()}"
+    session = payload.get("session_id")
+    if (not isinstance(session, str) or not re.fullmatch(r"[A-Za-z0-9._-]{1,80}", session)
+            or session in {".", ".."} or (native_session and session != native_session)):
+        return "Heartbeat inspection requires the current native session."
+    try:
+        info = Path("/usr/bin/pgrep").lstat()
+        if (stat.S_ISREG(info.st_mode) and info.st_uid == 0
+                and not info.st_mode & 0o022 and info.st_mode & 0o111):
+            return None
+    except OSError:
+        pass
+    return "Heartbeat process lookup requires a trusted system pgrep executable."
+
+
 def _implement_heartbeat_reason(payload, command, cwd):
     """Admit only the installed primary-session heartbeat's closed CLI surface."""
     try:
@@ -875,9 +897,15 @@ def _implement_heartbeat_reason(payload, command, cwd):
             or str(payload.get("agent_type") or "root").lower() not in {"root", "primary"}
             or str(payload.get("role") or "root").lower() not in {"root", "primary"}):
         return "Only the native Codex primary may invoke the direct Implement heartbeat."
+    if words and Path(words[0]).name == "pgrep":
+        return _heartbeat_pid_lookup_reason(payload, command, native_session_id())
+    inline = bool(words and re.fullmatch(r"python(?:[0-9]+(?:\.[0-9]+)*)?", Path(words[0]).name)
+                  and any(word in {"-", "-c"} for word in words[1:5]))
+    # This hint changes the denial text only. Never infer that inline code is inert.
+    if inline and re.search(r"\b(?:ps|pgrep)\b", command):
+        return ("Inline Python can execute the heartbeat helper. For process IDs only, "
+                f"run {_heartbeat_pid_query()} as a separate command.")
     if any(char in command for char in (";", "|", "&", "\n", "`", "$", ">", "<")):
-        inline = bool(words and re.fullmatch(r"python(?:[0-9]+(?:\.[0-9]+)*)?", Path(words[0]).name)
-                      and any(word in {"-", "-c"} for word in words[1:5]))
         return _HEARTBEAT_DIRECT_COMMAND + (_HEARTBEAT_DATA_HINT if inline else "")
     if _heartbeat_source_removal(payload, command, words, cwd):
         return None
@@ -1028,6 +1056,8 @@ def _evaluate_local(payload: dict[str, Any], context: LocalContext, cwd: Path,
     """No legacy discovery, phase routing, owner subprocess or history logging."""
     primary_lead = (context.role == "root" and context.quiescent and not payload.get("is_subagent")
                     and str(payload.get("agent_type") or "root").lower() in {"root", "primary"})
+    if tool_name == "Bash" and command == _heartbeat_pid_query() and not primary_lead:
+        return deny("Heartbeat process inspection requires the quiescent native primary lead.")
     if context.role == "reviewer":
         if tool_name == "Bash":
             reason = _local_review_shell_reason(context, command, cwd)

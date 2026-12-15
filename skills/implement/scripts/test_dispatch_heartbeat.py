@@ -552,6 +552,42 @@ class ReadyQueueStoreTests(HeartbeatFixture):
         self.apply_queue("put", **put_payload([task_spec(f"task-{index}") for index in range(count)]))
         self.reconcile()
 
+    def test_explicit_resume_releases_pauses_across_restart_without_dispatch(self):
+        self.initialize(count=0)
+        self.apply_queue("put", **put_payload([
+            *(task_spec(f"work-{i}", hold="pause") for i in range(11)),
+            task_spec("manual", hold="await-originals"),
+            task_spec("dependent", hold="pause", depends_on=["manual"]),
+        ]))
+        self.store.invalidate(self.generation)
+        stopped = self.store.status()
+        self.generation = self.store.start(stopped["epoch"], stopped["generation"])["generation"]
+        self.reconcile()
+        self.assertEqual(self.store.queue_status()["counts"]["ready_coding"], 0)
+        opened = self.request_file("open-cycle", trigger="resume", heartbeat_token=None,
+                                   backlog_ref="plan/backlog", backlog_sha256="c" * 64,
+                                   eligible_areas=[], unit_catalog=[{"id": "unit-a", "definition_sha256": "b" * 64}])
+        revision = self.store.queue_status()["revision"]
+        code, out, err = self.queue_cli(opened, revision)
+        self.assertEqual((code, err), (0, ""))
+        self.assertFalse(json.loads(out)["dispatch_allowed"])
+        self.assertIsNone(self.store.queue_status()["counts"]["ready_coding"])
+        self.reconcile()
+        view = self.store.queue_status()
+        self.assertEqual(view["counts"]["ready_coding"], 11)
+        self.assertEqual(view["counts"]["planned_coding"], 13)
+        self.assertEqual(view["pools"]["implementation"]["charged"], 0)
+        self.assertNotIn("manual", view["dispatchable_ids"])
+        self.assertNotIn("dependent", view["dispatchable_ids"])
+        # After the lead verifies the originals, only the evidenced hold clears.
+        self.apply_queue("replan", task_id="manual", spec=task_spec("manual"),
+                         reason_ref="evidence/originals")
+        self.assertEqual(self.store.queue_status()["counts"]["ready_coding"], 12)
+        self.assert_queue_rejection(self.request_file("claim", task_id="dependent", worker_id=None),
+                                    "task_not_ready")
+        claim = self.apply_queue("claim", task_id="work-0", worker_id=None)
+        self.assertTrue(claim["dispatch_allowed"])
+
     def test_cli_unassigned_claim_rejects_without_state_or_receipt(self):
         self.initialize(count=0)
         self.apply_queue("put", **put_payload([task_spec("plan", kind="planning")]))
@@ -1086,6 +1122,61 @@ class ReadyQueueStoreTests(HeartbeatFixture):
         with self.assertRaises(ValueError):
             self.store.queue_apply(self.generation, data["revision"], str(self.request_file("put", **put_payload([]))))
         self.assertEqual(path.read_bytes(), before)
+
+    def test_milestone_terminal_queue_allows_final_release_without_changing_history(self):
+        self.initialize()
+        self.apply_queue("retire", task_id="task-0", evidence_ref="evidence/superseded",
+                         evidence_sha256="7" * 64)
+        key = "c" * 64
+        self.apply_queue("seal", handoff_ref="milestone/" + key)
+        self.store.invalidate(self.generation)
+        prior = self.queue_state()
+        self.assertEqual(self.store.milestone_snapshot(key, require_complete=True),
+                         self.store.milestone_snapshot(key))
+        self.assertEqual(self.queue_state(), prior)
+
+    def test_milestone_seal_requires_resume_capacity(self):
+        self.repeated_reports()
+        initial = self.queue_state()
+        with patch.object(heartbeat.ready_queue, "MAX_RECEIPTS", len(initial["receipts"]) + 1):
+            with self.assertRaises(ValueError):
+                self.apply_queue("seal", handoff_ref="milestone/" + "c" * 64)
+        self.assertEqual(self.queue_state(), initial)
+
+    def test_milestone_preserves_same_session_history_without_dispatch(self):
+        self.repeated_reports()
+        key = "b" * 64
+        self.apply_queue("seal", handoff_ref="milestone/" + key)
+        original = self.queue_state()
+        with self.assertRaises(ValueError):
+            self.store.milestone_snapshot(key)
+        self.store.invalidate(self.generation)
+        snapshot = self.store.milestone_snapshot(key)
+        with self.assertRaises(ValueError):
+            self.store.resume_milestone(snapshot, "session", "a" * 64)
+        self.store.resume_milestone(snapshot, "session", key)
+        self.store.resume_milestone(snapshot, "session", key)
+        current = self.queue_state()
+        self.assertEqual(current["revision"], original["revision"] + 1)
+        self.assertEqual(current["tasks"], original["tasks"])
+        self.assertEqual(current["receipts"][:-1], original["receipts"])
+        self.assertIsNone(current["sealed"])
+        self.assertIsNone(current["roster"])
+        self.assertEqual(self.store.status()["status"], "inactive")
+
+    def test_milestone_cannot_be_adopted_as_an_ordinary_seal(self):
+        self.repeated_reports()
+        key = "c" * 64
+        self.apply_queue("seal", handoff_ref="milestone/" + key)
+        self.store.invalidate(self.generation)
+        snapshot = self.store.milestone_snapshot(key)
+        successor = heartbeat.Store(self.home, str(self.root), "successor")
+        with self.assertRaises(ValueError):
+            successor._queue_source({"operation": "adopt", "request_id": uuid.uuid4().hex,
+                                     "payload": {**snapshot, "ownership_ref": "ordinary/release"}})
+        self.store.resume_milestone(snapshot, "successor", key)
+        self.assertEqual(successor.queue_status()["revision"], snapshot["source_revision"] + 1)
+        self.assertEqual(self.store.queue_status()["status"], "sealed")
 
     def test_sealed_encoded_adoption_binds_raw_source_and_preserves_receipts(self):
         self.check_sealed_encoding_adoption(b'"$repeat"')

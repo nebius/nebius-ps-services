@@ -102,6 +102,10 @@ the direct-command syntax restriction. Worker identity denials retain their
 separate native-primary reason; neither diagnostic changes the accepted
 checkpoint grammar.
 
+The Codex primary can check for heartbeat consumers with the installer's
+[fixed PID lookup](../install-plugins/references/native-lifecycle.md#active-consumer-assessment).
+An inline process search stays blocked and points to that direct query.
+
 Local shell screening accepts AST/token-validated empty byte literals as inert
 data inside its supported closed, quoted Python heredocs, including comparisons
 such as `read_bytes() == b''`. The original command still receives secret,

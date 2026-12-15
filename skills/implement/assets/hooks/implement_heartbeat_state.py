@@ -586,6 +586,69 @@ class Store:
         except (OSError, ValueError):
             return self.queue_unavailable()
 
+    def _milestone_read(self, directory):
+        if directory is None:
+            return None
+        if self.current(directory)[2]:
+            raise HeartbeatError("heartbeat still active")
+        captured = self.read(directory, QUEUE, limit=ready_queue.MAX_BYTES, with_digest=True)
+        if captured:
+            ready_queue.validate(captured[0], self.identity)
+            self._queue_history(captured[0])
+        return captured
+
+    def milestone_snapshot(self, key, *, require_complete=False):
+        """Bind the raw seal, including the archive family, after a verified stop."""
+        with self.directory() as directory:
+            captured = self._milestone_read(directory)
+            if captured is None:
+                return None
+            state, digest = captured
+            if not state["sealed"] or state["sealed"]["handoff_ref"] != "milestone/" + key:
+                raise HeartbeatError("missing milestone seal")
+            if require_complete and not ready_queue.milestone_complete(state):
+                raise HeartbeatError("unfinished queue work prevents final closure")
+            return {"source_session": self.identity["session_id"], "source_revision": state["revision"],
+                    "source_sha256": digest}
+
+    def resume_milestone(self, snapshot, receiver, key, *, before_write=None):
+        """Only the winning commit-owner claim calls this, before heartbeat start."""
+        target = Store(self.home, self.identity["root"], receiver, clock=self.clock, sleep=self.sleep)
+        with target.directory(create=True) as directory, target.lock(
+                directory, GENERATION_LOCK, create=True) as generation:
+            if not generation:
+                raise HeartbeatError("busy")
+            with target.lock(directory, QUEUE_LOCK, create=True) as acquired:
+                if not acquired:
+                    raise HeartbeatError("busy")
+                prior = target._milestone_read(directory)
+                if snapshot is None:
+                    if prior is not None or (target.identity != self.identity and self.milestone_snapshot(key) is not None):
+                        raise HeartbeatError("unexpected prior queue")
+                    if before_write:
+                        before_write()
+                    return
+                if not before_write and prior and prior[0]["lineage"] == {**snapshot, "ownership_ref": "milestone/" + key}:
+                    if prior[0]["revision"] == snapshot["source_revision"] + 1:
+                        return  # Exact replay after publication and before owner settlement.
+                if target.identity == self.identity:
+                    source = prior
+                else:
+                    if prior is not None:
+                        raise HeartbeatError("destination queue exists")
+                    with self.directory() as original:
+                        source = self._milestone_read(original)
+                if not source or source[1] != snapshot["source_sha256"]:
+                    raise HeartbeatError("milestone source changed")
+                restored = ready_queue.restore_milestone(source[0], target.identity, snapshot, key)
+                if prior != target._milestone_read(directory):
+                    raise HeartbeatError("milestone destination changed")
+                if before_write:
+                    before_write()
+                target.write(directory, QUEUE, restored, limit=ready_queue.MAX_BYTES)
+                if target._milestone_read(directory)[0] != restored:
+                    raise HeartbeatError("queue restoration uncertain")
+
     def _queue_source(self, request):
         """Read one explicitly named sealed predecessor, never discover sessions."""
         if (set(request) != {"request_id", "operation", "payload"}
@@ -606,8 +669,8 @@ class Store:
             value, source_digest = captured
             ready_queue.validate(value, source.identity)
             source._queue_history(value)
-            if value["sealed"] is None:
-                raise HeartbeatError("unsealed handoff source")
+            if value["sealed"] is None or value["sealed"]["handoff_ref"].startswith("milestone/"):
+                raise HeartbeatError("unsealed or reserved handoff source")
             return {"state": value, "sha256": source_digest}
 
     def queue_apply(self, generation, expected_revision, request_file):

@@ -35,6 +35,10 @@ formal increment contract, engine, database or background scheduler is needed.
    writers and remaining work. Worktree creation needs no commit. If Git cannot
    provide isolation, stop affected writes and report the concrete prerequisite;
    do not fall back to editing the human checkout or initialize/commit it silently.
+   After opening the parent grant and before dispatch, bind its clean baseline
+   through [the commit owner](milestone-delivery.md#publish-locally-and-retire)
+   when the recorded destination is a non-default feature branch. Binding
+   records identity only. It never authorizes delivery.
 5. Keep that baseline clean and create a separate ephemeral integration candidate
    for the current slice. Read instructions at the destination, including project-specific files.
    Record the human and lead locations, branch, starting commit, scoped input
@@ -196,6 +200,90 @@ and eligible counts for each metric separately.
 - Hold affected acceptance for a missed applicable floor, missing mandatory
   evidence or an unproven required behavior. Continue independent work.
   Never change classifications or exclusions to improve a percentage.
+
+## Resolve blocked work
+
+Run this loop before parking an issue, on continuation, and when a dependency,
+test environment, failure or evidence changes. It is part of ordinary implementation.
+Use the current task state, evidence and queue. Preserve deadlines, repair budgets,
+uncertain effects and the original acceptance criterion.
+
+1. **Diagnose.** Record what was expected, what failed and the first divergence.
+   Use `troubleshoot` for unexplained failures. Inspect the actual caller,
+   owner, inputs, environment and prior attempts. Compare a passing control with
+   a failing case. Separate a product refusal that protects a real invariant
+   from a missing producer, a test setup error or unavailable external authority.
+2. **Design the smallest repair.** Trace missing evidence back to whoever
+   produces it. Check whether building, installing, generating or verifying
+   it is already part of the accepted task. Use `design` when an interface,
+   lifecycle or ownership decision is needed. Define invariants, the failure
+   case, independent postconditions and the affected consumers. Make a short
+   plan for this issue. Implement independent prerequisites in parallel when
+   admitted and dependent changes in order.
+3. **Implement and prove.** Fix the causal owner and add a regression test.
+   For selected deployment checks use [container testing](#optional-container-testing)
+   with `test-software-in-container`. Otherwise use the applicable authorized
+   project checks. Run a fresh trial from before the failure. Check the actual
+   installed entry point, state, rollback and cleanup as applicable. A simulated
+   issuer, a fixture-created product result or a weaker test cannot supply
+   missing approval. Keep local, installed and live evidence distinct.
+4. **Reassess.** Retest the original acceptance criterion and affected consumers,
+   review and align the combined candidate. If verified, record the proof, use
+   the queue owner's normal replan and acceptance operations where applicable,
+   refresh readiness and resume newly eligible work now. A failure routes back
+   to diagnosis with the new evidence. Never repeat an uncertain operation or
+   reset an exhausted budget. For a genuine external dependency, record the
+   narrow remaining input, owner, next action and revisit condition. Continue
+   independent work. Ask only when a specific unresolved decision requires it.
+
+For example, an isolated child may fail because a package is absent. Install
+the verified artifact in an authorized disposable environment and retest it.
+If a later request fails before the child starts, investigate that earlier
+boundary separately. Preserve an expected refusal for missing enrollment and
+verify the enrolled path through its actual producer when available.
+
+## Optional container testing
+
+Use `--test-in-container` as the user's explicit selection of the sibling
+`test-software-in-container` skill. Load its SKILL.md and required references.
+Ordinary implementation, a mention in a document or an available engine never
+selects it. Honor direct user selection of that skill and any narrower limits.
+Reject this modifier with status, pause, cancel or checkpoint before effects.
+Help remains report-only. The normal ownership, takeover, review, testing and
+approval rules still apply. The lead owns the result.
+
+1. **Select a check.** Use the frozen project and its supported deployment
+   path. For a package, select `--install` with the exact candidate artifact,
+   independent installed origin and version checks, startup, smoke checks and
+   applicable suites. For source-only work use `--test --test-target source`
+   with the relevant declared suites. Keep these campaigns separate. Select
+   upgrades, patches, migrations or preinstalled images only when specifically
+   requested with their required inputs. Never infer an all-tests campaign.
+2. **Prepare once.** Before execution, freeze the expected behavior, inputs,
+   suite inventory, image and platform, artifact digest, time and resource
+   limits. Use the sibling's preflight and `plan_matrix.py`. Reuse verified
+   matching baselines and build once per platform. Run one representative
+   case per setup before bounded parallel execution of independent cases.
+   Each trial gets fresh writable state. Keep setup and observation separate
+   from product actions. For routine dependency downloads, follow the
+   [same rules on start and resume](checkpoint-handoff.md#scope-of-handoff-restrictions).
+   Fetch and verify missing inputs before an offline test. If the product
+   must fetch dependencies itself, test that step through the declared
+   workflow and preserve its evidence. Honor explicit network limits. No implicit
+   production access, remote deployment, host installs or privileged mounts.
+3. **Verify and continue.** Require independent postconditions, exact suite
+   accounting, terminal receipts and cleanup of owned resources. Use the
+   sibling's `check_evidence.py` and retain private results with the tested
+   input identities, case counts, timings and cleanup status. Report failures
+   and INCOMPLETE checks separately. An unavailable skill, image, engine or
+   required input leaves the affected proof open. Continue independent work.
+   A container pass covers only the observed behavior on that platform.
+   Preserve any required live, kernel, hardware and release checks.
+4. **Resume safely.** Save the selection, scope, remaining checks and evidence
+   references in existing task state. On continuation honor that selection
+   unless changed by the user. Reconcile earlier effects and recheck identities.
+   Reuse valid evidence, rerun affected checks after drift, and keep prior
+   failures. Do not duplicate a completed campaign just because ownership moved.
 
 ## Implement and keep useful parallel work moving
 
@@ -534,10 +622,16 @@ needs user input. Do not stop at one completed increment when eligible accepted
 work remains. Preserve failures and explicit limits; a new session does not reset
 spend. Use the lightweight report below for progress and status.
 
+On explicit continuation, [release paused work](ready-queue.md#release-paused-work).
+Apply the [blocker resolution loop](#resolve-blocked-work) to outstanding dependencies.
+Zero ready tasks is a signal to resolve holds and scan the accepted scope.
+Do not stop for a missing live fixture when its local producer, tests or
+another independent component can still be implemented.
+
 `continue`/`--continue` use only the current native session's owned task context.
 Do not list, inspect or message other native sessions on this path. If there is
 no resumable owned task, tell the user to use `$implement --continue --takeover`.
-Only that explicit combination invokes the [takeover procedure](checkpoint-handoff.md)
+That combination and explicit `--deliver --takeover` invoke the [takeover procedure](checkpoint-handoff.md)
 to discover another owner, request release and verify the existing worktrees,
 checkpoint and owned processes before canonical ownership transfer. Resume the first unfinished integration, validation, commit, promotion
 or cleanup step and keep working; discovering a checkpoint or reporting status
@@ -555,6 +649,11 @@ with a handoff report, never automatic continuation or CLI exit.
 Disarm the heartbeat before pause, cancel, checkpoint or task completion; a
 stored or already-delivered reminder cannot authorize further work. Native Stop
 invalidation does not change the shared Stop decision or complete the objective.
+
+For explicit `--deliver`, follow [milestone delivery](milestone-delivery.md).
+It suspends backlog refill, keeps unfinished work open and uses the following
+destination checks. At existing reporting opportunities, suggest it under
+the [milestone guidance](milestone-delivery.md#when-to-suggest-delivery).
 
 At final selected-project delivery, reuse the user's recorded authority to
 reconcile only its isolated task delta into the recorded human checkout.

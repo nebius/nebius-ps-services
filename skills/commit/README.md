@@ -83,6 +83,9 @@ The primary lead can allocate a distinct finite follow-up beneath an active
 accepted task, using the same genuine current receipt and contained project
 scope. Immutable child allocations preserve earlier grants and consumed slices;
 they do not reopen closed tasks or authorize unrelated work.
+For [takeover after a restart](references/implement-local.md#resume-and-closure),
+the owner verifies persistent macOS directory identity and the released human
+branch and commit. Forward commits leave isolated predecessors unchanged.
 For a frozen history merge followed by a necessary repair, the existing owner
 can complete the preparatory merge and then register a distinct repair on the
 same worktree's new HEAD after releasing the old reservation. Implement keeps
@@ -223,6 +226,12 @@ Final status report
   acknowledgement of a reviewed hook-modified direct child.
 - `scripts/implement_local.py`: Finite native Implement slice registrations,
   exact scoped commits/merges, preservation checks and resumable ownership.
+- `scripts/implement_milestone.py` implements the protected local
+  [delivery and release procedure](../implement/references/milestone-delivery.md).
+  It rechecks worktrees on retry and verifies each removal target after
+  recording intent. It tracks accepted paths separately from the changes
+  needed to advance the checkout.
+  Only a verified release supports resuming on a proven replacement feature branch.
 - `scripts/implement_merge.py`: Private scoped merge implementation, loaded
   relative to its owning file so read-only consumers can load the transaction
   by absolute path without relying on ambient module search paths.

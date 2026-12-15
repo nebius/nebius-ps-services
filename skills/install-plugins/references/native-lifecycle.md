@@ -79,6 +79,13 @@ sign-in or missing local dependencies. Report these separately; never synthesize
 trust hashes, bypass trust, populate credentials in a manifest or accept
 marketplace-supplied code on the user's behalf. The current bundle does not invent future MCP servers.
 
+Local updates compare the prior receipt, source and installed contents to
+distinguish unchanged packages. They still perform the requested native update,
+approved application checks and any explicit hook step. Local marketplace
+policy exclusions apply to updates too. Pending MCP recovery blocks removal
+of the affected plugin. Force shutdown also requires a nonempty selection and
+no outstanding pause in that Codex home.
+
 Codex marketplace refresh can update other configured plugins. A requested
 single-plugin update refuses when that scope cannot be maintained. Claude
 removal uses `--keep-data`; removal preserves the marketplace and shared runtime
@@ -132,6 +139,27 @@ that could change criterion-relevant behavior. Already imported Python code, byt
 parity or absence of one cache-path match alone is insufficient evidence that all
 effects are independent. Inspect only the relevant consumer and mutation scope;
 do not create a new global process inventory or require all work to stop.
+
+If the selected Codex package includes the Implement heartbeat and you need
+to check for running consumers, use two separate tool calls from the primary
+session. First run `/usr/bin/id -u`. Substitute its numeric result for
+`<uid>` before submitting this exact command, including the single quotes.
+
+```text
+/usr/bin/pgrep -u <uid> -f 'implement_dispatch_heartbeat[.]py'
+```
+
+Capture only the returned PIDs. Never use inline Python to search process
+arguments for the helper name, append a pipeline or use shell substitution.
+The hook cannot prove that inline code only searches for the name.
+Exit 0 gives possible matches, including incidental mentions. Exit 1 means
+no match at that instant. Missing or untrusted tools, denials and other
+failures leave the observation unknown. Check the relevant owner and frozen
+inputs independently. No PID result grants authority to stop a process or
+skip the migration check. See the
+[Apple](https://raw.githubusercontent.com/apple-oss-distributions/adv_cmds/main/pkill/pkill.1)
+and [procps](https://gitlab.com/procps-ng/procps/-/raw/master/man/pgrep.1)
+manuals for lookup semantics.
 
 When actual effects are disjoint, run the supported installer while independent
 work continues, then recheck the affected pins. For example, a qualification using
@@ -208,3 +236,57 @@ raw output are private. A timeout requires application-side reconciliation.
   state and any recovery backup. A later unchanged install reruns the check.
   Defer host reload guidance until every participating application has a
   compatible state, including when another package succeeded.
+
+## Pausing a busy application server
+
+Use `--pause-mcp` only for local Codex installs and registered local updates.
+An ordinary install never pauses servers. The option does not authorize
+shutdown, hook trust, application migration or a new server on its own.
+It cannot resolve copied-runtime migration refusals.
+
+1. Require an existing enabled installation, the original trusted source,
+   matching private approval and the same declared MCP server in both packages.
+   Only an application-owned busy preflight triggers a new pause. Refuse
+   ambiguous dotted configuration paths and pre-existing disabled servers.
+2. Use the selected running daemon. Save only the binding, prior override and
+   recovery phase in a private file below
+   `$CODEX_HOME/plugins/install-plugins/pauses/`. Apply a version-checked
+   native change to the [bundled server setting](https://developers.openai.com/codex/config-reference/).
+   Reload user configuration and request
+   [MCP refresh](https://learn.chatgpt.com/docs/app-server#api-overview).
+   Refresh can reach other loaded conversations. A queued refresh cannot
+   establish that a process exited or that an active call finished.
+3. Retry the original preflight at most four times while busy. Another worker,
+   open connection or automatic restart can still block the upgrade. Check
+   pause ownership before replacement. Preserve all normal trust, application
+   locks, backup, delivery and state verification checks.
+4. Restore the prior override with a fresh version check on final preflight
+   refusal or after verified compatibility. Request refresh again. Report
+   `restored`, `not_paused` or `recovery_required` independently of activation.
+   A restored server may reconnect on demand.
+
+When a verified in-session caller still sees `APPLICATION_BUSY` after all
+retries, the first attempt can report `waiting_for_idle` and exit nonzero
+before package replacement. Only the selected override remains disabled.
+End the turn and repeat the same command after active turns finish. No
+background process waits for a quiet period. The next attempt consumes that
+deferral, rechecks trust and preflight, and restores on a second busy refusal.
+An invocation outside Codex restores immediately on a busy refusal.
+
+If delivery or compatibility is uncertain, keep the setting disabled and
+retain the private record. Inspect the application owner's health and backup
+evidence, then repeat the same approved local operation with `--pause-mcp`.
+A matching interrupted pause can resume even when package bytes are unchanged.
+A conflicting edit, ambiguous initial write or changed binding requires owner
+reconciliation. Verify the exact setting and application compatibility before
+manually resolving an ambiguous record. Never automatically enable a server
+on uncertain evidence. Never use a shutdown fallback.
+
+Run the offline regressions from the skills directory. The optional second
+command uses a disposable home and a real local Codex app-server with two
+synthetic conversations and no model turns.
+
+```bash
+python3 -B install-plugins/scripts/test_plugin_pause.py
+TEST_CODEX_MCP_PAUSE=1 python3 -B install-plugins/scripts/test_native_pause.py
+```

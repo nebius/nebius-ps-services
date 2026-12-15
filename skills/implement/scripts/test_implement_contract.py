@@ -114,6 +114,33 @@ class ImplementContractTests(unittest.TestCase):
         self.assertIn(anchor, (ROOT / "references/implementation-loop.md").read_text())
         self.assertIn("## Frozen history merge followed by a necessary repair", cleanup)
 
+    def test_unblock_work_is_part_of_the_normal_loop(self):
+        for name in ("SKILL.md", "README.md"):
+            self.assertIn("implementation-loop.md#resolve-blocked-work", (ROOT / name).read_text())
+        text = (ROOT / "references/implementation-loop.md").read_text()
+        section = " ".join(text.split("## Resolve blocked work", 1)[1].split("## ", 1)[0].split())
+        for item in ("before parking", "troubleshoot", "design", "producer",
+                     "test-software-in-container", "original acceptance criterion",
+                     "fresh trial", "independent", "replan", "uncertain effects",
+                     "next action", "revisit condition"):
+            with self.subTest(item=item):
+                self.assertIn(item, section)
+
+    def test_container_selection_is_explicit_scoped_and_evidence_based(self):
+        skill = (ROOT / "SKILL.md").read_text()
+        readme = (ROOT / "README.md").read_text()
+        for surface in (skill, readme):
+            self.assertIn("implementation-loop.md#optional-container-testing", surface)
+            self.assertIn("--continue --takeover --test-in-container", surface)
+        loop = (ROOT / "references/implementation-loop.md").read_text()
+        section = loop.split("## Optional container testing", 1)[1].split("\n## ", 1)[0]
+        for phrase in ("explicit selection", "test-software-in-container", "--install",
+                       "--test --test-target source", "plan_matrix.py", "check_evidence.py",
+                       "fresh writable state", "matching baselines", "installed origin",
+                       "INCOMPLETE", "independent work", "production"):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, " ".join(section.split()))
+
     def test_public_interface_and_explicit_policy(self):
         self.assertEqual(contract(ROOT)[0], "PASS")
 
@@ -341,6 +368,20 @@ class ImplementContractTests(unittest.TestCase):
         self.assertIn("invent", combined)
         self.assertIn("status", combined)
 
+    def test_milestone_contract_and_recovery(self):
+        for name in ("SKILL.md", "README.md"):
+            surface = (ROOT / name).read_text()
+            self.assertIn("$implement --deliver [project-folder]", surface)
+            self.assertIn("$implement --deliver --takeover [project-folder]", surface)
+            self.assertIn("references/milestone-delivery.md", surface)
+        procedure = " ".join((ROOT / "references/milestone-delivery.md").read_text().split())
+        for phrase in ("DELIVERING", "DELIVERY_BLOCKED", "DELIVERED_CLEANUP_PENDING",
+                       "DELIVERED_PAUSED", "COMPLETED", "three active development days",
+                       "implement-deliver", "implement-release", "implement-restart",
+                       "ordinary checkpoint", "non-default", "squash", "no new dispatch"):
+            self.assertIn(phrase, procedure)
+        self.assertIn("--deliver --takeover", (ROOT / "agents/openai.yaml").read_text())
+
     def test_continue_requires_explicit_takeover_for_foreign_sessions(self):
         skill = (ROOT / "SKILL.md").read_text()
         handoff = (ROOT / "references/checkpoint-handoff.md").read_text()
@@ -354,6 +395,53 @@ class ImplementContractTests(unittest.TestCase):
         cases = json.loads((ROOT / "evals/evals.json").read_text())["evals"]
         self.assertTrue(any("--continue --takeover" in c["prompt"] and
                             "owner" in c["prompt"] for c in cases))
+
+    def test_takeover_keeps_dependency_downloads_separate_from_offline_trials(self):
+        for name in ("SKILL.md", "README.md", "references/checkpoint-handoff.md",
+                     "references/implementation-loop.md"):
+            with self.subTest(name=name):
+                rules = " ".join((ROOT / name).read_text().split())
+                self.assertIn("dependency downloads", rules)
+        handoff = " ".join((ROOT / "references/checkpoint-handoff.md").read_text().split())
+        for phrase in ("without asking again", "offline trial", "package sources",
+                       "locked versions", "network restriction", "sealed predecessor"):
+            self.assertIn(phrase, handoff)
+        self.assertNotIn("install the verified build offline", handoff)
+
+    def test_checkpoint_separates_stop_steps_from_continuing_limits(self):
+        handoff = (ROOT / "references/checkpoint-handoff.md").read_text()
+        section = "## Scope of handoff restrictions"
+        self.assertIn(section, handoff)
+        rules = " ".join(handoff.split(section, 1)[1].split("## ", 1)[0].split())
+        for instruction in ("source, affected action and end condition",
+                            "during checkpoint only", "earlier handoffs",
+                            "original user instructions", "fresh isolated trial",
+                            "uncertain effects", "no new authority"):
+            with self.subTest(instruction=instruction):
+                self.assertIn(instruction, rules)
+        link = "checkpoint-handoff.md#scope-of-handoff-restrictions"
+        self.assertIn(link, (ROOT / "SKILL.md").read_text())
+        self.assertIn(link, (ROOT / "README.md").read_text())
+        self.assertGreaterEqual(handoff.count("](#scope-of-handoff-restrictions)"), 2)
+
+    def test_resume_routes_both_paths_to_release_and_independent_work(self):
+        for name in ("SKILL.md", "README.md", "references/checkpoint-handoff.md",
+                     "references/implementation-loop.md"):
+            with self.subTest(name=name):
+                self.assertIn("ready-queue.md#release-paused-work", (ROOT / name).read_text())
+        instructions = (ROOT / "references/ready-queue.md").read_text()
+        release = " ".join(instructions.split("## Release paused work", 1)[1].split("## ", 1)[0].split())
+        for step in ("trigger=resume", "replan", "hold: null", "even if the ready target is full",
+                     "independently testable local work", "uncertain effects"):
+            self.assertIn(step, release)
+
+    def test_restart_checks_keep_human_and_isolated_histories_separate(self):
+        handoff = (ROOT / "references/checkpoint-handoff.md").read_text()
+        restart = handoff.split("### Restart and human commits", 1)[1].split("### ", 1)[0]
+        for condition in ("--expected-origin-ref", "--expected-origin-head",
+                          "descendant on that branch", "recorded isolated bases",
+                          "A reboot cannot release", "entire family belongs"):
+            self.assertIn(condition, " ".join(restart.split()))
 
     def test_read_only_takeover_preserves_effect_boundaries(self):
         handoff = " ".join(

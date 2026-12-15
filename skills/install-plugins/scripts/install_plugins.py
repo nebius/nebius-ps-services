@@ -18,9 +18,10 @@ import tempfile
 from plugin_native import (InstallError, Native, catalog, fingerprint, git_root,
                            local_package, manifest, name, read_json, regular,
                            remote_source, selector, safe_directory)
-from plugin_migration import Migration, atomic, recover_pending
+from plugin_migration import Migration, atomic, pending_journal, recover_pending
 from plugin_shutdown import force_shutdown
-from plugin_state import MESSAGES, prepare
+from plugin_state import MESSAGES
+from plugin_pause import McpPauses
 from plugin_payload import installed_snapshot, snapshot, skill_directories, verify_installed, verify_source
 
 
@@ -37,12 +38,16 @@ def parser():
     result.add_argument("--all", action="store_true", help="Explicitly select all installable remote entries")
     result.add_argument("--ref", help="Remote Git ref")
     result.add_argument("--agent", choices=("codex", "claude"), default=None, help="Target host (default: executing agent)")
+    result.add_argument("--pause-mcp", action="store_true",
+                        help="On approved busy local Codex upgrades, pause just the declared MCP server and request host-wide MCP refresh without stopping Codex")
     result.add_argument("--force", action="store_true", help="Stop this user's Codex sessions and child jobs first; requires --local --agent codex from an external terminal")
     result.add_argument("--trust-and-enable-hooks", action="store_true", help="Authorize native trust and enablement for selected installed plugin hooks; no second confirmation")
     return result
 
 
 def validate(args):
+    if any(value == "" for value in (args.local, args.remote, args.update, args.remove, args.ref)):
+        raise InstallError("INVALID_OPTIONS", "Supply a nonempty value or omit the optional argument")
     if args.trust_and_enable_hooks and (args.check is not None or args.remove is not None):
         raise InstallError("INVALID_OPTIONS", "--trust-and-enable-hooks applies only to installation or update")
     if args.force and (args.local is None or args.agent != "codex"):
@@ -201,6 +206,8 @@ def local_update_package(native, source, plugin_id):
     matches = [entry for entry in data["plugins"] if entry["name"] == plugin]
     if len(matches) != 1:
         raise InstallError("UNKNOWN_PLUGIN", "Installed plugin is absent from its local marketplace")
+    if matches[0].get("policy", {}).get("installation") == "NOT_AVAILABLE":
+        raise InstallError("PLUGIN_UNAVAILABLE", "Marketplace policy excludes the selected plugin")
     return local_package(root, matches[0])
 
 
@@ -254,7 +261,8 @@ def failure_details(exc, args, native):
             scripts = package / "install-plugins/scripts"
             # Use the persistent selected checkout, never this running snapshot
             # or an installed copy that the migration may retire.
-            for module in ("install_plugins.py", "plugin_native.py", "plugin_migration.py", "plugin_source.py", "plugin_shutdown.py", "plugin_hooks.py", "plugin_hook_rpc.py", "plugin_hook_socket.py"):
+            for module in ("install_plugins.py", "plugin_native.py", "plugin_migration.py", "plugin_source.py", "plugin_shutdown.py", "plugin_hooks.py", "plugin_hook_rpc.py", "plugin_hook_socket.py",
+                           "plugin_payload.py", "plugin_pause.py", "plugin_state.py"):
                 regular(scripts / module)
             home = str(Path(native.env.get("HOME", str(Path.home()))).resolve())
             host_home = "CODEX_HOME" if native.agent == "codex" else "CLAUDE_CONFIG_DIR"
@@ -263,6 +271,8 @@ def failure_details(exc, args, native):
                 command.append("INSTALL_PLUGINS_HOOK_SOURCE_DIGEST=" + continuation_basis(args, native, root))
             command += [sys.executable, "-B", str(scripts / "install_plugins.py"),
                         "--local", str(root), "--agent", native.agent]
+            if args.pause_mcp:
+                command.append("--pause-mcp")
             if args.force:
                 command.append("--force")
             if args.trust_and_enable_hooks:
@@ -284,7 +294,8 @@ def continuation_basis(args, native, root):
         packages.append((entry["name"], snapshot(package, native.agent, local=True).source_digest))
     scope = {"agent": native.agent, "home": str(native.home.resolve()),
              "user_home": str(Path(native.env.get("HOME", str(Path.home()))).resolve()),
-             "root": str(root), "marketplace": data["name"], "packages": sorted(packages)}
+             "root": str(root), "marketplace": data["name"], "packages": sorted(packages),
+             "pause_mcp": args.pause_mcp}
     return hashlib.sha256(json.dumps(scope, sort_keys=True).encode()).hexdigest()
 
 
@@ -356,9 +367,23 @@ def require_no_pending_recovery(native):
     base = native.home / "plugins/install-plugins/backups"
     safe_directory(base)
     for journal in base.glob("*/journal.json"):
-        data = read_json(journal)
-        if not isinstance(data, dict) or data.get("status") not in {"complete", "rolled-back"}:
+        if pending_journal(journal) is not None:
             raise InstallError("RECOVERY_REQUIRED", "Resolve the pending migration without --force before requesting session shutdown")
+
+
+def prepare_state(pauses, native, installed, source, expected, report):
+    plugin_id = report["plugin"]
+    old = installed.get(plugin_id)
+
+    def inspect_installed():
+        plugin, market = selector(plugin_id)
+        root = installed_root(native, old)
+        safe_directory(root)
+        if root.parent != native.home / "plugins/cache" / market / plugin or root.name != old.get("version"):
+            raise InstallError("MCP_PAUSE_UNVERIFIED", "Cannot verify installed server ownership")
+        return component_report(native, plugin_id, root)
+
+    return pauses.prepare(source, expected, report, old, inspect_installed)
 
 
 def run(args, native=None):
@@ -367,6 +392,8 @@ def run(args, native=None):
         "claude" if os.environ.get("CLAUDECODE") == "1" else "codex")
     if agent not in {"codex", "claude"}:
         raise InstallError("UNKNOWN_HOST", "Select --agent codex or --agent claude")
+    if args.pause_mcp and (agent != "codex" or args.force or args.local is None and not args.update):
+        raise InstallError("INVALID_OPTIONS", "--pause-mcp requires a local Codex install or local-source update without --force")
     native = native or Native(agent)
     consent = native.env.get("INSTALL_PLUGINS_HOOK_SOURCE_DIGEST")
     if consent is not None:
@@ -376,16 +403,22 @@ def run(args, native=None):
     if args.check is not None:
         return check(native, args.check)
     shutdown = {}
-    with explain_failures(args, native, shutdown), operation_lock(native) as directory:
+    # Normalize filesystem failures before pause cleanup attaches recovery details.
+    with (operation_lock(native) as directory, McpPauses(native, args.pause_mcp) as pauses,
+          explain_failures(args, native, shutdown)):
         if args.force:
+            pauses.require_clear()
             require_no_pending_recovery(native)
-            _, _, _, _, paths = local_preflight(args, native, check_quiescence=False)
+            _, _, entries, _, paths = local_preflight(args, native, check_quiescence=False)
+            if not entries:
+                raise InstallError("INVALID_FORCE_SOURCE", "No installable local packages selected for --force")
             force_shutdown(native, paths, shutdown)
         recover_pending(native)
         if args.remove or args.update:
             before = native.installed(selector(args.remove or args.update)[1])
             installed = {r["id"]: r for r in before if r.get("scope", "user") == "user"}
         if args.remove:
+            pauses.require_clear(args.remove)
             if args.remove not in installed:
                 return {"agent": agent, "action": "remove", "results": [{"plugin": args.remove, "status": "already_absent"}]}
             path = receipt(directory, args.remove)
@@ -402,26 +435,39 @@ def run(args, native=None):
             if len(sources) != 1:
                 raise InstallError("UNKNOWN_SOURCE", "Installed marketplace source is ambiguous")
             package = local_update_package(native, sources[0], args.update)
+            if args.pause_mcp and not package:
+                raise InstallError("INVALID_OPTIONS", "--pause-mcp requires a registered local package")
             expected = plan = None
+            unchanged = False
             if package:
                 source_report = component_report(native, args.update, package)
                 expected = snapshot(package, agent, local=True)
+                current = installed_root(native, installed[args.update])
+                observed = snapshot(current, agent, local=agent == "claude")
+                prior_path = receipt(directory, args.update)
+                prior = read_json(prior_path) if prior_path.exists() else {}
+                if not isinstance(prior, dict):
+                    raise InstallError("INVALID_METADATA", "Installation receipt must be an object")
+                # In-place Claude installs may already reflect edits to the checkout.
+                unchanged = (installed[args.update].get("enabled") is True
+                             and prior.get("source_digest") == expected.source_digest
+                             and observed.payload_digest == prior.get("installed_digest") == expected.payload_digest
+                             and (agent != "claude" or observed.source_digest == expected.source_digest))
+            else:
+                pauses.require_clear(args.update)
             if agent == "codex":
                 if any(r["id"] != args.update and selector(r["id"])[1] == market for r in before):
                     raise InstallError("UPDATE_SCOPE", "Codex marketplace refresh may update other plugins; use an explicitly scoped marketplace operation")
                 if package:
                     source = Path(sources[0]["marketplaceSource"]["source"])
-                    plan = prepare(native, source, expected, source_report)
+                    plan = prepare_state(pauses, native, installed, source, expected, source_report)
+                    pauses.delivery(args.update)
                 source_type = sources[0].get("marketplaceSource", {}).get("sourceType")
                 if source_type == "git":
                     native.call("marketplace", "upgrade", market)
                 root = native.install(args.update)
             else:
                 if package:
-                    current = installed_root(native, installed[args.update])
-                    # A safe old cache can differ from the new source, including
-                    # its alias map. Enforce new-source equality after refresh.
-                    observed = snapshot(current, agent, local=True)
                     root = native.install(args.update, refresh=observed.source_digest != expected.source_digest)
                 else:
                     native.call("update", args.update, "--scope", "user")
@@ -432,7 +478,6 @@ def run(args, native=None):
             if package:
                 verify_source(expected, agent, local=True)
                 installed_digest = verify_installed(expected, root, agent, local=True)
-                prior_path = receipt(directory, args.update)
                 record = {"plugin": args.update, "source_digest": expected.source_digest,
                           "installed_digest": installed_digest, "installed_path": str(root),
                           "source": sources[0].get("marketplaceSource", {}).get("source", sources[0].get("path")),
@@ -441,10 +486,11 @@ def run(args, native=None):
                        regular(prior_path) if prior_path.exists() else None)
             if not package:
                 installed_digest = fingerprint(root)
-            report = {**component_report(native, args.update, root), "status": "updated"}
+            report = {**component_report(native, args.update, root), "status": "unchanged" if unchanged else "updated"}
             if plan:
                 report["application_state"] = plan.complete(native, root, report)
-            return {"agent": agent, "action": "update", "results": [complete_hooks(native, args, report, root, directory, installed_digest)]}
+            pauses.results.append(complete_hooks(native, args, report, root, directory, installed_digest))
+            return {"agent": agent, "action": "update", "results": pauses.results}
         if args.local is not None:
             root, data, entries, installed, _ = local_preflight(args, native)
             source = str(root)
@@ -460,18 +506,20 @@ def run(args, native=None):
             entries = selected_entries(data, args)
             before = native.installed(market)
             installed = {r["id"]: r for r in before if r.get("scope", "user") == "user"}
-        results = []
+        results = pauses.results
         for entry in entries:
             plugin_id = entry["name"] + "@" + market
             migration = None
             try:
                 package = local_package(root, entry)
+                if not package or args.local is None:
+                    pauses.require_clear(plugin_id)
                 expected = snapshot(package, agent, local=args.local is not None) if package else None
                 plan = None
                 if package:
                     source_report = component_report(native, plugin_id, package)
                     if args.local is not None:
-                        plan = prepare(native, root, expected, source_report)
+                        plan = prepare_state(pauses, native, installed, root, expected, source_report)
                 prior_path = receipt(directory, plugin_id)
                 prior = read_json(prior_path) if prior_path.exists() else {}
                 if not isinstance(prior, dict):
@@ -481,34 +529,34 @@ def run(args, native=None):
                     migration = Migration(native, package)
                     if migration.inspect() and old:
                         raise InstallError("MIXED_INSTALLATION", "Existing native and copied installations require reconciliation before migration")
+                installed_path = None
                 if old and old.get("enabled") is True and expected and prior.get("source_digest") == expected.source_digest:
                     observed_root = installed_root(native, old)
                     observed = installed_snapshot(expected, observed_root, agent, local=args.local is not None)
                     if observed.payload_digest == prior.get("installed_digest") == expected.payload_digest:
                         verify_source(expected, agent, local=args.local is not None)
-                        results.append({**component_report(native, plugin_id, observed_root), "status": "unchanged",
-                                        "_hook_root": observed_root, "_hook_digest": observed.payload_digest,
-                                        "_state_plan": plan})
-                        continue
-                if migration:
-                    migration.apply()
-                installed_path = native.install(plugin_id, refresh=bool(old))
-                report = component_report(native, plugin_id, installed_path)
-                if package:
-                    verify_source(expected, agent, local=args.local is not None)
-                    installed_digest = verify_installed(expected, installed_path, agent, local=args.local is not None)
-                else:
-                    installed_digest = fingerprint(installed_path)
-                record = {"plugin": plugin_id, "source_digest": expected.source_digest if expected else None,
-                          "installed_digest": installed_digest, "source": source,
-                          "ref": args.ref, "installed_path": str(installed_path)}
-                atomic(prior_path, (json.dumps(record, indent=2) + "\n").encode(), regular(prior_path) if prior_path.exists() else None)
-                if migration:
-                    migration.finish()
-                    if migration.backup:
-                        report["migration_backup"] = str(migration.backup)
-                results.append({**report, "status": "installed", "_hook_root": installed_path, "_hook_digest": installed_digest,
-                                "_state_plan": plan})
+                        installed_path, installed_digest = observed_root, observed.payload_digest
+                        report = {**component_report(native, plugin_id, installed_path), "status": "unchanged"}
+                if installed_path is None:
+                    if migration:
+                        migration.apply()
+                    pauses.delivery(plugin_id)
+                    installed_path = native.install(plugin_id, refresh=bool(old))
+                    report = component_report(native, plugin_id, installed_path)
+                    if package:
+                        verify_source(expected, agent, local=args.local is not None)
+                        installed_digest = verify_installed(expected, installed_path, agent, local=args.local is not None)
+                    else:
+                        installed_digest = fingerprint(installed_path)
+                    record = {"plugin": plugin_id, "source_digest": expected.source_digest if expected else None,
+                              "installed_digest": installed_digest, "source": source,
+                              "ref": args.ref, "installed_path": str(installed_path)}
+                    atomic(prior_path, (json.dumps(record, indent=2) + "\n").encode(), regular(prior_path) if prior_path.exists() else None)
+                    if migration:
+                        migration.finish()
+                        if migration.backup:
+                            report["migration_backup"] = str(migration.backup)
+                    report["status"] = "installed"
             except (InstallError, OSError, ValueError) as exc:
                 if migration and migration.applied:
                     # Reconcile native effects before restoring old registrations.
@@ -532,17 +580,52 @@ def run(args, native=None):
                 if migration and migration.backup:
                     failure["migration_backup"] = str(migration.backup)
                 results.append(failure)
-        # Trust errors cannot enter the installation/migration rollback above.
-        for index, report in enumerate(results):
-            hook_root = report.pop("_hook_root", None)
-            hook_digest = report.pop("_hook_digest", None)
-            plan = report.pop("_state_plan", None)
+                continue
+
+            # Finish this package before starting another potentially slow or
+            # interruptible delivery. Hook failures cannot enter migration rollback.
             if plan:
-                report["application_state"] = plan.complete(native, hook_root, report)
-            if hook_root is not None:
-                results[index] = complete_hooks(native, args, report, hook_root, directory, hook_digest)
+                try:
+                    pauses.delivery(plugin_id)
+                    report["application_state"] = plan.complete(native, installed_path, report)
+                except InstallError:
+                    report["application_state"] = {"status": "incomplete", "code": "APPLICATION_UNVERIFIED"}
+            results.append(complete_hooks(native, args, report, installed_path, directory, installed_digest))
         return {"agent": agent, "action": "install", "results": results,
                 **({"shutdown": shutdown} if shutdown else {})}
+
+
+def hook_summary(row, agent):
+    completion = row.get("hook_completion")
+    if completion == "incomplete":
+        message = " Requested hook setup is incomplete; the package was retained."
+        if row.get("hook_code") == "HOOK_RELOAD_UNCONFIRMED":
+            message += " Approval saved. Check /hooks in the calling session."
+        return message
+    if completion == "unavailable":
+        return " Hook inspection unavailable. Review hook policy in the host."
+    if agent != "codex":
+        return ""
+    if completion == "complete":
+        if row.get("hook_runtime_reload") == "requested":
+            return " Hook approval saved and daemon reload requested."
+        if row.get("hook_runtime_reload") == "new_session_required":
+            return " Hook approval saved by a separate server. Existing sessions were not refreshed."
+    if row.get("hook_trust") == "native_review_not_verified":
+        return (" Hook trust unchanged. Even a skill-only edit may require approval."
+                " Review /hooks or repeat the operation with --trust-and-enable-hooks.")
+    message = ""
+    if row.get("hook_trust") == "review_required":
+        message += " Hook approval required. Review /hooks."
+    if row.get("hook_enablement") == "disabled":
+        message += " Some hooks are disabled. Review /hooks."
+    return message
+
+
+PAUSE_ERRORS = {
+    "MCP_PAUSE_PENDING": "MCP pause pending. Resolve the previous operation with --pause-mcp first.",
+    "MCP_PAUSE_UNVERIFIED": "MCP pause unverified. Inspect the application and selected setting before retrying.",
+}
 
 
 def operator_summary(output):
@@ -560,6 +643,8 @@ def operator_summary(output):
     # A reload affects the whole host, even if another package succeeded.
     state_unresolved = any(
         row.get("code") in MESSAGES
+        or row.get("code") in PAUSE_ERRORS
+        or row.get("mcp_pause", {}).get("status") in {"recovery_required", "waiting_for_idle"}
         or row.get("application_state", {}).get("status") in {"incomplete", "not_authorized"}
         for row in output["results"]
     )
@@ -571,6 +656,8 @@ def operator_summary(output):
             message = "Installed package inspected; no changes made."
         if row.get("code") in MESSAGES:
             message = "Application preflight blocked installation. " + MESSAGES[row["code"]]
+        elif row.get("code") in PAUSE_ERRORS:
+            message = PAUSE_ERRORS[row["code"]]
         state = row.get("application_state", {})
         if state.get("status") == "incomplete":
             message += " Application state incomplete. Package retained. " + MESSAGES[state["code"]]
@@ -582,15 +669,24 @@ def operator_summary(output):
             message += f" Application state current at version {state['expected']}."
         elif state.get("status") == "absent":
             message += " Application state absent. No database created."
+        pause = row.get("mcp_pause", {})
+        if pause.get("status") == "waiting_for_idle":
+            message = ("Application still busy. MCP pause retained before replacement. Let active turns finish, "
+                       "then repeat the same operation with --pause-mcp. No background retry.")
+        elif pause.get("status") == "restored":
+            message += " MCP setting restored. Refresh requested. Codex was not stopped."
+        elif pause.get("status") == "recovery_required":
+            message += " MCP recovery required. Check application health and the selected setting before retrying with --pause-mcp."
         if status in {"installed", "updated", "unchanged"}:
             message += " Runtime activation remains unverified."
-            if row.get("hook_completion") == "incomplete":
-                message += " Requested hook setup is incomplete; the package was retained."
+            message += hook_summary(row, output.get("agent"))
             missing = row.get("missing_mcp_dependencies", [])
             if missing:
                 message += " Missing MCP launch dependencies: " + ", ".join(json.dumps(name) for name in missing) + "."
-            if row.get("reload") == "new_session_required" and state_unresolved:
+            if state_unresolved:
                 message += " Verify application compatibility before reloading the host."
+            elif pause.get("status") == "restored":
+                message += " Verify the selected server in a fresh session."
             elif row.get("reload") == "new_session_required":
                 message += (
                     " Start a fresh host session or use its supported reload, "
@@ -632,6 +728,7 @@ def main(argv=None):
         print(json.dumps(output, indent=2), flush=True)
         emit_operator_summary(operator_summary(output))
         return 1 if any(r["status"] in {"failed", "inspection_unavailable"}
+                        or r.get("mcp_pause", {}).get("status") == "recovery_required"
                         or r.get("hook_completion") == "incomplete"
                         or r.get("application_state", {}).get("status") == "incomplete"
                         for r in output["results"]) else 0
@@ -641,8 +738,14 @@ def main(argv=None):
         if isinstance(exc, InstallError) and exc.details:
             failure["details"] = exc.details
         print(json.dumps(failure))
-        emit_operator_summary(MESSAGES.get(failure["code"],
-                                            "Package operation failed; inspect the JSON diagnostics for partial effects."))
+        pause = failure.get("details", {}).get("mcp_pause", {}).get("status")
+        if pause == "waiting_for_idle":
+            emit_operator_summary("MCP pause retained. Let active turns finish, then retry this update with --pause-mcp.")
+            return 1
+        if pause == "recovery_required":
+            emit_operator_summary("MCP recovery required. Inspect the application and configuration before retrying with --pause-mcp.")
+        emit_operator_summary(PAUSE_ERRORS.get(failure["code"]) or MESSAGES.get(
+            failure["code"], "Package operation failed; inspect the JSON diagnostics for partial effects."))
         return 1
 
 

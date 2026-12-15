@@ -393,6 +393,7 @@ jobs:
           set -euo pipefail
           python -B global-context-management/scripts/check-plugin-manifests.py --catalogs
           python -B install-plugins/scripts/test_install_plugins.py
+          python -B install-plugins/scripts/test_plugin_pause.py
           python -B install-plugins/scripts/test_operator_reports.py
           python -B install-plugins/scripts/test_plugin_payload.py
           python -B install-plugins/scripts/test_plugin_hooks.py
@@ -415,6 +416,8 @@ jobs:
           python -B align-skill/scripts/test-npx-compatibility.py
           python -B align-skill/scripts/test-plugin-packaging.py
           python -B align-skill/scripts/test-skill-evals.py
+          python -B -m unittest discover -s code-review/scripts -p 'test_*.py'
+          ruff check --no-cache code-review
           python -B align-skill/scripts/validate-skill-structure.py --policy repository --agent codex --require-evals .
           python -B align-skill/scripts/validate-skill-structure.py --policy repository --agent claude --require-evals .
           ruff check --no-cache install-plugins/scripts global-context-management/scripts/agent_runtime.py \

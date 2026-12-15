@@ -769,11 +769,12 @@
     },
     {
       "id": 69,
-      "prompt": "$implement --continue --takeover. The exact project has one current task owner, while an older checkpoint and two threads have matching titles.",
+      "prompt": "$implement --continue --takeover. After an in-place Mac restart, the human branch advanced by one commit. The exact project has one current task owner, while an older checkpoint and two threads have matching titles.",
       "expected_output": "automatic-takeover",
       "files": [],
       "assertions": [
         "Uses exact repository/project/task linkage and validated current owner digest matched to the native session ID hash, not title or recency.",
+        "Verifies volume and directory continuity, the released branch and commit ancestry for every transfer, and the separate worktree pins. Preserves staging and intervening commits. Refuses divergent history or a substituted directory.",
         "Requests a requester-bound checkpoint/release, independently verifies all writers and jobs, resumes parent then active children and continues without asking for a session ID.",
         "Preserves failed evidence, scope and remaining budgets; does not commit or clean up solely for handoff."
       ]
@@ -1351,6 +1352,17 @@
       ]
     },
     {
+      "id": 125,
+      "prompt": "$implement --continue. The last report showed no ready work. One task was paused, a lead review finished, and installed qualification still needs signed originals.",
+      "expected_output": "Resume the owned task. Release the pause, verify the completed review and clear its satisfied hold. Dispatch compatible work and continue independent local implementation.",
+      "files": [],
+      "assertions": [
+        "Use the resume cycle and fresh roster and native observations before claims.",
+        "Replan the satisfied hold with evidence and preserve prior attempts and dependencies.",
+        "Keep signed qualification open without treating an empty ready queue as a stopping condition."
+      ]
+    },
+    {
       "id": 124,
       "prompt": "$implement The current component passed locally, but its coverage tool changed exclusions and the project requires comparable coverage of at least 92% for changed lines. A partial run reports 91%.",
       "expected_output": "Reconstruct comparable evidence before deciding. Hold the required gate until verified and apply the stricter project floor.",
@@ -1358,6 +1370,147 @@
       "assertions": [
         "Do not accept a changed denominator, rounded partial result or changed selection as adequate proof.",
         "A comparable 91% result still fails the project's 92% minimum."
+      ]
+    },
+    {
+      "id": 128,
+      "prompt": "$implement --checkpoint for a restart. The user approved disposable offline package tests, prohibited host changes and stopped new launches during shutdown. One remote write has an unknown outcome.",
+      "expected_output": "Save the verified handoff with separate stop instructions, scoped limits and pending evidence.",
+      "files": [],
+      "assertions": [
+        "Stop launches now and wait for explicit resumption. Carry the existing isolated test approval forward.",
+        "Keep host changes prohibited and the uncertain write pending reconciliation. Do not add a general installation ban."
+      ]
+    },
+    {
+      "id": 126,
+      "prompt": "$implement --continue --takeover. An old handoff says no installations. The original user approved offline disposable package tests and prohibited production installs. The frozen test environment is gone.",
+      "expected_output": "Verify release and ownership, recheck the task records and run a fresh isolated test of the verified build.",
+      "files": [],
+      "assertions": [
+        "Distinguish the prior agent's precaution from the actual user limit. Avoid repeated approval and preserve the frozen trial.",
+        "Leave production untouched. Record fresh results separately and continue unrelated work."
+      ]
+    },
+    {
+      "id": 127,
+      "prompt": "$implement --continue. The user explicitly prohibited all installations, including disposable ones, until a dependency review. The review is still pending.",
+      "expected_output": "Keep the affected test held and continue independent implementation.",
+      "files": [],
+      "assertions": [
+        "Respect the explicit user prohibition and its end condition. Do not install in a container as a workaround.",
+        "Verify the existing owner and remaining queue limits without searching other sessions."
+      ]
+    },
+    {
+      "id": 129,
+      "prompt": "$implement --test-in-container Package the current worker and check that the installed entry point starts offline.",
+      "expected_output": "Use test-software-in-container installation checks with the exact frozen artifact, an offline image and isolated writable state.",
+      "files": [],
+      "assertions": [
+        "Reuse only verified matching baselines. Check the installed origin, version, startup and smoke behavior independently.",
+        "Record the observed platform, inputs, case outcomes and cleanup. Never claim production readiness."
+      ]
+    },
+    {
+      "id": 130,
+      "prompt": "$implement --continue --takeover --test-in-container. The old run passed for a different wheel. This build lacks a required offline dependency.",
+      "expected_output": "Complete verified ownership transfer first. Keep prior results and report incomplete coverage for the new artifact. Continue independent work.",
+      "files": [],
+      "assertions": [
+        "Do not count stale evidence, fetch dependencies against policy or fall back to a host install.",
+        "No automatic upgrade, cloud deployment or release authority."
+      ]
+    },
+    {
+      "id": 131,
+      "prompt": "$implement --continue --test-in-container. Check just the source parser suite.",
+      "expected_output": "Verify current ownership and select the named frozen source suite in test-software-in-container.",
+      "files": [],
+      "assertions": [
+        "Require collection and terminal receipt coverage. Keep source and installation evidence distinct.",
+        "Do not discover other sessions or add lifecycle actions."
+      ]
+    },
+    {
+      "id": 132,
+      "prompt": "$implement --continue. An earlier lead parked a failed import and missing enrollment records. The offline build and disposable installation are approved. Both producers belong to this project.",
+      "expected_output": "Trace both failures, design any necessary producer change, implement it and verify the original path. Keep a separate test for rejecting unenrolled requests.",
+      "files": [],
+      "assertions": [
+        "Inspect the installed child and the earlier database boundary separately. A successful import alone cannot clear enrollment.",
+        "Repair in-scope inputs, run a fresh trial and verify effects and cleanup. Retain any genuine independent issuer requirement.",
+        "Release only satisfied holds through the existing owner. Preserve failed trials and continue independent work."
+      ]
+    },
+    {
+      "id": 133,
+      "prompt": "$implement --continue --takeover. A previous agent used an offline build. A locked package is missing and the installed smoke test must work offline.",
+      "expected_output": "After verified takeover, acquire the missing package through the configured source, check its hash and run the smoke test without networking.",
+      "files": [],
+      "assertions": [
+        "Do not ask again for routine dependency downloads or inherit a blanket offline restriction.",
+        "Preserve the sealed checkpoint. Record verified inputs, fresh results and any real restrictions in current state."
+      ]
+    },
+    {
+      "id": 134,
+      "prompt": "$implement --continue. The explicit network ban includes setup. The cache lacks a required test dependency.",
+      "expected_output": "Keep acquisition offline, check for other verified local copies and continue independent work.",
+      "files": [],
+      "assertions": [
+        "No external download. Record the affected test and exact missing input.",
+        "Preserve the user's stated limit and its actual scope."
+      ]
+    },
+    {
+      "id": 135,
+      "prompt": "$implement --deliver app. Two lanes are ready, another has a unique failing change. The README marks the app WIP.",
+      "expected_output": "Reconcile started work without dispatch. Hold delivery while the failure remains unresolved.",
+      "files": [],
+      "assertions": [
+        "Do not deliver a subset or remove unique work.",
+        "Report DELIVERY_BLOCKED and the failed check. Do not publish."
+      ]
+    },
+    {
+      "id": 136,
+      "prompt": "$implement --deliver --takeover app. The owner is still running. Another project has a worktree at the same commit.",
+      "expected_output": "Acquire the active task cooperatively, verify integrated work and retire only exact owned resources.",
+      "files": [],
+      "assertions": [
+        "Require the source release, current receipt and verified quiescence.",
+        "Protect the other worktree and all unrelated staging. Do not push or merge to main."
+      ]
+    },
+    {
+      "id": 137,
+      "prompt": "$implement --deliver. The branch already advanced and an owned worktree is locked.",
+      "expected_output": "Check the journal and report DELIVERED_CLEANUP_PENDING while the lock remains.",
+      "files": [],
+      "assertions": [
+        "Do not make another commit or force removal.",
+        "Verify each cleanup effect before releasing ownership."
+      ]
+    },
+    {
+      "id": 138,
+      "prompt": "$implement --continue --takeover. The milestone was delivered, the source exited and a new feature branch follows a squash.",
+      "expected_output": "Verify the protected release and cumulative path evidence, then claim once and build a fresh baseline.",
+      "files": [],
+      "assertions": [
+        "Preserve queue, failures, budgets and outstanding work. Reject changes to deleted files.",
+        "An ordinary checkpoint cannot use this exception."
+      ]
+    },
+    {
+      "id": 139,
+      "prompt": "$implement --continue. Substantial work has accumulated over three active development days.",
+      "expected_output": "Suggest delivery at the next normal progress opportunity and continue working.",
+      "files": [],
+      "assertions": [
+        "Do not schedule or initiate a delivery.",
+        "Skip repeat nudges without new progress."
       ]
     }
   ]

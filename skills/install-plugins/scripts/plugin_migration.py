@@ -427,6 +427,35 @@ class Migration:
             self.journal("complete")
 
 
+def pending_journal(path):
+    """Reject malformed recovery inputs before checking or moving any preimage."""
+    data = read_json(path)
+    error = InstallError("RECOVERY_REQUIRED", "Migration journal is incomplete or invalid; preserve backups")
+    if not isinstance(data, dict):
+        raise error
+    if data.get("status") in ("complete", "rolled-back"):
+        return None
+    if (data.get("status") not in ("prepared", "awaiting-native-install")
+            or not isinstance(data.get("source_digest"), str)
+            or not isinstance(data.get("moves"), list) or not isinstance(data.get("metadata"), list)
+            or "settings" not in data):
+        raise error
+
+    def valid_mode(mode):
+        return type(mode) is int and 0 <= mode <= 0o777
+
+    def strings(row, *keys):
+        return isinstance(row, dict) and all(isinstance(row.get(k), str) and row[k] for k in keys)
+
+    if (any(not strings(row, "path", "sha256", "backup") for row in data["moves"])
+            or any(not strings(row, "path", "before", "after") or not valid_mode(row.get("mode"))
+                   for row in data["metadata"])
+            or data["settings"] is not None and (not strings(data, "settings", "before", "after")
+                                                 or not valid_mode(data.get("settings_mode")))):
+        raise error
+    return data
+
+
 def recover_pending(native):
     """Restore interrupted preimages only after proving native absence and quiescence.
 
@@ -438,8 +467,8 @@ def recover_pending(native):
     skills = (Path(native.env.get("HOME", str(Path.home()))) / ".agents/skills"
               if native.agent == "codex" else native.home / "skills")
     for journal in sorted(base.glob("*/journal.json")):
-        data = read_json(journal)
-        if data.get("status") in {"complete", "rolled-back"}:
+        data = pending_journal(journal)
+        if data is None:
             continue
         if (data.get("version") != 1 or data.get("agent") != native.agent
                 or data.get("home") != str(native.home) or data.get("plugin") != "skills@nebius-ps-services"):
@@ -467,7 +496,7 @@ def recover_pending(native):
             transaction.after = regular(journal.parent / "settings.after")
             if digest(transaction.before) != data["before"] or digest(transaction.after) != data["after"]:
                 raise InstallError("RECOVERY_REQUIRED", "Migration settings backup changed")
-        for i, row in enumerate(data.get("metadata", [])):
+        for i, row in enumerate(data["metadata"]):
             path = Path(row["path"])
             if not (path == native.home / ".install-hooks-state/hook-files.tsv"
                     or path.parent == skills / ".install-skills-state"):

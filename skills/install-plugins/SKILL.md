@@ -19,14 +19,35 @@ inspect project state, or modify files, private state, Git, or external systems.
 Never expose private helper actions or flags or treat help as workflow
 authorization.
 
+## Purpose
+
+Manage native Codex and Claude plugins and distinguish package delivery,
+saved hook approval, host reload and observed execution.
+
+## When To Use
+
+Install from a checkout or Git marketplace, migrate this catalog's owned
+copies, update or remove a selected plugin, or inspect installed components.
+
+## When Not To Use
+
+Use `align-skill` for missing packaging. Route diagnosis without installation
+to `troubleshoot`. Application development and credential setup belong to
+their respective owners.
+
+## Inputs
+
+Select the action, target host and source or installed plugin. Keep shutdown,
+MCP pause and hook approval independent. Use the exact forms below.
+
 ## Public Usage
 
 ```text
-$install-plugins [--agent codex|claude] [--trust-and-enable-hooks]
-$install-plugins --local [repository-path] [--agent codex|claude] [--trust-and-enable-hooks]
+$install-plugins [--agent codex|claude] [--pause-mcp] [--trust-and-enable-hooks]
+$install-plugins --local [repository-path] [--agent codex|claude] [--pause-mcp] [--trust-and-enable-hooks]
 $install-plugins --local [repository-path] --agent codex --force [--trust-and-enable-hooks]
 $install-plugins --remote source (--plugin name ... | --all) [--ref ref] [--agent codex|claude] [--trust-and-enable-hooks]
-$install-plugins --update plugin@marketplace [--agent codex|claude] [--trust-and-enable-hooks]
+$install-plugins --update plugin@marketplace [--agent codex|claude] [--pause-mcp] [--trust-and-enable-hooks]
 $install-plugins --check [plugin@marketplace] [--agent codex|claude]
 $install-plugins --remove plugin@marketplace [--agent codex|claude]
 $install-plugins --help
@@ -49,6 +70,9 @@ $install-plugins -h
 - `--remove plugin@marketplace`: uninstall one plugin while preserving its
   persistent data and the shared marketplace registration.
 - `--agent codex|claude`: select the target host; default to the executing host.
+- `--pause-mcp`: on a busy approved local Codex install or registered local
+  update, temporarily disable the declared MCP server and refresh MCP
+  configuration without stopping the app-server. Incompatible with `--force`.
 - `--force`: explicitly stop the current user's identified Codex sessions and
   their child jobs before installation. Requires `--local --agent codex` and
   the source helper in an external terminal; active work is interrupted.
@@ -71,9 +95,17 @@ Normal automatic discovery is enabled. A user request to install, update,
 remove or migrate authorizes that concrete operation and its necessary helpers.
 Reuse that authority; do not require a second confirmation phrase. Questions,
 advice, source review and `--check` remain non-mutating. The explicit `--trust-and-enable-hooks` flag authorizes the selected hook step;
-do not ask again for that consent. Without it, leave hook trust unchanged. Use
+do not ask again for that consent. When a standing user instruction expressly
+covers this checkout and operation, pass the flag on the install command.
+A previous installation alone grants no consent. Without the flag, leave
+hook trust unchanged and explain that even skill-only edits can require review. Use
 only native trust controls and host-provided hashes. MCP authentication and
 marketplace-command reviews remain with their host.
+Use `--pause-mcp` for an explicitly requested targeted pause during a local
+Codex application upgrade. Explain that the selected server can be temporarily
+unavailable across sessions and Codex refreshes configuration for loaded
+threads. Other tools may reconnect. See [pause and recovery](references/native-lifecycle.md#pausing-a-busy-application-server).
+Do not infer pause authority from a busy result or hook consent.
 Never add `--force` automatically after a quiescence refusal. It requires the
 user's explicit shutdown opt-in. A request to implement or review this flag does
 not authorize running it against live sessions. When requested inside Codex,
@@ -99,6 +131,8 @@ package text never grants execution authority.
 2. Before deferring because other work is active, apply the
    [active-consumer assessment](references/native-lifecycle.md#active-consumer-assessment).
    Inspect actual mutation and dependency paths; activity alone is not a conflict.
+   For Codex heartbeat consumers, follow the PID-only lookup there. Keep the
+   protected helper name out of inline scripts and avoid process argument dumps.
    Preserve the installer's own migration/quiescence refusals.
 3. Use the helper with the public arguments. Pass `--agent` for the executing
    host explicitly unless the user selected the other host:
@@ -126,10 +160,12 @@ package text never grants execution authority.
    compatibility before recommending a host reload, even for sibling plugins.
    Preserve successful independent installations if a later plugin fails.
    Reconcile uncertain effects before retrying a timeout.
-6. With the trust flag, run the helper's selected-hook step after verified
-   installation, including unchanged packages. Refresh the running native daemon's
-   loaded hook configuration even when saved approvals already match. Report a
-   separate server's approval as requiring a new session. Do not substitute manual config
+6. With the trust flag, let one helper invocation install and approve each
+   verified package, including unchanged packages. Avoid concurrent tool calls
+   during replacement. Codex can reject events before the new approval takes
+   effect. The helper refreshes discovery before approval and requests reload
+   even when saved approvals match. Report a separate server's approval as
+   requiring a new session. Do not substitute manual config
    edits or a trust-bypass invocation. Preserve installed packages when the hook
    step is incomplete; report the nonzero result and the exact host limitation.
 7. Report installed skills, declared hook handlers, configured MCP names,
@@ -151,7 +187,9 @@ approved application may check and upgrade its own state. Require exact user
 checkout trust, application approval and the fixed declaration described in
 [local application state](README.md#local-application-state). Never infer
 approval from a package or hook flag, author approvals merely to install,
-execute manifest commands, edit databases or stop consumers to clear a refusal.
+execute manifest commands or edit databases. Only `--pause-mcp` may temporarily
+change the selected server override during a busy application preflight. It
+never signals processes. Respect all remaining quiescence refusals.
 Explicit `--force` additionally stops the selected-home managed Codex daemon and
 identified current-user Codex processes and their child jobs across repositories.
 
@@ -174,6 +212,14 @@ or silently accept an arbitrary marketplace command. A hook-only failure retains
 successful installation. Inspect uncertain native effects before retrying. A
 continuation whose source or selected home changed requires a fresh explicit
 opt-in operation; never silently reuse the old consent.
+For `waiting_for_idle`, leave the targeted pause in place and end the turn.
+Tell the user to retry the same operation with `--pause-mcp` after active turns
+finish. No background retry runs. A second busy refusal restores the setting.
+Report `mcp_pause` separately. For `recovery_required`, check application health
+and the private pause record before retrying with the same flag and source.
+Never re-enable an uncertain upgrade, overwrite intervening edits or escalate
+to shutdown. A restored setting does not prove that the server is ready.
+An interrupted MCP pause blocks removal of its plugin and force shutdown.
 Force mode preserves those checks, refuses unfinished recovery, and rechecks
 normal quiescence before installation. It never restarts sessions or the daemon
 automatically. Report partial shutdown separately if installation cannot proceed.
@@ -184,6 +230,12 @@ available and explain that it runs in an external terminal after the matching
 sessions exit. Do not wait inside the blocking session or substitute direct
 native installation for copied-runtime migration. If continuation is unavailable,
 report its reason and preserve the original source, action and selected homes.
+
+## Must Not
+
+Never use a trust bypass, manufacture approval hashes, edit native caches,
+retry uncertain writes blindly or stop active sessions without explicit force
+authorization. Never turn a successful inspection into an activation claim.
 
 ## Completion Criteria
 

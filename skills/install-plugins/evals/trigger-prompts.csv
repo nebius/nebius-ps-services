@@ -20,3 +20,4 @@ independent-trial,true,"Install this local plugin while an unrelated trial uses 
 consumer-explanation,false,"Explain what it means for a test to have a pinned dependency; do not install or change anything."
 package-report,true,Install the selected plugin and clearly report package delivery separately from unverified runtime activation.
 application-state-upgrade,false,The MCP database needs migration; run the application-owned upgrade command without installing plugins.
+pause-mcp,true,Upgrade my approved local Codex plugin with --pause-mcp and keep the app-server running.

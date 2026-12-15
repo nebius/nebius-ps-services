@@ -28,6 +28,8 @@ class RpcFixture:
         self.runtime = "active_daemon"
         self.calls, self.writes = [], []
         self.features, self.policy = {}, None
+        self.saved = {}
+        self.loaded = None
         self.error, self.mutate, self.changed_inventory = None, None, False
         self.hooks = [{"key": 'selected."odd.key"', "source": "plugin", "pluginId": "one@fixture-market",
                        "sourcePath": str(root / "hooks/hooks.json"), "isManaged": False,
@@ -47,10 +49,15 @@ class RpcFixture:
         self.calls.append((method, copy.deepcopy(params)))
         if method == "config/read":
             return {"config": {"features": self.features}, "layers": [
-                {"name": {"type": "user", "file": str(self.native.home / "config.toml"), "profile": None}, "version": "native-version"}]}
+                {"name": {"type": "user", "file": str(self.native.home / "config.toml"), "profile": None},
+                 "config": {"hooks": {"state": self.saved}}, "version": "native-version"}]}
+        if method == "skills/list":
+            return {"data": [{"cwd": params["cwds"][0], "skills": [], "errors": []}]}
         if method == "configRequirements/read":
             return {"requirements": self.policy}
         if method == "hooks/list":
+            if "threadId" in params:
+                return {"data": [{"hooks": self.loaded, "warnings": [], "errors": []}]}
             if self.changed_inventory and sum(name == method for name, _ in self.calls) > 1:
                 self.hooks[0]["currentHash"] = "different-native-hash"
             return {"data": [{"hooks": copy.deepcopy(self.hooks), "warnings": [], "errors": []}]}
@@ -61,6 +68,8 @@ class RpcFixture:
             for item in self.hooks:
                 if item.get("pluginId") == "one@fixture-market":
                     item.update(enabled=True, trustStatus="trusted")
+                    declaration, _, content = item["currentHash"].partition("/")
+                    self.saved[item["key"]] = dict(enabled=True, trusted_hash=declaration, trusted_content_hash=content)
             if self.mutate:
                 self.mutate()
             return {"status": "ok", "filePath": str(self.native.home / "config.toml")}
@@ -96,11 +105,63 @@ class HookTests(unittest.TestCase):
     def test_read_only_does_not_write_and_repeat_opt_in_refreshes_runtime(self):
         self.assertEqual(self.run_hooks()["hook_trust"], "review_required")
         self.assertFalse(self.rpc.writes)
+        self.assertNotIn("skills/list", [method for method, _ in self.rpc.calls])
         self.run_hooks(enable=True)
         self.rpc.writes.clear()
         self.assertEqual(self.run_hooks(enable=True)["hook_completion"], "complete")
         self.assertEqual(len(self.rpc.writes), 1)
         self.assertTrue(self.rpc.writes[0]["reloadUserConfig"])
+
+    def test_refreshes_cached_plugin_before_reading_approval(self):
+        self.assertEqual(self.run_hooks(enable=True)["hook_completion"], "complete")
+        methods = [m for m, _ in self.rpc.calls]
+        self.assertIn("skills/list", methods)
+        self.assertLess(methods.index("skills/list"), methods.index("hooks/list"))
+        self.assertEqual(self.rpc.calls[methods.index("skills/list")][1],
+                         {"cwds": [str(Path.cwd().resolve())], "forceReload": True})
+
+    def test_decl_only_inventory_cannot_authorize_plugin(self):
+        self.rpc.hooks[0]["currentHash"] = "only-declaration"
+        self.assertEqual(self.run_hooks(enable=True)["hook_completion"], "incomplete")
+        self.assertFalse(self.rpc.writes)
+
+    def test_trusted_listing_cannot_hide_missing_persisted_approval(self):
+        self.rpc.mutate = self.rpc.saved.clear
+        self.assertEqual(self.run_hooks(enable=True)["hook_completion"], "incomplete")
+        self.assertEqual(len(self.rpc.writes), 1)
+
+    def test_loaded_thread_is_checked_separately_after_reload(self):
+        self.native.env["CODEX_THREAD_ID"] = "fixture"
+        self.rpc.loaded = [dict(self.rpc.hooks[0], currentHash="old", enabled=True, trustStatus="trusted")]
+        result = self.run_hooks(enable=True)
+        self.assertEqual(result["hook_completion"], "incomplete")
+        self.assertEqual(result["hook_trust"], "trusted")
+        self.assertEqual(result["hook_runtime_reload"], "requested")
+        self.rpc.loaded[0]["currentHash"] = "native-hash"
+        self.assertEqual(self.run_hooks(enable=True)["hook_completion"], "complete")
+
+    def test_change_during_final_thread_read_invalidates_result(self):
+        self.native.env["CODEX_THREAD_ID"] = "fixture"
+        self.rpc.loaded = [dict(self.rpc.hooks[0], currentHash="native-hash", enabled=True, trustStatus="trusted")]
+        request = self.rpc.request
+
+        def change(method, params):
+            if method == "hooks/list" and "threadId" in params:
+                write(self.root / "changed", "drift")
+            return request(method, params)
+
+        with patch.object(self.rpc, "request", side_effect=change):
+            self.assertEqual(self.run_hooks(enable=True).get("hook_code"), "HOOK_SOURCE_CHANGED")
+
+    def test_bad_refresh_response_stops_before_approval(self):
+        request = self.rpc.request
+
+        def malformed(method, params):
+            return {"data": []} if method == "skills/list" else request(method, params)
+
+        with patch.object(self.rpc, "request", side_effect=malformed):
+            self.assertEqual(self.run_hooks(enable=True)["hook_code"], "HOOK_INVENTORY")
+        self.assertFalse(self.rpc.writes)
 
     def test_runtime_refresh_distinguishes_separate_server(self):
         self.rpc.runtime = "fresh_server"
@@ -262,6 +323,20 @@ class IntegrationTests(unittest.TestCase):
             return original(*args, **kwargs)
         with patch.object(self.native, "hooks", side_effect=verify):
             self.assertEqual(installer.run(self.args("--trust-and-enable-hooks"), self.native)["results"][0]["hook_completion"], "complete")
+
+    def test_complete_approval_before_next_install_can_interrupt(self):
+        self.root = marketplace(self.base / "multi", "codex")
+        original = self.native.install
+
+        def second_interrupt(plugin_id, **kwargs):
+            if plugin_id.startswith("two@"):
+                raise KeyboardInterrupt
+            return original(plugin_id, **kwargs)
+
+        with patch.object(self.native, "install", side_effect=second_interrupt), self.assertRaises(KeyboardInterrupt):
+            installer.run(self.args("--trust-and-enable-hooks"), self.native)
+        self.assertIn(("hooks", "one@fixture-market"), self.native.effects)
+        self.assertNotIn(("remove", "one@fixture-market"), self.native.effects)
 
     def test_invalid_combinations_have_no_effects(self):
         for action in [["--check"], ["--remove", "one@fixture-market"]]:

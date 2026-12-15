@@ -2595,7 +2595,7 @@ not verified, pending that qualification and subsequent rollout.
 
 <!-- /FEATURE: FEAT-009 -->
 
-<!-- FEATURE: FEAT-010 reqs=REQ-011 status=ready delivery=not-started priority=P0 version=14 -->
+<!-- FEATURE: FEAT-010 reqs=REQ-011 status=ready delivery=implemented priority=P0 version=16 -->
 ### FEAT-010: Claim-bound whole-repository commit transaction
 
 #### Requirements Covered
@@ -2696,6 +2696,16 @@ Validate both origin and child binding, expected ref/HEAD, allowed literal paths
 and ordinary Worktree ownership. One allowance admits one local commit and
 replays only that exact result. Ordinary standalone commits retain their existing
 one-commit limit. This adds authorization records, not a scheduler or engine.
+
+For Implement on macOS, bind new directories by the volume UUID read from
+an open directory descriptor, file number and creation time. Compare descriptor
+and current path identities around the read. Other hosts retain native device
+and inode checks. Existing numeric bindings remain immutable. A macOS device
+change requires the original inode, a protected task predating this boot,
+pre-existing Git and checkout directories, and the same local data volume for
+the private record, checkout and Git database. Reject missing or contradictory
+evidence. Keep reservation, exact registration and claim checks in force on
+every retry and at closure.
 
 An exact explicit scope uses a HEAD-based private candidate index, separately
 computes the expected real index after scoped staging and fingerprints the
@@ -2886,6 +2896,12 @@ Native-agent comparative quality probes on Codex and Claude were authentication-
 
 #### Implementation Evidence
 
+The local Implement owner now binds new macOS task and execution directories
+to their volume UUID, inode and creation time. It verifies existing numeric
+records under the restart checks, retaining the original bytes for replay.
+Transfer compares the released ref and commit with the current receipt and
+checkout. Same-session renewal retains exact receipt matching.
+
 Root task grants now precede branch or HEAD movement, including clean starts.
 Per-target checkpoints and immutable per-attempt authorizations support safe
 no-commit retries and PR repair loops across a frozen target set. Standalone
@@ -2907,6 +2923,13 @@ nonauthorizing receipt capture and normal-hook, secret-handling, Worktree,
 SDLC and required human-review boundaries remain intact.
 
 #### Verification Evidence
+
+Disposable Git tests exercise a fresh receiver, a forward commit, staged
+and unstaged human edits, a prepared child and an interrupted reservation.
+Controls reject a different branch, divergent history, stale ownership,
+directory substitution, changed volume and missing boot evidence.
+The numeric-device transition uses controlled observations. Native volume
+reads ran on macOS. These checks do not qualify a different host.
 
 Disposable-repository transaction regressions cover same-task corrected retries,
 clean/zero-commit tasks, named and remote-only targets, default starts,
@@ -21828,12 +21851,60 @@ Both native workers reported actual scoped execution starts and verified their a
 
 <!-- /FEATURE: FEAT-098 -->
 
-<!-- FEATURE: FEAT-099 reqs=REQ-099 status=ready delivery=implemented priority=P0 version=64 -->
+<!-- FEATURE: FEAT-099 reqs=REQ-099 status=ready delivery=implemented priority=P0 version=69 -->
 ### FEAT-099: Standalone Implement with deletion-independent support
 
 #### Requirements Covered
 
 - REQ-099: All current acceptance criteria.
+
+#### Explicit local milestone delivery
+
+The lead freezes dispatch and settles started work in isolation. It inventories
+all contributions, reconciles captured inputs with current destination history,
+reviews and tests the combined candidate and delivers only the authorized delta.
+Use the protected commit owner for scoped commits, an isolated merge on
+divergence and an exact fast-forward on the recorded feature branch. Preserve
+human edits, staging and outside-project work. Reconcile drift before retry.
+
+Bind the milestone to the immutable task, owner and destination under the
+repository lock. Journal delivery before branch movement and record exact
+postimages, including deletions, before non-forced retirement. Recheck every
+effect after interruption. Never infer cleanup or project completion from
+delivery. A protected milestone release binds verified quiescence, the durable
+checkpoint and paused queue. One authorized successor claims it with a fresh
+receipt, validates delivered content and resumes with a fresh baseline and
+unchanged obligations. Ordinary checkpoints require the existing live handoff.
+Use existing progress opportunities for suggestions, without a scheduler.
+
+Exercise same-session and cross-session recovery, competing owners, preserved
+human changes, failed cleanup, interrupted delivery and squash-merged branches
+in disposable repositories. Ship the updated owners and skill together after
+source checks. Suspend new deliveries on failure and retain pending journals.
+
+#### Releasing work on explicit continuation
+
+A verified continuation starts a resume cycle. The lead owns that choice.
+Status, heartbeat startup, ordinary coordination and receipt replay have no
+release effect. The protected owner removes only the exact `pause` hold on
+queued tasks. Each release uses the same spec replacement and prior digest
+as an ordinary replan, with the opening request as its reason. A full replan
+history keeps that task held. The resume boundary invalidates earlier roster
+and capacity samples while retaining unknown workers. Dispatch still needs a
+fresh claim and all existing admission checks.
+
+Private status distinguishes the hold label from an independent base, budget
+or dependency failure. The lead verifies original evidence for every other
+hold and uses an explicit replan when it is satisfied. An empty ready buffer
+requires checking the accepted scope for unfinished preparation and independent
+implementation. External proof stays pending until actual evidence exists.
+
+The queue regression reproduced a retained pause and concealed attempt limit.
+Deterministic checks cover release, terminal records, stale bases, missing
+dependencies, replay, full replan history and worker uncertainty. A protected
+store fixture resumes thirteen queued tasks across a restart. Eleven become
+ready, the lead resolves one separate hold, and the remaining dependent task
+still cannot claim work. This qualifies local queue behavior only.
 
 #### Embedded testing for long-running implementation
 
@@ -22528,6 +22599,16 @@ ordinary specification adapters also contained indirect workflow dependencies.
 
 #### Design Details
 
+For process inspection the native Codex primary can submit one exact system
+pgrep command with its numeric effective user ID and the fixed heartbeat
+filename pattern. Require a root-owned executable at the fixed path with no
+group or world write access. Match the complete literal command before treating
+the filename as data. Pass the original command through remaining checks.
+Reject other arguments, shell syntax, workers and unverified readers. Keep
+inline Python denied and direct process inquiries to the PID-only form.
+Test the original inline refusal, direct lookup, caller and reader identity,
+shell tails and a real inert process match without running the heartbeat.
+
 Use self-contained Implement instructions and its own short engineering
 reference. Keep shared SDLC references only for existing SDLC consumers.
 Select installer and hook support by actual owner. Move ordinary Git/spec
@@ -23154,7 +23235,17 @@ it references accepted work rather than duplicating product acceptance.
 
 ##### Same-session continuation and explicit takeover
 
-The selected interface is `$implement --continue --takeover [project-folder]`.
+A receiver checks the human branch and full commit from the released handoff.
+Use that checkpoint even when the original intake predates a coordinated branch
+change. Under the existing repository lock require the same branch and a current
+HEAD equal to or descended from the checkpoint and the genuine receiver receipt.
+Verify each active child against the same handoff. Recheck pending contributions
+against their own inputs. Preserve human commits and index changes, and hold
+overlapping delivery for reconciliation. A restart never substitutes for release
+or verification of external jobs. A missing temporary result requires scoped
+revalidation within the existing limits.
+
+Explicit takeover is available with `--continue` or `--deliver`.
 The existing `continue` spellings use one same-session continuation path. Read
 only this session's task context and validated owner projection; if no owned
 resumable task is established, explain the two-flag invocation without native
@@ -23371,6 +23462,25 @@ the new queue, pipeline behavior or throughput.
 
 #### Implementation Evidence
 
+The local milestone procedure uses the installed commit owner to bind an
+independent baseline, verify the accepted branch delta, journal the
+fast-forward and retire exact task resources. Verified handoffs bind the
+source session and milestone. The protected queue reserves restoration
+capacity and rejects ordinary adoption of a milestone seal. The winning
+receiver rechecks committed path contents, modes and deletions before
+resuming the same plan in fresh isolation. The lead remains responsible
+for acceptance, inventory, external job quiescence and the decision to
+report final completion.
+
+The handoff instructions now bind the full released human ref and predecessor
+to each ownership transfer and separate changes in the human index from drift
+in isolated candidates. The receiver preserves the source release and queue
+while checking evidence lost across restart.
+
+The shared pre-tool guard now recognizes one literal PID-only heartbeat query
+for the native primary. It checks the current session, system reader and local
+role. Inline process searches remain denied with a direct lookup hint.
+
 The dispatch revision passed eight existing instruction-contract tests, portable
 and Codex/Claude structure checks, Markdown checks and independent source/security
 review. Disposable npx installation passed for both changed skill payloads.
@@ -23413,6 +23523,26 @@ owners remain enforced. Preserved SDLC contracts and installed skills; no SDLC
 directory was deleted outside disposable test fixtures.
 
 #### Verification Evidence
+
+For AC-044 through AC-047, disposable Git and protected storage tests
+exercised local delivery, human staging, divergent histories, exact cleanup,
+interruption recovery, fresh-session continuation after a squash, pending
+queue restoration and repeated milestones. A disposable installed package
+ran the private delivery and retirement commands through terminal closure.
+Instruction, hook, verifier and distribution checks passed. Isolated native
+trigger trials lacked authentication on both hosts. Live host behavior and
+comparative model quality remain unverified.
+
+The restart instruction contract, checkpoint suite and disposable installation
+test passed. Both skills passed structural checks and disposable Codex and
+Claude CLI distribution checks. These results cover the handoff changes only.
+Native hook delivery and broader product qualification remain separate.
+
+The original inline process check and the direct lookup reproduced the
+diagnostic and admission failures before repair. All 101 local workflow hook
+tests passed after repair, including controls for worker and resolver roles
+with missing agent fields, untrusted binaries, shell tails, argument output
+and downstream scope checks. The 21 Implement instruction checks passed.
 
 Focused checks passed: eight standalone instruction cases, thirteen isolated
 verifier cases, seven retained Worktree cases, five native-catalog regression
@@ -24940,7 +25070,7 @@ user data; semantic eligibility and maintained quiescence remain agent-owned.
 <!-- /FEATURE: FEAT-103 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-104 reqs=REQ-001,REQ-005,REQ-030,REQ-104 status=ready delivery=implemented priority=P0 version=14 -->
+<!-- FEATURE: FEAT-104 reqs=REQ-001,REQ-005,REQ-030,REQ-104 status=ready delivery=implemented priority=P0 version=17 -->
 ### FEAT-104: Native plugin lifecycle and owned-copy migration
 
 #### Requirements Covered
@@ -24958,6 +25088,12 @@ Protected commit/workflow owners now resolve authenticated plugin roots, and
 the pending Codex heartbeat is included in native packaging.
 
 #### Design Details
+
+During a Codex heartbeat consumer check, follow the bounded process lookup in
+FEAT-099. Use the observed effective UID in a separate direct command. Keep
+arguments private, distinguish an empty sample from errors and check actual
+dependencies independently. The installer gains no process scanner or new
+permission to interrupt work. Verify the documented query against the guard.
 
 Use a self-contained standard-library install-plugins helper and native host CLI
 adapters. Local installs select all declared installable entries; remote installs
@@ -24986,7 +25122,14 @@ contained sourcePath to verified installed packages, then write only selected
 hooks.state entries through config/batchWrite with native hashes and config
 version checks. Re-read inventory and installed bytes before reporting success.
 Preserve global hook disabling, managed constraints, unselected hooks and native
-content-trust semantics. Missing, duplicate or ambiguous inventory is incomplete,
+content-trust semantics. With consent, refresh plugin discovery on the selected
+daemon before reading approval hashes. Verify the saved declaration and
+content approvals separately from any calling thread's loaded declarations.
+Complete each verified package's hook step outside migration rollback before
+processing a sibling. On omission, report the need for native review without
+writing approval. Never equate an accepted refresh with event delivery.
+A pending MCP pause blocks shutdown and removal of its owning package.
+Missing, duplicate or ambiguous inventory is incomplete,
 never proof that a package has no hooks. Do not use a trust-bypass invocation.
 
 Emit operator-facing completion prose on stderr after the structured JSON on
@@ -25014,6 +25157,23 @@ return nonzero and distinguish an uncertain outcome from a confirmed upgrade.
 Checks, removal, remote sources and other hosts cannot trigger this step.
 Exercise trust denial, blocked upgrades, payload changes, repeats and recovery
 with disposable homes. Revoking application approval disables future runs.
+
+For --pause-mcp, use the existing local operation lock and selected active
+Codex daemon. Only an approved busy preflight can enter the pause path.
+Bind the exact installed plugin, server and source. Record minimal private
+recovery state before a version-checked native edit to the single server.
+Request config/mcpServer/reload and retry the original application check
+within a fixed budget. Refresh can reach all loaded threads. It proves
+neither release nor activation. Refuse if the application remains busy.
+If an in-session caller remains busy, persist one waiting phase before any
+replacement. A later invocation must repeat authorization and preflight.
+Consume the waiting phase before delivery. Restore the original override
+on a second busy refusal, other safe preflight failure or verified completion.
+Preserve concurrent edits. If delivery or compatibility is uncertain, report
+the paused state and retain recovery information for a safe retry. Never
+start a substitute daemon, terminate sessions or bypass the owner checks.
+Test the lifecycle with isolated configuration, real native control calls,
+busy and unsafe responses, failed refresh and interrupted recovery.
 
 The local installer now implements the application protocol in plugin_state.py
 and coordinates it in install_plugins.py. The installer suite passes 139 tests.
@@ -25176,6 +25336,17 @@ native evidence does not imply comparative model output-quality qualification.
 
 #### Implementation Evidence
 
+The explicit --pause-mcp option uses the approved application preflight,
+the selected daemon's user configuration version and a private pause record.
+plugin_pause.py scopes edits to one bundled server. The installer verifies
+the existing installation and retries preflight before delivery. Active
+callers can transfer a single pending pause across turns. A failed delivery
+or uncertain restoration remains visible independently of hook trust.
+
+The installer's active-consumer instructions now separate effective UID
+discovery from the fixed PID-only query and require independent checks of
+actual dependencies. No new installation flag or migration action was added.
+
 Implemented explicit --force for local installation with explicit --agent codex.
 A separate shutdown helper freezes same-user native host and descendant identities,
 refuses its own host ancestry and unproven copied-runtime jobs, and rejects pending
@@ -25255,6 +25426,21 @@ guidance use the canonical plugin lifecycle. The Bash installer and its obsolete
 helper were removed; no real-home migration or publication was performed.
 
 #### Verification Evidence
+
+The installer suite passed 163 tests including an opt-in Codex 0.177.4
+trial with a disposable home, two loaded threads and two synthetic MCP
+servers. The application initially refused an exclusive lock. The targeted
+pause then allowed installation. Both threads stayed loaded and the sibling
+connection remained available. A separate loopback trial held a synthetic
+turn open, observed the pending pause, completed the turn and verified a
+successful retry on the same daemon. These trials cover local configuration,
+lock release and recovery. They do not prove uninterrupted remote calls.
+
+The documented heartbeat process query matches the tested guard input after
+UID substitution. Five focused installer checks passed for independent pins,
+copied-runtime refusals and process evidence. Both native catalogs and the
+three affected skill packages passed structural validation and disposable
+copy checks. These checks do not measure agent routing or fresh-session use.
 
 STATIC_PASS: generated manifest/catalog checks, focused Python/Shell lint and
 syntax, CI YAML syntax, changed Markdown and canonical spec validation. Existing
@@ -25375,6 +25561,24 @@ whitespace checks pass; the installer test file's 21 existing lint diagnostics
 are unchanged, with no introduced diagnostics. Independent review of the combined
 17-file repair reports zero findings. Installation, reread guidance and actual
 native activation are separate operational evidence, not implied by these checks.
+
+#### Same-version reinstall verification
+
+The installer suite passed 181 tests with native hook and MCP pause cases
+enabled. In a disposable Codex 0.177.4 home, a skill-only edit delivered
+without approval reproduced the content-change warning before script execution.
+Approving the unchanged package restored execution in two loaded threads and
+a fresh one. With consent, a skill-only reinstall and a same-version hook
+declaration update both ran the intended command in the two loaded threads.
+The declaration update failed on the original installer with
+`HOOK_SOURCE_CHANGED`. The repaired adapter refreshed discovery before
+choosing approvals and checked the package again after the thread read.
+
+Separate disposable Codex and Claude Code 2.1.332 lifecycle checks covered
+local delivery, repeat install, inspection, changed and unchanged updates
+and removal. Claude's effective hook policy remained unconfirmed. These
+checks do not qualify live forced shutdown, remote marketplace delivery or
+execution in sessions on other servers.
 
 <!-- /FEATURE: FEAT-104 -->
 
@@ -25543,6 +25747,121 @@ isolated evaluator has no supported API-key credentials; normal-home credentials
 were not copied. Native installation and static checks do not prove activation.
 
 <!-- /FEATURE: FEAT-105 -->
+
+<!-- markdownlint-disable-next-line MD013 -->
+<!-- FEATURE: FEAT-106 reqs=REQ-106 status=ready delivery=verified priority=P1 version=3 -->
+### FEAT-106: Evidence and ownership in local code review
+
+#### Requirements Covered
+
+- REQ-106: Bind local findings and remediation to intent, execution and exact scope.
+
+#### Context Evidence
+
+The existing code-review skill and quality rubric distinguish severity and safe
+remediation. The contribution assessment already freezes the base and head.
+The two existing quality cases exercise whitespace checks on untracked files.
+
+#### Design Details
+
+Select authority and freeze scope first. Establish accepted behavior per affected
+project. Trace both directions from changed interfaces to observable outcomes.
+Compare solutions and use bounded read-only research for material uncertainty.
+Exercise real boundaries, failure recovery and matched performance controls.
+Check reachability, guards, intent, baseline, reproduction and repair risk before
+classifying a finding. Separate evidence gaps from the prioritized ledger.
+Record tested versions and invalidate mismatched evidence. Only eligible direct
+fixes enter the existing focused negative-control and revalidation loop.
+
+#### Selected Option
+
+Keep the workflow in the skill and decision criteria in the rubric. Show both
+paths in Mermaid. Reuse the shared quality runner for reviewer trials and separate
+deterministic Git fixtures and offline scoring for reproducible checks.
+
+#### Alternatives Considered
+
+A checklist alone cannot demonstrate that two snapshots yield opposite outcomes.
+A second agent runner would duplicate isolation, accounting and grading policy.
+
+#### Implementation Boundaries
+
+The skill owns review instructions, fixtures, tests and scoring. The existing
+skills CI job runs the offline tests and lint. Preserve workflow ownership,
+permissions and read-only isolation. Return architecture decisions and
+security or project-wide repairs to their owners. Add no runtime dependency.
+
+#### Test-First Success Criteria
+
+- TDD-001: Demonstrate passing mocks with opposite results on the staged and
+  working versions in both directions. Detect missing evidence and reporting rules.
+- TDD-002: Check metric denominators, unknown observations and scope violations
+  independently of model output.
+
+#### Validation Plan
+
+Run focused tests, structure checks on both hosts, syntax, lint, changed-scope
+review, security checks and paired spec validation.
+
+#### Test Plan
+
+Use disposable repositories, fixed inputs and independent assertions for
+snapshot identity and actual interaction outcomes. Preserve checkout bytes.
+
+#### Evaluation Plan
+
+Add twelve cases to the two existing controls. Track precision, recall, clean-case
+false-positive rate, remediation success, regression rate, scope violations,
+duration and tokens by run. Report unavailable evidence separately.
+
+#### Rollout And Rollback
+
+Review source and fixtures together. Revert only this change if evidence or
+ownership rules regress. Installed activation requires separate qualification.
+
+#### Done Definition
+
+Both workflows and their safeguards are documented, deterministic tests pass
+and native evaluation coverage is reported separately.
+
+#### Implementation Evidence
+
+The code-review entry point and quality rubric define the intent, scope,
+interaction, research, refutation and repair checks. The skill README shows
+both workflows and a finding. The catalog and changelog describe the change.
+The shared evaluator reads 14 quality cases. An offline scorer joins independent
+grades to captured arm evidence. A credited repair requires a changed and
+retained authorized input. The scorer counts unexpected captured files as
+scope violations. Outside Git, compare original and repaired files with
+scoped checks. Skills CI includes the local test suite and Ruff without
+model access or new permissions.
+
+#### Verification Evidence
+
+Twenty-three local tests passed, including both directions of real Git index and
+checkout divergence, mock versus actual interaction, a cross-project caller
+failure and focused red-before-green repair. Independent review identified a
+baseline probe conflating new behavior with an existing contract and missed
+scope violations in incomplete or writable trials. Three targeted checks
+failed before correction and passed afterward.
+
+Follow-up tests exposed credit for unchanged, deleted or test-only repairs,
+missed unrelated outputs and inconsistent validation outside Git. All passed
+after correction. Disposable installation checks verified discovery, repeated
+installation, isolation and file parity for Codex and Claude Code.
+
+The shared runner parsed 26 trigger definitions and 14 quality definitions.
+A synthetic two-arm exercise verified scorer interoperability on all 14 cases.
+Core, Codex and Claude structure checks, 37 validator tests, 32 evaluator tests
+and 11 CI contract tests passed. Playwright rendered both Mermaid charts
+offline and confirmed their edges. Python, Markdown, workflow, security and
+changed-scope checks found no remaining blocker.
+
+These observations verify source and deterministic controls. Isolated native
+model credentials were unavailable. Trigger execution, comparative reviewer
+accuracy, runtime cost, installed activation and hosted CI remain unverified.
+
+<!-- /FEATURE: FEAT-106 -->
 
 <!-- maintain-project-specs:design:end -->
 <!-- markdownlint-enable MD001 MD024 -->

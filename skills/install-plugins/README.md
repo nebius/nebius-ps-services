@@ -44,6 +44,35 @@ Repository-wide alignment prepares metadata automatically for standard layouts.
 It proposes moves before restructuring a nonstandard skill tree. Installation
 does not silently edit the target repository or create its packaging.
 
+## Upgrade a busy application while keeping Codex running
+
+When an approved application's preflight reports `APPLICATION_BUSY` because its
+bundled MCP server is running, request a targeted pause in Codex chat.
+
+```text
+$skills:install-plugins --local /path/to/repository --agent codex --pause-mcp
+$skills:install-plugins --update sample@local --agent codex --pause-mcp
+```
+
+The setting applies across sessions. Finish calls to the selected server first.
+Codex queues an MCP configuration refresh for loaded conversations. Other
+connections may refresh too. The installer keeps Codex and its sessions running
+and never sends process signals. It still requires the application's own
+preflight to confirm that the server released its resources.
+
+An active turn may retain its connection. If the result is
+`waiting_for_idle`, the selected server stays disabled across turns.
+Let active turns finish, then repeat the same command in the next turn.
+The installer repeats the safety checks and restores the setting if the
+application is still busy. There is no automatic background retry.
+
+A normal installation keeps its existing behavior. This option applies only
+to local Codex applications with [approved state handling](#local-application-state).
+It cannot be combined with `--force`. A worker, separate consumer or competing
+edit can still block progress. Check the independent `mcp_pause` outcome and
+follow [recovery guidance](references/native-lifecycle.md#pausing-a-busy-application-server)
+before retrying an incomplete upgrade.
+
 ## Trust and enable the installed hooks
 
 For an operation that includes explicit hook consent:
@@ -58,9 +87,21 @@ only the selected plugins' verified installed hooks, without another confirmatio
 and applies when the package is unchanged. It is invalid with check/remove.
 Omitting it preserves native review behavior; `--force` alone never grants trust.
 
-Codex uses its native hook inventory and configuration API on the running daemon,
-and requests a runtime reload even when saved approvals already match. This
-repairs stale content approvals retained by loaded sessions after an update.
+Codex checks the bundle before running a hook. Changing one skill can affect
+every hook in that plugin, even at the same version. For an authorized change,
+include the flag on the install itself. The installer refreshes native plugin
+discovery before approval, verifies saved approval and requests a daemon reload
+even when the package is unchanged. It also checks the calling thread's loaded
+declarations when available. Other servers and events already in progress can
+still use older approvals.
+
+If Codex reports `plugin contents changed; hook approval required`, check
+`$skills:install-plugins --check skills@nebius-ps-services` for this catalog.
+Inspect `hook_trust` and `hook_enablement` even when package inspection succeeds.
+Review changed content in `/hooks` or use the authorized command above.
+Confirm the next hook event in the affected session. See the
+[recovery steps](references/hook-activation.md#results-and-recovery).
+
 If no daemon is available to an external invocation, approval is saved through
 a separate server and the report requires a new session. Global disabling and
 managed policy remain unchanged. Claude can enable the selected plugin but lacks
@@ -111,6 +152,15 @@ Skills CI runs the installer, payload, hook consent/RPC, and hook socket
 regression suites. These use disposable fixtures and do not establish activation
 in a running agent session.
 
+With a local Codex CLI, run the optional native test from the skills directory.
+It uses a disposable home and a fixture hook that stops before model sampling.
+It checks both loaded and fresh threads, a changed declaration at the same
+version, and recovery after an install without consent.
+
+```bash
+TEST_CODEX_PLUGIN_HOOKS=1 python3 -B install-plugins/scripts/test_native_hooks.py
+```
+
 See [public usage](SKILL.md#public-usage), [native lifecycle](references/native-lifecycle.md)
 and [migration](references/migration.md). Reports distinguish installed files,
 hook trust, MCP dependencies/authentication, reload and observed activation.
@@ -122,6 +172,10 @@ Confirm application compatibility before reloading the host. Then verify the
 affected skills, MCP servers and hooks. A successful check only inspects installed files;
 it does not prove runtime readiness. Incomplete requested hook setup retains the
 installed package and returns nonzero.
+
+For an active Codex heartbeat, follow the
+[PID-only consumer check](references/native-lifecycle.md#active-consumer-assessment).
+Confirm what the process actually uses before deciding whether to proceed.
 
 ## Local application state
 

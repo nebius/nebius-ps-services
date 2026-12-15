@@ -1197,7 +1197,9 @@ def is_commit_transaction_command(words: list[str]) -> bool:
                          "checkout-target", "complete-checkout", "publish-target",
                        "begin-review", "begin-isolated", "open-review", "review-context", "cleanup-review",
                        "implement-begin", "implement-resume", "implement-register", "implement-merge",
-                       "implement-prepare", "implement-execute", "implement-status", "implement-close"}
+                       "implement-prepare", "implement-execute", "implement-status", "implement-close",
+                       "implement-baseline", "implement-deliver", "implement-retire",
+                       "implement-release", "implement-restart"}
     )
 
 

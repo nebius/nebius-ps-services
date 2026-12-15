@@ -16,7 +16,8 @@ from plugin_native import InstallError, git_root, regular, safe_directory, selec
 from plugin_payload import PackageSnapshot, verify_installed, verify_source
 
 MESSAGES = {
-    "APPLICATION_BUSY": "Stop the application's servers, workers and automatic restarts, then retry.",
+    "APPLICATION_BUSY": "Check active application servers, workers and restarts. "
+                        "For an approved local Codex server, consider --pause-mcp.",
     "APPLICATION_PENDING": "Resolve pending application operations before retrying.",
     "APPLICATION_NEWER": "The application state is newer. Use a matching package.",
     "APPLICATION_UNSAFE": "Inspect the application state with its read-only health command.",
@@ -70,7 +71,7 @@ def authorized(native, source, package, report):
             or policy["server"] not in report["mcp_servers"]
             or data != {"schema": 1, "server": policy["server"]} or type(data["schema"]) is not int):
         raise refused("APPLICATION_TRUST")
-    return True
+    return policy["server"]
 
 
 def invoke(native, root, phase, before=None):

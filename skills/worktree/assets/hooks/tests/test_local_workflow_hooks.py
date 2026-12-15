@@ -768,6 +768,12 @@ class LocalHookTests(unittest.TestCase):
                 "--task fixture.json", "--project-scope task --include-foreign")
             discovery_payload = {**payload, "tool_input": {"command": discovery}}
             self.assertEqual(PRE.evaluate(discovery_payload), {})
+            for action in ("baseline", "deliver", "retire", "release", "restart"):
+                invocation = command.replace("implement-status", "implement-" + action)
+                request = {**payload, "tool_input": {"command": invocation}}
+                self.assertEqual(PRE.evaluate(request), {})
+                self.denied(PRE.evaluate({**request, "agent_type": "worker"}))
+                self.denied(PRE.evaluate({**request, "session_id": "foreign"}))
             for changes in ({"agent_type": "worker"}, {"is_subagent": True}, {"session_id": "other"}):
                 self.denied(PRE.evaluate({**discovery_payload, **changes}))
             with mock.patch.dict(os.environ):
@@ -1114,6 +1120,77 @@ class LocalHookTests(unittest.TestCase):
                     self.denied(result)
                     self.assertIn("/usr/bin/grep", result["hookSpecificOutput"]["permissionDecisionReason"])
                     self.assertIn("PATH", result["hookSpecificOutput"]["permissionDecisionReason"])
+
+    def test_heartbeat_consumer_lookup_preserves_inline_denial_and_gives_safe_query(self):
+        self.complete_root()
+        # Classify the install preflight shape without collecting any process arguments.
+        command = """python3 -B - <<'PY'
+import os, subprocess
+rows = subprocess.check_output(['ps', '-U', str(os.getuid()), '-o', 'pid=,args='], text=True)
+for row in rows.splitlines():
+    if 'implement_dispatch_heartbeat.py' in row:
+        print(row.split()[0])
+PY"""
+        payload = self.payload("Bash", cwd=self.project, values={"command": command})
+        payload.update(session_id="fixture-native", agent_type="root")
+        result = PRE.evaluate(payload)
+        self.denied(result)
+        reason = result["hookSpecificOutput"]["permissionDecisionReason"]
+        self.assertIn("inline", reason.lower())
+        self.assertIn(f"/usr/bin/pgrep -u {os.geteuid()} -f 'implement_dispatch_heartbeat[.]py'", reason)
+        self.assertNotIn("shasum", reason)
+        ordinary = command.replace("implement_dispatch_heartbeat.py", "ordinary_reader.py")
+        self.assertEqual(PRE.evaluate({**payload, "tool_input": {"command": ordinary}}), {})
+
+    def test_heartbeat_pid_lookup_is_literal_primary_only_and_keeps_downstream_checks(self):
+        self.complete_root()
+        uid = os.geteuid()
+        command = f"/usr/bin/pgrep -u {uid} -f 'implement_dispatch_heartbeat[.]py'"
+        payload = self.payload("Bash", cwd=self.project, values={"command": command})
+        payload.update(session_id="fixture-native", agent_type="root")
+        self.assertEqual(PRE.evaluate(payload), {})
+        with mock.patch.object(PRE, "_local_shell_reason", return_value="scope denied") as downstream:
+            decision = PRE.evaluate(payload)
+            self.denied(decision)
+            self.assertEqual(downstream.call_args.args[1], command)
+        for overrides in ({"agent_id": "child"}, {"agent_type": "worker"}, {"session_id": "foreign"},
+                          {"session_id": ""}, {"role": "reviewer"}):
+            with self.subTest(overrides=overrides):
+                self.denied(PRE.evaluate({**payload, **overrides}))
+        with mock.patch.dict(os.environ, SKILLS_AGENT="claude"):
+            self.denied(PRE.evaluate(payload))
+        for other in (
+            command.replace(f"-u {uid}", f"-u {uid + 1}"),
+            command.replace("-f", "-fl"), command.replace("/usr/bin/", ""),
+            command.replace("pgrep", "pkill"), command.replace("[.]", ".*"),
+            "env " + command, command + " ; true", command + " > log", command + " | cat",
+            command + " $(id)", command + " --help", command + "\ntrue",
+            command + " && python3 implement_dispatch_heartbeat.py status",
+        ):
+            with self.subTest(other=other):
+                self.denied(PRE.evaluate({**payload, "tool_input": {"command": other}}))
+
+    def test_heartbeat_pid_lookup_respects_retained_local_roles_without_agent_fields(self):
+        command = f"/usr/bin/pgrep -u {os.geteuid()} -f 'implement_dispatch_heartbeat[.]py'"
+        payload = self.payload("Bash", values={"command": command})
+        payload["session_id"] = "fixture-native"
+        self.assertEqual(CONTEXT.lookup(self.task).role, "worker")
+        self.denied(PRE.evaluate(payload))
+        candidate, _ = self.integration_stage()
+        self.assertEqual(CONTEXT.lookup(candidate).role, "resolver")
+        self.denied(PRE.evaluate({**payload, "cwd": str(candidate)}))
+
+    def test_heartbeat_pid_lookup_requires_a_trusted_system_reader(self):
+        payload = {"session_id": "fixture-native"}
+        command = f"/usr/bin/pgrep -u {os.geteuid()} -f 'implement_dispatch_heartbeat[.]py'"
+        for mode, owner in ((stat.S_IFLNK | 0o755, 0), (stat.S_IFREG | 0o775, 0),
+                            (stat.S_IFREG | 0o644, 0), (stat.S_IFREG | 0o755, 1)):
+            with self.subTest(mode=mode, owner=owner), mock.patch.object(
+                Path, "lstat", return_value=SimpleNamespace(st_uid=owner, st_mode=mode)
+            ):
+                self.assertIn("trusted system", PRE._heartbeat_pid_lookup_reason(payload, command, None))
+        with mock.patch.object(Path, "lstat", side_effect=FileNotFoundError):
+            self.assertIn("trusted system", PRE._heartbeat_pid_lookup_reason(payload, command, None))
 
     def test_heartbeat_hashing_is_closed_and_inline_code_remains_unproven(self):
         self.complete_root()

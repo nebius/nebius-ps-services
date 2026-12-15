@@ -387,3 +387,27 @@ the two-hour/four-cycle milestone separately. Unit-test receipts, simulated
 clocks and timer delivery alone do not qualify the loop. Retain failed cycles
 and intervention lineage, repair the causal owner, and restart affected trials
 on repaired bytes. Keep AEP paused and verify exact worker/job cleanup.
+
+## Local delivery
+
+- An explicit `--deliver` drains started work only. A unique unverified lane
+  blocks the whole delivery. A README warning changes no acceptance check.
+- Preserve unrelated human staging, new edits, and unrelated same-tip branches.
+  Verify the combined candidate and fast-forward the recorded feature branch.
+- Interrupt after updating the branch or removing a worktree. On retry observe
+  that exact effect once. A locked lane keeps cleanup pending.
+- Interrupt before the fast-forward. Start a merge with no file changes in
+  one lane and verify that retry leaves the human branch untouched.
+- Add an ignored file after removal intent or move a merged branch after
+  deletion intent. Preserve the new file or tip and report cleanup pending.
+- Deliver when the human branch already contains a slice. Restore one of its
+  deleted files in a later commit and verify that continuation stays paused.
+- After verified release, exercise same-session continuation and one competing
+  takeover after a squash. Preserve delivered deletions and mode bits, history,
+  failures and unspent allowances. Reject an ordinary checkpoint as a release.
+- With queued work or an undecided plan, refuse final closure and retain the
+  paused handoff. Check that a hidden local edit blocks acquisition and that
+  the same release can be claimed after reconciliation.
+- Reject unlisted flag combinations, including `--deliver --continue` and
+  `--deliver --test-in-container`. Mentioning the flag or reaching a reporting
+  interval never authorizes delivery.

@@ -45,7 +45,7 @@ class InstalledImplementTests(unittest.TestCase):
                           f"import runpy; from pathlib import Path; m=runpy.run_path({str(catalog / 'global-context-management/scripts/hook_runtime.py')!r}); print(m['plugin_runtime'](Path({str(catalog)!r}), 'codex'))")
             hooks = Path(runtime.stdout.strip())
             self.assertEqual((unrelated / "SKILL.md").read_text(), "preserved\n")
-            for relative in ("commit/scripts/implement_local.py", "implement/references/worktree-cleanup.md",
+            for relative in ("commit/scripts/implement_local.py", "commit/scripts/implement_milestone.py", "implement/references/worktree-cleanup.md",
                              "implement/assets/hooks/implement_ready_queue.py",
                              "implement/assets/hooks/implement_heartbeat_state.py",
                              "implement/references/ready-queue.md"):
@@ -80,6 +80,13 @@ class InstalledImplementTests(unittest.TestCase):
 
             task = call("begin", "--intent-sha256", digest, "--plan-sha256", "a" * 64,
                         "--project-scope", "task", "--allow-slice", "first")["task"]
+            baseline = base / "baseline"
+            git("worktree", "add", "-qb", "feature/baseline", str(baseline))
+            owner = call("status", "--task", task)["owner_sha256"]
+            shared = ("--task", task, "--expected-owner-sha256", owner, "--intent-sha256", digest,
+                      "--quiescence-verified")
+            call("baseline", *shared, "--worktree", str(baseline), "--expected-ref", "refs/heads/feature/baseline",
+                 "--expected-head", git("rev-parse", "HEAD"))
             worker = base / "worker"
             git("worktree", "add", "-qb", "feature/worker", str(worker))
             (worker / "task/code").write_text("accepted\n")
@@ -99,7 +106,29 @@ class InstalledImplementTests(unittest.TestCase):
             self.assertEqual((project / ".git/index").read_bytes(), original_index)
             self.assertEqual((project / "other").read_text(), "unstaged\n")
             self.assertEqual(git("show", ":other"), "staged")
-            call("close", "--task", task)
+            git("-C", str(baseline), "merge", "--ff-only", result["commit"])
+            delivery = call("deliver", *shared, "--expected-origin-ref", "refs/heads/feature/human",
+                            "--expected-origin-head", git("rev-parse", "HEAD"), "--accepted-commit", result["commit"],
+                            "--reviewed-tree", prepared["candidate_tree"], "--verification-sha256", "f" * 64,
+                            "--worktree", str(worker), "--worktree", str(baseline))
+            key = delivery["milestone_sha256"]
+            self.assertEqual(git("rev-parse", "HEAD"), result["commit"])
+            self.assertEqual(git("show", ":other"), "staged")
+            self.assertEqual((project / "other").read_text(), "unstaged\n")
+            for lane in (worker, baseline):
+                call("retire", *shared, "--milestone-sha256", key, "--worktree", str(lane))
+                self.assertFalse(lane.exists())
+            summary = base / "summary.md"
+            summary.write_text("Accepted fixture result. All lanes retired.")
+            summary.chmod(0o600)
+            saved = json.loads(run(sys.executable, "-B", str(catalog / "implement/scripts/checkpoint.py"),
+                                   "save", "--agent-home", str(agent), "--project-root", str(project / "task"),
+                                   "--task-id", "fixture", "--summary", str(summary), "--expected-sha256", "absent",
+                                   "--quiescence", "verified", "--host", "codex", "--session-id", "fixture-root",
+                                   "--milestone-sha256", key).stdout)
+            final = call("release", *shared, "--checkpoint-id", "fixture", "--project-scope", "task",
+                         "--checkpoint-sha256", saved["sha256"], "--completed")
+            self.assertEqual(final["status"], "COMPLETED")
             denied = run(sys.executable, "-B", str(CATALOG / "commit/scripts/commit_transaction.py"),
                          "implement-status", "--origin-root", str(project), "--session-id", "fixture-root",
                          "--task", task, cwd=project, ok=False)

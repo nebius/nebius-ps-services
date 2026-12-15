@@ -9,7 +9,7 @@ add no scheduler service, daemon or duplicate acceptance ledger.
 ## Two baselines and serial acceptance
 
 The human checkout receives authorized outside-project edits immediately and the
-selected project's isolated delta at authorized final delivery. It may contain
+selected project's isolated delta at authorized milestone or final delivery. It may contain
 unrelated staged and unstaged work and remains available to its owner. The task owns one
 separate persistent baseline branch/worktree. That baseline is clean, committed
 and points to the last accepted slice; never edit it in place.
@@ -221,6 +221,10 @@ Journal each completed effect in the existing checkpoint. If interrupted after
 removal, compare the recorded identity with current absence before retrying;
 absence is a no-op only for that recorded target. Preserve mismatches and report
 them. Finally re-enumerate registrations, owned directories and related refs.
+
+For [explicit milestone delivery](milestone-delivery.md), retire the persistent
+baseline last after verifying the local destination. Keep the parent task open.
+Recheck every recorded directory and ref after removal, even on a retry.
 
 ## Final delivery and accumulated-work recovery
 

@@ -4,6 +4,61 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Add explicit Implement `--deliver` and `--deliver --takeover` for local
+  feature-branch milestones. Verify combined work before delivery and track
+  cleanup separately. A verified release lets one session continue with a
+  fresh baseline while retaining unfinished work, queue history and budgets.
+  Block final closure while queue work or planner decisions remain. Recheck
+  the Git index before resuming so hidden edits cannot consume a release.
+  Recheck worktrees on retry and verify each cleanup target after recording
+  intent. Keep evidence for accepted changes already on the human branch.
+
+- Refresh Codex plugin discovery before explicit hook approval and verify
+  saved content and loaded declarations after reinstall. Report pending hook
+  review and protect MCP pause recovery during removal and shutdown. Reject
+  invalid installer selections and distinguish unchanged local updates.
+
+- Allow routine dependency downloads during implementation, continuation
+  and takeover. Preserve explicit network limits and distinguish offline
+  test execution from acquiring verified inputs.
+
+- Make blocker diagnosis, design, prerequisite repair, isolated testing and
+  verification part of ordinary Implement work and continuation. Preserve
+  genuine approval requirements and retry limits.
+
+- Add Implement's optional `--test-in-container` for fresh or resumed work.
+  Reuse verified baselines and per-platform builds for isolated installation,
+  startup and source checks. Keep the tested inputs and results across handoffs.
+
+- Separate shutdown instructions, continuing restrictions and missing evidence
+  in Implement handoffs. Recheck earlier limits on continuation and takeover
+  so an authorized local test can proceed in a fresh isolated environment.
+
+- Release paused Implement tasks on explicit continuation. Recheck remaining
+  holds against current evidence, preserve dependencies and attempt limits,
+  and require fresh worker and capacity observations before dispatch.
+
+- Update `code-review` to establish intent, identify each tested version and
+  trace real interactions across projects. Challenge findings against the
+  baseline and evidence, including compatibility, recovery and performance.
+  Add workflow diagrams, twelve quality cases, Git controls and offline scoring.
+  Verify supplied files outside Git. Require a retained change to an authorized
+  file for repair credit and count unexpected outputs as scope violations.
+
+- Add `install-plugins --pause-mcp` for busy local Codex application upgrades.
+  Keep the app-server running, retry the application's own safety checks and
+  restore the previous MCP setting after verified success or a safe refusal.
+  Report unfinished recovery separately from package installation.
+
+- Support Implement takeover in a fresh session after an in-place macOS
+  restart and forward commits on the human branch. Verify directory continuity,
+  checkpoint history and each owner transfer. Preserve worktree reservations,
+  finite allowances and staged edits.
+
+- Give the Codex primary a fixed, current-user PID lookup for Implement
+  heartbeat consumers during plugin installation. Direct blocked inline process
+  searches to that query. Preserve execution, identity and workflow checks.
+
 - Add an offline evidence comparator and optional serial outcome recorder to
   `optimize-pytest`. Check per-test outcomes, shard membership and coverage
   before judging timing changes. Account for repeated work, stale inputs and

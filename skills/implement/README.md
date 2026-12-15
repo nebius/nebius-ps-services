@@ -19,6 +19,12 @@ $implement Add pagination and test it.
 $implement continue [project-folder]
 $implement --continue [project-folder]
 $implement --continue --takeover [project-folder]
+$implement --test-in-container [implementation request]
+$implement continue --test-in-container [project-folder]
+$implement --continue --test-in-container [project-folder]
+$implement --continue --takeover --test-in-container [project-folder]
+$implement --deliver [project-folder]
+$implement --deliver --takeover [project-folder]
 $implement --checkpoint [project-folder]
 $implement status [project-folder]
 $implement pause [project-folder]
@@ -40,6 +46,35 @@ find the current owner for this project automatically; no session ID is needed.
 The lead requests a safe checkpoint/release, verifies quiescence, transfers the
 existing task and continues here. Ambiguous identities need selection; unavailable
 native controls or unknown writers block transfer. There is no force mode.
+After a restart, run the same takeover command from the original checkout.
+The receiver accepts forward commits on the recorded branch and verifies each
+isolated worktree independently. It leaves your branch, index and files in place.
+See [restart and human commits](references/checkpoint-handoff.md#restart-and-human-commits).
+
+Implement [works through blockers](references/implementation-loop.md#resolve-blocked-work)
+as part of normal execution. It checks the failing step, traces missing inputs
+to their producer, designs and tests a repair, then rechecks the original
+requirement. A verified repair releases dependent work. A real external limit
+keeps only affected work pending, with an owner and a concrete next check.
+
+For [faster container checks](references/implementation-loop.md#optional-container-testing),
+use `$skills:implement --test-in-container Build the package and verify startup`.
+To add them while taking over an existing task, use
+`$skills:implement --continue --takeover --test-in-container`.
+The option selects `test-software-in-container` for a disposable install and
+smoke test, or focused source tests for source-only work. It reuses verified
+baselines, builds each candidate once per platform and reports the artifact,
+tested environment, checks, elapsed time, failures and cleanup. A missing image
+leaves that check open. Existing deployment requirements still apply. No live
+rollout, host installation or publication is requested by this option.
+
+Use `$implement --continue` once to resume paused work. After ownership checks,
+the lead releases pauses, checks every remaining hold against current evidence
+and starts eligible work. For example, a completed prerequisite can release
+its dependent task. Missing signed records still block the steps that require
+them. The lead continues independent implementation and tests. See
+[how holds are resolved](references/ready-queue.md#release-paused-work).
+
 With a current durable handoff and sealed queue, the stopped source can send a
 nonmutating receiver-bound release within its communication permissions. Its
 read-only mode does not become the receiver's mode; necessary source writes and
@@ -49,6 +84,34 @@ canonical transfer retain their own restrictions. See the
 These actions are instructions, not a runtime CLI. Status is read-only; help
 stops before project inspection. Pause and cancel preserve changes and evidence
 while using only exact owned controls.
+
+## Deliver a milestone
+
+Run `$implement --deliver` from the selected project when you want the verified
+work on your checked-out feature branch. Use `$implement --deliver --takeover`
+in a different session to acquire the task and deliver without opening more work.
+In Claude use `/skills:implement --deliver`. No push, PR or remote merge occurs.
+
+Delivery finishes work already underway, checks the combined result and
+advances the recorded non-default branch locally. It preserves your staging
+and unrelated changes. If an unfinished contribution cannot be reconciled,
+delivery stops before updating the branch. Cleanup removes only eligible
+task-owned worktrees and branches. A new ignored file or a changed branch tip
+stops cleanup and leaves delivery intact. Check the report for holds and exit safety.
+
+After `DELIVERED_PAUSED`, you can close the session. Continue on that branch
+or merge separately and check out a fresh feature branch in the same checkout.
+Run `$implement --continue` here or `$implement --continue --takeover` in a
+new session. The lead verifies the delivered changes, including changes already
+on the branch before delivery and deletions carried through a squash, then
+creates fresh isolation with the same remaining plan and budgets.
+Continuation stops before taking ownership if Git index flags could hide local
+edits. The release stays available after you reconcile the checkout.
+Unfinished tasks and pending planner decisions keep the milestone resumable.
+A local milestone still needs a separate push for a remote copy.
+
+Use [milestone delivery](references/milestone-delivery.md) for recovery and
+[ordinary checkpointing](#checkpoint-before-exit-or-upgrade) to retain isolation.
 
 ## How changes are tested
 
@@ -411,6 +474,19 @@ allocation. Keep the old registration immutable and qualify the combined result
 before product acceptance. See the [stale-contribution procedure](references/worktree-cleanup.md#stale-registered-contribution-followed-by-current-base-integration).
 
 ## Checkpoint before exit or upgrade
+
+A checkpoint pauses work without adding future restrictions. Record the reason,
+scope and duration of each continuing limit. On either resume path,
+[check the original instructions](references/checkpoint-handoff.md#scope-of-handoff-restrictions)
+before carrying a limit forward. If an old test environment disappeared, an
+already authorized disposable rebuild can supply fresh evidence. Preserve the
+original trial, explicit limits and any unresolved effects.
+
+Routine dependency downloads can proceed on start, continuation and takeover.
+For example, if a package is missing from a local cache, fetch it from the
+project's approved source and verify it against the lockfile. A previous
+offline run describes that run. When a test must run offline, prepare its
+inputs separately. Keep any explicit network limits in effect for their scope.
 
 While the agent session is still available, request `$implement --checkpoint`.
 Wait for the verified safe-to-exit report, then exit/upgrade. In a new session

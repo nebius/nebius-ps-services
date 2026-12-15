@@ -1,4 +1,16 @@
 id,should_trigger,prompt
+takeover-fetch,true,"$implement --continue --takeover. The old test ran offline. Fetch the missing locked package and rerun it."
+ask-about-fetch,false,"Does a prior offline test prevent dependency downloads after takeover?"
+resolve-producer,true,"$implement --continue Resolve the missing input at its producer and verify the original operation."
+discuss-parked,false,"Why might a project still be blocked after an isolated package test passes?"
+test-container,true,"$implement --test-in-container Verify the packaged worker starts in isolation."
+container-takeover,true,"$implement --continue --takeover --test-in-container"
+container-explanation,false,"What would --test-in-container verify during an Implement takeover?"
+checkpoint-temporary-stop,true,"$implement --checkpoint before I restart. Preserve the approved local package tests for the next session."
+takeover-old-install-note,true,"$implement --continue --takeover. The old handoff says no installs during shutdown. Continue the approved offline package checks."
+explain-old-install-note,false,"What does a no installs note from a previous Implement handoff mean?"
+resume-held-work,true,"$implement --continue. Release paused tasks and work through any remaining prerequisites."
+resume-hold-explanation,false,"Why did Implement leave a task held after a dependency changed?"
 testing-feature,true,"$implement Add the agreed request deadline and cover retries and cancellation."
 testing-regression,true,"$implement Fix the duplicate reconciliation after a controller restart."
 testing-resume,true,"$implement continue after the regression test demonstrated the defect."
@@ -64,6 +76,8 @@ explicit-heartbeat-interval,true,$implement continue; review progress and ready-
 heartbeat-explanation-only,false,Explain how the combined Implement heartbeat prompts progress reports and dispatch review; do not start work.
 heartbeat-design-only,false,Design a heartbeat scheduler without implementing or activating it.
 explicit-takeover,true,$implement --continue --takeover
+restart-forward-takeover,true,"$implement --continue --takeover after restarting my Mac and committing on the same branch in a new session."
+restart-question,false,"Will my saved work survive a reboot and a new commit? Explain takeover without starting it."
 same-session-no-task,true,$implement --continue; this session has no task yet.
 takeover-design-only,false,Design how --continue --takeover should work; do not run Implement.
 takeover-explanation-only,false,Explain the difference between Implement --continue and --continue --takeover.
@@ -86,3 +100,7 @@ worker-role-compatible-reuse,true,"$implement continue: reuse only an actually w
 queue-retained-storage,true,"$implement --continue: retained history filled the queue despite row deduplication; repair its source owner while preserving every receipt and without bypassing dispatch admission."
 planner-superseded-retirement,true,"$implement continue: a stale unassigned planning proposal has been superseded; review pinned evidence and use the existing retirement owner without fabricating assignment or acceptance."
 planner-assigned-retirement-order,true,"$implement continue: retire an assigned proposed planner only after actual submission and reject/correct decision; preserve all prior actions and undecided proposals."
+milestone-deliver,true,"$implement --deliver app"
+milestone-acquire,true,"$implement --deliver --takeover app"
+milestone-discussion,false,"Would it be sensible to deliver all the worktrees this week?"
+milestone-quoted,false,"Review this example in the guide: $implement --deliver app."

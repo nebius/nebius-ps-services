@@ -7,6 +7,20 @@ owner; it is not a service, agent framework or source of execution authority.
 The native lead decomposes accepted work, observes workers, dispatches through
 supported tools and accepts results. The hook never performs those actions.
 
+## Delivery pause and release
+
+During [milestone delivery](milestone-delivery.md), stop refills and new claims.
+Settle started attempts and seal only after verifying quiescence. Reserve
+`milestone/<delivery-digest>` for this seal. Ordinary adoption rejects it.
+The protected commit owner binds the inactive queue and immutable history to
+the release. Only its verified winner may restore the queue, including in the
+same session. Preserve attempts, plans, counters and lineage. Drop stale roster
+observations, reconcile again and apply normal resume checks before dispatch.
+A conflicting receiver queue, changed history or active heartbeat blocks reuse.
+A sealed queue can still carry unfinished work. Only accepted and retired tasks
+are terminal. Outstanding planner submissions and decisions also prevent final
+closure. A paused release preserves these obligations.
+
 ## What counts as ready
 
 Target **ten ready queued coding tasks**, including prepared serial work. Derive
@@ -556,6 +570,47 @@ action. Listed task IDs carry `[parallel]` or `[serial]`. Queue counts are not
 completed product units and do not change their percentage meaning.
 The hook's bounded summary is observational; it cannot infer acceptance or launch
 workers. An unavailable summary must not become a fabricated zero.
+
+## Release paused work
+
+After verifying ownership, treat `continue`, `--continue` and a completed
+`--continue --takeover` as the user's instruction to release the pause. Do not
+ask again. Resume the whole accepted objective, including unfinished work
+outside the current queue. Apply the same decisions when working without the
+Codex helper.
+
+1. **Release the pause.** Open the [resume cycle](#typed-orchestration-cycles)
+   with `trigger=resume` after explicit continuation. A normal pause stops
+   dispatch globally. Leave existing task reasons intact. Reserve the exact
+   task hold `pause` for work waiting only for the user's continuation. The
+   queue clears that label on queued tasks, records the previous spec digest
+   and `resume/<request_id>` in replan history, and invalidates old capacity
+   observations. A full replan history keeps that item held. Report the
+   exhausted bound and continue other work. Starting a timer, opening another
+   kind of cycle, reading status or replaying a receipt releases nothing.
+2. **Reconcile and act.** Observe workers, jobs, capacity and resources again.
+   Check the complete queue, including entries beyond a truncated status
+   sample. Dispatch compatible ready work through normal claims. A resume
+   receipt never authorizes a launch. Preserve attempts, budgets, uncertain
+   effects, explicit prohibitions and scope.
+3. **Resolve remaining holds individually.** In private task details, `hold`
+   gives the recorded reason. `prerequisite_reason` shows the first independent
+   base, budget or dependency check. A null value cannot verify the inputs
+   or grant permission. Check each reason against current evidence even if
+   the ready target is full. Never infer release from an approximate label.
+   For a satisfied hold, verify the original contract and current inputs,
+   then use `replan` with that task ID, the evidence reference as `reason_ref`
+   and the same spec with `hold: null`. Check the receipt, refresh readiness
+   and dispatch. Reconcile uncertain writes before retrying. Never revive a
+   terminal result or remove a dependency to make a task appear ready.
+4. **Work the missing step.** For lead-owned publication, input binding or
+   acceptance, do the work now or delegate independent preparation. When a
+   prerequisite was retired, locate its verified successor and check that
+   it supplies the same contract before replanning. Split independently
+   testable local work from installed, signed or live proof. Keep the latter
+   open. For a genuine external blocker, record the missing input, owner,
+   next action and revisit condition. Continue through other accepted areas
+   before concluding there is no authorized work left.
 
 ## Interruption and sealed handoff
 

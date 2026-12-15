@@ -10,6 +10,9 @@ selected Codex or Claude home.
 ## Files
 
 - `pre_tool_use_sdlc_policy.py`: PreToolUse guardrail for current local contexts and retained ownership.
+  The installed primary commit owner handles Implement baseline binding,
+  local delivery, scoped retirement, release and restart through the same
+  direct-command and native-session checks as other private actions.
 - `session_start_local_workflow.py`: bounded report-only session/tool reminders;
   no owner calls, process launch, database access or desktop notifications.
 - `stop_sdlc_continue.py`: Stop hook local-context validation; never resumes archived runs.
@@ -318,5 +321,10 @@ Git and ownership guards. Ripgrep configuration can enable preprocessors, so a
 name or executable magic alone never establishes an inert inspection.
 Inline code carrying the helper name still needs the closed supported grammar;
 the diagnostic points to separate data preparation and literal source hashing.
+For process discovery, only the Codex primary can use the exact
+[PID-only lookup](../../../install-plugins/references/native-lifecycle.md#active-consumer-assessment).
+It binds the effective UID, fixed pattern and system executable. Process
+arguments, extra options and composed commands are outside this exception.
+The original command still passes through the remaining workflow checks.
 Actual helper execution still requires its direct canonical command and tool
 result capture. Never wrap execution or hide its name to evade this boundary.

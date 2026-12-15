@@ -45,6 +45,7 @@ class ImplementLocalTests(unittest.TestCase):
         git(self.root, "add", "-A")
         git(self.root, "commit", "-qm", "baseline")
         git(self.root, "switch", "-qc", "feature/human")
+        self.handoff_head = git(self.root, "rev-parse", "HEAD")
         self.session = "fixture-root"
         self.receipt = self.issue_receipt(self.session)
         self.task = None
@@ -61,6 +62,9 @@ class ImplementLocalTests(unittest.TestCase):
         return tx._digest_bytes(tx._stable_json(json.loads(path.read_text())))
 
     def call(self, action, **options):
+        if action == "resume":
+            options.setdefault("expected_origin_ref", "refs/heads/feature/human")
+            options.setdefault("expected_origin_head", self.handoff_head)
         argv = ["implement-" + action, "--origin-root", str(self.root), "--session-id", self.session]
         if action not in {"begin", "discover"}:
             argv.extend(["--task", self.task])

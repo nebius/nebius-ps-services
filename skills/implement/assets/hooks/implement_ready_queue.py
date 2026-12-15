@@ -1152,6 +1152,12 @@ def _readiness_reason(state, task, epoch, generation, now):
     spec = task["spec"]
     if spec["hold"] is not None:
         return "held"
+    return _prerequisite_reason(state, task)
+
+
+def _prerequisite_reason(state, task):
+    """Report independently checkable blockers even while a lead hold is in force."""
+    spec = task["spec"]
     if spec["base_id"] != state["roster"]["base_id"]:
         return "base_stale"
     if spec["attempt_limit"] is not None and len(task["attempts"]) >= spec["attempt_limit"]:
@@ -1282,6 +1288,9 @@ def summary(state, *, identity, epoch, generation, now):
                 "ready": readiness_reason is None if known else None,
                 "dispatchable": launch_reason is None if known else None, "target_worker_id": target,
                 "readiness_reason": readiness_reason, "launch_reason": launch_reason,
+                "hold": spec["hold"],
+                "prerequisite_reason": (_prerequisite_reason(state, task)
+                                        if readiness_reason == "held" else readiness_reason),
                 "waiting_for": waiting[:DETAIL_LIMIT], "waiting_for_count": len(waiting),
                 "waiting_for_truncated": len(waiting) > DETAIL_LIMIT,
                 "conflicting_tasks": conflicting[:DETAIL_LIMIT], "conflicting_tasks_count": len(conflicting),
@@ -1650,6 +1659,24 @@ def _require_planning_coverage(state, opened, actions, epoch, generation, now):
                  "eligible planning area left unexplained")
 
 
+def _replace_spec(task, spec, reason_ref, revision):
+    task["replans"].append({"prior_spec_sha256": digest(task["spec"]), "reason_ref": reason_ref,
+                            "revision": revision})
+    task.update(spec=deepcopy(spec), state="queued", result=None)
+
+
+def _resume_queue(value, request_id, now):
+    # Require a new observation while retaining the previous worker inventory.
+    value["context_started"] = max(value["context_started"], now)
+    for task in value["tasks"].values():
+        spec = task["spec"]
+        if task["state"] != "queued" or spec["hold"] != "pause":
+            continue
+        # A full history on one task must not prevent unrelated work resuming.
+        if len(task["replans"]) < MAX_REPLANS:
+            _replace_spec(task, {**spec, "hold": None}, "resume/" + request_id, value["revision"])
+
+
 def _apply_orchestration(value, operation, payload, request_id, epoch, generation, now, prior, history=None):
     _orchestration_payload(operation, payload)
     evidence = None
@@ -1706,6 +1733,8 @@ def _apply_orchestration(value, operation, payload, request_id, epoch, generatio
         closed = {item["result"]["payload"]["cycle_id"] for item in _records(value, "close-cycle")}
         _require(not any(item["request_id"] not in closed and item["result"]["epoch"] == epoch
                          and item["result"]["generation"] == generation for item in _records(value, operation)), "cycle already open")
+        if payload["trigger"] == "resume":
+            _resume_queue(value, request_id, now)
     else:
         opens = [item for item in _records(value, "open-cycle") if item["request_id"] == payload["cycle_id"]]
         _require(len(opens) == 1 and not any(item["result"]["payload"]["cycle_id"] == payload["cycle_id"]
@@ -1833,6 +1862,32 @@ def _require_fresh(state, epoch, generation, now):
     _require(_fresh(state, epoch, generation, now), "roster reconciliation required")
 
 
+def milestone_complete(state):
+    """A quiescent queue can still owe work, planner output or a decision."""
+    return (all(task["state"] in {"accepted", "retired"} for task in state["tasks"].values())
+            and not _pending_planner_submissions(state)
+            and not orchestration_summary(state)["pending_acceptance"])
+
+
+def restore_milestone(source, identity, snapshot, key):
+    """Commit-owner-only transition. A normal handoff stays irreversible."""
+    validate(source, {"root": identity["root"], "session_id": snapshot["source_session"]})
+    _require(_matches(key, _DIGEST) and source["sealed"] is not None
+             and source["sealed"]["handoff_ref"] == "milestone/" + key
+             and source["revision"] == snapshot["source_revision"] < MAX_REVISION,
+             "invalid milestone seal")
+    value = deepcopy(source)
+    value.update(identity=identity, roster=None, sealed=None, revision=source["revision"] + 1,
+                 lineage={**snapshot, "ownership_ref": "milestone/" + key})
+    value["receipts"].append({"request_id": key[:32], "digest": digest(value["lineage"]),
+                              "expected_revision": source["revision"], "prior_revision": source["revision"],
+                              "result": {"status": "adopted", "revision": value["revision"]}})
+    validate(value, identity)
+    _require(len(storage_encoded(value)) <= MAX_BYTES and len(encoded(value)) <= MAX_LOGICAL_BYTES,
+             "queue storage exhausted")
+    return value
+
+
 def apply(state, request, *, expected_revision, identity, epoch, generation, now,
           generation_started=0.0, active=True, token_factory=lambda: uuid.uuid4().hex, adopted=None,
           history=None, archive=None):
@@ -1883,6 +1938,7 @@ def apply(state, request, *, expected_revision, identity, epoch, generation, now
             source_identity = {"root": identity["root"], "session_id": payload["source_session"]}
             validate(source, source_identity)
             _require(payload["source_session"] != identity["session_id"] and source["sealed"] is not None
+                     and not source["sealed"]["handoff_ref"].startswith("milestone/")
                      and _integer(payload["source_revision"], 1) and source["revision"] == payload["source_revision"]
                      and _matches(payload["source_sha256"], _DIGEST) and adopted["sha256"] == payload["source_sha256"]
                      and _reference(payload["ownership_ref"]), "invalid sealed handoff")
@@ -2100,8 +2156,7 @@ def apply(state, request, *, expected_revision, identity, epoch, generation, now
         prior = task["spec"]
         _require(all(spec[key] == prior[key] for key in ("id", "kind", "contract_ref", "contract_sha256", "attempt_limit")),
                  "task contract or budget changed")
-        task["replans"].append({"prior_spec_sha256": digest(prior), "reason_ref": payload["reason_ref"], "revision": revision})
-        task.update(spec=deepcopy(spec), state="queued", result=None)
+        _replace_spec(task, spec, payload["reason_ref"], revision)
         _resolve_dependencies(value, history)
         _graph(value["tasks"], value.get("dependencies"))
         result.update(status="queued", task_id=payload["task_id"])
@@ -2134,6 +2189,15 @@ def apply(state, request, *, expected_revision, identity, epoch, generation, now
         checkpoint["projected_state_sha256"] = digest(value)
         value["history"]["checkpoint"] = archive["draft"].put("checkpoint", checkpoint)
     validate(value, identity)
+    if operation == "seal" and payload["handoff_ref"].startswith("milestone/"):
+        # Never seal irreversibly if even the next ownership receipt cannot fit.
+        key = payload["handoff_ref"].removeprefix("milestone/")
+        _require(_matches(key, _DIGEST) and revision < MAX_REVISION
+                 and len(receipts(value)) < MAX_RECEIPTS
+                 and not any(item["request_id"] == key[:32] for item in receipts(value))
+                 and len(storage_encoded(value)) <= MAX_BYTES - CLEANUP_BYTES
+                 and len(encoded(value)) <= MAX_LOGICAL_BYTES - CLEANUP_BYTES,
+                 "queue cleanup headroom reserved")
     if operation in {"put", "observe-native-capacity", "claim", "retry", "replan", "adopt"} | _ORCHESTRATION:
         _require(len(receipts(value)) <= MAX_RECEIPTS - CLEANUP_RECEIPTS
                  and len(storage_encoded(value)) <= MAX_BYTES - CLEANUP_BYTES

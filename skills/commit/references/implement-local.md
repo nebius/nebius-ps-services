@@ -161,9 +161,28 @@ checkout is not silently substituted. The helper only observes candidates;
 it never contacts a session, selects a winner or certifies quiescence. For a new
 session, independently verify release of the prior owner and jobs, then call
 `implement-resume` with the same task, current genuine intent receipt,
-`--expected-owner-sha256` and `--quiescence-verified`. The flag records the lead's
+`--expected-owner-sha256`, `--expected-origin-ref`, `--expected-origin-head`
+and `--quiescence-verified`. Use the full human branch ref and full commit
+recorded at the released checkpoint for both the parent and active children.
+The flag records the lead's
 verified decision; the helper cannot discover every external job. Transfer never
 expands the immutable plan or allowed slice set.
+
+Cross-session transfer requires the recorded ref and a current HEAD descended
+from or equal to both the checkpoint and receiver receipt commits. Same-session
+receipt renewal still checks the exact receipt HEAD. The owner rechecks the
+checkout before replacing ownership. A forward move never updates an isolated
+slice's predecessor, index claim or reservation. See Git's
+[ancestry check](https://git-scm.com/docs/git-merge-base).
+
+New macOS grants and registrations pin the volume UUID, directory file number
+and creation time. Read the UUID from the open descriptor and verify path
+identity again. For outstanding numeric bindings, a changed device number
+requires an unchanged inode, a protected preboot grant, pre-existing checkout
+and Git metadata, and the same local Data volume for checkout, Git database and
+private record. Reject unavailable or inconsistent evidence. Never rewrite the
+original bindings. Other systems retain exact device and inode checks. See
+[Apple's volume attributes](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/man/man2/getattrlist.2).
 
 Resume the parent before an active child allocation. The child must bind the
 current parent owner and genuine receipt before it can execute; an ownership
@@ -186,7 +205,12 @@ requires closed child allocations and no unresolved allocation publication.
 Status and repeated close remain available; a closed task cannot allocate new work.
 The lead keeps a parent active while further accepted work remains; completing a
 finite child does not mean the whole parent task is complete.
-The Implement procedure owns baseline promotion, delivery and safe worktree/ref
-retirement. This helper never creates/removes worktrees, installs skills, pushes,
-opens PRs or performs remote merges. Standalone commit behavior and its
-one-commit allowance remain separate.
+The lead owns baseline creation, promotion, verification and acceptance.
+The private [milestone procedure](../../implement/references/milestone-delivery.md)
+binds the baseline with `implement-baseline` and uses `implement-deliver`,
+`implement-retire`, `implement-release` and `implement-restart` under the
+repository lock. An outstanding milestone fences ordinary task and child
+mutations. Only a verified milestone release permits a fresh receiver without
+live coordination or a change of feature branch with verified content.
+Use `implement-status` to reconcile interruptions. No install, push, PR or
+remote merge is included. Standalone commit allowances remain separate.

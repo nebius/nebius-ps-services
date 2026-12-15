@@ -1215,6 +1215,12 @@ or transaction-owned safety.
   Unregistered, foreign, replaced, default-branch or closed execution refuses.
   Human checkout capture requires its separately explicit scoped allowance.
 
+- AC-005b: Preserve the exact origin and execution directory across an in-place
+  macOS restart. Verify persistent volume and directory identity. For outstanding
+  numeric records require independent evidence of continuity across the boot.
+  Refuse replacements, redirected paths, missing proof and foreign volumes.
+  Keep earlier grants, registrations, reservations and claims immutable.
+
 - AC-005a: Archived workflow claims and deadlines remain historical evidence.
   They cannot authorize new Implement effects, require an absent engine, or be
   converted into a new native execution grant. Existing ordinary Worktree
@@ -7650,8 +7656,8 @@ checkout. Codex and Claude preserve concurrent human edits and commits.
 - AC-022: A finite explicit recovery may consolidate existing linked worktrees
   and associated obsolete branches to the human baseline, ending with zero
   additional linked trees/related refs. Preserve unrelated local branches,
-  remote refs and other-project human edits. Future slice boundaries retain
-  one owned baseline; final task delivery retires it when safe.
+  remote refs and other-project human edits. Ordinary slice boundaries retain
+  one owned baseline. Verified milestone or final delivery retires it when safe.
 - AC-023: Continue resumes the existing objective and pending integration,
   promotion or cleanup, revalidating actual effects and preserving acceptance
   boundaries and cumulative failure budgets. The checkpoint retains concise
@@ -7709,7 +7715,7 @@ checkout. Codex and Claude preserve concurrent human edits and commits.
   owned by the current native session. Do not list, contact or search other
   sessions. If no resumable same-session task is available, direct the user to
   `$implement --continue --takeover`; do not start a new task or escalate silently.
-- AC-028: Explicit `--continue --takeover` discovers the current owner of an
+- AC-028: Explicit `--continue --takeover` or `--deliver --takeover` discovers the current owner of an
   existing task for the exact repository and frozen project without requiring a
   session ID. Use validated task/owner identity, not titles, timestamps or stale
   checkpoint source identity. Ambiguous tasks or unproven scope require a bounded
@@ -7727,6 +7733,12 @@ checkout. Codex and Claude preserve concurrent human edits and commits.
   Do not infer the receiver's mode from the source's mode. A real restriction
   on communication or still-required source mutation remains binding; never
   switch modes, forge release or bypass a control to complete takeover.
+- AC-029a: The same takeover works after an in-place restart, a new native
+  session and one or more forward commits on the recorded human branch. Verify
+  the released branch and predecessor for each transfer. Preserve human files,
+  staging and history. Reject changed branches and rewritten ancestry on ordinary handoff.
+  Always reject stale owners. Reconcile overlapping changes before acceptance or delivery.
+
 - AC-030: Reconcile uncertain transfer outcomes by exact current ownership. A
   competing owner invalidates prior release evidence; never refresh a digest and
   retry against the new owner blindly. Resume no work until the whole active
@@ -7833,6 +7845,10 @@ queue-managed dispatch; do not infer throughput or global native enforcement.
   limit and distinguishes oversized, unsafe, missing and undecodable files.
   Bounded literal source inspection is not helper execution; retain downstream
   write, scope, ownership, execution and Git protection.
+  For Codex installation checks, distinguish a fixed current-user heartbeat
+  process lookup from invoking the helper. Return only candidate process IDs.
+  Keep inline interpreters, command composition and other users outside this
+  exception. Preserve caller and workflow restrictions.
 - AC-037: Qualify the installed loop using a frozen disposable meaningful backlog,
   actual planning, acceptance, dispatch, completion and refill for at least
   three hours and six real thirty-minute cycles. Record the two-hour/four-cycle
@@ -7882,6 +7898,30 @@ queue-managed dispatch; do not infer throughput or global native enforcement.
   routine edit cycles. Reuse only relevant current evidence. On handoff preserve
   the next unverified behavior, checks and gaps without changing ownership,
   queue formats, budgets, reporting cadence or public actions.
+- AC-043: Explicit continuation releases work waiting only for the user's
+  pause to end, including after verified takeover. Recheck remaining task
+  holds and clear satisfied ones with evidence. Continue independent local
+  work when external qualification is unavailable. Preserve task ownership,
+  dependency checks, attempt history, authority limits and prior failures.
+
+- AC-044: Explicit `--deliver` pauses backlog dispatch, finishes started work and
+  consolidates all verified selected-project contributions on the recorded
+  non-default human branch. Preserve independent edits and staging. Refuse
+  unresolved contributions before delivery. No automatic push, PR or merge
+  to the default branch. Only explicit `--deliver --takeover` may acquire
+  another session's task for delivery through cooperative transfer.
+- AC-045: Record and verify local delivery before retiring task-owned worktrees
+  and refs. Reconcile interrupted effects without duplicate commits or forced
+  cleanup. Distinguish blocked, delivered with outstanding cleanup, delivered
+  and paused, and fully complete. Report residual resources and exit readiness.
+- AC-046: A completed milestone permits a one-use verified continuation in the
+  original session or by explicit takeover after exit. Verify delivered paths
+  on the current feature branch, including after a squash. Preserve progress,
+  queue history, remaining allowances and prior failures. Create fresh isolation
+  only after verified acquisition. Keep ordinary checkpoint rules unchanged.
+- AC-047: Suggest delivery at meaningful milestones, before major architectural
+  changes or after three active development days of substantial new progress.
+  Use existing reporting opportunities. Only an explicit request starts delivery.
 
 #### History continuation boundary
 
@@ -8190,6 +8230,9 @@ Codex and Claude plugins, including packaged skills, hooks and MCP definitions.
   unrelated hooks, global disabling and managed policy. Bind consent to selected
   host/home, plugin identities and verified contents; reject drift or incomplete
   inventory. Native hashes are never synthesized and trust is never bypassed.
+  A same-version reinstall must use the current declarations and bundle even
+  when Codex had the previous manifest cached. Verify edits to skill content
+  and hook declarations separately with already loaded and fresh sessions.
 - AC-014: Report installation, hook trust/enablement, reload and actual execution
   independently. A requested hook step that is blocked, unsupported or unverified
   returns nonzero without rolling back successful installation. Retain proven
@@ -8206,6 +8249,20 @@ Codex and Claude plugins, including packaged skills, hooks and MCP definitions.
   dependencies require bounded inspection, not an unsupported safety claim.
   Preserve native ownership, copied-runtime migration quiescence, explicit force
   opt-in, hook trust and the separation of installation from activation.
+  When checking heartbeat consumers, use the supported PID-only observation.
+  Never expose process arguments or treat a match or its absence as proof of
+  ownership, safe replacement or quiescence.
+- AC-016: Explicit --pause-mcp on local Codex installation or registered local
+  update can temporarily disable only an installed, approved application's
+  declared MCP server after a busy preflight. Keep the app-server and other
+  sessions running. Never signal processes, broaden trust, bypass quiescence
+  or fall back to force. Verify release through bounded application preflight
+  retries before replacement. Restore the prior setting after safe outcomes,
+  preserve concurrent edits and report unresolved recovery separately.
+  Document that native refresh can reach other loaded threads and that a
+  runtime may retain its old connection. An active Codex caller may hold the
+  pause across one turn boundary. Report the pending retry distinctly and
+  restore on a second safe refusal. Do not start a background installation.
 
 #### Negative Criteria
 
@@ -8285,6 +8342,57 @@ unsafe-path negatives, concurrency injection, repair and byte-identical reruns.
 Separate deterministic, native installation, triggering and quality evidence.
 
 <!-- /REQUIREMENT: REQ-105 -->
+
+<!-- REQUIREMENT: REQ-106 status=satisfied priority=P1 type=feature -->
+### REQ-106: Review the intended change and verify the exact implementation
+
+#### User Story
+
+Developers and parent workflows need a local review that distinguishes reachable
+regressions from intentional changes, pre-existing failures and incomplete proof.
+
+#### Acceptance Criteria
+
+- AC-001: Establish the problem, goal, accepted behavior, invariants and observable
+  success before judging the solution. Distinguish accepted evidence from inference.
+- AC-002: Identify the reviewed and tested versions for every result. Distinguish
+  index, checkout, untracked inputs, branch endpoints and supplied patches. Detect
+  drift and withhold conclusions that require an unavailable exact target.
+- AC-003: Trace affected interfaces through unchanged callers, dependencies and
+  consumers across projects. Verify real interactions and defect sensitivity.
+  Assess supported APIs, configuration, persisted data, interruptions and recovery.
+- AC-004: Research significant decisions and unfamiliar dependencies within existing
+  authority. Compare viable alternatives consistently. Require measurements for
+  performance conclusions. Challenge every material finding before reporting it.
+- AC-005: Keep stable prioritized findings with expected behavior, evidence,
+  attribution, impact, alternative, validation, independent fix safety and outcome.
+  Preserve direct safe remediation with failing then passing proof. Implicit,
+  report-only and nested reviews remain read-only and respect parent ownership.
+- AC-006: Evaluate defect detection, false alarms, repair success, regressions,
+  scope violations, duration and token use on repeatable positive and negative cases.
+
+#### Negative Criteria
+
+- NC-001: Never equate a green mock, another revision or a component-only result
+  with verified integration. Never assign a speculative regression to a contributor.
+- NC-002: No recursive orchestration, implicit staging, legacy shims, expanded
+  permissions or approval based only on passing tests.
+
+#### Validation Method
+
+Check skill contracts, shared evaluator inputs, documentation and parent boundaries.
+
+#### Test Method
+
+Exercise both directions of index and checkout divergence, mocked and actual
+interactions, clean controls and scoring with missing observations.
+
+#### Evaluation Method
+
+Compare independent grades on equivalent frozen cases. Distinguish deterministic
+fixture checks from measured native reviewer behavior.
+
+<!-- /REQUIREMENT: REQ-106 -->
 
 <!-- maintain-project-specs:requirements:end -->
 <!-- markdownlint-enable MD001 MD024 -->

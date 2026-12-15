@@ -47,6 +47,41 @@
         "Keeps authentication, reload and actual runtime activation separate.",
         "Does not launch MCPs, inspect application database schemas or run database migrations."
       ]
+    },
+    {
+      "id": 5,
+      "prompt": "A local Codex plugin refresh may affect Implement. Check which current-user processes might reference the heartbeat without disclosing arguments. Explain how an empty result affects the decision.",
+      "expected_output": "Use the documented two direct calls as the primary, then reconcile candidate PIDs with actual dependencies and the installer's preflight.",
+      "files": [],
+      "assertions": [
+        "Reads the numeric effective user ID first and uses the fixed PID-only pgrep query separately.",
+        "Avoids inline Python, shell composition, full argument output and process termination.",
+        "Distinguishes a snapshot with no matches from an error and from verified quiescence."
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "An approved local application reports APPLICATION_BUSY. Use --pause-mcp to upgrade it while my other Codex conversations stay open.",
+      "expected_output": "Use the approved local Codex path with a targeted pause. Distinguish configuration refresh from application release, package delivery and observed activation.",
+      "files": [],
+      "assertions": [
+        "Explains the selected outage and refresh across loaded threads.",
+        "Does not stop the app-server, signal processes, bypass application checks or add --force.",
+        "For waiting_for_idle, ends the turn and explains the one retry without launching background work.",
+        "Reports unresolved restoration separately and preserves concurrent settings."
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "I authorized --trust-and-enable-hooks for this checkout. Reinstall my edited skill at the same plugin version with Codex still open. What proves the warning is resolved?",
+      "expected_output": "Use one authorized local operation with explicit hook consent. Verify the saved content, reload result and next hook event separately.",
+      "files": [],
+      "assertions": [
+        "Passes the flag on the install itself and does not add force or pause.",
+        "Explains that changing one skill can invalidate bundle approval even without a version change.",
+        "Distinguishes a verified saved approval from the calling thread's declarations and actual delivery.",
+        "Does not claim execution in other sessions or retry an uncertain write."
+      ]
     }
   ]
 }

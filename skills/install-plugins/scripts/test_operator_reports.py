@@ -44,6 +44,21 @@ class OperatorReportTests(unittest.TestCase):
                 if action == "check":
                     self.assertNotIn("Package installed", report)
 
+    def test_hook_review_and_runtime_limitations_are_visible_on_stderr(self):
+        for action, values, expected in (
+            ("install", {"hook_trust": "native_review_not_verified"}, "--trust-and-enable-hooks"),
+            ("check", {"hook_completion": "unavailable"}, "Hook inspection unavailable"),
+            ("check", {"hook_trust": "review_required"}, "/hooks"),
+            ("check", {"hook_enablement": "disabled"}, "disabled"),
+            ("install", {"hook_completion": "complete", "hook_runtime_reload": "requested"}, "reload requested"),
+            ("install", {"hook_completion": "complete", "hook_runtime_reload": "new_session_required"}, "separate server"),
+        ):
+            with self.subTest(action=action, expected=expected):
+                code, text = self.invoke(action, [{"plugin": "one@fixture", "status": "installed",
+                                                  "hook_handlers": 1, **values}])
+                self.assertEqual(code, 0)
+                self.assertIn(expected, text)
+
     def test_incomplete_hook_setup_retains_package_success_and_failure_exit(self):
         code, report = self.invoke("install", [{"plugin": "one@fixture", "status": "installed",
             "activation": "not_observed", "hook_completion": "incomplete"}])
@@ -70,6 +85,15 @@ class OperatorReportTests(unittest.TestCase):
                 self.assertNotIn("Start a fresh host session", summary)
                 self.assertIn("before reloading", summary)
 
+    def test_unresolved_server_pause_is_nonzero_despite_delivery(self):
+        code, message = self.invoke("install", [
+            {"plugin": "one@fixture", "status": "installed", "reload": "new_session_required",
+             "mcp_pause": {"server": "fixture", "status": "recovery_required"}},
+        ])
+        self.assertEqual(code, 1)
+        self.assertIn("MCP recovery required", message)
+        self.assertNotIn("Start a fresh host session", message)
+
     def test_busy_preflight_blocks_host_restart_advice_for_sibling_packages(self):
         code, summary = self.invoke("install", [
             {"plugin": "one@fixture", "status": "failed", "code": "APPLICATION_BUSY"},
@@ -80,6 +104,21 @@ class OperatorReportTests(unittest.TestCase):
         self.assertIn("two@fixture: Package installed", summary)
         self.assertIn("before reloading", summary)
         self.assertNotIn("Start a fresh host session", summary)
+
+    def test_pending_pause_blocks_reload_advice_for_all_siblings(self):
+        for error in ("MCP_PAUSE_PENDING", "MCP_PAUSE_UNVERIFIED"):
+            with self.subTest(error=error):
+                code, summary = self.invoke("install", [
+                    {"plugin": "one@fixture", "status": "failed", "code": error},
+                    {"plugin": "two@fixture", "status": "unchanged", "reload": "new_session_required"},
+                    {"plugin": "three@fixture", "status": "installed", "reload": "new_session_required",
+                     "mcp_pause": {"status": "restored"}},
+                ])
+                self.assertEqual(code, 1)
+                self.assertIn("MCP pause", summary)
+                self.assertIn("before reloading", summary)
+                self.assertNotIn("fresh host session", summary)
+                self.assertNotIn("in a fresh session", summary)
 
     def test_partial_failure_does_not_hide_success_or_missing_dependency(self):
         code, report = self.invoke("install", [

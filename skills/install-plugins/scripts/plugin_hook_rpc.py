@@ -16,11 +16,12 @@ from plugin_hook_socket import HookSocket
 class CodexHookRpc:
     """Use the native daemon when available; never start a thread or a turn."""
 
-    def __init__(self, native, cwd, *, timeout=30, popen=subprocess.Popen, runner=subprocess.run):
+    def __init__(self, native, cwd, *, timeout=30, require_daemon=False, popen=subprocess.Popen, runner=subprocess.run):
         self.native, self.cwd, self.timeout = native, cwd, timeout
         self.popen, self.process, self.selector = popen, None, None
         self.pending, self.sequence = b"", 0
         self.runner, self.connection = runner, None
+        self.require_daemon = require_daemon
         self.runtime = "fresh_server"
 
     def connect(self):
@@ -31,7 +32,7 @@ class CodexHookRpc:
         except subprocess.TimeoutExpired as exc:
             raise InstallError("HOOK_TIMEOUT", "Native daemon inspection timed out") from exc
         if result.returncode:
-            if self.native.env.get("CODEX_THREAD_ID"):
+            if self.require_daemon or self.native.env.get("CODEX_THREAD_ID"):
                 raise InstallError("HOOK_DAEMON_UNAVAILABLE", "The active Codex daemon could not be verified")
             # An external invocation can persist approval for future sessions.
             # Never describe this separate server as refreshing a live runtime.
@@ -104,7 +105,10 @@ class CodexHookRpc:
             raise InstallError("HOOK_TRANSPORT", "Native hook connection closed") from exc
 
     def request(self, method, params):
-        if method not in {"initialize", "hooks/list", "config/read",
+        if method == "config/mcpServer/reload":
+            if not self.require_daemon or self.runtime != "active_daemon" or params is not None:
+                raise InstallError("MCP_PAUSE_UNVERIFIED", "MCP refresh requires the selected running daemon")
+        elif method not in {"initialize", "hooks/list", "skills/list", "config/read",
                           "configRequirements/read", "config/batchWrite"}:
             raise InstallError("HOOK_PROTOCOL", "Unsupported hook operation")
         self.sequence += 1
