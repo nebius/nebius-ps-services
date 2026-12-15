@@ -7,7 +7,7 @@ The [recovered projection](../planning/recovered-program.json) retains original 
 
 ## Coverage and proof boundaries
 
-- Documents: **656**, with **747,452** frozen structural units.
+- Documents: **656**, with **747,453** frozen structural units.
 - Derived documents bound by the enclosing validation result: **3**.
 - Original slices: **190**; recovered definitions: **180**; unavailable definitions: **10**.
 - Component evidence: **84** native contributions plus **1** separately unallocated delivered commit.
@@ -919,7 +919,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/agent-tool-setup.md](../development/agent-tool-setup.md) | mixed | mapped-at-document-scope | 16 |
 | [development/agent-validation-ui.md](../development/agent-validation-ui.md) | mixed | mapped-at-unit-scope | 8 |
 | [development/artifact-destination-drafts.md](../development/artifact-destination-drafts.md) | mixed | mapped-at-unit-scope | 19 |
-| [development/artifact-destination-review-correspondence.md](../development/artifact-destination-review-correspondence.md) | mixed | mapped-at-document-scope | 25 |
+| [development/artifact-destination-review-correspondence.md](../development/artifact-destination-review-correspondence.md) | mixed | mapped-at-document-scope | 26 |
 | [development/authoring-contracts.md](../development/authoring-contracts.md) | mixed | mapped-at-document-scope | 7 |
 | [development/browser-session-idle.md](../development/browser-session-idle.md) | mixed | mapped-at-document-scope | 11 |
 | [development/budget-allocation-owner.md](../development/budget-allocation-owner.md) | current | mapped-at-unit-scope | 250 |

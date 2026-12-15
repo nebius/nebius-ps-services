@@ -98,7 +98,7 @@
     },
     {
       "active": "contracts/delivery-map.json",
-      "active_sha256": "12758f4a8f005a02411e7643bfe321843f40744549f984dbaa0c0f5600c2b7cf",
+      "active_sha256": "fd8ea3b5592f84cecb25d6225901b33d017e52f494022569194f283a9b8a53ae",
       "origin": "Current delivery accounting and validation; historical planning and runtime acceptance remain distinct."
     },
     {

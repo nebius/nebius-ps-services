@@ -735,6 +735,8 @@ to current imported configuration and protected signed review on the original
 database. It preserves separate management and public-read permissions and returns
 bounded, unqualified metadata. Integrated source/installed verification is pending;
 the observation grants no provider or publication authority.
+Its shared original-installation verifier checks the complete M1–M62 ledger and
+installation postconditions 12, matching the current application schema.
 The [native draft disablement owner](docs/development/native-profile-disablement.md)
 adds reviewed disablement of a saved never-active draft, a durable SQL fence,
 bound operation status and exact retry. It preserves configuration and connection

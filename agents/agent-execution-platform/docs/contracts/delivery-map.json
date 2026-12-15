@@ -118919,12 +118919,12 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "6f50104b236bf278176ae89be7a87da0e39f378ffdf8918c8fc985689529ff20",
+      "sha256": "9db10da07673bd3b027fce0a77784d32d904e1d459b2e5c16bb76a95eb31e2ed",
       "slices": [
         "SLICE-016"
       ],
-      "unit_count": 25,
-      "unit_manifest_sha256": "3a904295437f8d1ba23139b297454540ec7a95b20752e91599b9a9957433dec5"
+      "unit_count": 26,
+      "unit_manifest_sha256": "2d485352c10ef2bfb60787949737c57bbc89e02848f57bae6b9043563fbd4214"
     },
     "docs/development/authoring-contracts.md": {
       "authority": "mixed",
@@ -124024,7 +124024,7 @@
       "requirements": 46
     },
     "documents": 656,
-    "frozen_structural_units": 747452,
+    "frozen_structural_units": 747453,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,

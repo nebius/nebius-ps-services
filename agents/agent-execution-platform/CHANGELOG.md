@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Align shared original-installation test expectations with M62 and installation
+  postconditions 12, retaining complete origin, checksum and migration-ledger
+  comparisons before artifact review qualification.
 - Add private current artifact-destination review correspondence with exact signed
   declaration/native joins, bounded original-database reads and current lifecycle
   fences. Preserve management/public-read separation and return unqualified

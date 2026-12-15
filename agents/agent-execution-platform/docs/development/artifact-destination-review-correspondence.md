@@ -113,6 +113,11 @@ after waits, original expiry and joined cancellation. Original-owned integration
 trials must product-create drafts and reservations, compile and retain signed
 review, import, and observe on the same database.
 
+The shared original-installation verifier checks the current M62 schema origin,
+postconditions 12 and every ledger entry from M1 through M62. It retains complete
+origin and migration-checksum comparisons; fixture preparation alone supplies no
+runtime acceptance evidence.
+
 Declare controlled signing, role and timing faults as fixtures. Independently
 compare complete durable/effect state and resource cleanup. Source and ordinary
 installed runs must use matching collected cases and pinned product/dependency

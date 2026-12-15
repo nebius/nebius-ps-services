@@ -113,8 +113,8 @@ def verify_complete(trial, root, result):
         },
         "package_files_sha256": digest(canonical_json(manifest["files"])),
         "runtime_lock_sha256": manifest["runtime_lock_sha256"],
-        "target_version": 61,
-        "postconditions_version": 11,
+        "target_version": 62,
+        "postconditions_version": 12,
     }
     assert trial.database.observe("SELECT singleton,origin FROM aep.application_schema_origin") == [
         (True, expected_schema_origin)
@@ -125,7 +125,7 @@ def verify_complete(trial, root, result):
     ledger = sql.Identifier("aep", trial.binding["migration_ledger"].split(".")[-1])
     assert trial.database.observe(
         sql.SQL("SELECT version FROM {} ORDER BY version").format(ledger).as_string()
-    ) == [(i,) for i in range(1, 62)]
+    ) == [(i,) for i in range(1, 63)]
     schema_versions = trial.schema_versions()
     assert len(schema_versions) == 3 and {v[1]["phase"] for v in schema_versions} == {
         "prepared",
