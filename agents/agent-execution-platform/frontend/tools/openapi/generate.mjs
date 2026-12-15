@@ -2,6 +2,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import openapiTS, { astToString } from "openapi-typescript";
 import { format } from "prettier";
+import ts from "typescript";
 
 const arguments_ = process.argv.slice(2);
 if (
@@ -11,6 +12,20 @@ if (
   throw new Error("Usage: node tools/openapi/generate.mjs [--check]");
 }
 const check = arguments_[0] === "--check";
+const invocationNames = [
+  "AgentInvocationReceipt",
+  "AgentInvocationPublicHead",
+  "AgentInvocationView",
+];
+const caseJiraNames = [
+  "CaseJiraQualification",
+  "CaseJiraQualificationHead",
+  "CaseJiraAuthoritySnapshot",
+  "CaseJiraPayload",
+  "CaseJiraOperationBinding",
+  "CaseJiraCandidate",
+  "CaseJiraOperation",
+];
 const cacheNames = [
   "CacheWriteUsage",
   "ModelUsage",
@@ -24,6 +39,15 @@ const cacheNames = [
   "ServiceModelCacheAdmission",
 ];
 const specialistNames = [
+  "MandatoryDutyPolicyDefinition",
+  "MandatoryDutyPolicyCommand",
+  "PolicyPublicationReceipt",
+  "MandatoryDutyPolicyView",
+  "MandatoryDutyAgentReference",
+  "MandatoryDutyAuthoredReference",
+  "MandatoryDutyAssignmentCommand",
+  "MandatoryDutyAssignmentReceipt",
+
   "AgentSettings",
   "AgentDefinitionCreate",
   "AgentDefinitionRevision",
@@ -82,7 +106,13 @@ const formatting = JSON.parse(
 );
 const all = JSON.parse(domain.toString());
 const names = new Set([
+  ...invocationNames,
+  ...caseJiraNames,
+  "ActionTemplate",
   "RunEvent",
+  "RunPage",
+  "TaskGroupPage",
+  "TaskViewPage",
   "SessionView",
   "AccessProject",
   "AccessProjectPage",
@@ -199,6 +229,20 @@ while (pending.length) {
   visit(all.$defs[name]);
 }
 
+// A new public reference must never pull the private deployment graph into a
+// browser bundle. Keep the canonical server schemas whole and reject drift.
+for (const name of [
+  "ApplicationServiceDatabaseBinding",
+  "DeploymentProfile",
+  "ProjectModelPublication",
+  "ProjectModelDraftSourcePins",
+  "ConfigurationTrustPolicy",
+  "ModelConfigurationDraftApproval",
+  "ModelConfigurationDraftApprovals",
+]) {
+  if (names.has(name)) throw new Error("Private definition in browser schema");
+}
+
 // Internal records need generated types without becoming public API routes.
 // Augment only this in-memory document; source identity uses the original bytes.
 const document = JSON.parse(bytes.toString());
@@ -206,8 +250,11 @@ document.components.schemas = {
   ...document.components.schemas,
   ...Object.fromEntries(
     [
+      ...invocationNames,
+      ...caseJiraNames,
       ...cacheNames,
       ...repositoryNames,
+      "ActionTemplate",
       "DecisionTaskResult",
       "TroubleshootingTaskResult",
       "JudgeTaskResult",
@@ -217,7 +264,55 @@ document.components.schemas = {
     ]),
   ),
 };
-const ast = await openapiTS(document, { cwd: source });
+// A recursive JSON union needs a named alias. Recursive indexed access to the
+// containing interface is rejected by TypeScript (TS2502). Keep the generated
+// union from the canonical schema and replace only its two self references.
+const recursiveName = "CaseJiraJSONValue";
+let recursiveAlias;
+const ast = await openapiTS(document, {
+  cwd: source,
+  postTransform(type, metadata) {
+    if (metadata.path !== `#/components/schemas/${recursiveName}`) return;
+    if (recursiveAlias) throw new Error("Duplicate recursive JSON definition");
+    let references = 0;
+    const result = ts.transform(type, [
+      (context) => {
+        const visit = (node) => {
+          if (
+            ts.isIndexedAccessTypeNode(node) &&
+            ts.isLiteralTypeNode(node.indexType) &&
+            ts.isStringLiteral(node.indexType.literal) &&
+            node.indexType.literal.text === recursiveName &&
+            ts.isIndexedAccessTypeNode(node.objectType) &&
+            ts.isLiteralTypeNode(node.objectType.indexType) &&
+            ts.isStringLiteral(node.objectType.indexType.literal) &&
+            node.objectType.indexType.literal.text === "schemas" &&
+            ts.isTypeReferenceNode(node.objectType.objectType) &&
+            ts.isIdentifier(node.objectType.objectType.typeName) &&
+            node.objectType.objectType.typeName.text === "components"
+          ) {
+            references += 1;
+            return ts.factory.createTypeReferenceNode(recursiveName);
+          }
+          return ts.visitEachChild(node, visit, context);
+        };
+        return (node) => ts.visitNode(node, visit);
+      },
+    ]);
+    if (references !== 2)
+      throw new Error("Unexpected recursive JSON definition");
+    recursiveAlias = ts.factory.createTypeAliasDeclaration(
+      [ts.factory.createModifier(ts.SyntaxKind.ExportKeyword)],
+      recursiveName,
+      undefined,
+      result.transformed[0],
+    );
+    result.dispose();
+    return ts.factory.createTypeReferenceNode(recursiveName);
+  },
+});
+if (!recursiveAlias) throw new Error("Missing recursive JSON definition");
+ast.unshift(recursiveAlias);
 const sha = (value) => createHash("sha256").update(value).digest("hex");
 const json = (value) =>
   format(JSON.stringify(value), { ...formatting, parser: "json" });

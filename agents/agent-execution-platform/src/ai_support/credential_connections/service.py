@@ -1,7 +1,6 @@
 """Immutable connection proposals; no enrollment, custody or provider operations."""
 
 import hashlib
-import re
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from urllib.parse import quote
@@ -12,6 +11,10 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import QueryParams
 
 from ai_support.contracts import canonical_json
+from ai_support.credential_connections.configuration_validation import (
+    _validate_connection_text,
+    _validate_smtp_configuration,
+)
 from ai_support.domain import fail, identifier
 from ai_support.integration_identities.service import require, text_value
 from ai_support.pagination import Page
@@ -21,35 +24,13 @@ OPERATION = "tenant_create_connection"
 
 
 def validate_configuration(value):
-    text_value(value)
-    if value["target"]["kind"] == "model_provider":
-        fail(422)
-    smtp = value["smtp_profile"]
-    if smtp is not None:
-        expected = {
-            "smtp_password": "password",
-            "smtp_app_password": "app_password",
-            "smtp_expiring_token": "expiring_token",
-            "service_oauth": "oauth",
-            "delegated_oauth": "oauth",
-        }
-        if smtp["authentication"]["kind"] != expected.get(value["auth_profile"]):
+    try:
+        _validate_connection_text(value)
+        if value["target"]["kind"] == "model_provider":
             fail(422)
-        if smtp["authentication"]["kind"] == "expiring_token":
-            timestamp = smtp["authentication"]["expires_at"]
-            if (
-                re.fullmatch(
-                    r"[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-5][0-9]"
-                    r"(?:\.[0-9]+)?(?:[Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])",
-                    timestamp,
-                )
-                is None
-            ):
-                fail(422)
-            try:
-                datetime.fromisoformat(timestamp.upper())
-            except ValueError:
-                fail(422)
+        _validate_smtp_configuration(value)
+    except ValueError:
+        fail(422)
 
 
 class ConnectionReservations:
@@ -199,7 +180,8 @@ def install_routes(app, domain, *, body, query, output, admitted_response, origi
             if value["auth_profile"] != "none":
                 require(session, "project.credentials.manage")
             service = ConnectionReservations(db, domain, session)
-            binding = service.identity_binding(value)
+            # Only a new reservation needs to resolve its proposed identity.
+            # A changed request under a retained key conflicts before that read.
             result = domain.admitted(
                 db,
                 session,
@@ -207,7 +189,7 @@ def install_routes(app, domain, *, body, query, output, admitted_response, origi
                 OPERATION,
                 request.url.path,
                 value,
-                lambda _: service.create(value, binding),
+                lambda _: service.create(value, service.identity_binding(value)),
             )
         return admitted_response(result)
 

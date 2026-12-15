@@ -17,7 +17,10 @@ The caller supplies an operation identity, Run identity, expected revision,
 original/current policy digests and a finite list of task identities, groups,
 assignment digests and dependencies. Python rejects malformed or excessive
 inputs and canonicalizes task/dependency ordering without changing the caller's
-objects. PostgreSQL owns authoritative topology and accounting, including direct
+objects. The encoder writes canonical JSON to a bounded buffer. It rejects
+the first write that would exceed 16 MiB, including multibyte characters
+and JSON escapes. Accepted commands retain their exact canonical replay bytes.
+PostgreSQL owns authoritative topology and accounting, including direct
 SQL INSERT attempts. No caller supplies computed counters or a receipt.
 
 The fixed transition locks the exact tenant/project/principal context. Identical
@@ -73,8 +76,16 @@ Native tests use explicitly synthetic protected Run/configuration predecessors
 and real PostgreSQL transactions. They observe immutable history independently,
 exercise concurrent command replay and CAS, prove a policy contender waits on
 the context lock, and check rollback, denied direct writes and lifetime bounds.
-They also preserve existing unknown resource reservations and verify empty
-migration upgrade, late-fault rollback and retry against original authoring data.
+One case carries an unknown reservation from M66 through the ordinary M71
+upgrade. The current database must reject a direct unenrolled pool write.
+Separate reads compare pool, tenant and project charges, consumed and uncertain
+amounts, and journal and outbox counts after both revisions and replay.
+
+M51 migration tests begin with a populated M50 database. They exercise
+empty graph storage, late-fault rollback, retry, ledger replay and the
+ordinary upgrade to M71. Historical data comes from the draft and saved
+context SQL writers. The separate [tool setup checks](agent-tool-setup.md)
+cover authenticated recovery.
 
 The finite 10,000-task graph case checks the safety ceiling; it does not qualify
 10,000 active agents. These tests do not establish current Run admission,

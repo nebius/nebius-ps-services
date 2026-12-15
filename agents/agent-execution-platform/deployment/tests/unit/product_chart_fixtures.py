@@ -81,6 +81,23 @@ def product_request(source, release_id="product"):
                     issuer_config_map="synthetic-public-issuer",
                     image_pull_secrets=[],
                 )
+            if name == "protected-control":
+                from aep_deployment.product_chart import protected_control_runtime
+
+                runtime = protected_control_runtime(
+                    release_instance_id=release_id,
+                    step_id=step["step_id"],
+                    **{
+                        field: runtime[field]
+                        for field in (
+                            "service_account_name",
+                            "resource_profile_id",
+                            "image_pull_secrets",
+                            "termination_grace_seconds",
+                            "active_deadline_seconds",
+                        )
+                    },
+                )
             runtimes[key] = dict(runtime=runtime, image_artifact_id=image["artifact_id"])
     return dict(
         **{

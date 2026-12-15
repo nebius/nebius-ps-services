@@ -606,15 +606,792 @@ preserved separately. This qualifies the local installed transport only; provide
 qualification, authoritative absence, allocation permission, complete recovery
 and runtime feature enablement remain unproven.
 
+## Selected immutable project-partition declarations
+
+The existing private configuration issuer supplies project_partitions inside TenantBudgetPolicy.
+Authenticate the complete canonical policy digest through the signed private configuration
+payload, independently reviewed desired revision and original-owned configuration import. Preserve
+the original trust-policy, signer, repository, deployment and environment joins. No new issuer,
+credential, purpose file, public artifact carrier or loader input is introduced.
+
+Each row contains exactly domain, application_project_id and limits. Domain is application_db,
+knowledge_db or memory_db. The project identifier uses the existing Domain identifier grammar.
+Limits contains exactly tokens, tool_calls, model_calls and cost_microunits, each an exact integer
+from zero through2^53−1. These limits do not allocate physical execution resources.
+
+Permit zero through256 rows, unique by domain/project identity and ordered by that UTF-8 tuple.
+Preserve canonical JSON, duplicate-key rejection, depth32,100,000 nodes and the complete
+policy’s1MiB bound. For every domain and financial dimension, summed project limits must not
+exceed that tenant policy’s signed domain allocation. Empty maps, zero limits and absent projects
+provide no spending capacity.
+
+TenantBudgetPolicy declares the property optionally so retained historical policies remain
+readable. ProjectPartitionPolicy requires it for every new partition producer. Absence never
+supplies a fallback capacity. Knowledge/Memory rows remain declarations until their separately
+supported owners materialize them; the selected allocation publisher remains application-only.
+
+The map fixes the complete partition allocation for this policy. The initial profile permits no
+replacement, growth, transfer, reduction or policy/window rollover. Later materialization must
+prove the actual project identity in the genuine current transaction and select its exact retained
+map entry. A declaration does not create a project.
+
+The later Domain contribution retains an8KiB-bounded canonical original with format
+aep.domain-project-partition-original.v1; deployment, tenant, actual domain and project
+identities; policy identity, revision and digest; global-policy digest; window and recovery
+identity; Domain allocation-original digest; source-import environment, generation and record
+digest; and Vec4 limits. Its digest hashes those canonical bytes and is not included in its own
+record. Independently join the retained import, Domain original and current publication.
+
+Exact existing original/limit replay returns the retained result without another debit.
+Conflicting origins or limits refuse. Changing environment, operation or envelope identity cannot
+create another allowance. The complete map conserves capacity before lazy materialization; each
+materialized project debits the existing tenant partition counter once. Roots debit the project,
+children partition their parent, and submissions consume the child. Committed and uncertain holds
+remain charged.
+
+The reviewed six-path source component implements strict partition declarations
+and detached selection, preserving authenticated schema, signature and digest
+checks. Its retained source and synthetic-signature cohorts pass 449 cases.
+Independent component and composition reviews found no remaining scoped findings.
+The composed destination's unit checks include this component and pass across
+two cohorts: 834 initially passing cases plus exactly 26 signature cases rerun
+with the pinned executable omitted from the first runner. The union is 860
+distinct cases across partition, amount and candidate components; it is not an
+additional partition-only count or a contiguous 860-case run.
+
+Genuine retained import, inert replay and changed-map conflict remain unqualified.
+Native evidence reached real M71 initialization and an original connection, then
+failed at the first import write's enrollment-head/source-participant requirement.
+Preserve all earlier setup failures. Historical missing maps remain readable
+without capacity; strict new producers require the map. Declaration validation
+supplies no project identity, SQL materialization, current publication or runtime
+authority. Keep current-policy admission closed.
+
+## Selected immutable project-partition materialization
+
+Select an application-only, original-backed materialization participant. The actual
+project identity comes from Domain.create_project and its retained project/provisioning
+state, rejoined through the registered current ModelQualificationPhase and existing
+Domain permission checks. Detached selections and CurrentProjectAuthority values do
+not confer materialization authority.
+
+The private interface is
+materialize_project_partition(phase, allocation_original) -> ProjectPartitionOriginal.
+Both inputs must be genuine, live handles for the same application connection and
+transaction. Derive the project from the actual phase operation; accept no supplied
+project, limits, connection, callback or approval flag. Rejoin the actual project,
+signed tenant/global policy, retained import, current publication ancestry, joint gate
+and allocation original. The selected recovery_generation must equal the allocation
+row's recovery_id and supplies no additional allowance.
+
+Retain the closed aep.domain-project-partition-original.v1 record defined above,
+bounded to 8,192 canonical bytes, with its SHA-256 stored separately. Add nullable,
+no-default partition_original bytea and partition_original_sha256 text columns to
+budget_projects. Historical NULL pairs remain unavailable to current admission;
+there is no backfill, adoption or replacement. New originals must match the actual
+row, signed Vec4 limits and protected allocation/import provenance. Keep immutable
+fields protected and grant no materialization privilege to runtime or PUBLIC.
+
+Under the allocation-row lock, inspect the project before inserting. Exact replay
+returns retained data without INSERT, another counter debit or another source-tail
+append. Conflicting and legacy rows refuse. The existing Vec4 budget_partition
+trigger remains the sole tenant-counter debit path. Do not use INSERT ... ON CONFLICT
+for this replay path.
+
+The participant asserts the earlier custody acquired by the selected funding
+prologue; it never acquires a missing earlier lock. Domain rows remain ordered as
+allocation, project, root-to-leaf envelopes, then reservation/request/operation/intent
+and association effects. Recheck actual owner/thread/transaction lifetime, held
+guards, current project authority, database time, cancellation and immutable joins
+after waits and before effects and successful return. Returned authority is registered,
+nonserializable and valid only in its originating phase; canonical bytes and digests
+are evidence, not transferable authority. Invalidate on exit and rollback.
+
+Knowledge and Memory entries remain declarations. Empty maps, absent entries and
+zero limits provide no capacity. Preserve committed and uncertain holds and the
+existing prohibition on growth, replacement, transfer, reduction and rollover.
+
+## Selected shared current source accounting
+
+One serial source owner composes the forward current projection and the closed
+application_allocation, project_partition and c10_funding families. Preserve
+historical scanner bodies, descriptors, fingerprints, enrollment evidence and
+migration sources.
+
+The current projection includes allocation and project model_calls_limit and
+model_calls_partitioned, envelope model_calls_limit, model_calls_held and
+model_calls_children, and both allocation-original and partition-original storage
+pairs. Capture actual original bytes, typed NULL markers, ordered physical keys
+and complete typed preimages/postimages. Each original's 8,192-byte bound applies
+to retained bytes. Preserve existing aggregate source, metadata, terminal-reserve
+and accounting-observation bounds; charge insertions and positive per-row growth
+without offsetting unrelated shrinkage.
+
+Authenticate each closed family before generic identity assumptions. Allocation
+has one allocation INSERT. Partition has an allocation-counter UPDATE and project
+INSERT. Funding parent has a project-counter UPDATE and root-envelope INSERT;
+child has a parent-counter UPDATE and child-envelope INSERT; reserve has a child
+UPDATE and request, operation and intent INSERTs. Keep the existing five-witness
+maximum. A generic table allowlist is insufficient.
+
+Each effect and its corresponding head/tail transition share one savepoint.
+Sequential participants share the genuine outer transaction; nested participants,
+a borrowed connection and a second financial balance are forbidden. Exact replay
+adds no transition. Unknown, incomplete or unauthenticated source state refuses.
+
+The ConfigurationDatabase publisher cannot use the existing Domain-only source
+guard, delta or tail-storage owner. Initial allocation additionally requires the
+selected fixed publisher participant on its original connection,
+authenticated by actual enrollment originals and complete source/tail accounting.
+Do not broaden _DomainEnrollmentOwner checks, fabricate an enrollment original or
+borrow a Domain connection. Records and family validation may be prepared while
+this dependency remains unresolved; publisher execution may not.
+
+A genuine known-empty pre-allocation state must be established through supported
+owners. Historical NULL values, incomplete accounting and an open gate are not
+capacity. Keep current-policy admission closed until the genuine producer,
+materialization phase, accounting, ordinary catalog and dependent claims qualify.
+Component fixtures provide no genuine-authority or installed/runtime credit.
+
+## Selected bounded allocation publication records
+
+Select one immutable C10/application publisher registration per deployment,
+bound to one global window and recovery identity. This preparation defines closed
+records and five protected metadata stores. Genuine publication remains blocked
+until authentic complete three-domain assembly and supported Domain allocation
+originals are available; `_require_current_policy()` remains closed.
+
+### Closed wire contract
+
+All new records use exact canonical RFC8785 bytes, duplicate-key rejection, strict UTF-8, depth≤32, nodes≤100,000, exact field sets and no coercion or normalization. Every listed field is required. Null is permitted only where stated.
+
+Reuse the guide’s `Text512NoNul` (`T`), `ReviewText512`, `NewOperationId` (`O`), lowercase digest (`H`), UTC6, Nat, Pos and original-installation UUID grammars. Original Domain IDs retain their existing stronger 128-character grammar. Original deadlines retain their existing parser and exact bytes.
+
+Define **Vec4** as exactly:
+
+```text
+{tokens: Nat, tool_calls: Nat, model_calls: Nat, cost_microunits: Nat}
+```
+
+Do not change the existing three-dimensional `FinancialVector`.
+
+**Publishing purpose.** New protected leaf:
+
+```text
+budget-allocation-publisher-authority.json
+```
+
+Use the existing exact 16-field AllocationPurpose shape and joins, with only these selected literals changed:
+
+```text
+format  = aep.installation-budget-allocation-publisher.v1
+purpose = c10-allocation-publication-v1
+profile = c10-application-allocation-v1
+```
+
+The external original custodian supplies it. The product never creates, repairs or substitutes it. Existing `budget-allocation-authority.json` remains unchanged.
+
+**Funding purpose.** Creating the first application Domain allocation requires an additional externally provisioned protected leaf, `application-domain-funding-authority.json`. It uses the existing exact sixteen-field AllocationPurpose grammar, bounds and original joins, with these literals:
+
+```text
+format  = aep.installation-application-domain-funding.v1
+purpose = application-domain-funding-v1
+profile = c10-application-allocation-v1
+```
+
+Require both the authentic publisher original and this funding original. They must bind the same original installation, deployment, global policy, window and recovery. The external installation/recovery custodian approves, independently retains and provisions the funding original. Product code never creates, repairs, substitutes or infers approval for it. The existing observation and publishing purposes retain their distinct authority and exact literals. Signed limits, publisher-only evidence and an open joint gate cannot authorize allocation creation.
+
+The new purpose authorizes only the bounded first-allocation effect performed by the actual ConfigurationDatabase publishing owner in its existing transaction. It introduces no public entrypoint, service, credential issuance or runtime grant.
+
+**Command**, maximum8,192 bytes:
+
+```text
+format: aep.budget-allocation-command.v1
+action: register | publish | bind_verification | revoke
+operation_id: O
+authority_sha256: H
+expected_revision: Nat
+expected_fence: Nat
+subject: action-specific value below
+```
+
+| Action | Exact subject and constraints |
+|---|---|
+| register | `null`; expected revision/fence `0/0`; operation equals the new purpose’s operation |
+| publish | `{tenant_id:T, policy_id:T, policy_revision:1, policy_sha256:H, source_environment_id:T, import_generation:Pos, import_sha256:H}` |
+| bind_verification | `{verification_id:DomainId}`; internal participant only |
+| revoke | `null`; exact current revision/fence |
+
+All subject fields are locators checked against originals, never caller authority.
+
+The internal bind operation ID is:
+
+```text
+"allocation-bind:" +
+sha256(canonical_json([deployment_id, verification_id]))
+```
+
+**Accounting reference.** Define a closed `DomainAckRef`:
+
+```text
+enrollment_id:T
+authority_sha256:H
+command_sha256:H
+receipt_sha256:H
+head_sha256:H
+fence:Pos
+tail_sequence:Nat
+tail_sha256:H
+source_sha256:H
+inventory_sha256:H
+database_origin_sha256:H
+schema_origin_sha256:H
+binding_sha256:H
+```
+
+Define `AccountingClosure`:
+
+```text
+assembly_intent_sha256:H
+assembly_receipt_sha256:H
+domains:{
+  application_db:DomainAckRef,
+  knowledge_db:DomainAckRef,
+  memory_db:DomainAckRef
+}
+```
+
+`source_accounting_sha256` is exactly SHA256 of canonical `AccountingClosure`. These references identify retained originals and current independently authenticated readbacks. They neither define a replacement assembly protocol nor turn its historical receipt into current permission.
+
+**Registration**, maximum32,768 bytes:
+
+```text
+format:aep.budget-allocation-registration.v1
+deployment_id:T
+authority_sha256:H
+registration_operation_id:O
+request_sha256:H
+accounting:AccountingClosure
+source_accounting_sha256:H
+registered_at:UTC6
+```
+
+**Head**, maximum8,192 bytes:
+
+```text
+format:aep.budget-allocation-head.v1
+deployment_id:T
+authority_sha256:H
+revision:Nat
+fence:Pos
+state:open|revoked
+publication_revision:Nat
+publication_sha256:H|null
+terminal_operation_id:O|null
+```
+
+State invariants:
+
+- Registration creates revision0, fence1, publication revision0/hashnull and terminalnull.
+- Each publication advances publication revision and head revision together; fence stays1.
+- Internal grant binding does not advance the head.
+- Revoke advances head revision once, changes fence to2, preserves the last publication pointer and records its operation.
+- No reopening or replacement registration.
+
+**Publication**, maximum32,768 bytes:
+
+```text
+format:aep.budget-allocation-publication.v1
+deployment_id:T
+publication_id:O
+revision:Pos
+operation_id:O
+request_sha256:H
+previous_publication_sha256:H|null
+authority_sha256:H
+origin:{
+  installation_operation_id:OriginalInstallationOperation,
+  original_authority_sha256:H,
+  database_origin_sha256:H,
+  schema_origin_sha256:H,
+  binding_sha256:H
+}
+tenant_id:T
+domain:application_db
+policy_id:T
+policy_revision:1
+policy_sha256:H
+global_policy_sha256:H
+window_id:T
+window_start:UTC6
+window_end:UTC6
+recovery_generation:T
+allocation_fence:1
+allocated_vector:Vec4
+allocation_original_sha256:H
+review_import:{
+  environment_id:T,
+  generation:Pos,
+  record_sha256:H,
+  review_source:{
+    source_environment_id:T,
+    repository_binding_id:ReviewText512,
+    review_policy_digest:H
+  }
+}
+accounting:AccountingClosure
+source_accounting_sha256:H
+published_at:UTC6
+```
+
+`publication_id` is:
+
+```text
+"allocation-publication:" +
+sha256(canonical_json([deployment_id, revision, request_sha256]))
+```
+
+Permit revisions1–256 and one publication per tenant. Predecessor is null only at revision1; otherwise it is the immediately preceding immutable publication digest. The allocated vector comes from the actual signed policy and Domain original. Preserve full signed-policy checks, including dimensions outside this C10 Vec4.
+
+**Verification association**, maximum32,768 bytes:
+
+```text
+format:aep.budget-allocation-verification.v1
+deployment_id:T
+environment_id:T
+tenant_id:T
+application_project_id:T
+allocation_operation_id:O
+request_sha256:H
+operation_id:DomainId
+verification_id:DomainId
+c10_reservation_id:DomainId
+import_sha256:H
+template_sha256:H
+plan_sha256:H
+outer_grant_sha256:H
+inner_grant_sha256:H
+publication_revision:Pos
+publication_sha256:H
+tenant_publication_sha256:H
+policy_id:T
+policy_revision:1
+policy_sha256:H
+window_id:T
+allocation_fence:1
+recovery_generation:T
+parent:{
+  envelope_id:DomainId,
+  revision:Pos,
+  owner_kind:c10_operation,
+  owner_id:DomainId
+}
+child:{
+  envelope_id:DomainId,
+  revision:Pos,
+  owner_kind:c10_verification,
+  owner_id:DomainId
+}
+ancestry_sha256:H
+deadline:OriginalDeadline
+ceiling:Vec4
+```
+
+The selected semantic owner literals describe the real C10 operation and verification. They do not imply current Domain SQL already supports those owners.
+
+The ancestry digest binds exactly canonical:
+
+```text
+{deployment_id, tenant_id, application_project_id, parent, child}
+```
+
+The owner must independently join actual parent/child rows and original operation/grant identities. An earlier association remains current only when its tenant publication remains unchanged in the verified ancestry, with unchanged fence/window/recovery and all other current authority checks satisfied.
+
+**Receipt**, maximum8,192 bytes:
+
+```text
+format:aep.budget-allocation-receipt.v1
+deployment_id:T
+operation_id:O
+action:register|publish|bind_verification|revoke
+request_sha256:H
+authority_sha256:H
+revision:Nat
+fence:Pos
+state:open|revoked
+subject_sha256:H
+head_sha256:H
+recorded_at:UTC6
+```
+
+Subject is the registration, publication, verification association or terminal head digest respectively. Store the receipt’s digest externally; no record includes its own digest.
+
+The acyclic order is:
+
+```text
+authenticated originals → command → subject record → head → receipt
+```
+
+For later dispatch, preserve the separate order: intent first, then Domain reservation and actual C10 claim receipts. No dispatch table or claim writer enters this packet.
+
+### Protected stores and finite capacity
+
+Use exactly these protected tables. All rows except the head are immutable.
+
+| Table | Required typed projections and identity |
+|---|---|
+| `budget_allocation_authorities` | deployment PK; canonical purpose bytes/hash; registration bytes/hash |
+| `budget_allocation_heads` | deployment PK/FK; revision, fence, state, publication revision/hash; canonical head bytes/hash |
+| `budget_allocation_publications` | PK deployment/revision; tenant, operation, canonical bytes/hash; unique deployment/tenant and deployment/operation |
+| `budget_allocation_operations` | PK deployment/operation; action, command bytes/request hash, receipt bytes/hash |
+| `budget_allocation_verifications` | verification PK; deployment, allocation-operation, C10 operation, publication revision, canonical bytes/hash; unique deployment/allocation-operation |
+
+Use exact composite foreign keys to the retained authority, publication and operation identities. Entity/receipt insertion is one transaction; use deferred correspondence where insertion order requires it. There is no pending receipt row or later receipt repair.
+
+The fixed catalog must cover columns/types/nullability, keys, foreign keys, checks, indexes, immutable protections, FORCE RLS, policies, owners, ACLs and fixed function bodies/configuration. Verify against separately declared expected catalog, never expectations generated from the target.
+
+Strict readers verify original canonical bytes, hashes and typed projections. JSONB equality alone does not prove canonical bytes. No generic SQL JSON canonicalizer is required.
+
+Select the following **new metadata limits**, separate from financial capacity and unchanged historical source fingerprints:
+
+| Item | Limit/charge |
+|---|---:|
+| Publisher purpose | 1MiB payload |
+| Ordinary operations | 1,023 total, including registration/publications/binds |
+| Reserved revoke | one operation |
+| Tenant publications | 256 |
+| Authority slot | 1,114,112 bytes |
+| Head slot | 16,384 bytes |
+| Publication or verification slot | 36,864 bytes |
+| Operation slot | 20,480 bytes |
+| Separate logical metadata budget | 64MiB |
+| Reserved terminal allowance while open | 65,536 bytes and one operation/row |
+
+Slot charges bound all retained payload and scalar projections. Reject any record that exceeds its payload or slot bound; derive counts from actual protected tables under the allocation guard.
+
+With one registration operation:
+
+```text
+publications + verification associations ≤ 1,022
+maximum rows after revoke = 2 + 1,024 + 1,022 = 2,048
+maximum slot charge = 59,777,024 bytes
+```
+
+While open, require post-effect usage plus the terminal allowance within64MiB, operations≤1,023 and rows≤2,047. Terminal operation plus the full bounded head replacement costs at most36,864 bytes, below the65,536 reserve. Revoke therefore does not depend on spare ordinary capacity.
+
+These are logical serialization bounds, not claims about PostgreSQL physical disk or RAM. There is no eviction, refund, reset or rollover.
+
+Authorized exact replay compares original command bytes and returns stored receipt bytes without append, current-head, new-headroom or current-window admission. Changed bytes under the same operation conflict. Replay grants no fresh execution permission.
+
+### Bounded implementation packet
+
+| Path | Bounded responsibility |
+|---|---|
+| `src/ai_support/deployment_control/budget_allocation_records.py` | Closed schemas, canonical parsing, derived IDs/digests, limits |
+| `src/ai_support/deployment_control/budget_allocation_publication.py` | Fixed register/publish/revoke participants, original joins, replay/CAS/capacity, atomic receipts |
+| `src/ai_support/deployment_control/budget_allocation_current.py` | Same-transaction reader, immutable ancestry and phase-bound validation |
+| `src/ai_support/deployment_control/budget_allocation_schema.py` | Fixed five-table DDL and independent catalog verification |
+| `src/ai_support/deployment_control/budget_allocation_migration.py` | Unnumbered contribution only |
+| `tests/unit/test_budget_allocation_records.py` | Schema/canonical/digest/limit controls |
+| `tests/unit/test_budget_allocation_publication.py` | State, replay, capacity and refusal controls |
+| `tests/integration/backend/test_budget_allocation_publication.py` | Controlled PostgreSQL catalog, concurrency and rollback mechanics |
+| `src/ai_support/deployment_control/configuration_database.py` | Three fixed original-owner facade methods and required transaction prologue |
+
+Facade signatures:
+
+```python
+async def register_budget_allocation(self, raw_command: bytes) -> bytes
+async def publish_budget_allocation(self, raw_command: bytes) -> bytes
+async def revoke_budget_allocation(self, raw_command: bytes) -> bytes
+```
+
+They derive authority through genuine `_ConfigurationDatabase` custody. They accept no connection, callback, policy object, approval flag or supplied inventory.
+
+Retain the selected consumer interfaces:
+
+```text
+prepare_model_allocation(phase, *, operation_id, plan_sha256)
+bind_model_grant(lease, *, verification_id)
+```
+
+The reader obtains no new connection, transaction or late lock. A copied phase, DTO or ContextVar does not establish ownership. Consumer activation and C10 claim integration remain the separately scoped caller packet.
+
+Before effects, rejoin authentic originals and current authority, lock in the selected order, derive the complete virtual post-effect state and reserve capacity. Before commit, recheck ownership, fence/recovery, cancellation and database time. Network work remains outside SQL.
+
+Missing authentic assembly, unsupported C10 envelope ownership or unavailable Domain originals must refuse before metadata mutation. Do not implement a fixture-shaped production adapter to make the facade positive.
+
+### Verification and proof limits
+
+Cover:
+
+- Every extra/missing field, duplicate key, noncanonical encoding, boolean integer, invalid original identifier/deadline and payload boundary.
+- Exact replay versus changed command, including replay after revoke/expiry/capacity exhaustion.
+- Publication chain tampering, stale CAS, duplicate tenant, forbidden successor and copied custodian originals.
+- New-tenant addition preserving an earlier valid grant through ancestry; changed tenant publication/fence refusing it.
+- Ordinary operation1023 accepted when valid, next ordinary operation refused, reserved revoke accepted, no second terminal append.
+- Missing/changed three-domain acknowledgment, source/tail drift and unlinked historical liabilities.
+- Both lock arrival orders, post-wait revoke, atomic rollback, lost commit acknowledgment and no-send ambiguity.
+- Runtime/foreign-role denial, catalog drift and SQL-inserted noncanonical originals refused by the current reader.
+- Parent/child accounting charged once; failure, cancellation, expiry and unknown submission do not release committed holds.
+
+Controlled SQL fixtures prove mechanics only. Genuine producer qualification needs the real custodian-supplied purpose, retained signed imports, authentic complete assembly/current readbacks and supported original Domain allocation/envelope producers. Numeric migration registration and canonical publication remain separate; this contribution selects no migration number.
+
+### Retained metadata candidate and catalog-correction evidence
+
+The original nine-path candidate passed 653 component checks: 572 record units, 42 state/facade
+units and 39 PostgreSQL mechanics cases. Another 249 existing owner/control regressions brought
+that cohort to 902 distinct checks. Two synthetic private admission-sequencing controls remain
+separate.
+
+Independent review identified undeclared rewrite rules that escaped fixed-catalog verification.
+The separate correction requires zero rewrite rules on each protected store. Ten INSERT/UPDATE
+suppression controls across the five stores failed against the original verifier, then passed
+within the corrected 49-case SQL cohort. Its 39 retained cases overlap the original cohort; these
+runs are not additive combined-source qualification. The composed destination passes 1,803
+distinct unit and regression checks across allocation and publication, plus a separate 52-case
+PostgreSQL cohort: 49 allocation controls and three publication prerequisite/refusal controls. All
+phases pass; execution is joined and exact resource cleanup is independently verified. These
+overlapping combined cohorts are not added to earlier component counts. Independent composition
+review found no remaining scoped findings.
+
+Preserve the original native01 escaped-NUL failure, red-null01 required-hash-null failure and
+final02 exception mismatch. Final03’s 901 observations remain invalid for compliant launch
+admission because execution preceded completed CPU admission. Final05 passed the same identities
+after accepted admission. Final06 added the over-capacity reader case and passed 902 checks.
+Final04 was frozen but never launched. Preserve correction548’s ten original-verifier failures.
+
+Original cleanup records contain 42 successful absence checks across 14 fixture instances.
+Correction cleanup separately records 12 successful checks across four fixture instances. Each
+instance accounts for one container, volume and directory check; repeated trial-wide summary
+values must not be summed.
+
+Controlled persistence, lifecycle and catalog fixtures do not establish publisher custody,
+authentic current assembly, signed funding, supported Domain envelopes, production
+lock/deadline/cancellation closure, unknown-submission conservation, ordinary registration or
+installed authority. The selected genuine producer and consumer acceptance criteria remain
+unchanged. Current-policy admission stays closed.
+
+## Selected joint allocation current custody
+
+Current allocation custody requires separately approved joint originals from the
+installation/recovery custodian. Candidate preparation, file protection,
+historical assembly observations and detached receipts do not establish approval
+or current permission. Preserve the existing publisher purpose and historical
+assembly grammar. Keep current-policy admission closed until the separate genuine
+producer, consumer and ordinary installation closures qualify.
+
+### Authority and immutable identity
+
+Use the protected leaf allocation-current-custody-authority.json, format
+aep.installation-allocation-current-custody.v1 and purpose
+allocation-current-custody-v1. Canonical bytes are bounded to 32 KiB. The external
+custodian approves, independently retains and provisions the exact original;
+the product cannot approve, repair, replace or infer approval from a candidate.
+
+The closed top-level fields are format, purpose, authority_id,
+reservation_operation_id, identity, publisher_authority_sha256,
+global_policy_sha256, window_id, window_start, window_end, assembly and domains.
+Identity contains exactly deployment_id, environment_id and recovery_generation.
+Assembly contains exactly authority_sha256, intent_sha256,
+journal_binding_sha256, installation_locator_sha256, journal_pin_sha256 and
+genesis_object_reference. Require the complete original pin object and actual
+genesis ObjectVersion, preserving the existing strict identifier, digest, UTC
+and object-reference grammars.
+
+Domains contains exactly application_db, knowledge_db and memory_db. Each value
+has exactly nine fields: enrollment_id, enrollment_authority_sha256,
+enrollment_command_sha256, installation_operation_id, original_authority_sha256,
+database_origin_sha256, schema_origin_sha256, binding_sha256 and
+journal_pin_sha256. Authenticate each through its genuine owner. The application
+entry must match the actual ConfigurationDatabase lineage. All publisher,
+policy, window, recovery and assembly joins must agree; an observation purpose
+cannot substitute for the publisher purpose.
+
+### Selected publisher-purpose custody correction
+
+The publisher purpose and observation purpose are separate originals. Their
+`authority_id`, `operation_id` and `review_sources` need not equal. Authenticate
+each against its own protected bytes and original joins; never equate, rewrite
+or substitute their carriers. Join both to the same actual application
+installation and payload, identity, global policy, window and recovery. Derive
+the joint authority's `authority_id` and `publisher_authority_sha256` from the
+publisher original. Preserve the observation assembly's bytes, intent digest,
+purpose digest and object references unchanged. The reservation operation cannot
+reuse either purpose operation or any already-excluded installation/enrollment
+operation. Distinct review lists remain independently constrained; their union
+grants no authority.
+
+Select one fixed protected publisher loader under the actual ConfigurationDatabase
+owner's original root. Bind its private registered handle to owner, lineage,
+connection, original/payload bytes, protected file identities and exact publisher
+bytes. Full recheck remains on the admitted owner loop. The joint original retains
+that handle; its worker-side custody check does not call a loop-only loader or
+replace the existing authenticated-worker admission.
+
+Validate the publisher's sixteen fields and actual canonical bytes directly.
+Its 1 MiB bound applies to that carrier, without translating literals into an
+observation carrier whose size differs. Preserve the historical observation and
+funding parsers. Cover the exact limit and one byte over, independent purpose
+identities, every shared-field mismatch, protected-file replacement, forged
+handles, cancellation, expiry and loop/worker custody.
+
+This six-path source correction changes no gate, transaction order, assembly
+original, SQL, catalog, F1 publisher or unavailable-current-policy facade.
+Synthetic source tests cannot establish external approval, enrollment, ordinary
+installation or runtime authority.
+
+The six-path source correction is integrated. Independent review reports no
+remaining findings. Worker and actual destination cohorts each pass the same
+2,377 distinct pure/simulated cases and 7,131 phases; these are not additive.
+Red controls, the earlier cancellation-oracle failure, source/dependency origins
+and exact owned-process cleanup remain retained. Synthetic admission seams are
+explicit. Genuine approval, the funding writer, SQL effects, ordinary installation
+and runtime qualification remain separate.
+
+
+### Bootstrap capacity and completion
+
+Reserve bootstrap metadata before participating enrollment. Application receives
+1 MiB in sixteen logical row slots of 64 KiB. Each Domain receives 128 KiB in two
+64-KiB local slots for binding and denial. These serialization allowances do not
+claim physical database storage bounds. Bound actual records and projections
+within their slots; keep financial balances, ordinary-operation capacity and
+existing terminal-close reserves separate and unchanged.
+
+The application requires at most fourteen records: authority, intent, head,
+completed reservation, three binding acknowledgments, activation, three denials
+and three completion observations. Persist intent and its full allowance first.
+Establish application, Knowledge and Memory bindings in that order, retaining
+independently confirmed acknowledgments. Complete the immutable application
+reservation only after all three bindings match.
+
+Then each genuine local participant confirms that completed reservation and
+performs one protected reserved-to-completed seal inside its existing binding
+slot. The seal preserves immutable identity and has no replacement, reopening
+or second completion. It adds no slot and no gate state. Local SQL refuses
+enrollment until this seal exists. Partial bootstrap consumes its reservation,
+permits no enrollment and resumes only the same intent; binding existence alone
+does not authorize enrollment.
+
+### Fixed gate and transaction owners
+
+Gate states are reserved → open → closed or reserved → closed. Unreserved
+tombstones, replacement, reopening and automatic adoption of existing enrollment
+history are unsupported. Activation requires the completed reservation,
+authentic complete assembly and current original readbacks; it creates no
+financial capacity. A close before activation uses already reserved metadata
+even when ordinary capacity is exhausted.
+
+ConfigurationDatabase owns the fixed reserve, open, deny and reconcile
+entrypoints. Its private participant binds the actual original owner,
+process/thread/loop, connection, transaction, deadline and cancellation lifecycle.
+It accepts no supplied connection, callback, success flag or detached receipt.
+External verification finishes before SQL. Use schema, allocation guard, gate,
+then dependent source/platform locks in the selected order; a late reader only
+checks an already-held gate and cannot repair an omitted earlier lock.
+
+Reserve uses the exact custodian-selected operation. Open requires the completed
+reservation and genuine assembly originals. Deny binds one exact reservation,
+Domain and canonical existing close EnrollmentCommand; its input is bounded to
+32 KiB. Authenticate the close authority, enrollment identity, command digest,
+expected revision/fence and all joint originals before mutation. Reconcile uses
+the retained denial and original command. Financial-window expiry must not
+prevent already-authorized terminal denial or reconciliation; owner lifetime and
+exact retained scope remain mandatory.
+
+### Denial before local closure
+
+Every current Domain close first commits application denial for its immutable
+close command. Forward local SQL requires the matching protected binding and
+denial at the close write boundary, including exact authority, recovery,
+predecessor revision/fence and atomic head/operation/tail correspondence.
+Runtime roles receive no write privileges. A setting, Boolean or detached receipt
+cannot replace the authenticated participant.
+
+Publication and new current use lock and verify the same application gate in
+their genuine application transaction. The publisher does not borrow a Domain
+connection; remote observations do not transfer transaction authority. A denial
+receipt proves application denial only. Confirmed local closure appends a
+separate immutable completion observation binding its denial, command and
+original receipt/head/tail digests.
+
+An uncertain denial commit prevents local close until exact retained readback.
+Only authoritative absence allows retry of the same command. An uncertain local
+close keeps denial effective and reconciles that original operation. An uncertain
+completion observation is read back independently and never rewrites denial.
+Changed recovery, originals or stale commands remain closed and unresolved. Do
+not create new identifiers, renew deadlines, replace authority, rebind or rewrite
+evidence. Cancellation joins owned work and cleanup without inferring success.
+
+### Gate source component evidence
+
+The nine-path application component supplies bounded joint authority and record
+validation, protected current-owner admission, gate storage, a forward source
+migration and independent schema verification. The fixed original mutation entry
+continues to refuse until the local Domain and genuine owner successors exist.
+Parsed records and supplied SQL connections confer no publication authority.
+
+Independent review found no confirmed findings. The final source checks pass
+968 unit cases, including all affected allocation/enrollment/assembly regressions,
+and 34 disposable SQL cases. The two cohorts contain 1,002 distinct cases; they
+overlap earlier component evidence and must not be added to historical counts.
+All 2,513 source files and 8,089 pinned dependency files are preserved. Every
+setup/call/teardown phase passes without skips; all 166 unit and 141 SQL module
+origins match. The SQL container, volume, fixture directory and eleven recorded
+processes are independently absent; the unit process is absent too.
+
+Earlier failed trials remain retained. An interrupted dependency environment
+caused a prior regression run to fail before collection; validation used a new
+isolated environment with matching package payloads. This is environment
+mitigation, not a proven deletion-cause repair. No external custodian approval,
+positive original-owned mutation, local Domain seal, ordinary migration
+registration, installed contribution, current-policy opening or runtime authority
+is established. Full delivery remains unassessed.
+
+### Installation and implementation boundary
+
+Install the application bootstrap contribution and all three forward local
+close-enforcement successors before bootstrap custody or participating
+enrollment. Verify the complete successor catalogs and provenance independently;
+mixed installation never activates. Ordinary migration takes the existing
+foundation and relevant enrollment/head locks so an old closer finishes first
+or encounters the successor refusal boundary. Historical genuine owners refuse
+the new exact catalog; their former direct SQL close sequence must also fail
+without matching denial even when its old advisory guard is held.
+
+Implement three serial contributions: nine new application gate, authority,
+store, schema/migration and test paths; six new local binding/denial,
+independent current-verifier and test paths; then the ten-path genuine owner
+integration. Bind exact accepted predecessor bytes before each contribution.
+Serialize shared enrollment and configuration owners with their other changes.
+Gate mechanics alone do not remove unsupported publisher, Domain-original or
+current-consumer refusals.
+
+Ordinary registration remains separate: current Domain profiles, dispatch and
+inventories, fresh/current verifiers, checksum/provenance checks and signed
+wheel/schema artifact closure. Bind actual accepted catalogs at that stage;
+this selection assigns no migration number or successor hash. Historical
+migrations remain byte-identical.
+
+Required counterexamples include both publish/deny arrival orders for each
+Domain; partial installation/bootstrap; unreserved enrollment; preactivation
+close with exhausted ordinary capacity; unchanged terminal reserves; wrong
+publisher, Domain or recovery; forged denial; historical-owner and direct-SQL
+close refusal; migration versus an in-flight closer; every uncertain commit
+boundary; exact replay, stale commands, cancellation and independent cleanup.
+This reviewed contract does not establish custodian provisioning, implementation,
+ordinary-installed authority or runtime qualification. Preserve the historical
+190-case assembly evidence within its original proof boundary.
+
 ## Later positive composition and unfinished scope
 
-A later protected allocation store may provide original-owner register, publish
-and terminal revoke operations, plus a transaction-local current-allocation
-reader. It must first obtain genuine original custody/catalog and a durable
-exclusive allocation fence with retained-tail acknowledgments for knowledge_db
-and memory_db. Only application_db currently has the required original custody.
-Signed connection bindings, caller snapshots, an authority file or empty tables
-cannot close this gap. No remote stub or distributed-transaction claim is allowed.
+The selected publication records and protected-store preparation above do not
+establish positive allocation. Concrete enrollment source producers now exist
+under the [domain enrollment contract](domain-enrollment.md). Authentic complete
+three-domain assembly and current readbacks, supported Domain allocation originals
+and matching ordinary catalog authority remain prerequisites. Signed connection
+bindings, caller snapshots, an authority file or empty tables cannot close these
+gaps. No remote stub or distributed-transaction claim is allowed.
 
 The later five tables are separate from the 23 existing inventory relations:
 
@@ -656,6 +1433,518 @@ cannot acquire the guard to repair an earlier order. The detailed caller map
 below is an integration prerequisite, not implemented interception of every
 manual or privileged writer. Unsupported competing writers invalidate the
 initial profile's completeness.
+
+## Selected application Domain funding original
+
+Through `ConfigurationDatabase.publish_budget_allocation`, derive the first application Domain allocation from the exact authenticated tenant/global policies and retained import. Persist the allocation row, immutable original, allocation publication and original receipt atomically. Authenticate complete current accounting and joint custody before mutation. An existing publication requires its original; this producer does not adopt or repair historical allocations.
+
+The closed original has exactly the following fields:
+
+```text
+format: aep.application-domain-allocation-original.v1
+deployment_id, domain=application_db, tenant_id
+publication_operation_id, publication_request_sha256
+publisher_authority_sha256
+funding_authority_sha256
+joint_custody_authority_sha256
+origin{
+  installation_operation_id, original_authority_sha256,
+  database_origin_sha256, schema_origin_sha256, binding_sha256
+}
+policy_id, policy_revision=1, policy_sha256, global_policy_sha256
+window_id, window_start, window_end, recovery_generation
+allocation_fence=1
+source_import{environment_id, generation, record_sha256}
+limits{tokens, tool_calls, model_calls, cost_microunits}
+```
+
+Reuse the existing strict identifiers, digests, UTC6, exact integer and canonical RFC8785 grammars. Bound the complete canonical original to 8,192 bytes; retain its SHA-256 separately, never as a self-digest. Derive every field from authentic originals and the existing publish command. `publication_request_sha256` hashes that command; the command does not contain the original’s digest. Compare `recovery_generation` to the actual allocation row’s `recovery_id`; it creates no additional allowance identity.
+
+Add immutable nullable/no-default `allocation_original bytea` and `allocation_original_sha256 text` columns to `budget_allocations`. New supported rows require the exact canonical pair and matching identity/limits. Historical NULL rows remain unavailable; no backfill, adoption, replacement or extra balance is permitted. Preserve all other policy dimensions, global conservation, existing counters and committed or uncertain holds.
+
+Under the allocation guard and required row locks, read retained state before attempting insertion. Exact authorized replay rejoins the real originals and returns its retained receipt without another allocation, debit or source tail. Historical replay supplies no new use and does not require a renewed window. Conflicting policy, import, origin, window or recovery refuses.
+
+Complete current accounting must distinguish genuine known-empty pre-allocation state from historical NULL capacity, unsupported source state and incomplete observations. The genuine bootstrap/import owner must establish this precondition. If it cannot, allocation creation remains blocked; no fixture row, completeness flag or inferred absence may supply it.
+
+### Fixed publisher source participant
+
+Application allocation publication uses a fixed ConfigurationDatabase source/tail participant on the publishing owner’s actual connection and outer transaction. Authenticate the fixed application-enrollment original independently against that owner’s protected installation, full journal pin record, locator and database/schema lineage, then join the actual enrolled head, enrollment command, receipt and complete tail history to the joint original. The participant requires the separately approved funding and publisher originals; enrollment metadata alone grants no funding authority.
+
+Preserve Domain-only owner checks unchanged. Do not pass publisher handles through Domain source/tail entrypoints, borrow a Domain connection or accept caller-selected callbacks, plans or success flags. The fixed publisher participant acquires schema, allocation and joint-gate custody before lifecycle/enrollment/source/platform locks, captures the complete current source projection and atomically persists the selected allocation source transition with its allocation, publication and receipt. Exact replay appends nothing; uncertain commit permits reconciliation only.
+
+Use a private `_original_allocation_preparation` context on the admitted,
+idle ConfigurationDatabase owner. Bind the original process, thread and event
+loop. Open the three Domain owners with distinct exclusive witnesses. Verify
+completed assembly, protected originals, the joint original and current
+readbacks without running enrollment or assembly. Public register, publish
+and revoke interfaces stay unchanged. Reject overlapping preparation,
+supplied connections, detached handles and caller assertions of readiness.
+Finish external verification before publisher SQL. Recheck ownership after
+waits and before effects or return. On exit invalidate preparation first,
+join its invocations and then release its children. Preserve pending cleanup.
+
+Only the registered publisher transaction lease may start an attempt or
+reconcile an exact command. Before the first effect, bind the canonical
+command, operation and digest to the preparation, original connection,
+database, backend, recovery, allocation guard, top-level transaction and
+actual tracked worker. Keep the existing deadline and lock order. Never
+automatically resend after an uncertain commit.
+
+On a subsequent exact invocation, reconcile under the same guard in a fresh
+transaction on the same authenticated connection. Return an authenticated
+matching receipt unchanged. Without a receipt, require proof of an aborted
+transaction, a joined worker and complete guarded absence before any further
+attempt. Repeat current authorization and accounting checks. A committed
+transaction with no receipt is an integrity failure. Inconclusive or expired
+evidence, changed identity and partial state prevent retry. Preserve owner
+invalidation after escaped errors. Restart without authenticated attempt and
+worker completion evidence leaves a missing receipt unresolved.
+
+Closed records and component mechanics may be prepared independently. Genuine publication remains blocked until complete current accounting, authentic enrolled/imported pre-allocation state, approved originals and ordinary successor catalogs qualify. This participant neither initializes enrollment nor bypasses the stopped bootstrap.
+
+The fixed private interfaces are:
+
+```python
+_prepare(owner, raw_command, *, funding_original, joint_original)
+_transaction(prepared)
+_application_allocation_change(lease)
+_persist_application_allocation(change)
+_assert_current(lease)
+```
+
+The tracked ConfigurationDatabase publishing invocation owns preparation and one
+joined SQL worker. Authenticate that worker and the owner's original opened
+connection. The new transaction is the sole outer transaction; do not nest the
+existing publication or gate transaction, which already acquires later locks.
+After schema verification, acquire allocation and joint-gate custody, lifecycle,
+enrollment and the complete fixed current-source SHARE locks before platform,
+original/unsealed checks, enrolled history and financial rows. Keep early custody
+outside effect savepoints and reject a missing or lost guard instead of acquiring
+it late.
+
+The fixed application-domain-enrollment-authority.json leaf retains its existing
+16,384-byte grammar. Join the publisher's protected installation, database/schema
+origin, binding, complete journal pin record and locator to its authentic
+enrollment command, receipt and joint application entry. Recheck protected bytes
+and file/root identities after boundaries. Register live handles against the
+actual owner, task, worker, connection, backend, transaction, lineage, deadline
+and cancellation state; invalidate them on exit or rollback.
+
+Require an existing authenticated enrolled head and complete bounded history;
+this participant cannot enroll, close, rotate, repair or adopt it. Use the shared
+forward descriptors and closed application_allocation family. Permit exactly one
+new allocation INSERT with its original and one atomic head/tail transition;
+exact replay appends nothing. Preserve five witnesses, 4,096 rows, 64 MiB, terminal
+reserves and stricter original bounds. Independently reread history and source
+state before savepoint exit and outer commit. Any later publication or receipt
+failure rolls back the entire effect. Unknown commit permits reconciliation only.
+
+### Guarded absence and allocation accounting
+
+Only the first allocation on an unchanged enrolled baseline can yield a
+private absence observation. Require the same verified assembly and
+Application acknowledgment across invocations, an aborted prior transaction
+and a joined worker. Match the locked operation, receipt, head and sole tail
+to the acknowledgment, and the gate activation to the confirmed assembly.
+Verify every row count, byte total and source digest across all 30 relations.
+Any preexisting budget, grant or completion row blocks this path, including
+an allocation with a null original. An exact historical receipt still takes
+precedence. A missing or inconclusive [transaction status](https://www.postgresql.org/docs/18/functions-info.html)
+leaves the outcome unresolved. Consume the observation once in the same
+transaction. It grants no permission to send or retry.
+
+The detached accounting planner joins both purposes, joint custody, enrolled
+scope and the exact command to the allocation original. Reconstruct every
+column of the initial row, including the tenant policy digest, recovery,
+window, four limits, zero counters and initial fence. Compare complete scans
+and accept only one matching insert before calculating the v3 source tail.
+The planner cannot persist a change. Publication still requires authentic
+signed capacity and original pre-allocation evidence, validated catalogs
+and one guarded transaction for the allocation, accounting and receipt.
+Loss of the original worker evidence keeps a missing receipt unresolved.
+
+## Funding policy and installation checks
+
+Derive the first Application allocation from the canonical publish command,
+both original purposes, joint custody, tenant and global policies and the
+pre-allocation accounting snapshot. Check all seven budget dimensions,
+including outstanding liabilities, before taking the four Application
+limits. Reject adoption of a prior tenant policy. This calculation supplies
+no signature, spending authority or proof of snapshot completeness.
+
+Bind the assembly receipt digest to the exact confirmed revision-eight
+assembly head bytes. Bind each activation readback digest to the canonical
+acknowledgment reference returned by that domain. Require all three
+references, their original enrollment links and the locked Application
+head, operation and receipt before treating the first allocation as absent.
+A confirmed historical receipt takes precedence. An uncertain write
+permits observation only.
+
+The private installation check validates the packaged Application inventory
+and joins the installation, enrollment command and authority, journal pin,
+locator and joint record. Check the eight separately pinned source files
+for amount, publication, gate, custody and predecessor comparison. Fresh
+M72 with postconditions v22 and ordinary M73 are distinct. A packaged
+match cannot register a successor, establish the installed catalog or
+authorize an allocation.
+
+## Selected C10 funding and genuine composition
+
+Preserve the fixed private interfaces:
+
+```python
+prepare_model_allocation(phase, *, operation_id, plan_sha256)
+bind_model_grant(lease, *, verification_id)
+```
+
+Require a registered live `ModelQualificationPhase` and the actual application connection, backend and transaction. Derive scope from its real operation/context. Rejoin the current tenant publication and immutable ancestry, allocation original, signed policies/import, joint gate and genuine project partition. A copied phase, detached record, caller-selected vector or supplied connection confers no authority.
+
+The application-only forward owner kinds are `c10_operation` for the authentic operation’s root and `c10_verification` for its authentic verification child. Their limits derive from the authenticated plan ceiling within actual funded project capacity. A ceiling is not funding authority. Existing Vec4 partition triggers remain the sole counter-debit path; Python does not duplicate them.
+
+Reserve the child’s exclusive four-dimensional liability through the existing Vec4 participant. Set the Domain `request_id` to the exact `c10_reservation_id`. Derive the fixed request digest from authenticated scope, plan, child, fence, vector and deadline; re-read the actual Domain receipt and verify all corresponding fields. The existing verification-association grammar remains unchanged.
+
+Derive a fresh `AccountingClosure` from authentic assembly originals, current readbacks and complete application source/tail ancestry. Retained publication closures remain historical originals. C10 ledger maxima and their associated exclusive Domain holds describe the same liability, not two independent balances. Preserve uncertain holds; neither retries nor new identifiers create capacity.
+
+After `_enter_foundation` authenticates the actual owner/schema, acquire the deployment allocation guard and original joint gate **before `_scope`, `_reference` and every dependent source or Human-project read**. Derive the gate identity from authenticated owner custody, not an earlier source query. Then preserve the existing reference, complete Human/session/provider/principal/project checks, current-source guards, platform/original/model checks and Domain row order. Full Human authorization precedes every financial or metadata effect.
+
+This selected funding prologue precedes the generic Human-first composed-admission order. It replaces earlier Human-before-allocation-serialization wording for this future path only; historical owner behavior and evidence remain unchanged. The first `_reference` SELECT already acquires a source-relation lock and therefore cannot precede the gate.
+
+Acquire custody in the real outer transaction, outside effect savepoints. Late participants assert already-held custody and cannot acquire a missing earlier lock. The financial order is `budget_allocations` → `budget_projects` → root-to-leaf `budget_envelopes` → reservation/request/operation/intent and grant-association effects. Preserve the two-second lock, five-second statement, ten-second transaction and stricter owner bounds. Recheck originals, owner/thread/transaction lifetime, database time, cancellation and held guards after waits and before effects or return.
+
+In the second issue transaction, preflight the complete virtual post-effect financial and metadata state, then compose current original/gate/accounting checks, genuine project partition, parent and child, exclusive Domain reservation, existing C10 ledger debit and grant, C10 bind tail and exclusive allocation association, final rechecks and one outer commit. Participants neither open another connection nor commit independently. Sequential source-change savepoints share that transaction and never nest.
+
+The serial shared-accounting owner authenticates closed allocation, partition and funding families before generic identity assumptions. The initial allocation family witnesses one allocation INSERT. Funding `parent`, `child` and `reserve` stages respectively witness project UPDATE plus root INSERT; parent UPDATE plus child INSERT; and child UPDATE plus request/operation/intent INSERTs. Preserve the five-witness bound, actual canonical originals, typed preimages/postimages and complete positive row growth without shrink offsets.
+
+Use these fixed source-operation keys:
+
+```text
+application-allocation:
+  "application-allocation:" +
+  SHA256(canonical_json(
+    [deployment_id, tenant_id, policy_id, window_id, recovery_generation]))
+
+c10-funding:
+  "c10-funding:" +
+  SHA256(canonical_json(
+    [deployment_id, original_operation_id, verification_id, stage]))
+```
+
+Family validators rederive the keys, scope, funding/publisher/joint-original digests, import, limits and physical witnesses. Exact replay appends no tail. Shared current capture includes all seven accepted model-call columns and both allocation/project original pairs; historical scanners, fingerprints and enrollment evidence remain unchanged.
+
+Any intermediate failure rolls back every new effect in that outer transaction. Unknown commit permits exact reconciliation only, without another reservation or premature release. Test claim-versus-release in both orders and retain all uncertain liabilities.
+
+Each unnumbered SQL contribution requires an independently declared complete composed predecessor and successor catalog. Contribution-local verification does not establish the complete predecessor. Preserve older verifiers and migration bytes; root separately selects ordinary numbering, provenance and installation closure.
+
+Select a fixed application funding predecessor validator over ordinary M71,
+the exact Archive72 and amount73 deltas, the five publication metadata stores,
+the application gate and the complete accepted local custody contribution.
+The pure `project_to_m71(catalog: dict) -> dict` returns a detached comparison
+copy. `verify_funding_predecessor_catalog(connection, binding) -> None`
+authenticates the application connection, role binding, exact ordinary ledger
+through73 and complete observed catalog. Neither API supplies authority,
+changes persistent state, acquires row locks, manages transactions or installs
+DDL. Accept no caller-supplied expectations, optional overlays or permissive
+modes; an installation-checksum profile is not an ordinary predecessor.
+
+Declare every overlay independently from the later funding migration. Reverse
+only exact authenticated local custody additions, then the application gate,
+then the five publication stores, then the unchanged amount73 and Archive72
+projections. Require the complete remaining catalog to match the immutable
+ordinary M71 anchor. Match complete object tuples and multiplicities before
+removal, including constraints, indexes, policies, ACLs, function properties
+and bodies, triggers, incoming references and generated types. Preserve unknown
+objects, external triggers, unrelated types, sequences and extensions so that
+undeclared content refuses. Never filter by a naming prefix or derive expected
+objects or a composed digest from the candidate target.
+
+The accepted local custody delta adds two tables, ten functions, ten triggers
+and four generated types. It also adds three constraint-trigger catalog rows
+to existing enrollment table descriptors; it replaces no existing object.
+Freeze the independently declared accepted before/after reference catalog rows
+and the complete application-gate and publication declarations before coding.
+These local reference catalogs are M71-plus-gate observations, not a full
+M73/publication/custody digest or genuine installation evidence.
+
+The composed disposable fixture prepares ordinary M71, Archive72 and amount73,
+then publication/application-gate metadata and the accepted
+`custody_close_schema.create_schema` DDL. Classify the last step as explicit
+fixture composition. The existing custody migrator/verifier remains M71-bound;
+do not invoke it as an M73 migrator or relax its predecessor checks. Retain its
+M73-refusal control. This fixture qualifies catalog mechanics only, not ordinary
+custody migration, genuine current authority or installed behavior.
+
+Projection tests must prove input nonmutation and refusal of missing, altered,
+duplicated and undeclared objects. Successful SQL observation must preserve
+catalog, rows, ledger, backend and transaction identity. It performs no SET,
+DDL, DML, custody-store calls or transaction control. Funding originals,
+enrollment and genuine producer qualification remain separate prerequisites.
+
+Keep `_require_current_policy()` closed until genuine producer/phase/accounting, ordinary successor catalogs, authentic enrollment and dependent claim checks qualify. Component fixtures establish mechanics only. The blocked bootstrap and dependent genuine integration remain stopped.
+
+PostgreSQL’s [explicit-locking guidance](https://www.postgresql.org/docs/18/explicit-locking.html) supplies the consistent-order and savepoint-lock semantics. Its [INSERT reference](https://www.postgresql.org/docs/18/sql-insert.html) explains why BEFORE INSERT effects require locked-read-before-insert replay handling. These SQL references establish neither project authority nor runtime qualification.
+
+### Terminal caller and regression ownership
+
+The genuine F3 integration includes these two existing callers in addition to
+its previously selected paths. Assign their paired regressions to the same
+serial integration owner:
+
+| Source | Paired regression ownership |
+| --- | --- |
+| `src/ai_support/deployment_control/configuration_model_control.py` | `tests/unit/test_configuration_model_control.py`; `tests/integration/backend/test_configuration_model_control.py` |
+| `src/ai_support/model_configurations/qualification_store.py` | `tests/unit/test_model_qualification_store.py`; `tests/integration/backend/test_model_qualification.py` |
+
+Bind `_store_plan` to the existing probe source-plan transition and
+`ModelQualificationControl._refusal` / `_fail_probe_preclaim` to the existing
+source-refusal transition. Require their authentic retained operation/context
+and source predecessors; an inserted plan or caller record cannot manufacture
+that history. Exact replay appends nothing. All participants use the actual
+registered phase and connection, with the selected early custody acquired
+before `_scope`, `_reference` and dependent reads. No phase or funding lease
+survives its transaction or crosses an external await.
+
+Compose `complete_model_verification` and `record_model_qualification` through
+fixed same-phase persistence participants. Keep independent verifier, target
+and child observations outside SQL. After authentic evidence is available,
+persist the completion record, completed grant, immutable Q, terminal model
+operation and matching complete source head/tail in one outer commit. Their
+actual original joins and capacity checks remain mandatory. A failure between
+any writes rolls back the whole new terminal effect; a completed grant must not
+become visible without its corresponding Q and terminal operation. Do not
+weaken the current tail verifier to accommodate the former split transactions.
+
+A durable claim remains no-resend evidence even when local attempt bytes were
+not assigned or no response arrived. Preclaim refusal requires the locked
+durable grant to be absent, issued or held, no operation send claim, and exact
+original context/source correspondence. An exception, in-memory absence or
+zero observed requests is insufficient. Preserve all claimed and uncertain
+liabilities.
+
+Neither source refusal, C10 zero-cost completion nor
+`release_completed_attempt` settles or refunds Domain capacity. The latter
+releases positively quiescent attempt custody only. Original-backed Domain
+settlement/no-send release and a genuine registered revocation invocation
+remain separate prerequisites; supplied connection/binding values do not
+establish terminal authority.
+
+Paired regressions must cover exact plan/refusal replay, durable-claim versus
+preclaim races, stale/cross-transaction handles, cancellation after waits,
+rollback between every completion/Q/operation/tail write, and uncertain commit
+without resend or refund. Keep original-owner checks, complete current
+accounting, protected funding/joint originals, authentic enrollment/import,
+ordinary successor catalogs and dependent claim qualification as gates.
+Component fixtures confer no genuine authority. Current-policy admission
+remains closed; this scope selection does not resume blocked bootstrap or
+grant implementation, installed or runtime credit.
+
+## Selected funding source identities
+
+Select closed digest-linked identities for the allocation, project-partition and
+C10-funding families. These records describe retained source effects; parsing
+does not establish funding, original custody, a registered phase or permission.
+Keep existing historical families and original-record schemas unchanged.
+
+Every identity contains exactly these common fields and its variant fields:
+
+```text
+common:
+deployment_id, environment_id, tenant_id, operation_kind, operation_id
+
+application_allocation:
+policy_id, window_id, recovery_generation,
+publication_operation_id, publication_request_sha256,
+allocation_original_sha256
+
+project_partition:
+application_project_id, original_operation_id, context_sha256,
+tenant_publication_sha256,
+allocation_original_sha256, partition_original_sha256
+
+c10_funding:
+application_project_id, original_operation_id,
+verification_id, c10_reservation_id,
+plan_sha256, tenant_publication_sha256,
+allocation_original_sha256, partition_original_sha256,
+parent_envelope_id, child_envelope_id,
+ceiling, deadline, stage
+```
+
+All fields are required and non-null. The exact operation_kind chooses the
+variant. Use existing bounded identifier/text, lowercase SHA-256, Vec4 and
+Domain-deadline grammars without changing their wire types. Preserve canonical
+record and tail bounds. The environment is the actual installation/phase
+environment; authenticated configuration-import source environment stays inside
+the original. Resolve policy, purpose, import and origin joins through retained
+original bytes instead of duplicating them as caller metadata.
+
+Derive operation_id using canonical JSON and SHA-256:
+
+```text
+application_allocation:
+"application-allocation:" + SHA256(canonical_json(
+  [deployment_id, tenant_id, policy_id, window_id, recovery_generation]))
+
+project_partition:
+"project-partition:" + partition_original_sha256
+
+c10_funding:
+"c10-funding:" + SHA256(canonical_json(
+  [deployment_id, original_operation_id, verification_id, stage]))
+```
+
+Stage is exactly parent, child or reserve. source_key remains canonical encoding
+of the validated operation ID. Historical or cross-family collisions refuse;
+there is no alternate-key fallback.
+
+Allocation authenticates the fixed publisher participant's actual custody,
+connection and transaction. Rejoin allocation original, both protected purposes,
+joint original and actual publish command, including scope, key inputs, command
+operation/request digest and allocation-original digest. Resolve signed policy
+and import lineage through those originals. Domain-only guards remain unchanged.
+
+Partition uses the actual registered ModelQualificationPhase and its owner,
+lease, connection, project and signed-map entry. Bind original_operation_id and
+context_sha256 to that phase's actual operation/context. Rejoin tenant
+publication and allocation/partition originals, including policy, window,
+recovery, import and limits. C10 funding additionally joins the real issue
+attempt, retained plan, verification/reservation, parent/child identities,
+ceiling, deadline and exact reserve request/receipt. Match typed physical keys
+and actual counter effects; table names or detached digests alone do not suffice.
+
+Select these producer rules without changing the general Domain API:
+
+- The C10 Domain operation_id and request_id both equal the issuer-derived
+  c10_reservation_id. Exact replay compares the retained receipt and makes no
+  operation-alias INSERT. The source-stage operation_id remains distinct.
+- Root reuse applies only to the same retained model operation and grant.
+  Identical issuance returns the same verification/root and retains its first
+  parent tail, with no new parent event. Changed-plan or second-grant attempts
+  refuse without new child, reservation or debit. Preserve global operation-ID
+  uniqueness; a second verification requires a separate future selection.
+- Refuse first materialization of an all-zero partition before effects. Its
+  zero counter addition cannot provide the selected changed allocation witness.
+  Zero-valued declarations and records remain valid nonauthorizing data. Never
+  fabricate an UPDATE witness or admit a zero-change source tail.
+
+Each new family uses the existing terminal admission envelope:
+
+```text
+transition = admit
+before = null
+after = {revision: 1, phase: terminal, plan_sha256: null}
+operation_state = succeeded
+blocking_codes = []
+plan = null
+```
+
+The funding identity's plan digest does not create a planned source admission.
+Keep these exact effects and inserted-row counts:
+
+| Family or stage | Physical effects | INSERT count |
+| --- | --- | --- |
+| Allocation | allocation INSERT | 1 |
+| Partition | allocation counter UPDATE; project INSERT | 1 |
+| Funding parent | project counter UPDATE; parent envelope INSERT | 1 |
+| Funding child | parent envelope UPDATE; child envelope INSERT | 1 |
+| Funding reserve | child envelope UPDATE; request, operation and intent INSERTs | 3 |
+
+Keep sorted unique witnesses, typed-key digests, actual before/after fingerprints,
+positive growth without shrink offsets and the five-witness ceiling. Admit no
+deletion. New terminal events reserve no future source transitions; existing
+close, grant, qualification and refusal reserves stay charged. Preserve ordinary
+metadata charging and source-operation counting.
+
+The eight-path source/unit contribution owns new project_partition_source_records
+and application_funding_source_records modules and their unit tests, plus existing
+source_tail_records, source_tail_transitions and their unit tests. Each new module
+exposes check_identity(value: dict) -> None and
+check_terminal_admission(request: dict) -> None. The funding module handles only
+allocation and C10-funding variants; the partition module handles only partition.
+
+Dispatch new identities before generic configuration/idempotency assumptions.
+Retain the closed common request envelope and enforce complete family-specific
+witness patterns; recognition in growth accounting grants no admission. Preserve
+source_key, initial_reserve and check_tail_body signatures and accounting.
+fold_source binds new scope to actual enrollment authority while preserving
+historical reconstruction. Exact retained-byte replay returns the current head
+and original receipt with no append or charge, including replay after closure.
+Changed requests, fabricated tails, duplicate keys, new admission after closure
+and use of funding events as probe/activate claims refuse.
+
+Keep physical projection, producers, original-custody joins, schemas and
+enrollment outside this pure contribution. Later c10_source_delta integration
+dispatches new families before idempotency_scope, verifies complete actual
+original joins and witnesses, and retains the one-savepoint/one-persistence
+contract. It still requires accepted records/projection, genuine owner interfaces
+and a complete independently frozen successor fixture/catalog. No current head
+may be rehashed and no enrollment synthesized.
+
+## Selected pure funding and partition records
+
+One independent four-file component prepares the allocation and project-partition
+records together. It owns application_funding_records.py and
+test_application_funding.py under deployment_control and unit tests, plus
+project_partition_records.py and test_domain_project_partitions.py under
+domain_budgets and unit tests. Later full producer/storage contributions consume
+these accepted files serially; no duplicate parser or concurrent replacement is
+selected.
+
+Freeze these private interfaces:
+
+```python
+FUNDING_PURPOSE_FILE = "application-domain-funding-authority.json"
+funding_purpose(raw: bytes) -> dict
+allocation_original(raw: bytes) -> dict
+allocation_original_sha256(raw: bytes) -> str
+validate_allocation_record_links(
+    raw: bytes, *, raw_publisher_purpose: bytes,
+    raw_funding_purpose: bytes, raw_publish_command: bytes,
+) -> None
+partition_original(raw: bytes) -> dict
+partition_original_sha256(raw: bytes) -> str
+validate_partition_allocation_link(raw: bytes, *, raw_allocation_original: bytes) -> None
+```
+
+These pure functions perform strict canonical parsing, actual-byte hashing and
+content comparisons only. Return fresh detached dictionaries or None; no owner,
+connection, supplied vector, callback, capability or approval flag is accepted.
+Do not perform file, network, database, subprocess, clock or authority lookups.
+Coherently constructed synthetic records can satisfy content checks without
+granting spending, original custody or runtime permission.
+
+Reuse the existing strict JSON/RFC8785, depth32/node100,000, Text512NoNul, digest,
+operation-ID, installation-UUID, UTC6 and exact integer grammars. Require exact
+bytes and check bounds before decoding. Funding purpose retains the 1 MiB bound
+and one through 256 strictly ordered unique review-source tuples; retain the
+existing special repository-binding text grammar. Both originals are bounded
+to 8,192 bytes and contain no self-digest or optional fields. Revision and fence
+are exact integer 1; import generation is 1 through 2**53-1 and each Vec4 amount is 0
+through 2**53-1. Require valid ordered window timestamps without consulting the
+current clock. Booleans, floats, numeric strings and noncanonical input refuse.
+
+Allocation joins compare both purposes' complete installation identity, origin
+and binding digests, global policy and window. Match their actual byte hashes to
+the allocation's publisher/funding digests and five-field origin. Require the
+existing command parser's publish action, authentic publisher digest, operation
+and complete command hash, then join its tenant, policy and import locators.
+The two purpose authority IDs, operation IDs and review lists may differ. Do not
+equate import-source environment with installation environment or authenticate
+review-source approval through these comparisons.
+
+Partition joins require the actual allocation-byte digest, equality of the
+shared deployment/tenant/domain/policy/global/window/recovery/import fields and
+each partition amount no greater than its allocation amount. This proves neither
+signed partition-map selection nor aggregate project conservation.
+
+Use content-free ValueError diagnostics with suppressed underlying chaining:
+application_funding_record_input, application_funding_record_join,
+project_partition_record_input and project_partition_record_join. Parser/digest
+errors use input; content-join errors use join. Unit controls cover independent
+golden bytes/digests, every closed object/scalar boundary, purpose separation,
+each comparison, legitimate differing identifiers, detached output, zero/equal
+vectors, no ambient effects and safe diagnostics. SQL storage/catalogs, protected
+file loading, genuine signatures/originals, source families, current accounting,
+ordinary installation and current-policy qualification remain separate.
 
 ## Diagnostics and verification plan
 
@@ -1276,3 +2565,20 @@ Every other field retains its exact type/limit above and stronger original owner
 - [Domain SQL/catalog owner](../../src/ai_support/domain_budgets/schema.py).
 - [Physical reservation owner](../../src/ai_support/resource_reservations/migration.py).
 - [ModelUsage schema](../contracts/schemas/domain.schema.json).
+
+## Funding predecessor source evidence
+
+The four-file fixed predecessor component is integrated and independently
+reviewed. Destination verification passes 122 unit cases and 99 complete pure
+projection controls; the retained disposable SQL cohort passes 44 cases. These
+are separate evidence lanes. Initial destination collection failed before test
+execution because a private control file was outside the project test tree;
+separate correctly scoped cohorts passed without product changes.
+
+The new funding owner authenticates exact scalar types and values before
+historical amount/Archive projections remove rows. Both Boolean/integer
+substitution regressions were reproduced before repair. Historical projectors,
+M71 custody refusal and prior failed trials remain preserved. All unrelated
+source and retained dependencies remain unchanged. Funding authority, genuine
+enrollment, ordinary custody migration, installed/runtime qualification and
+full delivery-unit acceptance remain unclaimed.

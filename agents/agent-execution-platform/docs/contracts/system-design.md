@@ -3,17 +3,19 @@
 > Active design revision 2026-11-25. Runtime qualification remains not-run.
 > ASA/AEP ownership amendment: 2026-12-04.
 
-**Status:** selected implementation specification; application delivery remains not-started and runtime qualification remains not-run.
+**Status:** selected implementation specification with bounded implemented components; full-feature delivery remains unassessed and runtime qualification remains not-run.
 
 **Scope:** a public, reusable platform hosting configured agents in one existing Kubernetes cluster, with a first-party **support agent** subsystem.
 
 **Contract edition:** 1.41. Document editions, wire versions and delivery evidence are independent.
 
 **Current authoring scope.** This package contains selected architecture,
-typed contracts and synthetic fixtures. Historical UI previews and validators
-remain excluded historical artifacts. Current offline checks are provided by the
-[project-owned validator](../../tools/design-validation/README.md). Application
-services, runtime deployment and live qualification remain not-started/not-run.
+typed contracts, synthetic fixtures and bounded implementation evidence.
+Historical UI previews and validators remain excluded historical artifacts.
+Current offline checks are provided by the
+[project-owned validator](../../tools/design-validation/README.md). The
+[canonical design](../design.md) records current component acceptance;
+whole-application, deployment and live qualification remain unfinished.
 
 The [agent creation and tools design](behavior/workspace-tools-and-sandboxes.md#agent-profiles-safeguards-and-tool-setup--edition-141)
 uses **Purpose → Capabilities → Review**. Choose one of nine curated profiles or
@@ -57,8 +59,53 @@ owning schemas, APIs, protocols, data constraints and qualification gates.
 [Platform and agents](behavior/platform-and-agents.md) defines the core
 product contract. Stable component and acceptance identities remain in use.
 
+## Bounded implementation evidence
+
+The current source includes seven accepted components: [Semantic](behavior/semantic-admission-kernels.md),
+[Knowledge](behavior/knowledge-retrieval-and-memory.md#retained-markdown-sourceprofile-selection),
+[Retrieval](behavior/retrieval-planning-kernel.md), [Memory](behavior/memory-admission-kernel.md),
+[Automation](behavior/automation-admission-kernel.md), [Email](behavior/email-submission-kernels.md)
+and [Context](behavior/context-working-state-kernel.md). These remain bounded
+components with separate producer, persistence, authority and runtime obligations.
+
+| Frozen scope | Retained evidence | Proof boundary |
+| --- | --- | --- |
+| Seven-component composition before defaults integration | 1,586 unit cases and 56 owner-only Context SQL cases; 24 new composition controls; ordinary source-distribution/wheel and isolated installed proof over 497 packaged files and seven component-specific pure probes | Earlier component counts overlap and are not additive. No authentic producer, numbered Context migration, current accounting or full runtime qualification. |
+| Authored project-purpose defaults | 407 focused cases: 358 unit and 49 local SQL/HTTP cases; complete verification of 17 CHECK constraints and 2,114 canonical-record comparisons | Signed-login/PostgreSQL and populated M62 predecessors are declared fixtures; no installed release, provider, activation or Run qualification. |
+| Subsequent combined source integration | 568 focused unit checks across defaults, migration inventory/artifacts, installation postconditions, configuration references and component composition | Combined package/installed qualification requires fresh evidence for this changed source; earlier package proof cannot qualify it. |
+
+The [defaults contract](behavior/model-provider-administration.md#authored-project-purpose-defaults)
+stores authored intent through current authorization, exact immutable bytes,
+original-result retries and atomic CAS. Ordinary migration 63 and installation
+postconditions 13 preserve migration sources 1–62. Saving defaults starts no
+provider, AgentActivation or Run. Shared model-call limits are explicit contract
+inputs; they do not establish allocation accounting or execution authority.
+
+Current installation and Case preparation also retain bounded evidence:
+
+| Current owner | Accepted boundary | Remaining boundary |
+| --- | --- | --- |
+| [Domain installation custody](../development/domain-installation-custody.md) | Fixed Knowledge/Memory original-custody preparation; application M66/postconditions 16, Knowledge/Memory M1-M2/postconditions 1 | Enrollment, allocation publication, current spending and full installation/runtime qualification. |
+| [Application service database binding](../development/application-service-database-binding.md) | Two protected, inert application-only SQL identities with finite pools; the combined source selection passed 1,443 focused checks | Fixed owner functions/grants, listeners, signed publication and effect dispatch. |
+| [Worker purpose credentials](../development/worker-purpose-credentials.md) | Closed purpose tuples and distinct Pod-local key/CSR/chain custody; the combined source selection passed 314 focused checks | New-purpose registration/current readers, Kubernetes issuer and runtime activation. |
+| [Mandatory-duty policy and assignment](behavior/builtin-specialist-agents.md#authored-duty-assignments) | Current authenticated reads/writes and immutable originals; ordinary M66 with fixed catalog replay; the combined source selection passed 639 focused checks | Specialist execution, activation and full-feature/runtime qualification. |
+| [Installed-domain enrollment](../development/domain-enrollment.md) | Selected owner, finite close reservations and required writer-guard coverage | Kernel implementation and its first original-custody qualification; no implementation credit. |
+
+These focused selections overlap other retained evidence; their counts are not
+additive and do not qualify a fresh combined installed package. The separately
+selected initial Case historical reader is still unfinished. Current permission
+mapping requires `project.agents.read` for mandatory-duty policy GET, and both
+`tenant.agent.manage` and `project.agents.read` for policy and assignment POST.
+ContractIdentity fixtures retain the required policy digest and independent
+extra-authority, missing-digest and malformed-digest rejection controls.
+
+This current amendment preserves the extraction provenance and historical
+contributions. Source, fixture and installed-component evidence do not grant new
+full-slice credit, and full-feature/runtime qualification for these scopes remains open.
+
 ## Contents
 
+- [Bounded implementation evidence](#bounded-implementation-evidence)
 - [1. Product structure](#1-product-structure)
   - [Purpose, scope and terminology](#purpose-scope-and-terminology)
     - [Product outcome](#product-outcome)

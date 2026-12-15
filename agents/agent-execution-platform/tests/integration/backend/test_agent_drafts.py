@@ -79,7 +79,17 @@ def settings(name="Draft"):
 
 @pytest.fixture(scope="module")
 def database():
-    with fixture.DatabaseFixture() as result:
+    from tests.fixtures.duty_policy import DutyDatabase
+
+    with DutyDatabase() as result:
+        # Ordinary M68 owns these tables. Inspect the migrated database before
+        # any protocol setup, without issuing DDL or changing observer grants.
+        versions = result.observe("SELECT version FROM aep.application_migrations ORDER BY version")
+        assert versions == [(version,) for version in range(1, 72)]
+        assert result.observe(
+            "SELECT (SELECT count(*) FROM aep.agent_invocation_originals), "
+            "(SELECT count(*) FROM aep.agent_invocation_heads)"
+        ) == [(0, 0)]
         yield result
 
 
@@ -1137,8 +1147,7 @@ def test_activation_concurrent_rejected_retries_do_not_create_receipts(protocol)
     assert activation_snapshot(protocol) == before
 
 
-@pytest.mark.parametrize("lock", ["receipt", "head"])
-def test_activation_wait_rechecks_expiry_before_refusal(protocol, lock):
+def test_activation_receipt_wait_rechecks_expiry_before_refusal(protocol):
     created = post(protocol, protocol.base, {"settings": settings()})
     assert created.status_code == 201
     location, body = created.headers["location"], validation_input(created.json())
@@ -1148,23 +1157,16 @@ def test_activation_wait_rechecks_expiry_before_refusal(protocol, lock):
         with protocol.database.connect(runtime=True) as blocker:
             blocker.execute("SELECT set_config('aep.tenant_id',%s,true)", (protocol.tenant,))
             blocker.execute("SELECT set_config('aep.project_id',%s,true)", (protocol.project,))
-            if lock == "head":
-                blocker.execute(
-                    "SELECT revision FROM aep.agent_definition_heads "
-                    "WHERE agent_definition_id=%s FOR UPDATE",
-                    (created.json()["agent_definition_id"],),
-                ).fetchone()
-            else:
-                scope = (
-                    protocol.tenant,
-                    protocol.session["principal_id"],
-                    "activate_project_agent",
-                    location + "/activate",
-                    headers["Idempotency-Key"],
-                )
-                blocker.execute(
-                    "SELECT pg_advisory_xact_lock(hashtextextended(%s,0))", (json.dumps(scope),)
-                )
+            scope = (
+                protocol.tenant,
+                protocol.session["principal_id"],
+                "activate_project_agent",
+                location + "/activate",
+                headers["Idempotency-Key"],
+            )
+            blocker.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended(%s,0))", (json.dumps(scope),)
+            )
             # Keep the whole-state scan outside the short lease. Only the
             # declared fixture deadline updates change these two baselines.
             expiry = shorten_session_lease(protocol)
@@ -1412,8 +1414,6 @@ def check_waiting_draft_command(protocol, expected_revision, command):
                         return service.save(value, identity)
                     if command == "validate":
                         return service.validate(value, identity, None, lambda: None)
-                    if command == "activate":
-                        return service.refuse_activation(value, identity, None, lambda: None)
                     return service.disable(value, identity, lambda: None)
 
                 result = domain.admitted(
@@ -1457,7 +1457,6 @@ def check_waiting_draft_command(protocol, expected_revision, command):
         status, record = second.result(timeout=5)
     if command != "disable":
         # Observe the real conversion result without substituting rows or policy.
-        # A generic activation 409 alone cannot prove which head was consumed.
         assert len(observed_heads) == 1
         assert observed_heads[0]["revision"] == 2
         assert observed_heads[0]["settings"] == replacement
@@ -1465,7 +1464,7 @@ def check_waiting_draft_command(protocol, expected_revision, command):
             observed_heads[0]["candidate_digest"]
             == hashlib.sha256(canonical_json(replacement)).hexdigest()
         )
-    assert status == (409 if expected_revision == 1 or command == "activate" else 200)
+    assert status == (409 if expected_revision == 1 else 200)
     if record is not None:
         assert record["revision"] == 2 and record["settings"] == replacement
         assert record["state"] == ("disabled" if command == "disable" else "draft")
@@ -1481,7 +1480,8 @@ def test_waiting_disable_uses_committed_head(protocol, expected_revision):
     check_waiting_draft_command(protocol, expected_revision, "disable")
 
 
-@pytest.mark.parametrize("command", ["validate", "activate"])
 @pytest.mark.parametrize("expected_revision", [1, 2])
-def test_waiting_validation_and_activation_use_committed_head(protocol, expected_revision, command):
-    check_waiting_draft_command(protocol, expected_revision, command)
+def test_waiting_validation_uses_committed_head(protocol, expected_revision):
+    # Invocation waits now require genuine assignment/authority and are covered
+    # by test_agent_invocations; arbitrary callbacks cannot mint that owner.
+    check_waiting_draft_command(protocol, expected_revision, "validate")

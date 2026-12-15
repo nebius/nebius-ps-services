@@ -48,8 +48,13 @@ permission loss during waits, principal privacy, forced RLS, narrow grants and
 transaction rollback. A timing-only gate holds an actual draft revision before
 commit; setup must reject the stale draft or accept the newly committed one.
 Migration tests start at version 49 and exercise late DDL failure, unchanged
-history, empty context storage and idempotent upgrade. Identity and role grants
-are explicit fixture setup. These tests do not qualify external identity
+history, empty context storage and idempotent upgrade. The historical checks
+use the draft and setup SQL writers in a fixture project. The current login
+requires human identity leases introduced at M62. A separate HTTPS check
+creates a project and saves a draft and setup at M66, then verifies the
+same stored row and full GET response after the ordinary M71 upgrade.
+It makes no claim about creating a new project on M71.
+Identity and roles are fixture setup. These tests do not qualify external identity
 providers, installation, selection or Run execution.
 
 ## Browser handoff and recovery
@@ -58,9 +63,28 @@ In a saved agent's Capabilities step, **Save tool setup** first observes the
 actor's private context, then saves the exact draft revision/digest with the
 observed setup revision. A matching saved context needs no new mutation.
 Unsaved edits and unresolved draft/check operations block the handoff; pending
-setup locks the editor. Navigation appears only after a validated response or
-a current read confirms the matching context. An uncertain retry retains its
-original body/key and requires the server's advertised retry window.
+setup locks the editor. Navigation requires a final 200 with a matching
+record. The write response must advance the setup revision by exactly one.
+The project tools page also checks for final 200 responses to both reads.
+
+If the result is uncertain, **Check saved tool setup** reads the private
+record without writing. A missing record, failed read, nonfinal response
+or unchanged revision leaves the save unresolved. A newer revision rules
+out another commit with the earlier expected revision. It can come from a
+different editor. Compare the draft revision and candidate digest before
+opening project tools. Review a different draft before saving again.
+
+**Retry original tool setup** is available only in the original editor.
+It sends the same body and key within the server's advertised window.
+Later responses can shorten the deadline. A failed read cannot grant a
+retry. A rejected retry still leaves the original save unconfirmed.
+Hiding or leaving the page invalidates retry eligibility.
+
+Navigation keeps only an operation marker and expected revision in the
+session client, keyed by principal, tenant, project and agent. Refreshing
+access to that scope restores the check. It cannot recover the request
+body or key. Logout and client disposal clear this memory. After a full
+reload, use the server record to recover the saved context.
 
 **Open project tools** uses the project-scoped route
 `/t/{tenant}/p/{project}/execution/agents/{agent}/tool-setup`.
@@ -93,6 +117,12 @@ a route-focus defect during screenshot inspection; a focused regression and
 fresh fixture replay validate the repair. This does not qualify deployed web
 server routing, full authoring usability, installed-version selection or runtime
 execution.
+
+An additional offline Chromium trial simulates an uncertain PUT, a missing
+record, recovery of an advanced revision and a round trip to project tools
+at 320, 390, 1024 and 1440 pixels. Returning reloads the draft list before
+opening the exact agent. The trial checks the single setup write, keyboard
+focus, horizontal overflow and browser storage with synthetic API replies.
 
 These are the saved-context subsets of S039/W-02-C141 and S104/W-06-C-WT.
 Full authoring, installed tool recovery and program acceptance remain open.

@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -14,6 +15,7 @@ from tests.unit.test_kubernetes_worker_ownership import expectations
 from ai_support.contracts import canonical_json
 from ai_support.deployment_control import worker_credential_contract as contract
 from ai_support.deployment_control.worker_inputs import parse_worker_inputs
+from ai_support.deployment_control.worker_purposes import PURPOSES
 
 
 def sha(raw):
@@ -103,6 +105,8 @@ def prepared(request, signing_request):
 
 def test_complete_enrollment_digest_and_immutable_wire_round_trip():
     raw = expectations(datetime.now(UTC))
+    encoded = contract.encode_enrollment(parse_worker_inputs(canonical_json(raw)))
+    assert encoded == canonical_json(raw)
     assert contract.enrollment_digest(parse_worker_inputs(canonical_json(raw))) == sha(
         canonical_json(raw)
     )
@@ -115,6 +119,22 @@ def test_complete_enrollment_digest_and_immutable_wire_round_trip():
     with pytest.raises(TypeError):
         response.document["pod_uid"] = "changed"
     assert "BEGIN" not in repr(request) + repr(response)
+
+
+def test_enrollment_encoding_retains_complete_pod_and_fixed_normalization():
+    value = expectations(datetime(2026, 12, 4, tzinfo=UTC))
+    original = canonical_json(value)
+    expected = parse_worker_inputs(original)
+    assert contract.encode_enrollment(expected) == original
+    assert contract.enrollment_digest(expected) == sha(original)
+    for field in ("name", "uid", "container_name", "service_account_name", "image"):
+        changed = json.loads(original)
+        changed["pod"][field] = (
+            "registry.example/other/image@sha256:" + "a" * 64 if field == "image" else "different"
+        )
+        candidate = parse_worker_inputs(canonical_json(changed))
+        assert contract.encode_enrollment(candidate) == canonical_json(changed)
+        assert contract.enrollment_digest(candidate) != contract.enrollment_digest(expected)
 
 
 @pytest.mark.parametrize(
@@ -186,5 +206,23 @@ def test_response_cannot_rebind_or_fabricate_csr(field):
     _, signing_request = csr()
     value = prepared(request, signing_request)
     value[field] = "wrong"
+    with pytest.raises(contract.CredentialContractError):
+        contract.parse_response(canonical_json(value), request)
+
+
+@pytest.mark.parametrize("purpose", PURPOSES)
+@pytest.mark.parametrize("fault", ["missing", "crossed", "unexpected"])
+def test_profile_response_echo_is_closed_and_cannot_be_rebound(purpose, fault):
+    request = contract.prepare_request(replace(expected(), purpose=purpose), "a" * 64)
+    _, signing_request = csr()
+    value = prepared(request, signing_request)
+    assert contract.parse_response(contract.encode_response(value, request), request)
+    if fault == "missing":
+        value.pop(contract.PURPOSE_FIELD if contract.PURPOSE_FIELD in value else "registration_id")
+    elif fault == "crossed":
+        other = next(p for p in PURPOSES if p != purpose)
+        value[contract.PURPOSE_FIELD] = other.operation
+    else:
+        value["audience"] = purpose.audience
     with pytest.raises(contract.CredentialContractError):
         contract.parse_response(canonical_json(value), request)

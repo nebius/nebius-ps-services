@@ -133,6 +133,8 @@ function CatalogPanel({
             marker.operationKey,
           );
       if (admitted !== epoch.current) return;
+      if (result.status !== (status ? 200 : 202))
+        throw new Error("Catalog response unconfirmed");
       const operation = checkedModelCatalogOperation(
         result.value,
         connection,
@@ -148,6 +150,7 @@ function CatalogPanel({
         );
       client.recordModelCatalogOperation(target, marker.operation, {
         operationId: operation.operation_id,
+        stagedGeneration: operation.staged_credential_generation!,
         state: operation.state,
         observation: operation.catalog_observation ?? null,
       });

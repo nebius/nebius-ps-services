@@ -86,6 +86,7 @@ BUDGET = {
     "max_parallel_children": 3,
     "max_model_steps": 20,
     "max_duration_ms": 3600000,
+    "max_model_calls": 100,
 }
 
 PUBLIC_RUN = {

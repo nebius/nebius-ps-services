@@ -364,6 +364,76 @@ it("retains validation uncertainty through detail reads, navigation and access r
   expect(app.writes).toHaveLength(1);
 });
 
+it.each(["pending", "retry"] as const)(
+  "keeps the original validation %s when current detail wins the race",
+  async (mode) => {
+    let finish!: () => void;
+    const app = await setup({
+      mutate: async (_write, index, success) => {
+        if (mode === "retry" && index === 1) return reply({}, 503);
+        if (mode === "pending")
+          await new Promise<void>((resolve) => {
+            finish = resolve;
+          });
+        return success();
+      },
+    });
+    validate();
+    await waitFor(() => expect(app.writes).toHaveLength(1));
+    if (mode === "retry")
+      await screen.findByText(/Validation remains unconfirmed/);
+    app.setHead(modelRecord(2));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Refresh current configuration" }),
+    );
+    await screen.findByText("Current revision: 2 · draft");
+    expect(app.client.hasUnconfirmedCreate("model-configuration")).toBe(true);
+    if (mode === "pending") await act(async () => finish());
+    else {
+      expect(
+        screen.getByRole("button", {
+          name: "Retry original configuration validation",
+        }),
+      ).toBeEnabled();
+      retry();
+    }
+    await screen.findByText(
+      /Validation operation: validation-operation.*Saved revision: 1/,
+    );
+    expect(screen.getByText("Current revision: 2 · draft")).toBeVisible();
+    expect(app.writes).toHaveLength(mode === "pending" ? 1 : 2);
+    if (mode === "retry") expect(app.writes[1]).toEqual(app.writes[0]);
+    expect(app.client.hasUnconfirmedCreate("model-configuration")).toBe(false);
+  },
+);
+
+it.each([503, 202])(
+  "shortens a validation retry after HTTP %d without releasing uncertainty",
+  async (status) => {
+    const app = await setup({
+      mutate: async (_write, index) =>
+        reply(
+          {},
+          status,
+          undefined,
+          index === 1 ? expires : "2020-01-01T00:00:00Z",
+        ),
+    });
+    validate();
+    await screen.findByText(/Validation remains unconfirmed/);
+    await act(async () => {
+      retry();
+    });
+    expect(
+      screen.getByRole("button", {
+        name: "Retry original configuration validation",
+      }),
+    ).toBeDisabled();
+    expect(app.writes).toHaveLength(2);
+    expect(app.client.hasUnconfirmedCreate("model-configuration")).toBe(true);
+  },
+);
+
 it.each(["no-expiry", "expired", "pagehide"])(
   "does not resend validation after %s",
   async (mode) => {

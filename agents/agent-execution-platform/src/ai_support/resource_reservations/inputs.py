@@ -6,6 +6,7 @@ import hashlib
 import re
 from typing import Any
 
+from ai_support._bounded_json import bounded_canonical_json
 from ai_support.contracts import ContractRegistry, canonical_json
 
 CAPACITY_CLASSES = {
@@ -87,9 +88,16 @@ def request_bytes(request: dict[str, Any]) -> bytes:
                 binding["application_project_id"],
                 request["operation_id"],
             )
-            or not row["parent_reservation_id"].startswith(("pa:", "rr:"))
         ):
             raise ValueError("Invalid initial reservation")
+        parent = row["parent_reservation_id"]
+        if parent.startswith("pa:"):
+            if parent != allocation_id(
+                pool, binding["tenant_id"], binding["application_project_id"]
+            ):
+                raise ValueError("Invalid reservation parent")
+        elif parent == row["reservation_id"] or re.fullmatch("rr:[a-f0-9]{64}", parent) is None:
+            raise ValueError("Invalid reservation parent")
         signature = {
             key: row[key]
             for key in (
@@ -107,9 +115,8 @@ def request_bytes(request: dict[str, Any]) -> bytes:
         if common is not None and signature != common:
             raise ValueError("Mixed reservation vector identity")
         common = signature
-    result = canonical_json(
-        {**request, "reservations": sorted(items, key=lambda item: item["pool_id"])}
+    return bounded_canonical_json(
+        {**request, "reservations": sorted(items, key=lambda item: item["pool_id"])},
+        limit=262144,
+        label="Reservation vector",
     )
-    if len(result) > 262144:
-        raise ValueError("Reservation vector exceeds limit")
-    return result

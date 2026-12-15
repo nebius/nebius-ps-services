@@ -1,4 +1,4 @@
-"""Original-owned current MCP correspondence, never an enrollment grant."""
+"""Original-owned current connection correspondence, never an enrollment grant."""
 
 from __future__ import annotations
 
@@ -192,6 +192,7 @@ async def _observe(
                     head_revision=integer(head["revision"]),
                     import_receipt_sha256=imported.digest,
                     schema=schema,
+                    cancel_event=owner._cancel,
                 )
                 check()
             check()

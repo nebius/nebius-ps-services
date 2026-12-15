@@ -7,14 +7,12 @@ Template presence and authenticated content are prerequisites, not qualification
 from __future__ import annotations
 
 import base64
-import threading
 from dataclasses import dataclass
 from pathlib import Path
 
 import psycopg
 
 from ai_support.contracts import canonical_json, strict_json
-from ai_support.db.binding import validate_connection
 from ai_support.domain import Domain
 
 from .configuration_inputs import (
@@ -31,11 +29,10 @@ from .configuration_inputs import (
 from .configuration_publication import (
     _head,
     _read_imported_configuration,
-    _transaction,
 )
 from .coordination import _Coordinator
-from .registry import _binding, _clock, _guard
-from .transport import peer_from_scope
+from .registry import _binding, _clock
+from .transport import _SCOPE_KEY, peer_from_scope
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -65,6 +62,7 @@ def _template(raw):
             "grant_expires_at",
             "budget_deadline",
             "max_tokens",
+            "max_model_calls",
             "max_cost_microunits",
             "request_base64",
             "response_base64",
@@ -73,13 +71,14 @@ def _template(raw):
     require(
         canonical_json(value) == raw
         and type(value["schema_version"]) is int
-        and value["schema_version"] == 1
+        and value["schema_version"] == 2
         and value["profile"] == MODEL_PROFILE
     )
     from ai_support.model_configurations.qualification_fixture import parse_fixture_manifest
 
     manifest = parse_fixture_manifest(canonical_json(value["fixture_manifest"]))
     integer(value["max_tokens"])
+    require(integer(value["max_model_calls"]) <= 10000)
     integer(value["max_cost_microunits"], 0)
     require(timestamp(value["budget_deadline"]) <= timestamp(value["grant_expires_at"]))
     material = []
@@ -136,7 +135,7 @@ def _derive_plan(raw_template, operation, now):
     )
     require(now < timestamp(template["budget_deadline"]))
     value = {
-        "schema_version": 1,
+        "schema_version": 2,
         "profile": MODEL_PROFILE,
         "operation_id": operation["record"]["operation_id"],
         "model_profile_id": fixture["model_profile_id"],
@@ -146,6 +145,7 @@ def _derive_plan(raw_template, operation, now):
         "expires_at": template["grant_expires_at"],
         "budget": {
             "max_tokens": template["max_tokens"],
+            "max_model_calls": template["max_model_calls"],
             "max_cost_microunits": template["max_cost_microunits"],
             "deadline": template["budget_deadline"],
         },
@@ -179,6 +179,8 @@ def _store_plan(connection, *, imported, profile, operation):
         scope,
     ).fetchone()
     if prior is not None:
+        from .configuration_verification import _plan
+
         require(
             digest(bytes(prior[0])) == prior[1]
             and prior[2] == profile.template_sha256
@@ -186,6 +188,7 @@ def _store_plan(connection, *, imported, profile, operation):
             and prior[4] == digest(imported.canonical_bytes),
             "configuration_verification_plan_changed",
         )
+        require(_plan(bytes(prior[0]))["operation_id"] == scope[2])
         return bytes(prior[0])
     template = _authenticated_template(imported, profile)
     raw = _derive_plan(template, operation, _clock(connection))
@@ -204,21 +207,6 @@ def _store_plan(connection, *, imported, profile, operation):
         ),
     )
     return raw
-
-
-@dataclass(frozen=True, slots=True, repr=False)
-class _RelayAdmission:
-    peer: object
-    deployment_id: str
-    environment_id: str
-    registration: tuple
-
-    def check(self, connection):
-        require(
-            _relay_registration(connection, self.peer, self.deployment_id, self.environment_id)
-            == self.registration,
-            "configuration_relay_changed",
-        )
 
 
 def _relay_registration(connection, peer, deployment_id, environment_id):
@@ -244,61 +232,41 @@ def _relay_registration(connection, peer, deployment_id, environment_id):
 
 
 class ModelQualificationControl:
-    """Only the existing protected application owner may construct this boundary."""
+    """Fixed Q entry using the existing original owner's finite custody."""
 
-    def __init__(
-        self, binding, url, deployment_id, environment_id, *, domain, profile, coordination_owner
-    ):
+    def __init__(self, original_owner, *, domain, profile, coordination_owner):
+        from .domain_enrollment_authority import _original_owner
+        from .installation_database_io import validate_payload
+
+        _original_owner(original_owner)
         require(
             type(domain) is Domain
             and type(profile) is ModelProbeProfile
             and type(coordination_owner) is _Coordinator
         )
-        self._binding = _binding(binding)
-        validate_connection(self._binding, url, "migration")
-        self._url, self._domain, self._profile = url, domain, profile
-        self._deployment, self._environment = identity(deployment_id), identity(environment_id)
+        payload = validate_payload(strict_json(original_owner._lineage.payload_raw))
+        self._owner = original_owner
+        self._binding = _binding(payload["binding"])
+        self._domain, self._profile = domain, profile
+        original = payload["origin"]["identity"]
+        self._deployment, self._environment = (
+            identity(original["deployment_id"]),
+            identity(original["environment_id"]),
+        )
         self._coordination = coordination_owner
 
-    def _operation(self, connection, selector, relay):
-        from ai_support.model_configurations.qualification_publication import PublisherAdmission
-        from ai_support.model_configurations.qualification_store import _read_probe_operation
-
-        relay.check(connection)
-        # Protected role only: derive the reference from the actual admitted row,
-        # then reauthenticate it before disclosing any operation result.
-        for name, value in (
-            ("aep.tenant_id", selector["tenant_id"]),
-            ("aep.project_id", selector["application_project_id"]),
-        ):
-            connection.execute("SELECT set_config(%s,%s,true)", (name, value))
-        row = connection.execute(
-            "SELECT session_hash FROM aep.project_model_operations WHERE tenant_id=%s "
-            "AND application_project_id=%s AND operation_id=%s",
-            (selector["tenant_id"], selector["application_project_id"], selector["operation_id"]),
-        ).fetchone()
-        require(row is not None, "configuration_operation_unavailable")
-        admission = PublisherAdmission.restore(
-            self._domain,
-            canonical_json(
-                {"schema_version": 1, "tenant_id": selector["tenant_id"], "session_hash": row[0]}
-            ),
+    def _refusal(self, invocation):
+        from ai_support.model_configurations.qualification_relay import (
+            decode_selector,
+            validate_operation,
         )
-        operation = _read_probe_operation(connection, admission=admission, **selector)
-        require(operation["context"]["project_revision"]["environment_id"] == self._environment)
-        relay.check(connection)
-        return admission, operation
-
-    def _refusal(self, selector, relay):
-        from ai_support.model_configurations.qualification_relay import validate_operation
         from ai_support.model_configurations.qualification_store import _fail_probe_preclaim
 
-        with (
-            psycopg.connect(self._url, autocommit=True, connect_timeout=5) as connection,
-            _transaction(connection, self._binding),
-        ):
-            admission, operation = self._operation(connection, selector, relay)
-            _guard(connection, self._deployment, self._environment)
+        from .controller_authority import _phase
+
+        selector = decode_selector(invocation.selector)
+        with _phase(invocation) as phase:
+            connection, operation = phase.connection, phase.operation
             row = connection.execute(
                 "SELECT state FROM aep.configuration_verification_grants WHERE deployment_id=%s "
                 "AND environment_id=%s AND operation_id=%s FOR UPDATE",
@@ -310,124 +278,121 @@ class ModelQualificationControl:
             ):
                 operation = {
                     **operation,
-                    "record": _fail_probe_preclaim(
-                        connection, admission=admission, operation=operation
-                    ),
+                    "record": _fail_probe_preclaim(connection, phase=phase, operation=operation),
                 }
-            relay.check(connection)
+            phase.check()
             return validate_operation(canonical_json(operation["record"]), selector)
 
     async def execute(self, scope, raw_selector_bytes, cancel_event):
+        # Retain the transport's actual wrapper; its Leaf alone is not authority.
+        require(cancel_event is self._owner._cancel, "configuration_cancellation_owner_changed")
+        check_cancellation(cancel_event)
+        peer_from_scope(scope)
+        peer = scope[_SCOPE_KEY]
+        try:
+            return await self._owner._execute_model_qualification(self, peer, raw_selector_bytes)
+        except psycopg.Error:
+            raise ValueError("configuration_model_control_unavailable") from None
+
+    async def _execute_fixed(self, invocation):
         from ai_support.model_configurations.qualification_relay import (
             decode_selector,
             validate_operation,
         )
-        from ai_support.model_configurations.qualification_store import (
-            recheck_probe_candidate,
-            record_model_qualification,
-        )
+        from ai_support.model_configurations.qualification_store import record_model_qualification
 
         from . import configuration_verification as verification
+        from .controller_authority import _binding as invocation_binding
+        from .controller_authority import _phase
 
-        require(
-            type(cancel_event) is threading.Event and not cancel_event.is_set(),
-            "configuration_cancelled",
-        )
-        peer = peer_from_scope(scope)
-        selector = decode_selector(raw_selector_bytes)
+        invocation_binding(invocation)
+        require(invocation.controller is self)
+        connection, cancel_event = invocation.connection, self._owner._cancel
+        selector = decode_selector(invocation.selector)
         owner = None
-        relay = None
+        admitted = False
         try:
-            with psycopg.connect(self._url, autocommit=True, connect_timeout=5) as connection:
-                with _transaction(connection, self._binding):
-                    relay = _RelayAdmission(
-                        peer,
-                        self._deployment,
-                        self._environment,
-                        _relay_registration(connection, peer, self._deployment, self._environment),
-                    )
-                    admission, operation = self._operation(connection, selector, relay)
-                    if operation["record"]["state"] != "accepted":
-                        return validate_operation(canonical_json(operation["record"]), selector)
-                require(not cancel_event.is_set(), "configuration_cancelled")
-                profile = self._profile
-                with _transaction(connection, self._binding):
-                    admission, operation = self._operation(connection, selector, relay)
-                    _guard(connection, self._deployment, self._environment)
-                    head = _head(connection, self._deployment, self._environment, lock=True)
-                    require(head is not None, "configuration_import_unavailable")
-                    recheck_probe_candidate(connection, admission=admission, operation=operation)
-                    imported = _read_imported_configuration(
-                        connection,
-                        deployment_id=self._deployment,
-                        environment_id=self._environment,
-                        generation=head["desired_generation"],
-                    )
-                    check_cancellation(cancel_event)
-                    _store_plan(connection, imported=imported, profile=profile, operation=operation)
-                    relay.check(connection)
-                    check_cancellation(cancel_event)
-                owner = verification.prepare_model_verification_attempt(
+            with _phase(invocation) as phase:
+                operation = phase.operation
+                admitted = True
+                if operation["record"]["state"] != "accepted":
+                    return validate_operation(canonical_json(operation["record"]), selector)
+            check_cancellation(cancel_event)
+            profile = self._profile
+            with _phase(invocation) as phase:
+                operation = phase.operation
+                head = _head(connection, self._deployment, self._environment, lock=True)
+                require(head is not None, "configuration_import_unavailable")
+                imported = _read_imported_configuration(
                     connection,
-                    self._binding,
-                    admission=admission,
                     deployment_id=self._deployment,
                     environment_id=self._environment,
-                    operation_id=selector["operation_id"],
-                    ca_file=profile.ca_file,
-                    certificate_file=profile.certificate_file,
-                    private_key_file=profile.private_key_file,
-                    cancel_event=cancel_event,
+                    generation=head["desired_generation"],
                 )
-                owner._relay_admission = relay
-                grant = await verification.issue_verification(
-                    connection,
-                    self._binding,
-                    deployment_id=self._deployment,
-                    environment_id=self._environment,
-                    operation_id=selector["operation_id"],
-                    coordination_owner=self._coordination,
-                    attempt_owner=owner,
-                    cancel_event=cancel_event,
-                )
-                ids = dict(
-                    deployment_id=self._deployment,
-                    environment_id=self._environment,
-                    verification_id=grant.record["grant"]["verification_id"],
-                    reservation_id=grant.record["grant"]["budget"]["reservation_id"],
-                    operation_id=selector["operation_id"],
-                )
-                await verification.execute_model_verification(
-                    owner,
-                    verification_id=ids["verification_id"],
-                    attempt_id="attempt:" + digest(canonical_json(ids)),
-                    request_id="request:" + digest(canonical_json(ids)),
-                    coordination_owner=self._coordination,
-                    cancel_event=cancel_event,
-                )
-                verification.complete_model_verification(owner, **ids)
-                record_model_qualification(connection, self._binding, owner=owner, **ids)
-                with _transaction(connection, self._binding):
-                    _admission, operation = self._operation(connection, selector, relay)
-                    result = validate_operation(canonical_json(operation["record"]), selector)
-                verification.release_completed_attempt(owner, **ids)
-                return result
+                check_cancellation(cancel_event)
+                _store_plan(connection, imported=imported, profile=profile, operation=operation)
+                phase.check()
+            owner = verification.prepare_model_verification_attempt(
+                connection,
+                self._binding,
+                invocation=invocation,
+                deployment_id=self._deployment,
+                environment_id=self._environment,
+                operation_id=selector["operation_id"],
+                ca_file=profile.ca_file,
+                certificate_file=profile.certificate_file,
+                private_key_file=profile.private_key_file,
+                cancel_event=cancel_event,
+            )
+            grant = await verification.issue_verification(
+                connection,
+                self._binding,
+                deployment_id=self._deployment,
+                environment_id=self._environment,
+                operation_id=selector["operation_id"],
+                coordination_owner=self._coordination,
+                attempt_owner=owner,
+                cancel_event=cancel_event,
+            )
+            ids = dict(
+                deployment_id=self._deployment,
+                environment_id=self._environment,
+                verification_id=grant.record["grant"]["verification_id"],
+                reservation_id=grant.record["grant"]["budget"]["reservation_id"],
+                operation_id=selector["operation_id"],
+            )
+            await verification.execute_model_verification(
+                owner,
+                verification_id=ids["verification_id"],
+                attempt_id="attempt:" + digest(canonical_json(ids)),
+                request_id="request:" + digest(canonical_json(ids)),
+                coordination_owner=self._coordination,
+                cancel_event=cancel_event,
+            )
+            verification.complete_model_verification(owner, **ids)
+            record_model_qualification(connection, self._binding, owner=owner, **ids)
+            with _phase(invocation) as phase:
+                result = validate_operation(canonical_json(phase.operation["record"]), selector)
+            verification.release_completed_attempt(owner, **ids)
+            return result
         except ValueError as error:
-            # Closed owner conditions only. A committed claim is never failed as
-            # a pre-send refusal; the authoritative status remains reconciliation.
-            if relay is not None and str(error) in {
-                "configuration_import_unavailable",
-                "configuration_current_policy_unavailable",
-                "configuration_probe_template_unavailable",
-                "configuration_verification_plan_changed",
-                "configuration_verification_expired",
-                "configuration_send_already_claimed",
-            }:
-                return self._refusal(selector, relay)
+            if (
+                admitted
+                and (owner is None or owner._attempt_bytes is None)
+                and str(error)
+                in {
+                    "configuration_import_unavailable",
+                    "configuration_current_policy_unavailable",
+                    "configuration_probe_template_unavailable",
+                    "configuration_verification_plan_changed",
+                    "configuration_verification_expired",
+                    "configuration_send_already_claimed",
+                }
+            ):
+                return self._refusal(invocation)
             raise
         except psycopg.Error:
             raise ValueError("configuration_model_control_unavailable") from None
         finally:
             if owner is not None and owner._attempt_bytes is None:
-                # Listener-free preparation allocated no children or files.
                 verification._ATTEMPTS.discard(owner)

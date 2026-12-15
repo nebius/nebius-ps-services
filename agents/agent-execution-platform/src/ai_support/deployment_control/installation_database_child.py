@@ -34,6 +34,7 @@ from .installation_database_io import (
     validate_password,
     validate_payload,
 )
+from .installation_domain_profiles import origin_profile
 from .registry import _bounds, _owner
 
 
@@ -102,6 +103,8 @@ def _pair(connection, payload):
 
 def transaction(connection, mode, payload, end):
     """A read-only preflight/readback or one atomic create under the shared lock."""
+    if origin_profile(payload["origin"]).domain != "application_db":
+        return _domain_transaction(connection, mode, payload, end)
     _remaining(end)
     started = time.monotonic()
     with connection.transaction():
@@ -134,6 +137,36 @@ def transaction(connection, mode, payload, end):
             raise ValueError("installation_database_deadline")
     # COMMIT acknowledgment is not independent readback. The lifecycle owner
     # must invoke a new observe child before publishing complete.
+    return state
+
+
+def _domain_transaction(connection, mode, payload, end):
+    from ai_support.db.domain_installation_originals import insert_original, observe_original
+    from ai_support.db.domain_installation_schema import verify_schema as verify_domain
+
+    if mode not in {"preflight", "create", "observe"}:
+        raise ValueError("installation_database_mode")
+    _remaining(end)
+    started = time.monotonic()
+    with connection.transaction():
+        if mode != "create":
+            connection.execute("SET TRANSACTION READ ONLY")
+        _bounds(connection)
+        _owner(connection, payload["binding"])
+        lock_schema(connection)
+        verify_domain(connection, payload["binding"], payload["schema"])
+        state = observe_original(connection, payload)
+        if mode == "create":
+            if state != "absent":
+                raise ValueError("installation_database_not_absent")
+            _remaining(end)
+            insert_original(connection, payload)
+            state = "present"
+        elif mode == "preflight" and state != "absent" or mode == "observe" and state != "present":
+            state = "unresolved"
+        _remaining(end)
+        if time.monotonic() - started >= 10:
+            raise ValueError("installation_database_deadline")
     return state
 
 

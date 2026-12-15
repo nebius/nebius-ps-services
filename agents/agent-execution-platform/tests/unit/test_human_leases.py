@@ -10,6 +10,7 @@ from psycopg import Error
 from ai_support import human_leases as owner
 from ai_support.contracts import ContractRegistry, canonical_json
 from ai_support.db import human_leases_migration as migration
+from ai_support.domain import CurrentAuthorityError
 from ai_support.human_lease_records import (
     HumanLeaseError,
     _custody_from_row,
@@ -309,4 +310,176 @@ def test_wrong_connection_carrier_does_not_invoke_identity_hooks():
             source_transaction_hash="b" * 64,
             source_purpose="login",
             original_id_token_expires_at=END,
+        )
+
+
+@pytest.fixture
+def admin_reader(monkeypatch, original, registry):
+    """Inert owner-boundary doubles, not genuine session or SQL authority."""
+    state = SimpleNamespace(
+        queries=[],
+        checks=[],
+        access="active",
+        project_status="active",
+        permissions=frozenset({"project.knowledge.manage"}),
+        fail_at=None,
+        failure=None,
+        original_missing=False,
+        source_matches=True,
+        corrupt=False,
+        now=START + timedelta(minutes=1),
+    )
+    domain = SimpleNamespace(registry=registry)
+    db = SimpleNamespace()
+
+    def scope(actual, actual_domain):
+        assert actual is db and actual_domain is domain
+        return original.tenant_id, original.user_id
+
+    def authority(actual, tenant, session, project, *, content):
+        assert actual is db
+        assert (tenant, session, project) == ("tenant", "b" * 64, "project")
+        state.checks.append(content)
+        if content and state.project_status == "suspended":
+            raise CurrentAuthorityError("denied", 403)
+        failed = len(state.checks) == state.fail_at
+        if failed and isinstance(state.failure, CurrentAuthorityError):
+            raise state.failure
+        access = (
+            state.failure
+            if failed and state.failure in {"suspended", "awaiting_assignment"}
+            else state.access
+        )
+        permissions = frozenset() if failed and state.failure == "permission" else state.permissions
+        return SimpleNamespace(access_state=access, project_permissions=permissions)
+
+    def execute(query, parameters=()):
+        state.queries.append((query, parameters))
+        if query == "SELECT clock_timestamp()":
+            return SimpleNamespace(fetchone=lambda: (state.now,))
+        if query.startswith("SELECT " + owner._COLUMNS + " FROM aep.human_identity_leases"):
+            assert parameters == ("tenant", "b" * 64)
+            row = tuple(getattr(original, column) for column in owner._COLUMNS.split(","))
+            if state.corrupt:
+                row = (*row[:-1], "f" * 64)
+            return SimpleNamespace(fetchone=lambda: None if state.original_missing else row)
+        assert query.startswith("SELECT s.principal_id=") and "aep.human_lease_audit" in query
+        assert parameters[-2:] == ("tenant", "b" * 64)
+        return SimpleNamespace(fetchone=lambda: (state.source_matches,))
+
+    db.execute = execute
+    domain.current_project_authority = authority
+    monkeypatch.setattr(owner, "_scope", scope)
+    return state, db, domain
+
+
+@pytest.mark.parametrize("project_status", ["active", "suspended"])
+def test_corpus_admin_metadata_preserves_browser_content_gate(
+    admin_reader, original, project_status
+):
+    state, db, domain = admin_reader
+    state.project_status = project_status
+    arguments = dict(original_session_hash="b" * 64, application_project_id="project")
+    if project_status == "suspended":
+        with pytest.raises(CurrentAuthorityError):
+            owner.read_browser_original(db, domain, **arguments)
+        assert state.checks == [True]
+    else:
+        assert owner.read_browser_original(db, domain, **arguments) == original.wire_bytes
+        assert state.checks == [True, True]
+    state.checks.clear()
+    state.queries.clear()
+    assert owner.read_corpus_grant_admin_original(db, domain, **arguments) == original.wire_bytes
+    assert state.checks == [False, False]
+    assert len(state.queries) == 3 and all(query.startswith("SELECT") for query, _ in state.queries)
+
+
+@pytest.mark.parametrize("phase", [1, 2])
+@pytest.mark.parametrize("failure", ["permission", "suspended", "awaiting_assignment"])
+def test_corpus_admin_requires_explicit_management_and_active_principal_each_time(
+    admin_reader, phase, failure
+):
+    state, db, domain = admin_reader
+    state.fail_at, state.failure = phase, failure
+    with pytest.raises(HumanLeaseError, match="^unavailable$"):
+        owner.read_corpus_grant_admin_original(
+            db, domain, original_session_hash="b" * 64, application_project_id="project"
+        )
+    assert state.checks == [False] * phase
+    assert len(state.queries) == (0 if phase == 1 else 2)
+
+
+@pytest.mark.parametrize("phase", [1, 2])
+@pytest.mark.parametrize("outcome", ["denied", "expired", "unavailable"])
+def test_corpus_admin_propagates_current_owner_refusal_without_return_or_activity(
+    admin_reader, phase, outcome
+):
+    state, db, domain = admin_reader
+    error = CurrentAuthorityError(outcome)
+    state.fail_at, state.failure = phase, error
+    with pytest.raises(CurrentAuthorityError) as caught:
+        owner.read_corpus_grant_admin_original(
+            db, domain, original_session_hash="b" * 64, application_project_id="project"
+        )
+    assert caught.value is error
+    assert state.checks == [False] * phase
+    assert all(query.startswith("SELECT") for query, _ in state.queries)
+    assert len(state.queries) == (0 if phase == 1 else 2)
+
+
+@pytest.mark.parametrize("fault", ["original_missing", "source_matches", "corrupt", "expired"])
+def test_corpus_admin_requires_exact_original_source_custody_and_final_expiry(admin_reader, fault):
+    state, db, domain = admin_reader
+    if fault == "expired":
+        state.now = END
+    else:
+        setattr(state, fault, fault != "source_matches")
+    with pytest.raises(
+        HumanLeaseError, match="^" + ("expired" if fault == "expired" else "unavailable") + "$"
+    ):
+        owner.read_corpus_grant_admin_original(
+            db, domain, original_session_hash="b" * 64, application_project_id="project"
+        )
+    assert state.checks == ([False, False] if fault == "expired" else [False])
+
+
+@pytest.mark.parametrize(
+    "permissions", [set(), {"project.access.manage"}, {"project.knowledge.read"}]
+)
+def test_corpus_admin_does_not_infer_management_from_other_permissions(admin_reader, permissions):
+    state, db, domain = admin_reader
+    state.permissions = frozenset(permissions)
+    with pytest.raises(HumanLeaseError, match="^unavailable$"):
+        owner.read_corpus_grant_admin_original(
+            db, domain, original_session_hash="b" * 64, application_project_id="project"
+        )
+    assert state.checks == [False] and state.queries == []
+
+
+@pytest.mark.parametrize(
+    "field,value", [("original_session_hash", "bad"), ("application_project_id", None)]
+)
+def test_corpus_admin_invalid_selectors_precede_connection(field, value):
+    arguments = dict(original_session_hash="b" * 64, application_project_id="project")
+    arguments[field] = value
+    with pytest.raises(HumanLeaseError, match="^invalid_argument$"):
+        owner.read_corpus_grant_admin_original(Trap(), Trap(), **arguments)
+
+
+def test_corpus_admin_requires_existing_runtime_connection_scope():
+    with pytest.raises(HumanLeaseError, match="^invalid_argument$"):
+        owner.read_corpus_grant_admin_original(
+            object(), Trap(), original_session_hash="b" * 64, application_project_id="project"
+        )
+
+
+@pytest.mark.parametrize("option", ["content", "purpose", "activity"])
+def test_corpus_admin_has_no_caller_selectable_mode(option):
+    with pytest.raises(TypeError):
+        owner.read_corpus_grant_admin_original(
+            Trap(),
+            Trap(),
+            original_session_hash="b" * 64,
+            application_project_id="project",
+            **{option: True},
         )

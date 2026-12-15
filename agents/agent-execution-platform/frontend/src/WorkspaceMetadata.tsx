@@ -526,7 +526,10 @@ function WorkspacePanel({
                 </button>
               )}
               {record && (
-                <section aria-label="Workspace details">
+                <section
+                  key={record.cloud_workspace_id}
+                  aria-label="Workspace details"
+                >
                   <h4>{record.name}</h4>
                   <dl>
                     <dt>Visibility</dt>
@@ -561,7 +564,6 @@ function WorkspacePanel({
                     />
                   )}
                   <WorkspaceSuspend
-                    key={record.cloud_workspace_id}
                     client={client}
                     session={session}
                     scope={scope}
@@ -570,7 +572,6 @@ function WorkspacePanel({
                   />
                   {record.state === "active" && (
                     <WorkspaceFiles
-                      key={record.cloud_workspace_id}
                       client={client}
                       scope={scope}
                       workspace={record}

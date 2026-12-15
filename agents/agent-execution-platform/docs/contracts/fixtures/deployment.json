@@ -1817,6 +1817,26 @@
             "namespace"
           ],
           "value": "custom-control"
+        },
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "releases",
+            "protected-control",
+            "namespace"
+          ],
+          "value": "custom-control"
+        },
+        {
+          "op": "replace",
+          "path": [
+            "selection",
+            "release_owners",
+            "protected-control",
+            "namespace"
+          ],
+          "value": "custom-control"
         }
       ],
       "expected_shape_valid": true,
@@ -2273,6 +2293,115 @@
       "expected_codes": [
         "DEP_OPERATOR_WATCH_SCOPE"
       ]
+    },
+    {
+      "name": "knowledge-schema-missing-exact-wheel-dependency",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "manifests",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "artifacts",
+            "schema:aep-knowledge-schema",
+            "dependencies"
+          ],
+          "value": []
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_BUILD_CLOSURE"
+      ]
+    },
+    {
+      "name": "memory-schema-missing-exact-wheel-dependency",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "manifests",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "artifacts",
+            "schema:aep-memory-schema",
+            "dependencies"
+          ],
+          "value": []
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_BUILD_CLOSURE"
+      ]
+    },
+    {
+      "name": "protected-control-plan-phase",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "steps",
+            "protected-control",
+            "phase"
+          ],
+          "value": 8
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_PROTECTED_CONTROL_PLAN",
+        "DEP_STEP_RECIPE"
+      ]
+    },
+    {
+      "name": "protected-control-plan-needs",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "steps",
+            "protected-control",
+            "needs"
+          ],
+          "value": []
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_PREREQUISITE_MISSING",
+        "DEP_PROTECTED_CONTROL_PLAN"
+      ]
+    },
+    {
+      "name": "protected-control-plan-needs-activation",
+      "profile": "external",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "plan",
+            "steps",
+            "protected-control",
+            "needs"
+          ],
+          "value": [
+            "activation"
+          ]
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "DEP_DELIVERY_PREREQUISITE",
+        "DEP_PREREQUISITE_MISSING",
+        "DEP_PROTECTED_CONTROL_PLAN",
+        "DEP_STEP_DEPENDENCY"
+      ]
     }
   ],
   "catalog_cases": [
@@ -2340,6 +2469,181 @@
       "expected_codes": [
         "DEP_KNOWLEDGE_READER_OWNER",
         "DEP_WORKLOAD_COVERAGE"
+      ]
+    },
+    {
+      "name": "protected-control-phase",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "catalog",
+            "units",
+            "protected-control",
+            "phase"
+          ],
+          "value": 8
+        }
+      ],
+      "expected_codes": [
+        "DEP_PROTECTED_CONTROL"
+      ]
+    },
+    {
+      "name": "protected-control-owner",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "catalog",
+            "units",
+            "protected-control",
+            "owner"
+          ],
+          "value": "platform"
+        }
+      ],
+      "expected_codes": [
+        "DEP_PROTECTED_CONTROL"
+      ]
+    },
+    {
+      "name": "protected-control-namespace_role",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "catalog",
+            "units",
+            "protected-control",
+            "namespace_role"
+          ],
+          "value": "integrations"
+        }
+      ],
+      "expected_codes": [
+        "DEP_PROTECTED_CONTROL"
+      ]
+    },
+    {
+      "name": "protected-control-release_profile",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "catalog",
+            "units",
+            "protected-control",
+            "release_profile"
+          ],
+          "value": "central"
+        }
+      ],
+      "expected_codes": [
+        "DEP_CHART_OWNER",
+        "DEP_PROTECTED_CONTROL"
+      ]
+    },
+    {
+      "name": "protected-control-chart_id",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "catalog",
+            "units",
+            "protected-control",
+            "chart_id"
+          ],
+          "value": "chart:redis"
+        }
+      ],
+      "expected_codes": [
+        "DEP_CHART_OWNER",
+        "DEP_PROTECTED_CONTROL"
+      ]
+    },
+    {
+      "name": "protected-control-needs",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "catalog",
+            "units",
+            "protected-control",
+            "needs"
+          ],
+          "value": []
+        }
+      ],
+      "expected_codes": [
+        "DEP_PROTECTED_CONTROL"
+      ]
+    },
+    {
+      "name": "protected-control-needs-activation",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "catalog",
+            "units",
+            "protected-control",
+            "needs"
+          ],
+          "value": [
+            "activation"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "DEP_PHASE_ORDER",
+        "DEP_PROTECTED_CONTROL"
+      ]
+    },
+    {
+      "name": "protected-control-toolchain-missing",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "catalog",
+            "required_artifact_dependencies",
+            0,
+            "requires"
+          ],
+          "value": [
+            "wheel:aep-python",
+            "schema:aep-schema",
+            "codec:aep-payload-codec",
+            "schema:aep-knowledge-schema",
+            "schema:aep-memory-schema"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "DEP_PROTECTED_CONTROL_TOOLCHAIN"
+      ]
+    },
+    {
+      "name": "protected-control-import-cycle",
+      "patches": [
+        {
+          "op": "append",
+          "path": [
+            "catalog",
+            "units",
+            "configuration-import",
+            "needs"
+          ],
+          "value": "protected-control"
+        }
+      ],
+      "expected_codes": [
+        "DEP_PHASE_ORDER",
+        "DEP_PROTECTED_CONTROL_DEPENDENCY",
+        "DEP_RECIPE_CYCLE"
       ]
     }
   ]

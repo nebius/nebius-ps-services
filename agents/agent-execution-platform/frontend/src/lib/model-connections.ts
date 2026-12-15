@@ -1,5 +1,6 @@
 import Ajv2020 from "ajv/dist/2020";
 import addFormats from "ajv-formats";
+import { authoringDigest } from "./authoring-digest";
 import type { components } from "./generated/api";
 import schema from "./generated/runtime.schema.json";
 
@@ -75,7 +76,11 @@ export function modelCredentialBase(connection: Connection): string {
     ids.push(connection.application_project_id);
   if (
     !ids.every(safeIdentity) ||
+    connection.candidate_digest !== authoringDigest(connection.settings) ||
     !Number.isSafeInteger(connection.revision) ||
+    (connection.active_revision !== null &&
+      (!Number.isSafeInteger(connection.active_revision) ||
+        connection.active_revision > connection.revision)) ||
     (connection.credential_generation !== null &&
       !Number.isSafeInteger(connection.credential_generation))
   )
@@ -226,6 +231,11 @@ export function currentModelCredentialConnection(
     current.owner_scope !== previous.owner_scope ||
     current.application_project_id !== previous.application_project_id ||
     current.connection_id !== previous.connection_id ||
+    current.credential_connection_id !== previous.credential_connection_id ||
+    (["disabled", "revoked"].includes(previous.state) &&
+      current.state !== previous.state) ||
+    (current.revision === previous.revision &&
+      current.candidate_digest !== previous.candidate_digest) ||
     current.revision < previous.revision
   )
     throw new Error("Stale or foreign model connection");

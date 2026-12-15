@@ -1477,12 +1477,16 @@ def serve_protocol(config_path):
 
     from ai_support.api import create_app
 
+    directory = Path(config["directory"])
+    # The primary owns the validation root. Replicas and restarts share TLS
+    # inputs but must each record their own immutable startup observations.
+    observations = directory
+    if Path(config_path).name != "server.json":
+        observations = directory / (Path(config_path).name + ".observations")
+        observations.mkdir(mode=0o700)
     if "installed_binding" in config:
         observation = configure_product_imports(required_binding=config["installed_binding"])
-        protected_file(
-            Path(config["directory"]) / "installed-origins.json", json.dumps(observation).encode()
-        )
-    directory = Path(config["directory"])
+        protected_file(observations / "installed-origins.json", json.dumps(observation).encode())
     profile = config["profile"]
     settings = config["settings"]
     settings["session_secret"] = base64.b64decode(settings["session_secret"], validate=True)
@@ -1572,7 +1576,7 @@ def serve_protocol(config_path):
                 "sha256": hashlib.sha256(module_path.read_bytes()).hexdigest(),
             }
     protected_file(
-        directory / "product-module-origins.json",
+        observations / "product-module-origins.json",
         json.dumps(
             {
                 "mode": "installed" if "installed_binding" in config else "source",

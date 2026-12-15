@@ -67,7 +67,9 @@ GET requires current management permission and private ownership. Original
 authority is rechecked after waits and on replay. Metadata, owner membership
 and capability-selection reads remain available after suspension.
 
-The browser reviews the saved head and revision, then sends one explicit
+The browser keys the details panel by workspace. A change of selection
+resets file controls and any unsent review together. The suspension
+control reviews the saved head and revision, then sends one explicit
 command. Its in-memory per-workspace marker prevents file and specification
 mutations while the result is unknown, including post-await upload and save
 continuations. Existing file custody and specification uncertainty are retained.

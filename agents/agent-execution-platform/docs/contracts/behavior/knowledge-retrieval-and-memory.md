@@ -39,6 +39,8 @@ Normative behavioral contract. Field definitions are owned by [domain schemas](.
 - [Workspace specification and continuity amendment](#workspace-specification-and-continuity-amendment)
 - [Current contract completion](#current-contract-completion)
 - [Inert Markdown source, ACL and capture records](#inert-markdown-source-acl-and-capture-records)
+- [Retained Markdown SourceProfile selection](#retained-markdown-sourceprofile-selection)
+- [Pure corpus-grant kernel](#pure-corpus-grant-kernel)
 
 ## Separate knowledge and memory ownership
 
@@ -640,3 +642,164 @@ swapped source/ACL, duplicate readers, invalid intervals, malformed UTF-8,
 BOM/newline preservation, byte limits/base64, integer booleans/overflow,
 metadata changes with unchanged payload, active flags remaining inert and
 refusal of publication/current-authority kinds.
+
+## Retained Markdown SourceProfile selection
+
+Shared policy composition requires an explicit `max_model_calls` from 1 through
+10,000 in each selected `AgentBudgetProfile` within `DeploymentProfile`. The
+retained selector rejects missing or invalid ceilings while preserving offline
+validation, detached schema snapshots and exact document/digest joins. Combined
+ordinary installed pure checks cover this consumer; they do not authenticate
+configuration, source custody, current source access or runtime authority.
+
+The private `knowledge.source_selection.select_markdown_source_profile` helper
+selects one retained Markdown declaration from exact canonical DeploymentProfile,
+ReleaseManifest and RegistryBundle bytes. Supply an explicitly loaded
+ContractRegistry and exact tenant, application-project, source-profile and corpus
+identifiers. Each document is bounded to 1 MiB, the detached schema snapshot to
+4 MiB and the selected source snapshot to 64 KiB. Validate schema semantics and
+all selected documents with an offline registry; unresolved external references
+must fail without filesystem or network retrieval.
+
+Require the profile's canonical configuration-payload digest and exact manifest
+digest, then reuse the shared registry carrier/full-byte/inner-content and policy
+joins. Exactly one selected source must match scope, use Markdown, forbid
+children and declare one to sixteen distinct corpora including the selected
+corpus. Return detached immutable canonical source bytes, content/schema/document
+digests, a bounded plain-string carrier identifier and exact selectors.
+
+This is retained-content correspondence, not active configuration authentication
+or current source-access authority. The custody owner must reacquire authentic
+configuration, connection, identity and authorization originals independently.
+The helper adds no database, route, source fetch or enrollment operation.
+
+Local verification passes 306 focused tests and 797 consumer tests. Nine native
+Cosign cases are skipped and receive no qualification credit. Independent review
+verified the corrected malformed-schema diagnostic and immutable-carrier
+boundaries; their original failures remain retained. Package, provider and runtime
+qualification remain separate.
+
+## Pure corpus-grant kernel
+
+**Common wire rules**
+
+Five closed JSON records, each requiring `schema_version: 1`; no extra members. Each input is exact `bytes`,1–65,536 bytes, canonical UTF-8 JSON using existing `strict_json`/`canonical_json`; reject duplicates, noncanonical encoding and nonfinite numbers. Bound parsing to1,024 nodes and depth8. Check every envelope before parsing. No supplied validators, callbacks, filesystem, clock or network access.
+
+Types:
+
+- `Text`: exact string,1–512 Unicode characters, no NUL, strictly UTF-8 encodable.
+- `ControlId`: `[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}`.
+- `Digest`: lowercase64-hex; `LeaseId`: lowercase32-hex.
+- `N`: exact integer0…`2**53-1`, excluding Boolean; `P`: same, minimum1.
+- `Instant`: exactly `YYYY-MM-DDTHH:MM:SS.ffffffZ`,27 characters, valid Gregorian calendar/time; no leap-second coercion.
+- `Principals`: array of0–64 `Text`, strictly increasing by Unicode code-point order; no duplicates or normalization.
+- `K`: four `Text` members: `tenant_id`, `application_project_id`, `source_profile_id`, `corpus_id`.
+
+The scalar mappings preserve the existing Human lease and current-source metadata encodings.
+
+**Exact five records**
+
+Every list below is exhaustive; `K` means its four members, not an additional nested object.
+
+1. **`CorpusGrantCommand`**
+   Version, `K`, `operation_id: ControlId`, `expected_revision: N`, `expected_revision_sha256: Digest|null`, `action: replace|deny`, `importer_principal_ids: Principals`, `reader_principal_ids: Principals`.
+   Expected revision0 iff predecessor is null. `deny` requires both arrays empty; `replace` permits empty arrays.
+
+2. **`CorpusGrantProducerMetadata`**
+   Version, `K`, `operation_id: ControlId`, `command_sha256: Digest`, `source_binding: B`, `author_reference: A`, `recorded_seq: P`, `recorded_at: Instant`, `installation_recovery_generation: Text`.
+
+3. **`CorpusGrantRevision`**
+   Version, `K`, `operation_id: ControlId`, `command_sha256: Digest`, `revision: P`, `predecessor_sha256: Digest|null`, both principal arrays, `state: enabled|denied`, `source_binding: B`, `author_reference: A`, `scope_denial_epoch: P`, `recorded_seq: P`, `recorded_at: Instant`, `installation_recovery_generation: Text`.
+   Revision1 iff predecessor is null. Denied revisions have empty arrays.
+
+4. **`CorpusGrantHead`**
+   Version, `K`, `revision: P`, `revision_sha256: Digest`, `state: enabled|denied`, `scope_denial_epoch: P`, `recorded_seq: P`, `installation_recovery_generation: Text`.
+
+5. **`CorpusGrantReceipt`**
+   Version, `K`, `operation_id: ControlId`, `command_sha256: Digest`, `revision: P`, `revision_sha256: Digest`, `scope_denial_epoch: P`, `recorded_seq: P`, `installation_recovery_generation: Text`, `qualified_for_runtime: false`.
+
+Closed nested **B**:
+
+`scope_sha256: Digest`, `publication_id: ControlId`, `configuration_generation: P`, `import_sha256: Digest`, `application_recovery_generation: Text`.
+
+These correspond respectively to current metadata’s `scope_sha256`, `publication_id`, `active_generation`, `import_receipt_sha256`, `recovery_generation`.
+
+Closed nested **A**:
+
+`actor_user_id: Text`, `human_lease_id: LeaseId`, `human_lease_sha256: Digest`, `identity_provider_id: Text`, `provider_revision: N`, `principal_authorization_revision: N`, `tenant_authorization_revision: N`, `project_authorization_revision: N`, `application_recovery_generation: Text`, `admission_id: ControlId`, `admission_sha256: Digest`, `authorized_at: Instant`, `expires_at: Instant`.
+
+For each metadata/revision record, B and A application-recovery tokens agree and `authorized_at ≤ recorded_at < expires_at`. Zero Human authorization/provider revisions remain valid. Installation recovery is a distinct opaque token.
+
+**Fixed pure API**
+
+```python
+def plan_corpus_grant(
+    command_bytes: bytes,
+    *,
+    current_head_bytes: bytes | None,
+    current_revision_bytes: bytes | None,
+    retained_operation_revision_bytes: bytes | None,
+    retained_operation_receipt_bytes: bytes | None,
+    producer_metadata_bytes: bytes,
+) -> CorpusGrantPlan:
+    ...
+```
+
+`CorpusGrantPlan` is frozen, slotted and redacted, containing exactly:
+
+```text
+receipt_bytes: bytes
+replay: bool
+new_revision_bytes: bytes | None
+new_head_bytes: bytes | None
+qualified_for_runtime: false
+```
+
+It exposes no mutable decoded objects. All generated records obey the same65,536-byte bound.
+
+**Validation and transition order**
+
+1. Validate envelopes, canonical encoding, closed fields and scalar/record constraints. Current head/revision and retained revision/receipt must each be complete pairs.
+2. Require identical `K` throughout. Metadata operation and command digest must match the command.
+3. Validate each record’s provenance relationships. All supplied installation tokens agree; all supplied application-recovery tokens agree. This kernel handles one recovery generation and performs no recovery conversion.
+4. Join current head to the exact current revision bytes: digest, revision, state, epoch, sequence and recovery must match. Join retained receipt to its exact retained revision, including operation and command digest.
+5. A retained operation requires a current pair. Its revision cannot exceed the current revision. Equal revisions require identical revision bytes. An older retained revision requires strictly lower epoch and sequence and a nonlater recorded time. When immediately preceding current revision, its digest must equal the current predecessor. Larger gaps establish only bounded correspondence, not complete ancestry.
+6. **Resolve retained operation before new-command CAS.** Its operation ID and canonical command digest must match; otherwise conflict. Its revision must equal command expected revision+1, predecessor must match the command, and arrays/state must reproduce the command. Metadata actor must equal the retained author; a newer lease/admission or source publication is permitted. Return the original receipt bytes unchanged with `replay=True`, both new-record fields null. Do not compare the old command CAS to the latest head, allocate sequence, increment counters, or restore state.
+7. Without a retained operation, expected revision0 requires complete current absence. Otherwise require exact current revision and digest.
+8. Create revision/epoch1 for absence; otherwise increment both by1, refusing overflow. Metadata sequence must exceed current sequence—or0 for creation. Metadata recorded time must not precede the current revision’s recorded time.
+9. Construct the new revision from command plus metadata; derive its digest, head and receipt. Return `replay=False` and all three canonical output blobs.
+
+Thus replay after denial, re-enable or publication advancement preserves the latest head and returns only historical receipt data.
+
+**Stable failures**
+
+Raise `CorpusGrantError(ValueError)` with `.code` and sole exception argument equal to one of these content-free codes; suppress underlying exception text:
+
+```text
+corpus_grant_invalid_record
+corpus_grant_record_too_large
+corpus_grant_incomplete_pair
+corpus_grant_scope_mismatch
+corpus_grant_recovery_mismatch
+corpus_grant_provenance_mismatch
+corpus_grant_stored_state_mismatch
+corpus_grant_operation_conflict
+corpus_grant_cas_conflict
+corpus_grant_counter_overflow
+corpus_grant_sequence_conflict
+```
+
+Apply the validation order above. Envelope overflow maps to `record_too_large`; malformed encoding/shape/scalars to `invalid_record`; pair, scope and recovery errors use their named codes; metadata/time/actor joins use `provenance_mismatch`; stored head/revision/receipt/history joins use `stored_state_mismatch`. Retained-operation identity/digest collision uses `operation_conflict`. New-command CAS, arithmetic overflow and sequence ordering use their named codes. Oversized generated output also fails with `record_too_large`, returning nothing.
+
+**Finite ownership and tests**
+
+The selected implementation owns these four paths:
+
+- `src/ai_support/knowledge/corpus_grant_records.py`
+- `src/ai_support/knowledge/corpus_grant_transitions.py`
+- `tests/unit/test_corpus_grant_records.py`
+- `tests/unit/test_corpus_grant_transitions.py`
+
+Tests cover every error code; all nullable-pair combinations; canonical/size/type boundaries;0/64/65 memberships; independent lists; zero Human revisions; malformed lease IDs; invalid calendar/time bounds; all hash/scope/recovery substitutions; create/replace/deny/re-enable; exact and conflicting replay; replay after later denial/re-enable/publication; adjacent and gapped retained history; overflow; sequence/time regression; output immutability and absence of I/O. The separate schema contribution owns the five canonical definitions and package mirrors.
+
+Genuine admission, current authorization, persistence, denial completeness and provider/runtime qualification remain outside this pure packet. No metadata field proves them.

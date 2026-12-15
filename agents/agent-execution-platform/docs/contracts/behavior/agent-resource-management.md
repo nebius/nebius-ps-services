@@ -110,6 +110,7 @@ documented platform behavior from the policy selected here.
   - [Required tests and proof levels](#required-tests-and-proof-levels)
   - [Preparation and remaining owner boundaries](#preparation-and-remaining-owner-boundaries)
   - [Compiler/configuration source evidence](#compilerconfiguration-source-evidence)
+- [Current durable resource source adoption](#current-durable-resource-source-adoption)
 
 ## Objective, requirements and scope
 
@@ -3350,3 +3351,20 @@ and durable/runtime integration remain pending gates. C4 pure source evidence
 is recorded separately above. No pure
 pass, signed declaration, content digest or review establishes authentic producer
 custody, current controller authority, platform capacity or runtime qualification.
+
+## Current durable resource source adoption
+
+The corrected C5 store/schema is now integrated with the current source and
+schema pin. Six owner-only transaction participants retain original custody,
+finite quotas, cancellation and savepoint behavior without inner commits. A revoked
+R1 ingestion cannot become a new alias through renewed registration R2; original
+receipt identity, revision, digest and current state remain mandatory.
+
+Independent four-path review found zero scoped findings. The product store and
+schema are byte-identical to their corrected retained source; two test files now
+use the actual migration owner and refuse missing or nonfinal C5 registration
+before launching resources. The worker passed 997 unique offline cases, and the
+integrated store passed 107 focused unit cases. The 21 native cases were collected
+but remain unrun until numbered ordinary migration/catalog registration. Synthetic
+custody does not authenticate Run/source/controller originals or establish installed
+or runtime qualification. Original failed evidence remains retained.

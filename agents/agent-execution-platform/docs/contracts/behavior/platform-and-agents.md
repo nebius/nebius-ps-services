@@ -208,7 +208,7 @@ The initial diagnostic vocabulary is sorted, unique and closed:
 - configuration_reference_invalid: the existing compiler rejects template,
   runtime, output or unique resource/budget references in that candidate.
 - safeguard_limits_invalid: exact-integer or ordering constraints fail.
-- requested_budget_exceeds_profile: requested cost, duration or child limits
+- requested_budget_exceeds_profile: requested model-call, cost, duration or child limits
   exceed corresponding signed ceilings, with explicit unit conversion.
 - model_authority_unavailable: no implemented current eligible model/default/grant
   resolver exists, including a null saved model selection.
@@ -219,10 +219,12 @@ The initial diagnostic vocabulary is sorted, unique and closed:
   capability requires an unavailable current authority.
 
 Never substitute defaults, clamp requests or use caller-supplied capability facts.
-Do not equate max_model_calls with max_model_steps or max_tool_calls: the signed
-AgentBudgetProfile has no corresponding model-call field, so its effective ceiling
-remains unresolved under model/capability authority. Signature or reference success
-cannot remove those independent blockers.
+Do not equate max_model_calls with max_model_steps or max_tool_calls. Budget and
+signed AgentBudgetProfile both require max_model_calls from 1 through 10000.
+Diagnostics compare that distinct ceiling without clamping or supplying a default.
+Signature, reference or numeric success cannot remove independent model/capability
+authority blockers or grant a reservation. Persisted accounting and verification
+grant production must supply genuine model-call capacity before integration.
 
 Only this new operation stores a closed private `{record, check}` envelope in the
 existing idempotency_requests.response column. Return record alone publicly.

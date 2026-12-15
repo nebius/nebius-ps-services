@@ -129,9 +129,14 @@ def inputs(tmp_path, monkeypatch):
     (package / "schemas/domain.schema.json").write_bytes(
         (DATA / "schemas/domain.schema.json").read_bytes()
     )
-    (package / "human-access.json").write_bytes((DATA / "human-access.json").read_bytes())
+    (package / "current-human-access.json").write_bytes(
+        (DATA / "current-human-access.json").read_bytes()
+    )
     runtime_resource(package)
     monkeypatch.setattr(owner, "DATA", package)
+    from ai_support import human_access_catalog
+
+    monkeypatch.setattr(human_access_catalog, "DATA", package)
     domain = json.loads((ROOT / "docs/contracts/fixtures/domain.json").read_text())
     payload = next(
         row["value"] for row in domain["fixtures"] if row["name"] == "DeploymentProfile-valid"
@@ -664,7 +669,7 @@ def reference_candidate(arguments, case="success", *, workload_identity=False):
     manifest["artifacts"].append(carrier)
     arguments["artifact_bytes_by_id"] = install_contents(registry, manifest)
     arguments["workload_identity_artifact_bytes_by_id"] = {}
-    catalog = (DATA / "human-access.json").read_bytes()
+    catalog = (DATA / "current-human-access.json").read_bytes()
     profile["spec"]["human_access"]["permission_catalog_digest"] = sha(catalog)
     permission_artifact = copy.deepcopy(carrier)
     permission_artifact.update(
@@ -1041,7 +1046,12 @@ def test_reference_registry_uses_the_same_single_captured_schema(
     path.write_bytes(raw)
     runtime_resource(tmp_path)
     monkeypatch.setattr(owner, "DATA", tmp_path)
-    (tmp_path / "human-access.json").write_bytes((DATA / "human-access.json").read_bytes())
+    (tmp_path / "current-human-access.json").write_bytes(
+        (DATA / "current-human-access.json").read_bytes()
+    )
+    from ai_support import human_access_catalog
+
+    monkeypatch.setattr(human_access_catalog, "DATA", tmp_path)
     release(native_inputs, raw)
     reference_candidate(native_inputs)
     original = owner._schemas

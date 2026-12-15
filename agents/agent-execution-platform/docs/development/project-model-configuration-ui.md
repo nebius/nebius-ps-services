@@ -20,8 +20,11 @@ The area overview makes no model configuration requests.
 Responses are validated against the generated public runtime contracts.
 The adapter also rejects unsafe path identities, scope mismatches, unsafe integer
 values, duplicate page entries and invalid continuations. List requests ask for
-50 entries. Current detail cannot replace an observed newer revision, and a
-changed candidate digest at the same revision is rejected.
+50 entries. List and detail require HTTP 200. The environment stays fixed
+for a configuration. Its digest and settings must agree at the same revision.
+A changed revision, state, active predecessor or credential generation in the
+list pauses fresh edits and operations until you refresh current detail.
+Disabled or revoked configurations stay closed if an older draft reappears.
 
 ## Authoring
 
@@ -45,19 +48,35 @@ options or defaults. A verified `not_applicable` cache projection reads
 **Not applicable**. Saving a draft does not qualify capabilities, activate the
 candidate or make it eligible for agent model selection.
 
+The read-only summary uses the server's cache projection. It gives a bounded
+explanation for an unavailable option. A ready projection shows its default
+and any alternatives, with reuse and cost guidance. Ambiguous choices or a
+missing default keep the summary unavailable. An administrator cannot
+change policy here. Active choices used in local tests are synthetic.
+
 ## Save receipts and uncertainty
 
 Each submission is sent once. **Retry exact configuration save** is an explicit
 action that retains the same path, body, idempotency key and expected revision.
 It requires the existing session client's server-derived retry window. Expiry is
 checked again at the click; page lifecycle changes invalidate retry permission.
-There is no automatic resend or browser persistence of the pending request.
+An earlier deadline on any retry shortens the window. A missing or unusable
+deadline stops retries. There is no automatic resend or browser persistence
+of the pending request.
+
+Only HTTP 200 can confirm a draft save. Check the exact environment, submitted
+settings, next revision and sole initial blocker. A new configuration has
+no active revision or credential generation. A revision receipt must preserve
+both observed values, including an existing protected generation. The API
+owns the source pins used in the candidate digest. The editor compares that
+digest with subsequent reads of the same revision.
 
 A successful replay may describe an older immutable saved revision. The panel
 reports that saved revision separately and fetches authoritative current detail
 before allowing another edit. It constructs the detail path from the validated
 configuration ID; a `Location` response header is not required. A failed or stale
-current-detail read keeps editing paused. A conflict requires current detail
+current-detail read keeps editing paused. Repeated read failures cannot lower
+the saved revision required to resume. A conflict requires current detail
 before another submission.
 
 An unconfirmed create or revision save leaves a distinct opaque `model-configuration` marker in
@@ -88,6 +107,9 @@ The panel checks the exact operation identity, scope, revision, digest and
 terminal result before displaying success. Refreshing the operation uses its
 validated status route and never resends the command. A historical receipt does
 not replace current configuration detail or authorize another edit.
+Refreshing detail in the same editor retains an outstanding validation or
+disablement command for its original revision. A newer revision needs its
+own review and checks.
 
 Local validation shares the existing configuration uncertainty barrier with
 saves and disablement. An unknown outcome blocks fresh commands across
@@ -125,7 +147,11 @@ requests, both product pages, bounded pagination, unsafe IDs, numeric bounds,
 unavailable capability labels, exact save/CAS, historical receipts, current-head
 refresh, lost responses, expiry, navigation, access refresh, logout and stale
 responses. UI unit tests use a declared fetch fixture through the real session
-client; they do not prove live HTTP, PostgreSQL, browser or provider behavior.
+client. An offline Playwright trial at 320, 390, 1024 and 1440 pixels used
+intercepted responses to verify exact retry after HTTP 202, a preserved
+credential generation, rejection of a substituted environment and the pause
+after a newer listing. These results cover the editor only. Live HTTP,
+PostgreSQL and provider behavior require separate evidence.
 
 Run focused checks from `frontend`:
 

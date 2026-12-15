@@ -82,6 +82,8 @@ def second_owner(world, cookies):
         config["listener_fd"] = listener.fileno()
         config["settings"]["public_origin"] = origin
         path = protocol.directory / "session-revocation-second-owner.json"
+        primary = protocol.directory / "product-module-origins.json"
+        original = primary.read_bytes()
         membership.fixture.foundation.protected_file(path, json.dumps(config).encode())
         command, environment = membership.fixture.foundation.protocol_process(path)
         process = subprocess.Popen(
@@ -93,8 +95,8 @@ def second_owner(world, cookies):
             start_new_session=True,
             env=environment,
         )
-        observe_owned("api-started", pid=process.pid, directory=str(protocol.directory))
     try:
+        observe_owned("api-started", pid=process.pid, directory=str(protocol.directory))
         with httpx.Client(
             base_url=origin, verify=protocol.context, trust_env=False, cookies=cookies, timeout=5
         ) as client:
@@ -108,11 +110,23 @@ def second_owner(world, cookies):
                 except httpx.TransportError:
                     assert time.monotonic() < deadline
                     time.sleep(0.02)
+            observed = protocol.directory / (path.name + ".observations") / primary.name
+            first = json.loads(original)
+            second = json.loads(observed.read_bytes())
+            assert primary.read_bytes() == original
+            assert first["mode"] == second["mode"]
+            assert first["modules"]["ai_support.api"] == second["modules"]["ai_support.api"]
             yield client
     finally:
         if process.poll() is None:
             os.killpg(process.pid, signal.SIGTERM)
         assert process.wait(timeout=10) in (0, -signal.SIGTERM)
+        observe_owned(
+            "api-absent",
+            pid=process.pid,
+            directory=str(protocol.directory),
+            directory_cleanup="database-owner",
+        )
 
 
 def test_revocation_observed_by_two_api_owners_and_clears_proof_field(world):

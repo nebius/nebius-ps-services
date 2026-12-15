@@ -7,13 +7,14 @@ from types import SimpleNamespace
 
 import pytest
 from tests.fixtures.migration_wheel import wheel
+from tests.unit.test_application_installation_context import context
 from tests.unit.test_installation_database_io import payload as payload
 from tests.unit.test_installation_migration_io import Process
 
 from ai_support.contracts import canonical_json, strict_json
 from ai_support.deployment_control import installation_schema_io as owner
 from ai_support.deployment_control.installation_migration_inputs import (
-    CapturedApplicationMigrations,
+    CapturedMigrations,
 )
 from ai_support.local_operators.journal import digest
 from ai_support.migration_artifacts import inspect_migration_wheel, produce_migration_artifact
@@ -24,7 +25,7 @@ def component(tmp_path, monkeypatch, payload):
     raw = wheel()
     manifest_raw = produce_migration_artifact(raw, "wheel:aep-python")
     manifest = strict_json(manifest_raw)
-    captured = CapturedApplicationMigrations(
+    captured = CapturedMigrations(
         "0" * 64, "schema:application-migrations", manifest_raw, inspect_migration_wheel(raw)
     )
     payload["schema"]["origin"].update(
@@ -59,7 +60,15 @@ def component(tmp_path, monkeypatch, payload):
         assert kwargs["close_fds"] is True and len(kwargs["pass_fds"]) == 2
         request, password = kwargs["pass_fds"]
         control = strict_json(os.pread(request, 3 * 1024**2, 0), max_bytes=3 * 1024**2)
-        assert set(control) == {"mode", "payload", "manifest", "libraries", "end"}
+        assert set(control) == {
+            "mode",
+            "payload",
+            "manifest",
+            "libraries",
+            "end",
+            "application_context",
+        }
+        assert control["application_context"] == context(payload).values(payload)
         assert os.pread(password, 4097, 0) == b"unit-only-password"
         assert b"unit-only-password" not in canonical_json(control)
         assert "unit-only-password" not in str(command) + str(kwargs["env"])
@@ -72,6 +81,7 @@ def component(tmp_path, monkeypatch, payload):
         child=owner.SchemaChildOwner(tmp_path.resolve()),
         payload=payload,
         captured=captured,
+        context=context(payload),
         reply=reply,
         process=process,
         launches=launches,
@@ -83,6 +93,7 @@ def run(c, cancel=None, end=None):
         "create",
         c.payload,
         c.captured,
+        c.context,
         b"unit-only-password",
         b"unit-ca",
         time.monotonic() + 20 if end is None else end,
@@ -149,14 +160,34 @@ def test_schema_pending_cleanup_excludes_another_attempt(component, monkeypatch)
     "field,value",
     (
         ("target_version", 60),
-        ("target_version", 62),
+        ("target_version", 63),
         ("target_version", True),
         ("postconditions_version", 10),
-        ("postconditions_version", 12),
+        ("postconditions_version", 13),
         ("postconditions_version", True),
     ),
 )
-def test_only_current_61_11_provenance_can_dispatch(component, field, value):
+def test_only_current_62_12_provenance_can_dispatch(component, field, value):
     component.payload["schema"]["origin"][field] = value
     assert run(component).state == "unresolved" and component.launches == []
     assert component.child.close() and not any(component.child.directory.iterdir())
+
+
+@pytest.mark.parametrize("fault", ["dict", "missing", "origin", "schema"])
+def test_context_mismatch_refuses_before_capture_or_dispatch(component, fault):
+    from ai_support.db.application_installation_context import _ApplicationInstallationContext
+
+    if fault == "missing":
+        component.context = None
+    elif fault == "dict":
+        component.context = component.context.values(component.payload)
+    else:
+        value = component.context.values(component.payload)
+        if fault == "origin":
+            value["database_origin"]["operation_id"] = "other"
+        else:
+            value["schema"]["origin"]["runtime_lock_sha256"] = "f" * 64
+        component.context = _ApplicationInstallationContext(canonical_json(value))
+    result = run(component)
+    assert result.state == "unresolved" and result.local_quiescent
+    assert component.launches == [] and not any(component.child.directory.iterdir())

@@ -1,5 +1,5 @@
 {
-  "source_sha256": "6ab8df7d9012151a1613a91a598e68ba3ad2ec23b8aa45ef82ae577c2d4c30e7",
+  "source_sha256": "1c5c59895d27ce20992c69de4edb159ea44dd4f5ccb7c828247177a62f3a193b",
   "tenant": [
     "tenant.agent.manage",
     "tenant.audit.read",
@@ -23,6 +23,9 @@
     "project.credentials.manage",
     "project.integrations.manage",
     "project.integrations.read",
+    "project.knowledge.import",
+    "project.knowledge.manage",
+    "project.knowledge.read",
     "project.models.manage",
     "project.models.read",
     "project.models.use",

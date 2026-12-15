@@ -8,6 +8,7 @@ import copy
 import json
 from contextlib import contextmanager
 from pathlib import Path
+from threading import Event
 from types import SimpleNamespace
 
 import pytest
@@ -42,6 +43,7 @@ class ReceiptStore:
             row = self.rows.get(values)
         elif query.startswith("INSERT INTO aep.idempotency_requests"):
             self.rows[values[:5]] = (values[5], values[6], values[7].obj, values[8], values[9])
+            row = (self.rows[values[:5]][2],)
         else:
             assert query.startswith("SELECT pg_advisory_xact_lock")
         return SimpleNamespace(fetchone=lambda: row)
@@ -95,11 +97,13 @@ def admission(monkeypatch):
     service.install_routes(
         App(),
         Owner(),
+        catalog=SpecialistContracts(),
         body=body,
         query=lambda _: None,
         output=None,
         admitted_response=lambda value: value,
         origin="https://example.invalid",
+        cancel_event=Event(),
     )
 
     def send(value, *, revision=False, key="same-command-key"):

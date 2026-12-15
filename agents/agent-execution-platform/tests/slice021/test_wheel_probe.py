@@ -6,6 +6,7 @@ import tarfile
 import tempfile
 import unittest
 import warnings
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 from zipfile import ZipFile
@@ -35,11 +36,38 @@ class ArchiveOwnerTests(unittest.TestCase):
             tuple(owner["RESOURCES"]),
             (
                 owner["RUNTIME_LOCK"],
-                *self.probe.RESOURCES,
+                "data/application-migrations.json",
+                "data/knowledge-migrations.json",
+                "data/memory-migrations.json",
+                "data/human-access.json",
+                "data/current-human-access.json",
+                "data/mandatory-duty-policy.json",
+                "data/agent-templates.json",
+                "data/capabilities.json",
+                "data/support-agent-skills/catalog.json",
+                "data/schemas/capabilities.schema.json",
+                "data/schemas/domain.schema.json",
+                "data/schemas/resource-control-v1.schema.json",
+                "data/schemas/role-catalog.schema.json",
                 "data/schemas/model-credential-approvals.schema.json",
                 "data/schemas/model-catalog-approvals.schema.json",
             ),
         )
+
+    def test_package_predicate_may_only_add_the_exact_support_clause(self):
+        original = self.current.read_text()
+        for expression in ('path.suffix == ".md"', "path.as_posix() in RESOURCES"):
+            with self.subTest(expression=expression):
+                changed = original.replace(expression, "True")
+                self.assertNotEqual(original, changed)
+                self.current.write_text(changed)
+                with (
+                    patch.object(
+                        self.probe, "CURRENT_SMOKE_SHA256", self.probe.digest(changed.encode())
+                    ),
+                    self.assertRaisesRegex(AssertionError, "Original package predicate"),
+                ):
+                    self.probe.current_archive_owner(self.root)
 
     def test_original_consumer_assertion_cannot_be_weakened(self):
         source = self.current.read_text()
@@ -96,12 +124,16 @@ class ArchiveOwnerTests(unittest.TestCase):
         ):
             self.probe.current_archive_owner(self.root)
 
-    def archives(self, directory, mutation=None):
+    def archives(self, directory, mutation=None, *, resources=None):
         # Synthetic archive fixtures exercise the real accepted predicates.
         # They are never described as built distributions or installed proof.
         directory.mkdir()
         source, wheel = directory / "fixture.tar.gz", directory / "fixture.whl"
-        expected = b"version = 1\n# raw fixture bytes\n"
+        expected = (
+            (self.probe.PROJECT / "uv.lock").read_bytes()
+            if resources is not None
+            else b"version = 1\n# raw fixture bytes\n"
+        )
         entries = [
             ("fixture/uv.lock", expected),
             ("fixture/src/_aep_build.py", b"# inert fixture\n"),
@@ -118,6 +150,8 @@ class ArchiveOwnerTests(unittest.TestCase):
             entries.pop(1)
         elif mutation == "source_hook_duplicate":
             entries.append(entries[1])
+        for name, data in (resources or {}).items():
+            entries.append((f"fixture/src/ai_support/{name}", data))
         with tarfile.open(source, "w:gz") as archive:
             for name, data in entries:
                 info = tarfile.TarInfo(name)
@@ -135,6 +169,8 @@ class ArchiveOwnerTests(unittest.TestCase):
                     archive.writestr(name, expected)
             if mutation == "wheel_hook":
                 archive.writestr("ai_support/_aep_build.py", b"# inert fixture\n")
+            for resource, data in (resources or {}).items():
+                archive.writestr(f"ai_support/{resource}", data)
             archive.writestr(
                 "fixture-1.0.dist-info/METADATA",
                 "Metadata-Version: 2.1\nName: fixture\nVersion: 1.0\n",
@@ -177,12 +213,43 @@ class ArchiveOwnerTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "runtime lock (source archive|wheel)"):
                     owner["verify_lock_archives"](source, wheel, expected)
 
+    def package_inputs(self, owner):
+        package = self.probe.PROJECT / "src/ai_support"
+        resources = {
+            name: (package / name).read_bytes()
+            for name in owner["RESOURCES"]
+            if name != owner["RUNTIME_LOCK"]
+        }
+        for path in (package / owner["SUPPORT_INSTRUCTIONS"]).rglob("*.md"):
+            resources[path.relative_to(package).as_posix()] = path.read_bytes()
+        return resources
+
+    def test_archives_bind_current_and_historical_permissions_separately(self):
+        project = self.probe.PROJECT
+        owner = self.probe.current_archive_owner(project)
+        values = self.package_inputs(owner)
+        original, current = "data/human-access.json", "data/current-human-access.json"
+        source, wheel, _ = self.archives(self.root / "matches", resources=values)
+        observed, version = self.probe.resource_bytes(owner, source, wheel, project)
+        self.assertEqual(version, "1.0")
+        self.assertEqual(observed, {k: self.probe.digest(v) for k, v in values.items()})
+        self.assertNotEqual(observed[original], observed[current])
+        for name, bad in (
+            ("historical", {original: values[current]}),
+            ("current", {current: values[original]}),
+            ("extra", {owner["SUPPORT_INSTRUCTIONS"] + "unknown.md": b"extra"}),
+        ):
+            with self.subTest(name=name):
+                source, wheel, _ = self.archives(self.root / name, resources=values | bad)
+                with self.assertRaisesRegex(
+                    RuntimeError, "catalog source archive|support instruction archive inventory"
+                ):
+                    self.probe.resource_bytes(owner, source, wheel, project)
+
     def test_original_undeclared_archive_negatives_still_use_current_owner(self):
-        owner = self.probe.current_archive_owner(self.root)
-        source, wheel, expected = self.archives(self.root / "valid")
-        (self.root / "uv.lock").write_bytes(expected)
-        (self.root / "pyproject.toml").write_text('[project]\nname = "fixture"\n')
+        owner = self.probe.current_archive_owner(self.probe.PROJECT)
+        source, wheel, _ = self.archives(self.root / "valid", resources=self.package_inputs(owner))
         fixture = self.root / "negative"
         fixture.mkdir()
-        with patch.dict(os.environ, {"PIP_NO_INDEX": "1"}):
+        with patch.dict(os.environ, {"PIP_NO_INDEX": "1"}), redirect_stdout(io.StringIO()):
             self.probe.original_negatives(owner, source, wheel, fixture, "fixture")

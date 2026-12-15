@@ -9,8 +9,9 @@ import sys
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from threading import Event
+from threading import Event, current_thread
 from time import monotonic
+from weakref import WeakKeyDictionary
 
 import psycopg
 from psycopg import pq
@@ -29,6 +30,50 @@ from .installation_issuer import _CUSTODY, _custody, _joined
 from .installation_journal_custody import InstallationJournalCleanupPending
 from .installation_observation import _borrow_original_custody
 from .registry import _bounds, _owner
+
+_ASA_OWNERS = WeakKeyDictionary()
+_CASE_INVOCATIONS = {}
+_CASE_OWNERS = WeakKeyDictionary()
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class _AsaProvenance:
+    lineage: object
+    pid: int
+    thread: object
+    loop: object
+
+
+def _require_asa_owner(owner):
+    # Only the context manager admits an owner after real original custody opens.
+    # A constructor, lookalike or detached caller record is not that admission.
+    require(type(owner) is _ConfigurationDatabase and owner in _ASA_OWNERS)
+    proof = _ASA_OWNERS[owner]
+    require(type(proof) is _AsaProvenance and proof.pid == os.getpid())
+    require(proof.thread is current_thread())
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        raise ValueError("configuration_database_unresolved") from None
+    require(proof.loop is loop)
+    require(proof.lineage is owner._lineage)
+    owner._local()
+    return proof
+
+
+def _require_asa_worker(owner, proof, task, thread):
+    """Check the fixed reader closure's joined SQL execution, never caller entry."""
+    require(type(owner) is _ConfigurationDatabase and _ASA_OWNERS.get(owner) is proof)
+    require(type(proof) is _AsaProvenance and proof.pid == os.getpid())
+    require(thread is current_thread() and thread is not proof.thread)
+    require(
+        owner._busy
+        and tuple(owner._workers) == (task,)
+        and not task.done()
+        and task.get_loop() is proof.loop
+    )
+    require(proof.lineage is owner._lineage)
+    owner._local()
 
 
 class ConfigurationDatabaseError(ValueError):
@@ -217,6 +262,132 @@ class _ConfigurationDatabase:
 
     async def observe(self):
         return await self._invoke(self._observe)
+
+    async def register_budget_allocation(self, raw_command: bytes) -> bytes:
+        from .budget_allocation_publication import _original_entry
+
+        return await _original_entry(self, raw_command, "register")
+
+    async def publish_budget_allocation(self, raw_command: bytes) -> bytes:
+        from .budget_allocation_publication import _original_entry
+
+        return await _original_entry(self, raw_command, "publish")
+
+    async def revoke_budget_allocation(self, raw_command: bytes) -> bytes:
+        from .budget_allocation_publication import _original_entry
+
+        return await _original_entry(self, raw_command, "revoke")
+
+    async def observe_control_launch_intent(
+        self, *, current_inputs, current_selection, current_review, verifier
+    ):
+        """Observe fixed pre-Job originals; never authorize launch effects."""
+        from .control_launch_authority import _entry, _observe
+
+        _entry(self)
+
+        async def operation():
+            return await _observe(
+                self,
+                current_inputs=current_inputs,
+                current_selection=current_selection,
+                current_review=current_review,
+                verifier=verifier,
+            )
+
+        return await self._invoke(operation)
+
+    async def observe_current_asa_selection(self, *, tenant_id, application_project_id):
+        """Read one active declaration through this exact original owner."""
+        from .configuration_publication import _observe_current_asa_selection
+
+        _require_asa_owner(self)
+
+        async def operation():
+            return await _observe_current_asa_selection(
+                self, tenant_id=tenant_id, application_project_id=application_project_id
+            )
+
+        return await self._invoke(operation)
+
+    async def observe_current_source_capability(
+        self, *, domain, request, tenant_id, application_project_id, source_profile_id, corpus_id
+    ):
+        """Observe active Knowledge declarations; never issue a runtime grant."""
+        from ai_support.knowledge.current_source_capability import _observe
+
+        async def operation():
+            return await _observe(
+                self,
+                domain=domain,
+                request=request,
+                tenant_id=tenant_id,
+                application_project_id=application_project_id,
+                source_profile_id=source_profile_id,
+                corpus_id=corpus_id,
+            )
+
+        return await self._invoke(operation)
+
+    async def _verify_case(self, scope, *, selector_bytes, coordination_owner):
+        """Private lifecycle entry. No route, database handle or effect callback."""
+        from .case_verification import _drive, _Invocation
+        from .case_verification_records import CaseVerificationSelector
+        from .configuration_publication import _join_lease
+        from .configuration_verification import _require_current_policy
+        from .coordination import _Coordinator
+        from .transport import _SCOPE_KEY, peer_from_scope
+
+        proof = _require_asa_owner(self)
+        require(self in _CASE_OWNERS)
+        caller, connection, cancel, stop, end, expires = _CASE_OWNERS[self]
+        require(caller is asyncio.current_task() and connection is self._opened_connection)
+        require(
+            cancel is self._cancel
+            and stop is self._stop
+            and (end, expires) == (self._end, self._expires)
+        )
+        require(
+            type(scope) is dict and scope.get("type") == "http" and scope.get("scheme") == "https"
+        )
+        leaf = peer_from_scope(scope)
+        peer = scope[_SCOPE_KEY]
+        require(type(coordination_owner) is _Coordinator)
+        selector = CaseVerificationSelector(selector_bytes)
+        # Refuse before refreshing an external lease, opening files or referring
+        # to component tables on an installation without current authority.
+        _require_current_policy()
+
+        async def operation():
+            await self._refresh()
+            lease = await coordination_owner.publication_lease()
+            _join_lease(self, lease)
+            task = asyncio.current_task()
+            require(task in self._workers and self not in _CASE_INVOCATIONS)
+            invocation = _Invocation(
+                self,
+                proof,
+                task,
+                connection,
+                cancel,
+                stop,
+                end,
+                expires,
+                self._lineage.payload_raw,
+                peer,
+                leaf,
+                selector,
+                lease,
+            )
+            _CASE_INVOCATIONS[self] = invocation
+            try:
+                result = await asyncio.to_thread(_drive, invocation)
+                self._local()
+                return result
+            finally:
+                _CASE_INVOCATIONS.pop(self, None)
+
+        return await self._invoke(operation)
 
     async def observe_budget_accounting(self):
         """Observe retained C10 maxima, without current allocation authority."""
@@ -555,6 +726,38 @@ class _ConfigurationDatabase:
 
         return await self._invoke(operation)
 
+    async def observe_current_artifact_destination_review(
+        self,
+        *,
+        domain,
+        request,
+        tenant_id,
+        application_project_id,
+        destination_id,
+        raw_artifact_destination_create,
+        integration_profile_id,
+        raw_native_profile_create,
+        raw_connection_enrollment,
+    ):
+        """Observe current artifact correspondence without publication authority."""
+        from ai_support.artifact_destinations.current_review import _observe
+
+        async def operation():
+            return await _observe(
+                self,
+                domain=domain,
+                request=request,
+                tenant_id=tenant_id,
+                application_project_id=application_project_id,
+                destination_id=destination_id,
+                raw_artifact_destination_create=raw_artifact_destination_create,
+                integration_profile_id=integration_profile_id,
+                raw_native_profile_create=raw_native_profile_create,
+                raw_connection_enrollment=raw_connection_enrollment,
+            )
+
+        return await self._invoke(operation)
+
     async def import_configuration(
         self,
         *,
@@ -672,6 +875,10 @@ class _ConfigurationDatabase:
 
     async def close(self):
         """Invalidate immediately; retain one actual cleanup task until it finishes."""
+        from .control_launch_authority import _invalidate_original
+
+        _invalidate_original(self)
+        _ASA_OWNERS.pop(self, None)
         self._active = False
         self._stop.set()
         if self._cleanup_task is None or (
@@ -731,11 +938,27 @@ async def original_configuration_database(
     consumer_error = None
     try:
         await owner._run(owner._open, connected=False)
+        from .control_launch_authority import _register_original
+
+        _register_original(owner)
+        _ASA_OWNERS[owner] = _AsaProvenance(
+            lineage, os.getpid(), current_thread(), asyncio.get_running_loop()
+        )
+        _CASE_OWNERS[owner] = (
+            asyncio.current_task(),
+            owner._opened_connection,
+            owner._cancel,
+            owner._stop,
+            owner._end,
+            owner._expires,
+        )
         try:
             yield owner
         except BaseException as error:
             consumer_error = error
             raise
+        finally:
+            _CASE_OWNERS.pop(owner, None)
     except (
         asyncio.CancelledError,
         InstallationDatabaseCleanupPending,

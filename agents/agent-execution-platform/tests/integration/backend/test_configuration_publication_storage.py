@@ -5,6 +5,7 @@ qualification, successful provider execution, publication or activation proof.
 The product migrations and SQL helpers run unchanged under the existing owner.
 """
 
+import asyncio
 import hashlib
 import json
 import threading
@@ -26,11 +27,14 @@ from psycopg.errors import (
 )
 from psycopg.types.json import Jsonb
 from tests.fixtures.foundation import DatabaseFixture
+from tests.unit.test_controller_authority import dispatch_mechanics
 
 from ai_support.contracts import ContractRegistry, canonical_json
 from ai_support.deployment_control import configuration_verification as verification
+from ai_support.deployment_control import controller_authority
 from ai_support.deployment_control.configuration_inputs import MODEL_PROFILE, utc
 from ai_support.deployment_control.configuration_publication import _transaction
+from ai_support.model_configurations.qualification_relay import encode_selector
 
 pytestmark = pytest.mark.local_network
 PUBLICATION_TABLES = (
@@ -331,6 +335,7 @@ def seed_publication(connection, scenario, now):
             "max_children": 0,
             "max_parallel_children": 0,
             "max_model_steps": 1,
+            "max_model_calls": 1,
         },
     }
     ContractRegistry().validate("ConfigurationVerificationGrant", grant)
@@ -838,33 +843,114 @@ def test_actual_runtime_login_cannot_write_protected_storage_or_cross_rls_scope(
 
 
 def test_unpublished_allocation_refuses_concurrent_reservation_but_retains_history(
-    database, scenario
+    database, scenario, monkeypatch
 ):
+    # This remains a synthetic storage oracle, not issued Q/custody proof. The
+    # reviewed dispatch fixture substitutes original-owner/peer authentication;
+    # the product still creates, registers and joins each actual fixed invocation.
+    # Only the attempt's phase transaction is replaced with a fresh real SQL
+    # transaction. No ModelQualificationPhase or authority registry is fabricated.
+    binding = database.bindings["application"]
+    transactions, invocations = [], []
+    prior_attempts = set(verification._ATTEMPTS)
+    selector = encode_selector(
+        tenant_id=scenario.tenant,
+        application_project_id=scenario.project,
+        operation_id=scenario.model_operation,
+    )
+
+    @contextmanager
+    def storage_transaction(attempt):
+        assert type(attempt) is verification.VerificationAttemptOwner
+        assert attempt in verification._ATTEMPTS
+        invocation = controller_authority._binding(attempt._invocation)
+        connection = invocation.connection
+        assert connection is attempt._connection is invocation.owner._opened_connection
+        assert attempt._binding == binding
+        try:
+            with _transaction(connection, binding):
+                transactions.append(
+                    connection.execute(
+                        "SELECT pg_backend_pid(),pg_current_xact_id()::text"
+                    ).fetchone()
+                )
+                yield
+        finally:
+            assert connection.info.transaction_status == psycopg.pq.TransactionStatus.IDLE
+
+    monkeypatch.setattr(verification.VerificationAttemptOwner, "_transaction", storage_transaction)
+
+    async def invoke(body):
+        with (
+            contextmanager(dispatch_mechanics.__wrapped__)(monkeypatch) as mechanics,
+            psycopg.connect(
+                database.migration_urls["application_db"], autocommit=True
+            ) as connection,
+        ):
+            owner, control, _, retained = mechanics
+            owner._opened_connection = owner._connection = connection
+
+            async def fixed(invocation):
+                controller_authority._binding(invocation)
+                invocations.append(invocation)
+                # Constructor registration is real; these inert plan/trial facts
+                # cannot issue a grant or own provider resources. Only reservation
+                # read/replay/refusal mechanics are selected by this fixture.
+                attempt = verification.VerificationAttemptOwner(
+                    verification._ATTEMPT_TOKEN,
+                    connection=connection,
+                    binding=binding,
+                    invocation=invocation,
+                    raw_plan=b"",
+                    plan=None,
+                    trial=None,
+                    deployment_id=scenario.deployment,
+                    environment_id=scenario.environment,
+                    original_operation={"synthetic_storage_fixture": True},
+                )
+                try:
+                    body(connection, attempt, owner._cancel)
+                    return b"synthetic storage checks complete"
+                finally:
+                    assert attempt._trial is None and attempt._attempt_bytes is None
+                    verification._ATTEMPTS.remove(attempt)
+
+            control._execute_fixed = fixed
+            try:
+                return await owner._execute_model_qualification(control, object(), selector)
+            finally:
+                assert not owner._workers and not retained
+                assert owner._qualification_invocation is None
+                assert id(owner) not in controller_authority._INVOCATIONS
+
     kwargs = dict(
         deployment_id=scenario.deployment,
         environment_id=scenario.environment,
         verification_id=scenario.verification,
         operation_id=scenario.operation,
         request_bytes=scenario.request,
-        cancel_event=threading.Event(),
     )
     before = snapshot(database, scenario)
     ready = threading.Barrier(2, timeout=2)
 
-    def reserve_once():
-        with psycopg.connect(
-            database.migration_urls["application_db"], autocommit=True
-        ) as connection:
-            ready.wait()
-            return verification.reserve_verification(
-                connection, database.bindings["application"], **kwargs
-            )
+    def reserve_once(connection, attempt, cancel):
+        ready.wait()
+        verification.reserve_verification(
+            connection, binding, attempt_owner=attempt, cancel_event=cancel, **kwargs
+        )
 
-    with ThreadPoolExecutor(max_workers=2) as executor:
-        futures = [executor.submit(reserve_once) for _ in range(2)]
-        for future in futures:
-            with pytest.raises(ValueError, match="configuration_current_policy_unavailable"):
-                future.result(timeout=10)
+    async def concurrent_reservations():
+        return await asyncio.gather(
+            invoke(reserve_once), invoke(reserve_once), return_exceptions=True
+        )
+
+    failures = asyncio.run(concurrent_reservations())
+    assert all(
+        isinstance(error, ValueError) and "configuration_current_policy_unavailable" in str(error)
+        for error in failures
+    )
+    assert len(invocations) == 2 and invocations[0].owner is not invocations[1].owner
+    assert invocations[0].connection is not invocations[1].connection
     assert snapshot(database, scenario) == before
     assert database.observe(
         "SELECT state,reservation_revision FROM aep.configuration_verification_grants WHERE verification_id=%s",
@@ -874,12 +960,13 @@ def test_unpublished_allocation_refuses_concurrent_reservation_but_retains_histo
     with migration(database) as connection:
         claimed(connection, scenario)
     claimed_rows = snapshot(database, scenario)
-    with psycopg.connect(database.migration_urls["application_db"], autocommit=True) as connection:
+
+    def replay_history(connection, attempt, cancel):
         replay = verification.reserve_verification(
-            connection, database.bindings["application"], **kwargs
+            connection, binding, attempt_owner=attempt, cancel_event=cancel, **kwargs
         )
         second = verification.reserve_verification(
-            connection, database.bindings["application"], **kwargs
+            connection, binding, attempt_owner=attempt, cancel_event=cancel, **kwargs
         )
         assert replay.canonical_bytes == second.canonical_bytes
         assert replay.record["reservation_revision"] == 2
@@ -889,6 +976,16 @@ def test_unpublished_allocation_refuses_concurrent_reservation_but_retains_histo
         ):
             with pytest.raises(ValueError):
                 verification.reserve_verification(
-                    connection, database.bindings["application"], **{**kwargs, **changes}
+                    connection,
+                    binding,
+                    attempt_owner=attempt,
+                    cancel_event=cancel,
+                    **{**kwargs, **changes},
                 )
+
+    asyncio.run(invoke(replay_history))
+    assert len(transactions) == 6 and len({xid for _, xid in transactions}) == 6
+    assert len(invocations) == 3
+    assert all(invocation.joined and not invocation.thread.is_alive() for invocation in invocations)
+    assert prior_attempts == verification._ATTEMPTS
     assert snapshot(database, scenario) == claimed_rows

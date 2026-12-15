@@ -49,6 +49,26 @@ def fixture(*, sites=False, self_hosted=False, optional=False, compile_values=Tr
         if not (a["kind"] == "chart" and a["origin"] == "first_party")
     ]
     manifest["artifacts"].append(chart)
+    # Current unsigned blueprint only. Preserve the historical manifest input;
+    # the genuine signed fixture later supplies exact ordinary-wheel manifests.
+    schema = next(a for a in manifest["artifacts"] if a["catalog_id"] == "schema:aep-schema")
+    backend = next(a for a in manifest["artifacts"] if a["catalog_id"] == "image:aep-backend")
+    # The current unsigned blueprint declares the selected verifier dependency;
+    # the historical signed source manifest remains byte-for-byte unchanged.
+    backend["dependencies"].append("tool:aep-installer-toolchain")
+    for domain in ("knowledge", "memory"):
+        artifact = copy.deepcopy(schema)
+        identifier = "schema:aep-" + domain + "-schema"
+        artifact.update(
+            artifact_id=identifier,
+            catalog_id=identifier,
+            name="aep-" + domain + "-schema",
+            dependencies=["wheel:aep-python"],
+            repository="https://example.invalid/" + domain + "-schema",
+        )
+        manifest["artifacts"].append(artifact)
+        if identifier not in backend["dependencies"]:
+            backend["dependencies"].append(identifier)
     manifest.update(
         packaging_catalog_digest=digest(packaging),
         deployment_catalog_digest=digest(deployment),

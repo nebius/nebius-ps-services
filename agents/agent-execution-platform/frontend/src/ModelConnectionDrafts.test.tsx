@@ -1,3 +1,4 @@
+import { authoringDigest } from "./lib/authoring-digest";
 import { QueryClient } from "@tanstack/react-query";
 import {
   act,
@@ -66,6 +67,9 @@ function settings(kind: "managed" | "self_hosted" = "managed"): Settings {
           },
   };
 }
+function candidate(value: Settings) {
+  return { settings: value, candidate_digest: authoringDigest(value) };
+}
 function record(
   owner: "tenant" | "project" = "project",
   revision = 1,
@@ -76,8 +80,7 @@ function record(
     application_project_id: owner === "project" ? "project-one" : null,
     owner_scope: owner,
     revision,
-    candidate_digest: "a".repeat(64),
-    settings: settings(),
+    ...candidate(settings()),
     credential_connection_id: "credential-reference",
     credential_generation: null,
     active_revision: null,
@@ -123,6 +126,8 @@ function view(
       api_schema_digest: "a".repeat(64),
       runtime_event_schema_digest: "b".repeat(64),
       ui_contract_digest: "c".repeat(64),
+      mandatory_duty_policy_sha256:
+        "89b525464d0debead9152a400810bd639c2d41717aa887cf3870fef41b0c0a7e",
     },
   };
 }
@@ -180,7 +185,7 @@ async function setup(
           "expected_revision" in write.body
             ? write.body.expected_revision + 1
             : 1,
-        settings: write.body.settings,
+        ...candidate(write.body.settings),
       };
       records = [
         ...records.filter((item) => item.owner_scope !== owner),
@@ -540,7 +545,7 @@ it("uses the same frozen create payload and key after an invalid response with a
     mutate: async (write, call) =>
       call === 1
         ? json({ invalid: true }, 201, expiry)
-        : json({ ...record(), settings: write.body.settings }, 201, expiry),
+        : json({ ...record(), ...candidate(write.body.settings) }, 201, expiry),
   });
   choose();
   fireEvent.click(screen.getByRole("button", { name: "New model connection" }));
@@ -564,7 +569,12 @@ it("keeps an uncertain create locked when no timing metadata exists, even if a m
     page: async () =>
       json({
         items: created
-          ? [{ ...record(), settings: { ...settings(), name: "New model" } }]
+          ? [
+              {
+                ...record(),
+                ...candidate({ ...settings(), name: "New model" }),
+              },
+            ]
           : [],
         next_cursor: null,
       }),
@@ -606,7 +616,7 @@ it("keeps an unconfirmed create paused after an owner round trip without retaini
         next_cursor: null,
       }),
     mutate: async (write) => {
-      created = { ...record(), settings: write.body.settings };
+      created = { ...record(), ...candidate(write.body.settings) };
       return json({ unreadable: true }, 201, expiry);
     },
   });
@@ -732,7 +742,7 @@ it.each([true, false])(
       release(
         json(
           valid
-            ? { ...record(), settings: app.writes[0]!.body.settings }
+            ? { ...record(), ...candidate(app.writes[0]!.body.settings) }
             : { unreadable: true },
           201,
           expiry,
@@ -779,7 +789,7 @@ it("retains in-flight uncertainty when access refresh cancels delivery of the la
   await act(async () =>
     release(
       json(
-        { ...record(), settings: app.writes[0]!.body.settings },
+        { ...record(), ...candidate(app.writes[0]!.body.settings) },
         201,
         expiry,
       ),
@@ -873,7 +883,7 @@ it("handles a revision conflict by loading a newer authoritative revision before
       call === 1
         ? json({}, 409, expiry)
         : json(
-            { ...record("project", 3), settings: write.body.settings },
+            { ...record("project", 3), ...candidate(write.body.settings) },
             200,
             expiry,
           ),
@@ -882,6 +892,12 @@ it("handles a revision conflict by loading a newer authoritative revision before
   edit("Connection name", "Conflicting edit");
   save();
   await screen.findByText(/The model draft was rejected/);
+  expect(
+    screen.getByRole("textbox", { name: "Connection name" }),
+  ).toBeDisabled();
+  expect(
+    screen.getByRole("button", { name: "Stage model credential" }),
+  ).toBeDisabled();
   expect(
     screen.queryByRole("button", { name: "Retry this model save" }),
   ).not.toBeInTheDocument();
@@ -936,6 +952,12 @@ it("rejects an older projection after a successful save", async () => {
     screen.getByRole("button", { name: "Load latest model revision" }),
   );
   await screen.findByText("The latest model connection could not be loaded.");
+  expect(
+    screen.getByRole("textbox", { name: "Connection name" }),
+  ).toBeDisabled();
+  expect(
+    screen.getByRole("button", { name: "Stage model credential" }),
+  ).toBeDisabled();
   expect(screen.getByRole("textbox", { name: "Connection name" })).toHaveValue(
     "Newest name",
   );
@@ -970,8 +992,8 @@ it("suppresses late results from a previous owner", async () => {
             release = resolve;
           })
         : json({
-            ...record("tenant"),
-            settings: { ...settings(), name: "Tenant-only model" },
+            ...record("tenant", 2),
+            ...candidate({ ...settings(), name: "Tenant-only model" }),
           }),
   });
   choose();
@@ -1192,12 +1214,12 @@ it("reviews the saved connection, excludes unsaved settings, and reads immutable
   reviewDisable();
   expect(
     screen.getByRole("region", { name: "Review model connection disable" }),
-  ).toHaveTextContent("Candidate digest: " + "a".repeat(64));
+  ).toHaveTextContent("Candidate digest: " + record().candidate_digest);
   confirmDisable();
   await screen.findByText("Revision 1 · disabled");
   expect(app.writes[0].body).toEqual({
     expected_revision: 1,
-    candidate_digest: "a".repeat(64),
+    candidate_digest: record().candidate_digest,
   });
   expect(
     screen.getByRole("textbox", { name: "Connection name" }),
@@ -1259,7 +1281,7 @@ it("settles an original revision receipt while retaining a newer current head", 
   let reads = 0;
   const saved = {
     ...record("project", 2),
-    settings: { ...settings(), name: "Original edit" },
+    ...candidate({ ...settings(), name: "Original edit" }),
   };
   const app = await setup({
     get: async () => json(record("project", ++reads === 1 ? 1 : 3)),
@@ -1431,7 +1453,7 @@ it("installs a disabled head learned from the list before settling a historical 
   let listed = record();
   const saved = {
     ...record("project", 2),
-    settings: { ...settings(), name: "Original edit" },
+    ...candidate({ ...settings(), name: "Original edit" }),
   };
   const app = await setup({
     page: async () => json({ items: [listed], next_cursor: null }),
@@ -1464,4 +1486,202 @@ it("installs a disabled head learned from the list before settling a historical 
   expect(
     screen.getByRole("button", { name: "Stage model credential" }),
   ).toBeDisabled();
+});
+
+it.each([
+  "list",
+  "detail",
+  "digest",
+  "binding",
+  "unsafe",
+  "invalid-page",
+] as const)(
+  "rejects a conflicting connection %s before allowing credential input",
+  async (stage) => {
+    const app = await setup({
+      page: async () =>
+        json(
+          {
+            items: [
+              stage === "unsafe"
+                ? { ...record(), revision: Number.MAX_SAFE_INTEGER + 1 }
+                : record(),
+              ...(stage === "invalid-page" ? [record()] : []),
+            ],
+            next_cursor: null,
+          },
+          stage === "list" ? 206 : 200,
+        ),
+      get: async () =>
+        json(
+          stage === "digest"
+            ? { ...record(), settings: { ...settings(), name: "Substitution" } }
+            : stage === "binding"
+              ? { ...record("project", 2), credential_connection_id: "other" }
+              : record(),
+          stage === "detail" ? 202 : 200,
+        ),
+    });
+    choose();
+    if (stage === "list" || stage === "unsafe" || stage === "invalid-page")
+      await screen.findByText(/Model connections are unavailable/);
+    else {
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Saved model · revision 1" }),
+      );
+      await screen.findByText(/latest model connection could not be loaded/);
+    }
+    expect(screen.queryByLabelText("Model API key")).toBeNull();
+    expect(app.writes).toHaveLength(0);
+  },
+);
+
+it.each([
+  { active_revision: 1 },
+  { credential_generation: 7 },
+  { credential_connection_id: "other" },
+  { candidate_digest: "f".repeat(64) },
+  { blocking_codes: [] },
+])(
+  "retains uncertainty when a model connection revision changes %j",
+  async (patch) => {
+    const app = await setup({
+      mutate: async () =>
+        json({ ...record("project", 2), ...patch }, 200, expiry),
+    });
+    await open();
+    save();
+    await screen.findByText(/This save could not be confirmed/);
+    expect(app.client.hasUnconfirmedCreate("project-model")).toBe(true);
+    expect(
+      screen.getByRole("button", { name: "Stage model credential" }),
+    ).toBeDisabled();
+    expect(app.writes).toHaveLength(1);
+  },
+);
+
+it.each(["save", "disable"] as const)(
+  "stops exact connection %s retries on an earlier deadline",
+  async (mode) => {
+    const app = await setup({
+      mutate: async (_w, n) =>
+        json({}, 503, n === 1 ? expiry : "2020-01-01T00:00:00Z"),
+    });
+    await open();
+    if (mode === "save") save();
+    else {
+      reviewDisable();
+      confirmDisable();
+    }
+    const name =
+      mode === "save"
+        ? "Retry this model save"
+        : "Retry original model connection disable";
+    const btn = await screen.findByRole("button", { name });
+    await act(async () => {
+      fireEvent.click(btn);
+    });
+    const next = screen.queryByRole("button", { name });
+    if (next) expect(next).toBeDisabled();
+    expect(app.writes).toHaveLength(2);
+    expect(app.writes[1].key).toBe(app.writes[0].key);
+    expect(app.client.hasUnconfirmedCreate("project-model")).toBe(true);
+  },
+);
+
+it("applies a terminal disable receipt when a detail refresh finishes first", async () => {
+  let finish!: () => void;
+  let current = record();
+  const app = await setup({
+    mutate: async () => {
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      current = disabledRecord();
+      return json(disableOperation(), 202, expiry, disableLocation);
+    },
+    get: async () => json(current),
+  });
+  await open();
+  reviewDisable();
+  confirmDisable();
+  await waitFor(() => expect(app.writes).toHaveLength(1));
+  await act(async () => {
+    fireEvent.click(
+      screen.getByRole("button", { name: "Load latest model revision" }),
+    );
+  });
+  expect(app.client.hasUnconfirmedCreate("project-model")).toBe(true);
+  await act(async () => finish());
+  expect(screen.getByText("Revision 1 · disabled")).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Stage model credential" }),
+  ).toBeDisabled();
+  expect(app.client.hasUnconfirmedCreate("project-model")).toBe(false);
+  expect(app.writes).toHaveLength(1);
+});
+
+it("ignores every member of a rejected duplicate connection page", async () => {
+  let first = true;
+  const app = await setup({
+    page: async () =>
+      json({
+        items: first
+          ? [record()]
+          : [record("project", 4), record("project", 4)],
+        next_cursor: null,
+      }),
+  });
+  await open();
+  first = false;
+  fireEvent.click(
+    screen.getByRole("button", { name: "Refresh saved connections" }),
+  );
+  await screen.findByText(/Saved connections could not be refreshed/);
+  edit("Connection name", "Uncommitted");
+  await act(async () => {
+    fireEvent.click(
+      screen.getByRole("button", { name: "Load latest model revision" }),
+    );
+  });
+  expect(screen.getByRole("textbox", { name: "Connection name" })).toHaveValue(
+    "Saved model",
+  );
+  expect(app.writes).toHaveLength(0);
+});
+
+it("blocks writes and clears unsent input after the list advances the selected connection", async () => {
+  let head = record();
+  const app = await setup({
+    page: async () => json({ items: [head], next_cursor: null }),
+    get: async () => json(head),
+  });
+  await open();
+  fireEvent.change(screen.getByLabelText("Model API key"), {
+    target: { value: "fixture" },
+  });
+  head = record("project", 2);
+  await act(async () => {
+    fireEvent.click(
+      screen.getByRole("button", { name: "Refresh saved connections" }),
+    );
+  });
+  expect(screen.getByLabelText("Model API key")).toHaveValue("");
+  expect(
+    screen.getByRole("button", { name: "Stage model credential" }),
+  ).toBeDisabled();
+  expect(
+    screen.getByRole("textbox", { name: "Connection name" }),
+  ).toBeDisabled();
+  expect(
+    screen.queryByRole("button", { name: "Review model draft" }),
+  ).toBeNull();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Load latest model revision" }),
+  );
+  await screen.findByText("Revision 2 · draft");
+  expect(
+    screen.getByRole("button", { name: "Stage model credential" }),
+  ).toBeEnabled();
+  expect(app.writes).toHaveLength(0);
 });

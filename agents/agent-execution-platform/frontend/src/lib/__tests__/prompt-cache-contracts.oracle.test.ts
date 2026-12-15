@@ -79,9 +79,9 @@ const FROZEN_CORPUS_SHA256 =
   "80650873639d44d187c31746c89fe64a052443337c45b70a738f8b35545bfa8e";
 // Source pins bind the reviewed current composition; the original corpus stays frozen.
 const FROZEN_OPENAPI_SHA256 =
-  "fffcf268205dbd52396a87c195467628988d712c4795ff0ebb490827e9e266e2";
+  "1e3dafe518e4f03378074c2722e1ac17bda7ced799bc74e1e02464e215361633";
 const FROZEN_DOMAIN_SHA256 =
-  "06564d6ceac97cdd4f65ad91f81e94cfcb8974f78884c5c1e91f1d376fc35dc4";
+  "97569db33cfbc8cefc1d783484de1c188b598aaff3e35c9c26fc9b29b1ac9b6b";
 const GENERATED = [
   "frontend/src/lib/generated/api.ts",
   "frontend/src/lib/generated/runtime.schema.json",
@@ -1101,10 +1101,83 @@ describe("PC20 deterministic client generation", () => {
       ),
     ).toEqual(["FoundationInstallRequest"]);
     expect(foundationExtensionClosure).toHaveLength(208);
+    // Accepted control/configuration contracts extend the retained foundation
+    // closure. Their canonical references, not generated output, define it.
+    const controlBrowserClosure = referenceClosure(definitions, [
+      ...foundationExtensionClosure,
+      "AgentInvocationReceipt",
+      "AgentInvocationPublicHead",
+      "AgentInvocationView",
+      "CaseJiraQualification",
+      "CaseJiraQualificationHead",
+      "CaseJiraAuthoritySnapshot",
+      "CaseJiraPayload",
+      "CaseJiraOperationBinding",
+      "CaseJiraCandidate",
+      "CaseJiraOperation",
+      "MandatoryDutyPolicyDefinition",
+      "MandatoryDutyPolicyCommand",
+      "PolicyPublicationReceipt",
+      "MandatoryDutyPolicyView",
+      "MandatoryDutyAgentReference",
+      "MandatoryDutyAuthoredReference",
+      "MandatoryDutyAssignmentCommand",
+      "MandatoryDutyAssignmentReceipt",
+      "ActionTemplate",
+    ]);
+    expect(controlBrowserClosure).toHaveLength(237);
+    const browserClosure = referenceClosure(definitions, [
+      ...controlBrowserClosure,
+      "RunPage",
+      "TaskGroupPage",
+      "TaskViewPage",
+    ]);
+    expect(
+      browserClosure.filter((name) => !controlBrowserClosure.includes(name)),
+    ).toEqual([
+      "Run",
+      "RunPage",
+      "TaskGroup",
+      "TaskGroupPage",
+      "TaskView",
+      "TaskViewPage",
+    ]);
+    expect(browserClosure).toHaveLength(243);
+    const currentControlClosure = referenceClosure(definitions, [
+      ...controlBrowserClosure,
+      "ApplicationServiceDatabaseBinding",
+      "DeploymentProfile",
+    ]);
+    expect(currentControlClosure).toHaveLength(297);
+    expect(new Set([...currentControlClosure, ...browserClosure]).size).toBe(
+      303,
+    );
+    expect(currentControlClosure).toContain("AsaExecutionSelection");
+    expect(
+      currentControlClosure.filter(
+        (name) => !foundationExtensionClosure.includes(name),
+      ),
+    ).toHaveLength(89);
     const generated = object(runtimeSchema.$defs);
-    expect(Object.keys(generated).sort()).toEqual(foundationExtensionClosure);
+    const serverOnly = currentControlClosure.filter(
+      (name) => !browserClosure.includes(name),
+    );
+    expect(serverOnly).toHaveLength(60);
+    expect(serverOnly).toContain("ProjectModelDraftSourcePins");
+    const packaged = object(
+      object(
+        readJson(
+          join(PROJECT, "src/ai_support/data/schemas/domain.schema.json"),
+        ),
+      ).$defs,
+    );
+    for (const name of serverOnly) {
+      expect(packaged[name]).toStrictEqual(definitions[name]);
+      expect(Object.hasOwn(generated, name)).toBe(false);
+    }
+    expect(Object.keys(generated).sort()).toEqual(browserClosure);
     expect(runtimeSchema.$schema).toBe(canonical.$schema);
-    for (const name of foundationExtensionClosure)
+    for (const name of browserClosure)
       expect(generated[name]).toStrictEqual(definitions[name]);
   });
 

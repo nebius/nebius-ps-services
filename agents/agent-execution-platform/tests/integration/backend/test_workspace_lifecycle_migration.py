@@ -1,59 +1,142 @@
 """M44 upgrade rejects unknown lifecycle predecessors and rolls back all DDL."""
 
-import importlib
+from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
+from importlib import import_module
+from types import SimpleNamespace
+from uuid import uuid4
 
 import pytest
 from psycopg import sql
+from psycopg.types.json import Jsonb
 from tests.integration.backend import test_workspace_lifecycle as lifecycle
-from tests.integration.migration_support import migration_module
+from tests.integration.backend.test_domain_enrollment_forward import OwnedDatabase
 
 from ai_support.cloud_workspaces.lifecycle_migration import migrate_workspace_lifecycle
+from ai_support.cloud_workspaces.service import CloudWorkspaces
+from ai_support.contracts import ContractRegistry
+from ai_support.db.migration_inventory import domain_inventory
+from ai_support.db.transaction import tenant_transaction
 
 pytestmark = pytest.mark.local_network
-workspace_protocol = lifecycle.workspace_protocol
-protocol = lifecycle.protocol
+
+
+@contextmanager
+def historical_protocol(database):
+    """Explicit historical SQL data, not a fabricated login or current HTTP workflow."""
+    with lifecycle.workspace_tests.fixture.ProtocolFixture(database) as result:
+        result.project = uuid4().hex
+        result.session = {
+            "tenant_id": result.tenant,
+            "principal_id": result.person,
+            "expires_at": (datetime.now(UTC) + timedelta(minutes=5)).isoformat(),
+            "project_permissions": {
+                "permissions": [
+                    "project.workspaces.read",
+                    "project.workspaces.write",
+                    "project.workspaces.manage",
+                ]
+            },
+        }
+        with database.connect() as db:
+            lifecycle.runtime_scope(db, result)
+            db.execute(
+                "INSERT INTO aep.access_projects VALUES (%s,%s,%s)",
+                (
+                    result.tenant,
+                    result.project,
+                    Jsonb(
+                        {
+                            "tenant_id": result.tenant,
+                            "application_project_id": result.project,
+                            "display_name": "Historical migration fixture",
+                            "status": "provisioning",
+                            "revision": 1,
+                            "authorization_revision": 1,
+                            "creation_receipt_id": uuid4().hex,
+                            "execution_binding_id": None,
+                            "blocking_codes": [],
+                        }
+                    ),
+                ),
+            )
+        # Current login's first missing original owner is M62. Do not install it
+        # into this historical cohort or seed a session to mask its absence.
+        assert database.observe("SELECT to_regclass('aep.human_identity_leases')") == [(None,)]
+        yield result
+
+
+def create_historical_workspace(protocol):
+    """Use the unchanged content writer as declared SQL-fixture mechanics only."""
+    with (
+        protocol.database.connect(runtime=True) as db,
+        tenant_transaction(
+            db,
+            tenant_id=protocol.tenant,
+            principal_id=protocol.person,
+            application_project_id=protocol.project,
+        ),
+    ):
+        return CloudWorkspaces(
+            db, SimpleNamespace(registry=ContractRegistry()), protocol.session, protocol.project
+        ).create({"name": "Historical retained fixture"})[1]
 
 
 @pytest.fixture
-def database(monkeypatch):
-    monkeypatch.setattr(
-        migration_module("migrate_agent_tool_setup"), "migrate_agent_tool_setup", lambda *_: None
-    )
-    monkeypatch.setattr(
-        migration_module("migrate_task_graphs"), "migrate_task_graphs", lambda *_: None
-    )
-    monkeypatch.setattr(
-        migration_module("migrate_model_catalog_checks"),
-        "migrate_model_catalog_checks",
-        lambda *_: None,
-    )
-    monkeypatch.setattr(
-        migration_module("migrate_original_database"), "migrate_original_database", lambda *_: None
-    )
-    monkeypatch.setattr(
-        migration_module("migrate_retained_workspace_lifecycle"),
-        "migrate_retained_workspace_lifecycle",
-        lambda *_: None,
-    )
-    # Current HTTPS setup keeps independent session-activity migration 49.
-    # This trial qualifies the target-table predecessor, not an old release.
-    monkeypatch.setattr(
-        migration_module("migrate_resource_reservations"),
-        "migrate_resource_reservations",
-        lambda *_: None,
-    )
-    monkeypatch.setattr(
-        migration_module("migrate_workspace_lifecycle"),
-        "migrate_workspace_lifecycle",
-        lambda *_: None,
-    )
-    monkeypatch.setattr(
-        migration_module("migrate_case_cancellation"), "migrate_case_cancellation", lambda *_: None
-    )
-    monkeypatch.setattr(
-        migration_module("migrate_extension_uploads"), "migrate_extension_uploads", lambda *_: None
-    )
-    with lifecycle.workspace_tests.fixture.DatabaseFixture() as result:
+def protocol(database):
+    with historical_protocol(database) as result:
+        yield result
+
+
+def prepare_historical(database, maximum):
+    """Declared historical setup through actual registered units, with M49 HTTPS prerequisite."""
+    assert maximum in (43, 47, 70)
+    for domain in ("application_db", "knowledge_db", "memory_db"):
+        binding = database.bindings[domain.removesuffix("_db")]
+        ledger = sql.Identifier(*binding["migration_ledger"].split("."))
+        with database.connect(domain) as db:
+            db.execute("SET LOCAL search_path=pg_catalog")
+            db.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended('aep.foundation.migration',0))"
+            )
+            db.execute("CREATE SCHEMA aep")
+            db.execute("REVOKE ALL ON SCHEMA public FROM PUBLIC")
+            db.execute("REVOKE ALL ON SCHEMA aep FROM PUBLIC")
+            db.execute(
+                sql.SQL("GRANT USAGE ON SCHEMA aep TO {}").format(
+                    sql.Identifier(binding["runtime_role"])
+                )
+            )
+            db.execute(
+                sql.SQL(
+                    "CREATE TABLE {} (version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
+                ).format(ledger)
+            )
+            units = domain_inventory(domain)
+            selected = [
+                unit
+                for unit in units
+                if domain != "application_db" or unit.version <= maximum or unit.version == 49
+            ]
+            for unit in selected:
+                module, name = unit.entrypoint.split(":")
+                getattr(import_module(module), name)(db, ledger, binding["runtime_role"])
+
+
+def migrate_component(database, call, wrapper=None):
+    with database.connect() as db:
+        db.execute("SELECT pg_advisory_xact_lock(hashtextextended('aep.foundation.migration',0))")
+        call(
+            db if wrapper is None else wrapper(db),
+            sql.Identifier("aep", "application_migrations"),
+            database.bindings["application"]["runtime_role"],
+        )
+
+
+@pytest.fixture
+def database():
+    with OwnedDatabase(migrate_schemas=False) as result:
+        prepare_historical(result, 43)
         yield result
 
 
@@ -78,8 +161,7 @@ def snapshot(database):
 def test_populated_upgrade_preserves_metadata_and_failed_ddl_rolls_back(
     protocol, database, monkeypatch, fault
 ):
-    lifecycle.create(protocol)
-    owner = importlib.import_module("ai_support.db.migrate")
+    create_historical_workspace(protocol)
     before = snapshot(database)
     assert before["ledger"][-2:] == [(43,), (49,)]
 
@@ -96,22 +178,12 @@ def test_populated_upgrade_preserves_metadata_and_failed_ddl_rolls_back(
             return self.db.execute(statement, *args)
 
     if fault:
-        monkeypatch.setattr(
-            migration_module("migrate_workspace_lifecycle"),
-            "migrate_workspace_lifecycle",
-            lambda db, ledger, runtime: migrate_workspace_lifecycle(Fault(db), ledger, runtime),
-        )
         with pytest.raises(RuntimeError, match="Declared migration44 fault"):
-            owner.migrate(database.migration_urls, database.bindings)
+            migrate_component(database, migrate_workspace_lifecycle, Fault)
         assert snapshot(database) == before
         assert database.observe("SELECT to_regclass('aep.workspace_suspensions')") == [(None,)]
-    monkeypatch.setattr(
-        migration_module("migrate_workspace_lifecycle"),
-        "migrate_workspace_lifecycle",
-        migrate_workspace_lifecycle,
-    )
-    owner.migrate(database.migration_urls, database.bindings)
-    owner.migrate(database.migration_urls, database.bindings)
+    migrate_component(database, migrate_workspace_lifecycle)
+    migrate_component(database, migrate_workspace_lifecycle)
     after = snapshot(database)
     assert after["ledger"] == sorted([*before["ledger"], (44,)])
     assert {key: value for key, value in after.items() if key != "ledger"} == {
@@ -120,7 +192,7 @@ def test_populated_upgrade_preserves_metadata_and_failed_ddl_rolls_back(
 
 
 def test_unrecognized_predecessor_fails_closed_in_other_tenant(protocol, database, monkeypatch):
-    lifecycle.create(protocol)
+    create_historical_workspace(protocol)
     with database.connect() as db:
         lifecycle.runtime_scope(db, protocol)
         db.execute("ALTER TABLE aep.cloud_workspaces DISABLE TRIGGER workspace_only_head")
@@ -130,13 +202,7 @@ def test_unrecognized_predecessor_fails_closed_in_other_tenant(protocol, databas
         )
         db.execute("ALTER TABLE aep.cloud_workspaces ENABLE TRIGGER workspace_only_head")
     before = snapshot(database)
-    owner = importlib.import_module("ai_support.db.migrate")
-    monkeypatch.setattr(
-        migration_module("migrate_workspace_lifecycle"),
-        "migrate_workspace_lifecycle",
-        migrate_workspace_lifecycle,
-    )
     with pytest.raises(ValueError, match="unrecognized lifecycle"):
-        owner.migrate(database.migration_urls, database.bindings)
+        migrate_component(database, migrate_workspace_lifecycle)
     assert snapshot(database) == before
     assert database.observe("SELECT to_regclass('aep.workspace_suspensions')") == [(None,)]

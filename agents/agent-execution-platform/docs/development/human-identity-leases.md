@@ -907,7 +907,25 @@ Required verification, when admitted:
    Preserve the existing 51-case OIDC-01 inventory and its historical evidence;
    no inherited case success is credited to this contribution.
 
-Human identity lease SQL/auth and revoke-all integration now uses ordinary
+Run `tests/integration/backend/test_human_lease_migration.py` against an
+empty database and a declared M61 predecessor. Only setup uses the earlier
+registered units. The ordinary migration must leave versions 1 through 71
+exactly once, preserve existing timestamps and journal protections, and
+reject damaged history without publishing partial state.
+
+`tests/integration/backend/test_revocation_upgrade.py` starts with the
+existing disposable administrator fixture at M66. After the real API
+acknowledges revocation, verify the user revision and the floor's denial
+event and tenant revision. Present the old session cookie to both HTTPS
+processes before and after upgrade. Both must return 401. Retrying the
+original command returns the original receipt without another change.
+In a separate upgraded database, a new command refused at the receipt
+insert returns 503. Verify unchanged sessions, grants, floors, journals
+and receipts. Both processes must still accept that user's session.
+This fixture does not establish positive M71 enrollment, external identity
+propagation, queued work denial or Slack linking.
+
+The earlier human identity lease SQL/auth and revoke-all trial used ordinary
 application migration 62 and installation postconditions 12. Local ordinary-wheel
 qualification passed 153 distinct cases across 154 executions: pristine/catalog
 checks, combined migrations, signed-fixture HTTPS identity flows and retained

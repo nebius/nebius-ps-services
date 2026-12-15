@@ -2,6 +2,7 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import type { QueryClient } from "@tanstack/react-query";
 import { validateSession } from "./contracts";
+import { workPage, workPath, type WorkSelection } from "./run-work";
 import type { SessionView } from "./contracts";
 import {
   createOutcomeRegistry,
@@ -57,6 +58,23 @@ export function isRetryWindowOpen(window: RetryWindow | null): boolean {
     wallElapsed >= 0 &&
     Math.max(monotonicElapsed, wallElapsed) < window.duration
   );
+}
+
+export function boundedRetryWindow(
+  original: RetryWindow | null,
+  advertised: RetryWindow | null,
+) {
+  if (!original || !advertised) return advertised;
+  // Respect both elapsed clocks without resetting the original start times.
+  const elapsed = Math.min(
+    advertised.monotonicStart - original.monotonicStart,
+    advertised.wallStart - original.wallStart,
+  );
+  if (elapsed < 0 || !isRetryWindowOpen(original)) return null;
+  return {
+    ...original,
+    duration: Math.min(original.duration, elapsed + advertised.duration),
+  };
 }
 
 export type CreationKind =
@@ -627,6 +645,24 @@ export function createSessionClient(
           current!.project_permissions!.authorization_revision ===
             expected.project_permissions!.authorization_revision)
       );
+    },
+    // Do not retain Run objectives, opaque cursors or task metadata in the
+    // shared query cache after navigating away from a page.
+    async readRunWork(
+      expected: SessionView,
+      selection: WorkSelection,
+      cursor: string | null,
+      signal: AbortSignal,
+    ) {
+      if (current !== expected) throw stale();
+      const result = await request(
+        workPath(expected, selection, cursor),
+        { cache: "no-store", redirect: "error", signal },
+        epoch,
+      );
+      if (current !== expected || signal.aborted || result.status !== 200)
+        throw stale();
+      return workPage(expected, selection, cursor, result.value);
     },
     async query<T = unknown>(
       key: readonly unknown[],

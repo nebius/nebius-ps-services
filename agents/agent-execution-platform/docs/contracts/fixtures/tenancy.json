@@ -295,6 +295,15 @@
               "knowledge_db": 0,
               "memory_db": 0
             }
+          },
+          {
+            "dimension": "model_calls",
+            "tenant_limit": 100,
+            "domain_allocations": {
+              "application_db": 60,
+              "knowledge_db": 20,
+              "memory_db": 20
+            }
           }
         ]
       },
@@ -3233,6 +3242,15 @@
                 "knowledge_db": 0,
                 "memory_db": 0
               }
+            },
+            {
+              "dimension": "model_calls",
+              "tenant_limit": 100,
+              "domain_allocations": {
+                "application_db": 60,
+                "knowledge_db": 20,
+                "memory_db": 20
+              }
             }
           ]
         },
@@ -3242,7 +3260,8 @@
           "cost_microunits": 200,
           "execution_cpu_millicores": 200,
           "execution_memory_bytes": 200,
-          "execution_pods": 200
+          "execution_pods": 200,
+          "model_calls": 200
         },
         "tenant_reservations": {
           "tokens": [
@@ -3267,6 +3286,9 @@
           ],
           "execution_pods": [
             100,
+            100
+          ],
+          "model_calls": [
             100
           ]
         }

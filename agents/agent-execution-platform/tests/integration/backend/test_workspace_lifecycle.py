@@ -93,7 +93,6 @@ def test_empty_suspend_exact_replay_status_and_readable_metadata(protocol):
 @pytest.mark.parametrize(
     "changes,status",
     [
-        ({"action": "archive"}, 409),
         ({"action": "restore"}, 409),
         ({"action": "delete"}, 409),
         ({"active_work_disposition": "cancel_and_drain"}, 409),

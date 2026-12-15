@@ -12,6 +12,7 @@ import pytest
 
 from ai_support import resource_policy
 from ai_support.contracts import canonical_json
+from ai_support.resource_contract import load_resource_contract_schema
 from ai_support.resource_policy import _compile_resource_policy
 
 MAX = 2**53 - 1
@@ -34,9 +35,7 @@ DIMENSIONS = (
 
 @pytest.fixture(scope="module")
 def schema_bytes():
-    return (
-        Path(__file__).resolve().parents[2] / "docs/contracts/schemas/domain.schema.json"
-    ).read_bytes()
+    return load_resource_contract_schema()
 
 
 def policy():
@@ -947,3 +946,12 @@ def test_independent_oracle_acceptance_and_exact_derived_arithmetic(schema_bytes
                 compiled.draining_usage_bytes,
             )
     assert value == before
+
+
+def test_same_length_semantically_equal_schema_still_refuses(schema_bytes):
+    original = schema_bytes
+    changed = original.replace(b"{\n", b"{ ", 1)
+    assert len(changed) == len(original) and changed != original
+    assert json.loads(changed) == json.loads(original)
+    with pytest.raises(ValueError, match="^resource_policy_schema$"):
+        compile_policy(policy(), changed)

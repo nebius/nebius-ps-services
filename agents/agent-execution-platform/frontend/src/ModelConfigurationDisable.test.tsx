@@ -357,3 +357,27 @@ it("fences a pre-disable detail refresh and obtains a new disabled head", async 
   ).toHaveLength(3);
   expect(app.writes).toHaveLength(1);
 });
+
+it("shortens a disablement retry without releasing uncertainty", async () => {
+  const app = await setup(async (_write, index) => {
+    const response = reply({}, 503);
+    if (index > 1)
+      response.headers.set(
+        "Idempotency-Key-Expires-At",
+        "2020-01-01T00:00:00Z",
+      );
+    return response;
+  });
+  review();
+  confirm();
+  await screen.findByText(/Disablement remains unconfirmed/);
+  const button = screen.getByRole("button", {
+    name: "Retry original draft disablement",
+  });
+  await act(async () => {
+    fireEvent.click(button);
+  });
+  expect(button).toBeDisabled();
+  expect(app.writes).toHaveLength(2);
+  expect(app.client.hasUnconfirmedCreate("model-configuration")).toBe(true);
+});

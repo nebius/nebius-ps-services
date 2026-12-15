@@ -24,6 +24,7 @@ REQUIRED = {
     "test_tenancy_missing_context_denies_project_operations",
     "test_tenancy_pooled_retry_and_nested_rollback",
     "test_tenancy_composite_foreign_key_rejects_foreign_owner",
+    "test_tenancy_session_rejects_malformed_project_and_keeps_governance_explicit",
     "test_tenancy_api_collections_and_stored_owner_routes",
     "test_tenancy_governance_metadata_never_inherits_content",
 }

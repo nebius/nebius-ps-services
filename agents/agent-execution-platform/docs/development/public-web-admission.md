@@ -155,6 +155,175 @@ identity, deduplication, grants, budgets, dispatch, unknown-spend reconciliation
 and cancellation belong to later owners. No polling, cancellation or alternate
 transport is invented here, and a local deadline cannot prove upstream termination.
 
+## Research requests and reconciliation
+
+Use these private checks inside the existing effects protocol. They accept
+authenticated observations from the transaction owner. They have no network
+or database side effects. None of the returned values authorizes a send.
+
+1. [Prepare the request](../../src/ai_support/public_web_research.py) with
+   `prepare_research`. Supply the current admission inputs, selected tool and
+   policy digest, an explicit mini or pro model, a scope reason and the exact
+   approved public brief. The trusted owner supplies `ResearchScope` from the
+   tenant, project, lineage, objective and evidence gap. A task or epoch change
+   cannot create another allowance. `PublicRelease` binds the canonical input
+   and model to this scope, policy, release ID and expiration. The caller must
+   authenticate the release and the underlying disclosure review.
+2. Supply the budget envelope, operation, revision, fence and deadline without
+   request ID, digest or amounts. Supply task calls and both concurrency counts
+   including unresolved work. The quote uses one tool call and the configured
+   credit ceiling for the selected model. The deadline cannot exceed the
+   template, policy, release or price validity. Both passive and active checks
+   compare pricing timestamps without rounding fractional seconds.
+3. Use the plan's `parameters()` in the task ActionProposal. They bind the
+   approved intent and the exact quote without including the public brief or
+   the final proposal digest. Keep the original reviewable inputs protected.
+   [Check the supplied approval](../../src/ai_support/public_web_grants.py)
+   with `bind_research` after locking and rereading current evidence. Verify
+   the pinned preview, template, task binding, lease, target, permission and
+   policy digests, cancellation and recovery generations and unconsumed Grant.
+   The Grant identifies the authenticated policy issuer. The Binding retains
+   the requester. The proposed reservation uses the scope digest as request
+   ID and the complete proposal digest as request digest.
+4. The effects owner must serialize the one-job allowance, reserve the
+   budget, consume the grant and record submission atomically before any send.
+   The comparisons above cannot prevent concurrent submissions on their own.
+   Never submit a replacement for an unresolved operation.
+5. [Reconcile a submitted operation](../../src/ai_support/public_web_settlement.py)
+   with `assess_research`. Supply the original budget input, submitted and
+   current EffectReceipts, protected report bytes when available and an
+   independent `Reconciliation` observation. Keep the reservation on invalid
+   evidence, unknown execution or cost, or a conflict between pending status
+   and claimed completion. A confirmed late outcome can settle the original
+   operation without making it current. Local cancellation supplies no proof
+   of remote termination or refund.
+
+The private adapter projection contains a nonempty `report`, an ordered
+`sources` list of unique URL records and optional `status` equal to
+`completed`. The adapter owns provider schema checks and the exact protected
+artifact binding. Source identities are opaque leads. Apply disclosure,
+destination and retrieval controls independently before reading any source.
+A generated report remains model-proposed. A known charge for a malformed
+or truncated response remains a charge. No automatic publication, source
+verification, memory promotion, polling or cancellation is implemented here.
+
+The [request](../../tests/unit/test_public_web_research.py),
+[approval](../../tests/unit/test_public_web_grants.py) and
+[settlement](../../tests/unit/test_public_web_settlement.py) tests use
+synthetic owner observations. Run them with the existing admission, result
+and budget tests. These checks are separate from deployment qualification.
+
+## Passive read cost
+
+Before each Search, Extract, Map or Crawl attempt, `prepare_passive_read`
+in the admission module derives the proposed budget amounts. Supply the
+existing `admission` dictionary, semantic `tool`, exact `tool_id` and
+`policy_sha256`, and the [budget request](domain-budget-reservations.md)
+as `reservation` without `amounts`. The caller owns the original request
+digest, envelope, fence, deadline and attempt identity.
+
+Pass current `task_calls`, `tenant_in_flight` and `provider_in_flight`
+counts including unresolved use. The function checks the task and concurrency
+ceilings, the remaining deadline and pricing expiry. It proposes one tool
+call and the configured maximum credits times the maximum price per credit
+in USD microunits. Token and model call amounts are zero. The existing
+domain budget input validator checks the complete request, including overflow.
+Tests cover [the exact limits and refusals](../../tests/unit/test_public_web_reservation.py).
+
+The function is pure. The transaction owner must bind the approved arguments,
+recheck authority and counters, acquire the actual budget hold and enforce
+concurrency before dispatch. A retry requires another reservation. No result
+or time limit releases an uncertain charge.
+
+## Direct retrieval results
+
+The [local result checks](../../src/ai_support/public_web_results.py) cover
+part of W-02-C4 / PW-07. Both functions take the existing `admission` keyword
+arguments as one dictionary. Pass the exact dispatched `tool_id` and
+`policy_sha256`, the adapter's normalized UTF-8 JSON `output` bytes and an
+explicit batch `truncated` boolean. Both functions rerun eligibility and
+check the current binding. They reject oversized bytes before decoding,
+duplicate JSON members, unknown fields and inconsistent result identities.
+
+| Function | Additional arguments | Normalized reply |
+| --- | --- | --- |
+| `assess_extract` | `urls` from the approved batch | `results` rows contain `url`, `raw_content` and `truncated`. Each `failed_results` row contains just the original `url`. |
+| `assess_discovery` | `tool` and the dispatched `limit` | `results` rows contain `url` for Map. Search adds `snippet` and `truncated`. Crawl adds `raw_content` and `truncated`. |
+
+Extract preserves request order and a zero-based position within each reply
+list. Each URL appears once. Only a declared cut permits missing URLs, which
+remain visible as missing. A mixed or truncated batch is partial. A fully
+accounted batch with only failures is failed. The other tools preserve rank
+and distinguish empty results, leads and page text. Never treat a Search
+snippet or Map link as source verification. Retained text is untrusted and
+its digest covers the exact UTF-8 bytes. A retrieved batch describes only
+the returned pages, without asserting complete coverage or claim validity.
+
+These are private projections for a trusted adapter. The adapter must verify
+the original response schema and transport size, authenticate dispatch and
+apply disclosure, destination and redirect policy. The checks do not fetch
+links, qualify upstream schemas, grant access, settle charges or publish
+evidence. Run the [result tests](../../tests/unit/test_public_web_results.py)
+separately from the PW-01 driver.
+
+## Search and Extract routing
+
+The controller supplies observations about one remaining gap in an authorized
+investigation. [Choose one step](../../src/ai_support/public_web_routing.py)
+using the existing admission inputs. Start with relevant local material.
+Consult internal sources only for missing organizational context. A resolved
+internal question can leave a public question open. An unresolved internal
+question cannot be sent to a public provider.
+
+Prefer a relevant, qualified vendor documentation tool. A configured tool
+name alone does not establish availability. A vendor gap, failure or lack of
+coverage can leave a public step. Denial stops the route. Sufficient evidence
+ends retrieval, and an unknown or mismatched version cannot count as sufficient.
+The controller supplies a SHA-256 digest of each exact UTF-8 query or URL and
+the attempt history, including uncertain calls. Select remaining known URLs
+directly for Extract. Without known URLs, select Search for discovery or a
+quick public question. Never switch tools just to repeat a prior attempt.
+
+The [direct read checks](../../src/ai_support/public_web_direct.py) accept
+canonical JSON bytes for a private, reviewed projection. The adapter retains
+the qualified wire schema. Search supplies `query`, `depth`, `limit` and
+`domains`. Extract supplies `urls` in remaining request order and `depth`.
+Use exact allowed DNS names and HTTPS URLs. Reject credentials in the host,
+explicit ports, fragments, numeric addresses and local host names. A name
+comparison cannot establish that a host resolves to a public address.
+The egress owner must check the complete URL, query, disclosure and destination,
+including any credentials in a path or query, DNS resolution and redirects.
+
+`prepare_direct_read` binds a current public release and the accepted targets
+to one priced budget request. The transaction owner supplies the request ID
+and must acquire and record the hold. `assess_direct_read` checks the original
+route observations, release, dispatch and adapter response binding under
+current admission. A deadline, scope, price or tool mismatch precludes using
+the content. A rejected result leaves accounting and reconciliation open.
+
+### Original source review
+
+For one Extract batch, [review the claim](../../src/ai_support/knowledge/web_claims.py)
+with the authenticated Knowledge references and complete independent
+assessments. Match each URL and revision to a single page digest, retrieval
+time, freshness deadline and transformation history. Compare the exact
+half-open byte range and excerpt digest with the returned UTF-8 text. Check
+the current request's lineage, including its scope, principal and audience.
+A Search snippet, truncated page or model proposal cannot serve as an original.
+
+Only eligible, documented assessments for the requested product and version
+contribute to the current decision. Preserve stale and inapplicable anchors.
+Show a conflict when current sources both verify and refute the claim. An
+unreviewed page or incomplete batch leaves partial coverage. These comparisons
+do not issue assessments, persist evidence or authorize serving. Recheck access
+at delivery. There is no automatic corpus import or memory promotion.
+
+The [route tests](../../tests/unit/test_public_web_routing.py),
+[read tests](../../tests/unit/test_public_web_direct.py) and
+[claim tests](../../tests/unit/test_public_web_claims.py) use synthetic
+observations. Actual Search and Extract dispatch, Map and Crawl traversal,
+Research activation and end-to-end qualification remain open.
+
 ## Requirement and feature participation
 
 All 24 pairs below participate in W-01-C4 / PW-01 through this bounded predicate.

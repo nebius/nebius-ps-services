@@ -198,6 +198,7 @@ class Database:
                     params[8],
                     params[9],
                 )
+                return Rows([(self.retry[2],)])
             return Rows()
         if query.startswith(
             (
@@ -377,6 +378,39 @@ def test_context_exit_rechecks_database_time(context):
     with pytest.raises(HTTPException) as denied, domain.session_context(request, "project-case"):
         db.now = db.expires
     assert denied.value.status_code == 401
+
+
+@pytest.mark.parametrize("outcome", [409, 410])
+@pytest.mark.parametrize("expired", [False, True])
+def test_receipt_error_needs_active_session_at_publication(context, outcome, expired):
+    domain, db, request, _ = context
+    body = {"command": "example"}
+    digest_value = sha({"operation": "example", "target": "/test", "body": body})
+    db.retry = (
+        "changed" if outcome == 409 else digest_value,
+        201,
+        {},
+        "/original",
+        datetime.now(UTC) - timedelta(hours=1),
+    )
+    with pytest.raises(HTTPException) as denied, domain.session(request, "project-case") as current:
+        if expired:
+            db.now = db.expires
+        domain.lookup_admission(db, current[1], "original-key", "example", "/test", body)
+    assert denied.value.status_code == (401 if expired else outcome)
+    assert (denied.value.headers or {}) == (
+        {"Location": "/original"} if not expired and outcome == 410 else {}
+    )
+
+
+def test_session_does_not_query_again_after_database_failure(context):
+    domain, db, request, _ = context
+    with (
+        pytest.raises(OperationalError, match="transaction aborted"),
+        domain.session_context(request, "project-case"),
+    ):
+        db.now = db.expires
+        raise OperationalError("transaction aborted")
 
 
 def test_reference_closed_round_trip_and_no_mutable_or_token_state(context):

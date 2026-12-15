@@ -243,6 +243,22 @@ Resolve resource, budget and distributed policies through existing configuration
 and exact agent references; pin their established `RunExecutionSnapshot` digests.
 Do not introduce a second policy copy or let selection enlarge current grants.
 
+The selected signed carrier is the optional
+DeploymentProfile.spec.asa_execution_selections array, bounded to one hundred existing
+AsaExecutionSelection records. Omission and [] mean no selection; null is invalid.
+Reject duplicate tenant/project keys and malformed or scope-inconsistent entries before
+selecting one. Only the original-bound current active C10 reader can provide the
+matching selection digest and publication evidence. A parser result, historical
+signature, desired-only import or supplied current flag is not current authority. The
+schema/generator and current-owner implementation is the bounded selection packet;
+service registration and Run admission remain separate.
+
+The integrated selection component enforces process, thread, loop and registered
+SQL-worker provenance at its owner boundaries. Its retained source controls use
+doubled external originals and current C10 access; they do not qualify genuine
+current authority, signed installation, service registration or Run admission.
+See the ASA execution-selection source component delivery record in the design.
+
 Preserve both the calling workload identity and the initiating human when work is
 human-triggered. Validate that person's current identity lease, Case/source rights,
 execution permission and denied-state fences along with the service grant.
@@ -707,9 +723,12 @@ authority determines applied/rejected/expired. Do not accept caller outcomes,
 reason codes, projection/Event bytes, session hashes, grants or SQL.
 
 Authenticate the actual peer and resolve current enrollment before external
-observation. In the committing transaction, acquire the deployment registration
-guard before tenant authority, preserve tenant-before-session and
-Case-before-binding order, and recheck registration, scope, immutable input,
+observation. In the committing transaction, follow the canonical composed-admission
+[lock order](workflows-and-effects.md#current-authority-and-sql-ownership):
+tenant/current principal/project and registered authority before command,
+publication, deployment and workload registration; Case fence before binding
+and final application originals. Include implicit trigger locks, abort and
+restart if discovery needs an earlier guard, and recheck registration, scope, immutable input,
 worker/build, current C10 head and recovery. The server owns the existing
 original-human/source resolver and final deadline checks. Recheck database time
 after waits and immediately before commit, including session, command, start,
@@ -726,6 +745,49 @@ cutoff; Kubernetes observation and SQL are not atomic. Stop new dispatch on
 observed loss, and retain explicit reconciliation and old-writer quiescence.
 The handler cannot publish configuration, reopen or seal a generation, admit a
 Run, execute a task or operate on another command kind.
+
+### Initial Case original reader
+
+The existing initial-create application journal is the sole original. Genuine
+first application atomically finalizes the create receipt and transition 1,
+advances processed-command and transition cursors to 1, and appends projection 1
+and `case_created` Event 1. The immutable admitted Case remains projection 0.
+Applied state remains received, with null Run, investigation, authorization and
+steering and delivery_status `not_requested`. Rejected/expired initialization
+records transition and processed-command cursor 1 with zero projection/Event
+watermarks. Unavailable current worker/C10 authority permits no write, including
+negative receipts. Final authenticated exact replay never re-decides the original
+human outcome or renews that session.
+
+Implement private `read_initial_create_original` over one SQL snapshot. Resolve
+the exact tenant/project/Case intake, original sequence-1 create command,
+canonical input, final applied receipt, transition 1, projection 1 and
+`case_created` Event 1. Join the original workflow binding and application head
+by full scope and immutable association. Verify canonical bytes/digests and the
+server-recomputed decision digest. Require generation 1, null Run, applied
+receipt and original projection/Event versions 1. Later head watermarks may
+exceed 1: never substitute the latest projection or reject a retained original
+solely because subsequent messages advanced it.
+
+Return a private immutable value with complete scope, binding/command identity,
+input and transition-decision digests, and retained canonical receipt, transition,
+projection and Event bytes/digests. Missing, inconsistent, foreign or ambiguous
+members refuse. This value proves history, never current permission, and is not
+a public API response. It creates no operation, reservation, effect or writer.
+Original browser-session expiry does not alter this historical reader's result.
+Current service authorization remains separate and precedes C13 replay; never
+call the pending original-session resolver or construct synthetic session state.
+
+Source preparation owns only `cases/initial_original.py` and focused unit/native
+tests. Verify associations, canonical digests, applied-only selection, later
+watermarks and concurrent snapshot behavior. Native fixture tuples prove reader
+behavior only. Genuine writer identity/route/configuration, actual current C10,
+worker execution and exact service-policy mapping remain separate prerequisites.
+Concrete SQL owners must authenticate their actual identity; an arbitrary
+caller-selected role is not an adapter. Future composed writer qualification
+requires both-arrival-order publication/revocation/cancellation races and current
+denial/time checks after waits, with 2/5/10/5-second timeouts and no network under
+SQL locks.
 
 ### Original Case-worker registration
 
@@ -919,11 +981,105 @@ definitions cannot create an active registry without the later registered forwar
 migration. PostgreSQL semantics require native migration/catalog/transaction proof
 after that integration; offline SQL controls cannot provide it.
 
-The later registrar remains the sole producer of original evidence and current
-worker reads. This first contribution adds no successful prepare/register command,
+The registrar remains the sole producer of original evidence and current worker
+reads. The first records contribution added no successful prepare/register command,
 private handler, polling, Case application, qualification, issuer or deployment.
-Root owns registrar composition, numbered migration, shared installation catalog,
-current inventory and ordinary-installed/native acceptance serially.
+Root owns numbered migration, shared installation catalog, current inventory and
+ordinary-installed/native acceptance serially.
+
+#### Protected registrar source delivery
+
+`deployment_control.worker_registration` now exposes `prepare`, `register` and
+the exact `read_current_worker(connection, scope, *, binding, deployment_id,
+environment_id)` reader. Protected local command inputs use existing parsers.
+The operator accepts file references, never caller-produced observation or
+success objects. Worker and installer runtime references must select the same
+HTTPS API origin and CA bytes; their namespaces and tokens may differ.
+
+The source module's fixed actions are:
+
+```sh
+python -m ai_support.deployment_control.worker_registration prepare \
+  --worker-inputs /run/aep/worker-inputs.json \
+  --worker-runtime /run/aep/worker-kubernetes.json \
+  --issuer-trust /run/aep/approved-issuer.pem \
+  --csr-output /run/aep/private/public.csr
+
+python -m ai_support.deployment_control.worker_registration register \
+  --worker-inputs /run/aep/worker-inputs.json \
+  --worker-runtime /run/aep/worker-kubernetes.json \
+  --issuer-trust /run/aep/approved-issuer.pem \
+  --binding /run/aep/application-binding.json \
+  --database /run/aep/application-migration-connection \
+  --installer-inputs /run/aep/installer-inputs.json \
+  --installer-runtime /run/aep/installer-kubernetes.json \
+  --certificate-chain /run/aep/approved-worker-chain.pem \
+  --recovery-generation /run/aep/recovery-generation.json
+```
+
+Each Kubernetes runtime file has exactly `api_origin`, `namespace`, `ca_file`
+and `token_file`, using the existing runtime validator. Input files are protected
+regular files owned by the operator; CSR output is exclusive, mode 0600, in an
+owned private directory. Preparation emits bounded public metadata without the
+CSR body and performs no SQL. Registration emits the historical receipt only.
+An unknown exec or SQL outcome requires reconciliation of the same original
+intent. It never authorizes replacement material.
+
+The reader requires an already active READ COMMITTED transaction and checked
+runtime identity. It retains the shared deployment guard until the caller ends
+that transaction; it does not open or commit one. This prevents an older snapshot
+from surviving a completed revocation. The returned immutable `CurrentWorker`
+contains detached original bytes and fixed identity metadata, with no renewed
+observation deadline or Case authorization.
+
+`worker_registration_migration.migrate_case_worker_registration` is an unnumbered
+body, with a read-only exact catalog verifier. Its caller must supply the checked
+owner, transaction, `pg_catalog` search path and runtime role. PostgreSQL 18 catalog
+fingerprints cover the existing registry/receipt invariants and reviewed binding
+DDL, including CHECK and NOT NULL enforcement, keys, indexes, trigger/function
+bodies and ACLs. The body changes only the registry role constraint and new
+binding objects; replay verifies rather than repairs drift. It writes no ledger,
+inventory or installation-catalog entry. The ordinary M65 wrapper owns exact
+predecessor admission: only complete M1–M64 or M1–M65 ledgers are accepted, and
+an unnumbered preparation is never adopted. Forward execution creates empty
+bindings, verifies the fixed catalog and appends exactly version 65 in the caller's
+transaction. Installation postconditions 15 include these fixed Case predicates.
+
+The current application dispatcher reads the actual contiguous inventory prefix,
+executes only missing units, and rereads the exact next prefix after every unit.
+Completion and replay verify the fixed current migration-owned catalog, including
+Case, defaults and duty policies, under the actual bound owner/session/schema.
+Full installation verification separately retains checksum, origin, ledger and
+seal custody checks. Historical M1–M64 source closures and metadata are unchanged.
+
+Controlled tests execute unchanged historical M1–M64 as explicit fixture setup,
+populate existing active/revoked identities, then use the ordinary migration
+workflow to advance to M65. Late failure rolls back the DDL and ledger; successful
+upgrade preserves originals and replay needs no historical DDL. Their owned HTTPS/WSS responder runs
+the actual credential filesystem command, mapping the fixed Pod mount and UID/GID
+to an isolated local directory and test identity. A fixture issuer signs its real
+public CSR. Registrar output, independent SQL postconditions and actual mTLS reads
+are checked separately; faults retain their original evidence. This proves source
+composition under those declared fixtures. Approved issuer operation, real
+Kubernetes custody, polling, C10 and Case application remain unqualified.
+
+### Case Jira preparation authority
+
+The selected [first Case Jira effect profile](workflows-and-effects.md#first-case-jira-effect-profile)
+owns the exact private producer request/response, errors, immutable operation,
+service SQL binding and finite workload purposes. The original commit-only
+registration remains unchanged. A distinct prepare_case_jira_create enrollment
+may call only the mandatory-mTLS Case-application producer; a separate
+case_jira_create enrollment may call the effect-control ensure/dispatch and
+owner-scoped receipt operations. Neither grants SQL credentials, arbitrary
+observation upload, a replacement original application or provider authority.
+
+Each purpose retains a separate leaf and fixed Pod-local custody directory with
+complete original scope/build/release/configuration/recovery correspondence.
+Actual current peer and protected-owner checks precede historical retries.
+The API and credential/schema extensions are selected future work; source
+registrar acceptance above qualifies only the original commit_initial_create
+profile. Keep their later source/installed/runtime evidence separate.
 
 ### Initial pending Case-worker deployment target
 
@@ -1674,9 +1830,12 @@ The storage decision_digest is an immutable identity association, never authorit
 
 The later commit owner must authenticate actual mTLS peer/current enrollment and
 current C10/build/recovery, then resolve the original message contributor through
-the existing message-specific owner. Preserve registration-guard before tenant,
-tenant-before-session, Case-before-binding locking, bounded SQL/deadlines and fresh
-checks after waits/before commit. Authenticate current workload/binding authority
+the existing message-specific owner. Acquire the foundation/schema guard before
+protected relation access where that guard is used; then tenant and original
+session/provider/principal/project authority before the lifecycle registration
+guard. Acquire enrollment/source locks when required, then platform and existing
+registration rows, followed by Case-before-binding locks and application writes.
+Preserve bounded SQL/deadlines and fresh checks after waits/before commit. Authenticate current workload/binding authority
 before replay; replay does not re-decide the finalized original-human outcome.
 The current commit_initial_create enrollment scope does not authorize the reserved
 message operation. Its expansion, 24-hour enrollment, ten-second SQL profile,

@@ -129,6 +129,7 @@ async def opened(trial, root, connections):
     connections.trial = trial
     try:
         try:
+            assert values.pop("domain") == "application_db"
             async with product.original_configuration_database(**values) as owner:
                 yield owner, values
         finally:
@@ -152,7 +153,7 @@ def test_actual_original_connection_repeated_observation_is_unchanged(trial, con
     async def run():
         async with opened(trial, root, connections) as (owner, _):
             origin = strict_json(owner._lineage.payload_raw)["schema"]["origin"]
-            assert origin["target_version"] == 61 and origin["postconditions_version"] == 11
+            assert origin["target_version"] == 72 and origin["postconditions_version"] == 22
             first, second = await owner.observe(), await owner.observe()
             assert first == second
             assert (

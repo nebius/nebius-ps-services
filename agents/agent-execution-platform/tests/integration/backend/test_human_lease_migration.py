@@ -5,12 +5,12 @@ from contextlib import contextmanager
 import pytest
 from psycopg import Error, sql
 from tests.fixtures.foundation import DatabaseFixture, ProtocolFixture
+from tests.integration.backend.test_resource_control_migration import original_database
 
 from ai_support.access.journal import tenant_session_change
 from ai_support.contracts import ContractRegistry
-from ai_support.db import application_migrations, human_leases_migration
+from ai_support.db import human_leases_migration
 from ai_support.db.migrate import migrate
-from ai_support.db.migration_inventory import application_inventory
 
 pytestmark = pytest.mark.local_network
 JOURNALS = ("tenant_access_audit", "tenant_access_outbox", "tenant_access_denials")
@@ -33,24 +33,27 @@ def versions(database):
     )
 
 
+def ordinary_versions(database):
+    applied = versions(database)
+    assert [version for version, _ in applied] == list(range(1, 72))
+    return applied
+
+
 @contextmanager
-def predecessor(monkeypatch):
-    inventory = application_inventory()
-    assert inventory[-1].version == 62, "Root must integrate the actual ordinary inventory first"
-    # This is a declared M61 fixture, never evidence of current migration success.
-    with monkeypatch.context() as historical:
-        historical.setattr(application_migrations, "application_inventory", lambda: inventory[:61])
-        with DatabaseFixture() as database:
-            historical.undo()
-            assert versions(database)[-1][0] == 61
-            yield database
+def predecessor():
+    # Run the registered M1-M61 units only during setup, then restore the
+    # ordinary migration owner before testing any upgrade or rollback.
+    database = original_database(maximum=61)
+    try:
+        assert [version for version, _ in versions(database)] == list(range(1, 62))
+        yield database
+    finally:
+        database.close()
 
 
 def test_current_ordinary_migration_and_replay_preserve_original_catalog():
-    assert application_inventory()[-1].version == 62
     with DatabaseFixture() as database:
-        before = versions(database)
-        assert before[-1][0] == 62
+        before = ordinary_versions(database)
         runtime = database.bindings["application"]["runtime_role"]
         with database.connect() as db:
             human_leases_migration.verify_schema(db, runtime)
@@ -64,8 +67,8 @@ def test_current_ordinary_migration_and_replay_preserve_original_catalog():
         assert security(database) == original_security
 
 
-def test_upgrade_no_backfill_and_no_predecessor_security_change(monkeypatch):
-    with predecessor(monkeypatch) as database, ProtocolFixture(database) as protocol:
+def test_upgrade_no_backfill_and_no_predecessor_security_change():
+    with predecessor() as database, ProtocolFixture(database) as protocol:
         before = security(database)
         old_versions = versions(database)
         # No login call: fixture prerequisite principals are not identity originals.
@@ -73,8 +76,7 @@ def test_upgrade_no_backfill_and_no_predecessor_security_change(monkeypatch):
             "SELECT row_to_json(p) FROM aep.principals p WHERE tenant_id=%s", (protocol.tenant,)
         )
         migrate(database.migration_urls, database.bindings)
-        assert versions(database)[:61] == old_versions
-        assert versions(database)[-1][0] == 62
+        assert ordinary_versions(database)[:61] == old_versions
         assert security(database) == before
         assert (
             database.observe(
@@ -86,8 +88,8 @@ def test_upgrade_no_backfill_and_no_predecessor_security_change(monkeypatch):
 
 
 @pytest.mark.parametrize("damage", ["mismatched_parent", "missing_children"])
-def test_hidden_tenant_malformed_parent_rejects_entire_upgrade(monkeypatch, damage):
-    with predecessor(monkeypatch) as database, ProtocolFixture(database) as protocol:
+def test_hidden_tenant_malformed_parent_rejects_entire_upgrade(damage):
+    with predecessor() as database, ProtocolFixture(database) as protocol:
         with database.connect() as db:
             db.execute("SELECT set_config('aep.tenant_id',%s,true)", (protocol.tenant,))
             db.execute(
@@ -134,7 +136,7 @@ def test_hidden_tenant_malformed_parent_rejects_entire_upgrade(monkeypatch, dama
 
 
 def test_failure_after_no_force_rolls_back_all_original_security(monkeypatch):
-    with predecessor(monkeypatch) as database:
+    with predecessor() as database:
         before = security(database), versions(database)
         original = human_leases_migration.migrate_human_leases
 
@@ -165,12 +167,12 @@ def test_failure_after_no_force_rolls_back_all_original_security(monkeypatch):
         assert database.observe("SELECT to_regclass('aep.human_identity_leases')") == [(None,)]
         migrate(database.migration_urls, database.bindings)
         assert security(database) == before[0]
-        assert versions(database)[-1][0] == 62
+        assert ordinary_versions(database)[:61] == before[1]
 
 
 def test_latest_denial_query_has_the_selected_bounded_index_path():
-    assert application_inventory()[-1].version == 62
     with DatabaseFixture() as database, database.connect() as db:
+        ordinary_versions(database)
         db.execute("SELECT set_config('aep.tenant_id','plan-tenant',true)")
         # Planner-only diagnostic. This does not alter any product state or prove latency.
         db.execute("SET LOCAL enable_seqscan=off")

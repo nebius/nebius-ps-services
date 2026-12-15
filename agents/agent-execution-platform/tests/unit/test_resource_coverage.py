@@ -3,13 +3,13 @@
 import dataclasses
 import hashlib
 import json
-from pathlib import Path
 from threading import Event
 
 import pytest
 
 from ai_support import resource_coverage as coverage
 from ai_support.contracts import canonical_json
+from ai_support.resource_contract import load_resource_contract_schema
 from ai_support.resource_observation_candidates import (
     ObservationRegistration,
     ObservationReplaySnapshot,
@@ -31,9 +31,7 @@ def digest(value):
 
 @pytest.fixture(scope="module")
 def schema_bytes():
-    return (
-        Path(__file__).resolve().parents[2] / "docs/contracts/schemas/domain.schema.json"
-    ).read_bytes()
+    return load_resource_contract_schema()
 
 
 def observation(ident="obs-1", sequence=1, **changes):

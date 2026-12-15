@@ -8,8 +8,10 @@ generation, null custody fields, empty scopes and disconnected blocker.
 Default packaged-registry regression checks cover acceptance and forged
 enrollment rejection. Ordinary wheel smoke checks own installed-resource proof.
 
-Independent Python and browser inventories explicitly cover the current 208
-runtime definitions. The specialist probe adds exact closures for agent tool
+Independent Python and browser checks cover 208 foundation definitions and
+29 additional browser controls. They compare the 60 deployment-only
+definitions with the packaged server schema and verify their absence from
+the browser. The specialist probe adds exact closures for agent tool
 setup, model-catalog observations and extension lifecycle/package records. These
 literal inventories remain independent of the generator's root list and reject
 missing, changed and unreviewed additions. Extension evidence still declares
@@ -25,7 +27,7 @@ or historical qualification.
 ## Current and historical evidence
 
 The prompt-cache validation driver uses a strict reviewed-current composition
-profile. Nine explicitly reviewed postimages and the human-access source
+profile. Fourteen explicitly reviewed postimages and the human-access source
 supplement its retained original input inventory. It accepts only the current
 bytes, rejects mixed or historical inputs, and names the input profile in
 diagnostics and its result. The original frozen-input verifier remains available
@@ -88,6 +90,16 @@ PYTEST_ADDOPTS='--assert=plain --tb=line' make check-offline
 `go mod tidy -diff` check later used offline. Preparation rejects manifest drift
 without rewriting the committed module or checksum files; offline checks retain
 their disabled-download policy.
+The Case worker imports the Temporal Go SDK. Keep `go.temporal.io/sdk`
+v1.44.0 in the direct requirements of `deploy/temporal/go.mod`. Marking it
+indirect makes the offline check fail even with a complete module cache.
+
+The Case command-loader fixture resolves the temporary parent before
+creating its private directory. The worker still refuses symlinks anywhere
+in the protected input path. For the local Activity checks, use the
+compiled `internal/caseworker` test binary and the application and deployment
+source trees from the same snapshot. These checks use synthetic prior
+records and disposable PostgreSQL. They do not start a Temporal cluster.
 
 The native product-preview component prepares exact current schema, permission
 and runtime-lock bytes in a test-owned package directory. This supplies the

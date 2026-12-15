@@ -48,14 +48,21 @@ authorization. Metadata reads do not inspect object contents.
 
 ## Project Tools and Tenant Foundation interfaces
 
-The project Tools panel exposes explicit refresh, admission, validation, testing and
-lifecycle actions according to the current independent permissions. Upload a ZIP,
-select its separate external JSON manifest, enter agent-role intent IDs and
-review the candidate before admission. Refresh the candidate after validation
-admission to observe its current structural result. Then choose the instruction
-test, refresh its current result and view qualification evidence with current read
-permission. Successful admission and
-lifecycle receipts remain available without granting inventory read permission.
+Project Tools and Tenant Foundation show installers five steps. **Source**
+starts with a quarantined ZIP. In **Inspect**, select its separate external
+JSON manifest and check the unverified name and version. For **Access**,
+enter agent-role intent IDs and select **Review candidate**. Focus moves to
+the review heading. Check the tenant, project when applicable, artifact,
+kind, version, skill count and roles. No credentials or destinations are
+attached. **Edit candidate** returns focus to the review control and keeps
+the inputs. A different upload needs a fresh review. **Admit candidate**
+submits the reviewed command. For **Test**, request structural validation,
+refresh the candidate, test the instruction-only content and refresh again.
+Current read access is required to view the results and historical evidence.
+**Install** explains why activation is unavailable. No active tools change.
+The guide omits the current step during an uncertain command. The panel
+explains missing project permissions separately. Admission and lifecycle
+receipts remain available without granting inventory read permission.
 
 Read permission exposes the bounded inventory and candidate details. Install-only
 or manage-only refresh uses the scope endpoint. Lifecycle actions require a known

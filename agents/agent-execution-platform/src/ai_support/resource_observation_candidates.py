@@ -15,8 +15,8 @@ from referencing import Registry
 from ai_support.contracts import canonical_json, strict_json
 
 _MAX = 2**53 - 1
-_SCHEMA_SIZE = 1_340_704
-_SCHEMA_SHA = "5f3475e5099f4c79ec6c0d467ddcc16abb400f8485a5c27d6dfae5085f091d68"
+_SCHEMA_SIZE = 1_415_756
+_SCHEMA_SHA = "baa84bebc4f219859bd26b079c32e98ce00e7b5eabcc1fdfbb3f4b6bb28d54fa"
 _DIGEST = re.compile(r"[a-f0-9]{64}")
 _UTC = re.compile(
     r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|\+00:00)"

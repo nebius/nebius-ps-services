@@ -59,8 +59,8 @@ instead of circular self-hashes. Missing sources, changed units, unknown ownersh
 and overstated summary claims fail. A valid map may contain explicit open gaps;
 the report exposes those gaps and grants no new full-slice acceptance credit.
 
-The explicit registry covers 27 fixture files and 102 families: 1,294 shape
-examples, 86 HTTP examples, 2,109 synthetic predicate/hybrid rows and 42 unexecuted
+The explicit registry covers 27 fixture files and 102 families: 1,513 shape
+examples, 86 HTTP examples, 2,139 synthetic predicate/hybrid rows and 42 unexecuted
 runtime plans. It also binds 102 trigger definitions, 49 quality definitions and
 28 diagnostic plans. Missing/new families and unsupported predicate pointers
 fail, including families nested in list containers; add a runner and tests before

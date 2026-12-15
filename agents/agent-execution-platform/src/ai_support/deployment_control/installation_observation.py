@@ -173,6 +173,7 @@ async def _borrow_original_custody(
             verifier,
             cancel_event,
             end,
+            "application_db",
         )
         locator, locator_raw = await _review_original_lineage(
             originals,

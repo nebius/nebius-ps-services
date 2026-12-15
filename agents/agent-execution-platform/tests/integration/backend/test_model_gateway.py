@@ -5,7 +5,10 @@ claim a genuine pending publication, qualification, load, acknowledgement or
 executing gateway. All setup uses the explicitly owned non-production fixture.
 """
 
+import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
 
 import pytest
 from psycopg import sql
@@ -13,9 +16,14 @@ from psycopg.errors import CheckViolation, ForeignKeyViolation, InsufficientPriv
 from tests.integration.backend.test_credential_connections import ObservedDatabase
 from tests.integration.backend.test_project_model_configurations import create, scoped
 from tests.integration.backend.test_project_model_configurations import protocol as protocol
+from tests.integration.backend.test_session_revocation import waiting_pid
 from tests.integration.migration_support import migration_module
 
+from ai_support.deployment_control.inputs import Leaf
+from ai_support.deployment_control.registry import _bounds
+from ai_support.model_gateway.contracts import GatewayError
 from ai_support.model_gateway.migration import migrate_model_gateway
+from ai_support.model_gateway.registry import _GatewayObservation
 
 pytestmark = pytest.mark.local_network
 
@@ -112,6 +120,51 @@ def test_gateway_schema_defers_exact_bidirectional_keys_and_has_no_runtime_grant
             "has_column_privilege(%s,'aep.project_model_configurations',%s,'UPDATE')",
             (role, column, role, column),
         ) == [(False, False)]
+
+
+def test_gateway_registration_expires_while_reacquiring_the_row_lock(database):
+    """Hold an unchanged fixture row across expiry between the two transactions."""
+    identity = uuid.uuid4().hex
+    scope = SimpleNamespace(deployment=identity, environment="environment")
+    with (
+        database.connect() as reader,
+        ThreadPoolExecutor(max_workers=1) as workers,
+        database.connect() as blocker,
+    ):
+        with database.connect() as first:
+            fingerprint, start, end, expiry = first.execute(
+                "INSERT INTO aep.lifecycle_registrations VALUES "
+                "(%s,%s,%s,'environment','model-gateway',%s,1,clock_timestamp()-interval '1 minute',"
+                "clock_timestamp()+interval '1 hour',clock_timestamp(),"
+                "clock_timestamp()+interval '1 second',NULL) "
+                "RETURNING certificate_sha256,certificate_not_before,certificate_not_after,expires_at",
+                (identity, identity * 2, identity, identity),
+            ).fetchone()
+            first.execute(
+                "INSERT INTO aep.model_gateway_designations VALUES (%s,'environment',1,%s)",
+                (identity, identity),
+            )
+            observed = _GatewayObservation.capture(first, scope, Leaf(fingerprint, start, end))
+
+        assert blocker.execute(
+            "SELECT expires_at FROM aep.lifecycle_registrations WHERE registration_id=%s FOR UPDATE",
+            (identity,),
+        ).fetchone() == (expiry,)
+        _bounds(reader)
+        pending = workers.submit(observed.check, reader, time.monotonic())
+        try:
+            assert waiting_pid(database, blocker.info.backend_pid, future=pending) == (
+                reader.info.backend_pid
+            )
+            now = blocker.execute("SELECT clock_timestamp()").fetchone()[0]
+            assert now < expiry
+            time.sleep((expiry - now).total_seconds() + 0.01)
+            assert blocker.execute("SELECT clock_timestamp()").fetchone()[0] >= expiry
+            assert not pending.done()
+        finally:
+            blocker.rollback()
+        with pytest.raises(GatewayError):
+            pending.result(timeout=5)
 
 
 def test_active_head_without_gateway_fails_and_rolls_back(protocol):

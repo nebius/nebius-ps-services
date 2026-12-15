@@ -15,7 +15,7 @@ from ai_support import configuration_artifacts
 from ai_support.contracts import canonical_json, strict_json
 from ai_support.deployment_control import installation_migration_io as owner
 from ai_support.deployment_control.installation_migration_inputs import (
-    capture_application_migrations,
+    capture_migrations,
 )
 from ai_support.migration_artifacts import inspect_migration_wheel, produce_migration_artifact
 
@@ -69,6 +69,66 @@ def workspace(tmp_path):
     return path.resolve()
 
 
+@pytest.mark.parametrize("domain", ["knowledge_db", "memory_db"])
+def test_signed_fixed_domain_capture_and_nonexecuting_child(
+    originals, tools, ordinary_wheel, tmp_path, domain
+):
+    from ai_support.deployment_control.installation_domain_profiles import domain_profile
+
+    profile = domain_profile(domain)
+    artifact_id = next(
+        row["artifact_id"]
+        for row in strict_json(originals.original.raw_manifest)["artifacts"]
+        if row["catalog_id"] == profile.catalog_id
+    )
+    captured = capture_migrations(
+        originals.original,
+        originals.selection,
+        artifact_id,
+        "wheel:aep-python",
+        tools,
+        domain=domain,
+        cancel_event=threading.Event(),
+    )
+    manifest = strict_json(captured.manifest)
+    assert captured.domain == domain and manifest["domain"] == domain
+    assert captured.manifest == produce_migration_artifact(
+        ordinary_wheel, "wheel:aep-python", domain
+    )
+    assert [unit["version"] for unit in manifest["units"]] == [1, 2]
+    directory = workspace(tmp_path)
+    child = owner.MigrationChildOwner(directory)
+    try:
+        result = child.run(
+            originals.original,
+            originals.selection,
+            artifact_id,
+            "wheel:aep-python",
+            tools,
+            time.monotonic() + 120,
+            threading.Event(),
+            domain=domain,
+        )
+        assert result.state == "described" and result.local_quiescent
+        assert (
+            result.package_files_sha256
+            == hashlib.sha256(canonical_json(manifest["files"])).hexdigest()
+        )
+        other = "memory_db" if domain == "knowledge_db" else "knowledge_db"
+        with pytest.raises(ValueError):
+            capture_migrations(
+                originals.original,
+                originals.selection,
+                artifact_id,
+                "wheel:aep-python",
+                tools,
+                domain=other,
+                cancel_event=threading.Event(),
+            )
+    finally:
+        assert child.close() and not list(directory.iterdir())
+
+
 def test_signed_real_wheel_import_origin_and_exact_cleanup(
     originals, tools, ordinary_wheel, tmp_path, monkeypatch
 ):
@@ -119,6 +179,8 @@ def test_signed_real_wheel_import_origin_and_exact_cleanup(
         "ai_support.db",
         "ai_support.contracts",
         "ai_support.db.migration_inventory",
+        "ai_support.deployment_control",
+        "ai_support.deployment_control.installation_domain_profiles",
     }
     assert len(children) == 1
     assert children[0][0].poll() == 0 and not children[0][1].exists()
@@ -152,7 +214,7 @@ def test_original_authentication_and_exact_artifact_instance_refusal(
         raw["release_id"] = "changed-after-signature"
         original = dataclasses.replace(original, raw_manifest=canonical_json(raw))
     with pytest.raises((ValueError, RuntimeError)):
-        capture_application_migrations(
+        capture_migrations(
             original,
             originals.selection,
             migration_id,

@@ -15,6 +15,43 @@ type Call = {
 };
 type Case = { id: string; consumer: string; calls: Call[] };
 
+// These frozen positive TaskLaunch calls predate the required model-call bound.
+// Supply one explicit synthetic call only after matching the complete old input.
+const currentBudgetCalls = new Map([
+  [
+    "S21-SCHEMA-26-VALID--single",
+    "08e1d228074315cd40dc7b9103422a8557d500a2b443d65079ba092d56a689d1",
+  ],
+  [
+    "S21-ALIAS-07-launch-match--decision-advisor",
+    "08e1d228074315cd40dc7b9103422a8557d500a2b443d65079ba092d56a689d1",
+  ],
+  [
+    "S21-ALIAS-07-launch-match--troubleshooter",
+    "aa6f849326e3baee105a9c152cc0171ef2fe7f1dd5bc907a946d947246e4fa24",
+  ],
+  [
+    "S21-ALIAS-07-launch-match--judge",
+    "fc8c0170e215a1e2fab6cabcb22f5b49deaf90909b831b029556a7e1ebe7116a",
+  ],
+  [
+    "S21-JOINS-01-binding-reference--launch_valid",
+    "08e1d228074315cd40dc7b9103422a8557d500a2b443d65079ba092d56a689d1",
+  ],
+]);
+
+function currentBudgetValue(identifier: string, call: Call): ObjectValue {
+  const expected = currentBudgetCalls.get(identifier);
+  const actual = createHash("sha256")
+    .update(JSON.stringify(call))
+    .digest("hex");
+  if (expected === undefined || actual !== expected)
+    throw new Error("Unrecognized historical budget call");
+  const value = object(structuredClone(call.value));
+  object(value.budget).max_model_calls = 1;
+  return value;
+}
+
 // Keep the historical corpus immutable. Only these complete calls receive the
 // current correlation field, as synthetic shape data without command authority.
 const currentSupportCalls = new Map([
@@ -141,6 +178,25 @@ for (const row of cases) {
     );
     for (const call of row.calls) {
       let value: unknown = structuredClone(call.value);
+      if (currentBudgetCalls.has(row.id)) {
+        const original = structuredClone(call);
+        expect(() =>
+          owner.validateSpecialistContract("TaskLaunch", value),
+        ).toThrow();
+        expect(() => currentBudgetValue("unknown-vector", call)).toThrow();
+        const changed = structuredClone(call);
+        object(object(changed.value).budget).max_model_calls = 1;
+        expect(() => currentBudgetValue(row.id, changed)).toThrow();
+        value = currentBudgetValue(row.id, call);
+        for (const bound of [0, true, 10001]) {
+          const invalid = object(structuredClone(value));
+          object(invalid.budget).max_model_calls = bound;
+          expect(() =>
+            owner.validateSpecialistContract("TaskLaunch", invalid),
+          ).toThrow();
+        }
+        expect(call).toStrictEqual(original);
+      }
       if (currentSupportCalls.has(row.id)) {
         supportCompositionControls(row.id, call);
         const missingId = structuredClone(value);

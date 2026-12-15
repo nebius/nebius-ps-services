@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useOutletContext, useParams } from "react-router";
 import { AgentDrafts } from "./AgentDrafts";
 import { ConnectionReservations } from "./ConnectionReservations";
@@ -114,6 +114,9 @@ function SetupPanel({
   agentId: string;
 }) {
   const { client, session, refreshAccess } = context;
+  const marker = useSyncExternalStore(client.subscribeToolSetup, () =>
+    client.toolSetupAttempt(session, agentId),
+  );
   const [saved, setSaved] = useState<{
     record: ToolSetup;
     agent: SavedAgent;
@@ -125,6 +128,7 @@ function SetupPanel({
   const identity = JSON.stringify(scope);
   useEffect(() => {
     const admitted = ++generation.current;
+    const pending = client.toolSetupAttempt(session, agentId);
     setSaved(null);
     setMessage("Recovering your saved tool setup…");
     const unregister = client.registerTeardown(() => {
@@ -140,8 +144,21 @@ function SetupPanel({
     ])
       .then(([setup, draft]) => {
         if (admitted !== generation.current) return;
+        if (setup.status !== 200 || draft.status !== 200)
+          throw new Error("Unexpected tool setup recovery status");
         const record = setupRecord(setup.value, scope, agentId);
         const agent = setupAgent(draft.value, scope, agentId);
+        if (client.toolSetupAttempt(session, agentId) !== pending)
+          throw new Error("Tool setup changed during recovery");
+        if (pending) {
+          if (record.setup_revision <= pending.expectedRevision) {
+            setMessage(
+              "A previous save is unconfirmed. Reload the saved context before continuing.",
+            );
+            return;
+          }
+          client.resolveToolSetup(pending.operation);
+        }
         setSaved({ record, agent });
         setMessage("");
       })
@@ -155,7 +172,7 @@ function SetupPanel({
       generation.current++;
       unregister();
     };
-  }, [client, identity, agentId, path, refresh]);
+  }, [client, session, identity, agentId, path, refresh]);
   const current = saved !== null && matchesSetup(saved.record, saved.agent);
   const canManage = Boolean(
     session?.project_permissions?.permissions.includes("project.agents.manage"),
@@ -169,7 +186,7 @@ function SetupPanel({
         </Link>
       </p>
       {message && <p role="status">{message}</p>}
-      {saved && (
+      {saved && !marker && (
         <>
           <h3>{saved.agent.settings.name}</h3>
           <p>

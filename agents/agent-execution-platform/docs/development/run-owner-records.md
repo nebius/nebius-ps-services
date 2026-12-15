@@ -55,6 +55,7 @@ create an execution lease or claim a committed transition.
   - [T09 Purity and existing control non-regression](#t09-purity-and-existing-control-non-regression)
   - [T10 Future gated owner tests, not this pure unit](#t10-future-gated-owner-tests-not-this-pure-unit)
 - [Implementation and remaining gates](#implementation-and-remaining-gates)
+- [Selected authenticated human prerequisite](#selected-authenticated-human-prerequisite)
 
 ## Scope and status
 
@@ -1025,7 +1026,7 @@ existing four-control signatures/classes and their independent source evidence.
 
 ## Implementation and remaining gates
 
-- FEAT-010 version 11 records the implemented pure component and its bounded
+- FEAT-010 version 13 records the implemented pure component and its bounded
   source evidence. Exact original dependencies were composed before coding;
   public schemas and four-control APIs remain unchanged.
 - The accepted human-original parser is reused directly. Its source acceptance
@@ -1033,8 +1034,9 @@ existing four-control signatures/classes and their independent source evidence.
 - Ten owner-record codecs have 378 focused passing controls in the composed
   2,288-test selection. Earlier independent source/test review reports zero
   findings; the composition fixture repair leaves production bytes unchanged.
-- Human parser source is accepted; actual issuance, durable SQL/current revocation,
-  original-session custody and runtime remain unfinished.
+- Original OIDC lease publication, durable custody and current SQL identity
+  checks are implemented. Their composition into authenticated Run evidence,
+  Run admission and runtime remains separately qualified.
 - Service/controller/activation/workspace authority originals require selected actual producer
   formats; public schemas/registrations/projections are not substitutes.
 - RunAdmissionOriginal, RunEpochOriginal and RunOwnerHistory remain refused until exact
@@ -1058,3 +1060,42 @@ FEAT-010 remains ready with unassessed full delivery. Requirements and public sc
 remain unchanged. This package supplies only the implemented pure-codec evidence
 above. Installed-package, original Run admission, controller activation and
 runtime results remain unproven.
+
+## Selected authenticated human prerequisite
+
+The integrated three-file contribution owns `runs/human_authority.py` and its unit and
+backend integration tests. Its `run_human_context` owns the actual
+`Domain.session_context` transaction, validates the matched `create_project_run`
+operation and exact target, Origin/CSRF, contract identity and idempotency header,
+and requires Run creation, model use and agent read permissions.
+
+Read the exact retained browser original through the existing HumanLease owner
+and parser. Join original principal/provider/revision/recovery/session and expiry
+to current authority; a renewed session cannot extend original lifetime. Reuse
+the accepted `RunOriginalHumanReference` codec. Private live evidence cannot be
+constructed or serialized by callers; its fixed recheck uses the same connection
+and actual database time, repeats authority after waits, observes cancellation
+and invalidates on exit.
+
+This synchronous API observes actual database query/transaction cancellation
+and context unwinding. It refuses failed or aborted connections. Domain exposes
+no request-disconnect or shutdown signal here; propagation of those signals is
+a later HTTP-ingress prerequisite. Do not invent request attributes or supplied
+events, or claim ASGI cancellation from these component checks.
+
+This contribution creates no Run rows, receipts, outbox, migration or workflow,
+and mounts no admission route. Genuine OIDC/session/lease publication with the
+controlled issuer and ordinary M71 SQL supplies the positive fixture. Verify
+expiry, revocation, cross-scope and original substitution, malformed inputs,
+target ambiguity, cancellation, exit invalidation and exact-byte preservation.
+The service-grant/credential/installation chain and all other Run admission
+participants remain separate required owners.
+
+Destination verification passes 801 unit and 40 actual OIDC/session/lease plus
+local PostgreSQL controls, with 83 independent absence checks. Every observed
+product import matches the frozen destination bytes. The declared project fixture
+uses the existing Domain mutation and ProjectAccess owners; public project
+admission still fails at its separate current-source enrollment boundary. No SQL
+grant or seeded session/original supplies authority. Earlier failures remain
+retained. This verifies the human prerequisite only; full Run delivery remains
+unassessed.

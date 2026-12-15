@@ -1,4 +1,4 @@
-"""Original application database initialization under a separately retained dispatch witness."""
+"""Fixed-domain original database initialization under separate dispatch witnesses."""
 
 from __future__ import annotations
 
@@ -11,7 +11,9 @@ from time import monotonic
 
 from ai_support._protected_key import check_cancelled
 from ai_support.contracts import canonical_json, strict_json
-from ai_support.local_operators.journal import InstallationLocator, ObjectVersion
+from ai_support.db.application_installation_context import _ApplicationInstallationContext
+from ai_support.db.application_service_binding import validate_binding as validate_service_binding
+from ai_support.local_operators.journal import InstallationLocator, ObjectVersion, digest
 
 from .chart_preview import _private_directory
 from .installation_database_authority import _load, _recheck
@@ -21,7 +23,7 @@ from .installation_intent_state import require
 from .installation_issuer import _CUSTODY, _custody, _joined
 from .installation_journal import _Initialization, _initialize_installation_journal_by
 from .installation_journal_custody import InstallationJournalCleanupPending
-from .installation_migration_inputs import capture_application_migrations
+from .installation_migration_inputs import capture_migrations
 from .installation_schema_authority import _load as _load_schema
 from .installation_schema_witness import _SchemaWitness
 
@@ -164,7 +166,7 @@ class _DatabaseLineage:
         )
         require(monotonic() < sql_end)
         owner = self.owners.schema if schema else self.owners.sql
-        captured = (self.captured,) if schema else ()
+        captured = (self.captured, _borrow_application_installation_context(self)) if schema else ()
         observed = _sql_observation(
             owner.run(
                 mode,
@@ -178,6 +180,7 @@ class _DatabaseLineage:
         )
         if observed.local_quiescent is not True:
             raise InstallationDatabaseCleanupPending(self.owners)
+        self.before_effect()
         self.journal.gate()
         return observed
 
@@ -262,6 +265,47 @@ class _DatabaseInitialization(_DatabaseLineage):
         )
 
 
+def _borrow_application_installation_context(lineage):
+    """Borrow original application data only under existing authenticated lineage custody."""
+    require(type(lineage) in {_DatabaseLineage, _DatabaseInitialization})
+    lineage.before_effect()
+    originals = lineage.originals
+    if originals.profile.domain != "application_db":
+        return None
+    payload = strict_json(lineage.payload_raw)
+    profile = strict_json(originals.journal.profile)
+    intent = originals.journal.installation.value["intent"]
+    spec = profile["spec"]
+    require(digest(originals.journal.profile) == payload["origin"]["profile_sha256"])
+    require(profile["metadata"]["name"] == intent["deployment_id"])
+    service = validate_service_binding(
+        spec["application_service_database_binding"],
+        spec["domain_databases"],
+        deployment_id=intent["deployment_id"],
+        environment_id=intent["environment_id"],
+    )
+    require(service == spec["application_service_database_binding"])
+    projection = lineage.schema.projection(payload["origin"], lineage.captured)
+    require(projection == payload["schema"])
+    context = _ApplicationInstallationContext(
+        canonical_json(
+            {
+                "format": "aep.application-installation-context.v1",
+                "profile_sha256": digest(originals.journal.profile),
+                "deployment_id": intent["deployment_id"],
+                "environment_id": intent["environment_id"],
+                "domain_databases": spec["domain_databases"],
+                "application_service_database_binding": service,
+                "database_origin": payload["origin"],
+                "schema": projection,
+            }
+        )
+    )
+    context.values(payload)
+    lineage.before_effect()
+    return context
+
+
 async def _capture_originals(
     environment_root,
     private_directory,
@@ -273,9 +317,17 @@ async def _capture_originals(
     verifier,
     cancel_event,
     end,
+    domain,
 ):
     originals, original, selection = _load(
-        environment_root, runtime, witness, original_inputs, selection, review_inputs, verifier
+        environment_root,
+        runtime,
+        witness,
+        original_inputs,
+        selection,
+        review_inputs,
+        verifier,
+        domain=domain,
     )
     schema, captured = await _capture_schema(
         originals, original, selection, private_directory, verifier, cancel_event, end
@@ -292,13 +344,14 @@ async def _capture_schema(
     capture_cancel = Event()
     captured = await _joined(
         asyncio.to_thread(
-            capture_application_migrations,
+            capture_migrations,
             original,
             selection,
             schema.value["migration_artifact_id"],
             schema.value["wheel_artifact_id"],
             verifier.cosign_path,
             cancel_event=capture_cancel,
+            domain=originals.profile.domain,
         ),
         cancel_event,
         end,
@@ -319,6 +372,7 @@ async def initialize_original_database(
     review_inputs,
     verifier,
     cancel_event: Event,
+    domain: str = "application_db",
 ) -> OriginalDatabaseObservation:
     """Create separately authorized fresh schema and originals; never open admission.
 
@@ -339,6 +393,7 @@ async def initialize_original_database(
             verifier,
             cancel_event,
             end,
+            domain,
         )
         journal_directory = private_directory / "journal"
         journal_directory.mkdir(mode=0o700)

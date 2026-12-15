@@ -45,6 +45,7 @@ def grant():
             "max_children": 0,
             "max_parallel_children": 0,
             "max_model_steps": 1,
+            "max_model_calls": 100,
         },
         "expires_at": values.utc(NOW + timedelta(seconds=60)),
         "authority_scope": "staged_verification",
@@ -208,7 +209,7 @@ def test_unresolved_live_owner_remains_retained_and_is_not_serializable():
         owner._ATTEMPT_TOKEN,
         connection=object(),
         binding={},
-        admission=object(),
+        invocation=object(),
         raw_plan=b"{}",
         plan=object(),
         trial=object(),
@@ -232,7 +233,7 @@ def test_caller_cannot_construct_live_custody_with_a_flag():
             True,
             connection=object(),
             binding={},
-            admission=object(),
+            invocation=object(),
             raw_plan=b"{}",
             plan=object(),
             trial=object(),
@@ -270,7 +271,7 @@ def test_completion_rejects_unsettled_late_or_foreign_report(field, value):
 
 def plan():
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "profile": values.MODEL_PROFILE,
         "operation_id": "op",
         "model_profile_id": "model",
@@ -279,6 +280,7 @@ def plan():
         "expires_at": values.utc(NOW + timedelta(seconds=60)),
         "budget": {
             "max_tokens": 10,
+            "max_model_calls": 7,
             "max_cost_microunits": 0,
             "deadline": values.utc(NOW + timedelta(seconds=40)),
         },
@@ -329,6 +331,68 @@ def test_protected_plan_is_strict_even_for_privileged_invocation(field, value):
 
 def test_exact_plan_positive_reaches_selected_profile():
     assert owner._plan(canonical_json(plan())) == plan()
+
+
+@pytest.mark.parametrize("maximum", [None, True, False, 1.5, 0, -1, 10001, "1"])
+def test_current_plan_and_grant_require_exact_model_call_ceiling(maximum):
+    value = plan()
+    if maximum is None:
+        del value["budget"]["max_model_calls"]
+    else:
+        value["budget"]["max_model_calls"] = maximum
+    with pytest.raises(ValueError):
+        owner._plan(canonical_json(value))
+    with pytest.raises(ValueError):
+        owner._grant_budget(value, reservation_id="reservation", root_ledger="root")
+
+
+@pytest.mark.parametrize("version", [1, True, "2", 3])
+def test_current_plan_refuses_historical_or_ambiguous_version(version):
+    value = plan()
+    value["schema_version"] = version
+    if version == 1:
+        del value["budget"]["max_model_calls"]
+    with pytest.raises(ValueError):
+        owner._plan(canonical_json(value))
+
+
+@pytest.mark.parametrize("maximum", [1, 10000])
+def test_v2_grant_budget_copies_ceiling_independently_of_tools_and_steps(maximum):
+    value = plan()
+    value["budget"]["max_model_calls"] = maximum
+    budget = owner._grant_budget(value, reservation_id="reservation", root_ledger="root")
+    owner._record("Budget", budget)
+    assert budget["max_model_calls"] == maximum
+    assert budget["max_tool_calls"] == budget["max_model_steps"] == 1
+    assert budget["deadline"] == value["budget"]["deadline"]
+    assert budget["max_tokens"] == value["budget"]["max_tokens"]
+
+
+@pytest.mark.parametrize("maximum", [None, True, False, 1.5, 0, -1, 10001, "1", 8])
+def test_claim_refuses_substituted_or_missing_model_call_grant(maximum):
+    raw = canonical_json(plan())
+    value = issuing_record(raw).record
+    if maximum is None:
+        del value["grant"]["budget"]["max_model_calls"]
+    else:
+        value["grant"]["budget"]["max_model_calls"] = maximum
+    with pytest.raises(ValueError):
+        owner._claim_plan(values.CanonicalRecord(canonical_json(value)), raw, raw)
+
+
+def test_claim_cannot_rehash_plan_to_replace_original_model_call_ceiling():
+    original = canonical_json(plan())
+    record = issuing_record(original)
+    changed = plan()
+    changed["budget"]["max_model_calls"] += 1
+    substitute = canonical_json(changed)
+    for raw, stored in ((substitute, original), (substitute, substitute), (original, substitute)):
+        with pytest.raises(ValueError, match="plan_changed"):
+            owner._claim_plan(record, raw, stored)
+    rehashed = record.record
+    rehashed["plan_sha256"] = values.digest(substitute)
+    with pytest.raises(ValueError, match="plan_changed"):
+        owner._claim_plan(values.CanonicalRecord(canonical_json(rehashed)), substitute, substitute)
 
 
 @pytest.mark.parametrize(
@@ -491,7 +555,7 @@ def test_imported_policy_content_cannot_issue_current_allocation(monkeypatch):
         owner._ATTEMPT_TOKEN,
         connection=db,
         binding=binding,
-        admission=object(),
+        invocation=object(),
         raw_plan=raw_plan,
         plan=owner.ModelProbePlan(imported, fixture_bytes, b"request", b"{}"),
         trial=SimpleNamespace(manifest_bytes=fixture_bytes),
@@ -511,7 +575,7 @@ def test_imported_policy_content_cannot_issue_current_allocation(monkeypatch):
         return lease
 
     # These boundary replacements explicitly model authority; they do not qualify it.
-    monkeypatch.setattr(publication, "_transaction", lambda *_: nullcontext())
+    monkeypatch.setattr(owner.VerificationAttemptOwner, "_transaction", lambda *_: nullcontext())
     monkeypatch.setattr(publication, "_lease_current", lambda *_a, **_k: head)
     monkeypatch.setattr(publication, "_import", lambda *_: (imported, original))
     monkeypatch.setattr(owner, "_guard", lambda *_: None)

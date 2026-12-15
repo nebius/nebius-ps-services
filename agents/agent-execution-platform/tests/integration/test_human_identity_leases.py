@@ -75,7 +75,7 @@ def totals(world):
 
 
 def test_signed_login_publishes_exact_atomic_original_and_replay_is_inert(world):
-    assert application_inventory()[-1].version == 62
+    assert application_inventory()[-1].version == 63
     client, user = world.login_pending()
     rows = originals(world, user)
     assert len(rows) == 1

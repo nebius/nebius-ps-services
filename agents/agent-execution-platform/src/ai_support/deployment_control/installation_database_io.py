@@ -19,6 +19,7 @@ from ai_support.local_operators.journal import ObjectVersion, digest, sha, shape
 
 from ._installation_child import _Attempt, _ChildCustody
 from .chart_preview import _write
+from .installation_domain_profiles import origin_profile
 from .target_inputs import _pin
 
 CONTROL_BYTES = 64 * 1024
@@ -71,13 +72,15 @@ def validate_payload(payload):
         raise ValueError("installation_database_input")
     value = strict_json(raw, max_bytes=CONTROL_BYTES)
     binding = validate_binding(value["binding"])
-    if binding["database_name"] != "application_db":
+    profile = origin_profile(value["origin"])
+    if binding["database_name"] != profile.domain:
         raise ValueError("installation_database_binding")
     target, origin = validate_target(value["target"]), value["origin"]
     shape(
         origin,
         {
             "format",
+            *profile.extra_fields,
             "original_authority_sha256",
             "journal_authority_sha256",
             "database_authority_sha256",
@@ -103,7 +106,7 @@ def validate_payload(payload):
     _identity(origin["identity"])
     text(origin["operation_id"])
     if (
-        origin["format"] != "aep.installation-database-origin.v1"
+        origin["format"] != profile.format("database-origin")
         or origin["target"] != target
         or origin["binding_sha256"] != digest(canonical_json(binding))
     ):

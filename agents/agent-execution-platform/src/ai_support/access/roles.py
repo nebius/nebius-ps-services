@@ -5,12 +5,10 @@ from __future__ import annotations
 import hashlib
 import json
 
-from ai_support.contracts import DATA
+from ai_support.human_access_catalog import capture_current_catalog
 
 MAX_REVISION = 9007199254740991
-PERMISSIONS = {
-    row["key"]: row for row in json.loads((DATA / "human-access.json").read_text())["permissions"]
-}
+PERMISSIONS = {row["key"]: row for row in json.loads(capture_current_catalog())["permissions"]}
 
 
 def validate_custom(registry, builtins, tenant, value):

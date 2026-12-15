@@ -30,6 +30,7 @@ from tests.fixtures.installation_database import (
     observed_database_children,
     synthetic_payload,
 )
+from tests.fixtures.installation_schema import synthetic_application_context
 from tests.fixtures.lifecycle_identity import Issuer
 from tests.fixtures.local_journal import JournalWorld, expires
 
@@ -64,7 +65,7 @@ def prepare_schema(database, payload):
     # authenticated release claim. The anchor trial begins after this setup.
     with database.connect() as connection:
         lock_schema(connection)
-        create_schema(connection, payload["binding"], payload["schema"])
+        create_schema(connection, payload, synthetic_application_context(payload))
 
 
 def prepared_payload(database):

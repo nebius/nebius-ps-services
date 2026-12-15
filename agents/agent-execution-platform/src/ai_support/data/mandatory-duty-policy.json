@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "policy_id": "mandatory-duty-assignment-v1",
+  "revision": 1,
+  "duties": [
+    {
+      "slot": "reviewer",
+      "role": "reviewer",
+      "purpose": "review"
+    },
+    {
+      "slot": "verifier",
+      "role": "verifier",
+      "purpose": "verification"
+    }
+  ],
+  "definition_scope": "same_project",
+  "definition_identity_rule": "three_distinct_definitions",
+  "author_separation": "publisher_and_duty_authors_differ_from_root_author",
+  "run_duty_overrides": false,
+  "parent_cancellation": false,
+  "execution_separation": [
+    "distinct_tasks",
+    "distinct_coordinators",
+    "distinct_process_authority"
+  ],
+  "writable_workspace_sharing": false,
+  "judge_substitution": false,
+  "model_diversity_required": false,
+  "assignment_semantics": "authored_intent_only"
+}

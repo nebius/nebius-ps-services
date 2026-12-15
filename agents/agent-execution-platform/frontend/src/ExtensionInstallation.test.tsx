@@ -525,6 +525,11 @@ it("requires explicit admission and completes structural validation, detail, dis
   expect(document.querySelector("script")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Admit candidate" }));
   await screen.findByText("The candidate command was confirmed.");
+  expect(
+    screen
+      .getByRole("list", { name: "Extension installation steps" })
+      .querySelector("[aria-current=step]"),
+  ).toHaveTextContent("Test");
   const [, admission] = fetcher.mock.calls.find(
     ([, init]) => init?.method === "POST",
   )!;
@@ -980,4 +985,72 @@ it("resets a full inventory page and stale cursor after each confirmed mutation"
       screen.getByLabelText("Extension candidates").querySelectorAll("li"),
     ).toHaveLength(1);
   }
+});
+
+it("shows the exact scope, version and access before admission and returns keyboard focus without sending", async () => {
+  const fetcher = vi.fn<typeof fetch>(async (path) => defaultRead(path));
+  const { element } = await setup(fetcher);
+  render(element);
+  await review();
+  const region = screen.getByRole("region", {
+    name: "Candidate admission review",
+  });
+  expect(
+    screen.getByRole("heading", { name: "Review project candidate" }),
+  ).toHaveFocus();
+  expect(region).toHaveTextContent("tenant-one");
+  expect(region).toHaveTextContent("project-one");
+  expect(region).toHaveTextContent("1.0");
+  expect(region).toHaveTextContent("artifact-one");
+  expect(region).toHaveTextContent("agent-role-unverified");
+  expect(region).toHaveTextContent("1 instruction-only skill");
+  expect(region).toHaveTextContent("No active tools will change.");
+  expect(region).not.toHaveTextContent("private-manifest-marker");
+  expect(region.querySelector("script")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Edit candidate" }));
+  expect(
+    screen.getByRole("button", { name: "Review candidate" }),
+  ).toHaveFocus();
+  expect(screen.queryByRole("button", { name: "Admit candidate" })).toBeNull();
+  expect(screen.getByLabelText("Agent-role intent IDs")).toHaveValue(
+    "agent-role-unverified",
+  );
+  expect(fetcher.mock.calls.some(([, init]) => init?.method === "POST")).toBe(
+    false,
+  );
+});
+
+it("explains unavailable actions to a reader without offering write controls", async () => {
+  const fetcher = vi.fn<typeof fetch>(async (path) => defaultRead(path));
+  const { element } = await setup(fetcher, ["project.tools.read"]);
+  render(element);
+  expect(
+    screen.getByText(/Installing and testing require Tools install access/),
+  ).toBeVisible();
+  expect(
+    screen.getByText(/Disabling and removing require Tools manage access/),
+  ).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Review candidate" })).toBeNull();
+  expect(screen.queryByLabelText("Agent-role intent IDs")).toBeNull();
+  expect(fetcher).not.toHaveBeenCalled();
+});
+
+it("identifies the review stage and explains the final installation hold", async () => {
+  const { element } = await setup(async (path) => defaultRead(path));
+  render(element);
+  const steps = screen.getByRole("list", {
+    name: "Extension installation steps",
+  });
+  expect(
+    [...steps.querySelectorAll("li strong")].map((node) => node.textContent),
+  ).toEqual(["Source", "Inspect", "Access", "Test", "Install"]);
+  expect(steps.querySelector("[aria-current=step]")).toHaveTextContent(
+    "Inspect",
+  );
+  await review();
+  expect(steps.querySelector("[aria-current=step]")).toHaveTextContent(
+    "Access",
+  );
+  expect(steps).toHaveTextContent("Activation is unavailable");
+  expect(screen.queryByRole("button", { name: /activate/i })).toBeNull();
 });

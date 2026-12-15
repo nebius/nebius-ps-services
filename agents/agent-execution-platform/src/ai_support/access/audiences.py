@@ -18,10 +18,11 @@ from psycopg.types.json import Jsonb
 from ai_support.access.principals import resolve_permissions
 from ai_support.access.roles import current_roles
 from ai_support.cases.contracts import MAX_INTEGER, _integer, _text
-from ai_support.contracts import DATA, ContractRegistry, canonical_json
+from ai_support.contracts import ContractRegistry, canonical_json
 from ai_support.db.binding import validate_binding
 from ai_support.db.transaction import tenant_transaction
 from ai_support.deployment_control.registry import _bounds, _deadline, _owner
+from ai_support.human_access_catalog import capture_current_catalog
 from ai_support.login_freshness import _file_identity, load_recovery_generation
 
 
@@ -206,8 +207,7 @@ def publish_case_audience(
         recovery = _recovery(recovery_file)
         registry = ContractRegistry()
         roles = {
-            row["role_id"]: row
-            for row in json.loads((DATA / "human-access.json").read_text())["builtin_roles"]
+            row["role_id"]: row for row in json.loads(capture_current_catalog())["builtin_roles"]
         }
         with _transaction(connection, binding, scope, exclusive=False) as (db, tenant_revision):
             captured = _snapshot(

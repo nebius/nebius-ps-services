@@ -902,18 +902,23 @@ FROZEN_INPUTS = {
 # Explicit reviewed changes to the retained original input inventory. The
 # current path accepts only these postimages, never either predecessor/current.
 CURRENT_POSTIMAGES = {
-    "docs/contracts/openapi.json": "fffcf268205dbd52396a87c195467628988d712c4795ff0ebb490827e9e266e2",
-    "docs/contracts/schemas/domain.schema.json": "06564d6ceac97cdd4f65ad91f81e94cfcb8974f78884c5c1e91f1d376fc35dc4",
-    "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts": "a694c73eca2672602b1e508ed47476ff0dbeeeecdce0ebbafa07eb65c920c08c",
-    "pyproject.toml": "49520ddb5f52ba09cf195a080b954e1c610d883fa807cd2686820a4704d8b277",
+    "docs/contracts/openapi.json": "1e3dafe518e4f03378074c2722e1ac17bda7ced799bc74e1e02464e215361633",
+    "docs/contracts/schemas/domain.schema.json": "97569db33cfbc8cefc1d783484de1c188b598aaff3e35c9c26fc9b29b1ac9b6b",
+    "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts": "8ad9e85bb6e94e4a20003afd7354ff25ec535deff23e479f83853c9d9cbbba34",
+    "frontend/src/lib/contract-identity.test.tsx": "5ca58309a52940fe1a56a90401397e3b89ba78d331a1eee6d731118842533efd",
+    "frontend/src/lib/session.body.test.ts": "a65fd451e08688f9ceac6801951c79f1ef3d5779537b771e5836afaa4670bdde",
+    "frontend/src/test/foundation.test.ts": "15de936557f4572e79c33e8c9e33210706e6566855eeb4a14a705c5ad8875976",
+    "pyproject.toml": "415bb3aac81dcfcab9aa4125619ead9c5f5891a656498e7e9d58ca7ff1af70fc",
     "src/ai_support/contracts.py": "cc5286856d6f1cc5f87304bc3256261828434344d91c54ac4d82805c683b6958",
-    "src/ai_support/data/schemas/domain.schema.json": "06564d6ceac97cdd4f65ad91f81e94cfcb8974f78884c5c1e91f1d376fc35dc4",
-    "tests/integration/test_prompt_cache_contract_parity.py": "dd85fa90c9f104dd2396c728690a9697dc3ff4b07be5dfed17560e56a119b7d0",
+    "src/ai_support/data/schemas/domain.schema.json": "97569db33cfbc8cefc1d783484de1c188b598aaff3e35c9c26fc9b29b1ac9b6b",
+    "tests/integration/test_prompt_cache_contract_parity.py": "54d82642ee8ab6e0168db527850b5323f79c14d136e8898aa7aaad8762cebbf8",
+    "tests/unit/test_foundation_contract.py": "caa8bef4e31b406957b96ffc559f3accedec7063e3f53bd512b4d1b99e5312da",
+    "tests/unit/test_package.py": "88a6270a62c0663496355bd0b9921e8a6e153e428e625746647d000d766e6684",
+    "tests/unit/test_release_manifest.py": "0931d980c84e76f251b0d73857f7863455fc7a37b2c1647fee8e64500bcd99a0",
     "uv.lock": "f168fb1cd188db2b9e2a6f003d5da505a6af740cc3bd44076c062ccfe68a3231",
-    "tests/unit/test_package.py": "5762917a8d9390d1ac76798371c2a6211b6267dde9dbc6cce027420393de47d4",
 }
 CURRENT_ADDITIONAL_INPUTS = {
-    "docs/contracts/human-access.json": "6ab8df7d9012151a1613a91a598e68ba3ad2ec23b8aa45ef82ae577c2d4c30e7"
+    "docs/contracts/human-access.json": "1c5c59895d27ce20992c69de4edb159ea44dd4f5ccb7c828247177a62f3a193b",
 }
 INPUT_PROFILE = "reviewed-current-composition"
 

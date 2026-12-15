@@ -1,0 +1,71 @@
+{
+  "format": "aep.memory-migration-inventory.v1",
+  "domain": "memory_db",
+  "target_version": 3,
+  "units": [
+    {
+      "version": 1,
+      "entrypoint": "ai_support.db.foundation_migration:migrate_domain_records",
+      "source_paths": [
+        "ai_support/db/foundation_migration.py"
+      ]
+    },
+    {
+      "version": 2,
+      "entrypoint": "ai_support.domain_budgets.migration:migrate_memory_budgets",
+      "source_paths": [
+        "ai_support/domain_budgets/migration.py",
+        "ai_support/domain_budgets/transitions.py"
+      ]
+    },
+    {
+      "version": 3,
+      "entrypoint": "ai_support.domain_budgets.enrollment_forward:migrate_memory_enrollment",
+      "source_paths": [
+        "ai_support/__init__.py",
+        "ai_support/agents/__init__.py",
+        "ai_support/agents/duty_assignment_schema.py",
+        "ai_support/agents/duty_policy_catalog.py",
+        "ai_support/artifact_destinations/__init__.py",
+        "ai_support/artifact_destinations/migration.py",
+        "ai_support/artifact_destinations/schema.py",
+        "ai_support/contracts.py",
+        "ai_support/db/__init__.py",
+        "ai_support/db/allocation_inventory_migration.py",
+        "ai_support/db/human_leases_migration.py",
+        "ai_support/deployment_control/__init__.py",
+        "ai_support/deployment_control/configuration_evidence_migration.py",
+        "ai_support/deployment_control/inputs.py",
+        "ai_support/deployment_control/ownership_inputs.py",
+        "ai_support/deployment_control/transport.py",
+        "ai_support/deployment_control/worker_credential_contract.py",
+        "ai_support/deployment_control/worker_inputs.py",
+        "ai_support/deployment_control/worker_purposes.py",
+        "ai_support/deployment_control/worker_registration_migration.py",
+        "ai_support/deployment_control/worker_registration_records.py",
+        "ai_support/deployment_control/worker_registration_schema.py",
+        "ai_support/domain_budgets/__init__.py",
+        "ai_support/domain_budgets/enrollment_forward.py",
+        "ai_support/domain_budgets/enrollment_guard.py",
+        "ai_support/domain_budgets/enrollment_migration.py",
+        "ai_support/domain_budgets/enrollment_predecessor_schema.py",
+        "ai_support/domain_budgets/enrollment_records.py",
+        "ai_support/domain_budgets/enrollment_schema.py",
+        "ai_support/domain_budgets/migration.py",
+        "ai_support/domain_budgets/schema.py",
+        "ai_support/domain_budgets/transitions.py",
+        "ai_support/extensions/__init__.py",
+        "ai_support/extensions/installation_migration.py",
+        "ai_support/extensions/qualification_migration.py",
+        "ai_support/model_defaults_migration.py",
+        "ai_support/native_profiles/__init__.py",
+        "ai_support/native_profiles/change_migration.py",
+        "ai_support/native_profiles/change_schema.py",
+        "ai_support/native_profiles/review_evidence_migration.py",
+        "ai_support/repositories/__init__.py",
+        "ai_support/repositories/migration.py",
+        "ai_support/repositories/schema.py"
+      ]
+    }
+  ]
+}

@@ -14,8 +14,11 @@ from jsonschema import Draft202012Validator, ValidationError
 from ai_support import _protected_key
 from ai_support.configuration_native_resources import _check_native_resource_reviews
 from ai_support.configuration_project_models import _check_project_model_publications
+from ai_support.configuration_project_partitions import _project_partitions
 from ai_support.contracts import DATA, ContractRegistry, canonical_json, strict_json
+from ai_support.db.application_service_binding import validate_profile_binding
 from ai_support.release_manifest import verify_release_manifest
+from ai_support.resource_contract import require_current_resource_contract
 from ai_support.resource_policy import _compile_validated_resource_policy
 
 
@@ -37,6 +40,7 @@ def _tenant_budget_policy(policy) -> None:
     dimensions = {
         "tokens",
         "tool_calls",
+        "model_calls",
         "cost_microunits",
         "execution_cpu_millicores",
         "execution_memory_bytes",
@@ -59,6 +63,7 @@ def _tenant_budget_policy(policy) -> None:
             allocations[d] != 0 for d in ("knowledge_db", "memory_db")
         ):
             raise ValueError("Execution budget belongs to application")
+    _project_partitions(policy)
 
 
 def unique(rows, field):
@@ -243,12 +248,13 @@ def agent_configuration_profile_policy(deployment_profile, *, schema=None):
     This pure helper neither validates schema nor authenticates configuration.
     Callers must validate against their canonical schema before using it.
     """
-    _check_project_model_publications(deployment_profile, schema=schema)
+    selected_schema = ContractRegistry().schema if schema is None else schema
+    require_current_resource_contract(selected_schema)
+    validate_profile_binding(deployment_profile)
+    _check_project_model_publications(deployment_profile, schema=selected_schema)
     spec = deployment_profile["spec"]
     if "native_resource_reviews" in spec:
-        _check_native_resource_reviews(
-            deployment_profile, schema=ContractRegistry().schema if schema is None else schema
-        )
+        _check_native_resource_reviews(deployment_profile, schema=selected_schema)
     distributed = spec["distributed_execution"]
     if any(type(value) is not int for value in distributed.values()):
         raise ValueError("Finite integer distributed quantities required")
@@ -268,6 +274,8 @@ def agent_configuration_profile_policy(deployment_profile, *, schema=None):
             if key not in {"profile_id", "currency"}
         ):
             raise ValueError("Finite integer agent budgets required")
+        if not 1 <= budget["max_model_calls"] <= 10000:
+            raise ValueError("Bounded model-call budget required")
         if budget["max_parallel_children"] > budget["max_children"]:
             raise ValueError("Parallel children exceed total child budget")
     _compile_validated_resource_policy(policy=policy, cancel_event=None)

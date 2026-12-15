@@ -1,49 +1,45 @@
 """M51 empty upgrade and rollback preserve original M50 authoring history."""
 
-import importlib
-
 import pytest
 from psycopg import errors
-from tests.integration.backend.test_agent_tool_setup import draft, put, value
-from tests.integration.backend.test_agent_tool_setup import protocol as protocol
-from tests.integration.backend.test_credential_connections import ObservedDatabase
-from tests.integration.migration_support import migration_module
+from tests.fixtures.authoring_migration import historical_draft, read_setup, write_setup
+from tests.fixtures.grant_predecessor import advance_to_current
+from tests.integration.backend.test_c10_accounting_migration import versions
+from tests.integration.backend.test_resource_control_migration import original_database
+from tests.integration.backend.test_workspace_lifecycle_migration import migrate_component
+from tests.integration.migration_support import migration_function
 
 pytestmark = pytest.mark.local_network
-owner = importlib.import_module("ai_support.db.migrate")
 
 
 @pytest.fixture
-def database(monkeypatch, record_testsuite_property):
-    monkeypatch.setattr(
-        migration_module("migrate_model_catalog_checks"),
-        "migrate_model_catalog_checks",
-        lambda *_: None,
-    )
-    monkeypatch.setattr(
-        migration_module("migrate_original_database"), "migrate_original_database", lambda *_: None
-    )
-    with monkeypatch.context() as patch:
-        patch.setattr(
-            migration_module("migrate_task_graphs"), "migrate_task_graphs", lambda *_: None
-        )
-        result = ObservedDatabase().__enter__()
-    record_testsuite_property("graph_fixture_directory", str(result.directory))
-    record_testsuite_property("graph_database_container", result.container_id)
-    for volume in result.volume_ids:
-        record_testsuite_property("graph_database_volume", volume)
+def database(record_testsuite_property):
+    result = original_database(maximum=50)
     try:
+        record_testsuite_property("graph_fixture_directory", str(result.directory))
+        record_testsuite_property("graph_database_container", result.container_id)
+        for volume in result.volume_ids:
+            record_testsuite_property("graph_database_volume", volume)
         yield result
     finally:
         result.close()
 
 
+def migrate_graphs(database):
+    migrate_component(database, migration_function("migrate_task_graphs"))
+
+
+@pytest.fixture
+def history(database):
+    with historical_draft(database) as result:
+        yield result
+
+
 @pytest.mark.parametrize("fault", [False, True])
-def test_m51_original_upgrade_and_retry(protocol, fault):
-    location, agent = draft(protocol)
-    assert put(protocol, location, value(agent)).status_code == 200
-    database = protocol.database
-    assert database.observe("SELECT max(version) FROM aep.application_migrations") == [(50,)]
+def test_m51_original_upgrade_and_retry(database, history, fault):
+    saved = write_setup(history)
+    prefix = versions(database)
+    assert [v for v, _ in prefix] == list(range(1, 51))
     before = database.observe("SELECT to_jsonb(s) FROM aep.agent_tool_setup s")
     assert len(before) == 1
     if fault:
@@ -55,11 +51,9 @@ def test_m51_original_upgrade_and_retry(protocol, fault):
                 "CREATE TRIGGER reject_graph_version BEFORE INSERT ON aep.application_migrations FOR EACH ROW EXECUTE FUNCTION aep.reject_graph_version()"
             )
         try:
-            with pytest.raises(errors.RaiseException):
-                owner.migrate(database.migration_urls, database.bindings)
-            assert database.observe("SELECT max(version) FROM aep.application_migrations") == [
-                (50,)
-            ]
+            with pytest.raises(errors.RaiseException, match="declared migration failure"):
+                migrate_graphs(database)
+            assert versions(database) == prefix
             assert database.observe(
                 "SELECT to_regclass('aep.task_graph_contexts'),to_regclass('aep.task_graph_revisions'),to_regprocedure('aep.task_graph_append()')"
             ) == [(None, None, None)]
@@ -68,8 +62,9 @@ def test_m51_original_upgrade_and_retry(protocol, fault):
             with database.connect() as db:
                 db.execute("DROP TRIGGER reject_graph_version ON aep.application_migrations")
                 db.execute("DROP FUNCTION aep.reject_graph_version()")
-    owner.migrate(database.migration_urls, database.bindings)
-    assert database.observe("SELECT max(version) FROM aep.application_migrations") == [(51,)]
+    migrate_graphs(database)
+    after = versions(database)
+    assert after[:-1] == prefix and after[-1][0] == 51
     runtime = database.bindings["application"]["runtime_role"]
     for table in ("task_graph_contexts", "task_graph_revisions"):
         assert database.observe(f"SELECT count(*) FROM aep.{table}") == [(0,)]
@@ -90,9 +85,8 @@ def test_m51_original_upgrade_and_retry(protocol, fault):
         row[1] == ["search_path=pg_catalog, pg_temp"] and row[2] is False for row in functions
     )
     assert database.observe("SELECT to_jsonb(s) FROM aep.agent_tool_setup s") == before
-    owner.migrate(database.migration_urls, database.bindings)
-    assert database.observe("SELECT count(*) FROM aep.application_migrations WHERE version=51") == [
-        (1,)
-    ]
+    migrate_graphs(database)
+    assert versions(database) == after
+    advance_to_current(database, 51)
     assert database.observe("SELECT to_jsonb(s) FROM aep.agent_tool_setup s") == before
-    assert protocol.client.get(location + "/tool-setup").json()["setup_revision"] == 1
+    assert read_setup(history) == saved

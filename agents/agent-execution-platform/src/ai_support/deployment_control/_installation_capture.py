@@ -8,11 +8,16 @@ from pathlib import Path
 from ai_support.contracts import strict_json
 from ai_support.migration_artifacts import describe_migration_wheel
 
+from .installation_domain_profiles import domain_profile
 
-def write_capture(root, captured, end, cancel_event):
+
+def write_capture(root, captured, end, cancel_event, *, domain):
+    profile = domain_profile(domain)
+    if captured.domain != profile.domain:
+        raise ValueError("installation_capture_domain")
     manifest = strict_json(captured.manifest, max_bytes=2 * 1024**2)
     if captured.manifest != describe_migration_wheel(
-        captured.wheel, manifest["wheel"]["artifact_id"]
+        captured.wheel, manifest["wheel"]["artifact_id"], domain
     ):
         raise ValueError("installation_capture_manifest")
     package = root / "package"

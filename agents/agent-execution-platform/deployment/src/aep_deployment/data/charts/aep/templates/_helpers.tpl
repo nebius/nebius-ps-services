@@ -17,6 +17,11 @@
 {{- $identities := dict -}}
 {{- range .Values.workloads -}}
 {{- $row := . -}}
+{{- if eq .workload_id "protected-control" -}}
+{{- $expected := printf "aep-protected-control-%s" (printf "%s/%s/protected-control" $.Values.release_instance_id .step_id | sha256sum | trunc 12) -}}
+{{- if or (ne .object_name $expected) (ne .namespace $.Values.namespaces.control.name) (ne (index .runtime.volumes 1).source_name (printf "%s-launch" $expected)) -}}{{- fail "protected-control launch coordinates differ" -}}{{- end -}}
+{{- if or (ne (toJson .runtime.command) (toJson (list "/opt/aep/venv/bin/python" "-I" "-B" "-m" "ai_support.deployment_control.control_supervisor" "serve"))) (ne (toJson .runtime.ports) (toJson (list (dict "name" "control-mtls" "port" 8443 "protocol" "TCP" "service" true)))) -}}{{- fail "protected-control command or listener differs" -}}{{- end -}}
+{{- end -}}
 {{- $key := printf "%s/%s" .namespace .object_name -}}
 {{- if hasKey $objects $key -}}{{- fail "duplicate workload object" -}}{{- end -}}
 {{- $_ := set $objects $key true -}}
@@ -40,7 +45,7 @@
 {{- if eq .kind "Deployment" -}}
 {{- if or (empty .runtime.replicas) (not (empty .runtime.active_deadline_seconds)) (empty .runtime.readiness) (empty .runtime.liveness) -}}{{- fail "deployment runtime contract is incomplete" -}}{{- end -}}
 {{- else -}}
-{{- if or (not (empty .runtime.replicas)) (empty .runtime.active_deadline_seconds) (not (empty .runtime.readiness)) (not (empty .runtime.liveness)) (not (empty .runtime.startup)) (not (empty .runtime.ports)) -}}{{- fail "finite job runtime contract is invalid" -}}{{- end -}}
+{{- if or (not (empty .runtime.replicas)) (empty .runtime.active_deadline_seconds) (not (empty .runtime.readiness)) (not (empty .runtime.liveness)) (not (empty .runtime.startup)) (and (ne .workload_id "protected-control") (not (empty .runtime.ports))) -}}{{- fail "finite job runtime contract is invalid" -}}{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}

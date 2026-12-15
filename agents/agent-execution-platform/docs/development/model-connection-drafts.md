@@ -86,14 +86,20 @@ remain unverified draft intent. The form never accepts secret material or claims
 provider readiness.
 
 Creation requires model management; revision also requires credential management.
-The editor validates response identity, scope, settings and revision. Switching
-scope clears protected content and suppresses stale responses. Exact `.` and `..`
-path identities are rejected before constructing a request.
+List and detail require HTTP 200. The editor verifies the scoped identity,
+revision and SHA-256 of the canonical settings. Revision receipts preserve
+the credential connection identity, active predecessor and promoted generation.
+An invalid page cannot advance an individual connection. If the list changes
+the selected head, a detail refresh fails or a revision conflicts, load the
+latest revision before editing or staging a key. Switching scope clears
+protected content and suppresses stale responses. Unsafe path components
+are rejected before constructing a request.
 
 An uncertain create or revision blocks fresh metadata commands for its principal, tenant and owner
 scope in the existing session client. The client retains only an opaque operation
 marker across navigation and access refresh. The exact payload and retry key stay
-in the editor's memory; explicit retry requires a valid server-advertised window.
+in the editor's memory. Explicit retry requires a valid server-advertised window.
+Each response may shorten this window. Missing or expired deadlines stop retries.
 A fully validated late success resolves only its own marker without displaying
 old-scope content. A later retry denial cannot establish that the original request
 had no effect, so it does not remove the guard. Matching list rows are not admission

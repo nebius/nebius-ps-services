@@ -12,6 +12,7 @@ import pytest
 
 from ai_support import resource_observation_candidates as observations
 from ai_support.contracts import canonical_json
+from ai_support.resource_contract import load_resource_contract_schema
 from ai_support.resource_observation_candidates import (
     ObservationRegistration,
     ObservationReplaySnapshot,
@@ -29,9 +30,7 @@ RECEIVED = "2026-01-01T00:00:00.500000Z"
 
 @pytest.fixture(scope="module")
 def schema_bytes():
-    return (
-        Path(__file__).resolve().parents[2] / "docs/contracts/schemas/domain.schema.json"
-    ).read_bytes()
+    return load_resource_contract_schema()
 
 
 def sample(**changes):
@@ -932,3 +931,12 @@ def test_later_reused_sequence_is_not_hidden_by_first_unknown_record(schema_byte
     value = batch(sample(source_id="foreign", observation_id="foreign"), invalid, batch_id="other")
     with pytest.raises(ValueError, match="^observation_batch_identity_reuse$"):
         classify(value, schema_bytes, prior=prior)
+
+
+def test_same_length_semantically_equal_schema_still_refuses(schema_bytes):
+    original = schema_bytes
+    changed = original.replace(b"{\n", b"{ ", 1)
+    assert len(changed) == len(original) and changed != original
+    assert json.loads(changed) == json.loads(original)
+    with pytest.raises(ValueError, match="^observation_batch_schema$"):
+        classify(batch(), changed)

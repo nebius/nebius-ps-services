@@ -7,6 +7,7 @@ import psycopg
 import pytest
 from psycopg import sql
 from tests.fixtures.installation_database import TLSDatabaseFixture, synthetic_payload
+from tests.fixtures.installation_schema import synthetic_application_context
 
 from ai_support.db.installation_schema import create_schema, lock_schema
 from ai_support.deployment_control.installation_database_io import DatabaseChildOwner
@@ -20,7 +21,7 @@ def schema(record_property):
         payload = synthetic_payload(database)
         with database.connect() as connection:
             lock_schema(connection)
-            create_schema(connection, payload["binding"], payload["schema"])
+            create_schema(connection, payload, synthetic_application_context(payload))
         rows = database.observe(
             "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
             "WHERE n.nspname='aep' AND c.relrowsecurity ORDER BY c.relname"
@@ -324,7 +325,7 @@ def test_schema_catalog_drift_blocks_anchor(schema, tmp_path, fault):
             )
         elif fault == "extra_ledger":
             ledger = sql.Identifier(*payload["binding"]["migration_ledger"].split("."))
-            connection.execute(sql.SQL("INSERT INTO {} (version) VALUES (63)").format(ledger))
+            connection.execute(sql.SQL("INSERT INTO {} (version) VALUES (67)").format(ledger))
         elif fault in {"missing_checksum", "checksum_mismatch"}:
             connection.execute(
                 "ALTER TABLE aep.application_migration_checksums DISABLE TRIGGER immutable_schema_origin"
@@ -610,14 +611,14 @@ def test_domain_budget_schema_drift_blocks_anchor(schema, tmp_path, fault):
     assert observe_anchor(schema, tmp_path) == "unresolved"
 
 
-@pytest.mark.parametrize("bound", (61, 63))
-def test_current_checksum_range_must_be_exactly_one_through_62(schema, tmp_path, bound):
+@pytest.mark.parametrize("bound", (70, 72))
+def test_current_checksum_range_must_be_exactly_one_through_71(schema, tmp_path, bound):
     database, _payload = schema
     with database.connect() as connection:
         connection.execute(
             "ALTER TABLE aep.application_migration_checksums DROP CONSTRAINT application_migration_checksums_version_check"
         )
-        # NOT VALID permits the deliberately incompatible bound61 fixture; both
+        # NOT VALID permits the deliberately incompatible bound70 fixture; both
         # the exact bound and its validated/enforced state remain required.
         connection.execute(
             sql.SQL(

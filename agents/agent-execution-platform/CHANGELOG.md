@@ -2,6 +2,1007 @@
 
 ## [Unreleased]
 
+- Allow a verified empty application database to enroll before its first
+  configuration import. Check visibility, originals and all source and
+  enrollment records under the existing transaction locks. Recheck lease
+  expiry after the last lock observation.
+- Exercise the first installed upload after upgrading a project. Verify exact
+  replay, conflicting bytes, retained object identity and capacity charges.
+  Check that refusal to install leaves the uploaded object intact.
+- Check hook recovery against the original attempt, event, resource owner
+  and effect history before considering a retry. Keep uncertain charges held.
+
+- Check diagnostic results against the original task, incident window and
+  evidence. Reject stale executions and unsupported findings. Keep referrals
+  under the root budget and prevent repeat work without new observations.
+- Choose a single public research step for a remaining evidence gap.
+  Check the approved Search or Extract request and its result together.
+  Keep conflicting claims, stale pages and missing reviews visible.
+- Compare task permission proposals with their prior scope using registered
+  operations and targets. Recheck current approval and remaining call limits
+  before a passive read can proceed to the execution owner.
+- Reserve a workspace's compute, storage and output capacity together.
+  Reject plans that leave either filesystem without recovery headroom
+  or change the attachment generation during a retry.
+- Reject coordinator templates that change the approved image, resources
+  or isolation settings. Check the deployed resource policy and all shared
+  namespace names before returning placement coordinates.
+- Check project placement against the current task, namespace and service
+  account identities. A binding or policy change requires a fresh observation
+  before a coordinator can use the proposed placement.
+- Save tool effect receipts and their visibility decisions atomically in
+  the private task history store. Suppress stale views and unverified
+  artifact references. Keep uncertain receipts for reconciliation.
+- Keep an automation's original delivery with its buffered time slot.
+  A different event, manual request or activation cannot take its place.
+- Withhold specialist reflections from recall until the curator supplies
+  source links and independent verification for the exact revision.
+  Revocation of the evidence also blocks historical recall.
+- Require workspace evidence to match the current memory reader and access
+  binding. Reject stale, future or reused decisions for a dependent memory
+  while keeping unrelated memories available.
+- Preserve known provider versions when a source record lacks permission
+  or placement details. Reject delayed captures and provider deletions that
+  contradict a newer version or known content for the same version.
+- Reject retrieval candidates from another admission, scope or permission
+  revision before ranking. Keep the earliest evidence expiry and recheck
+  the current allocation, context and tokenizer before selecting a result.
+- Bind evidence search pages and excerpts to their workspace, purpose,
+  audience and destination. Check both policies before reading and releasing
+  evidence. Keep the earliest deadline through renewals and withhold private
+  policy errors.
+- Check private workspace files against the original upload, storage version
+  and accepted scan before marking them ready or reading them. Stop downloads
+  and internal document reads when the selected file or its custody changes.
+- Verify model connection settings, ownership and retained credential binding
+  before enabling writes. Keep pending disablement across detail refreshes
+  and stop retries at the earliest deadline. Reject unexpected credential
+  response statuses and changed catalog generations without resending input.
+- Accept model draft revisions that preserve the active credential generation.
+  Reject conflicting environments and settings, keep the last confirmed
+  revision across failed refreshes and pause editing after a list change.
+  Preserve pending model operations across detail refreshes and honor shorter
+  retry windows.
+- Verify the settings digest, active predecessor and configuration blocker
+  before confirming an agent revision. Preserve unconfirmed saves and disables
+  across navigation. Bound explicit retries by the earliest advertised
+  deadline, including configuration checks.
+- Verify release profile contents before preview and draft submission.
+  Show specialist requirements and preserve edits during profile changes.
+  Keep uncertain creates pending until a matching creation receipt arrives
+  and prevent retries from extending the original deadline.
+- Keep an unconfirmed agent tool setup save pending across navigation.
+  Require a newer private revision to reconcile it by reading. Prevent
+  failed reads and rejected retries from enabling a fresh submission.
+- Show requested access, test status and budget differences when reviewing
+  new and saved agent drafts. Keep pending budget reads active on entry to
+  Review and preserve the requested limits on save.
+- Add a read-only Runs panel with paginated groups, tasks and exact
+  extension versions. Reject mismatched records and clear results on
+  access changes. Server integration remains open.
+- Reset workspace file and suspension controls together when switching
+  workspaces, preserving unresolved commands in the session.
+- Show extension installation steps and permission reasons in Project Tools
+  and Tenant Foundation. Review the exact target, package and agent roles
+  before admission. Preserve edits and keyboard focus when returning to
+  the form. Activation remains unavailable.
+- Check earlier model responses and tool results against the controller's
+  retained records and current authority. Reject missing or substituted
+  receipts, conflicting artifact identities and oversized originals.
+  Reset prefix reuse when the producing record changes.
+- Verify retained Responses dispatches and bounded function-call streams.
+  Preserve fragmented arguments and output order across interleaved calls.
+  Withhold the entire batch on a failed sibling, incomplete response,
+  conflicting identity or missing transport closure.
+- Compare prepared Responses requests with authorized input groups, the
+  selected cache option and the full token reservation. Reject changed
+  numeric literals, incomplete tool exchanges, expired decisions and
+  revoked sources before returning the request.
+- Check service cache choices against the original profile and current
+  restrictions. Validate disjoint token counts in qualification and
+  capability records. Check reservation bounds, price revisions and
+  independent evidence for no-charge releases.
+- Keep invocation tests on the registered M70 migration prefix and verify
+  rejection of floating-point safeguard limits and connection revisions.
+  Check the current browser and server schema inventories independently.
+- Check each agent's resolved model and prompt cache choice against current
+  project evidence. Preserve admitted options across default changes and
+  reject mismatched prepared requests or revoked choices.
+- Check repository changes against the assigned files, original Git objects
+  and exact checkout attempt. Reject conflicting target edits and unreviewed
+  file or mode changes in combined results. Track unresolved checkout
+  cleanup independently of each repository's reported outcome.
+- Render the first admission response and retries from the saved receipt.
+  Check current project permissions before replay. Reject a changed
+  connection request under a retained key before looking up a new identity.
+- Show current prompt caching choices for an existing saved agent model.
+  Recheck the reviewed model before a changed selection can be submitted.
+  Keep deployment-only definitions out of the generated browser schema.
+- Check combined project changes against current agent, integration and
+  credential grants. Cover removed bindings, indirect destination changes
+  and revoked access to connection retries and operation status.
+- Preserve full timestamp precision when comparing public-web price limits.
+  Check Research scope, disclosure, proposal and grant inputs before
+  proposing a reservation. Keep uncertain charges separate from usable
+  reports and withhold late results from expired or canceled tasks.
+- Exercise signed login and sensitive reauthentication through a local
+  HTTPS issuer. Verify unchanged lease deadlines during issuer outages
+  and account refusals, including server rejection of the expired cookie.
+- Test federation upgrades through migration 71, including credential
+  rotation, concurrent activation and retirement, login and receipt replay.
+  Confirm that new writes fail safely when receipt storage is unavailable.
+- Verify Memory deletion acknowledgments against a separate journal
+  reader. Check restored denials against the complete protected manifest
+  while serving and prior writers remain fenced.
+- Add the Memory governance workflow and Activity registration for the
+  Temporal Go SDK. Limit retries to registration reads and preserve
+  deletion holds. Share bounded JSON decoding with the Case worker.
+- Check Memory retry identity and current receipt access before returning
+  an original admission response. Validate ingestion status independently
+  and reject incomplete projection results on completed ingestions.
+- Validate supplied diagnostic query limits, current scope and recorded
+  usage before returning coverage information. Distinguish measured zero,
+  empty results, denied access and missing collection. Compare Memory and
+  diagnostic timestamps without losing fractional precision.
+- Select Memory revisions by valid time and recorded sequence, preserving
+  prior answers after a correction while checking current access and
+  deletion. Keep intentions distinct from actions with independent proof.
+- Recheck saved Memory extraction inputs against current owner observations.
+  Reject revoked dependencies, changed lineage, reused owner decisions and
+  altered job limits while preserving the historical check.
+- Derive the task resource view from the current decision and launch.
+  Recheck expiry after measuring the brief. Drop optional references
+  under load shedding while retaining mandatory claims and effects.
+- Prepare bounded task briefs from the original objective, active claims
+  and independent records. Preserve mandatory work and uncited lineage.
+  Recheck current access before returning a brief or reporting overflow.
+- Add bounded literal evidence search and anchored UTF-8 excerpts over
+  immutable registered bytes. Recheck access before returning a page.
+  Reject invalid token counts in both history and evidence responses.
+- Exercise inert extension storage, scope mismatches and malformed ZIPs
+  on local versioned storage. Check API denials and empty inventory across
+  the database upgrade without configured quarantine storage.
+- Add private task-observation cursors and bounded page rendering. Advance
+  past hidden rows without skipping evidence that did not fit. Refuse
+  expired, altered or differently scoped continuations.
+- Verify tenant isolation and Knowledge administration denials across the
+  database upgrade with two signed logins and unchanged session activity.
+- Preserve the original retrieval deadline, scope and consumed allowance
+  when converting a reserved allocation into a ranking budget. Refuse
+  mismatched, exhausted or unresolved receipts.
+- Check pending Slack direct-message project choices against the linked
+  user, current lease, event and message digest. Return only the minimal
+  receipt to the authorized user. This internal component enables no route.
+- Clone SDK payloads in the Case loader size tests to avoid copying locks.
+  Create protected loader fixtures under the physical temporary directory
+  so they can run on hosts whose default temporary path includes a symlink.
+- Declare the Case worker's existing Temporal Go SDK v1.44.0 dependency
+  directly so the offline module check passes without a version change.
+- Reject floating-point revisions, token counts and safeguard or helper
+  limits in agent drafts before saving or returning a retry receipt.
+  Preserve fractional temperature settings.
+- Roll back ticket intake and return HTTP 503 when the required notification
+  table is absent. A failed request leaves no ticket or retry receipt.
+- Derive a proposed budget request for each direct web read from the
+  qualified credit ceiling and price. Reject stale bindings, exhausted
+  limits, late deadlines and amounts outside the ledger range.
+- Check normalized public-web results against the admitted tool, policy
+  and limits. Preserve retrieval failures, order and truncation without
+  counting Search snippets or Map links as verified pages.
+- Recheck approval authority after a retry waits for its database lock.
+  An expired delegation now hides both approval and denial receipts.
+- Report a calendar preview as complete when the requested limit exactly
+  matches the eligible slots. Ignore timezone padding and skipped local times.
+- Recheck the session before returning a retry conflict or expired receipt.
+  A session that expires during a database wait receives HTTP 401 without
+  the original Location or expiry.
+- Preserve the API import mode during identity and connection restart tests.
+  Verify replay across upgrade and a single concurrent disconnect operation.
+- Validate project prompt-cache defaults and explicit selections against
+  the effective policy, serializer and qualified options. Reject stale
+  choices, unverified bypasses and unsupported retention or scope claims.
+- Refresh the current prompt-cache validation inputs while retaining the
+  original inventory and mandatory signature checks.
+- Verify logout, administrator revocation and replay across two local API
+  processes. Keep each process's module records separate during startup.
+- Test the M62 identity lease migration from M61 through the current M71
+  ledger, including corruption, rollback and replay.
+- Return HTTP 503 when the database denies the service permission to write
+  a required idempotency receipt. Roll back the provisional change and
+  preserve authorized replay of existing receipts.
+- Reject malformed reservation parents, self-references and mismatched project
+  allocations before SQL. Enforce the 256 KiB limit while encoding the vector.
+- Exercise reservation rollback and replay from the original M46 ledger.
+  Check retained charges and refused writes after upgrading to M71.
+- Bound task graph commands during canonical encoding. Keep the existing
+  16 MiB byte limit and the exact replay bytes of accepted commands.
+- Restore the M50 and M51 rollback and replay checks. Verify that upgrading
+  to M71 preserves saved tool setup and outstanding resource charges.
+- Verify ordinary M71 and installed M72 publication prerequisites separately.
+  Check the specific database error for each refused source write.
+- Reject malformed project selectors on the session endpoint and invalid
+  transaction identities before entering a tenant or project scope.
+- Run resource migration drift tests against the original M70 schema.
+  Verify the populated M69 to M70 to M71 upgrade, replay at each boundary
+  and rejection of the older migration after advancement.
+- Reject stale catalog gateway boots before tenant lookup. Recheck the
+  original gateway and both the operation and staged credential deadlines
+  after lock waits and before committing a claim or dispatch.
+- Refuse gateway boots, saved receipts and read-only responses when a
+  certificate or registration expires during the last database read.
+- Check all 14 generated authoring definitions against the canonical schema
+  and catch missing or unexpected browser coverage of tool setup.
+- Remove duplicate invocation table creation from the draft fixture and
+  verify the migrated tables through the existing read-only observer.
+- Reconcile specialist API checks with the current generated contracts.
+  Preserve the 1,218 original members and reject unexpected additions,
+  changed declarations and unreviewed runtime dependencies.
+- Verify the fixed resource-control schema in source distributions and
+  wheels. Reject resource substitution, duplicates and wheel links. Check
+  the installed loader in the smoke test.
+- Update specialist build checks for the current package data, including
+  the two permission files and the exact support instruction inventory.
+- Update the historical login checks for the current package inputs and
+  reviewed test callers. Verify all three migration ledgers on fresh setup
+  and upgrade, including original timestamps and unchanged replay.
+- Align five specialist launch examples across the backend and frontend
+  tests. Keep the original corpus intact and verify that missing or invalid
+  model-call limits still fail validation.
+- Reject gateway registration or designation changes during boot, load
+  handling and receipt replay. Recheck the certificate, registration and
+  publication deadlines together before load writes and commit.
+- Check protected-control receipt transitions, retry identity and the
+  four-call limit. Reject contradictory object identities across the launch,
+  attempt and receipt. Keep unknown outcomes closed.
+- Validate eight supplied material responses and enforce the earliest
+  original deadline on both clocks. These local checks leave live
+  acquisition, dispatch and Lease release disabled.
+- Restore the model profile in the replacement-plan test fixture so it
+  exercises refusal before any fixture or child work starts.
+
+- Validate the fixed protected-control attempt record separately from the
+  pre-Job launch intent. Reject malformed Helm and Flux observations, invalid
+  workload references and unapproved material fields before use. Check Helm
+  attempt records against their launch inputs and expected storage name.
+
+- Check current Knowledge role events against the stored role or deletion
+  tombstone. Reject inconsistent revisions, permission changes and scopes.
+- Verify rollback of a mismatched delivery and its charge, rejection of a
+  second Case observation under another attempt ID, Funding component
+  digests and enrollment version changes after the final readback.
+
+- Extend private Knowledge role and audit checks together for the three
+  project permissions. Preserve the historical catalog and built-in roles.
+  Verify signed capture, current delivery and rollback on denied writes.
+- Exercise private Case storage on PostgreSQL after advancing the synthetic
+  fixture to M71. Keep the enrollment guard and issuance restrictions intact.
+
+- Derive initial Funding limits from policy and accounting records. Check
+  all three enrollment readbacks, reject reused operation IDs and distinguish
+  the two installation profiles. Keep publication disabled and observe
+  uncertain writes without resending them.
+- Include federation disablement in Knowledge revocation checks. Reject
+  incomplete journal collisions and missing or substituted current deliveries.
+- Add a read-only Case scan that requires all 32 table locks and checks shared
+  limits before reading values. Keep grant issuance disabled.
+
+- Check Funding absence against the verified assembly and enrollment, and
+  validate the physical accounting change for one new allocation.
+- Add Case v4 reserve accounting and a 32-table source comparison. Keep
+  issuance and migration registration disabled.
+- Add the private Knowledge grant receiver, journal projection and finite
+  storage limits. Preserve existing access writers and public routes.
+
+- Add private Funding preparation, transaction custody and exact receipt
+  checks. Keep publication disabled and never resend an uncertain write.
+- Add the private corpus-grant codec, capture owner and explicit component
+  migration. Preserve existing routes, journals and ordinary installation.
+
+- Define five corpus-grant admission records and add 45 structural examples.
+  Refresh the packaged schema copies and Python and frontend identity checks.
+  Current routes, journals and migration registration stay unchanged.
+
+- Add the private Case verification owner and Go 1.26.11 observer. Preserve
+  model checks and keep issuance, publication and migration registration closed.
+
+- Integrate the fixed corpus-grant Human metadata reader with 458 destination
+  cases, preserving existing browser content checks and session activity.
+- Register Archive M72 and postconditions v22 for fresh Application installations
+  with authenticated context. Preserve historical checksums and keep the
+  context-free migration path at M71.
+
+- Integrate authenticated application context with strict origin/schema validation
+  and 234 destination cases; preserve fresh-only migration boundaries.
+- Integrate distinct publisher custody and actual carrier validation with 2,377
+  destination cases, keeping genuine/runtime authority separate.
+- Select corpus-grant metadata administration, immutable decisions and authenticated
+  authorization delivery; prepare the fixed Human reader first.
+
+- Integrate bounded process-capture source with 238 destination tests and reviewed
+  interruption cleanup; retain the separate Linux and runtime qualification.
+- Select distinct publisher-purpose custody and exact carrier-size validation,
+  preserving historical observation originals and current-policy refusal.
+
+- Select authenticated application installation context transport from the
+  original fresh-installation lineage, preserving migration and runtime gates.
+
+- Integrate the pure corpus-grant records, replay-safe transitions and five
+  canonical schemas; verify 592 destination cases while preserving historical
+  schema guards, prior definitions and generated SQL. Keep genuine authorization,
+  persistence and runtime qualification separate.
+
+- Integrate the reviewed pure Case seal codec and verify 367 destination cases,
+  preserving the separate authenticated-original, SQL and runtime boundaries.
+- Select bounded Linux process capture with exact interpreter, namespace,
+  cgroup and challenge records; keep launcher authority and Linux qualification
+  separate from source preparation.
+
+- Select five bounded corpus-grant records and a pure transition planner with
+  denial-preserving replay and separate schema integration.
+- Integrate exact funding predecessor verification, including strict types for
+  historical rows removed during projection and retained regression evidence.
+
+- Select the pure Case seal codec with closed request/result records and explicit
+  non-authority boundaries; reconcile census and loader source-delivery guides.
+
+- Integrate model consumer access against the current packaged schema, preserving
+  strict digest refusal and identical generated SQL. Add seven regression cases
+  and verify the complete 47-case destination cohort; retain native and runtime
+  qualification limits.
+
+- Integrate local custody closure with valid post-close reconciliation and
+  insertion-time protection against forged historical close counters.
+- Integrate closed funding source identities and exact capture-order mechanics;
+  verify their combined source behavior while retaining runtime proof limits.
+- Select the complete fixed funding predecessor comparison and explicitly
+  separate M73 fixture composition from the M71-only custody migrator.
+
+- Implement pure funding/partition records and the forward physical projection;
+  verify their combined source/unit behavior without claiming funding authority.
+- Select closed funding source identities, same-grant root replay and fixed
+  Domain reservation identity; refuse all-zero first partition materialization.
+- Select the terminal caller/test scope and atomic completion, Q, operation and
+  source-tail commit while preserving no-resend and no-refund boundaries.
+
+- Select separately approved application funding originals and same-transaction C10 parent/child reservation and grant association, with the allocation gate before dependent source/Human reads. Preserve existing debit ownership, historical evidence and uncertain holds; genuine bootstrap, ordinary installation and current/runtime qualification remain open.
+Select three finite application project-partition contributions for immutable original storage, shared current source accounting and genuine same-transaction materialization. Preserve historical declarations, migrations and evidence. Require the separately scoped ConfigurationDatabase publisher participant and complete catalog predecessors; this selection adds no implementation, installed or runtime qualification claim.
+- Select a four-file pure allocation/partition record component with canonical
+  content checks and no authority or ambient effects. Keep SQL, genuine custody
+  and installed/runtime qualification separate.
+
+- Implement the first nine-path joint allocation gate source component with
+  bounded records, protected admission, immutable denial/completion and forward
+  catalog verification. Independent review and 968 unit/34 disposable SQL checks
+  pass with preserved dependencies and verified cleanup. Local Domain enforcement,
+  genuine owner integration and ordinary/current/installed/runtime proof remain open.
+
+- Select joint allocation custody with separately approved originals, reserved
+  bootstrap metadata, protected local completion seals and three-domain close
+  enforcement. Preserve financial accounting, historical evidence and current
+  refusals; implementation and ordinary/genuine qualification remain open.
+
+- Select genuine empty-application bootstrap and fourteen-path import accounting,
+  including existing callers. Preserve custody and historical evidence;
+  implementation and qualification remain open.
+
+- Record the separate rewrite-rule catalog correction to allocation metadata preparation. Preserve
+  the original 902-check cohort and corrected 49-case SQL cohort, including their 39-case overlap
+  and ten reproduced refusal controls. Retain the separate passing destination cohorts and all
+  failed or admission-invalid trials; current-policy admission stays closed and full delivery
+  credit is unchanged.
+
+- Record the composed eight-path Domain amount component: strict four-amount
+  requests and seven nullable/no-default fields preserve unavailable historical
+  capacity. Retain 339 component cases plus one separate reference check and
+  the overlapping 251-case destination backend cohort with verified cleanup.
+  Ordinary registration and genuine/current/installed/runtime proof remain open.
+
+- Select four-path application enrollment candidate preparation from
+  authenticated originals. Preserve detached nonauthorizing output,
+  external custodian approval and provisioning, and the existing shared
+  verifier's protected-authority checks. No authority file, SQL enrollment
+  or permission grant is produced by preparation.
+
+- Compose the reviewed fourteen-path activate source-accounting component, preserving
+  original-owned transaction boundaries, exact predecessor identity and authenticated retained
+  replay. Retain 940 unit passes and three native catalog/refusal checks separately from the
+  overlapping 1,803-case combined destination unit cohort. The separate combined native cohort
+  passes 52 selected cases with verified cleanup; ordinary registration, public activation,
+  grant/completion accounting and genuine/installed qualification remain open.
+
+- Record the reviewed six-path project-partition declaration component and
+  449 retained source/synthetic-signature cases. The overlapping combined
+  destination unit evidence passes 860 distinct cases across two cohorts.
+  Preserve all failed trials and separate M71 import/bootstrap, current-source
+  participation and project-capacity qualification.
+
+- Integrated the bounded ASA execution-selection carrier and original-bound reader, including
+  process/thread/loop and SQL-worker provenance checks. Retained source evidence: 406 passes and
+  three signed skips; genuine current authority, registration and runtime qualification remain
+  unqualified. - Integrated the five-path allocation assembly component with persisted intent,
+  ordered enrollment and unchanged-command replay. Retained evidence: 190 distinct cases,
+  including two installed storage cases using authority doubles and synthetic genesis; complete
+  operational assembly remains unqualified. - Integrate the reviewed unnumbered protected Case
+  terminal-census component, retaining 54 distinct fixture controls and separate genuine
+  seal-entry, installed and workflow qualification limits. - Retain the earlier
+  publication-original preparation evidence: 255 unit checks and five synthetic-table PostgreSQL
+  cases, with pre-SQL persistence refusal at that freeze. Later source-accounting composition
+  preserves these historical limits; public activate remains 503.
+
+- Integrate the corrected eight-path internal runtime request source component.
+  Preserve authorized historical replay across permission-catalog changes and
+  require exact integer revisions throughout original audit/outbox evidence.
+  Retain 377 distinct passing controls and all prior failures. Genuine
+  original-owner atomic persistence, current-authority races, public ingress
+  and installed qualification remain unproven.
+
+- Integrate the reviewed model draft-admission activity correction, preserving
+  same-owner transaction and cancellation boundaries. Retain ten backend controls
+  with explicit synthetic custody seams and unqualified genuine admission.
+- Integrate bounded pre-Job launch observation with actual-original lifecycle and
+  synthetic-record signed-pack evidence; genuine current observation remains blocked.
+- Integrate the unnumbered Case notification-original source/catalog contribution.
+  Retain the M71 runtime admission blocker and unqualified original-production behavior.
+- Verify the combined 650-case destination unit cohort after three fixture-import
+  alias corrections. Preserve all other component bytes and count the repeated cohort
+  once; full feature and delivery-unit acceptance remain unchanged.
+
+- Clarify the publication-plan producer uses the existing original domain-enrollment
+  owner and protected continuation, preserving separate configuration-observer
+  custody and all exact owner-type checks.
+
+- Select closed allocation publication records and five protected metadata stores,
+  with immutable tenant ancestry, exact historical replay and reserved terminal
+  revocation capacity. Preserve current-policy refusal pending authentic assembly,
+  supported Domain originals, caller integration and ordinary migration qualification.
+- Select the five-path protected Case terminal census with narrowly scoped graph
+  visibility, READ COMMITTED and VOLATILE enforcement, fixed locking and
+  older-snapshot refusal controls. Preserve ordinary RLS and separate terminal
+  writer, enrollment and workflow qualification.
+- Select bounded publication-attempt originals and a separate successor-catalog registration
+  prerequisite, preserving historical migrations and requiring genuine publisher authority, whole-P
+  gateway evidence and atomic activation before publication success.
+
+- Select the bounded signed ASA execution-selection carrier and current active C10
+  reader, preserving Registry v4 and separate service-registration/Run qualification.
+
+- Deliver historical/current permission-resource separation with original migration
+  source checksums preserved; destination source and installed migration checks pass.
+- Select bounded pre-Job launch observation with independent birth/current inputs,
+  joined lifetime and no launch effects.
+- Select immutable Case notification originals and the later Case-local inbox contract;
+  keep terminal sealing gated on complete protected census authority.
+
+- Deliver the reviewed Knowledge metadata reader with explicit administration permission
+  and inert output; 416 destination unit and two signed/TLS fixture checks pass.
+  Actual database and installed qualification remain unrun.
+- Deliver the reviewed unnumbered Case seal-purpose registration with an independently
+  qualified two-CHECK successor; 132 unit and 53 native destination component cases pass.
+  Genuine enrollment, terminal sealing and complete workflow qualification remain separate.
+
+- Select immutable M39 permission-data validation and a separate current vocabulary,
+  preserving historical checksums and current permissions; forward SQL remains separate.
+- Compose the reviewed native protocol correspondence component with 865 passing
+  destination checks, preserving failed fixtures and separate runtime qualification.
+- Deliver the reviewed Go command-loader Activity with bounded SDK decoding, joined
+  cancellation and strict in-entry refusal; 380 destination race cases pass. Native SQL,
+  installed authority and complete workflow qualification remain unfinished.
+
+- Integrate reviewed enrollment and model-draft source components with 332 and
+  682 destination controls. Retain native migration-data and revision-visibility
+  blockers without granting installed or runtime acceptance.
+- Select the original-owned Knowledge source-capability metadata reader with
+  explicit administration permission, active-publication joins and inert output.
+- Select Case seal-purpose registration with complete predecessor/successor
+  catalog checks and unchanged historical purposes; terminal sealing remains open.
+
+- Integrate the Registry v4 source component, explicit Knowledge permissions and
+  generated consumers with 839 destination controls; native and installed
+  qualification remain separate.
+- Select the fixed-census model-draft source family and original-owned internal
+  admission, preserving actual Human checks and atomic replay semantics.
+- Select the bounded Go command-loader Activity, distinct custody, joined
+  heartbeat cancellation and explicit nonretryable unavailable-load behavior.
+
+- Integrate Workspace lifecycle source accounting and authenticate detached
+  owners before lease access; 227 destination checks pass. Genuine enrollment
+  and private ingress remain separate.
+- Separate enrollment source prerequisites from downstream Controller acceptance
+  so the existing five-path producer can proceed without a dependency cycle.
+
+- Integrate the signed v2 model-call ceiling through plans, grants, claims and
+  retained provenance, preserving historical evidence and current-policy refusal.
+  Correct isolated test import ordering; 187 destination controls pass.
+- Select RegistryBundle v4 for combined native-protocol and GitHub source-scope
+  declarations, explicit Knowledge permissions and unchanged historical inputs.
+  Implementation and genuine runtime authority remain separate.
+
+- Integrate the fixed resource schema asset and correspondence guard, preserving
+  historical migration inputs. Destination contract/store checks pass after both
+  caller corrections; genuine runtime authority remains separate.
+- Integrate the Message Activity with normal/race Go and twelve destination
+  SDK/SQL/mTLS checks, preserving separate startup, polling and enrollment proof.
+- Compose current Controller callers with 186 destination unit checks; retain
+  the unreachable storage oracle and missing native authority checks explicitly.
+- Select current model template/plan version 2 with a strict signed model-call
+  ceiling, preserving fixed historical accounting and current-policy refusal.
+
+- Freeze historical configuration template/plan interpretation independently
+  of current admission; 258 destination checks pass without adding authority.
+- Correct the signed preview fixture's Application ledger and derived binding
+  digest before signing, preserving Knowledge/Memory and installed product bytes.
+- Refuse cross-family source/model claims before reading configuration fields,
+  preserving history when workspace and model operations share an identifier.
+
+- Integrate the authenticated Case command loader with 144 destination controls
+  for current joins, bounded ordered disclosure, shared-pool transport and
+  cancellation. Ordinary installed/Temporal qualification remains separate.
+
+- Correct current replay and signed preview fixture selection; four PostgreSQL
+  and two pure selector cases pass. Select the closed workspace lifecycle
+  source-accounting component, preserving historical migration closures and
+  the separate genuine ingress/enrollment prerequisites.
+
+- Integrate the GitHub records, custody and fixed transport component with 169
+  passing destination controls. Preserve cancellation when cleanup fails and
+  retain cleanup uncertainty without duplicate deletion. Live provider,
+  activation, enrollment and Knowledge authority remain unqualified.
+
+- Correct synthetic installation fixtures to use actual source checksums and
+  separate current catalog checks from immutable M71 replay. Three PostgreSQL
+  controls pass; fixture origins remain explicitly unauthenticated.
+
+- Authenticate Archive M72 inventory through its fixed historical metadata and
+  49-file import closure, preserving current-owner independence and actual source,
+  origin and catalog checks. All 128 destination controls pass; ordinary
+  registration and installed qualification remain separate.
+
+- Integrate the protected-control chart projection and operation Service.
+  All 303 destination controls pass, including 64 actual Helm cases; runtime
+  custody, effective guard and Kubernetes isolation remain unqualified.
+
+- Integrate the Archive transaction and exact catalog successor; all 111
+  destination checks and 46 independent resource absence observations pass.
+  Ordinary registry adoption, current-source HTTP admission and genuine
+  object-storage/scanner custody remain separate work.
+
+- Specify inert GitHub denial evidence, fixed SecretRef binding and recovery
+  identifier semantics for connection preparation. Independent issuer approval
+  and genuine access isolation remain later-owner qualification requirements.
+
+- Select the six-file GitHub App connection preparation with exact repository,
+  commit/blob and denial bindings, one-shot credential custody and bounded
+  cancellation. It grants no connection activation or Knowledge access.
+
+- Integrate authenticated Run-human evidence with exact OIDC originals,
+  same-transaction current checks and final invalidation; 841 destination checks
+  and 83 cleanup observations pass. Public project admission and full Run
+  qualification remain separate.
+
+- Integrate the closed Case-loader credential preparation; 302 destination checks
+  and 34 cleanup observations pass while initial/message bytes remain unchanged.
+  Select the bounded authenticated command loader over the existing service pool,
+  preserving ordered resolution and the pending-worker boundary.
+
+- Select Archive M72 and fresh postconditions v22, with exact catalog-delta
+  verification, preserved historical migration closures and separate core,
+  registration and genuine custody contributions.
+
+- Integrate nineteen Archive frontend observation cases while preserving current
+  policy fields, suspension and retry controls. All 76 focused DOM/unit cases
+  pass; backend Archive and installed qualification remain separate.
+
+- Select the separate Case-loader credential preparation contribution, preserving
+  initial/message bytes and historical migrations. Current loader service,
+  ordinary installation and Temporal polling remain separate work.
+
+- Integrate the distinct Go Case-message client and shared fixed custody/transport
+  profiles. Recheck expiry after credential-file reads and cancellation before
+  receipt acceptance; retain historical receipts and separate credential purposes.
+  Focused destination normal/race checks pass; SDK composition and genuine
+  installed worker qualification remain separate work.
+
+- Select the authenticated Run-human evidence producer over actual Domain session
+  and retained OIDC lease custody. Require same-connection current authority,
+  exact originals and post-wait checks, without creating Run or workflow state.
+  Correct the stale inventory of implemented HumanLease issuance and SQL custody.
+
+- Integrate the reviewed private Case-message route and shared command-control
+  pool. Current-source verification passes 42 unit and 34 local TLS/SQL checks,
+  with 68 independent cleanup checks. Preserve failed trials and separate
+  genuine enrollment, installed transport and Temporal delivery.
+
+- Select the exact protected-control launch projection and chart/fixture/helper
+  composition, plus a distinct Go Case-message client and subsequent SDK Activity.
+  Preserve historical receipt semantics and separate startup authority from
+  component implementation and installed qualification.
+
+- Integrate the protected-control deployment/packaging catalog and plan predicates.
+  Reuse its fixture step and release in selector checks and reconcile the exact
+  3,615-fixture registry. Chart and runtime isolation remain separate work.
+
+- Integrate current M71 reader admission, protected-control selection, exact Case
+  message-purpose SQL binding and final-guard deadline controls. Preserve the
+  historical timeout and transport failure evidence; runtime authority and
+  installed transport qualification remain separate.
+
+- Integrate M71 current-source registration and exact authenticated-runtime catalog
+  normalization with 834 destination checks, preserved historical checksums and
+  separately verified component-wheel/local signed-original evidence. Current
+  readers and production authority remain separate work.
+
+- Integrate current message-purpose credentials and registration with preserved
+  initial bytes and purpose-bound digests; 612 destination checks pass. Keep
+  cluster authority, ordinary installation and private dispatch unqualified.
+
+- Integrate reviewed Case-message SQL with minimum source-expiry checks at final
+  return and atomic late-refusal rollback; 149 destination checks pass. Preserve
+  fixture-only proof limits and original failing evidence.
+- Select the finite protected-control packaging and pure selection compiler,
+  preserving original custody and separating runtime qualification.
+
+- Integrate the unnumbered Case purpose-schema contribution with exact catalog
+  checks and preserved initial records. Independent review and 208 destination
+  checks pass; genuine message enrollment and numbered installation remain open.
+
+- Integrate reviewed browser/OIDC source fixtures with local TLS routing and
+  joined cleanup, verified by 41 destination cases and separate bounded harness
+  trials. Preserve genuine issuer, installed-login and network proof limits.
+
+- Select exact authenticated-runtime normalization for twelve declared trigger
+  arguments in complete source catalogs. Preserve all other metadata and
+  historical migrations; source repair and installed qualification are pending.
+
+- Select distinct current Case-message enrollment, an immutable unnumbered
+  purpose-schema contribution and one private command-control pool. Preserve
+  historical initial-create records; genuine installed dispatch remains pending.
+
+- Select the message-specific Case SQL writer and negative initialization
+  outcomes, preserving distinct enrollment purpose and service-login authority.
+- Select an isolated immutable M71 migration closure within the existing
+  128-path inventory limit. Preserve historical checksums and keep current
+  installation, reader and controller owners outside that closure; delivery is pending.
+
+- Integrate the unnumbered M70/C5-to-v3 current-source component with independent
+  catalog checks and 97 source plus 97 ordinary installed tests. Preserve all
+  70 historical checksums; numbered registration and genuine originals remain open.
+- Correct initial-writer foundation and lifecycle lock acquisition order with
+  114 focused cases and independent review. Preserve identities, outcomes and
+  historical migrations; existing-database upgrades remain separately qualified.
+
+- Integrate committed-human Case conversation reads with current per-original
+  authorization, bounded authenticated pagination and native reader checks.
+- Qualify ordinary M70 C5 registration in source and installed component modes;
+  preserve explicit historical M69 fixtures and correct the runtime-role oracle.
+- Specify the composed Case lock order and its bounded initial-writer correction,
+  retaining distinct migration and Case service-login authority.
+
+- Integrate bounded local release-artifact signature verification, preserving
+  original cleanup custody and explicit runtime/network qualification limits.
+- Specify the existing Case conversation endpoint's committed-human snapshot
+  reader, current authorization, cursor and independent verification contract.
+
+- Integrate reviewed authenticated packaged-chart dependency closure with current
+  source and ordinary installed qualification, retaining explicit origin,
+  rendering, network and runtime proof limits.
+- Integrate the pure source-tail reserve and 30-source physical/storage
+  composition with same-transaction savepoints, positive-only growth, complete
+  catalog checks and original Q/operation joins. Runtime authority and numbered
+  registration remain separate.
+
+- Add the canonical protected public-API startup command with validated TLS-byte
+  custody and joined cancellation/error cleanup. Retain the installed-login
+  qualification gap explicitly.
+- Select bounded activation model-input access and protected-control original
+  custody contracts, including fixed rechecks, original expiry and SQL-owner
+  attribution. Implementation and runtime qualification remain separate.
+
+- Retain the accepted authenticated packaged-chart dependency contract for current-source
+  revalidation. Its limited format and source/installed proof obligations remain explicit;
+  implementation and runtime qualification are pending.
+
+- Preserve pending verifier cleanup through release-manifest authentication, retaining
+  the original process and directory owner while keeping ordinary diagnostics sanitized.
+
+- Advance current Knowledge, Memory and Automations schema pins while preserving exact
+  predecessor rejection, fingerprint semantics and historical migration inputs.
+
+- Align current resource-validation schema pins with the accepted Case service schema while
+  retaining exact predecessor refusal, schema-bound fingerprints and immutable history.
+
+- Restore immutable worker credential migration inputs and route current preparation through
+  separate current owners, preserving original wire types and initial-only registration.
+
+- Integrated the unnumbered C10 v2 storage owner and exact forward/catalog checks, preserving
+  lease custody, complete-history replay, CAS and savepoint rollback. Positive growth and
+  ordinary runtime writers remain refused; numbered and installed qualification remain separate.
+
+- Added the Case initial-create Activity, private mTLS client and protected credential custody.
+  Invalid empty certificate chains now refuse without opening a connection or retaining file
+  descriptors or the custody lock.
+
+- Prepare five separated Case credential purposes under a shared custody bound
+  and four inert service logins with complete credential and pool accounting.
+- Integrate authenticated original-wheel source capture and bounded expected-code
+  compilation. Preserve unavailable execution and bootstrap qualification.
+
+- Integrate bounded C10 v2 tail preparation and private 25-source transaction
+  capture while preserving historical interfaces and refusing ordinary writers.
+- Add original-owner capability records that retain unavailable execution
+  evidence; bind both Temporal poll requests to the authenticated worker peer.
+  Verify combined component checks without claiming complete runtime delivery.
+
+- Integrate the reviewed M69 C10 catalog with complete incoming foreign-key
+  validation and unchanged runtime privileges.
+- Add inert Case verification records preserving unavailable evidence and
+  measured budget violations; select peer-bound Temporal poll validation.
+
+- Integrate reviewed nonspending model-choice preparation with exact defaults
+  provenance, fresh-entry lock refusal and savepoint-aware lock custody.
+- Define missing-evidence and measured-violation handling for Case verification
+  records without treating structural validation as authenticated proof.
+
+- Select closed Case staged-worker verification records and original-owner
+  integration in existing I-09 stores, preserving model publication restrictions.
+- Specify fresh-entry and savepoint-aware defaults-lock checks for model-choice
+  preparation, with explicit limits on active-publication fixture evidence.
+
+- Integrate private initial-Case mTLS transport with COMMIT acknowledgment and
+  joined startup/request/shutdown cleanup. Verify cancellation regressions and
+  preserve prior failed or intervened trials separately from final qualification.
+
+- Adopt corrected C5 resource custody storage on current schema inputs; preserve
+  revoked-registration alias refusal and add ordinary-migration prelaunch guards.
+  Record offline checks separately from pending native and runtime qualification.
+
+- Integrate retained C10 provenance accounting and immutable activation candidate
+  binding reads, preserving original authority and transaction custody. Record
+  focused local evidence and the remaining forward migration, model consumption
+  and runtime requirements.
+
+- Register application M68/postconditions 18 for ordinary invocation custody,
+  preserving historical source closures and exact M67 nonapplication correspondence.
+  Verify current and historical migration paths and ordinary HTTPS invocation
+  fixtures; signed installation and successful activation remain separate.
+
+- Select the transaction-bound activation candidate adapter over current stored
+  originals, authored settings and packaged purposes, preserving Run binding,
+  model resolution and successful activation as separate owners.
+
+- Implement the fixed initial-Case SQL writer with current authority before replay,
+  canonical atomic journal outcomes, cancellation refusal and exact catalog checks.
+  Preserve fixture-only evidence and separate transport, ordinary migration and
+  genuine publication qualification.
+
+- Select fixed retained C10 provenance joins for existing accounting capture,
+  preserving historical liabilities, observation formats and separate current
+  spending and terminal-tail authority.
+
+- Implement original-owner Knowledge/Memory inventory with policy authentication
+  before SQL locks, complete seven-source visibility, shared bounds and empty-only
+  admission. Preserve application capture and refusing positive enrollment.
+- Select application M68/postconditions 18 for ordinary invocation registration;
+  preserve historical closures and Knowledge/Memory M3 while qualification remains
+  separate from activation.
+
+- Implement authenticated pending activation invocations, immutable original
+  custody, current reads and atomic cancellation during disablement. Reconcile
+  runtime and documented permission maps, schema consumers and generated types;
+  ordinary migration registration and successful activation remain pending.
+- Generate the recursive Case Jira JSON union as a named TypeScript alias,
+  preserving its canonical schema and rejecting unexpected recursion shapes.
+
+- Select combined current agent read and manage permissions for invocation-aware
+  disablement, including historical replay; preserve the existing command body
+  and concrete current-authority issuer.
+
+- Register ordinary fresh domain-enrollment successors as application M67 and
+  Knowledge/Memory M3, preserving every historical migration source. Reject
+  runtime-role memberships in the common catalog verifier, including membership
+  that permits `SET ROLE` without inheritance. Verify both dispatcher and direct
+  replay paths; signed fresh-original and installed qualification remain separate.
+- Define the concrete initial-Case SQL writer, canonical atomic journal outcomes,
+  current authority before replay, commit acknowledgment and cancellation refusal.
+  Keep fixed SQL and private transport implementation packs separate from genuine
+  Case publication, worker delivery and Jira effects.
+
+- Implement closed Case Jira qualification, payload and operation records with
+  bounded pure preparation, complete readback and historical replay comparison.
+  Constrain create and readback by the narrower integration deadline; preserve
+  exact schema hash and byte-length checks across all current consumers.
+- Integrate the current artifact-destination correspondence observer while
+  preserving allocation observation. Correct the configuration-review fixture's
+  deployment binding and verify composed regressions; fresh native and installed
+  qualification remain separate.
+
+- Add bounded domain-enrollment records, historical custody, inventory checks and
+  reserved closure mechanics. Preserve refusing behavior until genuine forward
+  schema authority, nonapplication inventory visibility and the retained C10
+  writer are implemented; the new catalog remains an unnumbered fixture.
+- Add the third inert initial-Case writer login, strict three-pool and credential
+  separation, and the Case-only `service_policy` schema value without execution
+  grants or automatic Task/Run authority.
+- Fix original-installation observation to select application-database custody
+  explicitly; align its shared test adapter and verify repeated state preservation.
+
+- Select the dedicated initial Case writer login and Case-only service policy;
+  define the complete journal-pin record digest and preserve runtime proof limits.
+
+- Reconcile current delivery bindings for mandatory-duty policy, installation
+  custody, inert service storage and purpose preparation. Map policy reads and
+  policy/assignment writes to their exact permissions; retain independent
+  ContractIdentity policy-digest and extra-authority controls. Preserve historical
+  slice accounting and leave enrollment, Case-reader and runtime gates open.
+
+- Select the installed-domain enrollment owner, finite close/reconciliation
+  reserves and complete outer writer-guard coverage; preserve historical
+  migrations and keep allocation/runtime authority unqualified.
+
+- Select the initial-Case historical reader, unify Case transaction lock ordering, and record accepted inert service-storage integration without runtime credit.
+
+- Add finite Case credential preparation for the two published Jira-create
+  purposes, with distinct registration, key, leaf and fixed Pod-local custody.
+  Preserve original enrollment and credential wire bytes. Verify local CSR,
+  chain, response and actual TLS-peer correspondence; keep the registrar and
+  current reader restricted to the original initial-create purpose. New-purpose
+  enrollment, forward registration and runtime activation remain separate.
+
+- Register the accepted mandatory-duty assignment DDL as ordinary Application
+  M66 and fixed installation postconditions 16. Preserve M1–M65 bytes/checksums
+  and Knowledge/Memory 2/1. Verify the independently frozen catalog, exact
+  predecessor/replay, empty creation and transactional rollback; current replay
+  performs no historical DDL. Controlled populated upgrade and ordinary installed
+  HTTPS producer/current-reader qualification remain separate from activation,
+  specialist execution and whole-installation authority.
+
+- Implement the authored mandatory-duty assignment POST and transaction-bound
+  current reader with stored-author separation, exact post-lock revision pins,
+  immutable canonical originals and monotonic scoped heads. Preserve current
+  authority before historical replay and after waits. Add unnumbered source-fixture
+  DDL with FORCE RLS, scoped foreign keys and deferred original/head correspondence;
+  preserve the M1–M64 ledger and installation catalogs. Extend shared contracts and
+  generated clients, refreshing strict consumer pins only after recursive schema
+  closure equality. Forward registration, installed qualification and execution
+  remain separate gates.
+
+- Clarify application-service secret-reference strings and explicit protected
+  deployment/environment joins; pure compilation grants no provisioning authority.
+
+- Add the required application service database binding with exact deployment,
+  environment and original-domain digest joins. Prepare two distinct, inert SQL
+  logins under the existing dedicated-cluster provisioning lock; preserve original
+  credentials and refuse unsafe attributes, memberships, settings, lateral access
+  and object grants. Count both service pools in connection headroom. Current
+  profile compilation remains unqualified; fixed owner functions, signed runtime
+  publication, listeners and effects remain separate prerequisites.
+
+- Select the first Case Jira-create profile with immutable operation ownership,
+  separate service SQL/workload purposes, one retained budget reservation and
+  acknowledged-commit-only dispatch. Bound reconciliation, preserve uncertainty
+  and require qualified atomic MCP correlation. Record accepted M64/custody and
+  original registrar source contributions alongside the accepted M65 migration
+  and local forward-dispatch qualification; complete runtime delivery remains open.
+
+- Implement the protected Case-worker `prepare`/`register` source operator and
+  transaction-local current enrollment reader. Reuse actual credential and
+  ownership producers, global command/deployment guards and immutable originals;
+  preserve historical retries after expiry or revocation. Register the accepted
+  schema body as ordinary Application M65 and fixed installation postconditions 15,
+  preserving all M1–M64 executable closures and metadata. Verify populated M64
+  upgrade, rollback, empty bindings and exact PostgreSQL 18 catalog refusals.
+  Dispatch only the missing contiguous suffix and verify the fixed current catalog
+  on replay; retain full installation checksum, origin and seal checks. Knowledge
+  and Memory remain M1/M2 with postconditions 1. Real Kubernetes/issuer/Case runtime
+  qualification remains separate.
+
+- Select authored mandatory-duty assignment publication against the exact
+  post-lock current root, reviewer and verifier revisions. Preserve immutable
+  references, stored authors, current policy and authority checks. Document the
+  finite producer/reader and later forward-registration proof; no assignment
+  implementation, activation or execution qualification is claimed.
+
+- Compose the seven accepted inert Semantic, Knowledge, Retrieval, Memory,
+  Automation, Email and Context components with the shared model-call policy.
+  Rebind Lineage and Automation only after complete consumed-definition equality;
+  requalify Knowledge and Context explicit ceilings without widening Retrieval
+  or Memory private budgets. Preserve the separate component evidence below.
+  Fresh combined ordinary packages and isolated pure probes include Knowledge;
+  authentication, migration registration, durable accounting and full runtime
+  authority remain separate.
+
+- Implement fixed Knowledge/Memory signed migration capture and fresh installation
+  custody. Package exact domain inventories and schema catalog dependencies on
+  the selected ordinary wheel. Preserve historical M1/M2, create immutable schema
+  metadata before the separate original insertion, and verify complete catalogs
+  and canonical original readback. Domain-separated witnesses retain at-most-once
+  dispatch and observation-only recovery. Compose application M65/postconditions15;
+  enrollment, allocation and runtime authority remain separate.
+
+- Reject weakened defaults CHECK constraints, nullable required columns and
+  other column-definition drift in schema and installation postconditions.
+  Enforce canonical public bytes at insertion with a fixed defaults-record
+  renderer, preserving existing temperature and Unicode values. Retain direct
+  SQL refusal controls and parity checks against the existing canonicalizer.
+
+- Implement project-purpose defaults GET/POST with complete nullable selections,
+  strict wire integers, current permissions, atomic CAS and exact original-result
+  retries. Add immutable scoped revision/member storage and ordinary migration
+  63 with installation postconditions 13, preserving migrations 1–62. Exercise
+  genuine draft references through local signed-login/PostgreSQL fixtures; saving
+  authored intent grants no active model, AgentActivation or Run authority.
+
+- Add explicit project mandatory-duty policy publication and terminal withdrawal,
+  immutable SQL originals, a transaction-bound current reader and the policy digest
+  in the existing server/client contract identity. Keep historical retry receipts
+  distinct from current applicability. Package the exact closed policy definition.
+  Reject noncanonical original bytes, skipped head transitions and incomplete
+  original/head commits at their canonical SQL and command boundaries.
+  Accept valid zero authority revisions while preserving positive stored schema,
+  policy and head revisions and rejecting boolean or floating-point revisions.
+  Register ordinary migration 64 and fresh-installation postconditions 14, preserving
+  migrations 1–63. Verify populated-predecessor rollback/replay and exact policy
+  catalog refusals. Duty assignment and specialist execution remain separate.
+
+- Require explicit bounded model-call budgets and seven complete policy dimensions;
+  preserve zero denial, conservation, exact integer checks and complete digests.
+  Compare agent safeguards with their distinct signed model-call ceiling. Correct
+  project-defaults first CAS zero and bounded positive responses, remove singleton
+  pagination, synchronize schemas and regenerate frontend contracts. Retain strict
+  whole-schema guards and changed-byte refusals. Persisted accounting, its migration,
+  and verification-grant production remain separate integration
+  gates; no runtime or full-feature acceptance is claimed.
+- Document the prepared Calendar, complete Lineage and Temporal kernels, their
+  exact APIs, bounds and supplied-owner trust boundary. Record 270 focused source
+  checks, current-schema pin correction, raw JSON float refusal and independent
+  review. Verify six selected files across the ordinary source distribution,
+  wheel and isolated installation, with three installed pure-kernel probes.
+  Preserve producer, current authority, database, runtime and full-feature gates.
+- Implement retained Markdown SourceProfile selection with bounded canonical
+  document/digest joins, detached offline schema validation and immutable output.
+  Correct malformed-schema diagnostics and mutable carrier identifiers; retain
+  both original failures. Pass 1,103 local focused/consumer tests and independent
+  review, with nine native Cosign cases skipped. Current source custody,
+  authentication, enrollment, serving and runtime qualification remain separate.
+- Document the private [retrieval planning kernel](docs/contracts/behavior/retrieval-planning-kernel.md),
+  its exact rational ranking, original allocation bounds and advisory refill.
+  Record 75 focused source checks, exact ordinary sdist/wheel/installed parity
+  for 34 files and six installed pure probe groups. Public budget adapters,
+  authenticated inputs, full installed application and runtime qualification
+  remain unproven.
+- Document the private [Memory admission binder](docs/contracts/behavior/memory-admission-kernel.md),
+  its shared Lineage prerequisite, original job bounds and historical-validation
+  boundary. Record 302 composed source checks, including raw `1.0` epoch refusal
+  with recomputed pins. Verify eight selected files across source, ordinary
+  sdist, wheel and fresh isolated installation, with three installed positive
+  paths and six denial controls using synthetic inputs. Authentic producer
+  and expected-digest custody, durable accounting, current authority,
+  dispatch, publication and runtime qualification remain unproven.
+- Document the [private Automation admission kernel](docs/contracts/behavior/automation-admission-kernel.md)
+  and Calendar prerequisite, exact original-input/schema constraints, replay,
+  immutable accounting and first-buffer behavior. Record 207 focused source
+  checks and independent review, plus ordinary sdist/wheel and fresh isolated
+  installation proof with 36 selected-file checks and eight pure probes.
+  Preserve separate authenticated-owner, original-ledger, atomic occurrence
+  and budget, Run/Email, scheduler and runtime qualification gates;
+  full-feature delivery remains unassessed.
+- Document the [private email proposal and SMTP kernels](docs/contracts/behavior/email-submission-kernels.md),
+  with 550 focused source cases after the cumulative header-separator repair.
+  Verify three Email files through ordinary sdist, wheel and isolated installation;
+  two installed positive paths, two denial controls and nine SMTP transitions pass.
+  Preserve exact MIME/pin binding, all-recipient DATA admission, durable CAS before
+  commands, sticky uncertain outcomes and no automatic retry. Authenticated
+  authority, transport, persistence, full installed application and runtime
+  qualification remain open.
+- Document the [Context working-state foundation](docs/contracts/behavior/context-working-state-kernel.md)
+  and its 183 passing focused cases (127 pure, 56 owner-only SQL). Preserve mandatory
+  scope, exact replay, immutable claims, complete input closure, blocked snapshots
+  and corrected SQL/catalog guards. Verify ten selected files through ordinary
+  sdist, wheel and fresh isolated installation; four installed pure probe groups
+  pass with 12 package-module origins and bytes checked. Installed probes execute
+  no SQL and remain separate from the 56 fixture SQL cases. Preserve private
+  verifier failures and separate authenticated producers, numbered migration,
+  ready context, full installed application and runtime qualification gates.
+
 - Integrate Human identity lease SQL/auth and revoke-all with ordinary M62 and
   installation postconditions 12. Pass 153 distinct local installed cases across
   154 executions and independently verify 136 fixture owners cleaned. Preserve

@@ -205,6 +205,16 @@ Offer bounded specialists with independently selected model bindings and typed a
 - AC-005-1: Preserve every item mapped to this requirement in the [item crosswalk](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv), using the complete associated behavior and failure clauses in the [owning reference](contracts/behavior/builtin-specialist-agents.md). Other sections of that reference retain their separately mapped owners and gates.
 - AC-005-2: Execute SA-01, SA-02, SA-03, SA-04, SA-05, SA-06, SA-07, SA-08, SA-09, SA-10, SA-11, SA-12 with retained exact-candidate evidence before claiming the corresponding outcome.
 
+- AC-005-3: New mandatory-duty assignments select the exact current root,
+  reviewer and verifier revisions after acquiring their ordered head locks.
+  Retain immutable authored references and real stored authors; a historical
+  assignment never follows a newer head or grants activation or execution.
+  Current policy, authorization, revocation and custody checks still govern use.
+
+- AC-005-4: Successful model consumption retains genuine current runtime and
+  settings/cache originals. Detached process captures, synthetic capability
+  diagnostics and unavailable/null evidence cannot substitute for those originals.
+
 #### Negative Criteria
 
 - NC-005: Optional helper settings and Judge cannot remove mandatory independent verification or grant recursive delegation.
@@ -538,7 +548,7 @@ Judge observed outcomes against the current active passing_evidence and qualific
 
 #### User Story
 
-Enforce the current 60-permission, 18-role catalog with explicit scoped assignments, typed-diff authorization and concurrent last-administrator protection.
+Enforce the current 63-permission, 18-role catalog with explicit scoped assignments, typed-diff authorization and concurrent last-administrator protection.
 
 #### Acceptance Criteria
 
@@ -616,6 +626,12 @@ Compile and verify deterministic pinned deployment plans with explicit ownership
 - AC-017-2: Execute P-41, P-42, P-43, P-44, P-45, P-46, P-47, P-48, X-36, X-37, X-38 with retained exact-candidate evidence before claiming the corresponding outcome.
 
 - AC-017-3: Install the combined ASA/AEP product through standard Helm or Flux without cxcli or a separate host installer, with exactly one release owner and the same finite product-owned migration, verification, activation and recovery operations. Preserve I-00–I-10 ordering, reconcile interrupted outcomes before retry, and qualify explicit ownership handoff; delivery readiness never grants business activation.
+
+- AC-017-4: Service SQL roles use an explicit signed application-service
+  binding, separate credentials and only their fixed owner functions. Preserve
+  original domain bindings, least privilege, current publication and catalog
+  validation; neither schema ownership nor configuration parsing grants runtime
+  authority.
 
 #### Negative Criteria
 
@@ -697,6 +713,14 @@ Judge observed outcomes against the current active passing_evidence and qualific
 
 [Cross-contract correctness](contracts/behavior/contract-consistency.md). Apply CLOSURE-01–CLOSURE-04 in addition to the inherited acceptance, with exact first owners in [implementation.json](contracts/implementation.json). Design readiness does not satisfy runtime qualification.
 
+#### Pure corpus-grant component boundary
+
+The selected five-record kernel validates bounded inert data and computes
+detached transitions. Shape validation and pure tests do not establish current
+Human permission, corpus membership, authenticated source custody, durable denial
+completeness or runtime qualification. Existing acceptance criteria and
+qualification gates remain unchanged.
+
 <!-- /REQUIREMENT: REQ-019 -->
 
 <!-- REQUIREMENT: REQ-020 status=active priority=P0 type=feature -->
@@ -710,6 +734,11 @@ Manage model connections separately from MCP; resolve trusted-purpose model bind
 
 - AC-020-1: Preserve every item mapped to this requirement in the [item crosswalk](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv), using the complete associated behavior and failure clauses in the [owning reference](contracts/behavior/model-provider-administration.md). Other sections of that reference retain their separately mapped owners and gates.
 - AC-020-2: Execute ADM-27 with retained exact-candidate evidence before claiming the corresponding outcome.
+
+- AC-020-3: Execution-process capture binds actual process generation, namespace
+  and cgroup observations to one bounded challenge and owner lifetime. Changed
+  identity, cancellation or deadline refuses the result; capture alone grants
+  neither runtime authority nor qualification.
 
 #### Negative Criteria
 
@@ -1298,6 +1327,13 @@ Keep immutable command streams and transactional outboxes as business authority;
   real Case/generation/binding. An investigation intent and exclusive slot are
   durable before the cross-API call; no transaction spans HTTP. Preserve exact
   retry identity, current denial barriers, old-writer reconciliation and budgets.
+
+- AC-037-4: The initial Case Jira-create profile requires a genuine applied
+  initial transition, an immutable Case-wide operation and separate current
+  service authority. Ensure holds one actual budget reservation without sending;
+  only a newly acknowledged submitted commit permits one create. Unknown or
+  replayed outcomes retain identity, accounting and bounded reconciliation;
+  neither retry nor settlement grants another create or a refund.
 
 #### Negative Criteria
 

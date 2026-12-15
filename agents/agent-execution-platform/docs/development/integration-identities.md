@@ -4,7 +4,12 @@ The tenant administration API stores initial project-owned declarations through
 `tenant_create_integration_identity`, `tenant_list_integration_identities` and
 `tenant_get_integration_identity`. Creation returns HTTP 201, a generated identity,
 generation one, `owner_scope: project` and `verification_state: unverified`.
-The Location and idempotency expiry headers support recovery of an accepted request.
+The Location and idempotency expiry headers support recovery of an accepted
+request. The local restart trial records each API process separately and checks
+the API module and interpreter prefix against the first process. It creates
+the intent at M66 and verifies replay at M71. A refused new receipt leaves
+the intent unverified. Session expiry during a retry takes precedence over
+returning either a conflict or the original Location.
 
 Creation requires both current `project.integrations.manage` and
 `project.credentials.manage`. This includes an unchanged historical retry.

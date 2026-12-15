@@ -119,6 +119,20 @@ inherit-current-namespace meaning. Nexus commands are rejected as well as Nexus
 RPCs. Unknown protobuf request types, unknown fields at the authorization
 boundary, unknown command kinds and mismatched command oneofs fail closed.
 
+Both worker poll RPCs also require `identity` to equal the verified peer's
+`workload_id`. Their canonical `deployment_options` must name that binding's
+exact deployment and build, with `worker_versioning_mode=VERSIONED`. Missing
+options, another approved worker's values, unknown versioning modes and unknown
+fields in checked nested poll messages are denied before the native handler.
+Requests are never rewritten. This check grants no task-queue authority.
+
+The pinned [Go SDK 1.44.0 pollers](https://github.com/temporalio/sdk-go/blob/v1.44.0/internal/internal_task_pollers.go)
+send canonical options together with deprecated worker capabilities and, before
+capability negotiation, a workflow checksum. Nonempty deprecated build,
+deployment and checksum strings must agree with the peer binding. Their presence
+is allowed, and the legacy proto3 boolean does not substitute for canonical
+versioning. Faithful normal and sticky poll shapes remain accepted.
+
 All mapped roles may call `GetSystemInfo` without a namespace and unary
 `Health/Check` for exactly upstream `frontend.WorkflowServiceName`. Empty health
 service names, other services, Watch and all streaming handshakes are denied.
@@ -136,6 +150,15 @@ certificate verification and the actual upstream authorization interceptor.
 They cover policy/file bounds, peer reauthentication, expired existing contexts,
 spoofed Claims/headers, role/method/namespace decisions, embedded commands,
 health scope and startup listener controls without starting a service.
+
+Poll-binding regressions exercise the actual pinned native authorization
+interceptor and an owned loopback gRPC listener with real TLS 1.2/1.3 peer
+extraction. Matching approved peers reach fixture handlers once; identity,
+deployment, build and alias spoofing, missing or unversioned options, nested
+unknown fields and foreign namespaces reach them zero times. Generated
+certificates, request fixtures and observer handlers are test setup. These checks
+do not start a Temporal server, matching service, Case worker or observer, and
+do not prove installed worker code, positive Case polling or release custody.
 
 Complete role/namespace/internal and bootstrap behavior, supported streaming
 behavior, worker build routing, Linux images and full P-38 remain separate
@@ -161,3 +184,57 @@ independent cleanup checks and source/runtime postflight pass; previous failed
 trials are retained. This proof starts only frontend, not history, matching or
 workers, and establishes neither deployment nor complete P-38/upgrade/telemetry
 qualification.
+
+## Memory governance workflow
+
+The [Memory worker package](internal/memoryworker/governance.go) exposes
+`Register` for the `support-ingestion` worker. It registers
+`MemoryGovernanceWorkflow` and `advance_memory_request` together. The
+frontend executable does not poll this queue. The owning composition
+must provide an authenticated Memory owner and an independent
+[journal reader](internal/memoryworker/journal.go). Register both SDK
+names on each active build.
+
+The start carries only the admitted request coordinates, digest and
+absolute deadline. The workflow rejects Case children. The Activity
+checks its actual namespace, workflow, queue and execution and gives the
+owner the SDK Run ID. The owner must verify the original start, bind the
+worker identity and enforce the deadline and current fences in storage.
+Both Memory and Case inputs use the [bounded reader](internal/wirejson/object.go).
+
+Registration reads the stored state. An applying request resumes at
+settlement. A completed, rejected, expired or unresolved receipt returns
+without another write. Only a temporary registration read failure with
+no result can request another attempt through the owner interface.
+Temporal limits registration to five attempts. Each write gets one
+attempt. The owner must serialize transitions against the preceding
+receipt and resolve lost replies before any further mutation.
+
+The Activity looks up a recovery acknowledgment by tenant, project
+and request. Verify the original target and revision, request digest,
+denial epoch and journal position and digest before reporting recovery
+safety. Later transitions cannot discard the acknowledgment. A deletion
+under reconciliation must remain denied with purge held. A legal hold
+can outlive processing and never restores access. The SDK tests use
+in-memory owner observations. Run `make check-temporal` at the application
+root with the prepared cache. This does not verify a running worker,
+the durable inbox, journal, publication, purge or release routing.
+
+During restore preparation, [CheckReplay](internal/memoryworker/replay.go)
+compares a complete, independently sealed project manifest with observed
+denials on the fenced target. Supply the original cut and count from
+independent custody, a fresh recovery generation and the reader for that
+cut. Keep serving and old writers fenced. Hold or finish each purge and
+preserve the denial. A missing entry, stale generation, changed record
+or journal failure requires quarantine. Passing this comparison cannot
+enable service or establish current rights to foreign evidence.
+
+## Initial-create Activity component
+
+The initial-create Activity validates actual SDK Activity context and sends only the fixed
+semantic request through the bounded private mTLS client. Credential custody checks the
+protected endpoint, trust, registration, key and installed chain originals. Empty or
+whitespace-only PEM refuses before any network connection; refusal releases descriptors and the
+shared lock. Exact composed Go inputs passed 534 leaf cases and 138 race cases. Original
+loopback mTLS/Python SQL fixture evidence remains a component proof; no endpoint/trust mount
+producer, full workflow startup, installed poller or whole-worker qualification is established.

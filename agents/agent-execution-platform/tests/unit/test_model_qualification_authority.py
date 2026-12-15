@@ -1,4 +1,9 @@
-"""Inert SQL authority/order controls; these do not qualify actual database RLS."""
+"""Inert SQL record/order controls, not original phase, authority or RLS proof.
+
+Preclaim tests explicitly replace only the phase-check seam with synthetic actor
+and credential facts. Real fixed-entry/phase custody is covered by the separate
+backend Controller suites; these unit facts cannot authorize a product call.
+"""
 
 import copy
 from types import SimpleNamespace
@@ -199,14 +204,34 @@ def preclaim_fixture(monkeypatch, state="accepted", *, claimed=None):
             "UPDATE aep.project_model_operations": None,
         }
     )
-    return owner, authority, seen, connection, {"record": original, "context": context}
+    phase = SimpleNamespace(operation={"record": original, "context": context})
+
+    def synthetic_phase_facts(actual_connection, actual_phase, operation):
+        # Deliberate SQL-mechanics seam: no ModelQualificationPhase or registry
+        # custody is constructed, and these facts are never production authority.
+        assert actual_connection is connection and actual_phase is phase
+        assert operation is phase.operation
+        project = operation["context"]["project_revision"]
+        current = publication.lock_project_authorities(
+            connection, owner, [(project["tenant_id"], project["application_project_id"])]
+        )[(project["tenant_id"], project["application_project_id"])]
+        if (
+            current.current_session.principal_id
+            != operation["context"]["authority"]["principal_id"]
+            or project["requires_credentials_manage"]
+            and "project.credentials.manage" not in current.project_permissions
+        ):
+            raise HTTPException(403)
+
+    monkeypatch.setattr(store, "_qualification_phase", synthetic_phase_facts)
+    return owner, authority, seen, connection, phase
 
 
 def test_preclaim_refusal_is_fixed_terminal_record_and_never_claims(monkeypatch):
-    owner, _, seen, connection, operation = preclaim_fixture(monkeypatch)
-    result = store._fail_probe_preclaim(connection, admission=owner, operation=operation)
+    owner, _, seen, connection, phase = preclaim_fixture(monkeypatch)
+    result = store._fail_probe_preclaim(connection, phase=phase, operation=phase.operation)
     assert result == {
-        **operation["record"],
+        **phase.operation["record"],
         "state": "failed",
         "blocking_codes": ["qualification_unavailable"],
     }
@@ -215,8 +240,8 @@ def test_preclaim_refusal_is_fixed_terminal_record_and_never_claims(monkeypatch)
 
 
 def test_exact_preclaim_failure_replays_without_writes(monkeypatch):
-    owner, _, seen, connection, operation = preclaim_fixture(monkeypatch, "failed")
-    result = store._fail_probe_preclaim(connection, admission=owner, operation=operation)
+    owner, _, seen, connection, phase = preclaim_fixture(monkeypatch, "failed")
+    result = store._fail_probe_preclaim(connection, phase=phase, operation=phase.operation)
     assert result["state"] == "failed" and len(seen) == 2
     assert not any(q.startswith("UPDATE") for q, _ in connection.statements)
 
@@ -233,15 +258,15 @@ def test_exact_preclaim_failure_replays_without_writes(monkeypatch):
 def test_preclaim_refusal_never_erases_running_unknown_or_terminal_state(
     monkeypatch, state, claimed
 ):
-    owner, _, _, connection, operation = preclaim_fixture(monkeypatch, state, claimed=claimed)
+    owner, _, _, connection, phase = preclaim_fixture(monkeypatch, state, claimed=claimed)
     with pytest.raises(ValueError):
-        store._fail_probe_preclaim(connection, admission=owner, operation=operation)
+        store._fail_probe_preclaim(connection, phase=phase, operation=phase.operation)
     assert not any(q.startswith("UPDATE") for q, _ in connection.statements)
 
 
 @pytest.mark.parametrize("timing", ["before", "after_lock"])
 def test_preclaim_refusal_requires_current_rights_even_after_lock_wait(monkeypatch, timing):
-    owner, authority, _, connection, operation = preclaim_fixture(monkeypatch)
+    owner, authority, _, connection, phase = preclaim_fixture(monkeypatch)
     execute = connection.execute
 
     def observed(query, params=()):
@@ -255,18 +280,27 @@ def test_preclaim_refusal_requires_current_rights_even_after_lock_wait(monkeypat
     else:
         monkeypatch.setattr(connection, "execute", observed)
     with pytest.raises(HTTPException) as error:
-        store._fail_probe_preclaim(connection, admission=owner, operation=operation)
+        store._fail_probe_preclaim(connection, phase=phase, operation=phase.operation)
     assert error.value.status_code == 403
     assert not any(q.startswith("UPDATE") for q, _ in connection.statements)
 
 
 def test_preclaim_refusal_preserves_original_credential_permission_narrowing(monkeypatch):
-    owner, _, _, connection, operation = preclaim_fixture(monkeypatch)
-    operation["context"]["project_revision"]["requires_credentials_manage"] = True
+    owner, _, _, connection, phase = preclaim_fixture(monkeypatch)
+    phase.operation["context"]["project_revision"]["requires_credentials_manage"] = True
     with pytest.raises(HTTPException) as error:
-        store._fail_probe_preclaim(connection, admission=owner, operation=operation)
+        store._fail_probe_preclaim(connection, phase=phase, operation=phase.operation)
     assert error.value.status_code == 403
     assert not any(q.startswith("SELECT state") for q, _ in connection.statements)
+
+
+def test_inert_phase_facts_cannot_enter_original_preclaim_custody():
+    context, record = operation_fixture()
+    phase = SimpleNamespace(operation={"context": context, "record": record})
+    connection = Connection({})
+    with pytest.raises(ValueError, match="original phase unavailable"):
+        store._fail_probe_preclaim(connection, phase=phase, operation=phase.operation)
+    assert not connection.statements
 
 
 @pytest.mark.parametrize(

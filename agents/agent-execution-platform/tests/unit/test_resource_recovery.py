@@ -16,6 +16,7 @@ from ai_support import resource_observation_candidates as c2
 from ai_support import resource_policy as c1
 from ai_support import resource_recovery as recovery
 from ai_support.contracts import canonical_json
+from ai_support.resource_contract import load_resource_contract_schema
 
 ROOT = Path(__file__).resolve().parents[2]
 MAX = 2**53 - 1
@@ -51,7 +52,7 @@ def seal(reg, **changes):
 
 @pytest.fixture(scope="module")
 def schema_bytes():
-    return (ROOT / "docs/contracts/schemas/domain.schema.json").read_bytes()
+    return load_resource_contract_schema()
 
 
 def policy_body():
@@ -1907,3 +1908,12 @@ def test_sparse_event_storage_within_bound_preserves_set_and_clear(case, is_set,
         assert evaluate(case, cancel_event=event).disposition == "eligible"
     else:
         assert recovery._cancel(event) is None
+
+
+def test_same_length_semantically_equal_schema_still_refuses(case):
+    original = case["schema_bytes"]
+    changed = original.replace(b"{\n", b"{ ", 1)
+    assert len(changed) == len(original) and changed != original
+    assert json.loads(changed) == json.loads(original)
+    with pytest.raises(ValueError, match="^resource_recovery_schema$"):
+        evaluate(case, schema_bytes=changed)

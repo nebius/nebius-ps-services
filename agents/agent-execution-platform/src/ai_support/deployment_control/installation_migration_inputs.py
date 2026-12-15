@@ -1,4 +1,4 @@
-"""Authenticated application migration capture, never SQL or activation authority."""
+"""Authenticated fixed-domain migration capture, never SQL or activation authority."""
 
 from __future__ import annotations
 
@@ -15,28 +15,38 @@ from ai_support.migration_artifacts import (
 )
 from ai_support.release_artifacts import _Payloads
 
+from .installation_domain_profiles import domain_profile
 from .installation_inputs import _capture, _digest, _pairs
 from .installation_verification import _verify_installation_originals
 
 
 @dataclass(frozen=True, slots=True)
-class CapturedApplicationMigrations:
+class CapturedMigrations:
     """Observed captured bytes; not a reusable permission to execute migrations."""
 
     release_manifest_sha256: str
     migration_artifact_id: str
     manifest: bytes
     wheel: CapturedMigrationWheel
+    domain: str = "application_db"
 
 
-def capture_application_migrations(
-    original, selection, migration_artifact_id, wheel_artifact_id, cosign, *, cancel_event
-) -> CapturedApplicationMigrations:
+def capture_migrations(
+    original,
+    selection,
+    migration_artifact_id,
+    wheel_artifact_id,
+    cosign,
+    *,
+    cancel_event,
+    domain="application_db",
+) -> CapturedMigrations:
     """Require original signatures each time; never accept supplied verification records.
 
     The caller retains the existing trusted Cosign tool's custody, including any
     cleanup-pending exception. This private synchronous operation joins its work.
     """
+    profile = domain_profile(domain)
     original = _capture(original)
     verified = _verify_installation_originals(
         original, selection, cosign, cancel_event=cancel_event
@@ -50,7 +60,7 @@ def capture_application_migrations(
         raise ValueError("installation_migration_selector")
     migration, wheel = artifacts.get(migration_artifact_id), artifacts.get(wheel_artifact_id)
     for row, catalog, kind in (
-        (migration, "schema:aep-schema", "schema"),
+        (migration, profile.catalog_id, "schema"),
         (wheel, "wheel:aep-python", "wheel"),
     ):
         if (
@@ -85,8 +95,8 @@ def capture_application_migrations(
         )
     finally:
         os.close(payloads.root)
-    captured = validate_migration_artifact(raw_manifest, raw_wheel, wheel_artifact_id)
+    captured = validate_migration_artifact(raw_manifest, raw_wheel, wheel_artifact_id, domain)
     check_cancelled(cancel_event)
-    return CapturedApplicationMigrations(
-        verified.manifest_sha256, migration_artifact_id, raw_manifest, captured
+    return CapturedMigrations(
+        verified.manifest_sha256, migration_artifact_id, raw_manifest, captured, domain
     )

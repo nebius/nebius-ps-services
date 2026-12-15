@@ -1,53 +1,126 @@
 """M48 forward upgrade preserves populated content and rolls back atomic DDL."""
 
-import importlib
+import hashlib
+import secrets
 
 import pytest
 from psycopg import sql
+from psycopg.types.json import Jsonb
 from tests.integration.backend import test_workspace_lifecycle as lifecycle
+from tests.integration.backend import test_workspace_lifecycle_migration as lifecycle_migration
+from tests.integration.backend.test_domain_enrollment_forward import OwnedDatabase
+from tests.integration.backend.test_workspace_lifecycle_migration import (
+    create_historical_workspace,
+    migrate_component,
+    prepare_historical,
+)
 from tests.integration.backend.test_workspace_retained_lifecycle_native import children
 from tests.integration.backend.test_workspace_upload_storage import QUOTA, manifest, ready, store
-from tests.integration.backend.test_workspace_upload_storage import workspace as workspace
-from tests.integration.migration_support import migration_module
 
 from ai_support.cloud_workspaces.retained_lifecycle_migration import (
     migrate_retained_workspace_lifecycle,
 )
+from ai_support.contracts import canonical_json
 
 pytestmark = pytest.mark.local_network
-workspace_protocol = lifecycle.workspace_protocol
-protocol = lifecycle.protocol
+protocol = lifecycle_migration.protocol
 
 
 @pytest.fixture
-def database(monkeypatch, record_testsuite_property):
-    monkeypatch.setattr(
-        migration_module("migrate_agent_tool_setup"), "migrate_agent_tool_setup", lambda *_: None
-    )
-    monkeypatch.setattr(
-        migration_module("migrate_task_graphs"), "migrate_task_graphs", lambda *_: None
-    )
-    monkeypatch.setattr(
-        migration_module("migrate_model_catalog_checks"),
-        "migrate_model_catalog_checks",
-        lambda *_: None,
-    )
-    monkeypatch.setattr(
-        migration_module("migrate_original_database"), "migrate_original_database", lambda *_: None
-    )
-    monkeypatch.setattr(
-        migration_module("migrate_retained_workspace_lifecycle"),
-        "migrate_retained_workspace_lifecycle",
-        lambda *_: None,
-    )
-    # Current HTTPS setup keeps independent session-activity migration 49.
-    # This trial qualifies the target-table predecessor, not an old release.
-    with lifecycle.workspace_tests.fixture.DatabaseFixture() as result:
-        record_testsuite_property("retained_fixture_directory", str(result.directory))
-        record_testsuite_property("retained_database_container", result.container_id)
-        for volume in result.volume_ids:
-            record_testsuite_property("retained_database_volume", volume)
+def workspace(protocol):
+    protocol.workspace = create_historical_workspace(protocol)["cloud_workspace_id"]
+    return protocol
+
+
+@pytest.fixture
+def database():
+    with OwnedDatabase(migrate_schemas=False) as result:
+        prepare_historical(result, 47)
         yield result
+
+
+def historical_suspend(protocol, saved, *, receipt_key=None):
+    """Declared M48 SQL fixture/transition; never current API workflow evidence."""
+    scope = protocol.tenant, protocol.project, saved["cloud_workspace_id"]
+    with protocol.database.connect(runtime=True) as db:
+        lifecycle.runtime_scope(db, protocol)
+        db.execute(
+            "SELECT record FROM aep.cloud_workspaces WHERE tenant_id=%s AND application_project_id=%s AND cloud_workspace_id=%s FOR UPDATE",
+            scope,
+        )
+        assert db.execute("SELECT aep.workspace_suspendable(%s,%s,%s)", scope).fetchone() == (True,)
+        operation_id = secrets.token_hex(16)
+        now = db.execute("SELECT clock_timestamp()").fetchone()[0].isoformat()
+        operation = {
+            "tenant_id": protocol.tenant,
+            "application_project_id": protocol.project,
+            "operation_id": operation_id,
+            "kind": "workspace_lifecycle",
+            "target_id": saved["cloud_workspace_id"],
+            "originating_operation_id": "change_workspace_lifecycle",
+            "originating_principal_id": protocol.person,
+            "state": "succeeded",
+            "result_artifact_id": None,
+            "reason_code": None,
+            "created_at": now,
+            "updated_at": now,
+        }
+        event = {
+            "event_id": operation_id,
+            "tenant_id": protocol.tenant,
+            "actor_id": protocol.person,
+            "operation": "change_workspace_lifecycle",
+            "outcome": "succeeded",
+            "resource_id": saved["cloud_workspace_id"],
+            "revision": 1,
+            "occurred_at": now,
+            "changed_permissions": [],
+        }
+        metadata = {"application_project_id": protocol.project}
+        db.execute(
+            "INSERT INTO aep.access_audit VALUES(%s,%s,%s,%s,%s)",
+            (protocol.tenant, protocol.project, operation_id, Jsonb(event), Jsonb(metadata)),
+        )
+        db.execute(
+            "INSERT INTO aep.access_outbox VALUES(%s,%s,%s,%s)",
+            (protocol.tenant, protocol.project, operation_id, Jsonb(event | metadata)),
+        )
+        db.execute(
+            "INSERT INTO aep.workspace_suspensions (tenant_id,application_project_id,cloud_workspace_id,principal_id,operation_id,record) VALUES(%s,%s,%s,%s,%s,%s)",
+            (*scope, protocol.person, operation_id, Jsonb(operation)),
+        )
+        db.execute(
+            "UPDATE aep.cloud_workspaces SET record=%s WHERE tenant_id=%s AND application_project_id=%s AND cloud_workspace_id=%s",
+            (Jsonb({**saved, "state": "suspended", "lifecycle_revision": 1}), *scope),
+        )
+        if receipt_key is not None:
+            target = protocol.base + "/" + saved["cloud_workspace_id"] + "/lifecycle"
+            request_digest = hashlib.sha256(
+                canonical_json(
+                    {
+                        "operation": "change_workspace_lifecycle",
+                        "target": target,
+                        "body": lifecycle.command(saved),
+                    }
+                )
+            ).hexdigest()
+            location = (
+                protocol.base.rsplit("/workspaces", 1)[0] + "/work-operations/" + operation_id
+            )
+            db.execute(
+                "INSERT INTO aep.idempotency_requests (tenant_id,principal_id,operation,target,retry_key,request_digest,status,response,location,expires_at) VALUES(%s,%s,%s,%s,%s,%s,202,%s,%s,clock_timestamp()+interval '24 hours')",
+                (
+                    protocol.tenant,
+                    protocol.person,
+                    "change_workspace_lifecycle",
+                    target,
+                    receipt_key,
+                    request_digest,
+                    Jsonb(operation),
+                    location,
+                ),
+            )
+    return operation
 
 
 def snapshot(workspace):
@@ -73,7 +146,7 @@ def snapshot(workspace):
 
 
 @pytest.mark.parametrize("fault", [False, True])
-def test_m48_populated_upgrade_rollback_idempotency_and_current_admission(
+def test_m48_populated_upgrade_rollback_replay_and_historical_transition(
     workspace, monkeypatch, fault
 ):
     source = ready(workspace)
@@ -83,7 +156,6 @@ def test_m48_populated_upgrade_rollback_idempotency_and_current_admission(
         )
     before = snapshot(workspace)
     assert [row[0] for row in before["ledger"][-2:]] == [47, 49]
-    owner = importlib.import_module("ai_support.db.migrate")
 
     class Fault:
         def __init__(self, db):
@@ -98,22 +170,10 @@ def test_m48_populated_upgrade_rollback_idempotency_and_current_admission(
             return self.db.execute(statement, *args)
 
     if fault:
-        monkeypatch.setattr(
-            migration_module("migrate_retained_workspace_lifecycle"),
-            "migrate_retained_workspace_lifecycle",
-            lambda db, ledger, runtime: migrate_retained_workspace_lifecycle(
-                Fault(db), ledger, runtime
-            ),
-        )
         with pytest.raises(RuntimeError, match="Declared M48 ledger fault"):
-            owner.migrate(workspace.database.migration_urls, workspace.database.bindings)
+            migrate_component(workspace.database, migrate_retained_workspace_lifecycle, Fault)
         assert snapshot(workspace) == before
-    monkeypatch.setattr(
-        migration_module("migrate_retained_workspace_lifecycle"),
-        "migrate_retained_workspace_lifecycle",
-        migrate_retained_workspace_lifecycle,
-    )
-    owner.migrate(workspace.database.migration_urls, workspace.database.bindings)
+    migrate_component(workspace.database, migrate_retained_workspace_lifecycle)
     after = snapshot(workspace)
     assert {k: v for k, v in before.items() if k not in {"ledger", "functions"}} == {
         k: v for k, v in after.items() if k not in {"ledger", "functions"}
@@ -133,9 +193,16 @@ def test_m48_populated_upgrade_rollback_idempotency_and_current_admission(
         "SELECT count(*) FROM pg_proc p CROSS JOIN LATERAL aclexplode(p.proacl) a "
         "WHERE p.oid='aep.workspace_suspendable(text,text,text)'::regprocedure AND a.grantee=0"
     ) == [(0,)]
-    owner.migrate(workspace.database.migration_urls, workspace.database.bindings)
+    migrate_component(workspace.database, migrate_retained_workspace_lifecycle)
     assert snapshot(workspace) == after
-    saved = workspace.client.get(workspace.base + "/" + workspace.workspace).json()
+    saved = workspace.database.observe(
+        "SELECT record FROM aep.cloud_workspaces WHERE cloud_workspace_id=%s",
+        (workspace.workspace,),
+    )[0][0]
     assert saved["head_revision_id"]
-    assert lifecycle.suspend(workspace, saved).status_code == 202
+    historical_suspend(workspace, saved)
+    assert workspace.database.observe(
+        "SELECT record->>'state' FROM aep.cloud_workspaces WHERE cloud_workspace_id=%s",
+        (workspace.workspace,),
+    ) == [("suspended",)]
     assert children(workspace) == before["content"]

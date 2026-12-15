@@ -8,6 +8,13 @@ It returns a detached private observation; `qualified_for_runtime` and
 
 ## Historical consistency
 
+The provenance reader uses a fixed schema-v1 template and plan interpretation.
+Current admission parser changes cannot reinterpret retained accounting input.
+Closed fields, canonical bytes, original hashes, bounds and reconstruction remain
+exact; the original owner still checks every retained provenance relationship.
+Missing historical model-call evidence is unavailable, never a default balance.
+This historical decoder is not an admission path for current requests.
+
 One statement joins protected budget ledgers to grants, their retained original
 configuration imports and completion records. The verified schema's foreign keys
 and uniqueness constraints make these joins cover all represented grants and
@@ -59,6 +66,11 @@ accounting. Raw loaders, claims, reports, artifacts and credentials are absent
 from the result, whose representation is redacted.
 
 ## Verification boundary
+
+The fixed historical decoder and its existing callers pass 258 destination unit
+checks, including current-parser evolution and substitution refusals. This new
+component evidence is separate from the earlier installed/database checks below;
+it adds no signature, current-custody or spending qualification.
 
 Source and ordinary installed wheels pass the same 137 unit and 13 PostgreSQL
 cases. They cover all retained states, cross-environment totals, malformed

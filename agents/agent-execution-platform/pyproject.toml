@@ -69,8 +69,12 @@ include = ["ai_support", "ai_support.*"]
 [tool.setuptools.package-data]
 ai_support = [
   "data/application-migrations.json",
+  "data/knowledge-migrations.json",
+  "data/memory-migrations.json",
   "data/human-access.json",
+  "data/current-human-access.json",
   "data/agent-templates.json",
+  "data/mandatory-duty-policy.json",
   "data/capabilities.json",
   "data/support-agent-skills/catalog.json",
   "data/support-agent-skills/skills/*/SKILL.md",

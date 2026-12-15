@@ -1,20 +1,41 @@
 """Real PostgreSQL capture over declared historical fixtures, never live issuance."""
 
+import base64
 import copy
 import uuid
 from datetime import timedelta
 
 import pytest
 from psycopg import ServerCursor
-from tests.fixtures.configuration_accounting import NOW, history, seed
-from tests.integration.backend.test_configuration_publication_storage import database as database
+from tests.fixtures.configuration_accounting import (
+    NOW,
+    fixture_guard,
+    history,
+    reader_visibility_fixture,
+    seed,
+)
 from tests.integration.backend.test_configuration_publication_storage import migration
+from tests.integration.backend.test_domain_enrollment_forward import (
+    OwnedDatabase,
+    prepare_predecessor,
+)
 
 from ai_support.contracts import canonical_json, strict_json
 from ai_support.deployment_control import configuration_accounting as product
 from ai_support.deployment_control.configuration_inputs import digest
 
 pytestmark = pytest.mark.local_network
+
+
+@pytest.fixture(scope="module")
+def database():
+    # M66 population mechanics: M67 deliberately refuses the still-unimplemented
+    # source writers. This fixture neither alters those guards nor qualifies M67.
+    with OwnedDatabase(migrate_schemas=False) as value:
+        prepare_predecessor(value, "application_db")
+        with migration(value) as connection:
+            reader_visibility_fixture(connection)
+        yield value
 
 
 def observed(connection, events, *, after_row=None):
@@ -96,6 +117,7 @@ def test_committed_writer_between_fetches_cannot_mix_statement_history(database)
         )
         # Declared adversarial history writer; no product issuance is performed.
         with migration(database) as connection:
+            fixture_guard(connection, deployment)
             connection.execute(
                 "UPDATE aep.configuration_verification_grants SET revoked_at=%s,"
                 "reservation_revision=reservation_revision+1 WHERE verification_id=%s",
@@ -158,6 +180,7 @@ def test_persisted_incomplete_or_inconsistent_history_refuses(database, fault):
         rows[0]["reservation_revision"] -= 1
     with migration(database) as connection:
         if fault == "missing-grant":
+            fixture_guard(connection, deployment)
             connection.execute(
                 "INSERT INTO aep.configuration_verification_budgets "
                 "(deployment_id,root_ledger_id,policy_sha256,max_tokens,max_calls,max_cost) "
@@ -192,7 +215,7 @@ def test_repeated_loader_bytes_count_toward_the_real_aggregate_limit(database):
     deployment = "accounting-" + uuid.uuid4().hex
     rows = history(("issued",) * 65, deployment=deployment)
     original = strict_json(rows[0]["original"])
-    original["public"]["declared_padding"] = "x" * 1024**2
+    original["artifacts"]["declared-padding"] = base64.b64encode(b"x" * (768 * 1024)).decode()
     raw = canonical_json(original)
     for row in rows:
         row.update(original=raw, original_sha256=digest(raw))
@@ -204,7 +227,21 @@ def test_repeated_loader_bytes_count_toward_the_real_aggregate_limit(database):
         with pytest.raises(ValueError):
             product._capture(connection, deployment, lambda: None)
         assert connection.execute("SELECT count(*) FROM pg_cursors").fetchone() == (0,)
-    assert len(events) == 64 and all(row["rows"] == 1 and row["bounded"] for row in events)
+    # Exact original SQL bytes, including the added retained plan/context sources.
+    with migration(database) as connection:
+        from psycopg.rows import dict_row
+
+        with connection.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(product._SQL, (deployment, 1025))
+            sizes = [row["source_bytes"] for row in cursor]
+    accumulated, expected = 0, 0
+    for size in sizes:
+        expected += 1
+        accumulated += size
+        if accumulated > product._MAX_SOURCE_BYTES:
+            break
+    assert 1 < expected < len(rows)
+    assert len(events) == expected and all(row["rows"] == 1 and row["bounded"] for row in events)
 
 
 def test_real_cursor_closes_after_cancellation_check(database):

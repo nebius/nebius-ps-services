@@ -826,13 +826,14 @@ def _reserves(row):
     return source, inventory
 
 
-def _accounting(connection, deployment, check):
+def _accounting_details(connection, deployment, check):
     from psycopg.rows import dict_row
 
     from . import configuration_accounting as original
 
     # Keep the full original join, hash, provenance, maxima and output-envelope validation.
-    observed = original._capture(connection, deployment, check).record
+    observation, additional = original._capture_details(connection, deployment, check)
+    observed = observation.record
     source, reserve_source, reserve_inventory = 0, 0, 0
     seen = set()
     with connection.cursor(name="allocation_original_accounting", row_factory=dict_row) as cursor:
@@ -864,7 +865,14 @@ def _accounting(connection, deployment, check):
     _require(
         len(seen) == sum(item["grant_count"] for item in maxima), "budget_allocation_incomplete"
     )
-    return source, max(reserve_source, reserve_inventory), maxima, seen
+    return source, max(reserve_source, reserve_inventory), maxima, seen, additional
+
+
+def _accounting(connection, deployment, check):
+    # Existing enrollment reader consumes the same validated accounting path.
+    # Its retained-source inventory extension remains a forward-registration owner.
+    source, reserve, maxima, seen, _additional = _accounting_details(connection, deployment, check)
+    return source, reserve, maxima, seen
 
 
 def _import_purpose(imported, loader, purpose):
@@ -1070,9 +1078,29 @@ def _capture(connection, *, original, authority, check):
     _join_imports(
         connection, metadata["aep.configuration_publication_imports"], authority.value, check
     )
-    source_bytes, reserve, maxima, grants = _accounting(
+    source_bytes, reserve, maxima, grants, additional = _accounting_details(
         connection, identity["deployment_id"], check
     )
+    # Existing tables already include imports, plans and grants. Only the newly
+    # joined immutable operation/evidence sources add physical inventory cost.
+    total += sum(size for size, _fingerprint in additional.values())
+    _require(
+        total <= _LIMIT and sum(counts.values()) + len(additional) <= _ROWS,
+        "budget_allocation_limits",
+    )
+    if additional:
+        from .configuration_accounting_provenance import _assert_inventory_locks
+
+        _assert_inventory_locks(connection)
+        tables.append(
+            {
+                "name": "retained_c10_provenance",
+                "rows": [
+                    {"key": key, "bytes": size, "sha256": fingerprint}
+                    for key, (size, fingerprint) in sorted(additional.items())
+                ],
+            }
+        )
     owners = _classification(metadata, identity["deployment_id"], grants)
     values = {
         "coverage": "application_only",

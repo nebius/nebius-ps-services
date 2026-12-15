@@ -111,7 +111,131 @@ The canonical protocol/runtime qualification gates still apply. TTL and Off
 are not deletion guarantees; cache keys and options do not establish tenant
 isolation or permission to retain content.
 
+## Project policy resolution
+
+The W-02 [project resolver](../../src/ai_support/prompt_cache_policy.py)
+accepts keyword arguments `profile`, `wire`, `serializer_digest`,
+`effective_policy`, `observations` and `choice`. The caller must supply
+current management authority, the complete policy after applying tenant
+and platform ceilings, and authenticated observations keyed by allowed
+option ID. The resolver cannot establish these facts or publish a policy.
+
+Require one exact observation per allowed option. Check the profile, wire,
+native fields and current serializer even for options the user did not
+select. Reject the whole configuration if its default is outside the list
+or any offered option fails. Automatic caching needs permission and a known
+upstream scope allowed by policy. A hard ceiling requires a proven maximum
+after the last eligible use or refresh. A reuse TTL supplies no such proof.
+Disabled mode requires the qualified bypass mapping. It makes no deletion
+claim and leaves the ordinary data policy in force.
+
+A null choice inherits the configuration default. An explicit choice must
+match both the capability digest and the SHA-256 of the complete canonical
+effective policy. Any mismatch raises `ValueError` without a fallback.
+Success returns independent `PromptCacheOptionsView` and
+`ResolvedPromptCache` records. The project path excludes service profiles.
+The live configuration owner must still recheck authority, preserve the
+selection and coordinate publication and replay. Existing unavailable
+draft views stay unavailable.
+
+Run `python -m pytest tests/unit/test_prompt_cache_policy.py` to check this
+component separately from the original conformance inventory.
+
+## Prepared Responses requests
+
+Use [`check_response_plan`](../../src/ai_support/model_request_plan.py)
+for a qualified serverless Run binding with token billing. Pass the
+independently verified preparation digest and IDs, admitted binding,
+current owner facts, measured input count, reservation and actual request
+bytes. The plan digest covers the canonical `CanonicalModelRequestPlan`.
+`planned_request_bytes` counts the canonical body. The wire byte limit
+also applies to the received bytes. The input manifest digest identifies
+the original task inputs. Check the request against the exact schema,
+tool manifest, model and qualified native fields. Preserve numeric
+literals, ordered arrays and text.
+
+The trusted compiler supplies a [sequence](../../src/ai_support/response_prefix.py)
+of canonical, separately approved arrays. Keep stable instructions first,
+then references in their original lower-trust channel, history and the
+current turn. Preserve opaque reasoning and complete tool exchanges.
+Review the provider guidance on [prefix stability](https://developers.openai.com/api/docs/guides/keep-prefix-unchanged),
+[reasoning items](https://developers.openai.com/api/docs/guides/reasoning#keeping-reasoning-items-in-context)
+and [function results](https://developers.openai.com/api/docs/guides/function-calling#handling-function-calls)
+when qualifying a profile.
+
+For same-binding history, `ResponseContext.select_history` supplies
+the current ordered [continuation records](../../src/ai_support/response_history.py)
+from the task owner. Use one approved model response and one record
+per following tool result in each interaction group. Keep user messages
+in separate groups. The exact rendered array needs independent approval
+even when it is a preview of a larger protected payload. Use the original
+record and artifact identities, producing receipt, model profile and
+complete input manifest to check provenance. A different producer changes
+the prefix identity even if it generated the same text.
+
+Apply the lower original and current context bounds. Limit the number of
+records by `closure_members` and their combined record and payload bytes
+by `closure_metadata_bytes`. The controller must return the same approved
+selection at release. A missing original, mixed task binding or changed
+authorization blocks the request. Possession of an SDK transcript supplies
+no approval. See the [history checks](../../tests/unit/test_response_history.py).
+
+Reassemble task context and verify all inherited inputs, including
+uncited sources. Count repeated references against the effective
+dependency limit. Keep the returned prefix identity protected. Supplying
+it on append requires unchanged settings, ordered groups and dependency
+versions. Reconstruct with no prefix claim when the foundation changes.
+Both paths check authority, time and the current resource decision at
+release. The [provider cache](https://developers.openai.com/api/docs/guides/prompt-caching)
+may still miss.
+
+The accounting owner supplies the active hold, price revision, prices and
+complete permitted write classes. Use the full input and reserved output.
+Reject a shortfall, a hold above the profile ceiling or write charges
+under bypass. The caller still verifies signatures, selects mandatory
+material from the original records, measures the complete input with the
+qualified tokenizer and fences lease, permission and funds through
+dispatch. These checks perform no network calls or ledger changes.
+
+## Service and accounting checks
+
+The owner supplies current authorization and verified evidence to
+[`resolve_service_cache`](../../src/ai_support/service_cache_bindings.py).
+The candidate record binds the canonical service request and exact native
+body. Routing and extraction use the service profile default. Embeddings
+and verified absence of caching use null. On replay, pass the retained
+admission, its verified digest and original profile to `recheck_service_cache`.
+The original choice must satisfy both policies. A replacement profile,
+owner, reservation, body or revoked choice fails the check.
+
+[`check_model_usage`](../../src/ai_support/model_usage.py) returns detached
+counters and the known input total or lower bound. No input evidence gives
+a null bound. The qualification verifier and capability record decoder
+also require complete zero-cost token observations without cache writes.
+
+[`reservation_cost`](../../src/ai_support/model_accounting.py) uses integer
+microunits per declared token block. Supply the verified price revision,
+all permitted write classes, full input count and output limit. It rounds
+the worst-case sum up once. `check_receipt_cost` checks exact request,
+reservation and model binding correspondence. Held reservations return
+null. For settlement it requires a verified provider receipt with a billed
+amount or complete counters and exact prices. A fractional result requires
+the billing owner's decision. A no-charge release needs explicit evidence.
+Preserve the hold and quarantine contradictory receipts.
+
+These checks do not verify signatures, dispatch, settle accounts or retry
+calls. The caller must obtain the current originals and commit changes in
+the owning domain. Dedicated GPU billing remains with the capacity owner.
+
 ## Generation and drift checks
+
+The browser generator retains the original 208 definitions and 29 reviewed
+controls. Run, TaskGroup and TaskView and their three page types bring
+the browser total to 243. It refuses deployment, service database and private approval
+roots, including indirect references. The 60 definitions reached only by
+the deployment graph remain subject to exact canonical and packaged server
+comparisons. The complete reviewed inventory covers 303 definitions.
+No server schema or public API operation changes with this split.
 
 Run these commands from `agents/agent-execution-platform`. The conformance driver
 requires Python 3.12, uv 0.13.10, Node.js 26 and npm 11.20.0, using the committed
@@ -198,7 +322,7 @@ acceptance-catalog update or a release/activation receipt.
 | Owner criterion | Acceptance | Evidence still required beyond this foundation |
 | --- | --- | --- |
 | W-01-C16 | PC-01 | Current-authority integration and exact qualified profile/option mapping before real dispatch; retain full PC qualification. |
-| W-02-C11 | PC-02, PC-03 | Scoped management rights, eligible defaults, policy ceilings, CAS publication and retention/isolation enforcement. |
+| W-02-C11 | PC-02, PC-03 | Scoped management rights, authoritative policy intersection, CAS publication, API readback and qualified retention and scope evidence. |
 | W-04-C19 | PC-05, PC-06, PC-07, PC-08, PC-09, PC-10 | Immutable Run/service pins, independent model/cache bindings, trusted stable prefixes, fresh lineage/revocation checks, signed native dispatch, disjoint usage, conservative reservations and unknown-spend handling. |
 | W-06-C20 | PC-04 | Real API/browser model-selection journey, permitted/inherited/unavailable states, accessible review and stale/foreign-choice rejection. |
 | W-08-C15 | PC-11, PC-12 | Exact-release measurements of quality, latency and accepted-task economics, realistic provider failures, rollout and rollback. |

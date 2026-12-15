@@ -147,3 +147,112 @@ Migration 59 adds immutable artifact-destination revisions and heads. Postcondit
 9 retain predecessor checks and verify exact destination columns, constraints,
 trigger constraints, indexes, RLS, function bodies, triggers and grants. These checks
 prove draft storage shape, not provider qualification or publication authority.
+
+## Selected authenticated application context
+
+Prepare a fixed fresh-installation context from the existing authenticated
+database lineage. The private producer borrows the original profile's exact
+three domain bindings and `application_service_database_binding`, joined to the
+authenticated deployment/environment. It retains the complete database origin
+and schema projection, including release, captured migration manifest, wheel,
+package files, runtime lock, target/postconditions and unit-checksum identities.
+
+The context is closed installation data under the existing child-dispatch
+custody, not a bearer grant. The parent derives it from the original lineage;
+callers cannot supply a dictionary as authority. Carry it only in the schema
+child's bounded private-descriptor request. Preserve the generic database
+payload, credential channel, current lineage rechecks, deadlines, cancellation
+and owned-child cleanup. The child validates the exact projection against its
+already captured schema/package inputs before opening the SQL connection.
+Knowledge and Memory retain their existing behavior with an explicit absent
+application context. Use one canonical schema-child interface without fallback.
+
+The context transport was verified against M71 and postconditions v21 before
+Archive registration. It preserves the historical migrations and cannot upgrade
+an existing schema. The Archive adapter below uses the same owned migration
+connection and transaction. The URL/binding-only path stops at M71 and
+`apply_installation` remains unavailable.
+
+Required controls reject profile/service/domain/scope/package mismatches before
+SQL dispatch, caller-created authority, stale lineage, cancellation and unjoined
+children. Preserve generic database transport, nonapplication behavior,
+historical checksums and existing-schema refusal. Pure and simulated transport
+tests establish mechanics only; signed installation and runtime proof remain
+separate. DDL context supplies neither Case producer admission nor Knowledge
+grant-write authority.
+
+The nine-path source component is integrated. Independent review confirms the
+schema and complete-origin type corrections. Worker and actual destination
+cohorts each pass the same 234 distinct pure/simulated cases and 702 phases;
+overlapping runs are not additive. Retained controls demonstrate the original
+boolean/integral-float gaps and their repairs before capture or connection.
+Historical migrations, generic transport and nonapplication behavior remain
+preserved. The first destination harness omitted two selectors while declaring
+the full denominator; its 153 passing cases and failed harness verdict remain
+retained, followed by the corrected full cohort. Native child, SQL, installed
+and runtime qualification remain open.
+
+## Selected fresh Application Archive registration
+
+Fresh Application installations now register M72 and postconditions v22 through
+one adapter that requires authenticated installation context. Knowledge and
+Memory remain at migration 3 and postconditions v2. Amount, custody, funding,
+notification and Case successors remain separate contributions.
+
+The combined source passed 1,013 distinct unit tests covering the adapter,
+installation, migration inventory and dependent callers. All 71 earlier records
+and 118 historical source files were preserved. The M72 checksum matched the
+frozen 49-file input. The two historical catalog controls use M71 and v21.
+They were collected only. Native SQL, signed installation, installed-package
+verification and runtime qualification remain open.
+
+The canonical creation path is SchemaChildOwner -> installation_schema_child.execute
+-> existing transaction -> installation_schema.create_schema(connection, payload,
+application_context) -> application_installation_migrations.migrate_fresh_application(
+connection, ledger, payload, application_context). Use this single creation
+signature without overload or fallback. Application observation retains
+verify_schema(connection, binding, projection). Nonapplication creation uses its
+explicit existing branch and absent application context.
+
+Before DDL, validate the exact private context against the captured payload,
+application scope, target72/postconditions22 and exactly72 unit records. Use the
+existing migration connection, owner identity and transaction; no factory,
+callback, alternative contributor or caller-selected version. Initial creation
+requires an empty newly created ledger, executes preserved M1–M71 and verifies
+the complete ordinary catalog, then calls the frozen Archive contributor directly.
+Internal exact M72 replay uses the existing complete verifier without mutation;
+partial/unexpected suffixes refuse. The outer fresh path continues to reject
+every existing schema. The context-free URL/binding migrate_application remains
+limited to M1–M71 and its M71 verifier even when the current inventory includes72.
+
+Preserve every M1–M71 metadata/source checksum and the existing sorted49-path M72
+unit closure, entrypoint and checksum preimage. Do not add the new adapter/context
+to that frozen unit closure. Bind their complete bytes, current schema/child/
+bootstrap and dependencies through the signed whole-wheel file manifest and
+package_files_sha256. Captured-package verification and loaded-module-origin
+checks remain mandatory; missing or substituted adapter/context bytes refuse.
+
+Installed postconditions require exact ledger/checksum rows1–72, captured
+projection, one matching provenance original and checksum version constraint1–72.
+Use the existing M72 installed verifier's complete reverse comparison, fixed
+unit metadata and actual source hashes. Require exactly the frozen182 relations
+plus application_migration_checksums and application_schema_origin. Copy that
+exact declaration into the installation owner; do not add a runtime dependency
+on Case census or replace exact comparison with a count. Preserve owner, ACL,
+RLS, mutation seals, immutable provenance and metadata-read restrictions.
+
+Preserve the foundation lock and caller transaction, Archive relation-lock order
+and post-wait predecessor verification. Write final checksums/provenance and
+verify the installed catalog before commit. Deadline/cancellation/lineage and
+owned-child cleanup remain enforced. Ambiguous commit or post-commit expiry stays
+uncertain; never label it clean rollback or blindly resend.
+
+Preserve historical test meaning through an explicit test-only M71/v21 schema
+snapshot, not a production legacy overload. Historical M69/M70/M71 fixtures keep
+their targets, catalog assertions and failures. Current fresh tests use explicit
+synthetic context and label component mechanics. Cover rollback at Archive DDL,
+ledger, checksum, provenance and final-verification boundaries; exact replay;
+partial suffixes; unknown catalog objects; source/privilege/RLS/provenance drift;
+existing-schema refusal; expiry after waits; cancellation; unjoined children and
+uncertain commit. Current apply_installation remains unavailable. Native SQL,
+signed/installed and runtime qualification require separate declared evidence.

@@ -32,6 +32,7 @@ export type ModelCatalogAttempt = Readonly<{
   operationKey: string;
   revision: number;
   credentialOperationId: string;
+  stagedGeneration: number | null;
   operationId: string | null;
   state: ModelCredentialAttempt["state"] | "running";
   observation:
@@ -101,7 +102,20 @@ export type ExtensionAttempt = Readonly<{
   expectedRevision: number;
   requestDigest: string;
 }>;
+export type AgentEditAttempt = Readonly<{
+  operation: symbol;
+  kind: "save" | "disable";
+  revision: number;
+  candidateDigest: string;
+  createdAt: string;
+}>;
+export type ToolSetupAttempt = Readonly<{
+  operation: symbol;
+  expectedRevision: number;
+}>;
 type OutcomeValues = {
+  "agent-edit": AgentEditAttempt;
+  "tool-setup": ToolSetupAttempt;
   extension: ExtensionAttempt;
   "tenant-role": TenantRoleAttempt;
   federation: FederationUpload;
@@ -296,6 +310,31 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
       return null;
     return JSON.stringify(["project-lifecycle", active[1], active[2], project]);
   }
+  function agentKey(
+    kind: "agent-edit" | "tool-setup",
+    expected: SessionView | null,
+    agent: string,
+  ): string | null {
+    const active = base();
+    const project = expected?.project_permissions;
+    if (
+      !active ||
+      active[0] !== expected ||
+      !project ||
+      !opaqueIdentity(agent) ||
+      !opaqueIdentity(project.application_project_id) ||
+      !project.permissions.includes("project.agents.read") ||
+      !project.permissions.includes("project.agents.manage")
+    )
+      return null;
+    return JSON.stringify([
+      kind,
+      active[1],
+      active[2],
+      project.application_project_id,
+      agent,
+    ]);
+  }
   function extensionKey(
     scope: ExtensionScope,
     permission?: ExtensionPermission,
@@ -317,6 +356,94 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
     clear() {
       records.clear();
       notify();
+    },
+    subscribeAgentEdits: subscribe,
+    agentEdit(expected: SessionView, agent: string) {
+      return get(agentKey("agent-edit", expected, agent), "agent-edit");
+    },
+    beginAgentEdit(
+      expected: SessionView,
+      agent: string,
+      input: Omit<AgentEditAttempt, "operation">,
+    ): AgentEditAttempt {
+      const scope = agentKey("agent-edit", expected, agent);
+      const { kind, revision, candidateDigest, createdAt } = input;
+      if (
+        scope === null ||
+        records.has(scope) ||
+        (kind !== "save" && kind !== "disable") ||
+        !Number.isSafeInteger(revision) ||
+        revision < 1 ||
+        !digest(candidateDigest) ||
+        typeof createdAt !== "string" ||
+        createdAt.length > 64 ||
+        !Number.isFinite(Date.parse(createdAt)) ||
+        [...records.values()].filter((record) => record.kind === "agent-edit")
+          .length >= 32
+      )
+        throw new Error("Cannot reserve this draft command");
+      const value = Object.freeze({
+        operation: Symbol(),
+        kind,
+        revision,
+        candidateDigest,
+        createdAt,
+      });
+      records.set(scope, { kind: "agent-edit", value });
+      notify();
+      return value;
+    },
+    resolveAgentEdit(operation: symbol) {
+      for (const [scope, record] of records) {
+        if (
+          record.kind === "agent-edit" &&
+          record.value.operation === operation
+        ) {
+          records.delete(scope);
+          notify();
+          return true;
+        }
+      }
+      return false;
+    },
+    subscribeToolSetup: subscribe,
+    toolSetupAttempt(expected: SessionView | null, agent: string) {
+      return get(agentKey("tool-setup", expected, agent), "tool-setup");
+    },
+    beginToolSetup(
+      expected: SessionView,
+      agent: string,
+      expectedRevision: number,
+    ): ToolSetupAttempt {
+      const scope = agentKey("tool-setup", expected, agent);
+      if (
+        scope === null ||
+        records.has(scope) ||
+        !Number.isSafeInteger(expectedRevision) ||
+        expectedRevision < 0 ||
+        expectedRevision >= Number.MAX_SAFE_INTEGER ||
+        [...records.values()].filter((record) => record.kind === "tool-setup")
+          .length >= 32
+      )
+        throw new Error("Cannot reserve this tool setup save");
+      // Revision and operation identity only. The editor owns all retry material.
+      const value = Object.freeze({ operation: Symbol(), expectedRevision });
+      records.set(scope, { kind: "tool-setup", value });
+      notify();
+      return value;
+    },
+    resolveToolSetup(operation: symbol) {
+      for (const [scope, record] of records) {
+        if (
+          record.kind === "tool-setup" &&
+          record.value.operation === operation
+        ) {
+          records.delete(scope);
+          notify();
+          return true;
+        }
+      }
+      return false;
     },
     subscribeExtensions: subscribe,
     extensionAttempt(scope: ExtensionScope) {
@@ -569,6 +696,7 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
         operationKey,
         revision,
         credentialOperationId,
+        stagedGeneration: null,
         operationId: null,
         state: "unconfirmed",
         observation: null,
@@ -583,11 +711,20 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
       update: {
         operationId: string;
         state: Exclude<ModelCatalogAttempt["state"], "unconfirmed">;
+        stagedGeneration: number;
         observation: ModelCatalogAttempt["observation"];
       },
     ) {
       const scope = catalogScope(target),
         value = get(scope, "model-catalog");
+      if (
+        !Number.isSafeInteger(update.stagedGeneration) ||
+        update.stagedGeneration < 1 ||
+        (value?.operation === operation &&
+          value.stagedGeneration !== null &&
+          value.stagedGeneration !== update.stagedGeneration)
+      )
+        throw new Error("Catalog credential generation differs");
       const states = [
         "accepted",
         "running",
@@ -636,6 +773,7 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
           ...value,
           operationId: update.operationId,
           state: update.state,
+          stagedGeneration: update.stagedGeneration,
           observation,
         }),
       });

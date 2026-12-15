@@ -4,7 +4,6 @@ import base64
 import dataclasses
 import hashlib
 import json
-from pathlib import Path
 from threading import Event
 
 import pytest
@@ -15,8 +14,8 @@ from ai_support import resource_control_records as records
 from ai_support import resource_coverage as c3
 from ai_support import resource_observation_candidates as c2
 from ai_support.contracts import canonical_json
+from ai_support.resource_contract import load_resource_contract_schema
 
-ROOT = Path(__file__).resolve().parents[2]
 HASH = "a" * 64
 EVIDENCE = b"invented evidence, not an issuer"
 
@@ -78,7 +77,7 @@ def request(operation, scope, fence, payload, evidence_ids):
 
 @pytest.fixture(scope="module")
 def schema_bytes():
-    return (ROOT / "src/ai_support/data/schemas/domain.schema.json").read_bytes()
+    return load_resource_contract_schema()
 
 
 @pytest.fixture(scope="module")
@@ -1909,12 +1908,18 @@ def test_compiled_fields_must_match_their_supplied_originals(level, scenario, sc
 
 
 @pytest.mark.parametrize(
-    "bad_schema", (b"", b"{}", None), ids=("empty", "wrong-size", "same-size-wrong-digest")
+    "bad_schema",
+    (b"", b"{}", None, "valid-json"),
+    ids=("empty", "wrong-size", "same-size-wrong-digest", "same-size-valid-json"),
 )
 @pytest.mark.parametrize(
     "api", ("record-encode", "record-decode", "request-encode", "request-decode")
 )
 def test_all_entrypoints_require_exact_original_schema(api, bad_schema, scenario, schema_bytes):
+    if bad_schema == "valid-json":
+        bad_schema = schema_bytes.replace(b"{\n", b"{ ", 1)
+        assert len(bad_schema) == len(schema_bytes) and bad_schema != schema_bytes
+        assert json.loads(bad_schema) == json.loads(schema_bytes)
     if bad_schema is None:
         bad_schema = b"[" + schema_bytes[1:]
         assert len(bad_schema) == len(schema_bytes) and bad_schema != schema_bytes

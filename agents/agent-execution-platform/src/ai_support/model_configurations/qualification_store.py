@@ -398,8 +398,23 @@ def recheck_probe_candidate(connection, *, admission, operation):
     return captured
 
 
-def _claim_probe_operation(connection, *, admission, operation):
+def _qualification_phase(connection, phase, operation):
+    from ai_support.deployment_control.controller_authority import ModelQualificationPhase
+
+    if type(phase) is not ModelQualificationPhase or phase.connection is not connection:
+        raise ValueError("Model qualification original phase unavailable")
+    current = phase.operation
+    if (
+        canonical_json(current["context"]) != canonical_json(operation["context"])
+        or current["record"]["operation_id"] != operation["record"]["operation_id"]
+    ):
+        raise ValueError("Model qualification operation changed")
+    phase.check()
+
+
+def _claim_probe_operation(connection, *, phase, operation):
     """M35 status follows the same transaction as the genuine M34 send claim."""
+    _qualification_phase(connection, phase, operation)
     p = operation["context"]["project_revision"]
     row = connection.execute(
         "SELECT state,context_bytes,record,send_claimed_at FROM aep.project_model_operations "
@@ -413,7 +428,7 @@ def _claim_probe_operation(connection, *, admission, operation):
         or bytes(row[1]) != canonical_json(operation["context"])
     ):
         raise ValueError("Model operation already claimed or changed")
-    recheck_probe_candidate(connection, admission=admission, operation=operation)
+    _qualification_phase(connection, phase, operation)
     record = {**row[2], "state": "running", "blocking_codes": []}
     connection.execute(
         "UPDATE aep.project_model_operations SET state='running',record=%s,send_claimed_at=clock_timestamp() "
@@ -444,43 +459,10 @@ def _mark_probe_unknown(connection, *, operation):
         )
 
 
-def _recheck_probe_actor(connection, *, admission, operation):
-    """Current actor rights after waits, without a new tenant/model lock or fresh-use test."""
-    from ai_support.domain import Domain
-    from ai_support.model_configurations.qualification_publication import PublisherAdmission, _scope
-
-    p = operation["context"]["project_revision"]
-    if (
-        type(admission) is not PublisherAdmission
-        or type(admission._domain) is not Domain
-        or admission._tenant != p["tenant_id"]
-        or operation["record"]["kind"] != "probe"
-    ):
-        raise ValueError("Model operation refusal authority unavailable")
-    _scope(connection, p["tenant_id"], p["application_project_id"])
-
-    authority = admission._domain.current_project_authority(
-        connection,
-        p["tenant_id"],
-        admission._session_hash,
-        p["application_project_id"],
-        content=True,
-    )
-    if (
-        authority.current_session.principal_id != operation["context"]["authority"]["principal_id"]
-        or "project.models.manage" not in authority.project_permissions
-        or (
-            p["requires_credentials_manage"]
-            and "project.credentials.manage" not in authority.project_permissions
-        )
-    ):
-        fail(403)
-
-
-def _fail_probe_preclaim(connection, *, admission, operation):
+def _fail_probe_preclaim(connection, *, phase, operation):
     """Persist fixed unavailable refusal before any send claim; caller owns SQL transaction."""
     p = operation["context"]["project_revision"]
-    _recheck_probe_actor(connection, admission=admission, operation=operation)
+    _qualification_phase(connection, phase, operation)
     row = connection.execute(
         "SELECT state,context_bytes,record,send_claimed_at FROM aep.project_model_operations "
         "WHERE tenant_id=%s AND application_project_id=%s AND operation_id=%s FOR UPDATE",
@@ -496,7 +478,7 @@ def _fail_probe_preclaim(connection, *, admission, operation):
         )
     ):
         raise ValueError("Model operation refusal context changed or already claimed")
-    _recheck_probe_actor(connection, admission=admission, operation=operation)
+    _qualification_phase(connection, phase, operation)
     record = {**row[2], "state": "failed", "blocking_codes": ["qualification_unavailable"]}
     ContractRegistry().validate("ProjectModelOperation", record)
     if row[0] == "failed" and canonical_json(row[2]) == canonical_json(record):
@@ -508,7 +490,7 @@ def _fail_probe_preclaim(connection, *, admission, operation):
         "WHERE tenant_id=%s AND application_project_id=%s AND operation_id=%s",
         (Jsonb(record), p["tenant_id"], p["application_project_id"], record["operation_id"]),
     )
-    _recheck_probe_actor(connection, admission=admission, operation=operation)
+    _qualification_phase(connection, phase, operation)
     return record
 
 
@@ -599,7 +581,6 @@ def record_model_qualification(
     operation_id,
 ):
     """Retain Q from the actual completed C10 operation, never a supplied result."""
-    from ai_support.deployment_control.configuration_publication import _transaction
     from ai_support.deployment_control.configuration_verification import (
         VerificationAttemptOwner,
         _read_completed_verification,
@@ -622,16 +603,11 @@ def record_model_qualification(
     )
     original = owner.read_model_probe_operation(**identities)
     project = original["context"]["project_revision"]
-    scope = dict(
-        tenant_id=project["tenant_id"],
-        application_project_id=project["application_project_id"],
-        operation_id=operation_id,
-    )
 
     def replay(operation):
         from ai_support.model_configurations.qualification import decode_model_qualification
 
-        _recheck_probe_actor(connection, admission=owner._admission, operation=operation)
+        owner._admit_current_operation(connection)
         existing = connection.execute(
             "SELECT qualification_bytes,qualification_sha256 FROM aep.project_model_qualifications "
             "WHERE tenant_id=%s AND application_project_id=%s AND operation_id=%s",
@@ -653,8 +629,8 @@ def record_model_qualification(
             raise ValueError("Model qualification replay differs")
         return retained
 
-    with _transaction(connection, binding):
-        operation = _read_probe_operation(connection, admission=owner._admission, **scope)
+    with owner._transaction():
+        operation = owner._admit_current_operation(connection)
         _guard(connection, deployment_id, environment_id)
         existing = replay(operation)
         if existing is not None:
@@ -665,8 +641,8 @@ def record_model_qualification(
     observations = canonical_json(
         {"target": strict_json(raw.target_observation_bytes), "lifecycle": asdict(lifecycle)}
     )
-    with _transaction(connection, binding):
-        operation = _read_probe_operation(connection, admission=owner._admission, **scope)
+    with owner._transaction():
+        operation = owner._admit_current_operation(connection)
         if canonical_json(operation["context"]) != canonical_json(original["context"]):
             raise ValueError("Model operation original context differs")
         _guard(connection, deployment_id, environment_id)
@@ -676,7 +652,7 @@ def record_model_qualification(
         existing = replay(operation)
         if existing is not None:
             return existing
-        recheck_probe_candidate(connection, admission=owner._admission, operation=operation)
+        owner._recheck_candidate(connection)
         completed = _read_completed_verification(
             connection,
             deployment_id=deployment_id,
@@ -700,7 +676,7 @@ def record_model_qualification(
         ).fetchone()
         if row is None or row[0] not in ("running", "reconciliation_required"):
             raise ValueError("Model operation cannot complete")
-        recheck_probe_candidate(connection, admission=owner._admission, operation=operation)
+        owner._recheck_candidate(connection)
         if _clock(connection) >= _time(q.record["valid_until"]):
             raise ValueError("Model qualification expired")
         record = {
@@ -745,7 +721,7 @@ def record_model_qualification(
                 operation_id,
             ),
         )
-        recheck_probe_candidate(connection, admission=owner._admission, operation=operation)
+        owner._recheck_candidate(connection)
         if _clock(connection) >= _time(q.record["valid_until"]):
             raise ValueError("Model qualification expired")
         return q

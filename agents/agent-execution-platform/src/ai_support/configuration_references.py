@@ -9,6 +9,8 @@ import hashlib
 from dataclasses import dataclass
 
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
+from referencing import Registry
+from referencing.exceptions import Unresolvable
 
 from ai_support.configuration import _tool_definition_identities
 from ai_support.configuration_native_resources import (
@@ -16,6 +18,10 @@ from ai_support.configuration_native_resources import (
     _check_native_resource_reviews,
 )
 from ai_support.configuration_project_models import _check_project_model_references
+from ai_support.configuration_source_capabilities import (
+    SourceCapabilityReference,
+    _check_source_capability_profiles,
+)
 from ai_support.configuration_workload_identity import _select_workload_identities
 from ai_support.contracts import canonical_json, strict_json
 
@@ -45,6 +51,7 @@ class ConfigurationReferences:
     qualified_for_runtime: bool = False
     project_model_references: tuple[tuple[str, str, str], ...] = ()
     native_review_declarations: tuple[NativeReviewDeclaration, ...] = ()
+    source_capability_references: tuple[SourceCapabilityReference, ...] = ()
 
 
 def _digest(value: bytes) -> str:
@@ -76,8 +83,9 @@ def _registry_correspondence(*, profile, manifest, raw_registry, schema):
         Draft202012Validator(
             {**schema, "$ref": "#/$defs/RegistryBundle"},
             format_checker=FormatChecker(),
+            registry=Registry(),
         ).validate(registry)
-    except (ValueError, TypeError, RecursionError, UnicodeError, ValidationError):
+    except (ValueError, TypeError, RecursionError, UnicodeError, ValidationError, Unresolvable):
         raise ValueError("configuration_references_registry") from None
 
     registry_digest = _digest(raw_registry)
@@ -198,6 +206,10 @@ def _check_configuration_references(
         native_review_declarations=_check_native_resource_reviews(
             profile, schema=schema_snapshot[0], expected_environment_id=expected_environment_id
         ),
+        source_capability_references=_check_source_capability_profiles(
+            profile=profile, registry=registry, schema=schema_snapshot[0],
+            expected_environment_id=expected_environment_id,
+        ),
     )
 
 
@@ -259,6 +271,35 @@ def _artifact_access_references(profile, artifacts):
     return tuple(sorted(observations))
 
 
+def _integration_binding_authentication(
+    *,
+    integration: dict,
+    bindings: dict[str, dict],
+    authentication: dict[str, dict],
+) -> tuple[dict, dict]:
+    """Return borrowed rows after the existing common declaration checks.
+
+    Callers own schema admission and protocol-specific policy. This helper adds
+    no target qualification, credential resolution or current authority.
+    """
+    native = integration["transport"] in {"rest", "smtp"}
+    error_prefix = (
+        "configuration_references_integration" if native else "configuration_references_mcp"
+    )
+    binding_id = integration["binding_id"]
+    if binding_id not in bindings:
+        raise ValueError(error_prefix + "_binding")
+    auth_id = integration["authentication_profile_id"]
+    auth = authentication.get(auth_id)
+    if (
+        auth is None
+        or auth["auth_profile"] != integration["auth_profile"]
+        or binding_id not in auth["allowed_destination_binding_ids"]
+    ):
+        raise ValueError(error_prefix + "_authentication")
+    return bindings[binding_id], auth
+
+
 def _mcp_references(profile, registry, artifacts, carrier_id):
     integrations = _index(profile["spec"]["integration_profiles"], "profile_id")
     bindings = _index(profile["spec"]["services"], "binding_id")
@@ -296,22 +337,12 @@ def _mcp_references(profile, registry, artifacts, carrier_id):
         )
 
     for identity, integration in integrations.items():
-        native = integration["transport"] in {"rest", "smtp"}
-        error_prefix = (
-            "configuration_references_integration" if native else "configuration_references_mcp"
+        _, auth = _integration_binding_authentication(
+            integration=integration, bindings=bindings, authentication=authentication
         )
         binding_id = integration["binding_id"]
-        if binding_id not in bindings:
-            raise ValueError(error_prefix + "_binding")
         auth_id = integration["authentication_profile_id"]
-        auth = authentication.get(auth_id)
-        if (
-            auth is None
-            or auth["auth_profile"] != integration["auth_profile"]
-            or binding_id not in auth["allowed_destination_binding_ids"]
-        ):
-            raise ValueError(error_prefix + "_authentication")
-        if native:
+        if integration["transport"] in {"rest", "smtp"}:
             unchecked.append(identity)
             continue
         server_id = integration["mcp_server_id"]

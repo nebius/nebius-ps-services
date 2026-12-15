@@ -14,6 +14,7 @@ from aep_deployment import selection
 CONTRACTS = Path(__file__).resolve().parents[3] / "docs/contracts"
 BACKENDS = {"metrics", "logs", "traces", "kafka-operator", "kafka", "grafana", "grafana-db"}
 BASELINE = {
+    "protected-control",
     "installation-producer",
     "foundation",
     "cnpg",
@@ -82,6 +83,76 @@ def reject(inputs, code):
         selection.select_workloads(**inputs)
     assert type(failure.value) is ValueError
     assert str(failure.value) == code
+
+
+def test_protected_control_is_a_distinct_baseline_operation(inputs):
+    result = selection.select_workloads(**inputs)
+    assert "protected-control" in result.enabled_workload_ids
+    assert "protected-control" in result.enabled_unit_ids
+    assert "lifecycle" in result.enabled_workload_ids
+    assert "configuration-import" in result.enabled_unit_ids
+
+
+@pytest.mark.parametrize(
+    "surface,field,value",
+    [
+        ("workload", "kind", "Deployment"),
+        ("workload", "owner", "controller"),
+        ("workload", "condition", "self_hosted"),
+        ("workload", "runtime_profile", "service"),
+        ("workload", "artifact_ids", ["image:aep-installer", "chart:aep"]),
+        ("workload", "entrypoint", "other-command"),
+        ("workload", "chart_id", "chart:redis"),
+        ("unit", "phase", 8),
+        ("unit", "phase", True),
+        ("unit", "owner", "platform"),
+        ("unit", "kind", "component"),
+        ("unit", "namespace_role", "data"),
+        ("unit", "release_profile", "central"),
+        ("unit", "needs", []),
+        ("unit", "needs", ["activation"]),
+        ("unit", "optional_needs", ["verification"]),
+        ("unit", "workload_ids", []),
+        ("unit", "multiplicity", "single"),
+    ],
+)
+@pytest.mark.parametrize("entry", ["workload", "recipe"])
+def test_protected_control_catalog_boundary_reaches_both_production_selectors(
+    inputs, surface, field, value, entry
+):
+    catalog = inputs["packaging_catalog"] if surface == "workload" else inputs["deployment_catalog"]
+    row = next(
+        row
+        for row in catalog["workloads" if surface == "workload" else "units"]
+        if row["id"] == "protected-control"
+    )
+    row[field] = value
+    with pytest.raises(ValueError):
+        if entry == "workload":
+            selection.select_workloads(**inputs)
+        else:
+            from aep_deployment.instance_bindings import _catalogs
+
+            _catalogs(inputs["packaging_catalog"], inputs["deployment_catalog"])
+
+
+@pytest.mark.parametrize(
+    "case", ["missing-toolchain", "import-needs-activation", "import-needs-control"]
+)
+def test_control_bootstrap_dependency_is_closed(inputs, case):
+    catalog = inputs["deployment_catalog"]
+    if case == "missing-toolchain":
+        next(
+            row
+            for row in catalog["required_artifact_dependencies"]
+            if row["catalog_id"] == "image:aep-backend"
+        )["requires"].remove("tool:aep-installer-toolchain")
+    else:
+        next(row for row in catalog["units"] if row["id"] == "configuration-import")["needs"] = [
+            "activation" if case.endswith("activation") else "protected-control"
+        ]
+    with pytest.raises(ValueError):
+        selection.select_workloads(**inputs)
 
 
 def self_hosted(inputs):
@@ -185,6 +256,7 @@ def test_external_baseline_is_detached_deterministic_and_not_inventory_enablemen
     assert inputs == before
     assert set(result.enabled_workload_ids) == BASELINE
     assert set(result.enabled_unit_ids) == {
+        "protected-control",
         "delivery-bootstrap",
         "installation-reservation",
         "platform",

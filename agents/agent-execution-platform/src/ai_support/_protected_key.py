@@ -5,8 +5,10 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import math
 import os
 import platform
+import re
 import shutil
 import signal
 import stat
@@ -32,6 +34,11 @@ _BUNDLE_MEDIA_TYPE = "application/vnd.dev.sigstore.bundle.v0.3+json"
 _TOOL_BYTES = 160 * 1024 * 1024
 _TOOL_SECONDS = 30
 _CLEANUP_SECONDS = 5
+_DIGEST_PHASE_SECONDS = 120
+_SIGNATURE_BYTES = 1024 * 1024
+_SIGNATURE_TOTAL_BYTES = 16 * _SIGNATURE_BYTES
+_SIGNATURE_COUNT = 256
+_BARE_SHA256 = re.compile(r"[a-f0-9]{64}\Z")
 
 
 def check_cancelled(cancel_event: threading.Event) -> None:
@@ -98,8 +105,20 @@ def check_bundle(bundle: bytes, manifest_digest: str, key_digest: str) -> None:
         raise ValueError("bundle") from None
 
 
-def _snapshot_tool(source: Path, destination: Path, *, cancel_event: threading.Event) -> str:
+def _operation_check(cancel_event: threading.Event, deadline_monotonic: float | None) -> None:
     check_cancelled(cancel_event)
+    if deadline_monotonic is not None and time.monotonic() >= deadline_monotonic:
+        raise RuntimeError("artifact_signature_deadline")
+
+
+def _snapshot_tool(
+    source: Path,
+    destination: Path,
+    *,
+    cancel_event: threading.Event,
+    deadline_monotonic: float | None = None,
+) -> str:
+    _operation_check(cancel_event, deadline_monotonic)
     expected = _COSIGN_DIGESTS.get((platform.system(), platform.machine()))
     if expected is None or not isinstance(source, Path) or not source.is_absolute():
         raise RuntimeError("verifier_unavailable")
@@ -112,11 +131,11 @@ def _snapshot_tool(source: Path, destination: Path, *, cancel_event: threading.E
             digest = hashlib.sha256()
             count = 0
             while True:
-                check_cancelled(cancel_event)
+                _operation_check(cancel_event, deadline_monotonic)
                 chunk = stream.read(65536)
                 if not chunk:
                     break
-                check_cancelled(cancel_event)
+                _operation_check(cancel_event, deadline_monotonic)
                 count += len(chunk)
                 if count > _TOOL_BYTES:
                     raise ValueError("verifier size")
@@ -133,7 +152,7 @@ def _snapshot_tool(source: Path, destination: Path, *, cancel_event: threading.E
         destination.chmod(0o500)
     except (OSError, ValueError):
         raise RuntimeError("verifier_unavailable") from None
-    check_cancelled(cancel_event)
+    _operation_check(cancel_event, deadline_monotonic)
     return expected
 
 
@@ -208,14 +227,31 @@ def _verify_process(root: Path, *, cancel_event: threading.Event) -> None:
         "--insecure-ignore-tlog=true",
         str(root / "manifest.json"),
     ]
+    _run_process(root, root, argv, cancel_event=cancel_event)
+
+
+def _run_process(
+    root: Path,
+    cwd: Path,
+    argv: list[str],
+    *,
+    cancel_event: threading.Event,
+    deadline_monotonic: float | None = None,
+) -> None:
+    """One custody implementation for exact sequential children and their groups."""
     try:
-        check_cancelled(cancel_event)
+        _operation_check(cancel_event, deadline_monotonic)
+        # The original raw-byte verifier retains its post-record 30-second cap.
+        # Digest cases instead charge launch/preparation to the shared allowance.
+        launched = time.monotonic() if deadline_monotonic is not None else None
+        if deadline_monotonic is not None and launched >= deadline_monotonic:
+            raise RuntimeError("artifact_signature_deadline")
         process = subprocess.Popen(
             argv,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
-            cwd=root,
+            cwd=cwd,
             env={"HOME": str(root), "TMPDIR": str(root), "PATH": "/usr/bin:/bin"},
             start_new_session=True,
         )
@@ -232,12 +268,18 @@ def _verify_process(root: Path, *, cancel_event: threading.Event) -> None:
                 "executable": str(root / "cosign"),
                 "pid_only_recovery_allowed": False,
             }
-            descriptor = os.open(root / "owner.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            if cwd != root:
+                record["cwd"] = str(cwd)
+            descriptor = os.open(cwd / "owner.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(descriptor, "w") as output:
                 json.dump(record, output, sort_keys=True)
-            deadline = time.monotonic() + _TOOL_SECONDS
+            deadline = (
+                time.monotonic() + _TOOL_SECONDS
+                if deadline_monotonic is None
+                else min(deadline_monotonic, launched + _TOOL_SECONDS)
+            )
             while True:
-                check_cancelled(cancel_event)
+                _operation_check(cancel_event, deadline_monotonic)
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     raise subprocess.TimeoutExpired(argv[0], _TOOL_SECONDS)
@@ -246,7 +288,9 @@ def _verify_process(root: Path, *, cancel_event: threading.Event) -> None:
                     break
                 except subprocess.TimeoutExpired:
                     continue
-            check_cancelled(cancel_event)
+            _operation_check(cancel_event, deadline_monotonic)
+            if deadline_monotonic is not None and time.monotonic() >= deadline:
+                raise subprocess.TimeoutExpired(argv[0], _TOOL_SECONDS)
         finally:
             quiescent, cleanup_fault = _close_process(process)
             if not quiescent:
@@ -257,7 +301,7 @@ def _verify_process(root: Path, *, cancel_event: threading.Event) -> None:
         raise RuntimeError("verifier_unavailable") from None
     if code != 0:
         raise ValueError("signature")
-    check_cancelled(cancel_event)
+    _operation_check(cancel_event, deadline_monotonic)
 
 
 def verify_blob(
@@ -293,4 +337,178 @@ def verify_blob(
         if not retained:
             shutil.rmtree(root)
     check_cancelled(cancel_event)
+    return tool_digest
+
+
+def _digest_key(value: bytes) -> tuple[bytes, str]:
+    try:
+        pem, digest = public_key(value)
+        key = serialization.load_pem_public_key(pem)
+    except (ValueError, TypeError, UnsupportedAlgorithm):
+        raise ValueError("artifact_signature_trust_key") from None
+    if not isinstance(key, ec.EllipticCurvePublicKey) or not isinstance(key.curve, ec.SECP256R1):
+        raise ValueError("artifact_signature_key_profile")
+    return pem, digest
+
+
+def _write_digest_file(
+    path: Path, content: bytes, *, deadline_monotonic: float, cancel_event: threading.Event
+) -> None:
+    _operation_check(cancel_event, deadline_monotonic)
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(descriptor, "wb") as output:
+        for offset in range(0, len(content), 65536):
+            _operation_check(cancel_event, deadline_monotonic)
+            output.write(content[offset : offset + 65536])
+        output.flush()
+        os.fchmod(output.fileno(), 0o400)
+    _operation_check(cancel_event, deadline_monotonic)
+
+
+def _digest_name_absent(case: Path, digest: str) -> None:
+    try:
+        (case / ("sha256:" + digest)).lstat()
+    except FileNotFoundError:
+        return
+    raise ValueError("artifact_signature_bundle_file")
+
+
+def _verify_digest_process(
+    root: Path,
+    case: Path,
+    digest: str,
+    *,
+    deadline_monotonic: float,
+    cancel_event: threading.Event,
+) -> None:
+    _operation_check(cancel_event, deadline_monotonic)
+    _digest_name_absent(case, digest)
+    pending = False
+    try:
+        _run_process(
+            root,
+            case,
+            [
+                str(root / "cosign"),
+                "verify-blob",
+                "--key",
+                str(root / "public.pem"),
+                "--bundle",
+                str(case / "bundle.json"),
+                "--insecure-ignore-tlog=true",
+                "sha256:" + digest,
+            ],
+            deadline_monotonic=deadline_monotonic,
+            cancel_event=cancel_event,
+        )
+    except _CleanupPending:
+        pending = True
+        raise
+    finally:
+        if not pending:
+            try:
+                _digest_name_absent(case, digest)
+            except (ValueError, OSError):
+                # Preserve cancellation even when the final absence check also
+                # fails; the child is already proved quiescent at this boundary.
+                check_cancelled(cancel_event)
+                raise
+    _operation_check(cancel_event, deadline_monotonic)
+
+
+def verify_digests(
+    *,
+    signatures: tuple[tuple[str, bytes], ...],
+    public_key_pem: bytes,
+    cosign_executable: Path,
+    deadline_monotonic: float,
+    cancel_event: threading.Event,
+) -> str:
+    """Verify a bounded P-256 batch over authenticated SHA-256 subjects, never locators."""
+    check_cancelled(cancel_event)
+    if type(deadline_monotonic) is not float or not math.isfinite(deadline_monotonic):
+        raise ValueError("artifact_signature_input")
+    remaining = deadline_monotonic - time.monotonic()
+    if remaining <= 0:
+        raise RuntimeError("artifact_signature_deadline")
+    if remaining > _DIGEST_PHASE_SECONDS:
+        raise ValueError("artifact_signature_input")
+    if type(signatures) is not tuple or not signatures:
+        raise ValueError("artifact_signature_input")
+    if len(signatures) > _SIGNATURE_COUNT:
+        raise ValueError("artifact_signature_limits")
+    pem, key_digest = _digest_key(public_key_pem)
+    _operation_check(cancel_event, deadline_monotonic)
+    total = 0
+    for pair in signatures:
+        _operation_check(cancel_event, deadline_monotonic)
+        if type(pair) is not tuple or len(pair) != 2:
+            raise ValueError("artifact_signature_input")
+        digest, bundle = pair
+        if (
+            type(digest) is not str
+            or _BARE_SHA256.fullmatch(digest) is None
+            or type(bundle) is not bytes
+            or not bundle
+        ):
+            raise ValueError("artifact_signature_input")
+        total += len(bundle)
+        if len(bundle) > _SIGNATURE_BYTES or total > _SIGNATURE_TOTAL_BYTES:
+            raise ValueError("artifact_signature_limits")
+        try:
+            check_bundle(bundle, digest, key_digest)
+        except ValueError:
+            raise ValueError("artifact_signature_bundle") from None
+        _operation_check(cancel_event, deadline_monotonic)
+    root = None
+    retained = False
+    try:
+        _operation_check(cancel_event, deadline_monotonic)
+        root = Path(tempfile.mkdtemp(prefix="aep-signed-digests-"))
+        tool_digest = _snapshot_tool(
+            cosign_executable,
+            root / "cosign",
+            cancel_event=cancel_event,
+            deadline_monotonic=deadline_monotonic,
+        )
+        _operation_check(cancel_event, deadline_monotonic)
+        _write_digest_file(
+            root / "public.pem",
+            pem,
+            deadline_monotonic=deadline_monotonic,
+            cancel_event=cancel_event,
+        )
+        for index, (digest, bundle) in enumerate(signatures):
+            _operation_check(cancel_event, deadline_monotonic)
+            case = root / f"case-{index:04d}"
+            case.mkdir(mode=0o700)
+            _write_digest_file(
+                case / "bundle.json",
+                bundle,
+                deadline_monotonic=deadline_monotonic,
+                cancel_event=cancel_event,
+            )
+            _verify_digest_process(
+                root, case, digest, deadline_monotonic=deadline_monotonic, cancel_event=cancel_event
+            )
+    except _CleanupPending:
+        retained = True
+        raise
+    except ValueError as error:
+        if str(error) == "artifact_signature_bundle_file":
+            raise
+        raise ValueError("artifact_signature_invalid") from None
+    except RuntimeError as error:
+        if str(error) in {"verification_cancelled", "artifact_signature_deadline"}:
+            raise
+        raise RuntimeError("artifact_signature_verifier_unavailable") from None
+    except OSError:
+        raise RuntimeError("artifact_signature_verifier_unavailable") from None
+    finally:
+        if root is not None and not retained:
+            try:
+                shutil.rmtree(root)
+            except OSError:
+                raise RuntimeError("artifact_signature_verifier_unavailable") from None
+    _operation_check(cancel_event, deadline_monotonic)
     return tool_digest

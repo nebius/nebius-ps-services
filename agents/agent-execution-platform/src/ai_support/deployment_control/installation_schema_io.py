@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 from ai_support.contracts import canonical_json
+from ai_support.db.application_installation_context import _validate_capture, _wire_context
 from ai_support.local_operators.journal import digest, shape
 
 from ._installation_capture import write_capture
@@ -20,13 +21,14 @@ from .installation_database_io import (
     validate_password,
     validate_payload,
 )
+from .installation_domain_profiles import origin_profile
 from .installation_schema_bootstrap import BOOTSTRAP
 
 
 class SchemaChildOwner(_ChildCustody):
     """One fixed schema command. Captured inputs alone never grant dispatch."""
 
-    def run(self, mode, payload, captured, password, ca, end, cancel_event):
+    def run(self, mode, payload, captured, application_context, password, ca, end, cancel_event):
         if not self._lock.acquire(blocking=False):
             return DatabaseObservation("unresolved", False)
         attempt = None
@@ -37,6 +39,7 @@ class SchemaChildOwner(_ChildCustody):
             if mode not in {"preflight", "create", "observe"}:
                 raise ValueError("installation_schema_mode")
             value = validate_payload(payload)
+            context = _wire_context(application_context, value)
             validate_password(password)
             if (
                 type(ca) is not bytes
@@ -50,26 +53,35 @@ class SchemaChildOwner(_ChildCustody):
                 raise ValueError("installation_schema_input")
             attempt = _Attempt(Path(tempfile.mkdtemp(prefix="schema-", dir=self.directory)))
             self._pending.append(attempt)
-            manifest, libraries = write_capture(attempt.root, captured, end, cancel_event)
+            manifest, libraries = write_capture(
+                attempt.root,
+                captured,
+                end,
+                cancel_event,
+                domain=origin_profile(value["origin"]).domain,
+            )
             if digest(captured.manifest) != value["schema"]["origin"]["migration_manifest_sha256"]:
                 raise ValueError("installation_schema_manifest")
+            _validate_capture(value, manifest)
             _write(attempt.root, "ca.pem", ca)
             _write(attempt.root, "empty", b"")
             with (
                 tempfile.TemporaryFile(dir=attempt.root) as request,
                 tempfile.TemporaryFile(dir=attempt.root) as credential,
             ):
-                request.write(
-                    canonical_json(
-                        {
-                            "mode": mode,
-                            "payload": value,
-                            "end": end,
-                            "manifest": manifest,
-                            "libraries": libraries,
-                        }
-                    )
+                control = canonical_json(
+                    {
+                        "mode": mode,
+                        "payload": value,
+                        "end": end,
+                        "manifest": manifest,
+                        "libraries": libraries,
+                        "application_context": context,
+                    }
                 )
+                if len(control) > 2 * 1024**2 + 65536:
+                    raise ValueError("installation_schema_request_bounds")
+                request.write(control)
                 request.seek(0)
                 credential.write(password)
                 credential.seek(0)

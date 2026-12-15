@@ -18,6 +18,9 @@ def package_files():
         "ai_support/__init__.py": b'"""Synthetic archive fixture."""\n',
         "ai_support/data/agent-runtime.uv.lock": b"version = 1\n",
         "ai_support/" + RESOURCE: files("ai_support").joinpath(RESOURCE).read_bytes(),
+        "ai_support/data/human-access.json": files("ai_support")
+        .joinpath("data/human-access.json")
+        .read_bytes(),
     }
     for unit in application_inventory():
         for path in unit.source_paths:

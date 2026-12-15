@@ -20,6 +20,7 @@ import rfc8785
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 from psycopg.types.json import Jsonb
 
+from aep_deployment.application_service_storage import validate_profile_binding
 from aep_deployment.domain_storage import validate_bindings
 
 DATA = Path(__file__).parent / "data"
@@ -109,6 +110,7 @@ def compile_profile(profile):
     except (ValidationError, ValueError, TypeError) as exc:
         raise ValueError("Invalid deployment profile") from exc
     spec = profile["spec"]
+    services = validate_profile_binding(profile)
     databases = validate_bindings(spec["domain_databases"])
     capacity = spec["capacity"]
     if (
@@ -162,6 +164,7 @@ def compile_profile(profile):
     return {
         "qualified_for_runtime": False,
         "domain_databases": json.loads(json.dumps(databases)),
+        "application_service_database_binding": services,
         "namespace_resource_quotas": quotas,
         "canonical_profile": content,
         "profile_sha256": hashlib.sha256(content).hexdigest(),

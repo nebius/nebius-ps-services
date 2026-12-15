@@ -28,14 +28,17 @@ No positive control-service admission exists. Cost spending is excluded because
 physical quiescence cannot refund money already spent.
 
 `reserve` validates the canonical RunResourceReservation/Binding contracts and
-sorts a bounded vector of at most 64 distinct physical pools. It locks pools,
+sorts a bounded vector of at most 64 distinct physical pools. The canonical
+encoder refuses the first write that would exceed 256 KiB. It locks pools,
 tenant allocations and project allocations in that order before inserting the
 vector and dimensions. Fixed database triggers maintain accounting and append
 reservation journal/outbox events atomically. A deferred constraint rejects a
 partial vector even through direct SQL. Events are not TaskLaunch grants.
 
-A root points to its immutable `pa:` project allocation. A child points to an
-existing `rr:` reservation of the same pool, project, Run, epoch, generation,
+A root must name the exact `pa:` identity derived from its pool, tenant and
+project. The input validator rejects a child referencing itself and requires
+an `rr:` ID with 64 lowercase hexadecimal digits. PostgreSQL then requires
+an existing parent reservation of the same pool, project, Run, epoch, generation,
 policy and profile lineage. Separate FKs and immutable identities prevent
 reparenting, cycles and ambiguous parent IDs. Each root is charged once globally,
 to its tenant and to its project. Children partition unused parent capacity:
@@ -74,8 +77,10 @@ FORCE RLS, concurrent final-capacity transactions, reverse dimension ordering,
 all-or-nothing rollback, parent conservation, unknown retention, protected
 counters, immutable source associations, control-reserve exclusion, exact retries
 and evidence matching/reuse. Separate SELECT-only observations inspect effects.
-Migration tests inject a failure before recording version 47, then verify rollback
-and idempotent installation while preserving prior migration timestamps.
+The migration trial starts at M46 and injects a failure before recording M47.
+It verifies rollback, retry, replay and unchanged prior migration timestamps.
+The accounting tests use M66, before source enrollment. A separate upgrade to
+M71 verifies retained charges and refused unenrolled owner and runtime writes.
 
 Fixture setup explicitly supplies synthetic allocations, Run bindings and release
 observations. These tests do not prove their production issuance, real resource

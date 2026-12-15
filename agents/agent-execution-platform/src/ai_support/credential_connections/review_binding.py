@@ -1,4 +1,4 @@
-"""Pure current MCP correspondence over owner-selected bytes; never enrollment authority."""
+"""Current connection correspondence over owner-selected bytes; never enrollment authority."""
 
 from __future__ import annotations
 
@@ -8,9 +8,15 @@ from dataclasses import dataclass
 from fastapi import HTTPException
 
 from ai_support import configuration_review as review
+from ai_support._protected_key import check_cancelled
 from ai_support.configuration_native_resources import MAX_BYTES, _scalars, _validate
+from ai_support.configuration_protocol_references import _check_native_protocol_one
 from ai_support.configuration_references import _index, _registry_correspondence
 from ai_support.contracts import canonical_json
+from ai_support.credential_connections.configuration_validation import (
+    _validate_connection_text,
+    _validate_smtp_configuration,
+)
 from ai_support.deployment_control.configuration_evidence_migration import INPUT_LIMITS
 from ai_support.integration_identities.service import validate_intent
 from ai_support.native_profiles import change_review_binding as retained_review
@@ -43,6 +49,13 @@ _RESULT_FIELDS = {
     "destination_binding_id",
     "identity_binding",
     "qualified_for_runtime",
+}
+_NATIVE_RESULT_FIELDS = (_RESULT_FIELDS - {"mcp_server_id"}) | {
+    "protocol_definition_sha256",
+    "protocol_correspondence_sha256",
+    "native_connection_request_sha256",
+    "target",
+    "smtp_profile_binding",
 }
 
 
@@ -93,9 +106,35 @@ class _CurrentConnectionReviewObservation:
     def __post_init__(self):
         try:
             value = storage._json(self.metadata_bytes, METADATA_BYTES)
-            _require(type(value) is dict and set(value) == _RESULT_FIELDS)
+            _require(type(value) is dict)
+            kind = value["kind"]
+            if kind == "current_mcp_connection_review_correspondence":
+                _require(set(value) == _RESULT_FIELDS)
+            else:
+                _require(kind == "current_native_connection_review_correspondence")
+                _require(set(value) == _NATIVE_RESULT_FIELDS)
+                for field in (
+                    "protocol_definition_sha256",
+                    "protocol_correspondence_sha256",
+                    "native_connection_request_sha256",
+                ):
+                    storage._hex(value[field])
+                target = value["target"]
+                _require(type(target) is dict and set(target) == {"kind", "definition_id"})
+                _require(target["kind"] in {"provider_api", "smtp"})
+                storage._text(target["definition_id"])
+                smtp = value["smtp_profile_binding"]
+                if target["kind"] == "provider_api":
+                    _require(smtp is None)
+                else:
+                    _require(
+                        type(smtp) is dict
+                        and set(smtp) == {"profile_id", "revision", "profile_sha256"}
+                    )
+                    storage._text(smtp["profile_id"])
+                    _require(storage._integer(smtp["revision"]) <= 2147483647)
+                    storage._hex(smtp["profile_sha256"])
             _require(type(value["version"]) is int and value["version"] == 1)
-            _require(value["kind"] == "current_mcp_connection_review_correspondence")
             _require(value["qualified_for_runtime"] is False)
         except (ValueError, TypeError, KeyError, RecursionError):
             raise ConnectionReviewBindingError(_ERROR) from None
@@ -124,7 +163,8 @@ class _CurrentConnectionReviewObservation:
 def _reservation(raw_request, raw_record, request_digest, connection_id, scope, command, schema):
     request = _document(raw_request, "ConnectionCreate", schema)
     record = _document(raw_record, "CredentialConnection", schema)
-    _scalars(request)
+    _validate_connection_text(request)
+    _validate_smtp_configuration(request)
     _same(_sha(raw_request), storage._hex(request_digest))
     _same(request["application_project_id"], scope["application_project_id"])
     _same(request["environment_id"], scope["environment_id"])
@@ -267,6 +307,38 @@ def _identity(request, integration, pins, raw_record, scope, schema):
     return expected
 
 
+def _native_result(protocol, integration, connection_id):
+    """Project the actual one-profile kernel result, never a second native policy."""
+    _require(protocol.scope == "native-protocol-declaration-correspondence")
+    _require(protocol.selection == "one_native" and protocol.qualified_for_runtime is False)
+    _require(type(protocol.profiles) is tuple and len(protocol.profiles) == 1)
+    selected = protocol.profiles[0]
+    _same(selected.profile_id, integration["profile_id"])
+    _same(selected.connection_id, connection_id)
+    _same(selected.transport, integration["transport"])
+    _same(selected.protocol_revision, integration["protocol_revision"])
+    _same(selected.binding_id, integration["binding_id"])
+    _same(selected.authentication_profile_id, integration["authentication_profile_id"])
+    _same(selected.connection_request_sha256, integration["native_connection_request_sha256"])
+    _require(protocol.unchecked_current_authority_profile_ids == (selected.profile_id,))
+    smtp = selected.smtp_profile
+    _require((smtp is None) == (selected.transport == "rest"))
+    return {
+        "kind": "current_native_connection_review_correspondence",
+        "protocol_definition_sha256": selected.definition_sha256,
+        "protocol_correspondence_sha256": protocol.correspondence_sha256,
+        "native_connection_request_sha256": selected.connection_request_sha256,
+        "target": {"kind": selected.target_kind, "definition_id": selected.target_definition_id},
+        "smtp_profile_binding": None
+        if smtp is None
+        else {
+            "profile_id": smtp.profile_id,
+            "revision": smtp.revision,
+            "profile_sha256": smtp.profile_sha256,
+        },
+    }
+
+
 def _compare_current_connection_review(
     *,
     raw_enrollment,
@@ -286,8 +358,10 @@ def _compare_current_connection_review(
     head_revision,
     import_receipt_sha256,
     schema,
+    cancel_event,
 ):
     """Compare already selected originals without authenticating or enrolling them."""
+    check_cancelled(cancel_event)
     try:
         _require(type(scope) is dict)
         scope = storage._scope(scope)
@@ -330,26 +404,49 @@ def _compare_current_connection_review(
         integration = integrations[request["integration_profile_id"]]
         _same(integration["connection_id"], connection_id)
         _require(sum(row["connection_id"] == connection_id for row in integrations.values()) == 1)
-        _require(integration["transport"] in {"stdio", "streamable_http"})
         _same(integration["binding_id"], request["destination_binding_id"])
         _require(integration["binding_id"] in services)
         _same(integration["authentication_profile_id"], request["authentication_profile_id"])
         auth = authentication[request["authentication_profile_id"]]
         _same(integration["auth_profile"], request["auth_profile"], auth["auth_profile"])
-        server_id = storage._text(integration["mcp_server_id"])
-        _same(request["target"], auth["target"], {"kind": "mcp", "definition_id": server_id})
-        server = servers[server_id]
-        for name in ("transport", "protocol_revision"):
-            _same(integration[name], server[name])
-        _require(request["auth_profile"] in server["auth_profiles"])
-        _require(integration["binding_id"] in auth["allowed_destination_binding_ids"])
+        if integration["transport"] in {"rest", "smtp"}:
+            _same(
+                integration["native_connection_request_sha256"],
+                storage._hex(reservation_request_sha256),
+                _sha(raw_reservation_request),
+            )
+            protocol = _check_native_protocol_one(
+                integration_profile_id=integration["profile_id"],
+                connection_id=connection_id,
+                raw_connection_request=raw_reservation_request,
+                raw_payload=raw_payload,
+                raw_manifest=raw_manifest,
+                raw_registry=raw_registry,
+                schema=schema,
+                expected_environment_id=scope["environment_id"],
+                cancel_event=cancel_event,
+            )
+            selected = _native_result(protocol, integration, connection_id)
+        else:
+            _require(integration["transport"] in {"stdio", "streamable_http"})
+            server_id = storage._text(integration["mcp_server_id"])
+            _same(request["target"], auth["target"], {"kind": "mcp", "definition_id": server_id})
+            server = servers[server_id]
+            for name in ("transport", "protocol_revision"):
+                _same(integration[name], server[name])
+            _require(request["auth_profile"] in server["auth_profiles"])
+            _require(integration["binding_id"] in auth["allowed_destination_binding_ids"])
+            selected = {
+                "kind": "current_mcp_connection_review_correspondence",
+                "mcp_server_id": server_id,
+            }
         identity = _identity(
             request, integration, identity_pins, raw_identity_record, scope, schema
         )
         evidence = metadata["review_evidence"]
         result = {
             "version": 1,
-            "kind": "current_mcp_connection_review_correspondence",
+            **selected,
             "scope": scope,
             "connection_id": connection_id,
             "generation": record["generation"],
@@ -365,12 +462,13 @@ def _compare_current_connection_review(
             "evidence_artifact_id": evidence["evidence_artifact_id"],
             "review_metadata_sha256": _sha(retained.metadata_bytes),
             "integration_profile_id": integration["profile_id"],
-            "mcp_server_id": server_id,
             "authentication_profile_id": auth["profile_id"],
             "destination_binding_id": integration["binding_id"],
             "identity_binding": identity,
             "qualified_for_runtime": False,
         }
-        return _CurrentConnectionReviewObservation(canonical_json(result))
+        observation = _CurrentConnectionReviewObservation(canonical_json(result))
+        check_cancelled(cancel_event)
+        return observation
     except (ValueError, TypeError, KeyError, AttributeError, OverflowError, RecursionError):
         raise ConnectionReviewBindingError(_ERROR) from None

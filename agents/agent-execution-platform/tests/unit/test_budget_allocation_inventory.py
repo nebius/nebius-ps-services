@@ -420,7 +420,23 @@ class Accounting:
             self.closed.append(name)
 
     def execute(self, query, parameters):
+        if query.startswith("SELECT record,record_sha256,original_inputs"):
+            r = next(
+                row
+                for row in self.rows
+                if row["environment"] == parameters[1] and row["generation"] == parameters[2]
+            )
+            self.imported = (
+                r["import_record"],
+                r["import_sha256"],
+                r["original"],
+                r["original_sha256"],
+            )
+            return self
         assert parameters == ("deployment", 1025)
+
+    def fetchone(self):
+        return self.imported
 
     def __iter__(self):
         return iter(self.rows)

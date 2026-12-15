@@ -191,6 +191,8 @@ def catalog_archives(tmp_path, expected, *, boundary=None, changed_name=None, ch
                 if selected and change == "missing":
                     continue
                 actual = content + b"\n" if selected and change == "reformatted" else content
+                if selected and change == "same-size":
+                    actual = bytes([content[0] ^ 1]) + content[1:]
                 if destination == "sdist":
                     member = tarfile.TarInfo("package/src/ai_support/data/" + name)
                     member.size = len(actual)
@@ -199,11 +201,72 @@ def catalog_archives(tmp_path, expected, *, boundary=None, changed_name=None, ch
                         archive.addfile(member, io.BytesIO(actual))
                 else:
                     member_name = "ai_support/data/" + name
-                    installed.writestr(member_name, actual)
+                    if selected and change == "symlink":
+                        link = ZipInfo(member_name)
+                        link.external_attr = (stat.S_IFLNK | 0o777) << 16
+                        installed.writestr(link, actual)
+                    else:
+                        installed.writestr(member_name, actual)
                     if selected and change == "duplicate":
                         with pytest.warns(UserWarning, match="Duplicate name"):
                             installed.writestr(member_name, actual)
     return source, wheel
+
+
+RESOURCE_SCHEMA = "schemas/resource-control-v1.schema.json"
+
+
+def test_resource_schema_archives_use_the_fixed_component(smoke, tmp_path):
+    data = (PROJECT / "src/ai_support/data" / RESOURCE_SCHEMA).read_bytes()
+    source, wheel = catalog_archives(tmp_path, {RESOURCE_SCHEMA: data})
+    assert f"data/{RESOURCE_SCHEMA}" in smoke.RESOURCES
+    assert data != (PROJECT / "docs/contracts/schemas/domain.schema.json").read_bytes()
+    row = smoke.verify_resource_schema_archives(source, wheel, PROJECT)[RESOURCE_SCHEMA]
+    assert row["size"] == 1_415_756
+    assert row["sdist_sha256"] == row["wheel_sha256"] == row["source_sha256"]
+    assert (
+        row["source_sha256"] == "baa84bebc4f219859bd26b079c32e98ce00e7b5eabcc1fdfbb3f4b6bb28d54fa"
+    )
+
+
+@pytest.mark.parametrize("boundary", ["sdist", "wheel"])
+@pytest.mark.parametrize("change", ["missing", "duplicate", "reformatted", "same-size"])
+def test_resource_schema_archive_drift_fails(smoke, tmp_path, boundary, change):
+    data = (PROJECT / "src/ai_support/data" / RESOURCE_SCHEMA).read_bytes()
+    source, wheel = catalog_archives(
+        tmp_path,
+        {RESOURCE_SCHEMA: data},
+        boundary=boundary,
+        changed_name=RESOURCE_SCHEMA,
+        change=change,
+    )
+    with pytest.raises(RuntimeError, match="catalog (source|wheel) archive"):
+        smoke.verify_resource_schema_archives(source, wheel, PROJECT)
+
+
+def test_resource_schema_rejects_wheel_link_with_matching_bytes(smoke, tmp_path):
+    data = (PROJECT / "src/ai_support/data" / RESOURCE_SCHEMA).read_bytes()
+    source, wheel = catalog_archives(
+        tmp_path,
+        {RESOURCE_SCHEMA: data},
+        boundary="wheel",
+        changed_name=RESOURCE_SCHEMA,
+        change="symlink",
+    )
+    with pytest.raises(RuntimeError, match="catalog wheel archive"):
+        smoke.verify_resource_schema_archives(source, wheel, PROJECT)
+
+
+@pytest.mark.parametrize("mutation", ["truncate", "append", "substitute"])
+def test_resource_schema_refuses_coordinated_source_and_archive_drift(smoke, tmp_path, mutation):
+    asset = Path("src/ai_support/data") / RESOURCE_SCHEMA
+    raw = (PROJECT / asset).read_bytes()
+    changed = {"truncate": raw[:-1], "append": raw + b"!", "substitute": raw[:-1] + b"!"}[mutation]
+    (tmp_path / asset).parent.mkdir(parents=True)
+    (tmp_path / asset).write_bytes(changed)
+    source, wheel = catalog_archives(tmp_path, {RESOURCE_SCHEMA: changed})
+    with pytest.raises(RuntimeError, match="resource contract source"):
+        smoke.verify_resource_schema_archives(source, wheel, tmp_path)
 
 
 def test_catalog_smoke_compares_source_sdist_and_wheel_bytes(smoke, generator, catalog_project):

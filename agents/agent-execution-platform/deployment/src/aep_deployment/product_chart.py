@@ -75,6 +75,23 @@ def compile_product_values(
     values = _product_values(
         context, release, steps, builds, runtime_inputs, retained_manifest_bytes
     )
+    controls = [step for step in steps if step["unit_id"] == "protected-control"]
+    if controls:
+        from aep_deployment.control_selection import compile_control_selection
+
+        selected = json.loads(
+            compile_control_selection(
+                profile_bytes=rfc8785.dumps(context.profile),
+                release_manifest_bytes=raw_manifest,
+                plan_bytes=rfc8785.dumps(plan),
+                step_id=controls[0]["step_id"],
+            ).canonical_bytes
+        )
+        if (
+            len(values["workloads"]) != 1
+            or values["workloads"][0]["service_name"] != selected["service"]["name"]
+        ):
+            raise ValueError("product_control_selection")
     content = rfc8785.dumps(values)
     binding = dict(release, values_digest=sha256(content).hexdigest())
     _bind_release(context, binding, steps, content, builds, retained_manifest_bytes)
@@ -157,7 +174,7 @@ def _product_values(
             )
             if namespace is None or workload["kind"] == "Job" and release["profile"] != "lifecycle":
                 raise ValueError("product_placement")
-            _runtime_semantics(runtime, workload["kind"])
+            _runtime_semantics(runtime, workload["kind"], name)
             resources = _resources(spec["resource_management"], runtime["resource_profile_id"])
             if name == "workers":
                 _verify_pending_worker(runtime, resources)
@@ -167,6 +184,8 @@ def _product_values(
                 + "-"
                 + sha256((release_instance_id + "/" + key).encode()).hexdigest()[:12]
             )
+            if name == "protected-control":
+                _verify_control_runtime(runtime, release_instance_id, step["step_id"])
             rows.append(
                 dict(
                     workload_id=name,
@@ -185,6 +204,8 @@ def _product_values(
                     resources=resources,
                 )
             )
+            if name == "protected-control":
+                rows[-1]["service_name"] = _control_service_name(context, release, step)
     if type(runtime_inputs) is not dict or runtime_inputs.keys() != required:
         raise ValueError("product_runtime_inventory")
     if len({(row["namespace"], row["runtime"]["service_account_name"]) for row in rows}) != len(
@@ -261,7 +282,7 @@ def _worker_manifests(context, worker_builds, supplied):
     return result
 
 
-def _runtime_semantics(runtime, kind):
+def _runtime_semantics(runtime, kind, workload_id):
     _bounded_json(runtime)
     deployment = kind == "Deployment"
     if deployment:
@@ -277,6 +298,7 @@ def _runtime_semantics(runtime, kind):
         or runtime["active_deadline_seconds"] is None
         or any(runtime[key] is not None for key in ("readiness", "liveness", "startup"))
         or runtime["ports"]
+        and workload_id != "protected-control"
     ):
         raise ValueError("product_runtime_lifecycle")
     volumes = {row["name"]: row for row in runtime["volumes"]}
@@ -452,3 +474,133 @@ def _verify_pending_worker(runtime, resources):
         or int(resources["limits"]["memory"]) < IDENTITY_BYTES
     ):
         raise ValueError("product_pending_worker_memory")
+
+
+_CONTROL_COMMAND = [
+    "/opt/aep/venv/bin/python",
+    "-I",
+    "-B",
+    "-m",
+    "ai_support.deployment_control.control_supervisor",
+    "serve",
+]
+_CONTROL_KEYS = ("control-attempt-authority.json", "kubernetes-ca.pem", "launch-observer-token")
+CONTROL_BYTES = 8 * 1024 * 1024
+
+
+def protected_control_runtime(
+    *,
+    release_instance_id,
+    step_id,
+    service_account_name,
+    resource_profile_id,
+    image_pull_secrets,
+    termination_grace_seconds,
+    active_deadline_seconds,
+):
+    """Fixed launch-preflight shape only; no Secret, mount or authority qualification."""
+    if any(
+        type(value) is not str or not 0 < len(value) <= 512
+        for value in (release_instance_id, step_id)
+    ):
+        raise ValueError("product_control_runtime")
+    name = (
+        "aep-protected-control-"
+        + sha256((release_instance_id + "/" + step_id + "/protected-control").encode()).hexdigest()[
+            :12
+        ]
+    )
+    result = dict(
+        container_name="protected-control",
+        environment_id=None,
+        command=list(_CONTROL_COMMAND),
+        args=[],
+        working_directory="/opt/aep",
+        uid=65532,
+        gid=65532,
+        fs_group=65532,
+        service_account_name=service_account_name,
+        resource_profile_id=resource_profile_id,
+        replicas=None,
+        termination_grace_seconds=termination_grace_seconds,
+        active_deadline_seconds=active_deadline_seconds,
+        env=[],
+        volumes=[
+            dict(name="aep-control", kind="memory", source_name=None, size_bytes=CONTROL_BYTES),
+            dict(
+                name="aep-control-launch",
+                kind="secret",
+                source_name=name + "-launch",
+                size_bytes=None,
+                items=[dict(key=key, path=key) for key in _CONTROL_KEYS],
+            ),
+        ],
+        volume_mounts=[dict(name="aep-control", mount_path="/run/aep-control", read_only=False)]
+        + [
+            dict(
+                name="aep-control-launch",
+                mount_path="/run/aep-bootstrap/" + key,
+                read_only=True,
+                sub_path=key,
+            )
+            for key in _CONTROL_KEYS
+        ],
+        image_pull_secrets=image_pull_secrets,
+        ports=[dict(name="control-mtls", port=8443, protocol="TCP", service=True)],
+        readiness=None,
+        liveness=None,
+        startup=None,
+    )
+    schema = json.loads((CHART / "values.schema.json").read_bytes())
+    if not Draft7Validator(schema["$defs"]["ProtectedControlRuntime"]).is_valid(result):
+        raise ValueError("product_control_runtime")
+    return _snapshot(result)
+
+
+def _verify_control_runtime(runtime, release_id, step_id):
+    expected = protected_control_runtime(
+        release_instance_id=release_id,
+        step_id=step_id,
+        **{
+            key: runtime[key]
+            for key in (
+                "service_account_name",
+                "resource_profile_id",
+                "image_pull_secrets",
+                "termination_grace_seconds",
+                "active_deadline_seconds",
+            )
+        },
+    )
+    if runtime != expected:
+        raise ValueError("product_control_runtime")
+
+
+def _control_service_name(context, release, step):
+    # The release-only binder can reproduce this identity without inventing a
+    # whole plan. The full compiler also requires the canonical ControlSelection
+    # owner to validate the actual plan and return this exact service name.
+    if len(step["needs"]) != 1:
+        raise ValueError("product_control_selection")
+    identity = {
+        key: release[key]
+        for key in (
+            "release_instance_id",
+            "release_name",
+            "operation_id",
+            "attempt_id",
+            "owner_id",
+            "namespace",
+            "cluster_binding",
+        )
+    }
+    identity.update(
+        deployment_id=context.profile["metadata"]["name"],
+        release_id=context.manifest["release_id"],
+        step_id=step["step_id"],
+        unit_id="protected-control",
+        workload_id="protected-control",
+        phase=9,
+        configuration_import_step_id=step["needs"][0],
+    )
+    return "aep-protected-control-" + sha256(rfc8785.dumps(identity)).hexdigest()[:20]

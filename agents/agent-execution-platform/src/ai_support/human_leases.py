@@ -322,6 +322,41 @@ def read_browser_original(db, domain, *, original_session_hash, application_proj
     return original.wire_bytes
 
 
+@_database_errors
+def read_corpus_grant_admin_original(db, domain, *, original_session_hash, application_project_id):
+    """Read metadata-administration custody; never content, activity or grant-write authority."""
+    _hex(original_session_hash)
+    _text(application_project_id)
+    tenant, _ = _scope(db, domain)
+    authority = domain.current_project_authority(
+        db, tenant, original_session_hash, application_project_id, content=False
+    )
+    _require(
+        authority.access_state == "active"
+        and "project.knowledge.manage" in authority.project_permissions,
+        "unavailable",
+    )
+    row = db.execute(
+        "SELECT "
+        + _COLUMNS
+        + " FROM aep.human_identity_leases WHERE tenant_id=%s AND source_session_hash=%s",
+        (tenant, original_session_hash),
+    ).fetchone()
+    _require(row is not None, "unavailable")
+    original = _custody(row, domain)
+    _require(_source_matches(db, original), "unavailable")
+    authority = domain.current_project_authority(
+        db, tenant, original_session_hash, application_project_id, content=False
+    )
+    _require(
+        authority.access_state == "active"
+        and "project.knowledge.manage" in authority.project_permissions,
+        "unavailable",
+    )
+    _require(_clock(db) < original.expires_at, "expired")
+    return original.wire_bytes
+
+
 def _snapshot(domain, observed, original, status, reason, facts=None):
     return _snapshot_from_fields(
         (

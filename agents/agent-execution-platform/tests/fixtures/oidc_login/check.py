@@ -64,7 +64,14 @@ CURRENT_POSTIMAGES = {
             "mode": 420,
             "sha256": "02757b5b874f4b3c95fe64799b9b90a372bfe26f52907634695a73324a3b1cf7",
         },
-        "sha256": "09eec8f0927ede42028ac4b1587d932caef60bf1815ac2aad4c86588de829ace",
+        "sha256": "edaf12743045a8965dc85a29d2c0c618b9b127e69ecd1ceb157997af72b24d5e",
+    },
+    "tests/integration/backend/test_login_identity.py": {
+        "original": {
+            "mode": 420,
+            "sha256": "aeb3e19d7f55cbda2eaf8e99434e34f79782a65ba9d8c04b04a1d126f2dd98cb",
+        },
+        "sha256": "77a1751f3f7ab918f2ca1a646582ad0793b8f3fc3cdce71b30b4b522407dcffc",
     },
     "tools/foundation-validation/check.py": {
         "original": {
@@ -78,14 +85,14 @@ CURRENT_POSTIMAGES = {
             "mode": 420,
             "sha256": "dd48e74ba211bb4b935b62dbe13bf6ea0b8e7751e540205fbb8bf9694731f7a5",
         },
-        "sha256": "47eccfc9fe2991206aba057ac3c236ec5186a039ab4db3bd9badc8759c8953c3",
+        "sha256": "70b9db7ad5ccf5bda6e046ed1377de5b469ad3aea34328f7f502a49b45aa147d",
     },
     "tests/integration/test_domain_storage_oracle.py": {
         "original": {
             "mode": 420,
             "sha256": "e7f244a861c6304a122526294ef51293c5cd44eae4d6c42202d0f05712391205",
         },
-        "sha256": "c1521bf219568f8a5de27a3477319ddaf181c0f2b9b64d64ba0b5b35fc079e0b",
+        "sha256": "b47218fecb6eab678e5f077b77efedc6f945708f97f787c2c144061cf69d0014",
     },
     "tests/integration/test_foundation_oracle.py": {
         "original": {
@@ -99,7 +106,7 @@ CURRENT_POSTIMAGES = {
             "mode": 420,
             "sha256": "7423cfab6f54c5c7cf406dcdf8ca51586eec7bde28ba77986aa6a849e0b99130",
         },
-        "sha256": "7da7857206060202304b6e3d8bf178beeb56f11d7a8d783e62e53163b78c3e32",
+        "sha256": "59c17a78d3099df0b00b283c7462573482b287775523f8b4101c7a1d81efc3ad",
     },
     "tests/fixtures/oidc_profile.py": {
         "original": {

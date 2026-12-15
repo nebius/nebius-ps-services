@@ -630,6 +630,281 @@ it("resolves an exact late success without exposing its old editor data after na
   ).toBeNull();
   expect(screen.queryByLabelText("Connection reference")).toBeNull();
 });
+
+it.each(["newer", "disabled", "revoked", "rotated"] as const)(
+  "pauses review and new commands on a %s list observation until current detail is read",
+  async (state) => {
+    let initial = true;
+    const existing = modelRecord();
+    const changed = modelRecord(state === "newer" ? 2 : 1);
+    if (state === "disabled" || state === "revoked") changed.state = state;
+    if (state === "rotated") {
+      existing.active_revision = 1;
+      existing.credential_generation = 2;
+      changed.active_revision = 1;
+      changed.credential_generation = 3;
+    }
+    const app = await setup({
+      page: async () =>
+        json({ items: [initial ? existing : changed], next_cursor: null }),
+      get: async (_url, index) =>
+        json(
+          initial || (index === 2 && state === "revoked") ? existing : changed,
+        ),
+    });
+    await openCurrent();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Review model configuration" }),
+    );
+    initial = false;
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Refresh model configurations" }),
+      );
+    });
+    expect(
+      screen.getByRole("button", { name: "Save model configuration draft" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", {
+        name: "Validate saved model configuration",
+      }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Review draft disablement" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByText(/configuration changed. Refresh its current detail/),
+    ).toBeVisible();
+    const refresh = () =>
+      fireEvent.click(
+        screen.getByRole("button", { name: "Refresh current configuration" }),
+      );
+    if (state === "revoked") {
+      refresh();
+      await screen.findByText(/could not be refreshed. Editing/);
+    }
+    await act(async () => {
+      refresh();
+    });
+    expect(
+      screen.getByText(
+        "Current revision: " + changed.revision + " · " + changed.state,
+      ),
+    ).toBeVisible();
+    expect(
+      screen
+        .getByRole("button", { name: "Review model configuration" })
+        .matches(":disabled"),
+    ).toBe(state === "disabled" || state === "revoked");
+    expect(app.writes).toHaveLength(0);
+  },
+);
+
+it.each(["list", "detail", "create", "revision"] as const)(
+  "requires HTTP 200 for a configuration %s even with an otherwise valid response",
+  async (action) => {
+    const app = await setup({
+      page: async () =>
+        json(
+          { items: [modelRecord()], next_cursor: null },
+          action === "list" ? 206 : 200,
+        ),
+      get: async () => json(modelRecord(), action === "detail" ? 202 : 200),
+      mutate: async (_write, _call, save) => json(save(), 202, expiry),
+    });
+    if (action === "list") {
+      await screen.findByText(/Model configurations could not be loaded/);
+      expect(screen.queryByText(/configuration-one · revision/)).toBeNull();
+    } else if (action === "detail") {
+      fireEvent.click(
+        await screen.findByRole("button", {
+          name: /configuration-one · revision/,
+        }),
+      );
+      await screen.findByText(/could not be refreshed. Editing/);
+      expect(screen.queryByLabelText("Configuration environment")).toBeNull();
+    } else {
+      if (action === "create") {
+        fireEvent.click(
+          screen.getByRole("button", { name: "New model configuration" }),
+        );
+        fill();
+      } else await openCurrent();
+      reviewAndSave();
+      await screen.findByText(/save could not be confirmed/);
+      expect(app.client.hasUnconfirmedCreate("model-configuration")).toBe(true);
+      expect(app.writes).toHaveLength(1);
+    }
+  },
+);
+it.each(["environment", "settings", "new-environment"] as const)(
+  "rejects %s drift between a list entry and current detail",
+  async (change) => {
+    const detail = modelRecord(change === "new-environment" ? 2 : 1);
+    if (change === "settings")
+      detail.settings.connection_id = "other-connection";
+    else detail.environment_id = "other-environment";
+    const app = await setup({ get: async () => json(detail) });
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: /configuration-one · revision/,
+      }),
+    );
+    await screen.findByText(/could not be refreshed. Editing/);
+    expect(screen.queryByLabelText("Configuration environment")).toBeNull();
+    expect(app.writes).toEqual([]);
+  },
+);
+
+it("accepts a revision retaining both active predecessor and protected generation", async () => {
+  const existing = {
+    ...modelRecord(2),
+    active_revision: 1,
+    credential_generation: 7,
+  };
+  const app = await setup({
+    records: [existing],
+    mutate: async (_write, _index, save) => {
+      const receipt = save();
+      receipt.credential_generation = 7;
+      return json(receipt);
+    },
+  });
+  await openCurrent();
+  reviewAndSave();
+  await screen.findByText(
+    "Model configuration revision 3 saved. Current revision: 3.",
+  );
+  expect(app.writes[0]!.body).toEqual({
+    expected_revision: 2,
+    settings: existing.settings,
+  });
+  expect(app.client.hasUnconfirmedCreate("model-configuration")).toBe(false);
+});
+
+it.each([
+  { active_revision: null },
+  { active_revision: 2 },
+  { credential_generation: null },
+  { credential_generation: 8 },
+  { blocking_codes: ["configuration_not_checked", "configuration_disabled"] },
+])("keeps a changed revision receipt %j uncertain", async (change) => {
+  const existing = {
+    ...modelRecord(2),
+    active_revision: 1,
+    credential_generation: 7,
+  };
+  const app = await setup({
+    records: [existing],
+    mutate: async (_write, _index, save) =>
+      json({ ...save(), credential_generation: 7, ...change }, 200, expiry),
+  });
+  await openCurrent();
+  reviewAndSave();
+  await screen.findByText(/save could not be confirmed/);
+  expect(app.client.hasUnconfirmedCreate("model-configuration")).toBe(true);
+  expect(app.writes).toHaveLength(1);
+});
+
+it.each(["digest", "settings", "environment", "repeated-stale"] as const)(
+  "pins a confirmed revision through %s reads until a valid head is obtained",
+  async (change) => {
+    const wrong = modelRecord(change === "repeated-stale" ? 1 : 2);
+    if (change === "digest") wrong.candidate_digest = "b".repeat(64);
+    if (change === "settings") wrong.settings.provider_revision = "other";
+    if (change === "environment") wrong.environment_id = "other";
+    const app = await setup({
+      get: async (_url, index) =>
+        json(index === 1 ? modelRecord() : index < 5 ? wrong : modelRecord(2)),
+    });
+    await openCurrent();
+    reviewAndSave();
+    await screen.findByText(/revision 2 saved. Refresh its current detail/);
+    const refresh = () =>
+      fireEvent.click(
+        screen.getByRole("button", { name: "Refresh current configuration" }),
+      );
+    for (let attempt = 0; attempt < 2; attempt++) {
+      refresh();
+      await screen.findByText(/could not be refreshed. Editing/);
+      expect(screen.queryByLabelText("Configuration environment")).toBeNull();
+    }
+    refresh();
+    await screen.findByText("Current revision: 2 · draft");
+    expect(screen.getByLabelText("Connection reference")).toBeEnabled();
+    expect(app.writes).toHaveLength(1);
+  },
+);
+
+it.each(["malformed", "failed", "missing"] as const)(
+  "honors a shorter or lost save window after a %s retry",
+  async (kind) => {
+    const earlier = "2020-01-01T00:00:00Z";
+    const app = await setup({
+      mutate: async (_write, index) =>
+        index === 1
+          ? broken()
+          : kind === "malformed"
+            ? json({}, 200, earlier)
+            : json({}, 503, kind === "missing" ? undefined : earlier),
+    });
+    await openCurrent();
+    reviewAndSave();
+    await screen.findByText(/save could not be confirmed/);
+    const button = screen.getByRole("button", {
+      name: "Retry exact configuration save",
+    });
+    fireEvent.click(button);
+    await screen.findByText(/save could not be confirmed/);
+    expect(button).toBeDisabled();
+    expect(app.writes).toHaveLength(2);
+    expect(app.writes[1]!.key).toBe(app.writes[0]!.key);
+    expect(app.client.hasUnconfirmedCreate("model-configuration")).toBe(true);
+  },
+);
+
+it("shows the model default and permitted lifetimes without serializing raw server labels", async () => {
+  const record = modelRecord();
+  record.cache_options = {
+    state: "ready",
+    capability_digest: "c".repeat(64),
+    policy_digest: "b".repeat(64),
+    default_option_id: "private-option",
+    blocking_code: null,
+    options: [
+      {
+        option_id: "private-option",
+        label: "private label",
+        mode: "automatic",
+        wire_mode: "openai_implicit",
+        ttl: "12h",
+        billing_basis: "token",
+      },
+      {
+        option_id: "bypass-id",
+        label: "other",
+        mode: "disabled",
+        wire_mode: "openai_bypass",
+        ttl: "none",
+        billing_basis: "token",
+      },
+    ],
+  };
+  const app = await setup({ records: [record] });
+  await openCurrent();
+  expect(
+    screen.getByText("Prompt caching: Automatic (12 hours)"),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("list", { name: "Permitted cache options" }),
+  ).toHaveTextContent("Off");
+  expect(screen.queryByRole("combobox", { name: "Prompt caching" })).toBeNull();
+  expect(document.body.innerHTML).not.toMatch(
+    /private-option|private label|openai_implicit|cccccccccccccccc/,
+  );
+  expect(app.writes).toEqual([]);
+});
 it("tears down protected content and ends the session create guard at logout", async () => {
   const app = await setup({ records: [], mutate: async () => broken() });
   fireEvent.click(

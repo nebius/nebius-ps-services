@@ -4,8 +4,11 @@ import importlib
 import json
 from dataclasses import FrozenInstanceError
 from importlib.resources import files
+from types import SimpleNamespace
 
 import pytest
+from psycopg import sql
+from psycopg.pq import TransactionStatus
 
 from ai_support.db.application_migrations import migrate_application
 from ai_support.db.migration_inventory import RESOURCE, application_inventory, parse_inventory
@@ -13,6 +16,24 @@ from ai_support.db.migration_inventory import RESOURCE, application_inventory, p
 
 def document():
     return json.loads(files("ai_support").joinpath(RESOURCE).read_bytes())
+
+
+@pytest.mark.parametrize("domain", ["knowledge_db", "memory_db"])
+def test_domain_inventory_preserves_m1_m2_and_registers_m3(domain):
+    from ai_support.db.migration_inventory import domain_inventory
+    from ai_support.deployment_control.installation_domain_profiles import domain_profile
+
+    profile = domain_profile(domain)
+    value = json.loads(files("ai_support").joinpath(profile.inventory_resource).read_bytes())
+    units = domain_inventory(domain)
+    assert [unit.version for unit in units] == [1, 2, 3]
+    assert units[0].entrypoint.endswith(":migrate_domain_records")
+    assert units[1].entrypoint.endswith(":migrate_" + profile.key + "_budgets")
+    value["units"][1]["entrypoint"] = (
+        "ai_support.domain_budgets.migration:migrate_application_budgets"
+    )
+    with pytest.raises(ValueError, match="^domain_migration_inventory$"):
+        parse_inventory(json.dumps(value).encode(), domain)
 
 
 @pytest.mark.parametrize(
@@ -40,7 +61,7 @@ def test_rejects_ambiguous_or_unsupported_inventory(fault):
     elif fault == "domain":
         value["domain"] = "knowledge_db"
     elif fault == "target":
-        value["target_version"] = 63
+        value["target_version"] = 73
     elif fault == "bool":
         unit["version"] = True
     elif fault == "missing":
@@ -65,16 +86,92 @@ def test_rejects_ambiguous_or_unsupported_inventory(fault):
 
 def test_immutable_description_and_no_sql_import():
     inventory = application_inventory()
-    assert tuple(u.version for u in inventory) == tuple(range(1, 63))
+    assert tuple(u.version for u in inventory) == tuple(range(1, 73))
     assert inventory[0].entrypoint == "ai_support.db.foundation_migration:migrate_foundation"
-    assert inventory[-1].entrypoint == "ai_support.db.human_leases_migration:migrate_human_leases"
+    assert (
+        inventory[-1].entrypoint
+        == "ai_support.cloud_workspaces.archive_lifecycle_migration:migrate_archive"
+    )
     with pytest.raises(FrozenInstanceError):
         inventory[0].version = 4
 
 
+def test_m65_preserves_all_sixty_four_historical_units_and_closes_new_imports():
+    import hashlib
+
+    value = document()
+    historical = json.dumps(value["units"][:64], sort_keys=True, separators=(",", ":")).encode()
+    assert (
+        hashlib.sha256(historical).hexdigest()
+        == "1d704be479a7a0d0048e9b3767ef1c7b51a54fbae601655ce120cdbc0f0ea9e6"
+    )
+    unit = value["units"][64]
+    assert unit["version"] == 65
+    assert set(unit["source_paths"]) == {
+        "ai_support/__init__.py",
+        "ai_support/contracts.py",
+        "ai_support/deployment_control/__init__.py",
+        *[
+            "ai_support/deployment_control/" + name + ".py"
+            for name in (
+                "inputs",
+                "ownership_inputs",
+                "worker_inputs",
+                "worker_credential_contract",
+                "worker_registration_records",
+                "worker_registration_schema",
+                "worker_registration_migration",
+                "worker_registration_forward",
+            )
+        ],
+    }
+
+
+class DispatchConnection:
+    def __init__(self, versions=()):
+        self.info = SimpleNamespace(transaction_status=TransactionStatus.INTRANS)
+        self.versions, self.calls = list(versions), []
+        self.identity = ("fixture_owner", "fixture_migration", "application_db")
+        self.schema_owner = ("fixture_owner",)
+
+    def execute(self, query):
+        text = query.as_string() if isinstance(query, sql.Composable) else query
+        self.calls.append(text)
+        if text.startswith("SELECT version"):
+            self.answer = [(n,) for n in self.versions]
+        elif text == "SELECT current_user,session_user,current_database()":
+            self.answer = self.identity
+        elif text.startswith("SELECT pg_get_userbyid"):
+            self.answer = self.schema_owner
+        else:
+            assert text == "SET LOCAL search_path=pg_catalog"
+        return self
+
+    def fetchall(self):
+        return self.answer
+
+    def fetchone(self):
+        return self.answer
+
+
+def dispatch(connection):
+    migrate_application(
+        connection,
+        sql.Identifier("aep", "application_migrations"),
+        {
+            "database_name": "application_db",
+            "owner_role": "fixture_owner",
+            "migration_role": "fixture_migration",
+            "runtime_role": "fixture_runtime",
+            "migration_ledger": "aep.application_migrations",
+        },
+    )
+
+
 def test_actual_dispatch_order_and_failure_stops_later_units(monkeypatch):
     calls = []
-    arguments = (object(), object(), object())
+    connection = DispatchConnection()
+    arguments = (connection, sql.Identifier("aep", "application_migrations"), "fixture_runtime")
     for unit in application_inventory():
         module, name = unit.entrypoint.split(":")
 
@@ -83,11 +180,80 @@ def test_actual_dispatch_order_and_failure_stops_later_units(monkeypatch):
             calls.append(version)
             if version == 4:
                 raise RuntimeError("declared migration failure")
+            connection.versions.append(version)
 
         monkeypatch.setattr(importlib.import_module(module), name, record)
     with pytest.raises(RuntimeError, match="declared migration failure"):
-        migrate_application(*arguments)
+        dispatch(connection)
     assert calls == [1, 2, 3, 4]
+
+
+@pytest.mark.parametrize("versions", [[2], [1, 3], [*range(1, 73)], [1, 1]])
+def test_dispatch_rejects_noncontiguous_actual_prefix_before_any_unit(monkeypatch, versions):
+    monkeypatch.setattr(
+        "ai_support.db.application_migrations.import_module",
+        lambda *_: pytest.fail("executed invalid prefix"),
+    )
+    with pytest.raises(ValueError, match="prefix or binding"):
+        dispatch(DispatchConnection(versions))
+
+
+@pytest.mark.parametrize("fault", ["session", "owner", "database", "schema", "transaction"])
+def test_dispatch_requires_actual_current_authority(monkeypatch, fault):
+    connection = DispatchConnection()
+    if fault == "schema":
+        connection.schema_owner = ("other",)
+    elif fault == "transaction":
+        connection.info.transaction_status = TransactionStatus.IDLE
+    else:
+        row = list(connection.identity)
+        row[{"owner": 0, "session": 1, "database": 2}[fault]] = "other"
+        connection.identity = tuple(row)
+    monkeypatch.setattr(
+        "ai_support.db.application_migrations.import_module",
+        lambda *_: pytest.fail("wrong authority executed unit"),
+    )
+    with pytest.raises(ValueError, match="prefix or binding"):
+        dispatch(connection)
+
+
+@pytest.mark.parametrize("versions", [range(1, 71), range(1, 72)])
+def test_dispatch_only_missing_suffix_then_current_catalog(monkeypatch, versions):
+    connection, calls = DispatchConnection(versions), []
+
+    def unit(*args):
+        calls.append(71)
+        connection.versions.append(71)
+
+    monkeypatch.setattr(
+        "ai_support.db.application_migrations.import_module",
+        lambda *_: SimpleNamespace(migrate_current_source=unit),
+    )
+    monkeypatch.setattr(
+        "ai_support.db.current_source_registration_schema.verify_migration_catalog",
+        lambda conn, binding: calls.append("catalog"),
+    )
+    dispatch(connection)
+    assert calls == ([71, "catalog"] if len(versions) == 70 else ["catalog"])
+
+
+@pytest.mark.parametrize("new_versions", [range(1, 71), range(1, 73), [*range(1, 70), 71]])
+def test_dispatch_rereads_exact_next_prefix_after_unit(monkeypatch, new_versions):
+    connection = DispatchConnection(range(1, 71))
+
+    def unit(*args):
+        connection.versions = list(new_versions)
+
+    monkeypatch.setattr(
+        "ai_support.db.application_migrations.import_module",
+        lambda *_: SimpleNamespace(migrate_current_source=unit),
+    )
+    monkeypatch.setattr(
+        "ai_support.db.current_source_registration_schema.verify_migration_catalog",
+        lambda *_: pytest.fail("bad next prefix reached final verifier"),
+    )
+    with pytest.raises(ValueError, match="prefix or binding"):
+        dispatch(connection)
 
 
 def test_m61_extends_only_the_frozen_first_sixty_units():
@@ -439,15 +605,28 @@ def test_current_projection_rejects_historical_targets_and_postconditions():
         operation_id="schema-operation",
         migration_artifact_id="schema:application-migrations",
         wheel_artifact_id="wheel:aep-python",
-        database_origin_sha256=digest(canonical_json({"operation_id": "database-operation"})),
-        target_version=62,
-        postconditions_version=12,
+        database_origin_sha256=digest(
+            canonical_json(
+                {
+                    "format": "aep.installation-database-origin.v1",
+                    "operation_id": "database-operation",
+                }
+            )
+        ),
+        target_version=72,
+        postconditions_version=22,
     )
     projection = {
         "origin": origin,
-        "units": [{"version": i, "checksum": "b" * 64} for i in range(1, 63)],
+        "units": [{"version": i, "checksum": "b" * 64} for i in range(1, 73)],
     }
-    assert validate_projection(projection, {"operation_id": "database-operation"}) == projection
+    assert (
+        validate_projection(
+            projection,
+            {"format": "aep.installation-database-origin.v1", "operation_id": "database-operation"},
+        )
+        == projection
+    )
     for key, value in (
         ("target_version", 61),
         ("target_version", True),
@@ -457,12 +636,15 @@ def test_current_projection_rejects_historical_targets_and_postconditions():
         with pytest.raises(ValueError):
             validate_projection(
                 {**projection, "origin": {**origin, key: value}},
-                {"operation_id": "database-operation"},
+                {
+                    "format": "aep.installation-database-origin.v1",
+                    "operation_id": "database-operation",
+                },
             )
     with pytest.raises(ValueError):
         validate_projection(
             {**projection, "units": projection["units"][:-1]},
-            {"operation_id": "database-operation"},
+            {"format": "aep.installation-database-origin.v1", "operation_id": "database-operation"},
         )
 
 
@@ -722,3 +904,144 @@ def test_shared_human_catalog_rejects_semantic_and_enforcement_drift(monkeypatch
     with pytest.raises(ValueError, match="^installation_schema_unresolved$"):
         catalog._human_leases(HumanCatalogConnection(mutate), "fixture_owner", "fixture_runtime")
     assert changed == [fault]
+
+
+def test_m63_appends_defaults_without_rewriting_the_first_sixty_two_units():
+    import hashlib
+
+    value = document()
+    raw = json.dumps(value["units"][:62], sort_keys=True, separators=(",", ":")).encode()
+    assert (
+        hashlib.sha256(raw).hexdigest()
+        == "e02c34f7c98352cff54d388c9a9ea0d1924d28fc9eee1cbdc2d27bbd20cd3105"
+    )
+    assert value["units"][62] == {
+        "version": 63,
+        "entrypoint": "ai_support.model_defaults_migration:migrate_model_defaults",
+        "source_paths": ["ai_support/model_defaults_migration.py"],
+    }
+    with pytest.raises(ValueError):
+        parse_inventory(
+            json.dumps({**value, "target_version": 62, "units": value["units"][:62]}).encode()
+        )
+
+
+def test_m66_preserves_all_sixty_five_historical_units_and_exact_new_closure():
+    import hashlib
+
+    value = document()
+    assert (
+        hashlib.sha256(
+            json.dumps(value["units"][:65], sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+        == "618f8db2b47cd5600a3a5e80311a5fabb8bb8f8fcd2960df81ede184ea528e48"
+    )
+    assert value["units"][65] == {
+        "version": 66,
+        "entrypoint": "ai_support.agents.duty_assignment_forward:migrate_duty_assignment_forward",
+        "source_paths": [
+            "ai_support/__init__.py",
+            "ai_support/agents/__init__.py",
+            "ai_support/agents/duty_assignment_forward.py",
+            "ai_support/agents/duty_assignment_schema.py",
+            "ai_support/contracts.py",
+        ],
+    }
+
+
+@pytest.mark.parametrize("count,accepted", [(64, True), (128, True), (129, False)])
+def test_current_unit_source_closure_has_an_exact_finite_bound(count, accepted):
+    value = document()
+    unit = value["units"][-1]
+    owner = unit["entrypoint"].split(":")[0].replace(".", "/") + ".py"
+    unit["source_paths"] = sorted([owner, *[f"ai_support/closed_{n}.py" for n in range(count - 1)]])
+    raw = json.dumps(value).encode()
+    assert len(raw) <= 64 * 1024
+    if accepted:
+        assert len(parse_inventory(raw)[-1].source_paths) == count
+    else:
+        with pytest.raises(ValueError, match="application_migration_inventory"):
+            parse_inventory(raw)
+
+
+def test_m71_preserves_all_seventy_entries_and_all_historical_source_bytes():
+    import hashlib
+
+    value = document()
+    original = value["units"][:70]
+    assert (
+        hashlib.sha256(
+            json.dumps(original, sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+        == "26a46cb5546997044a629ef4edb3294b1c161fca7c031863775ed4f487a017bf"
+    )
+    paths = sorted({p for unit in original for p in unit["source_paths"]})
+    assert len(paths) == 116
+    records = {}
+    for path in paths:
+        raw = files("ai_support").joinpath(path.removeprefix("ai_support/")).read_bytes()
+        records[path] = {"bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+    assert (
+        hashlib.sha256(
+            json.dumps(records, sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+        == "2e0d21b3e49bbbe3f53063f4360dd9dc96bd6c0e6f42bede05424accf6e524db"
+    )
+
+
+def test_m71_declares_the_complete_conservative_local_import_closure():
+    import ast
+    from pathlib import Path
+
+    root = Path(str(files("ai_support"))).parent
+
+    def source(module):
+        path = root.joinpath(*module.split("."))
+        return (
+            path.with_suffix(".py") if path.with_suffix(".py").is_file() else path / "__init__.py"
+        )
+
+    seen = set()
+    pending = ["ai_support.db.current_source_registration"]
+
+    def add(module):
+        if module.startswith("ai_support") and source(module).is_file() and module not in seen:
+            pending.append(module)
+
+    while pending:
+        module = pending.pop()
+        if module in seen:
+            continue
+        seen.add(module)
+        path = source(module)
+        pieces = module.split(".")
+        for i in range(1, len(pieces)):
+            add(".".join(pieces[:i]))
+        package = pieces if path.name == "__init__.py" else pieces[:-1]
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    add(alias.name)
+            elif isinstance(node, ast.ImportFrom):
+                name = (
+                    ".".join(
+                        package[: len(package) - node.level + 1]
+                        + (node.module.split(".") if node.module else [])
+                    )
+                    if node.level
+                    else node.module or ""
+                )
+                add(name)
+                for alias in node.names:
+                    add(name + "." + alias.name)
+    closure = sorted(source(module).relative_to(root).as_posix() for module in seen)
+    assert len(closure) == 56
+    assert document()["units"][70]["source_paths"] == closure
+    assert not set(closure) & {
+        "ai_support/db/installation_schema.py",
+        "ai_support/db/migration_inventory.py",
+        "ai_support/deployment_control/c10_source_guard.py",
+        "ai_support/deployment_control/configuration_model_control.py",
+        "ai_support/deployment_control/domain_enrollment.py",
+        "ai_support/deployment_control/c10_source_footprint.py",
+    }

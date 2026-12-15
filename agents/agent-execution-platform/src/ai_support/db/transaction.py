@@ -5,14 +5,18 @@ from contextlib import contextmanager
 
 @contextmanager
 def tenant_transaction(connection, *, tenant_id, principal_id, application_project_id=None):
-    if (
-        not isinstance(tenant_id, str)
-        or not tenant_id
-        or not isinstance(principal_id, str)
-        or not principal_id
-    ):
-        raise ValueError("Explicit tenant and principal required")
-    requested = (tenant_id, principal_id, application_project_id or "")
+    # Only an omitted project selects tenant scope. Reject invalid identities
+    # before starting a transaction or comparing against a nested scope.
+    supplied = (tenant_id, principal_id)
+    if application_project_id is not None:
+        supplied += (application_project_id,)
+    if any(type(value) is not str or not value or "\x00" in value for value in supplied):
+        raise ValueError("Invalid transaction identity")
+    requested = (
+        tenant_id,
+        principal_id,
+        "" if application_project_id is None else application_project_id,
+    )
     with connection.transaction():
         current = connection.execute(
             "SELECT current_setting('aep.tenant_id', true), current_setting('aep.principal_id', true), current_setting('aep.project_id', true)"

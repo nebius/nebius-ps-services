@@ -17,10 +17,12 @@ from ai_support.deployment_control.ownership_inputs import (
     _name,
     bounded_text,
 )
+from ai_support.deployment_control.worker_purposes import WorkerPurpose, purpose_for
 
 
 @dataclass(frozen=True, slots=True, repr=False)
 class WorkerInputs:
+    purpose: WorkerPurpose
     command_id: str
     registration_id: str
     deployment_id: str
@@ -64,14 +66,14 @@ def parse_worker_inputs(raw: bytes) -> WorkerInputs:
         constants = {
             "schema_version": 1,
             "expected_revision": 0,
-            "service_role": "asa-case-worker",
-            "audience": "asa-case-application",
-            "operation": "commit_initial_create",
         }
         fields = (
             set(identities)
             | set(constants)
             | {
+                "service_role",
+                "audience",
+                "operation",
                 "release_manifest_digest",
                 "configuration_digest",
                 "expires_at",
@@ -86,6 +88,7 @@ def parse_worker_inputs(raw: bytes) -> WorkerInputs:
         for field, expected in constants.items():
             if type(value[field]) is not type(expected) or value[field] != expected:
                 raise ValueError
+        purpose = purpose_for(value["service_role"], value["audience"], value["operation"])
         ids = {field: identity(value[field]) for field in identities}
         digests = {}
         for field in ("release_manifest_digest", "configuration_digest"):
@@ -106,6 +109,7 @@ def parse_worker_inputs(raw: bytes) -> WorkerInputs:
         if _IMAGE.fullmatch(image) is None:
             raise ValueError
         return WorkerInputs(
+            purpose=purpose,
             command_id=ids["command_id"],
             registration_id=ids["registration_id"],
             deployment_id=ids["deployment_id"],

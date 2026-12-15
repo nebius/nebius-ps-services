@@ -169,7 +169,7 @@ class Harness:
                         parameters[9],
                     )
                     owner.events.append("receipt-insert")
-                    return None
+                    return SimpleNamespace(fetchone=lambda: (owner.receipts[parameters[:5]][2],))
                 if "FROM aep.cloud_workspaces" in statement:
                     return SimpleNamespace(
                         fetchone=lambda: (

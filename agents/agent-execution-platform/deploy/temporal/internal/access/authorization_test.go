@@ -201,6 +201,9 @@ func TestRoleMatrixAndRequestTypes(t *testing.T) {
 					t.Fatal("missing actual namespace field")
 				}
 				req.Set(field, protoreflect.ValueOfString("fixture-namespace"))
+				if name == "PollWorkflowTaskQueue" || name == "PollActivityTaskQueue" {
+					req = fixtureWorkerPoll(name).ProtoReflect()
+				}
 				target := &authorization.CallTarget{APIName: workflowPrefix + name, Namespace: "fixture-namespace", Request: req.Interface()}
 				want := authorization.DecisionDeny
 				if allowed[name] {

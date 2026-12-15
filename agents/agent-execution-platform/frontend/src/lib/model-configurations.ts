@@ -218,22 +218,52 @@ function ordered(value: unknown): unknown {
     );
   return value;
 }
+export function modelConfigurationVersion(record: ModelConfiguration) {
+  // Source pins are private. Compare the server digest and every visible
+  // immutable setting, independently of JSON object member order.
+  return {
+    environment: record.environment_id,
+    revision: record.revision,
+    digest: record.candidate_digest,
+    settings: JSON.stringify(ordered(record.settings)),
+  };
+}
+
+export type ModelConfigurationPredecessor = Pick<
+  ModelConfiguration,
+  | "configuration_id"
+  | "environment_id"
+  | "revision"
+  | "active_revision"
+  | "credential_generation"
+>;
+
 export function validateModelConfigurationSaved(
   value: unknown,
   scope: ModelConfigurationScope,
   body: ModelConfigurationBody,
-  environment: string,
-  identity?: string,
+  previous?: ModelConfigurationPredecessor,
 ) {
-  const record = validateModelConfiguration(value, scope, identity);
-  const expected = "expected_revision" in body ? body.expected_revision + 1 : 1;
+  const record = validateModelConfiguration(
+    value,
+    scope,
+    previous?.configuration_id,
+  );
   if (
-    record.revision !== expected ||
-    record.environment_id !== environment ||
+    "expected_revision" in body
+      ? previous?.revision !== body.expected_revision ||
+        record.environment_id !== previous.environment_id
+      : previous !== undefined || record.environment_id !== body.environment_id
+  )
+    throw new Error("Model configuration predecessor differs");
+  if (
+    record.revision !== (previous?.revision ?? 0) + 1 ||
     record.state !== "draft" ||
-    record.credential_generation !== null ||
-    (identity === undefined && record.active_revision !== null) ||
-    !record.blocking_codes.includes("configuration_not_checked") ||
+    record.credential_generation !==
+      (previous?.credential_generation ?? null) ||
+    record.active_revision !== (previous?.active_revision ?? null) ||
+    record.blocking_codes.length !== 1 ||
+    record.blocking_codes[0] !== "configuration_not_checked" ||
     record.supported_settings.state !== "unavailable" ||
     record.cache_options.state !== "unavailable" ||
     JSON.stringify(ordered(record.settings)) !==

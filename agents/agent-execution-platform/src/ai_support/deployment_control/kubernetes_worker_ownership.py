@@ -11,12 +11,12 @@ from typing import Any
 import httpx
 
 from ai_support.deployment_control import kubernetes_ownership as kube
+from ai_support.deployment_control.current_worker_inputs import WorkerInputs, read_worker_inputs
 from ai_support.deployment_control.ownership_inputs import (
     ObjectPin,
     OwnershipObservationError,
     bounded_text,
 )
-from ai_support.deployment_control.worker_inputs import WorkerInputs, read_worker_inputs
 from ai_support.login_credentials import KubernetesRuntime
 
 

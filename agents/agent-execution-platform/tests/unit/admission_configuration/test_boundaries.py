@@ -90,6 +90,7 @@ def activation_inputs():
             "max_children": 0,
             "max_parallel_children": 0,
             "max_model_steps": 1,
+            "max_model_calls": 100,
         },
         "expires_at": "2030-01-01T01:00:00Z",
         "authority_scope": "staged_verification",
@@ -185,6 +186,7 @@ def test_verification_generation_is_an_exact_integer(index, value):
     [
         "max_tokens",
         "max_tool_calls",
+        "max_model_calls",
         "max_cost_microunits",
         "max_children",
         "max_parallel_children",

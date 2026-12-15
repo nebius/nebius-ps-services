@@ -4,7 +4,9 @@ import asyncio
 import copy
 import hashlib
 import json
+import threading
 from contextlib import contextmanager
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -13,6 +15,7 @@ from tests.fixtures.product_preview_originals import _mcp_review_declarations
 from tests.fixtures.retained_release_catalogs import catalog_bytes
 from tests.unit.test_configuration_references import documents
 
+from ai_support._protected_key import _CleanupPending, check_cancelled
 from ai_support.contracts import canonical_json
 from ai_support.credential_connections import current_review as owner
 from ai_support.deployment_control.configuration_database import _ConfigurationDatabase
@@ -74,10 +77,12 @@ def observation(monkeypatch):
         generation=2,
         recovery=1,
         isolation="read committed",
+        comparison_error=None,
     )
     binding = {"database": "original"}
     domain = SimpleNamespace(pool=SimpleNamespace(binding=binding))
     request, schema, result, retained, loader = object(), {}, object(), object(), object()
+    cancel_event = threading.Event()
     command = {
         "expected_generation": 1,
         "expected_authorization_generation": 1,
@@ -221,14 +226,19 @@ def observation(monkeypatch):
             "head_revision": 3,
             "import_receipt_sha256": "c" * 64,
             "schema": schema,
+            "cancel_event": cancel_event,
         }
         events.append("compare")
+        check_cancelled(kwargs["cancel_event"])
+        if controls.comparison_error is not None:
+            raise controls.comparison_error
         return result
 
     original = SimpleNamespace(
         _local=lambda: events.append("local"),
         _refresh=refresh,
         _original_transaction=original_transaction,
+        _cancel=cancel_event,
     )
     monkeypatch.setattr(
         owner,
@@ -362,6 +372,32 @@ def test_final_authority_loss_after_commit_withholds_result(observation, control
     assert "compare" in observation.events
     assert "original-exit" in observation.events
     assert observation.events[-1] == "admission"
+
+
+def test_same_owner_cancellation_reaches_comparator_and_propagates(observation):
+    observation.original._cancel.set()
+    with pytest.raises(RuntimeError, match="^verification_cancelled$"):
+        asyncio.run(owner._observe(observation.original, **observation.arguments))
+    assert "compare" in observation.events
+    assert observation.events[-1] == "original-exit"
+
+
+@pytest.mark.parametrize("failure", ["semantic", "custody"])
+def test_comparator_failures_cannot_become_a_current_observation(observation, failure):
+    process, directory = object(), Path("uncreated-inert-custody")
+    fault = (
+        ValueError("connection_review_binding")
+        if failure == "semantic"
+        else _CleanupPending(process, directory)
+    )
+    observation.controls.comparison_error = fault
+    with pytest.raises(type(fault)) as denied:
+        asyncio.run(owner._observe(observation.original, **observation.arguments))
+    assert denied.value is fault
+    if failure == "custody":
+        assert denied.value.process is process and denied.value.directory is directory
+    assert observation.events[-1] == "original-exit"
+    assert observation.controls.captures == 1
 
 
 def test_fixed_owner_accepts_no_detached_evidence(monkeypatch):

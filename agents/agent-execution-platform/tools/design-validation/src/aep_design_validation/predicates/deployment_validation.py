@@ -5,6 +5,7 @@ import copy
 from aep_deployment.plan import (
     graph_errors,
     plan_errors,
+    protected_control_deployment_errors,
     resource_sharing_errors,
 )
 from aep_deployment.plan import (
@@ -19,7 +20,7 @@ def catalog_errors(catalog, packaging):
     units = {u["id"]: u for u in catalog["units"]}
     workloads = {w["id"]: w for w in packaging["workloads"]}
     families = {a["id"]: a for a in packaging["artifacts"]}
-    errors = resource_sharing_errors(catalog)
+    errors = resource_sharing_errors(catalog) + protected_control_deployment_errors(catalog)
     if len(units) != len(catalog["units"]):
         errors.append("DEP_UNIT_DUPLICATE")
     covered = {w for u in units.values() for w in u["workload_ids"]}

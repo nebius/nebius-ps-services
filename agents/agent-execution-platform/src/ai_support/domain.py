@@ -14,13 +14,15 @@ from typing import Literal
 
 from fastapi import HTTPException
 from psycopg import Connection, sql
+from psycopg.errors import InsufficientPrivilege
 from psycopg.types.json import Jsonb
 
 from ai_support.access.journal import access_change
 from ai_support.access.principals import resolve_permissions
 from ai_support.access.roles import current_roles
-from ai_support.contracts import DATA, canonical_json
+from ai_support.contracts import canonical_json
 from ai_support.db.transaction import tenant_transaction
+from ai_support.human_access_catalog import capture_current_catalog
 from ai_support.login_freshness import CurrentSession
 from ai_support.security import digest, unseal
 from ai_support.session_activity import (
@@ -39,6 +41,10 @@ def identifier():
 
 def fail(status):
     raise HTTPException(status_code=status)
+
+
+class _ReceiptRejection(HTTPException):
+    """An actor-scoped retry outcome obtained by a successful receipt read."""
 
 
 class CurrentAuthorityError(Exception):
@@ -96,8 +102,7 @@ class Domain:
         self.identity = identity
         self.recovery = recovery
         self.roles = {
-            r["role_id"]: r
-            for r in json.loads((DATA / "human-access.json").read_text())["builtin_roles"]
+            r["role_id"]: r for r in json.loads(capture_current_catalog())["builtin_roles"]
         }
 
     def csrf(self, token):
@@ -344,6 +349,20 @@ class Domain:
         self.registry.validate("SessionView", view)
         return view
 
+    def request_session(self, request, tenant=None):
+        """Decode the actual browser cookie; this alone grants no SQL authority."""
+        token = request.cookies.get(COOKIE, "")
+        try:
+            envelope = unseal(self.secret, "session", token)
+            own_tenant = envelope["tenant_id"]
+            if not isinstance(own_tenant, str):
+                fail(401)
+        except (ValueError, KeyError, TypeError):
+            fail(401)
+        if tenant is not None and tenant != own_tenant:
+            fail(404)
+        return own_tenant, token
+
     @contextmanager
     def session_context(
         self,
@@ -360,16 +379,7 @@ class Domain:
     ):
         if type(_bounded) is not bool or (_bounded and activity):
             raise ValueError("Private bounded admission cannot record activity")
-        token = request.cookies.get(COOKIE, "")
-        try:
-            envelope = unseal(self.secret, "session", token)
-            own_tenant = envelope["tenant_id"]
-            if not isinstance(own_tenant, str):
-                fail(401)
-        except (ValueError, KeyError, TypeError):
-            fail(401)
-        if tenant is not None and tenant != own_tenant:
-            fail(404)
+        own_tenant, token = self.request_session(request, tenant)
         checkout = self.pool._bounded_connection if _bounded else self.pool.connection
         with checkout() as connection:
             try:
@@ -391,12 +401,22 @@ class Domain:
                         session_write=session_write,
                         content=content,
                     )
-                    yield SessionContext(connection, authority, self.session_view(authority, token))
-                    # Check current wall time and committed idle evidence after
-                    # any command/resource wait, before publishing or committing.
-                    self.check_activity(
-                        connection, own_tenant, digest(token), authority.current_session.expires_at
+                    activity_scope = (
+                        connection,
+                        own_tenant,
+                        digest(token),
+                        authority.current_session.expires_at,
                     )
+                    try:
+                        yield SessionContext(
+                            connection, authority, self.session_view(authority, token)
+                        )
+                    except _ReceiptRejection:
+                        # Conflict and expiry also disclose receipt state, including
+                        # the original Location. Never query an aborted transaction.
+                        self.check_activity(*activity_scope)
+                        raise
+                    self.check_activity(*activity_scope)
             except CurrentAuthorityError as error:
                 fail(error.status)
 
@@ -508,9 +528,9 @@ class Domain:
         ).fetchone()
         if previous:
             if previous[0] != request_digest:
-                fail(409)
+                raise _ReceiptRejection(409)
             if previous[4] <= datetime.now(UTC):
-                raise HTTPException(410, headers={"Location": previous[3]})
+                raise _ReceiptRejection(410, headers={"Location": previous[3]})
             return request_digest, (previous[1], previous[2], previous[3], previous[4])
         return request_digest, None
 
@@ -540,11 +560,22 @@ class Domain:
         scope = (session["tenant_id"], session["principal_id"], operation, target, key)
         status, record, location = produce(request_digest)
         expires = datetime.now(UTC) + timedelta(hours=24)
-        connection.execute(
-            "INSERT INTO aep.idempotency_requests(tenant_id,principal_id,operation,target,retry_key,request_digest,status,response,location,expires_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-            (*scope, request_digest, status, Jsonb(record), location, expires),
-        )
-        return status, record, location, expires
+        try:
+            # Emit the persisted representation even on the first response.
+            # JSONB can normalize numbers (for example, a signed zero).
+            saved = connection.execute(
+                "INSERT INTO aep.idempotency_requests(tenant_id,principal_id,operation,target,"
+                "retry_key,request_digest,status,response,location,expires_at) "
+                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING response",
+                (*scope, request_digest, status, Jsonb(record), location, expires),
+            ).fetchone()
+        except InsufficientPrivilege:
+            # The service cannot persist its required receipt. Propagate through
+            # the caller's transaction so the provisional mutation rolls back.
+            raise HTTPException(status_code=503) from None
+        if saved is None:
+            raise HTTPException(status_code=503)
+        return status, saved[0], location, expires
 
     def create_project(self, connection, session, body, request_digest):
         tenant, person = session["tenant_id"], session["principal_id"]

@@ -242,6 +242,34 @@ def test_registry_correspondence_does_not_resolve_unrelated_model_references():
 
 
 @pytest.mark.parametrize(
+    "reference", ["https://example.invalid/schema.json", "file:///unread-schema.json"]
+)
+def test_registry_correspondence_external_references_fail_without_io(monkeypatch, reference):
+    import urllib.request
+
+    profile, registry, manifest = documents()
+    schema = owner._schemas()[0]
+    schema["$defs"]["RegistryBundle"] = {"$ref": reference}
+    retrievals = []
+
+    def forbidden(*args, **kwargs):
+        retrievals.append(True)
+        raise AssertionError("schema retrieval attempted")
+
+    monkeypatch.setattr(urllib.request, "urlopen", forbidden)
+    try:
+        with pytest.raises(ValueError, match="^configuration_references_registry$"):
+            _registry_correspondence(
+                profile=profile,
+                manifest=manifest,
+                raw_registry=canonical_json(registry),
+                schema=schema,
+            )
+    finally:
+        assert retrievals == []
+
+
+@pytest.mark.parametrize(
     "binding_id", ["missing", "SYNTHETIC-EXAMPLE", " synthetic-example", "synthetic-example "]
 )
 def test_every_model_requires_its_exact_service(binding_id):
@@ -716,7 +744,7 @@ def test_duplicate_mcp_identities_include_unselected_records(kind, unselected):
     if unselected:
         row[field] = "unused"
         if kind == "integration":
-            row.update(transport="rest", mcp_server_id=None)
+            row.update(transport="rest", mcp_server_id=None, native_connection_request_sha256="a" * 64)
         if kind.startswith("tool"):
             row.update(server_id="unused-server", name="unused-name")
         rows.append(row)
@@ -764,6 +792,7 @@ def add_native_profiles(profile):
         native = copy.deepcopy(profile["spec"]["integration_profiles"][0])
         native.update(
             profile_id="unchecked-" + transport,
+            native_connection_request_sha256="a" * 64,
             transport=transport,
             mcp_server_id=None,
             tool_definition_ids=["unknown-native-tool"],

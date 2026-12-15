@@ -1,4 +1,4 @@
-"""Fresh-only authenticated application schema and fixed version-twelve predicates.
+"""Fresh-only authenticated application schema and fixed version-twenty-two predicates.
 
 The private lifecycle owns dispatch. These transaction-local functions never
 adopt, repair, upgrade or authorize an existing schema.
@@ -10,25 +10,17 @@ from psycopg import sql
 from psycopg.pq import TransactionStatus
 from psycopg.types.json import Jsonb
 
-from ai_support.artifact_destinations.schema import (
-    verify_schema as verify_artifact_destination_schema,
-)
 from ai_support.db import human_leases_migration as human_leases
-from ai_support.db.allocation_inventory_migration import (
-    verify_policies as verify_allocation_policies,
+from ai_support.db.application_installation_migrations import (
+    _validate_inputs,
+    migrate_fresh_application,
 )
-from ai_support.db.application_migrations import migrate_application
 from ai_support.db.mutation_seal import create_seal, verify_seal
-from ai_support.domain_budgets.schema import verify_schema as verify_budget_schema
-from ai_support.native_profiles.change_schema import (
-    verify_schema as verify_configuration_change_schema,
-)
-from ai_support.repositories.schema import verify_schema as verify_repository_schema
 
 CHECKSUMS = "application_migration_checksums"
 PROVENANCE = "application_schema_origin"
 
-# Fixed postconditions v12: M1-M62 source-owned RLS relations, including the
+# Fixed postconditions v21: M1-M71 source-owned RLS relations, including the
 # M7 replacement and the task-permission helper callers. Non-application
 # domain_records and deployment-authority tables are deliberately excluded.
 RLS_TABLES = (
@@ -39,6 +31,8 @@ RLS_TABLES = (
     "access_projects",
     "agent_definition_heads",
     "agent_definitions",
+    "agent_invocation_heads",
+    "agent_invocation_originals",
     "agent_tool_setup",
     "approvals",
     "artifact_destination_heads",
@@ -71,6 +65,13 @@ RLS_TABLES = (
     "connection_disconnections",
     "credential_connections",
     "custom_access_roles",
+    "domain_enrollment_head",
+    "domain_enrollment_operations",
+    "domain_enrollment_tail",
+    "duty_assignment_heads",
+    "duty_assignment_originals",
+    "duty_policy_heads",
+    "duty_policy_originals",
     "extension_installation_heads",
     "extension_installation_references",
     "extension_installation_revisions",
@@ -111,6 +112,198 @@ RLS_TABLES = (
     "native_profile_revisions",
     "oidc_transactions",
     "principals",
+    "project_agent_default_heads",
+    "project_agent_default_members",
+    "project_agent_default_revisions",
+    "project_configuration_change_heads",
+    "project_configuration_change_revisions",
+    "project_configuration_evidence",
+    "project_model_configurations",
+    "project_model_connection_disablements",
+    "project_model_disablement_audit",
+    "project_model_disablement_outbox",
+    "project_model_operations",
+    "resource_control_budgets",
+    "resource_control_ingestions",
+    "resource_control_outbox",
+    "resource_control_recovery_history",
+    "resource_control_registration_status",
+    "resource_control_registrations",
+    "resource_control_requests",
+    "resource_control_roots",
+    "resource_control_sequences",
+    "resource_control_sources",
+    "project_model_qualifications",
+    "project_model_revisions",
+    "project_provisioning_receipts",
+    "repository_heads",
+    "repository_revisions",
+    "resource_journal",
+    "resource_outbox",
+    "resource_pools",
+    "resource_project_allocations",
+    "resource_release_evidence",
+    "resource_reservations",
+    "resource_tenant_allocations",
+    "resource_vectors",
+    "role_assignments",
+    "session_activity",
+    "sessions",
+    "task_graph_contexts",
+    "task_graph_revisions",
+    "task_permission_authorities",
+    "task_permission_heads",
+    "task_permission_records",
+    "tenant_access_audit",
+    "tenant_access_denials",
+    "tenant_access_membership_revisions",
+    "tenant_access_outbox",
+    "tenant_budget_policies",
+    "tenants",
+    "workflow_bindings",
+    "workspace_capability_selections",
+    "workspace_memberships",
+    "workspace_revision_files",
+    "workspace_revisions",
+    "workspace_specification_acceptances",
+    "workspace_specification_assessments",
+    "workspace_specifications",
+    "workspace_suspensions",
+    "workspace_upload_attempts",
+    "workspace_upload_capacity",
+    "workspace_upload_quota",
+    "workspace_uploads",
+)
+
+
+# Fixed installed M72 relation set; no runtime Case owner dependency.
+APPLICATION_RELATIONS = (
+    "access_audit",
+    "access_denials",
+    "access_membership_revisions",
+    "access_outbox",
+    "access_projects",
+    "agent_definition_heads",
+    "agent_definitions",
+    "agent_invocation_heads",
+    "agent_invocation_originals",
+    "agent_tool_setup",
+    "application_migration_checksums",
+    "application_migrations",
+    "application_schema_origin",
+    "approvals",
+    "artifact_destination_heads",
+    "artifact_destination_revisions",
+    "budget_allocations",
+    "budget_envelopes",
+    "budget_intents",
+    "budget_operations",
+    "budget_projects",
+    "budget_requests",
+    "case_application_heads",
+    "case_audience_projections",
+    "case_cancellations",
+    "case_events",
+    "case_fences",
+    "case_intakes",
+    "case_messages",
+    "case_projections",
+    "case_registration_heads",
+    "case_registration_observations",
+    "case_source_bindings",
+    "case_source_grants",
+    "case_transitions",
+    "case_worker_bindings",
+    "cases",
+    "cloud_workspaces",
+    "command_handoffs",
+    "command_inputs",
+    "command_receipts",
+    "commands",
+    "configuration_evidence",
+    "configuration_pending_publications",
+    "configuration_publication_activations",
+    "configuration_publication_heads",
+    "configuration_publication_imports",
+    "configuration_verification_budgets",
+    "configuration_verification_completions",
+    "configuration_verification_grants",
+    "configuration_verification_plans",
+    "connection_disconnections",
+    "credential_connections",
+    "custom_access_roles",
+    "domain_enrollment_head",
+    "domain_enrollment_operations",
+    "domain_enrollment_tail",
+    "duty_assignment_heads",
+    "duty_assignment_originals",
+    "duty_policy_heads",
+    "duty_policy_originals",
+    "extension_installation_heads",
+    "extension_installation_references",
+    "extension_installation_revisions",
+    "extension_qualification_claims",
+    "extension_qualification_observations",
+    "extension_quarantine_pool",
+    "extension_scope_heads",
+    "extension_upload_attempts",
+    "extension_uploads",
+    "extension_validation_claims",
+    "extension_validation_observations",
+    "federation_activations",
+    "federation_audit",
+    "federation_credentials",
+    "federation_disablements",
+    "federation_outbox",
+    "federation_revisions",
+    "federation_tests",
+    "group_memberships",
+    "groups",
+    "human_identity_leases",
+    "human_lease_audit",
+    "human_lease_budgets",
+    "human_lease_outbox",
+    "human_lease_revocation_floors",
+    "idempotency_requests",
+    "identity_providers",
+    "integration_identities",
+    "lifecycle_operator_receipts",
+    "lifecycle_registrations",
+    "local_attempts",
+    "local_audit",
+    "local_buckets",
+    "local_challenges",
+    "local_denials",
+    "local_enrollments",
+    "local_journal_operations",
+    "local_journal_pins",
+    "local_operators",
+    "local_outbox",
+    "local_platforms",
+    "local_sessions",
+    "model_catalog_checks",
+    "model_catalog_claims",
+    "model_connection_revisions",
+    "model_connections",
+    "model_credential_audit",
+    "model_credential_outbox",
+    "model_credentials",
+    "model_gateway_acknowledgements",
+    "model_gateway_boot_history",
+    "model_gateway_boots",
+    "model_gateway_command_receipts",
+    "model_gateway_designations",
+    "model_gateway_generations",
+    "model_gateway_load_heads",
+    "model_gateway_loads",
+    "native_profile_disablements",
+    "native_profile_heads",
+    "native_profile_revisions",
+    "oidc_transactions",
+    "principals",
+    "project_agent_default_heads",
+    "project_agent_default_members",
+    "project_agent_default_revisions",
     "project_configuration_change_heads",
     "project_configuration_change_revisions",
     "project_configuration_evidence",
@@ -124,6 +317,16 @@ RLS_TABLES = (
     "project_provisioning_receipts",
     "repository_heads",
     "repository_revisions",
+    "resource_control_budgets",
+    "resource_control_ingestions",
+    "resource_control_outbox",
+    "resource_control_recovery_history",
+    "resource_control_registration_status",
+    "resource_control_registrations",
+    "resource_control_requests",
+    "resource_control_roots",
+    "resource_control_sequences",
+    "resource_control_sources",
     "resource_journal",
     "resource_outbox",
     "resource_pools",
@@ -708,207 +911,50 @@ def _human_leases(connection, owner, runtime):
         )
 
 
+def _application_authority(connection, binding):
+    _require(connection.info.transaction_status == TransactionStatus.INTRANS)
+    _require(binding["database_name"] == "application_db")
+    _require(
+        connection.execute("SELECT current_user,session_user,current_database()").fetchone()
+        == (binding["owner_role"], binding["migration_role"], binding["database_name"])
+    )
+
+
+def verify_application_catalog(connection, binding):
+    """Fixed current migration catalog, separate from original custody."""
+    from ai_support.db.workspace_archive_registration_schema import (
+        verify_installed_catalog,
+    )
+
+    verify_installed_catalog(connection, binding)
+
+
 def verify_schema(connection, binding, projection):
     """Exact records plus targeted catalogs; caller holds foundation lock."""
     owner, runtime = binding["owner_role"], binding["runtime_role"]
     origin = projection["origin"]
-    _require(type(origin["target_version"]) is int and origin["target_version"] == 62)
+    _require(type(origin["target_version"]) is int and origin["target_version"] == 72)
     _require(
-        type(origin["postconditions_version"]) is int and origin["postconditions_version"] == 12
+        type(origin["postconditions_version"]) is int and origin["postconditions_version"] == 22
     )
     _require(
         type(projection["units"]) is list
-        and len(projection["units"]) == 62
+        and len(projection["units"]) == 72
         and all(type(unit["version"]) is int for unit in projection["units"])
-        and [unit["version"] for unit in projection["units"]] == list(range(1, 63))
+        and [unit["version"] for unit in projection["units"]] == list(range(1, 73))
     )
-    _human_leases(connection, owner, runtime)
-    _project_evidence(connection, owner, runtime)
-    verify_budget_schema(
-        connection, owner, runtime, allocation_migration_role=binding["migration_role"]
-    )
-    verify_allocation_policies(connection, owner, binding["migration_role"])
-    verify_repository_schema(connection, owner, runtime)
-    verify_artifact_destination_schema(connection, owner, runtime)
-    verify_configuration_change_schema(connection, owner, runtime)
+    _application_authority(connection, binding)
+    # Observation uses a fresh connection too; retain the Case verifier's fixed
+    # catalog resolution without changing catalog contents or replaying DDL.
+    connection.execute("SET LOCAL search_path=pg_catalog")
+    verify_application_catalog(connection, binding)
     _require(
         connection.execute(
-            "SELECT count(*) FROM pg_auth_members WHERE member=to_regrole(%s)", (runtime,)
-        ).fetchone()
-        == (0,)
-    )
-    _require(
-        connection.execute(
-            "SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname='aep'"
-        ).fetchone()
-        == (owner,)
-    )
-    _require(
-        connection.execute(
-            "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
-            "WHERE n.nspname='aep' AND pg_get_userbyid(c.relowner)<>%s",
-            (owner,),
-        ).fetchone()
-        == (0,)
-    )
-    _require(
-        connection.execute(
-            "SELECT count(*) FROM pg_namespace n, LATERAL aclexplode("
-            "coalesce(n.nspacl,acldefault('n',n.nspowner))) a "
-            "WHERE n.nspname='aep' AND a.grantee=0"
-        ).fetchone()
-        == (0,)
-    )
-    _require(
-        connection.execute(
-            "SELECT has_schema_privilege(%s,'aep','USAGE'),has_schema_privilege(%s,'aep','CREATE')",
-            (runtime, runtime),
-        ).fetchone()
-        == (True, False)
-    )
-    _require(
-        connection.execute(
-            "SELECT c.relname,c.relrowsecurity,c.relforcerowsecurity,"
-            "EXISTS(SELECT 1 FROM pg_policy p WHERE p.polrelid=c.oid) "
-            "FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
-            "WHERE n.nspname='aep' AND c.relname=ANY(%s) ORDER BY c.relname",
-            (list(RLS_TABLES),),
+            "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
+            "WHERE n.nspname='aep' AND c.relkind IN ('r','p','v','m','f') ORDER BY c.relname"
         ).fetchall()
-        == [(name, True, True, True) for name in RLS_TABLES]
+        == [(name,) for name in APPLICATION_RELATIONS]
     )
-    _require(
-        connection.execute(
-            "SELECT has_column_privilege(%s,'aep.extension_uploads','referenced','UPDATE'), "
-            "has_column_privilege(%s,'aep.extension_uploads','receipt','UPDATE')",
-            (runtime, runtime),
-        ).fetchone()
-        == (False, True)
-    )
-    from ai_support.extensions.installation_migration import FUNCTION_SQL as installation_functions
-    from ai_support.extensions.installation_migration import TABLES as installation_tables
-    from ai_support.extensions.qualification_migration import (
-        FUNCTION_SQL as qualification_functions,
-    )
-    from ai_support.extensions.qualification_migration import TABLES as qualification_tables
-
-    for name, statement in (installation_functions | qualification_functions).items():
-        body = statement.split("AS $$", 1)[1].rsplit("$$", 1)[0]
-        _require(
-            connection.execute(
-                "SELECT p.prosrc,p.prosecdef,p.proconfig,p.provolatile,"
-                "p.prorettype::regtype::text,l.lanname,pg_get_userbyid(p.proowner),"
-                "NOT EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a "
-                "WHERE a.grantee<>p.proowner) FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang "
-                "WHERE p.oid=%s::regprocedure",
-                ("aep." + name + "()",),
-            ).fetchone()
-            == (
-                body,
-                name == "extension_reference_derive",
-                ["search_path=pg_catalog"],
-                "v",
-                "trigger",
-                "plpgsql",
-                owner,
-                True,
-            )
-        )
-
-    for name in (*installation_tables, *qualification_tables):
-        _require(
-            connection.execute(
-                "SELECT has_table_privilege(%s,%s,'SELECT'),has_table_privilege(%s,%s,'INSERT'),"
-                "has_table_privilege(%s,%s,'DELETE'),has_table_privilege(%s,%s,'UPDATE')",
-                (runtime, "aep." + name) * 4,
-            ).fetchone()
-            == (True, True, False, False)
-        )
-    for name in qualification_tables:
-        _qualification_policy(connection, name)
-        _require(
-            connection.execute(
-                "SELECT has_table_privilege(%s,%s,'TRUNCATE'),has_table_privilege(%s,%s,'REFERENCES'),"
-                "has_table_privilege(%s,%s,'TRIGGER'),has_table_privilege(%s,%s,'MAINTAIN'),"
-                "has_table_privilege(%s,%s,'SELECT WITH GRANT OPTION'),"
-                "has_table_privilege(%s,%s,'INSERT WITH GRANT OPTION')",
-                (runtime, "aep." + name) * 6,
-            ).fetchone()
-            == (False, False, False, False, False, False)
-        )
-        _require(
-            connection.execute(
-                "SELECT coalesce(array_agg(a.attname ORDER BY a.attname) FILTER "
-                "(WHERE has_column_privilege(%s,%s,a.attname,'UPDATE')),ARRAY[]::name[]),"
-                "bool_or(has_column_privilege(%s,%s,a.attname,'UPDATE WITH GRANT OPTION') OR "
-                "has_column_privilege(%s,%s,a.attname,'SELECT WITH GRANT OPTION') OR "
-                "has_column_privilege(%s,%s,a.attname,'INSERT WITH GRANT OPTION') OR "
-                "has_column_privilege(%s,%s,a.attname,'REFERENCES')) "
-                "FROM pg_attribute a WHERE a.attrelid=%s::regclass AND a.attnum>0 "
-                "AND NOT a.attisdropped",
-                (runtime, "aep." + name) * 5 + ("aep." + name,),
-            ).fetchone()
-            == (["worker"] if name == "extension_qualification_claims" else [], False)
-        )
-        _require(
-            connection.execute(
-                "SELECT t.tgenabled,t.tgfoid='aep.extension_qualification_guard()'::regprocedure,"
-                "t.tgtype,t.tgqual IS NULL,t.tgattr::text='' FROM pg_trigger t "
-                "WHERE t.tgrelid=%s::regclass AND t.tgname='qualification_guard' AND NOT t.tgisinternal",
-                ("aep." + name,),
-            ).fetchone()
-            == ("O", True, 23, True, True)
-        )
-    for name in (*qualification_tables, "extension_upload_attempts"):
-        _require(
-            connection.execute(
-                "SELECT t.tgenabled,t.tgdeferrable,t.tginitdeferred,"
-                "t.tgfoid='aep.extension_qualification_consistency()'::regprocedure,"
-                "t.tgtype,t.tgqual IS NULL,t.tgattr::text='' FROM pg_trigger t "
-                "WHERE t.tgrelid=%s::regclass AND t.tgname='qualification_consistency'",
-                ("aep." + name,),
-            ).fetchone()
-            == ("O", True, True, True, 21, True, True)
-        )
-    for name in installation_tables:
-        _require(
-            connection.execute(
-                "SELECT t.tgenabled,t.tgfoid='aep.extension_installation_guard()'::regprocedure,"
-                "t.tgtype,t.tgqual IS NULL,t.tgattr::text='' FROM pg_trigger t "
-                "WHERE t.tgrelid=%s::regclass AND t.tgname='installation_guard' AND NOT t.tgisinternal",
-                ("aep." + name,),
-            ).fetchone()
-            == ("O", True, 23, True, True)
-        )
-        if name != "extension_scope_heads":
-            _require(
-                connection.execute(
-                    "SELECT t.tgenabled,t.tgdeferrable,t.tginitdeferred,"
-                    "t.tgfoid='aep.extension_installation_consistency()'::regprocedure,"
-                    "t.tgtype,t.tgqual IS NULL,t.tgattr::text='' FROM pg_trigger t "
-                    "WHERE t.tgrelid=%s::regclass AND t.tgname='installation_consistency'",
-                    ("aep." + name,),
-                ).fetchone()
-                == ("O", True, True, True, 21, True, True)
-            )
-    _require(
-        connection.execute(
-            "SELECT t.tgenabled,t.tgfoid='aep.extension_reference_derive()'::regprocedure,"
-            "t.tgtype,t.tgqual IS NULL,t.tgattr::text='' FROM pg_trigger t "
-            "WHERE t.tgrelid='aep.extension_installation_references'::regclass AND t.tgname='reference_derive'"
-        ).fetchone()
-        == ("O", True, 21, True, True)
-    )
-    for name in ("extension_uploads", "extension_installation_references"):
-        _require(
-            connection.execute(
-                "SELECT t.tgenabled,t.tgdeferrable,t.tginitdeferred,"
-                "t.tgfoid='aep.extension_reference_consistency()'::regprocedure,"
-                "t.tgtype,t.tgqual IS NULL,t.tgattr::text='' FROM pg_trigger t "
-                "WHERE t.tgrelid=%s::regclass AND t.tgname='reference_consistency'",
-                ("aep." + name,),
-            ).fetchone()
-            == ("O", True, True, True, 21, True, True)
-        )
     ledger_name = binding["migration_ledger"].split(".")[-1]
     for name in (ledger_name, CHECKSUMS, PROVENANCE, "local_platforms", "local_journal_pins"):
         _require(
@@ -939,7 +985,7 @@ def verify_schema(connection, binding, projection):
             "WHERE conrelid='aep.application_migration_checksums'::regclass "
             "AND conname='application_migration_checksums_version_check'"
         ).fetchall()
-        == [("CHECK (((version >= 1) AND (version <= 62)))", True, True)]
+        == [("CHECK (((version >= 1) AND (version <= 72)))", True, True)]
     )
     _require(
         _columns(connection, PROVENANCE)
@@ -1018,9 +1064,11 @@ def verify_schema(connection, binding, projection):
     verify_seal(connection, owner, runtime)
 
 
-def create_schema(connection, binding, projection):
+def create_schema(connection, payload, application_context):
     """Single fresh transaction only; no existing-schema path or internal commit."""
-    _require(connection.info.transaction_status == TransactionStatus.INTRANS)
+    _validate_inputs(payload, application_context)
+    binding, projection = payload["binding"], payload["schema"]
+    _application_authority(connection, binding)
     require_absent(connection)
     runtime = sql.Identifier(binding["runtime_role"])
     ledger = sql.Identifier("aep", binding["migration_ledger"].split(".")[-1])
@@ -1033,10 +1081,10 @@ def create_schema(connection, binding, projection):
             "CREATE TABLE {} (version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
         ).format(ledger)
     )
-    migrate_application(connection, ledger, binding["runtime_role"])
+    migrate_fresh_application(connection, ledger, payload, application_context)
     connection.execute(
         "CREATE TABLE aep.application_migration_checksums ("
-        "version integer PRIMARY KEY CHECK(version BETWEEN 1 AND 62), "
+        "version integer PRIMARY KEY CHECK(version BETWEEN 1 AND 72), "
         "checksum text NOT NULL CHECK(checksum ~ '^[a-f0-9]{64}$'))"
     )
     connection.execute(
@@ -1067,7 +1115,7 @@ def create_schema(connection, binding, projection):
                 "EXECUTE FUNCTION aep.immutable_schema_origin()"
             ).format(sql.Identifier("aep", name))
         )
-    # Fresh-only postconditions v12; historical migration source stays immutable.
+    # Fresh-only postconditions v22; historical migration source stays immutable.
     create_seal(connection, binding["runtime_role"])
     for table, columns in (
         (ledger, ("version",)),

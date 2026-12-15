@@ -1,4 +1,4 @@
-"""Native accounting trials; allocation, Run and quiescence issuers are fixtures."""
+"""Historical kernel mechanics and current unenrolled refusals, with fixture issuers."""
 
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -6,13 +6,16 @@ from contextlib import contextmanager
 from threading import Barrier
 
 import pytest
-from psycopg import Error
+from psycopg import Error, errors
 from psycopg.types.json import Jsonb
-from tests.integration.backend.test_agent_drafts import fixture
+from tests.fixtures.grant_predecessor import advance_to_current
+from tests.fixtures.reservation_vector import request as request
+from tests.integration.backend.test_c10_accounting_migration import versions
+from tests.integration.backend.test_resource_control_migration import original_database
 
 from ai_support.contracts import canonical_json
 from ai_support.db.transaction import tenant_transaction
-from ai_support.resource_reservations.inputs import allocation_id, physical_pool_id, reservation_id
+from ai_support.resource_reservations.inputs import allocation_id, physical_pool_id
 from ai_support.resource_reservations.store import release, reserve, retain
 
 pytestmark = pytest.mark.local_network
@@ -20,12 +23,17 @@ pytestmark = pytest.mark.local_network
 
 @pytest.fixture(scope="module")
 def database(record_testsuite_property):
-    with fixture.DatabaseFixture() as result:
+    # Exercise the original kernel before enrollment guards take ownership.
+    result = original_database(maximum=66)
+    try:
+        assert [version for version, _ in versions(result)] == list(range(1, 67))
         record_testsuite_property("resource_fixture_directory", str(result.directory))
         record_testsuite_property("resource_database_container", result.container_id)
         for volume in result.volume_ids:
             record_testsuite_property("resource_database_volume", volume)
         yield result
+    finally:
+        result.close()
 
 
 @contextmanager
@@ -44,6 +52,10 @@ def transaction(capacity, *, runtime=True, project=None):
 
 @pytest.fixture
 def capacity(database):
+    return provision_capacity(database)
+
+
+def provision_capacity(database):
     tenant, project, platform = (uuid.uuid4().hex for _ in range(3))
     context = {
         "database": database,
@@ -85,58 +97,6 @@ def capacity(database):
                 (pool, tenant, project, allocation_id(pool, tenant, project), "a" * 64),
             )
     return context
-
-
-def request(capacity, operation="root", amount=60, *, parents=None, task="task-1"):
-    binding = {
-        "tenant_id": capacity["tenant"],
-        "application_project_id": capacity["project"],
-        "case_id": None,
-        "generation": None,
-        "task_id": task,
-        "objective_revision": 1,
-        "execution_epoch": 1,
-        "recovery_generation": "recovery-1",
-        "principal_id": "fixture-principal",
-        "audience_id": "audience-1",
-        "project_authorization_revision": 1,
-        "run_id": "run-1",
-    }
-    return {
-        "operation_id": operation,
-        "reservations": [
-            {
-                "pool_id": pool,
-                "record": {
-                    "reservation_id": reservation_id(
-                        pool, capacity["tenant"], capacity["project"], operation
-                    ),
-                    "run_id": "run-1",
-                    "task_group_id": "group-1",
-                    "parent_reservation_id": parents[pool]
-                    if parents
-                    else allocation_id(pool, capacity["tenant"], capacity["project"]),
-                    "lease_epoch": 1,
-                    "resource_class": resource,
-                    "reserved": amount,
-                    "consumed": 0,
-                    "uncertain": 0,
-                    "state": "reserved",
-                    "binding": binding,
-                    "resource_generation": 1,
-                    "profile_id": "profile-1",
-                    "policy_digest": "a" * 64,
-                    "creation_intent_id": operation,
-                    "runtime_binding_id": "runtime-1",
-                    "release_reason": None,
-                    "release_receipt_id": None,
-                    "resource_scope": "node",
-                    "scope_binding_id": "node-1",
-                },
-            }
-            for pool, resource in capacity["pools"]
-        ],
-    }
 
 
 def counters(capacity):
@@ -415,9 +375,49 @@ def test_child_cannot_change_parent_lineage(capacity, mutation):
             row["resource_generation"] = 2
         else:
             row["policy_digest"] = "b" * 64
-    with pytest.raises(Error), transaction(capacity) as db:
-        reserve(db, child)
+    if mutation == "parent":
+        with (
+            pytest.raises(ValueError, match="^Invalid reservation parent$"),
+            transaction(capacity) as db,
+        ):
+            reserve(db, child)
+    else:
+        with pytest.raises(errors.RaiseException), transaction(capacity) as db:
+            reserve(db, child)
     assert effects(capacity) == (1, 2, 1, 1)
+
+
+def test_direct_self_parent_insert_still_fails_at_postgres(capacity):
+    vector = request(capacity)
+    item = vector["reservations"][0]
+    row = item["record"]
+    row["parent_reservation_id"] = row["reservation_id"]
+    scope = (capacity["tenant"], capacity["project"], vector["operation_id"])
+    before = counters(capacity), effects(capacity)
+    with (
+        pytest.raises(errors.RaiseException, match="Reservation parent lineage mismatch"),
+        transaction(capacity) as db,
+    ):
+        db.execute("SELECT set_config('aep.resource_pool','physical-v1',true)")
+        db.execute(
+            "INSERT INTO aep.resource_vectors (tenant_id,application_project_id,operation_id,"
+            "request_bytes) VALUES (%s,%s,%s,%s)",
+            (*scope, canonical_json(vector)),
+        )
+        db.execute(
+            "INSERT INTO aep.resource_reservations (tenant_id,application_project_id,"
+            "operation_id,pool_id,reservation_id,parent_id,record,reserved) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+            (
+                *scope,
+                item["pool_id"],
+                row["reservation_id"],
+                row["parent_reservation_id"],
+                Jsonb(row),
+                row["reserved"],
+            ),
+        )
+    assert (counters(capacity), effects(capacity)) == before
 
 
 def test_concurrent_release_is_one_refund_and_one_event(capacity):
@@ -487,3 +487,39 @@ def test_duplicate_dimensions_and_missing_outer_transaction(capacity):
     ):
         reserve(db, request(capacity))
     assert effects(capacity) == (0, 0, 0, 0)
+
+
+def test_current_upgrade_retains_occupancy_and_rejects_unenrolled_writers():
+    database = original_database(maximum=66)
+    try:
+        capacity = provision_capacity(database)
+        with transaction(capacity) as db:
+            first = reserve(db, request(capacity))
+            retain(
+                db, "root", first[0]["reservation_id"], consumed=20, uncertain=10, state="unknown"
+            )
+
+        def snapshot():
+            return (
+                counters(capacity),
+                effects(capacity),
+                database.observe(
+                    "SELECT reservation_id,reserved,consumed,uncertain,state "
+                    "FROM aep.resource_reservations ORDER BY reservation_id"
+                ),
+            )
+
+        before = snapshot()
+        assert [row[2] for row in before[0]] == [60, 60]
+        assert before[1] == (1, 2, 1, 1)
+        assert (first[0]["reservation_id"], 60, 20, 10, "unknown") in before[2]
+        advance_to_current(database, 66)
+        assert snapshot() == before
+        assert database.observe("SELECT count(*) FROM aep.domain_enrollment_head") == [(0,)]
+        with pytest.raises(errors.NoDataFound), transaction(capacity, runtime=False) as db:
+            db.execute("UPDATE aep.resource_pools SET charged=charged WHERE false")
+        with pytest.raises(errors.InsufficientPrivilege), transaction(capacity) as db:
+            reserve(db, request(capacity, operation="new", amount=1))
+        assert snapshot() == before
+    finally:
+        database.close()

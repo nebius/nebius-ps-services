@@ -93,7 +93,10 @@ function ToolsPanel({
   const [manifest, setManifest] = useState<ExtensionPackage | null>(null);
   const [kind, setKind] = useState<"skill" | "plugin">("skill");
   const [roles, setRoles] = useState("");
+  const [editing, setEditing] = useState(false);
   const [review, setReview] = useState<ExtensionCommand | null>(null);
+  const reviewButton = useRef<HTMLButtonElement>(null);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -136,7 +139,11 @@ function ToolsPanel({
   useEffect(() => {
     setReview(null);
     setEvidence(null);
+    setEditing(true);
   }, [receipt]);
+  useEffect(() => {
+    if (review) reviewHeading.current?.focus();
+  }, [review]);
   function beginRead() {
     if (working.current) return null;
     if (!client.hasExtensionAccess(session, scope)) {
@@ -204,6 +211,7 @@ function ToolsPanel({
     if (!client.hasExtensionAccess(session, scope, "read")) return;
     const job = beginRead();
     if (!job) return;
+    setReview(null);
     setEvidence(null);
     try {
       const result = await client.query(
@@ -215,6 +223,7 @@ function ToolsPanel({
       if (result.status !== 200) throw new Error();
       const record = installation(result.value, scope, id);
       setSelected(record);
+      setEditing(false);
       setItems((rows) =>
         rows.map((row) => (row.installation_id === id ? record : row)),
       );
@@ -283,6 +292,7 @@ function ToolsPanel({
     const job = beginRead();
     if (!job) return;
     setManifest(null);
+    setEditing(true);
     setReview(null);
     try {
       const value = await readManifestFile(file, job.controller.signal);
@@ -312,6 +322,7 @@ function ToolsPanel({
     )
       return;
     try {
+      setEditing(true);
       setReview(
         installCommand(
           scope,
@@ -363,6 +374,21 @@ function ToolsPanel({
     )
       return;
     if (!retry && unresolved) return;
+    // A new admission must still refer to the reviewed upload. An uncertain
+    // retry instead retains its original command under the session owner.
+    if (
+      !retry &&
+      command.action === "install" &&
+      (command !== review ||
+        !receipt ||
+        client.extensionUpload.snapshot(target)?.receipt !== receipt)
+    ) {
+      setReview(null);
+      setMessage(
+        "The upload changed. Review the current candidate before admission.",
+      );
+      return;
+    }
     const epoch = lifetime.current,
       admittedRetry = retryEpoch.current;
     let attempt: ExtensionAttempt;
@@ -416,6 +442,7 @@ function ToolsPanel({
       if (epoch !== lifetime.current) return;
       setSelected(record);
       setRevision(record.scope_revision);
+      setEditing(false);
       setReview(null);
       setPending(null);
       // A mutation changes the inventory snapshot. Keep only its confirmed
@@ -494,8 +521,22 @@ function ToolsPanel({
     ].includes(selected.state);
   const canChangeState =
     selected && !["validating", "testing", "removed"].includes(selected.state);
+  const draft = review && "access" in review.body ? review.body : null;
+  function activeStep() {
+    if (unresolved) return null;
+    if (selected && !editing) {
+      if (selected.state === "ready_to_activate") return "Install";
+      if (selected.state === "removed" || selected.state === "disabled")
+        return null;
+      return "Test";
+    }
+    if (!receipt) return "Source";
+    return manifest ? "Access" : "Inspect";
+  }
+  const currentStep = activeStep();
   return (
     <section
+      className="extension-installation"
       aria-label={
         scope.kind === "tenant"
           ? "Tenant Foundation installations"
@@ -507,9 +548,44 @@ function ToolsPanel({
       </h3>
       <p>
         Admit uploaded instruction-only skills or skill-only plugins for
-        structural validation and instruction-only content testing. Qualified
-        candidates have no runtime authority. Activation is unavailable.
+        structural validation and content testing. Qualified candidates have no
+        runtime authority. Activation is unavailable.
       </p>
+      {canInstall ? (
+        <ol
+          aria-label="Extension installation steps"
+          className="extension-steps"
+        >
+          {(
+            [
+              ["Source", "Upload a ZIP for quarantine."],
+              ["Inspect", "Check the external manifest and version."],
+              [
+                "Access",
+                "Review the scope and roles, then admit the candidate.",
+              ],
+              [
+                "Test",
+                "Validate the structure, test content and refresh the result.",
+              ],
+              [
+                "Install",
+                "Activation is unavailable. Active tools stay unchanged.",
+              ],
+            ] as const
+          ).map(([title, description]) => (
+            <li
+              key={title}
+              aria-current={currentStep === title ? "step" : undefined}
+            >
+              <strong>{title}</strong> {description}
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p>Installing and testing require Tools install access.</p>
+      )}
+      {!canManage && <p>Disabling and removing require Tools manage access.</p>}
       <button type="button" disabled={busy} onClick={() => void refresh()}>
         Refresh {surface}
       </button>
@@ -570,6 +646,7 @@ function ToolsPanel({
               value={kind}
               onChange={(event) => {
                 setKind(event.target.value as "skill" | "plugin");
+                setEditing(true);
                 setReview(null);
               }}
             >
@@ -583,6 +660,7 @@ function ToolsPanel({
               value={roles}
               onChange={(event) => {
                 setRoles(event.target.value);
+                setEditing(true);
                 setReview(null);
               }}
               maxLength={51300}
@@ -606,29 +684,83 @@ function ToolsPanel({
             <p>Refresh {surface} to obtain current scope metadata.</p>
           )}
           <button
+            ref={reviewButton}
             type="button"
             disabled={!manifest || !receipt || revision === null}
             onClick={inspect}
           >
             Review candidate
           </button>
-          {review && (
-            <div aria-label="Candidate admission review">
+          {review && receipt && draft?.external_manifest && (
+            <section
+              className="extension-review"
+              aria-label="Candidate admission review"
+            >
+              <h4 ref={reviewHeading} tabIndex={-1}>
+                Review {review.scope.kind} candidate
+              </h4>
+              <dl>
+                <dt>Target</dt>
+                <dd>
+                  {review.scope.kind === "tenant"
+                    ? "Tenant Foundation"
+                    : "Project Tools"}
+                  {" · "}
+                  <bdi>{review.scope.tenant}</bdi>
+                  {review.scope.kind === "project" && (
+                    <>
+                      {" / "}
+                      <bdi>{review.scope.project}</bdi>
+                    </>
+                  )}
+                </dd>
+                <dt>Unverified package</dt>
+                <dd>
+                  <bdi>{draft.external_manifest.name}</bdi> ·{" "}
+                  <bdi>{draft.external_manifest.version}</bdi>
+                </dd>
+                <dt>Source</dt>
+                <dd>
+                  {draft.kind === "plugin" ? "Plugin" : "Skill"} ·{" "}
+                  <bdi>{draft.source.reference}</bdi>
+                </dd>
+                <dt>Contents</dt>
+                <dd>
+                  {draft.external_manifest.components.length} instruction-only{" "}
+                  {draft.external_manifest.components.length === 1
+                    ? "skill"
+                    : "skills"}
+                </dd>
+                <dt>Unverified agent-role intent</dt>
+                <dd>
+                  {draft.access.eligible_role_ids.map((role, index) => (
+                    <span key={role}>
+                      {index > 0 ? ", " : ""}
+                      <bdi>{role}</bdi>
+                    </span>
+                  ))}
+                </dd>
+              </dl>
               <p>
-                Unverified agent-role intent:{" "}
-                {("access" in review.body
-                  ? review.body.access.eligible_role_ids
-                  : []
-                ).join(", ")}
+                No credentials or destinations are attached. No active tools
+                will change.
               </p>
-              <p>
-                Only the instruction-only profile is requested; no credentials
-                or destinations are attached.
-              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setReview(null);
+                  setMessage(
+                    "Edit the candidate and review your changes before admission.",
+                  );
+                  reviewButton.current?.focus();
+                }}
+              >
+                Edit candidate
+              </button>
               <button type="button" onClick={() => void submit(review)}>
                 Admit candidate
               </button>
-            </div>
+            </section>
           )}
         </fieldset>
       )}

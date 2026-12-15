@@ -16,6 +16,83 @@ from ai_support.migration_artifacts import (
 )
 
 
+@pytest.mark.parametrize("fault", ["missing", "tampered", "oversized"])
+def test_application_wheel_rejects_historical_permission_drift_with_valid_record(fault):
+    contents = package_files()
+    name = "ai_support/data/human-access.json"
+    if fault == "missing":
+        contents.pop(name, None)
+    elif fault == "tampered":
+        contents[name] = b"{}"
+    else:
+        contents[name] = b"x" * (1024 * 1024 + 1)
+    # The producer recomputes RECORD. Member authentication alone is insufficient.
+    with pytest.raises(ValueError, match="historical_permission"):
+        inspect_migration_wheel(wheel(contents))
+
+
+def domain_wheel(domain):
+    from importlib.resources import files
+
+    from ai_support.db.migration_inventory import domain_inventory
+    from ai_support.deployment_control.installation_domain_profiles import domain_profile
+
+    contents = package_files()
+    resource = domain_profile(domain).inventory_resource
+    contents["ai_support/" + resource] = files("ai_support").joinpath(resource).read_bytes()
+    for unit in domain_inventory(domain):
+        for path in unit.source_paths:
+            contents.setdefault(path, b"# Synthetic archive control only.\n")
+    return wheel(contents)
+
+
+@pytest.mark.parametrize("domain", ["knowledge_db", "memory_db"])
+def test_fixed_domain_manifest_is_canonical_and_domain_bound(domain):
+    from ai_support.deployment_control.installation_domain_profiles import domain_profile
+
+    raw = domain_wheel(domain)
+    manifest = produce_migration_artifact(raw, "wheel:aep-python", domain)
+    value = strict_json(manifest)
+    profile = domain_profile(domain)
+    assert value["domain"] == domain and value["format"] == profile.manifest_format
+    assert value["runner"] == profile.runner
+    assert (value["target_version"], value["postconditions_version"]) == (3, 2)
+    assert [unit["version"] for unit in value["units"]] == [1, 2, 3]
+    assert (
+        validate_migration_artifact(manifest, raw, "wheel:aep-python", domain).wheel_sha256
+        == hashlib.sha256(raw).hexdigest()
+    )
+    with pytest.raises(ValueError):
+        validate_migration_artifact(manifest, raw, "wheel:aep-python", "application_db")
+    with pytest.raises(ValueError):
+        validate_migration_artifact(manifest, raw, "wheel:other", domain)
+
+
+@pytest.mark.parametrize("domain", ["knowledge_db", "memory_db"])
+@pytest.mark.parametrize(
+    "fault",
+    ["domain", "runner", "format", "target", "postconditions", "checksum", "unknown", "float"],
+)
+def test_domain_manifest_substitutions_are_rejected(domain, fault):
+    raw = domain_wheel(domain)
+    value = strict_json(produce_migration_artifact(raw, "wheel:aep-python", domain))
+    if fault == "checksum":
+        value["units"][0]["checksum"] = "0" * 64
+    else:
+        key, replacement = {
+            "domain": ("domain", "application_db"),
+            "runner": ("runner", "aep.application-schema.v1"),
+            "format": ("format", "aep.application-migrations.v1"),
+            "target": ("target_version", 4),
+            "postconditions": ("postconditions_version", 3),
+            "unknown": ("command", "not-a-runner"),
+            "float": ("target_version", 2.5),
+        }[fault]
+        value[key] = replacement
+    with pytest.raises(ValueError):
+        validate_migration_artifact(canonical_json(value), raw, "wheel:aep-python", domain)
+
+
 @pytest.mark.parametrize(
     "relative", ["skills/support-example/SKILL.md", "skills/support-example/references/readme.md"]
 )
@@ -104,8 +181,8 @@ def test_exact_complete_package_join_and_deterministic_sidecar():
         "sha256": hashlib.sha256(raw).hexdigest(),
     }
     assert [row["path"] for row in manifest["files"]] == sorted(package_files())
-    assert len(manifest["units"]) == 62
-    assert manifest["postconditions_version"] == 12
+    assert len(manifest["units"]) == 72
+    assert manifest["postconditions_version"] == 22
     assert (
         dict(validate_migration_artifact(first, raw, "wheel:aep-python").files) == package_files()
     )
@@ -234,12 +311,47 @@ def test_human_m62_checksum_binds_exact_single_source_without_rewriting_predeces
     contents = package_files()
     first = strict_json(produce_migration_artifact(wheel(contents), "wheel:aep-python"))
     path = "ai_support/db/human_leases_migration.py"
-    assert first["target_version"] == 62 and first["postconditions_version"] == 12
-    assert first["units"][-1]["source_paths"] == [path]
+    assert first["target_version"] == 72 and first["postconditions_version"] == 22
+    assert first["units"][61]["source_paths"] == [path]
     changed = {**contents, path: contents[path] + b"\n# changed source witness\n"}
     second = strict_json(produce_migration_artifact(wheel(changed), "wheel:aep-python"))
-    assert first["units"][:-1] == second["units"][:-1]
-    assert first["units"][-1]["checksum"] != second["units"][-1]["checksum"]
+    assert first["units"][:61] == second["units"][:61]
+    assert first["units"][62:66] == second["units"][62:66]
+    assert first["units"][66]["checksum"] != second["units"][66]["checksum"]
+    assert first["units"][61]["checksum"] != second["units"][61]["checksum"]
     del contents[path]
     with pytest.raises(ValueError, match="^migration_wheel_closure$"):
         produce_migration_artifact(wheel(contents), "wheel:aep-python")
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "ai_support/db/application_installation_migrations.py",
+        "ai_support/db/application_installation_context.py",
+    ],
+)
+@pytest.mark.parametrize("change", ["missing", "substituted"])
+def test_adapter_and_context_bytes_are_bound_by_whole_wheel_without_changing_m72_unit(path, change):
+    from importlib.resources import files
+
+    contents = package_files()
+    for name in (
+        "ai_support/db/application_installation_migrations.py",
+        "ai_support/db/application_installation_context.py",
+    ):
+        contents[name] = files("ai_support").joinpath(name.removeprefix("ai_support/")).read_bytes()
+    original_wheel = wheel(contents)
+    original_manifest = produce_migration_artifact(original_wheel, "wheel:aep-python")
+    old = strict_json(original_manifest)
+    assert path not in old["units"][71]["source_paths"]
+    if change == "missing":
+        contents.pop(path)
+    else:
+        contents[path] += b"\n# substituted source\n"
+    altered_wheel = wheel(contents)
+    current = strict_json(produce_migration_artifact(altered_wheel, "wheel:aep-python"))
+    assert current["units"] == old["units"]
+    assert current["files"] != old["files"] and current["wheel"] != old["wheel"]
+    with pytest.raises(ValueError):
+        validate_migration_artifact(original_manifest, altered_wheel, "wheel:aep-python")

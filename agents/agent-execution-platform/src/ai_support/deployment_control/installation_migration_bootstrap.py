@@ -6,10 +6,16 @@ BOOTSTRAP = (
     'REQUEST_FIELDS = {"manifest", "libraries", "end"}\n'
     + CAPTURE_BOOTSTRAP
     + r"""
-from ai_support.db.migration_inventory import application_inventory
+from ai_support.db.migration_inventory import domain_inventory
+from ai_support.deployment_control.installation_domain_profiles import domain_profile
+profile = domain_profile(manifest["domain"])
+if (manifest["format"] != profile.manifest_format or manifest["runner"] != profile.runner
+    or manifest["target_version"] != profile.target_version
+    or manifest["postconditions_version"] != profile.postconditions_version):
+    fail()
 from ai_support.contracts import canonical_json
 units = [{"version": unit.version, "entrypoint": unit.entrypoint,
-          "source_paths": list(unit.source_paths)} for unit in application_inventory()]
+          "source_paths": list(unit.source_paths)} for unit in domain_inventory(profile.domain)]
 expected_units = [{key: row[key] for key in ("version", "entrypoint", "source_paths")}
                   for row in manifest["units"]]
 if units != expected_units or any(name == "psycopg" or name.startswith("psycopg.")

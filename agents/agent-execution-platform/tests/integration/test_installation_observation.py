@@ -41,6 +41,9 @@ pytestmark = pytest.mark.local_network
 def observe(trial, root, record_property, **changes):
     record_property("installation_observer_product_origin", str(Path(owner.__file__).resolve()))
     arguments = trial.arguments(root, **changes)
+    # The shared initialization fixture selects a domain; observation is
+    # deliberately limited to the application installation.
+    assert arguments.pop("domain") == "application_db"
 
     async def execute():
         try:

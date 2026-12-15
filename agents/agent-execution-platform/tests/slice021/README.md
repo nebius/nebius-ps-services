@@ -33,8 +33,10 @@ rewrites lock versions.
 Installed-distribution inventory runs before adding the source tree to the import
 path. Generated source `egg-info` is therefore not mistaken for an installed
 local package; an actual installed local distribution is still rejected.
-The source binding includes the committed Unix-socket pytest option. That
-amendment changes neither `uv.lock` nor any of the seven build-wheel identities.
+The current package inputs include the Unix-socket pytest option and package
+data for Knowledge and Memory migrations, current permissions and the mandatory
+duty policy. The dependency lock and all seven build-wheel identities are
+unchanged by these additions.
 
 Locked and installed distribution names use the same
 [PyPA name normalization](https://packaging.python.org/en/latest/specifications/name-normalization/):
@@ -120,6 +122,10 @@ it does not execute those synthetic tools or establish cryptographic acceptance.
 - Generator tests invoke the actual producer twice, preserve the original
   inputs, test a same-length one-byte output change, require read-only refusal,
   and restore only that private fixture stimulus for the positive control.
+  The membership check keeps the original API and runtime corpus fixed.
+  It compares changed declarations on both sides and rejects missing,
+  duplicate or unlisted members. The 89 additional runtime definitions
+  must follow from 12 named domain roots and match their canonical sources.
 - Builds use exact copies of nonignored candidate inputs. Every original input
   remains byte/mode checked. Only the explicitly named dependency/build outputs
   may be added; unexpected source or configuration additions fail.
@@ -134,13 +140,16 @@ it does not execute those synthetic tools or establish cryptographic acceptance.
 - The ordinary smoke command still builds an sdist and its extracted wheel.
   The additional consumer installs that exact wheel and runs from a separate
   owned tree outside both source roots, checking installed module origins and
-  the original five schema/catalog resource bytes. `wheel_probe.py` binds the
-  exact accepted current smoke source before loading it; it does not claim that
-  the whole module is unchanged. The historical smoke file stays byte-exact.
-  Its `VERIFY` prefix, package predicate, command runner and wheel-member checks
-  remain exact. Source-archive predicates admit only the three reviewed SDK
-  additions: `scripts/agent_runtime_proof.py`, `src/_aep_build.py` and root
-  `uv.lock`; every other original statement is compared unchanged.
+  the verified resource digests. The five original paths remain required.
+  Historical `human-access.json` retains its fixed migration bytes while
+  `current-human-access.json` must match the current contract. The resource
+  schema has its own size and digest. `wheel_probe.py` checks the exact
+  current smoke source before loading it and preserves the original
+  `VERIFY` prefix, command runner and wheel-member checks. The package
+  predicate adds one Markdown clause for support instructions. An independent
+  inventory and byte comparison covers every such file in both archives.
+  The source file list admits only the three reviewed SDK additions
+  `scripts/agent_runtime_proof.py`, `src/_aep_build.py` and root `uv.lock`.
   An undeclared-resource negative still supplies a mutated archive at the
   current smoke owner's build-result boundary; that fixture seam is not build
   or installed-consumer success evidence.

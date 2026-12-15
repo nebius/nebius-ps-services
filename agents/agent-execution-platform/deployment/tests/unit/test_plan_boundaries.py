@@ -191,3 +191,71 @@ def test_installed_plan_schema_matches_canonical_and_rejects_unowned_release_fie
     validator.validate(release)
     with pytest.raises(ValidationError):
         validator.validate(dict(release, approved=True))
+
+
+def control_fixture():
+    from tests.unit.installation_fixtures import fixture
+
+    return fixture(compile_values=False)
+
+
+def test_current_structural_plan_contains_control_after_import_without_chart_qualification():
+    from aep_deployment.plan import protected_control_plan_errors
+
+    value = control_fixture()
+    assert protected_control_plan_errors(value["plan"], json.loads(value["raw_manifest"])) == []
+    control = next(row for row in value["plan"]["steps"] if row["unit_id"] == "protected-control")
+    imported = next(
+        row for row in value["plan"]["steps"] if row["unit_id"] == "configuration-import"
+    )
+    assert control["phase"] == 9 and control["needs"] == [imported["step_id"]]
+    assert imported["phase"] == 7 and imported["workload_ids"] == ["lifecycle"]
+    assert control["workload_ids"] == ["protected-control"]
+    assert control["release_instance_id"] != imported["release_instance_id"]
+    manifest = json.loads(value["raw_manifest"])
+    backend = next(row for row in manifest["artifacts"] if row["catalog_id"] == "image:aep-backend")
+    assert "tool:aep-installer-toolchain" in backend["dependencies"]
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "phase",
+        "needs",
+        "activation",
+        "flux",
+        "wrong-image",
+        "duplicate-image",
+        "origin",
+        "platform",
+    ],
+)
+def test_current_control_plan_refuses_substituted_selection(case):
+    from aep_deployment.plan import protected_control_plan_errors
+
+    value = control_fixture()
+    plan, manifest = value["plan"], json.loads(value["raw_manifest"])
+    step = next(row for row in plan["steps"] if row["unit_id"] == "protected-control")
+    release = next(
+        row for row in plan["releases"] if row["release_instance_id"] == step["release_instance_id"]
+    )
+    image = next(
+        row
+        for row in manifest["artifacts"]
+        if row["artifact_id"] == release["artifact_bindings"]["image:aep-backend"]
+    )
+    if case == "phase":
+        step["phase"] = 8
+    elif case in {"needs", "activation"}:
+        step["needs"] = [] if case == "needs" else ["activation"]
+    elif case == "flux":
+        release["delivery_owner"] = "flux"
+    elif case == "wrong-image":
+        release["artifact_bindings"]["image:aep-backend"] = "wheel:aep-python"
+    elif case == "duplicate-image":
+        manifest["artifacts"].append(copy.deepcopy(image))
+    elif case == "origin":
+        image["origin"] = "upstream_vendor"
+    else:
+        image["platforms"] = []
+    assert protected_control_plan_errors(plan, manifest) == ["DEP_PROTECTED_CONTROL_PLAN"]

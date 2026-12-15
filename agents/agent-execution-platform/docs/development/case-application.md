@@ -106,6 +106,38 @@ tenant-before-session and Case-before-binding lock order, and recheck database
 time and all original deadlines before writing. None of those grants follows
 from successfully storing a tuple. Network calls remain outside SQL transactions.
 
+## Selected protected terminal census
+
+The [selected census contract](../design.md#selected-protected-case-terminal-census)
+is integrated as an unnumbered private component over the protected Case SQL
+owner. Retained evidence covers 54 distinct controls and a separate 52-control
+destination run; these overlapping cohorts are not additive. The terminal writer,
+producer admission, genuine enrollment, ordinary installation and full workflow
+qualification remain unfinished.
+
+The helper accepts only Case/binding and authenticated peer selectors, derives
+scope from current originals, and returns void within the sealing transaction.
+Two application-owner-only PERMISSIVE SELECT policies supply project-complete
+graph visibility for the exact command-control session/application-owner role
+pair. Ordinary graph policies, FORCE RLS and runtime grants remain unchanged.
+
+The helper must enforce READ COMMITTED itself and have catalog-verified
+VOLATILE semantics. Acquire Case fence before workflow binding, followed by
+SHARE locks on task_permission_heads, task_permission_records,
+task_permission_authorities, approvals, task_graph_revisions and
+task_graph_contexts in that order. Recheck authority and expiry after waits;
+fresh project-wide queries refuse if any row exists. Keep locks through the
+same terminal commit. Cancellation, timeout, deadlock or savepoint rollback
+cannot produce successful sealing.
+
+Required controls include another principal's hidden graph rows, both writer
+arrival orders, and rejection of an older REPEATABLE READ snapshot after a
+second connection commits a row. The matching READ COMMITTED post-wait query
+must observe that row. Private-wrapper tests establish component mechanics only.
+Unknown producers or catalog drift refuse. Genuine enrollment, ordinary
+installation, the terminal writer and complete workflow qualification remain
+separate.
+
 ## Verification boundary
 
 Before this extension, four M30 native tests passed using actual API intake for populated predecessors, then

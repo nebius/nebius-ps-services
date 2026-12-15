@@ -14,7 +14,7 @@ from ai_support.contracts import canonical_json, strict_json
 from ai_support.deployment_control import _installation_child as custody
 from ai_support.deployment_control import installation_migration_io as owner
 from ai_support.deployment_control.installation_migration_inputs import (
-    CapturedApplicationMigrations,
+    CapturedMigrations,
 )
 from ai_support.migration_artifacts import inspect_migration_wheel, produce_migration_artifact
 
@@ -40,10 +40,10 @@ class Process:
 def component(tmp_path, monkeypatch):
     raw = wheel()
     manifest = produce_migration_artifact(raw, "wheel:aep-python")
-    captured = CapturedApplicationMigrations(
+    captured = CapturedMigrations(
         "0" * 64, "schema:application-migrations", manifest, inspect_migration_wheel(raw)
     )
-    monkeypatch.setattr(owner, "capture_application_migrations", lambda *_a, **_k: captured)
+    monkeypatch.setattr(owner, "capture_migrations", lambda *_a, **_k: captured)
     value = strict_json(manifest)
     units = [
         {key: row[key] for key in ("version", "entrypoint", "source_paths")}
