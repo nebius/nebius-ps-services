@@ -393,3 +393,14 @@ egress or custody, reserve/settle spend, persist grants or job allowances, execu
 Temporal recovery, or establish production readiness. Full feature acceptance,
 independent integration acceptance and later runtime qualification remain
 separate. This guide and historical test counts are not acceptance receipts.
+
+## Callback-free JSON input restoration
+
+Check each key and value by type identity before comparison or schema
+validation. Reject subclasses and all floats. Keep the depth limit of 32,
+the 100,000-node limit and the distinction between denied and optional
+coverage. Return a detached result without mutating the original input.
+
+The [shared regression tests](../../tests/unit/test_json_input_boundaries.py)
+use callback markers and serializer guards to check the ordering of these
+operations on nested data.

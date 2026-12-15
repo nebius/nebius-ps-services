@@ -336,3 +336,14 @@ exposing it as eligible for Run admission. Unqualified choices stay unavailable.
 Do not infer cache hits, savings, a verified bypass or safe retention from static
 types, synthetic flags or passing local checks. Mixed-binding materialization,
 paid runtime calls and production qualification remain separate obligations.
+
+## Callback-free JSON input restoration
+
+Check built-in object, array and scalar types by identity before any key
+comparison or serialization. Reject subclasses, cycles and nonfinite numbers.
+The existing field schemas decide where finite floats are valid. Validation
+returns a detached result and leaves the caller's input intact.
+
+The [shared regression tests](../../tests/unit/test_json_input_boundaries.py)
+use callback markers and serializer guards to check the ordering of these
+operations on nested data.

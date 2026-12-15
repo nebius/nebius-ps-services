@@ -7,13 +7,13 @@ The [recovered projection](../planning/recovered-program.json) retains original 
 
 ## Coverage and proof boundaries
 
-- Documents: **676**, with **758,861** frozen structural units.
+- Documents: **676**, with **758,872** frozen structural units.
 - Derived documents bound by the enclosing validation result: **3**.
 - Original slices: **190**; recovered definitions: **180**; unavailable definitions: **10**.
 - Component evidence: **84** native contributions plus **1** separately unallocated delivered commit.
 - New full-slice acceptance credit from this map: **0**. Current product acceptance is **not reverified**.
 - Open accounting and qualification gaps: **109**; see their owners and actions below.
-- Reviewed structural routing: **203** documents / **134,387** units; **11** explicitly unresolved routes.
+- Reviewed structural routing: **203** documents / **134,392** units; **11** explicitly unresolved routes.
 
 The inherited 12/190 checkpoint is historical and not freshly reverified. The recovered migration has ten whole-slice records; later SLICE-006/021 context must not be fabricated from task admissions.
 
@@ -1066,10 +1066,10 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/project-model-configuration-ui.md](../development/project-model-configuration-ui.md) | mixed | mapped-at-document-scope | 32 |
 | [development/project-model-configurations.md](../development/project-model-configurations.md) | mixed | mapped-at-document-scope | 21 |
 | [development/project-model-publication.md](../development/project-model-publication.md) | mixed | mapped-at-unit-scope | 37 |
-| [development/prompt-cache-contracts.md](../development/prompt-cache-contracts.md) | mixed | mapped-at-document-scope | 58 |
+| [development/prompt-cache-contracts.md](../development/prompt-cache-contracts.md) | mixed | mapped-at-document-scope | 61 |
 | [development/prompt-cache-validation.md](../development/prompt-cache-validation.md) | mixed | mapped-at-unit-scope | 14 |
 | [development/protected-control-originals.md](../development/protected-control-originals.md) | current | mapped-at-document-scope | 86 |
-| [development/public-web-admission.md](../development/public-web-admission.md) | mixed | mapped-at-document-scope | 59 |
+| [development/public-web-admission.md](../development/public-web-admission.md) | mixed | mapped-at-document-scope | 62 |
 | [development/release-archives.md](../development/release-archives.md) | mixed | mapped-at-unit-scope | 18 |
 | [development/release-artifact-signatures.md](../development/release-artifact-signatures.md) | current | mapped-at-document-scope | 5 |
 | [development/release-artifacts.md](../development/release-artifacts.md) | mixed | mapped-at-document-scope | 12 |
@@ -1086,7 +1086,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/run-owner-records.md](../development/run-owner-records.md) | current | mapped-at-document-scope | 154 |
 | [development/runtime-content-templates.md](../development/runtime-content-templates.md) | mixed | mapped-at-unit-scope | 12 |
 | [development/session-revocation.md](../development/session-revocation.md) | mixed | mapped-at-unit-scope | 15 |
-| [development/specialist-contracts.md](../development/specialist-contracts.md) | mixed | mapped-at-unit-scope | 18 |
+| [development/specialist-contracts.md](../development/specialist-contracts.md) | mixed | mapped-at-unit-scope | 22 |
 | [development/support-tickets-ui.md](../development/support-tickets-ui.md) | mixed | mapped-at-document-scope | 19 |
 | [development/task-graphs.md](../development/task-graphs.md) | mixed | mapped-at-document-scope | 19 |
 | [development/task-permissions.md](../development/task-permissions.md) | mixed | mapped-at-document-scope | 45 |
@@ -1098,7 +1098,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/tenant-role-assignments.md](../development/tenant-role-assignments.md) | mixed | mapped-at-unit-scope | 13 |
 | [development/user-session-revocation.md](../development/user-session-revocation.md) | mixed | mapped-at-unit-scope | 11 |
 | [development/worker-credential-command.md](../development/worker-credential-command.md) | mixed | mapped-at-unit-scope | 15 |
-| [development/worker-purpose-credentials.md](../development/worker-purpose-credentials.md) | current | mapped-at-unit-scope | 17 |
+| [development/worker-purpose-credentials.md](../development/worker-purpose-credentials.md) | current | mapped-at-unit-scope | 18 |
 | [development/workspace-custody.md](../development/workspace-custody.md) | mixed | mapped-at-unit-scope | 21 |
 | [development/workspace-specification-readiness.md](../development/workspace-specification-readiness.md) | mixed | mapped-at-unit-scope | 15 |
 | [development/workspace-specifications-ui.md](../development/workspace-specifications-ui.md) | mixed | mapped-at-document-scope | 12 |

@@ -60,7 +60,12 @@ def _json(value):
             pending.extend((child, depth + 1) for child in item.values())
         elif type(item) is list:
             pending.extend((child, depth + 1) for child in item)
-        elif item is not None and type(item) not in (str, bool, int):
+        elif (
+            item is not None
+            and type(item) is not str
+            and type(item) is not bool
+            and type(item) is not int
+        ):
             raise ValueError("Admission requires exact JSON scalar types")
     canonical_json(value)
 

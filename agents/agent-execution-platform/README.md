@@ -1,5 +1,16 @@
 # Agent Execution Platform
 
+The private Python checks compare task results, model usage and repository
+claims with their original records. They also evaluate research events,
+memory promotion proposals and task-access cleanup evidence. The caller
+still owns authentication, durable writes and any decision to release a
+reservation. A passing check grants no permission to run a task.
+
+The [JSON input tests](tests/unit/test_json_input_boundaries.py) exercise
+the [prompt cache](docs/development/prompt-cache-contracts.md),
+[specialist](docs/development/specialist-contracts.md) and
+[public web](docs/development/public-web-admission.md) validators.
+
 The [Slack direct-message selection checks](docs/development/case-intake-api.md#slack-direct-message-selection)
 bind a five-minute choice to the linked sender and pending event. The private
 component checks the current SQL identity lease, browser session and explicit
@@ -1101,11 +1112,12 @@ migration and native qualification; enrollment grants no Case application.
 
 The local worker credential command is integrated with 62 focused passing tests.
 The [finite purpose extension](docs/development/worker-purpose-credentials.md)
-prepares separate credentials for initial Case creation, Jira-create preparation
-and Jira-create effects. Exact enrollment bindings select fixed Pod-local custody;
-existing keys and original wire bytes are preserved. Local preparation and actual
-TLS-peer correspondence do not enroll or activate the two new purposes. The
-registrar and current reader continue to admit only the original purpose.
+prepares six separate worker credentials. The current registrar can start
+credential observation for initial Case creation, Case messages, command
+loading and generation sealing. Both Jira purposes must be refused before
+observation. The historical parser and transaction-local current reader
+still accept only initial creation. Preparation alone grants no authority.
+
 The initial agent-validation backend is integrated with 196 component passes,
 including eight original-signature cases. A fresh trial of all seven native
 HTTP/PostgreSQL cases now passes with complete handoffs, independent cleanup and

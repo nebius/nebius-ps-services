@@ -98,7 +98,7 @@
     },
     {
       "active": "contracts/delivery-map.json",
-      "active_sha256": "12235c2239a766a1c736b37c4dd4a867d105cf3f915709dabc0ee60f076b4596",
+      "active_sha256": "5b7d08d340bb3d1914f77b98b3806e1f9bbce2412e5b2447b49c7bea07d8a221",
       "origin": "Current delivery accounting and validation; historical planning and runtime acceptance remain distinct."
     },
     {
@@ -1684,12 +1684,16 @@
         "sha256": "98bf8fdaf2f532c835413e8bb695ca9659eb33070001d7e1db4897d747162d6b"
       },
       {
+        "project_relative": "tools/design-validation/tests/unit/test_resource_validation.py",
+        "sha256": "58ff769f2eacb444c9cc4b37745210c53d83ce61b9acd0384ad9d9b47360524e"
+      },
+      {
         "project_relative": "tools/design-validation/tests/unit/test_snapshot_document_inventory.py",
         "sha256": "103582b6d5c58c739cfbf4149d65422529bcf4400904ec213f313838fd511843"
       },
       {
         "project_relative": "tools/design-validation/tests/unit/test_validation.py",
-        "sha256": "9da547e4cf52adf4b6bdcb5e7ec843a78444404efdc9ca9b1b0a5623510956c2"
+        "sha256": "01a8d4ee4469414db60470739ad8a713aba4354a5fabbd12101d06c9027b5939"
       },
       {
         "project_relative": "tools/design-validation/uv.lock",

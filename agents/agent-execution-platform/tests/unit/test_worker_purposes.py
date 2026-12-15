@@ -1,4 +1,4 @@
-"""Finite preparation and genuine local TLS correspondence; no new-purpose enrollment."""
+"""Credential preparation, registrar boundaries and genuine local TLS correspondence."""
 
 import asyncio
 import errno
@@ -26,6 +26,7 @@ from ai_support.deployment_control import worker_credentials as local
 from ai_support.deployment_control import worker_registration_io as registrar_io
 from ai_support.deployment_control.current_worker_inputs import parse_worker_inputs
 from ai_support.deployment_control.current_worker_purposes import (
+    CASE_MESSAGE,
     INITIAL_CREATE,
     JIRA_EFFECT,
     JIRA_PREPARE,
@@ -117,10 +118,10 @@ def test_unknown_or_redundant_wire_discriminator_is_not_original(value):
         wire.parse_request(canonical_json(document))
 
 
-@pytest.mark.parametrize("purpose", [JIRA_PREPARE, JIRA_EFFECT, LOAD_COMMANDS, SEAL_GENERATION])
-def test_new_preparation_does_not_expand_registrar_or_current_reader(
-    purpose, monkeypatch, tmp_path
-):
+@pytest.mark.parametrize(
+    "purpose", [JIRA_PREPARE, JIRA_EFFECT, CASE_MESSAGE, LOAD_COMMANDS, SEAL_GENERATION]
+)
+def test_historical_parser_and_initial_only_reader_reject_other_purposes(purpose):
     raw = wire.encode_enrollment(selected(purpose))
     with pytest.raises(ValueError):
         parse_enrollment(raw)
@@ -133,17 +134,34 @@ def test_new_preparation_does_not_expand_registrar_or_current_reader(
     with pytest.raises(ValueError):
         binding_record(original)
 
-    async def forbidden(*args, **kwargs):
-        pytest.fail("unsupported purpose reached external observation")
 
-    monkeypatch.setattr(registrar_io, "prepare_worker_csr", forbidden)
+@pytest.mark.parametrize("purpose", PURPOSES)
+def test_current_registrar_checks_purpose_before_csr_observation(purpose, monkeypatch, tmp_path):
+    raw = wire.encode_enrollment(selected(purpose))
+    calls = []
+
+    class ObservationReached(Exception):
+        pass
+
+    async def observe_csr(runtime, worker_file, trust_file):
+        calls.append((runtime, worker_file, trust_file))
+        raise ObservationReached
+
+    monkeypatch.setattr(registrar_io, "prepare_worker_csr", observe_csr)
     ca = tmp_path / "ca.pem"
     ca.write_bytes(b"same fixture CA input")
     ca.chmod(0o600)
     runtime = KubernetesRuntime("https://kubernetes.invalid", "control", ca, tmp_path / "token")
     originals = SimpleNamespace(enrollment=raw, worker_file=tmp_path / "worker", trust_file=ca)
-    with pytest.raises(ValueError):
-        asyncio.run(registrar_io.observe(originals, runtime, runtime))
+    if purpose in (INITIAL_CREATE, CASE_MESSAGE, LOAD_COMMANDS, SEAL_GENERATION):
+        with pytest.raises(ObservationReached):
+            asyncio.run(registrar_io.observe(originals, runtime, runtime))
+        assert calls == [(runtime, originals.worker_file, ca)]
+    else:
+        assert purpose in (JIRA_PREPARE, JIRA_EFFECT)
+        with pytest.raises(ValueError):
+            asyncio.run(registrar_io.observe(originals, runtime, runtime))
+        assert calls == []
 
 
 def command(root, trust, value):

@@ -1,6 +1,6 @@
 # Case worker purpose credentials
 
-The credential preparation owner recognizes exactly the five profiles selected
+The credential preparation owner recognizes six profiles. The original five are defined
 by the [workload-purpose contract](../contracts/behavior/workflows-and-effects.md#distinct-workload-purposes).
 Every enrollment expectation must supply the complete role, audience and operation
 triple. Unknown, missing or crossed values reject before preparation.
@@ -10,21 +10,23 @@ triple. Unknown, missing or crossed values reject before preparation.
 | `asa-case-worker` | `asa-case-application` | `commit_initial_create` | `private` |
 | `asa-case-worker` | `asa-case-application` | `prepare_case_jira_create` | `private-prepare-case-jira-create` |
 | `asa-case-worker` | `effect-control` | `case_jira_create` | `private-case-jira-create` |
+| `asa-case-worker` | `asa-case-application` | `commit_case_message` | `private-commit-case-message` |
 | `asa-case-worker` | `asa-case-application` | `load_case_commands` | `private-load-case-commands` |
 | `asa-case-worker` | `asa-case-application` | `seal_case_generation` | `private-seal-case-generation` |
 
-These are preparation profiles, not grants. The original registrar, registration
-record parser and transaction-local current reader continue to reject all four added
-purposes. No listener, service SQL capability, Case effect or enrollment is enabled
-by parsing an expectation, generating a CSR or installing a certificate. Future
-enrollment and current-reader closure require separately accepted work.
+The current registrar admits initial creation, Case messages, command loading
+and generation sealing to the credential observation step. It must reject both
+Jira profiles before requesting a CSR. The historical enrollment parser and
+transaction-local current reader still accept only initial creation. Neither
+parsing a profile nor reaching observation supplies a registration or grants
+a Case operation.
 
 ## Canonical protocol
 
 The existing enrollment serializer retains all deployment, environment, tenant,
 project, build, Pod, release, configuration and recovery pins. Original enrollment
 and credential-request/response bytes retain their existing canonical shape.
-The four additional credential variants require `credential_purpose` equal to
+The five additional credential variants require `credential_purpose` equal to
 their exact operation name. They retain the existing `prepare` or `install`
 command operation separately. The original exact wire variant has no
 `credential_purpose` field; explicitly adding its name is rejected. There is no
@@ -88,11 +90,13 @@ owns the remaining authenticated readers, fixed service functions and dispatch.
 
 ## Historical inputs and current preparation
 
-Current credential preparation now has separate purpose, input and wire owners. They reuse
-immutable historical record classes while retaining the five-purpose behavior and exact
-original-profile wire bytes. The two historical modules are restored byte for byte; unchanged
-100-, 104- and 108-file migration checks pass. Root integration passes 685 unit cases; retained
-worker evidence totals 761 unique local cases. Registrar evidence uses the declared original M66
-cohort. One unchanged legacy current-tip replay test remains outside that proof, so current-tip
-and installed compatibility remain unqualified. Initial-only registration, shared custody limits
-and all historical migration inventories are unchanged.
+The original five-profile trial used the M66 registrar cohort. It recorded
+685 integration unit cases and 761 unique local worker cases, with the
+100-, 104- and 108-file migration checks intact. The current-tip replay and
+installed compatibility were outside that evidence.
+
+The [current purpose checks](../../tests/unit/test_worker_purposes.py) stop at
+the first CSR request for each admitted profile. They check both Jira denials
+without external calls. The separate [record checks](../../tests/unit/test_current_worker_registration_records.py)
+cover enrollment, evidence and receipts. Live enrollment and subsequent
+authorization require their own evidence.

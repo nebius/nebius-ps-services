@@ -125101,10 +125101,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "b12bb45009757db066b55521e24b9fb231f0a77c11bba77803a67b2d2cea7ea6",
+      "sha256": "99c1305d4150a42fcbc8be7d6e4586a68154643da20b8b8694e6144f8c173632",
       "slices": [],
-      "unit_count": 58,
-      "unit_manifest_sha256": "63dff6aa3a4a73503490c32ff330475a9f8b6ff2d0dd2b8891600397f16d9d37"
+      "unit_count": 61,
+      "unit_manifest_sha256": "85faf03ac4c2c39d88624837c1f9b105b1a139e23d0dcfbf8b907201bab3930c"
     },
     "docs/development/prompt-cache-validation.md": {
       "authority": "mixed",
@@ -125230,10 +125230,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "ddfa9efa62678c7ee4bf48e3376603d876deae78c0dd0a6481ab4ab70baacb46",
+      "sha256": "73559a98bd27b9dde1365a60a7b18854c1d3e16b1f52501ae03b47824bfec060",
       "slices": [],
-      "unit_count": 59,
-      "unit_manifest_sha256": "23297beb00c015909c6d56a2b8c33fdcc7e3d6c1db0bce2cd95f6ae685bcac30"
+      "unit_count": 62,
+      "unit_manifest_sha256": "4d4138c97b3a087348da0a45468f74392960e2e362385411821638eddd2b968f"
     },
     "docs/development/release-archives.md": {
       "authority": "mixed",
@@ -125685,13 +125685,13 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "9444e892ec08439dd911c18dcc943d71b00098632ff607a24912059657fb16eb",
+      "sha256": "e1332e4de74a96e22f070810f100877d3e16593e91692ef4b4d586c3c4396061",
       "slices": [
         "SLICE-021",
         "SLICE-172"
       ],
-      "unit_count": 18,
-      "unit_manifest_sha256": "4d9257136822c3603173e5e82ab918dc83a4d4ce17358ff857f73611bdda3fdf"
+      "unit_count": 22,
+      "unit_manifest_sha256": "c9959c5d0e995e0bff195b15de9ee7cc77fbc16f4431c63c5fa4ae1f52131e38"
     },
     "docs/development/support-tickets-ui.md": {
       "authority": "mixed",
@@ -126075,10 +126075,10 @@
       ],
       "role": "source-contract-and-implementation-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "0b8aedabaaadd07fc18f303b5ab871893b7139ebca536dbbfc9433a307be07ab",
+      "sha256": "990fc8bc873b891f93193a7136b56e9bfec54aeae50929b4ed6baedb842a5fdd",
       "slices": [],
-      "unit_count": 17,
-      "unit_manifest_sha256": "82e906d944a64dbe4b02cafcdc4b66127f5b60c0aed5d4ea04d4261c0cce0f03"
+      "unit_count": 18,
+      "unit_manifest_sha256": "e55f0adc9e165819f5271fdd0906c1abc0508079b6667cc58e91dc04002f8695"
     },
     "docs/development/workspace-custody.md": {
       "authority": "mixed",
@@ -127078,7 +127078,7 @@
       "requirements": 46
     },
     "documents": 676,
-    "frozen_structural_units": 758861,
+    "frozen_structural_units": 758872,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,
@@ -127120,7 +127120,7 @@
       "system-architecture": 1
     },
     "unit_routed_documents": 203,
-    "unit_routed_structural_units": 134387,
+    "unit_routed_structural_units": 134392,
     "unresolved_unit_routes": 11
   },
   "supersessions": [
@@ -409334,9 +409334,81 @@
             "REQ-038"
           ],
           "selector": "#acceptance-and-proof-boundaries/block-6"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-005"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01"
+          ],
+          "rationale": "Heading for the existing specialist JSON input contract restoration.",
+          "requirements": [
+            "REQ-005"
+          ],
+          "selector": "#callback-free-json-input-restoration/block-1"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-005"
+          ],
+          "gap": "unit-8ead3dd1f6f218e5",
+          "gates": [],
+          "packages": [
+            "W-01"
+          ],
+          "rationale": "The preflight rejects foreign keys and values before invoking caller callbacks.",
+          "requirements": [
+            "REQ-005"
+          ],
+          "selector": "#callback-free-json-input-restoration/block-2"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-005"
+          ],
+          "gap": "unit-8ead3dd1f6f218e5",
+          "gates": [],
+          "packages": [
+            "W-01"
+          ],
+          "rationale": "Existing finite-float, cycle, bounds, error and object-identity or detached-snapshot behavior remains unchanged.",
+          "requirements": [
+            "REQ-005"
+          ],
+          "selector": "#callback-free-json-input-restoration/block-3"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-005"
+          ],
+          "gap": "unit-8ead3dd1f6f218e5",
+          "gates": [],
+          "packages": [
+            "W-01"
+          ],
+          "rationale": "The tests exercise callback ordering at source level.",
+          "requirements": [
+            "REQ-005"
+          ],
+          "selector": "#callback-free-json-input-restoration/block-4"
         }
       ],
-      "source_sha256": "9444e892ec08439dd911c18dcc943d71b00098632ff607a24912059657fb16eb"
+      "source_sha256": "e1332e4de74a96e22f070810f100877d3e16593e91692ef4b4d586c3c4396061"
     },
     "docs/development/tenant-budget-content.md": {
       "routes": [
@@ -411728,7 +411800,7 @@
           "selector": "#historical-inputs-and-current-preparation/"
         }
       ],
-      "source_sha256": "0b8aedabaaadd07fc18f303b5ab871893b7139ebca536dbbfc9433a307be07ab"
+      "source_sha256": "990fc8bc873b891f93193a7136b56e9bfec54aeae50929b4ed6baedb842a5fdd"
     },
     "docs/development/workspace-custody.md": {
       "routes": [

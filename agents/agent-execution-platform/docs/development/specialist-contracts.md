@@ -108,3 +108,18 @@ The [profile catalog](agent-profile-catalog.md) and [agent drafts](agent-drafts.
 add scoped API behavior. Provider execution, independently authenticated model
 grants, full agent activation and production qualification remain separate
 requirements. Neither fixture graphs nor passing shape checks confer delegation.
+
+## Callback-free JSON input restoration
+
+Check exact built-in JSON types before serializing a snapshot or passing
+an input or result to the schema registry. Reject foreign keys and values
+without invoking their callbacks. Check that an error code is an exact
+string before looking it up.
+
+Keep the existing bounds, cycle checks and finite-float rules. Validated
+inputs and results retain their identity. Binding selections and snapshots
+remain detached from the caller's mutable data.
+
+The [shared regression tests](../../tests/unit/test_json_input_boundaries.py)
+use callback markers and serializer guards to check the ordering of these
+operations on nested data.

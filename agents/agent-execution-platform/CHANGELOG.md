@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+- Check all six worker credential purposes at the current registrar. Keep
+  the original parser and current-reader rejection checks separate.
+
+- Reject foreign JSON values and keys before calling their comparison or
+  serialization methods in cache, specialist and public web validation.
+- Check task results against the original launch and the current model-call
+  limit. Add private checks for usage totals, research events, repository
+  claims, memory promotion and cleanup evidence.
+- Cover synthetic resource-policy decisions and wait for the confirmation
+  dialog before exercising profile disablement in the frontend tests.
 - Allow a verified empty application database to enroll before its first
   configuration import. Check visibility, originals and all source and
   enrollment records under the existing transaction locks. Recheck lease
