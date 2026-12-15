@@ -475,6 +475,43 @@ def test_runtime_schema_closure_matches_canonical_ten_roots_and_foundation():
     )
     assert _closure(canonical["$defs"], {"CaseMessage"}) == {"CaseMessage"}
     assert len(expected) == 208
+    # Add independently reviewed browser controls, never the DeploymentProfile
+    # graph. Keep the full deployment inventory under server parity checks.
+    controls = _closure(
+        canonical["$defs"],
+        {
+            "AgentInvocationView",
+            "CaseJiraCandidate",
+            "CaseJiraOperation",
+            "CaseJiraQualification",
+            "CaseJiraQualificationHead",
+            "ActionTemplate",
+            "MandatoryDutyAssignmentCommand",
+            "MandatoryDutyAssignmentReceipt",
+            "MandatoryDutyPolicyCommand",
+            "MandatoryDutyPolicyDefinition",
+            "MandatoryDutyPolicyView",
+        },
+    )
+    assert len(controls - expected) == 29
+    expected |= controls
+    run_work = _closure(canonical["$defs"], {"RunPage", "TaskGroupPage", "TaskViewPage"})
+    assert run_work - expected == {
+        "Run",
+        "RunPage",
+        "TaskGroup",
+        "TaskGroupPage",
+        "TaskView",
+        "TaskViewPage",
+    }
+    expected |= run_work
+    assert len(expected) == 243
+    private = _closure(canonical["$defs"], {"DeploymentProfile"}) - expected
+    assert len(private) == 60
+    assert {"ProjectModelDraftSourcePins", "ProjectModelPublication"} <= private
+    assert not private.intersection(runtime["$defs"])
+    for name in private:
+        assert _json(packaged["$defs"][name]) == _json(canonical["$defs"][name]), name
     assert set(runtime) == {"$schema", "$defs"}
     assert runtime["$schema"] == canonical["$schema"] == packaged["$schema"]
     assert set(runtime["$defs"]) == expected

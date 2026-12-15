@@ -22,7 +22,8 @@ from cryptography.x509.verification import Criticality, ExtensionPolicy, PolicyB
 
 from ai_support.contracts import canonical_json
 
-from . import worker_credential_contract as wire
+from . import current_worker_credential_contract as wire
+from .current_worker_purposes import PURPOSES
 from .inputs import Leaf, leaf
 
 _DIRECTORY = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
@@ -94,8 +95,12 @@ class _Command:
         self.uid, self.gid, self.trust_uid = uid, gid, trust_uid
         self.started = time.monotonic()
         self.total = 0
+        self.sibling_total = 0
         self.chain_not_before: datetime | None = None
         self.chain_expires_at: datetime | None = None
+        self.other_spkis: set[str] = set()
+        self.other_fingerprints: set[str] = set()
+        self.other_registrations: set[str] = set()
 
     def _current(self, request: wire.CredentialRequest) -> datetime:
         _require(wire.certificate_chain_digest(self._trust()) == request.issuer_trust_digest)
@@ -178,6 +183,12 @@ class _Command:
     ) -> None:
         _require(set(files) == _FILES[name])
         _require(self.total + sum(len(raw) for raw in files.values()) <= wire.MAX_CUSTODY_BYTES)
+        # The shared lock encloses sibling audit, selected audit and publication.
+        # Charge the proposed serialized staging bytes before creating any stage.
+        _require(
+            self.sibling_total + self.total + sum(len(raw) for raw in files.values())
+            <= wire.MAX_SHARED_CUSTODY_BYTES
+        )
         stage = "." + name
         os.mkdir(stage, 0o700, dir_fd=fd)
         directory = self._open_directory(fd, stage)
@@ -268,6 +279,7 @@ class _Command:
                 certificate.extensions.get_extension_for_class(x509.KeyUsage).value.key_cert_sign
             )
         parsed = leaf(certificates[0].public_bytes(serialization.Encoding.PEM), pem=True)
+        _require(parsed.fingerprint not in self.other_fingerprints)
         _require(now < request.expires_at <= parsed.not_after)
         _require(_spki(certificates[0].public_key()) == _spki(csr.public_key()))
         ca_policy = (
@@ -303,10 +315,12 @@ class _Command:
     def _execute(self, fd: int, request: wire.CredentialRequest) -> bytes:
         self._current(request)
         self._audit(fd)
+        _require(self.sibling_total + self.total <= wire.MAX_SHARED_CUSTODY_BYTES)
         prepare = _prepare_request(request)
         if "prepared" not in os.listdir(fd):
             _require(request.operation == "prepare")
             key = ec.generate_private_key(ec.SECP256R1())
+            _require(_spki(key.public_key()) not in self.other_spkis)
             csr = (
                 x509.CertificateSigningRequestBuilder()
                 .subject_name(
@@ -345,6 +359,7 @@ class _Command:
             )
             return raw
         key, csr, prepared = self._prepared(fd, request)
+        _require(_spki(key.public_key()) not in self.other_spkis)
         if request.operation == "prepare":
             self._current(request)
             return prepared
@@ -393,29 +408,108 @@ class _Command:
         )
         return raw
 
+    def _separate(self, root: int, request: wire.CredentialRequest) -> None:
+        """Bounded sibling audit under one Pod-local lock; no cross-Pod authority."""
+        self.other_spkis.clear()
+        self.other_fingerprints.clear()
+        self.other_registrations.clear()
+        self.sibling_total = 0
+        for purpose in PURPOSES:
+            if purpose == request.purpose:
+                continue
+            try:
+                sibling = self._open_directory(root, purpose.directory_name)
+            except FileNotFoundError:
+                continue
+            try:
+                self._audit(sibling)
+                self.sibling_total += self.total
+                _require(self.sibling_total <= wire.MAX_SHARED_CUSTODY_BYTES)
+                if "prepared" not in os.listdir(sibling):
+                    continue
+                prepared = self._open_directory(sibling, "prepared")
+                try:
+                    original = wire.parse_request(
+                        self._read(prepared, "request.json", wire.MAX_REQUEST_BYTES)
+                    )
+                finally:
+                    os.close(prepared)
+                _require(original.operation == "prepare" and original.purpose == purpose)
+                _require(original.registration_id != request.registration_id)
+                _require(original.registration_id not in self.other_registrations)
+                self.other_registrations.add(original.registration_id)
+                key, _, _ = self._prepared(sibling, original)
+                spki = _spki(key.public_key())
+                _require(spki not in self.other_spkis)
+                self.other_spkis.add(spki)
+                if "installed" in os.listdir(sibling):
+                    installed = self._open_directory(sibling, "installed")
+                    try:
+                        claim = wire.parse_request(
+                            self._read(installed, "request.json", wire.MAX_REQUEST_BYTES)
+                        )
+                        _require(
+                            claim.operation == "install" and _prepare_request(claim) == original
+                        )
+                        response = wire.parse_response(
+                            self._read(installed, "response.json", wire.MAX_RESPONSE_BYTES), claim
+                        ).as_dict()
+                        _require(response["spki_sha256"] == _spki(key.public_key()))
+                        _require(
+                            wire.certificate_chain_digest(
+                                self._read(installed, "chain.pem", wire.MAX_CHAIN_BYTES)
+                            )
+                            == response["certificate_chain_digest"]
+                        )
+                        fingerprint = response["certificate_sha256"]
+                        _require(fingerprint not in self.other_fingerprints)
+                        self.other_fingerprints.add(fingerprint)
+                    finally:
+                        os.close(installed)
+            finally:
+                os.close(sibling)
+
     def execute(self, request: wire.CredentialRequest) -> bytes:
         try:
+            _require(wire.parse_request(wire.encode_request(request)) == request)
+            _require(self.directory.name == request.purpose.directory_name)
             _require(os.geteuid() == self.uid and os.getegid() == self.gid)
-            with suppress(FileExistsError):
-                self.directory.mkdir(mode=0o700)
-            fd = os.open(self.directory, _DIRECTORY)
+            root = os.open(self.directory.parent, _DIRECTORY)
             try:
-                self._metadata(os.fstat(fd), directory=True)
-                lock = os.open(
-                    ".lock",
+                shared = os.open(
+                    ".credential-purposes.lock",
                     os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK,
                     0o600,
-                    dir_fd=fd,
+                    dir_fd=root,
                 )
                 try:
-                    self._metadata(os.fstat(lock))
-                    _require(os.fstat(lock).st_size == 0)
-                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    return self._execute(fd, request)
+                    self._metadata(os.fstat(shared))
+                    _require(os.fstat(shared).st_size == 0)
+                    fcntl.flock(shared, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    self._separate(root, request)
+                    with suppress(FileExistsError):
+                        os.mkdir(self.directory.name, mode=0o700, dir_fd=root)
+                    fd = self._open_directory(root, self.directory.name)
+                    try:
+                        lock = os.open(
+                            ".lock",
+                            os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK,
+                            0o600,
+                            dir_fd=fd,
+                        )
+                        try:
+                            self._metadata(os.fstat(lock))
+                            _require(os.fstat(lock).st_size == 0)
+                            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                            return self._execute(fd, request)
+                        finally:
+                            os.close(lock)
+                    finally:
+                        os.close(fd)
                 finally:
-                    os.close(lock)
+                    os.close(shared)
             finally:
-                os.close(fd)
+                os.close(root)
         except Exception:
             raise CredentialCommandError("Worker credential command rejected") from None
 
@@ -435,7 +529,7 @@ def main(argv: list[str] | None = None) -> int:
         request = wire.parse_request(sys.stdin.buffer.read(wire.MAX_REQUEST_BYTES + 1))
         _require(request.operation == args[0])
         command = _Command(
-            Path(wire.PRIVATE_DIRECTORY),
+            wire.custody_directory(request.purpose),
             Path(wire.ISSUER_BUNDLE),
             os.environ.get(wire.POD_UID_ENV, ""),
             wire.WORKER_UID,

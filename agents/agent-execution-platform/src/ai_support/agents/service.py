@@ -12,7 +12,9 @@ from fastapi import Request
 from psycopg.types.json import Jsonb
 from starlette.concurrency import run_in_threadpool
 
-from ai_support.agents.validation import check_configuration
+from ai_support.agents.invocation_records import InvocationError, command
+from ai_support.agents.invocations import InvocationRoutes
+from ai_support.agents.validation import DRAFT_INTEGER_FIELDS, check_configuration
 from ai_support.contracts import canonical_json
 from ai_support.domain import CurrentAuthorityError, fail, identifier
 from ai_support.pagination import Page
@@ -47,6 +49,11 @@ def validate_draft(settings, catalog):
         if isinstance(item, str) and "\x00" in item:
             fail(422)  # PostgreSQL JSONB cannot store NUL text.
         if isinstance(item, dict):
+            # The schema accepts integral floats, which canonical JSON encodes
+            # like integers. Check the original settings before receipt lookup.
+            for key, value in item.items():
+                if key in DRAFT_INTEGER_FIELDS and value is not None and type(value) is not int:
+                    fail(422)
             pending.extend(item)
             pending.extend(item.values())
         elif isinstance(item, list):
@@ -189,24 +196,6 @@ class AgentDrafts:
         )
         return 200, {"record": record, "check": check}, self.location(identity)
 
-    def refuse_activation(self, body, identity, candidate, fresh):
-        """Check the exact saved head without treating diagnostics as authority."""
-        record = self._locked_record(identity, fresh)
-        if (
-            record["revision"] != body["expected_revision"]
-            or record["candidate_digest"] != body["candidate_digest"]
-            or record["state"] not in {"draft", "validated"}
-            or record["active_revision"] == record["revision"]
-        ):
-            fail(409)
-        # Reuse the bounded configuration checker, but do not persist diagnostics
-        # here. Current model/installation/capability activation authority has no
-        # positive producer yet; even an empty check or saved validated row is
-        # insufficient. Failure rolls back without an activation receipt.
-        check_configuration(record["settings"], candidate)
-        fresh()
-        fail(409)
-
     def save(self, body, identity=None):
         settings = body["settings"]
         revision, active = 1, None
@@ -314,9 +303,19 @@ class AgentDrafts:
 
 
 def install_routes(
-    app, domain, *, body, query, output, admitted_response, origin, validation_candidate=None
+    app,
+    domain,
+    *,
+    catalog: SpecialistContracts,
+    body,
+    query,
+    output,
+    admitted_response,
+    origin,
+    cancel_event,
+    validation_candidate=None,
 ):
-    catalog = SpecialistContracts()
+    invocations = InvocationRoutes(domain, origin, cancel_event)
     base = "/v1/tenants/{tenant_id}/projects/{application_project_id}/agents"
 
     @app.get(base, operation_id="list_project_agents")
@@ -437,98 +436,45 @@ def install_routes(
             validate_transaction, request, tenant_id, application_project_id, id, value
         )
 
-    def activate_transaction(request, tenant, project, identity, value):
-        with domain.session_context(request, project, tenant, content=True) as context:
-            db, session = context.db, context.view
-            key = domain.mutation(request, session, "project.agents.manage", origin)
-            validate_identity(identity)
-            validate_revision(value["expected_revision"])
-            if (
-                type(value["candidate_digest"]) is not str
-                or re.fullmatch(r"[a-f0-9]{64}", value["candidate_digest"]) is None
-            ):
-                fail(422)
-
-            def fresh():
-                try:
-                    current = domain.current_project_authority(
-                        db,
-                        tenant,
-                        context.authority.current_session.session_id,
-                        project,
-                        content=True,
-                    )
-                except CurrentAuthorityError as error:
-                    fail(error.status)
-                if "project.agents.manage" not in current.project_permissions:
-                    fail(403)
-
-            service = AgentDrafts(db, domain, session, project)
-            result = domain.admitted(
-                db,
-                session,
-                key,
-                "activate_project_agent",
-                request.url.path,
-                value,
-                lambda _: service.refuse_activation(value, identity, validation_candidate, fresh),
-                validate_after_lock=fresh,
-            )
-            fresh()
-        return admitted_response(result)
-
     @app.post(base + "/{id}/activate", operation_id="activate_project_agent")
     async def activate(request: Request, tenant_id: str, application_project_id: str, id: str):
         query(request)
         value = await body(request, "AgentDefinitionCommand")
-        return await run_in_threadpool(
-            activate_transaction, request, tenant_id, application_project_id, id, value
+        try:
+            command(value)
+            validate_identity(id)
+        except InvocationError:
+            fail(422)
+        result = await run_in_threadpool(
+            invocations.activate, request, tenant_id, application_project_id, id, value
         )
-
-    def disable_transaction(request, tenant, project, identity, value):
-        with domain.session_context(request, project, tenant, content=True) as context:
-            db, session = context.db, context.view
-            key = domain.mutation(request, session, "project.agents.manage", origin)
-            validate_identity(identity)
-            validate_revision(value["expected_revision"])
-            if (
-                type(value["candidate_digest"]) is not str
-                or re.fullmatch(r"[a-f0-9]{64}", value["candidate_digest"]) is None
-            ):
-                fail(422)
-
-            def fresh():
-                try:
-                    current = domain.current_project_authority(
-                        db,
-                        tenant,
-                        context.authority.current_session.session_id,
-                        project,
-                        content=True,
-                    )
-                except CurrentAuthorityError as error:
-                    fail(error.status)
-                if "project.agents.manage" not in current.project_permissions:
-                    fail(403)
-
-            service = AgentDrafts(db, domain, session, project)
-            result = domain.admitted(
-                db,
-                session,
-                key,
-                "disable_project_agent",
-                request.url.path,
-                value,
-                lambda _: service.disable(value, identity, fresh),
-                validate_after_lock=fresh,
-            )
-            fresh()
         return admitted_response(result)
 
     @app.post(base + "/{id}/disable", operation_id="disable_project_agent")
     async def disable(request: Request, tenant_id: str, application_project_id: str, id: str):
         query(request)
         value = await body(request, "AgentDefinitionCommand")
-        return await run_in_threadpool(
-            disable_transaction, request, tenant_id, application_project_id, id, value
+        try:
+            command(value)
+            validate_identity(id)
+        except InvocationError:
+            fail(422)
+        result = await run_in_threadpool(
+            invocations.disable, request, tenant_id, application_project_id, id, value
+        )
+        return admitted_response(result)
+
+    @app.get(
+        base + "/{id}/activation-invocations/{invocation_id}",
+        operation_id="get_agent_activation_invocation",
+    )
+    def get_invocation(
+        request: Request, tenant_id: str, application_project_id: str, id: str, invocation_id: str
+    ):
+        query(request)
+        validate_identity(id)
+        validate_identity(invocation_id)
+        return output(
+            "AgentInvocationView",
+            invocations.read(request, tenant_id, application_project_id, id, invocation_id),
         )

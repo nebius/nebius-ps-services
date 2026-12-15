@@ -4,6 +4,7 @@ from urllib.parse import quote
 
 from ai_support.access.journal import tenant_session_change
 from ai_support.domain import fail
+from ai_support.human_leases import advance_user_lease_floor
 
 
 def revoke_sessions(db, domain, session, user, revision):
@@ -35,6 +36,7 @@ def revoke_sessions(db, domain, session, user, revision):
         (tenant, user),
     ).fetchone()[0]
     authorization = tenant_session_change(db, domain.registry, session, user, next_revision)
+    advance_user_lease_floor(db, tenant_id=tenant, user_id=user)
     result = {
         "resource_id": user,
         "revision": next_revision,

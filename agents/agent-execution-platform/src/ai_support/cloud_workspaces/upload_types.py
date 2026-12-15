@@ -88,6 +88,15 @@ class WriteIntent:
     media_type: MediaType
 
 
+def valid_provider_version(value: object) -> bool:
+    return (
+        type(value) is str
+        and 1 <= len(value) <= 1024
+        and value != "null"
+        and all(33 <= ord(c) <= 126 for c in value)
+    )
+
+
 @dataclass(frozen=True, slots=True, repr=False, kw_only=True)
 class StorageVersion:
     storage_binding_id: str
@@ -103,6 +112,10 @@ class VerifiedCustody:
     sha256: str
     bytes: int
     media_type: MediaType
+
+    @classmethod
+    def from_record(cls, value):
+        return cls(**{**value, "version": StorageVersion(**value["version"])})
 
 
 @dataclass(frozen=True, slots=True, repr=False, kw_only=True)
@@ -150,6 +163,10 @@ class ScanIntent:
     scanner_profile_digest: str
     image_digest: str
     deadline: datetime
+
+    @classmethod
+    def from_record(cls, value):
+        return cls(**{**value, "deadline": datetime.fromisoformat(value["deadline"])})
 
 
 @dataclass(frozen=True, slots=True, repr=False, kw_only=True)

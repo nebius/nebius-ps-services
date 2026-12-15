@@ -3,6 +3,8 @@
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 
 def driver():
     source = Path(__file__).resolve().parents[2] / "tools/prompt-cache-validation/check.py"
@@ -15,6 +17,26 @@ def driver():
 def test_current_composition_inputs_match_reviewed_sources():
     module = driver()
     module.composition_inputs(module.PROJECT)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts",
+        "tests/integration/test_prompt_cache_contract_parity.py",
+    ],
+)
+def test_changed_parity_oracle_refuses_composition(tmp_path, source):
+    module = driver()
+    for name in module.FROZEN_INPUTS.keys() | module.CURRENT_ADDITIONAL_INPUTS.keys():
+        target = tmp_path / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((module.PROJECT / name).read_bytes())
+    module.composition_inputs(tmp_path)
+    with (tmp_path / source).open("ab") as stream:
+        stream.write(b"\n")
+    with pytest.raises(module.StageFailure, match="^composition-input-drift$"):
+        module.composition_inputs(tmp_path)
 
 
 def test_current_signature_cases_remain_mandatory():

@@ -75,6 +75,7 @@ class Request:
     phase: str | None
     if_match: str | None
     create: bool
+    query: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -115,7 +116,7 @@ class WitnessPeer:
             def exchange(self):
                 self.connection.settimeout(8)
                 parsed = urlsplit(self.path)
-                query = parse_qs(parsed.query)
+                query = parse_qs(parsed.query, keep_blank_values=True)
                 length = int(self.headers.get("Content-Length", "0"))
                 assert 0 <= length <= 16384
                 raw = self.rfile.read(length)
@@ -128,6 +129,7 @@ class WitnessPeer:
                     phase,
                     self.headers.get("If-Match"),
                     self.headers.get("If-None-Match") == "*",
+                    tuple(sorted((name, tuple(values)) for name, values in query.items())),
                 )
                 reply = outer.before_request(request) if outer.before_request else None
                 if reply is False:

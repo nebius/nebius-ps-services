@@ -1,4 +1,4 @@
-"""Genuine current MCP correspondence; run --assert=plain.
+"""Genuine current MCP and native correspondence; run --assert=plain.
 
 Product reservation/import/retention perform their own transitions. Controlled
 peers, signers and declared negative faults are not runtime qualification.
@@ -7,10 +7,14 @@ peers, signers and declared negative faults are not runtime qualification.
 from __future__ import annotations
 
 import asyncio
+import base64
+import copy
 import os
 import time
 import uuid
 from contextlib import contextmanager
+from datetime import datetime
+from http.cookies import SimpleCookie
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -20,12 +24,18 @@ from starlette.exceptions import HTTPException
 from tests.fixtures.configuration_change_drafts import unchanged
 from tests.fixtures.configuration_change_reviews import assert_only_tables
 from tests.fixtures.configuration_import import ImportPeer
+from tests.fixtures.configuration_protocol_references import (
+    native_original_declarations,
+    original_snapshot,
+    verifier_observation,
+)
 from tests.fixtures.current_connection_review import (
     advance_desired,
     assert_observation,
     import_review,
     request_arguments,
     reserve,
+    reserve_native,
     stage_review,
 )
 from tests.fixtures.installation_database import (
@@ -52,12 +62,59 @@ from tests.integration.test_current_native_review import (
 from ai_support.contracts import canonical_json, strict_json
 from ai_support.deployment_control import installation_database
 from ai_support.deployment_control.configuration_database import ConfigurationDatabaseError
-from ai_support.deployment_control.configuration_inputs import PublicationError
+from ai_support.deployment_control.configuration_inputs import PublicationError, digest
+from ai_support.deployment_control.coordination import _name_for
 from ai_support.domain import COOKIE
 from ai_support.security import digest as session_digest
 
 pytestmark = pytest.mark.local_network
 connections = connections_fixture
+CURRENT_MODES = ["authenticated", "native-rest", "native-smtp"]
+NATIVE_MODES = [
+    "native-rest",
+    "native-rest:none",
+    "native-smtp",
+    "native-smtp:smtp_app_password",
+    "native-smtp:smtp_expiring_token",
+    "native-smtp:service_oauth",
+    "native-smtp:delegated_oauth",
+]
+# Closed retained-input contract, deliberately independent of the serializer's
+# field lists so dropping a product field cannot weaken this oracle with it.
+_IMPORT_ASSEMBLY_BYTES = (
+    "raw_revision",
+    "raw_payload",
+    "configuration_public_key_pem",
+    "configuration_bundle_bytes",
+    "raw_manifest",
+    "release_public_key_pem",
+    "release_bundle_bytes",
+    "packaging_catalog_bytes",
+    "deployment_catalog_bytes",
+)
+_IMPORT_REFERENCE_BYTES = (
+    "raw_registry",
+    "raw_permission_catalog",
+    "raw_tenant_budget_policy",
+    "raw_global_budget_policy",
+)
+_IMPORT_REVIEW_BYTES = (
+    "raw_policy",
+    "raw_repository_binding",
+    "raw_service_binding",
+    "raw_reader_secret_ref",
+    "raw_expected_review_scope",
+    "tls_ca_pem",
+)
+_IMPORT_PUBLIC = (
+    "configuration_trust_policy",
+    "configuration_signer_identity",
+    "expected_repository_binding_id",
+    "expected_environment_id",
+    "expected_deployment_id",
+    "release_signature",
+    "release_trust_policy",
+)
 
 
 @pytest.fixture
@@ -72,8 +129,14 @@ def trial(tmp_path, monkeypatch, record_property, request):
     record_property(
         "installation_database_product_origin", str(Path(installation_database.__file__).resolve())
     )
+    parameters = getattr(getattr(request.node, "callspec", None), "params", {})
     with (
         observed_database_children(monkeypatch),
+        native_original_declarations(
+            monkeypatch,
+            parameters.get("scenario", "authenticated"),
+            fault=parameters.get("declaration_fault"),
+        ),
         original_database_fixture(
             tmp_path,
             storage,
@@ -117,7 +180,11 @@ def scenario(trial, monkeypatch, request):
                     ),
                 )
             protocol.identity = record
-        reservation = reserve(protocol, original, anonymous=mode == "anonymous")
+        reservation = (
+            reserve_native(protocol, original, transport=mode.removeprefix("native-").split(":")[0])
+            if mode.startswith("native-")
+            else reserve(protocol, original, anonymous=mode == "anonymous")
+        )
         yield SimpleNamespace(
             trial=trial,
             peer=peer,
@@ -139,6 +206,325 @@ async def prepare(s, owner, values):
     await import_review(s, owner, values)
 
 
+def _import_row_expectation(s):
+    """Encode retained original data independently; reuse no importer serializer.
+
+    The actual importer owns the timestamp and verification observations inside
+    its returned canonical receipt. The complete receipt must be stored exactly;
+    its deterministic scope, request and original byte pins are checked here.
+    """
+    original = s.staged
+    revision = strict_json(original.raw_revision)
+    review = s.peer.original.review_inputs
+    public_trust = {
+        key: strict_json(getattr(original, key))
+        for key in ("configuration_trust_policy", "release_trust_policy", "release_signature")
+    }
+    blobs = {
+        **{key: getattr(original, key) for key in _IMPORT_ASSEMBLY_BYTES},
+        **{key: review[key] for key in _IMPORT_REVIEW_BYTES},
+    }
+    semantic = {
+        "action": "retain_configuration_evidence",
+        "version": 1,
+        "deployment_id": original.expected_deployment_id,
+        "environment_id": original.expected_environment_id,
+        "review_evidence_id": revision["review_evidence_id"],
+        "evidence_artifact_id": s.peer.intent["operation_id"] + "-evidence",
+        "operation_id": s.peer.operation_id,
+        "repository_binding_id": original.expected_repository_binding_id,
+        "configuration_signer_identity": original.configuration_signer_identity,
+        "public_trust": public_trust,
+        "original_inputs": {
+            key: {"sha256": digest(raw), "size": len(raw)} for key, raw in blobs.items()
+        },
+        "review_request_id": review["review_request_id"],
+        "application_directory": review["application_directory"],
+        "prior_desired_commit_sha": review["prior_desired_commit_sha"],
+    }
+    request_sha = digest(
+        canonical_json(
+            {
+                "original_request": digest(canonical_json(semantic)),
+                "model_profile_id": s.peer.model_profile_id,
+                "expected_prior_generation": s.peer.expected_prior_generation,
+                "registry": digest(original.raw_registry),
+                "permissions": digest(original.raw_permission_catalog),
+                "budget": digest(original.raw_tenant_budget_policy),
+                "global_budget": digest(original.raw_global_budget_policy),
+                "artifacts": {key: digest(raw) for key, raw in original.artifact_bytes_by_id},
+            }
+        )
+    )
+    loader_public = {key: getattr(original, key) for key in _IMPORT_PUBLIC}
+    for key in public_trust:
+        loader_public[key] = strict_json(loader_public[key])
+    loader_raw = canonical_json(
+        {
+            "bytes": {
+                key: base64.b64encode(getattr(original, key)).decode("ascii")
+                for key in (*_IMPORT_ASSEMBLY_BYTES, *_IMPORT_REFERENCE_BYTES)
+            },
+            "public": loader_public,
+            "artifacts": {
+                key: base64.b64encode(raw).decode("ascii")
+                for key, raw in original.artifact_bytes_by_id
+            },
+        }
+    )
+    receipt_fields = {
+        "schema_version": 1,
+        "operation_id": s.peer.operation_id,
+        "request_sha256": request_sha,
+        "deployment_id": original.expected_deployment_id,
+        "environment_id": original.expected_environment_id,
+        "desired_revision": revision,
+        "release_manifest_digest": digest(original.raw_manifest),
+        "policy_sha256": digest(original.raw_tenant_budget_policy),
+        "qualified_for_runtime": False,
+    }
+    profile = strict_json(original.raw_payload)
+    profile["spec"].update(
+        configuration_digest=digest(original.raw_payload),
+        release_manifest_digest=digest(original.raw_manifest),
+    )
+    receipt_fields["profile_sha256"] = digest(canonical_json(profile))
+    row_fields = {
+        "deployment_id": original.expected_deployment_id,
+        "environment_id": original.expected_environment_id,
+        "generation": revision["generation"],
+        "operation_id": s.peer.operation_id,
+        "request_sha256": request_sha,
+        "configuration_digest": digest(original.raw_payload),
+        "original_inputs": "\\x" + loader_raw.hex(),
+        "original_inputs_sha256": digest(loader_raw),
+    }
+    # Freeze before dispatch; later mutation of a caller dictionary cannot move
+    # this independent expectation along with a corrupted stored row.
+    return canonical_json({"receipt": receipt_fields, "row": row_fields})
+
+
+def _expected_import_row(imported, expectation):
+    expected = strict_json(expectation, max_bytes=68 * 1024**2)
+    receipt = strict_json(imported.canonical_bytes)
+    assert canonical_json(receipt) == imported.canonical_bytes
+    assert receipt == imported.record and digest(imported.canonical_bytes) == imported.digest
+    for key, value in expected["receipt"].items():
+        assert receipt[key] == value
+    return {
+        **expected["row"],
+        "record": "\\x" + imported.canonical_bytes.hex(),
+        "record_sha256": digest(imported.canonical_bytes),
+    }
+
+
+def _assert_import_rows(before_rows, after_rows, expected_row):
+    """Compare every column of every old row and the single new row."""
+    old = [strict_json(row[0].encode(), max_bytes=68 * 1024**2) for row in before_rows]
+    new = [strict_json(row[0].encode(), max_bytes=68 * 1024**2) for row in after_rows]
+    assert sorted(new, key=canonical_json) == sorted([*old, expected_row], key=canonical_json)
+
+
+def _assert_disconnect_session_delta(before_rows, after_rows, session_key, absolute_expiry):
+    def indexed(rows):
+        values = [strict_json(row[0].encode()) for row in rows]
+        result = {(row["tenant_id"], row["session_hash"]): row for row in values}
+        assert len(result) == len(values)
+        return result
+
+    old, new = indexed(before_rows), indexed(after_rows)
+    assert old.keys() == new.keys() and session_key in old
+    for key, previous in old.items():
+        current = new[key]
+        if key == session_key:
+            assert datetime.fromisoformat(current["idle_expires_at"]) >= datetime.fromisoformat(
+                previous["idle_expires_at"]
+            )
+            assert datetime.fromisoformat(current["idle_expires_at"]) <= datetime.fromisoformat(
+                absolute_expiry
+            )
+            assert {
+                name: value for name, value in current.items() if name != "idle_expires_at"
+            } == {name: value for name, value in previous.items() if name != "idle_expires_at"}
+        else:
+            assert current == previous
+
+
+def _oracle_rows(*rows):
+    """SQL-shaped synthetic observations for oracle controls, never SQL writers."""
+    return [(canonical_json(row).decode(),) for row in rows]
+
+
+@pytest.fixture
+def import_oracle_rows():
+    raw_receipt = canonical_json({"control": "new-receipt"})
+    raw_originals = canonical_json({"control": "retained-originals"})
+    expected = {
+        "deployment_id": "control-deployment",
+        "environment_id": "control-environment",
+        "record": "\\x" + raw_receipt.hex(),
+        "record_sha256": digest(raw_receipt),
+        "generation": 2,
+        "operation_id": "control-new",
+        "request_sha256": "a" * 64,
+        "configuration_digest": "b" * 64,
+        "original_inputs": "\\x" + raw_originals.hex(),
+        "original_inputs_sha256": digest(raw_originals),
+    }
+    old = {**expected, "generation": 1, "operation_id": "control-old"}
+    return old, expected
+
+
+def test_import_row_oracle_accepts_only_complete_expected_delta(import_oracle_rows):
+    old, expected = import_oracle_rows
+    _assert_import_rows(_oracle_rows(old), _oracle_rows(expected, old), expected)
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "deployment_id",
+        "environment_id",
+        "record",
+        "record_sha256",
+        "generation",
+        "operation_id",
+        "request_sha256",
+        "configuration_digest",
+        "original_inputs",
+        "original_inputs_sha256",
+    ],
+)
+def test_import_row_oracle_rejects_every_corrupted_new_column(import_oracle_rows, field):
+    old, expected = import_oracle_rows
+    changed = {**expected, field: 3 if field == "generation" else "corrupted-control"}
+    with pytest.raises(AssertionError):
+        _assert_import_rows(_oracle_rows(old), _oracle_rows(old, changed), expected)
+
+
+def test_import_row_oracle_rejects_self_consistent_originals_substitution(import_oracle_rows):
+    old, expected = import_oracle_rows
+    replacement = canonical_json({"control": "different-retained-originals"})
+    changed = {
+        **expected,
+        "original_inputs": "\\x" + replacement.hex(),
+        "original_inputs_sha256": digest(replacement),
+    }
+    with pytest.raises(AssertionError):
+        _assert_import_rows(_oracle_rows(old), _oracle_rows(old, changed), expected)
+
+
+def test_import_row_oracle_rejects_mutated_preexisting_row(import_oracle_rows):
+    old, expected = import_oracle_rows
+    with pytest.raises(AssertionError):
+        _assert_import_rows(
+            _oracle_rows(old), _oracle_rows({**old, "request_sha256": "c" * 64}, expected), expected
+        )
+
+
+@pytest.mark.parametrize("fault", ["receipt-bytes", "receipt-digest", "receipt-field"])
+def test_import_receipt_oracle_rejects_inconsistent_returned_receipt(fault):
+    # Oracle-only data, not a substituted product response or verified result.
+    receipt = {"operation_id": "control-import"}
+    raw = canonical_json(receipt)
+    actual = SimpleNamespace(canonical_bytes=raw, digest=digest(raw), record=receipt)
+    expectation = canonical_json({"receipt": receipt, "row": {"control": "row"}})
+    if fault == "receipt-bytes":
+        actual.canonical_bytes = canonical_json({"operation_id": "different-import"})
+    elif fault == "receipt-digest":
+        actual.digest = "0" * 64
+    else:
+        actual.record = {"operation_id": "different-import"}
+        actual.canonical_bytes = canonical_json(actual.record)
+        actual.digest = digest(actual.canonical_bytes)
+    with pytest.raises(AssertionError):
+        _expected_import_row(actual, expectation)
+
+
+def test_session_delta_oracle_uses_exact_request_identity_not_row_order():
+    target = {
+        "tenant_id": "control-tenant",
+        "session_hash": "target",
+        "idle_expires_at": "2030-01-01T00:00:00+00:00",
+    }
+    other = {**target, "session_hash": "other"}
+    renewed = {**target, "idle_expires_at": "2030-01-01T00:01:00+00:00"}
+    _assert_disconnect_session_delta(
+        _oracle_rows(target, other),
+        _oracle_rows(other, renewed),
+        ("control-tenant", "target"),
+        "2030-01-01T01:00:00+00:00",
+    )
+
+
+def test_session_delta_oracle_rejects_unrelated_idle_renewal():
+    target = {
+        "tenant_id": "control-tenant",
+        "session_hash": "target",
+        "idle_expires_at": "2030-01-01T00:00:00+00:00",
+    }
+    other = {**target, "session_hash": "other"}
+    changed = {**other, "idle_expires_at": "2030-01-01T00:01:00+00:00"}
+    with pytest.raises(AssertionError):
+        _assert_disconnect_session_delta(
+            _oracle_rows(target, other),
+            _oracle_rows(target, changed),
+            ("control-tenant", "target"),
+            "2030-01-01T01:00:00+00:00",
+        )
+
+
+def assert_import_delta(s, before, after, imported, expectation):
+    """The one selected head changes; all other complete head/import rows survive."""
+    allowed = {"configuration_publication_heads", "configuration_publication_imports"}
+    assert_only_tables(before, after, allowed)
+    old_heads = [
+        strict_json(row[0].encode())
+        for row in before["all_application_rows"]["configuration_publication_heads"]
+    ]
+    new_heads = [
+        strict_json(row[0].encode())
+        for row in after["all_application_rows"]["configuration_publication_heads"]
+    ]
+    expected = []
+    matched = 0
+    for row in old_heads:
+        if (row["deployment_id"], row["environment_id"]) == (
+            s.staged.expected_deployment_id,
+            s.staged.expected_environment_id,
+        ):
+            matched += 1
+            lease_name = _name_for("aep-lock-", s.staged.expected_deployment_id)
+            lease = next(
+                value
+                for value in s.peer.server.objects.values()
+                if value.get("kind") == "Lease" and value["metadata"]["name"] == lease_name
+            )
+            row = {
+                **row,
+                "revision": row["revision"] + 1,
+                "desired_generation": strict_json(s.staged.raw_revision)["generation"],
+                "fence": row["fence"] + 1,
+                "policy_sha256": digest(s.staged.raw_tenant_budget_policy),
+                "lease_uid": lease["metadata"]["uid"],
+                "holder_identity": _name_for(
+                    "owner-", [s.peer.intent["operation_id"], s.peer.intent["attempt_id"]]
+                ),
+            }
+        expected.append(row)
+    assert matched == 1
+    assert imported.record["fence"] == next(
+        row["fence"]
+        for row in expected
+        if (row["deployment_id"], row["environment_id"])
+        == (s.staged.expected_deployment_id, s.staged.expected_environment_id)
+    )
+    assert sorted(expected, key=canonical_json) == sorted(new_heads, key=canonical_json)
+    old_imports = before["all_application_rows"]["configuration_publication_imports"]
+    new_imports = after["all_application_rows"]["configuration_publication_imports"]
+    _assert_import_rows(old_imports, new_imports, _expected_import_row(imported, expectation))
+
+
 @pytest.mark.parametrize("scenario", ["authenticated", "anonymous"], indirect=True)
 def test_current_exact_signed_mcp_correspondence_is_private_and_inert(scenario, connections):
     s = scenario
@@ -155,6 +541,39 @@ def test_current_exact_signed_mcp_correspondence_is_private_and_inert(scenario, 
             assert len(s.trial.journal.review.calls) == calls
             assert s.reservation.record["approved_configuration_digest"] is None
             assert s.reservation.record["credential_ref"] is None
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("scenario", NATIVE_MODES, indirect=True)
+def test_current_exact_signed_native_correspondence_is_private_and_inert(
+    scenario, connections, monkeypatch
+):
+    s = scenario
+
+    async def run():
+        await initial_import(s, connections)
+        async with opened(s.trial, s.root, connections) as (owner, values):
+            await prepare(s, owner, values)
+            before = unchanged(s.trial, s.root)
+            originals = original_snapshot(s.staged)
+            calls = len(s.trial.journal.review.calls)
+            with verifier_observation(monkeypatch) as processes:
+                result = await owner.observe_current_connection_review(**s.arguments)
+            assert not processes.roots and not processes.children
+            assert_observation(s, result)
+            assert unchanged(s.trial, s.root) == before
+            assert original_snapshot(s.staged) == originals
+            assert len(s.trial.journal.review.calls) == calls
+            smtp = s.reservation.request["smtp_profile"]
+            if smtp is not None:
+                assert smtp["display_name"] == ""
+                assert smtp["profile_id"] != s.reservation.record["target"]["definition_id"]
+                if smtp["authentication"]["kind"] == "oauth":
+                    assert (
+                        smtp["authentication"]["oauth_connection_id"]
+                        != s.reservation.record["connection_id"]
+                    )
 
     asyncio.run(run())
 
@@ -185,6 +604,7 @@ async def rejected(
             # Explicit raw role-assignment fault, not supported product revocation.
             credentials.revoke(s.protocol, role)
         before = unchanged(s.trial, s.root)
+        originals = original_snapshot(s.staged)
         calls = len(s.trial.journal.review.calls)
         assert status is None or error is ConfigurationDatabaseError
         with pytest.raises(
@@ -197,6 +617,7 @@ async def rejected(
         if status is not None:
             assert denied.value.status_code == status
         assert unchanged(s.trial, s.root) == before
+        assert original_snapshot(s.staged) == originals
         assert len(s.trial.journal.review.calls) == calls
 
 
@@ -225,8 +646,27 @@ def test_exact_enrollment_pins_refuse_without_effects(scenario, connections, fie
 
 
 @pytest.mark.parametrize("role", ["integration-administrator", "credential-administrator"])
+@pytest.mark.parametrize("scenario", CURRENT_MODES, indirect=True)
 def test_both_current_grants_are_required(scenario, connections, role):
     asyncio.run(rejected(scenario, connections, role=role, status=403))
+
+
+@pytest.mark.parametrize(
+    "scenario,declaration_fault",
+    [
+        ("native-rest", "tool-row"),
+        ("native-rest", "origin"),
+        ("native-rest", "ambiguous-definition"),
+        ("native-smtp", "action-effect"),
+        ("native-smtp", "route"),
+    ],
+    indirect=["scenario"],
+)
+def test_current_native_semantic_refusal_uses_fixed_database_envelope(
+    scenario, connections, declaration_fault
+):
+    assert declaration_fault
+    asyncio.run(rejected(scenario, connections))
 
 
 @pytest.mark.parametrize("field", ["connection_id", "application_project_id"])
@@ -234,6 +674,7 @@ def test_missing_scope_does_not_disclose_review(scenario, connections, field):
     asyncio.run(rejected(scenario, connections, arguments={field: "absent-resource"}, status=404))
 
 
+@pytest.mark.parametrize("scenario", CURRENT_MODES, indirect=True)
 def test_another_genuine_reservation_cannot_substitute_for_signed_connection(scenario, connections):
     s = scenario
     response = credentials.create(s.protocol, s.reservation.request)
@@ -262,6 +703,7 @@ def test_oversized_identity_storage_fault_refuses_before_comparison(
     assert compared == []
 
 
+@pytest.mark.parametrize("scenario", CURRENT_MODES, indirect=True)
 def test_genuine_successor_desired_import_invalidates_old_command(scenario, connections):
     s = scenario
 
@@ -340,6 +782,7 @@ async def wait_owned_lock(s, task, pid, *, query, blocker_pid):
 
 
 @pytest.mark.parametrize("import_first", [True, False], ids=["import-first", "observe-first"])
+@pytest.mark.parametrize("scenario", CURRENT_MODES, indirect=True)
 def test_desired_import_and_observation_have_serialized_base_outcomes(
     scenario, connections, monkeypatch, import_first
 ):
@@ -353,6 +796,11 @@ def test_desired_import_and_observation_have_serialized_base_outcomes(
         ):
             await stage_review(s)
             before = unchanged(s.trial, s.root)
+            expected_import = _import_row_expectation(s)
+            original_inputs_before = original_snapshot(s.staged)
+            caller_inputs_before = copy.deepcopy(
+                (s.peer.original.assembly_inputs, s.peer.original.review_inputs)
+            )
             with (
                 admin(s.trial) as blocker,
                 refresh_arrivals(monkeypatch, (observer, importer), (1, 2)) as arrivals,
@@ -410,11 +858,12 @@ def test_desired_import_and_observation_have_serialized_base_outcomes(
                 assert type(observed) is PublicationError
                 assert str(observed) == "configuration_publication_rejected"
             assert len(s.trial.journal.review.calls) == calls
-            assert_only_tables(
-                before,
-                unchanged(s.trial, s.root),
-                {"configuration_publication_heads", "configuration_publication_imports"},
-            )
+            assert_import_delta(s, before, unchanged(s.trial, s.root), imported, expected_import)
+            assert original_snapshot(s.staged) == original_inputs_before
+            assert (
+                s.peer.original.assembly_inputs,
+                s.peer.original.review_inputs,
+            ) == caller_inputs_before
 
     asyncio.run(run())
 
@@ -441,6 +890,7 @@ async def wait_disconnect_lock(s, task):
 @pytest.mark.parametrize(
     "disconnect_first", [True, False], ids=["disconnect-first", "observe-first"]
 )
+@pytest.mark.parametrize("scenario", CURRENT_MODES, indirect=True)
 def test_disconnect_fence_is_read_after_reservation_lock(
     scenario, connections, monkeypatch, disconnect_first
 ):
@@ -448,7 +898,10 @@ def test_disconnect_fence_is_read_after_reservation_lock(
 
     async def run():
         await initial_import(s, connections)
-        async with opened(s.trial, s.root, connections) as (owner, values):
+        async with (
+            opened(s.trial, s.root, connections) as (owner, values),
+            opened(s.trial, s.root, connections) as (fence_owner, _),
+        ):
             await prepare(s, owner, values)
             before = unchanged(s.trial, s.root)
             calls = len(s.trial.journal.review.calls)
@@ -498,6 +951,10 @@ def test_disconnect_fence_is_read_after_reservation_lock(
                 assert isinstance(observed, HTTPException) and observed.status_code == 409
             else:
                 assert_observation(s, observed)
+            # The completed disconnect remains a fence after either winner order.
+            with pytest.raises(HTTPException) as sticky:
+                await fence_owner.observe_current_connection_review(**s.arguments)
+            assert sticky.value.status_code == 409
             after = unchanged(s.trial, s.root)
             changed = {
                 "connection_disconnections",
@@ -511,25 +968,35 @@ def test_disconnect_fence_is_read_after_reservation_lock(
                     len(after["all_application_rows"][table])
                     == len(before["all_application_rows"][table]) + 1
                 )
-            # The concurrent HTTP command owns ordinary browser idle renewal.
-            left = [
-                strict_json(row[0].encode())
-                for row in before["all_application_rows"]["session_activity"]
+                assert all(
+                    row in after["all_application_rows"][table]
+                    for row in before["all_application_rows"][table]
+                )
+            # Bind renewal to the cookie actually sent by the disconnect HTTP
+            # request; every other complete session row must be unchanged.
+            cookies = SimpleCookie()
+            cookies.load(response.request.headers["cookie"])
+            session_key = (s.protocol.tenant, session_digest(cookies[COOKIE].value))
+            sessions = [
+                strict_json(row[0].encode()) for row in before["all_application_rows"]["sessions"]
             ]
-            right = [
-                strict_json(row[0].encode())
-                for row in after["all_application_rows"]["session_activity"]
+            selected_session = [
+                row for row in sessions if (row["tenant_id"], row["session_hash"]) == session_key
             ]
-            assert len(left) == len(right)
-            for old, new in zip(left, right, strict=True):
-                assert new.pop("idle_expires_at") >= old.pop("idle_expires_at")
-                assert new == old
+            assert len(selected_session) == 1
+            _assert_disconnect_session_delta(
+                before["all_application_rows"]["session_activity"],
+                after["all_application_rows"]["session_activity"],
+                session_key,
+                selected_session[0]["expires_at"],
+            )
             assert len(s.trial.journal.review.calls) == calls
 
     asyncio.run(run())
 
 
 @pytest.mark.parametrize("fault", ["revoke", "expiry", "event-cancel", "task-cancel"])
+@pytest.mark.parametrize("scenario", CURRENT_MODES, indirect=True)
 def test_evidence_wait_rechecks_authority_and_joins_cancellation(
     scenario, connections, monkeypatch, fault
 ):

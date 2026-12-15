@@ -19,6 +19,7 @@ from tests.fixtures.lifecycle_identity import Issuer
 from tests.integration.backend.test_credential_connections import observe_owned
 
 from ai_support.contracts import canonical_json
+from ai_support.deployment_control.installation_domain_profiles import domain_profile
 
 
 class TLSDatabaseFixture(DatabaseFixture):
@@ -209,12 +210,14 @@ exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/run/aep-fixture-t
 
 
 class OriginalDatabaseFixture:
-    def __init__(self, journal, database, application_wheel):
+    def __init__(self, journal, database, application_wheel, *, domain="application_db"):
+        self.profile = domain_profile(domain)
         self.journal, self.database = journal, database
-        self.binding = json.loads(journal.profile)["spec"]["domain_databases"]["application"]
-        assert database.bindings["application"] == self.binding
+        self.binding = json.loads(journal.profile)["spec"]["domain_databases"][self.profile.key]
+        assert database.bindings[self.profile.key] == self.binding
         self.authority = {
-            "format": "aep.installation-database-authority.v1",
+            "format": self.profile.format("database-authority"),
+            **self.profile.extra_fields,
             "original_authority_sha256": digest(canonical_json(journal.authority)),
             "journal_authority_sha256": digest(canonical_json(journal.journal_authority)),
             "identity": journal.identity,
@@ -225,17 +228,23 @@ class OriginalDatabaseFixture:
         }
         self.witness_key = (
             journal.witness_peer.binding.namespace
-            + "/database_initializations/"
+            + "/"
+            + self.profile.witness_namespace("database")
+            + "/"
             + journal.identity_hash
         )
         self.schema_witness_key = (
             journal.witness_peer.binding.namespace
-            + "/schema_initializations/"
+            + "/"
+            + self.profile.witness_namespace("schema")
+            + "/"
             + journal.identity_hash
         )
         from ai_support.migration_artifacts import produce_migration_artifact
 
-        self.migration_manifest = produce_migration_artifact(application_wheel, "wheel:aep-python")
+        self.migration_manifest = produce_migration_artifact(
+            application_wheel, "wheel:aep-python", domain
+        )
 
     @property
     def schema_authority(self):
@@ -248,20 +257,22 @@ class OriginalDatabaseFixture:
     def provision(self, name="host-one", *, authority=None, password=None):
         root = self.journal.provision(name)
         protected_file(
-            root / "database-authority.json",
+            root / self.profile.file("database-authority"),
             canonical_json(self.authority if authority is None else authority),
         )
-        protected_file(root / "database-ca.pem", self.database.ca_file.read_bytes())
+        protected_file(root / self.profile.file("database-ca"), self.database.ca_file.read_bytes())
         secret = self.database.credential_files[self.binding["migration_secret_ref"]].read_bytes()
-        protected_file(root / "database-password", secret if password is None else password)
         protected_file(
-            root / "application-schema-authority.json", canonical_json(self.schema_authority)
+            root / self.profile.file("database-password"), secret if password is None else password
+        )
+        protected_file(
+            root / self.profile.file("schema-authority"), canonical_json(self.schema_authority)
         )
         assert len(list(root.iterdir())) == 8
         return root
 
     def arguments(self, root, **changes):
-        return self.journal.arguments(root, **changes)
+        return self.journal.arguments(root, domain=self.profile.domain, **changes)
 
     def versions(self):
         return versions(self.journal.witness_peer, self.witness_key)
@@ -290,11 +301,17 @@ class OriginalDatabaseFixture:
         }
 
     def schema_absent(self):
-        return self.database.observe("SELECT 1 FROM pg_namespace WHERE nspname='aep'") == []
+        return (
+            self.database.observe(
+                "SELECT 1 FROM pg_namespace WHERE nspname='aep'", domain=self.profile.domain
+            )
+            == []
+        )
 
     def expected_origin(self, locator):
         return {
-            "format": "aep.installation-database-origin.v1",
+            "format": self.profile.format("database-origin"),
+            **self.profile.extra_fields,
             "original_authority_sha256": self.authority["original_authority_sha256"],
             "journal_authority_sha256": self.authority["journal_authority_sha256"],
             "database_authority_sha256": digest(canonical_json(self.authority)),
@@ -320,6 +337,7 @@ def original_database_fixture(
     local_enrollment=False,
     mcp_review=False,
     native_review=False,
+    domain="application_db",
 ):
     with (
         journal_fixture(
@@ -338,7 +356,7 @@ def original_database_fixture(
             migrate_schemas=False,
         ) as database,
     ):
-        trial = OriginalDatabaseFixture(journal, database, application_wheel)
+        trial = OriginalDatabaseFixture(journal, database, application_wheel, domain=domain)
         assert trial.schema_absent()
         yield trial
 
@@ -421,7 +439,7 @@ def observed_database_children(monkeypatch):
             assert not failures, "SQL owner left a live child"
 
 
-def synthetic_payload(database):
+def synthetic_payload(database, *, domain="application_db"):
     """Declared SQL-only predecessor; never accepted as full producer evidence."""
     identity = dict(
         deployment_id=uuid.uuid4().hex,
@@ -458,10 +476,12 @@ def synthetic_payload(database):
             key="fixture/head", version_id="synthetic-version", sha256="c" * 64, **{"bytes": 2}
         ),
     )
-    binding = copy.deepcopy(database.bindings["application"])
+    selected = domain_profile(domain)
+    binding = copy.deepcopy(database.bindings[selected.key])
     database_target = copy.deepcopy(database.target)
     origin = dict(
-        format="aep.installation-database-origin.v1",
+        format=selected.format("database-origin"),
+        **selected.extra_fields,
         original_authority_sha256="d" * 64,
         journal_authority_sha256="e" * 64,
         database_authority_sha256="f" * 64,
@@ -500,6 +520,8 @@ class CommitReplyProxy:
         assert operation in {
             "anchor",
             "schema",
+            "domain_anchor",
+            "domain_schema",
             "factor_stage",
             "disclosure_claim",
             "journal_reserve",
@@ -513,6 +535,11 @@ class CommitReplyProxy:
         }
         self.transaction_markers = {
             "anchor": (b"INSERT INTO AEP.LOCAL_PLATFORMS", b"INSERT INTO AEP.LOCAL_JOURNAL_PINS"),
+            "domain_anchor": (b"INSERT INTO AEP.DOMAIN_INSTALLATION_ORIGINALS",),
+            "domain_schema": (
+                b"INSERT INTO AEP.DOMAIN_MIGRATION_CHECKSUMS",
+                b"INSERT INTO AEP.DOMAIN_SCHEMA_ORIGIN",
+            ),
             "schema": (
                 b"INSERT INTO AEP.APPLICATION_MIGRATION_CHECKSUMS",
                 b"INSERT INTO AEP.APPLICATION_SCHEMA_ORIGIN",

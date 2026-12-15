@@ -1,4 +1,4 @@
-"""Signed MCP declarations and real reservation/import/retention workflows.
+"""Signed MCP/native declarations and real reservation/import/retention workflows.
 
 No verifier, desired head, evidence row or connection result is manufactured.
 Controlled peers and signers are fixtures, not provider/runtime qualification.
@@ -17,6 +17,7 @@ import psycopg
 from tests.fixtures.configuration_change_drafts import unchanged
 from tests.fixtures.configuration_change_reviews import assert_only_tables
 from tests.fixtures.configuration_import import original_inputs
+from tests.fixtures.configuration_protocol_references import native_profile, native_request
 from tests.integration.backend import test_credential_connections as credentials
 from tests.integration.backend import test_native_review_compilation as historical
 from tests.integration.test_current_native_review import import_desired
@@ -79,6 +80,73 @@ def reserve(protocol, original, *, anonymous=False):
         writer_route_id=None,
     )
     return SimpleNamespace(record=record, request=value, profile=template)
+
+
+def reserve_native(protocol, original, *, transport):
+    """Canonical request -> real HTTP reservation -> profile with actual pins."""
+    payload, registry, manifest = (
+        strict_json(getattr(original, name))
+        for name in ("raw_payload", "raw_registry", "raw_manifest")
+    )
+    definition = next(row for row in registry["native_protocols"] if row["transport"] == transport)
+    auth = next(
+        row for row in registry["authentication_profiles"] if row["target"] == definition["target"]
+    )
+    binding = next(
+        row
+        for row in payload["spec"]["services"]
+        if row["binding_id"] == auth["allowed_destination_binding_ids"][0]
+    )
+    tool = next(
+        row
+        for row in registry["tools"]
+        if row["tool_id"] == definition["tool_bindings"][0]["tool_id"]
+    )
+    declarations = SimpleNamespace(
+        payload=payload,
+        registry=registry,
+        manifest=manifest,
+        definition=definition,
+        authentication=auth,
+        binding=binding,
+        tool=tool,
+        profile_id="native-" + transport + "-profile",
+    )
+    pins = (
+        None
+        if auth["auth_profile"] == "none"
+        else {key: protocol.identity[key] for key in ("identity_id", "generation", "intent_digest")}
+    )
+    value = native_request(
+        declarations,
+        application_project_id=protocol.project,
+        environment_id=original.expected_environment_id,
+        identity_binding=pins,
+    )
+    raw_request = canonical_json(value)
+    assert "connection_id" not in value
+    response = credentials.create(protocol, value)
+    assert response.status_code == 201
+    record = response.json()
+    assert (
+        record["state"] == "reserved"
+        and record["generation"] == record["authorization_generation"] == 1
+    )
+    assert record["approved_configuration_digest"] is None and record["credential_ref"] is None
+    row = protocol.database.observe(
+        "SELECT request_bytes,request_sha256,identity_id,identity_generation,identity_intent_digest "
+        "FROM aep.credential_connections WHERE tenant_id=%s AND application_project_id=%s AND connection_id=%s",
+        (protocol.tenant, protocol.project, record["connection_id"]),
+    )[0]
+    assert bytes(row[0]) == raw_request and bytes(row[1]).hex() == digest(raw_request)
+    assert row[2:] == ((None, None, None) if pins is None else tuple(pins.values()))
+    profile = native_profile(
+        declarations,
+        connection_id=record["connection_id"],
+        raw_request=bytes(row[0]),
+        identity_binding=pins,
+    )
+    return SimpleNamespace(record=record, request=value, profile=profile, declarations=declarations)
 
 
 def request_arguments(protocol, reservation):
@@ -270,6 +338,17 @@ def assert_observation(s, result):
         "identity_binding": s.reservation.profile["identity_binding"],
         "qualified_for_runtime": False,
     }
+    if s.reservation.profile["transport"] in {"rest", "smtp"}:
+        del expected["mcp_server_id"]
+        native = _expected_native_reference(s)
+        expected.update(
+            kind="current_native_connection_review_correspondence",
+            protocol_definition_sha256=native["profiles"][0]["definition_sha256"],
+            protocol_correspondence_sha256=digest(canonical_json(native)),
+            native_connection_request_sha256=digest(canonical_json(s.reservation.request)),
+            target=record["target"],
+            smtp_profile_binding=native["profiles"][0]["smtp_profile"],
+        )
     assert result.document == expected and result.metadata_bytes == canonical_json(expected)
     assert len(result.metadata_bytes) <= 16384 and result.qualified_for_runtime is False
     assert "redacted" in repr(result).lower()
@@ -288,3 +367,158 @@ def assert_observation(s, result):
         "https://mcp.example.invalid",
     ):
         assert value.encode() not in result.metadata_bytes
+
+
+def _expected_native_reference(s):
+    """Independent encoding oracle for this one declared fixture profile.
+
+    It does not admit inputs, call a product comparator or create authority.
+    Full-row and original-byte hashes are computed from the retained originals.
+    """
+    original, request, profile = s.staged, s.reservation.request, s.reservation.profile
+    payload, registry, manifest = (
+        strict_json(getattr(original, name))
+        for name in ("raw_payload", "raw_registry", "raw_manifest")
+    )
+    definition = next(
+        row for row in registry["native_protocols"] if row["target"] == request["target"]
+    )
+    tool = next(
+        row for row in registry["tools"] if row["tool_id"] == profile["tool_definition_ids"][0]
+    )
+    policy = next(
+        row for row in registry["policies"] if row["policy_id"] == tool["authorization_policy_id"]
+    )
+    action = next(
+        (row for row in registry["actions"] if row["template_id"] == tool["action_template_id"]),
+        None,
+    )
+    binding = next(
+        row for row in payload["spec"]["services"] if row["binding_id"] == profile["binding_id"]
+    )
+    authentication = next(
+        row
+        for row in registry["authentication_profiles"]
+        if row["profile_id"] == profile["authentication_profile_id"]
+    )
+    selected = next(row for row in definition["tool_bindings"] if row["tool_id"] == tool["tool_id"])
+    smtp = request["smtp_profile"]
+    destination = (
+        {"transport": "rest", "endpoint": binding["endpoint"]}
+        if smtp is None
+        else {
+            "transport": "smtp",
+            **{
+                key: smtp[key]
+                for key in (
+                    "host",
+                    "port",
+                    "tls_mode",
+                    "minimum_tls",
+                    "trust_profile_id",
+                    "destination_policy_id",
+                )
+            },
+        }
+    )
+    encoded_tool = {
+        "tool_id": tool["tool_id"],
+        "tool_definition_sha256": digest(canonical_json(tool)),
+        "tool_effect_class": tool["effect_class"],
+        "execution_route_id": tool["execution_route_id"],
+        "authorization_policy_id": policy["policy_id"],
+        "authorization_policy_sha256": digest(canonical_json(policy)),
+        "action_template_id": tool["action_template_id"],
+        "action_template_sha256": None if action is None else digest(canonical_json(action)),
+        "action_target_type": selected["action_target_type"],
+        "executor_id": selected["executor_id"],
+        "action_effect_class": None if action is None else action["effect_class"],
+        "approval_requirement": None if action is None else action["approval_requirement"],
+        "remote_idempotency": None if action is None else action["remote_idempotency"],
+        "operations_sha256": digest(canonical_json(selected["operations"])),
+        "operation_count": len(selected["operations"]),
+    }
+    pins = profile["identity_binding"]
+    encoded_profile = {
+        "profile_id": profile["profile_id"],
+        "transport": profile["transport"],
+        "purpose": definition["purpose"],
+        "target_kind": request["target"]["kind"],
+        "target_definition_id": request["target"]["definition_id"],
+        "protocol_revision": definition["protocol_revision"],
+        "definition_sha256": digest(canonical_json(definition)),
+        "binding_id": binding["binding_id"],
+        "binding_sha256": digest(canonical_json(binding)),
+        "authentication_profile_id": authentication["profile_id"],
+        "authentication_profile_sha256": digest(canonical_json(authentication)),
+        "connection_id": profile["connection_id"],
+        "connection_request_sha256": digest(canonical_json(request)),
+        "application_project_id": request["application_project_id"],
+        "environment_id": request["environment_id"],
+        "identity_binding": None
+        if pins is None
+        else [pins[key] for key in ("identity_id", "generation", "intent_digest")],
+        "destination_sha256": digest(canonical_json(destination)),
+        "smtp_profile": None
+        if smtp is None
+        else {
+            "profile_id": smtp["profile_id"],
+            "revision": smtp["revision"],
+            "profile_sha256": digest(canonical_json(smtp)),
+        },
+        "tools": [encoded_tool],
+    }
+    definition_id = digest(
+        canonical_json(
+            [
+                request["target"]["kind"],
+                request["target"]["definition_id"],
+                profile["transport"],
+                definition["protocol_revision"],
+            ]
+        )
+    )
+    edges = []
+    for kind, identity, field, artifact_id in [
+        (
+            "definition",
+            definition_id,
+            "implementation",
+            definition["implementation"]["artifact_id"],
+        ),
+        *(
+            ("tool", tool["tool_id"], field, tool[field + "_artifact_id"])
+            for field in ("input_schema", "output_schema", "model_metadata")
+        ),
+    ]:
+        artifact = next(row for row in manifest["artifacts"] if row["artifact_id"] == artifact_id)
+        edges.append(
+            dict(
+                owner_kind=kind,
+                owner_id=identity,
+                field=field,
+                artifact_id=artifact_id,
+                artifact_sha256=artifact["digest"],
+                artifact_kind=artifact["kind"],
+                digest_kind=artifact["digest_kind"],
+            )
+        )
+    edges.sort(key=lambda row: tuple(row.values()))
+    carrier = next(
+        row for row in manifest["artifacts"] if row["digest"] == digest(original.raw_registry)
+    )
+    return {
+        "version": 1,
+        "scope": "native-protocol-declaration-correspondence",
+        "selection": "one_native",
+        "payload_sha256": digest(original.raw_payload),
+        "manifest_sha256": digest(original.raw_manifest),
+        "registry_sha256": digest(original.raw_registry),
+        "registry_content_sha256": registry["digest"],
+        "registry_artifact_id": carrier["artifact_id"],
+        "profiles": [encoded_profile],
+        "artifact_references": edges,
+        "remaining_native_profile_ids": [],
+        "unchecked_current_authority_profile_ids": [profile["profile_id"]],
+        "qualified_for_runtime": False,
+    }

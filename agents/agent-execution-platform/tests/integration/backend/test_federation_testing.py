@@ -398,6 +398,15 @@ def serve_tls(config_path):
             return JSONResponse({"error": "invalid_grant"}, 400)
         (directory / (code + ".json")).unlink()
         fixture.observe_token_request(directory)
+        # Declared issuer inputs apply only after the actual exchange checks.
+        # Record only the refusal type and request number, never code or token.
+        for failure, status, error in (
+            ("unavailable", 503, "temporarily_unavailable"),
+            ("disabled", 400, "invalid_grant"),
+        ):
+            if (directory / ("token-" + failure)).exists():
+                fixture.protected_file(directory / f"token-refusal-{len(prior)}", failure.encode())
+                return JSONResponse({"error": error}, status)
         return JSONResponse(
             {"id_token": issued["id_token"], "token_type": "Bearer", "expires_in": 600}
         )
@@ -424,21 +433,8 @@ def serve_tls(config_path):
     ).run(sockets=[listener])
 
 
-@pytest.fixture
-def trial(database, monkeypatch, request):
-    request.node.user_properties.append(
-        (
-            "fixture_container",
-            json.dumps(
-                {
-                    "id": database.container_id,
-                    "owner": database.owner,
-                    "volumes": database.volume_ids,
-                    "directory": str(database.directory),
-                }
-            ),
-        )
-    )
+def configure_tls_issuer(monkeypatch):
+    """Use the same loopback issuer and policy with or without a staged candidate."""
     write, popen = fixture.protected_file, fixture.subprocess.Popen
 
     def configure(path, content):
@@ -460,6 +456,24 @@ def trial(database, monkeypatch, request):
 
     monkeypatch.setattr(fixture, "protected_file", configure)
     monkeypatch.setattr(fixture.subprocess, "Popen", launch)
+
+
+@pytest.fixture
+def trial(database, monkeypatch, request):
+    request.node.user_properties.append(
+        (
+            "fixture_container",
+            json.dumps(
+                {
+                    "id": database.container_id,
+                    "owner": database.owner,
+                    "volumes": database.volume_ids,
+                    "directory": str(database.directory),
+                }
+            ),
+        )
+    )
+    configure_tls_issuer(monkeypatch)
     protocol = fixture.ProtocolFixture(database, federation_staging=True)
     protocol.tenant += getattr(request, "param", "")
     with protocol as p:

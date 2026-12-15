@@ -26,9 +26,17 @@ unchanged; current postimages are accepted exclusively, and mixed or historical
 bytes fail current composition. The current human-access generation case joins
 the mandatory OpenAPI and domain-schema generation cases. Current postimages
 also bind the accepted catalog/extension contracts, strict-JSON node limits and
-package/catalog proof cases. The client domain pin follows that reviewed source;
-the frozen corpus and historical input inventory remain unchanged. Agreement
-with these pins is a prerequisite, not a fresh full-driver qualification.
+package/catalog proof cases. They bind the current duty-policy identity,
+access catalog, generated client checks, package resources and release
+verifier cleanup cases. The original release test hash remains in the
+historical inventory. Current validation requires its reviewed successor
+and the same mandatory signature checks. The client domain pin follows
+that source. Both parity tests bind the 243 browser definitions, including
+the six Run, task group and task projection types. They check
+that the 60 server-only definitions remain outside the browser schema.
+Changing either test invalidates the current composition. The frozen
+corpus and historical inventory remain unchanged.
+Matching pins alone cannot qualify the full driver.
 The driver requires Python 3.12, uv 0.13.10, Node 26 and npm 11.20.0. Use the
 exact tools in a scoped environment; newer global installations do not satisfy
 these version checks. Its local deployment dependency is verified against the

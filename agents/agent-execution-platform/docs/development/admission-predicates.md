@@ -108,8 +108,12 @@ Request byte and JSON-depth limits precede admission. Duplicate keys, nonfinite
 values, malformed UTF-8, unsupported fields and schema violations deny the body.
 The actual parsed request must equal `expected_request` while preserving scalar
 types and array order. JSON whitespace, object-key order and equivalent string
-escaping may differ. The pinned request schema must be a supported draft 2020-12
-schema; references resolve only from in-memory resources, without fetching
+escaping may differ. Each number must use the canonical spelling from the
+approved plan. Reject negative integer zero and alternative representations
+even if decoding would round them to the approved value. The
+[numeric boundary tests](../../tests/unit/admission_model/test_plan_numbers.py)
+cover these cases. The pinned request schema must be a supported draft 2020-12
+schema. References resolve only from in-memory resources, without fetching
 network or filesystem content.
 
 `store` and `background` must be explicitly `False`, and `truncation` must be
@@ -123,8 +127,44 @@ custody classification of text.
 There is no translation, fallback or implicit admission of embeddings, native
 Messages or typed scoring. Their separate qualification remains explicit in
 [model provider administration](../contracts/behavior/model-provider-administration.md).
-There is no response-stream validation, dispatch slot, retry ledger or provider
-call here. Storage flags do not demonstrate provider retention behavior.
+Request admission creates no dispatch slot, retry ledger or provider call.
+Storage flags do not demonstrate provider retention behavior.
+
+## Responses function-call streams
+
+Use [`check_dispatched_stream`](../../src/ai_support/response_dispatch.py)
+with verified `PreparedModelInput` and `ModelDispatchEvidence` originals,
+their independent digests and the original policy, wire and schema evidence.
+Supply the received and upstream bodies with their protected artifact IDs.
+Check each body against its own exact digest and the same authorized plan.
+The actual request byte count covers the upstream body, including any JSON
+whitespace. The claim must precede expiry. Check the request ID and
+upstream digest supplied by the transport owner before reading a chunk.
+
+The [stream checker](../../src/ai_support/response_stream.py) supports the
+bounded function-call profile in the [runtime fixtures](../contracts/fixtures/runtime.json).
+Pass nonempty decoded byte chunks. This profile accepts LF-delimited SSE
+frames with one data line and an optional matching event name. Count the
+full framing toward the response and event byte bounds. Validate each
+event with the pinned schema. Track each call by its item and call IDs,
+even when multiple calls have the same name. Preserve exact argument
+fragments and validate each final object against its approved tool schema.
+Compare the complete ordered output and wait for the transport owner's
+end confirmation after the last byte. A valid terminal event followed
+by a timeout or extra data still fails.
+
+The [streaming event reference](https://developers.openai.com/api/reference/resources/responses/streaming-events)
+and [function calling guide](https://developers.openai.com/api/docs/guides/function-calling#streaming)
+describe the native events. The exact deployed profile still needs separate
+qualification. This checker returns only untrusted function proposals and
+protected usage observations. Text, reasoning and mixed output streams
+require their own validated handling. Missing usage stays unknown. No
+failure releases funds, retries a request or grants tool execution.
+The gateway owns the transport deadline and durable receipt. The
+application must check every call again before execution.
+
+Run `python -m pytest tests/unit/test_response_stream.py tests/unit/test_response_dispatch.py`
+to exercise the synthetic stream and retained-request comparisons.
 
 ## Desired configuration and activation
 

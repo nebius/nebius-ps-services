@@ -23,6 +23,7 @@ def probe(monkeypatch):
 def candidate(probe, tmp_path):
     for relative in (
         "docs/contracts/schemas/domain.schema.json",
+        "src/ai_support/data/schemas/domain.schema.json",
         "frontend/src/lib/generated/runtime.schema.json",
     ):
         path = tmp_path / relative
@@ -36,6 +37,40 @@ def rewrite(root, relative, mutation):
     value = json.loads(path.read_bytes())
     mutation(value["$defs"])
     path.write_text(json.dumps(value))
+
+
+@pytest.mark.parametrize(
+    ("path", "reason"),
+    [
+        ("frontend/src/lib/generated/runtime.schema.json", "Browser Run projection changed"),
+        ("src/ai_support/data/schemas/domain.schema.json", "Server Run projection changed"),
+    ],
+)
+def test_run_projection_is_exact_on_both_sides(probe, candidate, path, reason):
+    def change(definitions):
+        definitions["TaskView"]["required"].remove("effective_extension_versions")
+
+    rewrite(candidate, path, change)
+    with pytest.raises(AssertionError, match=reason):
+        probe.closure(candidate, candidate)
+
+
+def test_server_pins_cannot_be_imported_by_the_browser(probe, candidate):
+    def change(definitions):
+        definitions["ProjectModelDraftSourcePins"] = {"type": "object"}
+
+    rewrite(candidate, "frontend/src/lib/generated/runtime.schema.json", change)
+    with pytest.raises(AssertionError):
+        probe.closure(candidate, candidate)
+
+
+def test_private_control_drift_is_still_checked_at_its_owner(probe, candidate):
+    def change(definitions):
+        definitions["ProjectModelDraftSourcePins"]["additionalProperties"] = True
+
+    rewrite(candidate, "src/ai_support/data/schemas/domain.schema.json", change)
+    with pytest.raises(AssertionError, match="Server projection changed"):
+        probe.closure(candidate, candidate)
 
 
 def test_reviewed_extensions_preserve_original_closures_and_prior_api_probe(

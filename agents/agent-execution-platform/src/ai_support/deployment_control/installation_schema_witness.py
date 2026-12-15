@@ -13,7 +13,9 @@ class _SchemaWitness(_Witness):
         super().__init__(originals, payload_raw, journal)
         self.key = (
             originals.journal.installation.value["witness"]["namespace"]
-            + "/schema_initializations/"
+            + "/"
+            + originals.profile.witness_namespace("schema")
+            + "/"
             + scope_hash(originals.journal.scope)
         )
 
@@ -22,7 +24,8 @@ class _SchemaWitness(_Witness):
         payload = strict_json(self.payload_raw)
         raw = canonical_json(
             {
-                "format": "aep.installation-schema-witness.v1",
+                "format": self.originals.profile.format("schema-witness"),
+                **self.originals.profile.extra_fields,
                 "schema": payload["schema"],
                 "database_origin": payload["origin"],
                 "witness": self.originals.journal.installation.value["witness"],

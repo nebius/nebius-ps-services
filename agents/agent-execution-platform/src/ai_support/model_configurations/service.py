@@ -26,6 +26,22 @@ from ai_support.model_connections.service import (
 from ai_support.pagination import Page
 
 
+def validate_save(value, identity=None):
+    """One family validator before any receipt lookup, including exact replay."""
+    if identity is not None:
+        validate_identity(identity)
+        if not exact_integer(value["expected_revision"], 1):
+            fail(422)
+    validate_text(value)
+    # Canonical JSON equates integral floats with integers; reject them before
+    # a receipt can bypass the new-save settings checks.
+    if any(
+        not exact_integer(value["settings"][field], 0 if field == "max_cost_microunits" else 1)
+        for field in LIMITS
+    ):
+        fail(422)
+
+
 class ModelConfigurations:
     def __init__(self, db, domain, session, project, approvals):
         self.db, self.domain, self.session = db, domain, session
@@ -327,21 +343,7 @@ def install_routes(
     def save_transaction(request, tenant, project, value, identity):
         with domain.session(request, project, tenant, content=True) as (db, session, _):
             key = domain.mutation(request, session, "project.models.manage", origin)
-            if identity is not None:
-                validate_identity(identity)
-                if not exact_integer(value["expected_revision"], 1):
-                    fail(422)
-            validate_text(value)
-            # RFC 8785 gives integral floats the same request digest as integers.
-            # Validate canonical integer intent before receipt lookup as well as
-            # during new-save declaration checks, which a replay bypasses.
-            if any(
-                not exact_integer(
-                    value["settings"][field], 0 if field == "max_cost_microunits" else 1
-                )
-                for field in LIMITS
-            ):
-                fail(422)
+            validate_save(value, identity)
             service = ModelConfigurations(db, domain, session, project, approvals)
             operation = (
                 "create_" if identity is None else "revise_"
@@ -387,6 +389,16 @@ def install_routes(
                 fail(422)
             service = ModelConfigurations(db, domain, session, project, approvals)
             operations = ModelOperations(service, request)
+
+            def admit(_):
+                if kind == "activate":
+                    from ai_support.model_configurations.publication_admission import (
+                        admit_publication,
+                    )
+
+                    return admit_publication(service, request, identity, value)
+                return operations.admit(kind, identity, value, relay=qualification_relay)
+
             result = domain.admitted(
                 db,
                 session,
@@ -394,7 +406,7 @@ def install_routes(
                 kind + "_project_model_configuration",
                 request.url.path,
                 value,
-                lambda _: operations.admit(kind, identity, value, relay=qualification_relay),
+                admit,
             )
             operations.authorize(result[1])
         return result
@@ -431,6 +443,10 @@ def install_routes(
     @app.post(base + "/{id}/disable", operation_id="disable_project_model_configuration")
     async def disable(request: Request, tenant_id: str, application_project_id: str, id: str):
         return await operation(request, tenant_id, application_project_id, id, "disable")
+
+    @app.post(base + "/{id}/activate", operation_id="activate_project_model_configuration")
+    async def activate(request: Request, tenant_id: str, application_project_id: str, id: str):
+        return await operation(request, tenant_id, application_project_id, id, "activate")
 
     @app.get(base + "/operations/{id}", operation_id="get_project_model_operation")
     def operation_status(request: Request, tenant_id: str, application_project_id: str, id: str):

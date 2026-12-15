@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from ai_support.contracts import canonical_json, strict_json
 from ai_support.local_operators.journal import digest, sha, shape, text
 
+from .installation_domain_profiles import origin_profile
 from .installation_intent_state import protected, require
 
 AUTHORITY_FILE = "application-schema-authority.json"
@@ -29,8 +30,10 @@ def validate_projection(value, database_origin):
     """Closed structural join, never dispatch permission."""
     shape(value, {"origin", "units"})
     origin = value["origin"]
-    shape(origin, ORIGIN_FIELDS)
-    require(origin["format"] == "aep.installation-schema-origin.v1")
+    profile = origin_profile(database_origin)
+    shape(origin, ORIGIN_FIELDS | set(profile.extra_fields))
+    require(origin["format"] == profile.format("schema-origin"))
+    require(all(origin[key] == expected for key, expected in profile.extra_fields.items()))
     for key in ORIGIN_FIELDS:
         if key.endswith("_sha256"):
             sha(origin[key])
@@ -38,12 +41,15 @@ def validate_projection(value, database_origin):
         text(origin[key])
     require(origin["database_origin_sha256"] == digest(canonical_json(database_origin)))
     require(origin["operation_id"] != database_origin["operation_id"])
-    require(type(origin["target_version"]) is int and origin["target_version"] == 60)
     require(
-        type(origin["postconditions_version"]) is int and origin["postconditions_version"] == 10
+        type(origin["target_version"]) is int and origin["target_version"] == profile.target_version
+    )
+    require(
+        type(origin["postconditions_version"]) is int
+        and origin["postconditions_version"] == profile.postconditions_version
     )
     units = value["units"]
-    require(type(units) is list and len(units) == 60)
+    require(type(units) is list and len(units) == profile.target_version)
     for version, unit in enumerate(units, 1):
         shape(unit, {"version", "checksum"})
         require(type(unit["version"]) is int and unit["version"] == version)
@@ -61,7 +67,10 @@ class _SchemaAuthority:
         return strict_json(self.raw)
 
     def recheck(self):
-        require(protected(self.database.root / AUTHORITY_FILE) == self.raw)
+        require(
+            protected(self.database.root / self.database.profile.file("schema-authority"))
+            == self.raw
+        )
 
     def projection(self, database_origin, captured):
         value = self.value
@@ -74,7 +83,8 @@ class _SchemaAuthority:
             == {"artifact_id": value["wheel_artifact_id"], "sha256": value["wheel_sha256"]}
         )
         origin = {
-            "format": "aep.installation-schema-origin.v1",
+            "format": self.database.profile.format("schema-origin"),
+            **self.database.profile.extra_fields,
             "authority_sha256": digest(self.raw),
             "database_origin_sha256": digest(canonical_json(database_origin)),
             **{
@@ -103,12 +113,14 @@ class _SchemaAuthority:
 
 
 def _load(database):
-    raw = protected(database.root / AUTHORITY_FILE)
+    profile = database.profile
+    raw = protected(database.root / profile.file("schema-authority"))
     value = strict_json(raw)
     shape(
         value,
         {
             "format",
+            *profile.extra_fields,
             "database_authority_sha256",
             "operation_id",
             "release_manifest_sha256",
@@ -119,7 +131,9 @@ def _load(database):
         },
     )
     require(
-        value["format"] == "aep.installation-schema-authority.v1" and raw == canonical_json(value)
+        value["format"] == profile.format("schema-authority")
+        and raw == canonical_json(value)
+        and all(value[key] == expected for key, expected in profile.extra_fields.items())
     )
     for key in value:
         if key.endswith("_sha256"):

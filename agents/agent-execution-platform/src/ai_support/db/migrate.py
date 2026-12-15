@@ -7,8 +7,7 @@ from psycopg import sql
 
 from ai_support.db.application_migrations import migrate_application
 from ai_support.db.binding import check_identity, validate_binding, validate_connection
-from ai_support.db.foundation_migration import migrate_domain_records
-from ai_support.domain_budgets.migration import migrate_knowledge_budgets, migrate_memory_budgets
+from ai_support.db.domain_migrations import migrate_domain
 
 DOMAINS = {"application_db", "knowledge_db", "memory_db"}
 
@@ -80,10 +79,6 @@ def migrate(database_urls, bindings):
                 ).format(ledger)
             )
             if domain == "application_db":
-                migrate_application(connection, ledger, runtime)
+                migrate_application(connection, ledger, binding)
             else:
-                migrate_domain_records(connection, ledger, runtime)
-                if domain == "knowledge_db":
-                    migrate_knowledge_budgets(connection, ledger, runtime)
-                else:
-                    migrate_memory_budgets(connection, ledger, runtime)
+                migrate_domain(connection, ledger, binding)

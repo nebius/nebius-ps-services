@@ -6,6 +6,11 @@ original, journal, database and schema authorities, actual signatures/review and
 the ordinary wheel/migration sidecar. Its bounded result is diagnostic metadata,
 not a reusable capability or permission to enroll, activate or recover.
 
+This observer is fixed to the application database. Its original-custody call
+selects `application_db` explicitly; callers cannot select Knowledge or Memory
+through this interface. Shared initialization fixtures must retain that same
+application-only boundary when adapting their domain-aware inputs.
+
 ## Existing state only
 
 The invocation requires the protected reservation to be `observed` and the local

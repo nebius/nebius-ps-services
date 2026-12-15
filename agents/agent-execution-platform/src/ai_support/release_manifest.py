@@ -103,6 +103,9 @@ def verify_release_manifest(
             key_digest=key_digest,
             cosign_executable=cosign_executable,
         )
+    except _protected_key._CleanupPending:
+        # Preserve the original handle and retained directory for cleanup custody.
+        raise
     except ValueError as error:
         raise ValueError("release_" + str(error)) from None
     except RuntimeError:

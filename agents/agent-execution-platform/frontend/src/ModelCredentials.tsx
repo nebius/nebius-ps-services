@@ -186,6 +186,9 @@ function CredentialPanel({
         body,
         key,
       );
+      if (admitted !== epoch.current) return;
+      if (result.status !== 202)
+        throw new Error("Credential admission unconfirmed");
       const operation = checkedModelCredentialOperation(
         result.value,
         connection,
@@ -230,6 +233,9 @@ function CredentialPanel({
           ? modelCredentialOperationPath(connection, marker.operationId)
           : modelCredentialLookupPath(connection, marker.operationKey),
       );
+      if (admitted !== epoch.current) return;
+      if (result.status !== 200)
+        throw new Error("Credential status unconfirmed");
       const operation = checkedModelCredentialOperation(
         result.value,
         connection,
@@ -282,6 +288,8 @@ function CredentialPanel({
         modelConnectionPath(connection),
       );
       if (admitted !== epoch.current) return;
+      if (detail.status !== 200)
+        throw new Error("Incomplete connection detail");
       const current = currentModelCredentialConnection(
         detail.value,
         connection,
@@ -296,6 +304,8 @@ function CredentialPanel({
         command,
         crypto.randomUUID(),
       );
+      if (admitted !== epoch.current) return;
+      if (result.status !== 200) throw new Error("Reconciliation unconfirmed");
       const operation = checkedModelCredentialOperation(
         result.value,
         connection,

@@ -19,11 +19,11 @@ from websockets.exceptions import ConnectionClosedOK, WebSocketException
 from websockets.typing import Subprotocol
 
 from ai_support.contracts import strict_json
+from ai_support.deployment_control import current_worker_credential_contract as contract
 from ai_support.deployment_control import kubernetes_ownership as kube
 from ai_support.deployment_control import kubernetes_worker_ownership as worker
-from ai_support.deployment_control import worker_credential_contract as contract
+from ai_support.deployment_control.current_worker_inputs import WorkerInputs, read_worker_inputs
 from ai_support.deployment_control.inputs import protected_read
-from ai_support.deployment_control.worker_inputs import WorkerInputs, read_worker_inputs
 from ai_support.login_credentials import KubernetesRuntime
 
 SUBPROTOCOL = Subprotocol("v5.channel.k8s.io")

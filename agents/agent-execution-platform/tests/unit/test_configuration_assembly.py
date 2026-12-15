@@ -129,9 +129,14 @@ def inputs(tmp_path, monkeypatch):
     (package / "schemas/domain.schema.json").write_bytes(
         (DATA / "schemas/domain.schema.json").read_bytes()
     )
-    (package / "human-access.json").write_bytes((DATA / "human-access.json").read_bytes())
+    (package / "current-human-access.json").write_bytes(
+        (DATA / "current-human-access.json").read_bytes()
+    )
     runtime_resource(package)
     monkeypatch.setattr(owner, "DATA", package)
+    from ai_support import human_access_catalog
+
+    monkeypatch.setattr(human_access_catalog, "DATA", package)
     domain = json.loads((ROOT / "docs/contracts/fixtures/domain.json").read_text())
     payload = next(
         row["value"] for row in domain["fixtures"] if row["name"] == "DeploymentProfile-valid"
@@ -393,6 +398,68 @@ def test_signed_payload_must_pass_shared_resource_budget_semantics(native_inputs
         owner.verify_and_assemble_configuration(**native_inputs, cancel_event=threading.Event())
 
 
+@pytest.mark.parametrize(
+    "case",
+    [
+        row
+        for row in json.loads((ROOT / "docs/contracts/fixtures/resources.json").read_text())[
+            "cases"
+        ]
+        if row["name"]
+        in {
+            "explicit-below-100MiB",
+            "exact-response-reserve",
+            "one-byte-response-deficit",
+            "fractional-clipped-stop-equality",
+            "fractional-small-boundaries",
+            "rounded-boundary-collapse",
+            "safe-integer-intermediates",
+        }
+    ],
+    ids=lambda case: case["name"],
+)
+def test_signed_current_resource_arithmetic_preserves_original_assembly(
+    native_inputs, monkeypatch, case
+):
+    """Fresh genuine signatures; no semantic or authentication replacement."""
+    payload = strict_json(native_inputs["raw_payload"])
+    policy = next(change["value"] for change in case["mutations"] if change["path"] == ["policy"])
+    payload["spec"]["resource_management"] = copy.deepcopy(policy)
+    configuration(native_inputs, payload)
+    original = owner._schemas
+    captures = []
+
+    def capture():
+        snapshot = original()
+        captures.append(sha(snapshot[2]))
+        return snapshot
+
+    monkeypatch.setattr(owner, "_schemas", capture)
+    before = copy.deepcopy(native_inputs)
+    if case["expected_codes"]:
+        with pytest.raises(ValueError, match="^configuration_assembly_profile$"):
+            owner.verify_and_assemble_configuration(**native_inputs, cancel_event=threading.Event())
+        assert len(captures) == 1
+    else:
+        result = owner.verify_and_assemble_configuration(
+            **native_inputs, cancel_event=threading.Event()
+        )
+        assert strict_json(result.profile_bytes)["spec"]["resource_management"] == policy
+        assert captures == [result.schema_sha256]
+        assert result.qualified_for_runtime is False
+    assert native_inputs == before
+
+
+@pytest.mark.parametrize("selected", [True, False])
+def test_signed_selected_and_unselected_recovery_reference_refuses(native_inputs, selected):
+    payload = strict_json(native_inputs["raw_payload"])
+    profiles = payload["spec"]["resource_management"]["workload_profiles"]
+    profiles[0 if selected else 1]["recovery"]["metric_rules"][0]["signal_slot"] = "foreign"
+    configuration(native_inputs, payload)
+    with pytest.raises(ValueError, match="^configuration_assembly_profile$"):
+        owner.verify_and_assemble_configuration(**native_inputs, cancel_event=threading.Event())
+
+
 @pytest.mark.parametrize("field", ["max_pending_runs_per_tenant", "max_pending_runs_global"])
 def test_signed_distributed_policy_rejects_inverted_scope_order(native_inputs, field):
     payload = strict_json(native_inputs["raw_payload"])
@@ -602,7 +669,7 @@ def reference_candidate(arguments, case="success", *, workload_identity=False):
     manifest["artifacts"].append(carrier)
     arguments["artifact_bytes_by_id"] = install_contents(registry, manifest)
     arguments["workload_identity_artifact_bytes_by_id"] = {}
-    catalog = (DATA / "human-access.json").read_bytes()
+    catalog = (DATA / "current-human-access.json").read_bytes()
     profile["spec"]["human_access"]["permission_catalog_digest"] = sha(catalog)
     permission_artifact = copy.deepcopy(carrier)
     permission_artifact.update(
@@ -979,7 +1046,12 @@ def test_reference_registry_uses_the_same_single_captured_schema(
     path.write_bytes(raw)
     runtime_resource(tmp_path)
     monkeypatch.setattr(owner, "DATA", tmp_path)
-    (tmp_path / "human-access.json").write_bytes((DATA / "human-access.json").read_bytes())
+    (tmp_path / "current-human-access.json").write_bytes(
+        (DATA / "current-human-access.json").read_bytes()
+    )
+    from ai_support import human_access_catalog
+
+    monkeypatch.setattr(human_access_catalog, "DATA", tmp_path)
     release(native_inputs, raw)
     reference_candidate(native_inputs)
     original = owner._schemas

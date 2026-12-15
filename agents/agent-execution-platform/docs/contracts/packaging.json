@@ -331,7 +331,23 @@
       "name": "aep-schema",
       "kind": "schema",
       "origin": "first_party",
-      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification. Contains independently targeted Application, Knowledge and Memory migration sets, checksums and ledgers.",
+      "qualification": "Exact application migration manifest, wheel dependency, checksums and installation postconditions require qualification. No SQL authority follows from artifact validity.",
+      "status": "not-run"
+    },
+    {
+      "id": "schema:aep-knowledge-schema",
+      "name": "aep-knowledge-schema",
+      "kind": "schema",
+      "origin": "first_party",
+      "qualification": "Fixed knowledge M1/M2 manifest with exact selected wheel dependency and fresh postconditions 1. Signed capture is not SQL creation or enrollment authority.",
+      "status": "not-run"
+    },
+    {
+      "id": "schema:aep-memory-schema",
+      "name": "aep-memory-schema",
+      "kind": "schema",
+      "origin": "first_party",
+      "qualification": "Fixed memory M1/M2 manifest with exact selected wheel dependency and fresh postconditions 1. Signed capture is not SQL creation or enrollment authority.",
       "status": "not-run"
     },
     {
@@ -1426,7 +1442,9 @@
         "image:aep-backend",
         "schema:aep-schema",
         "policy:aep-policy",
-        "chart:aep"
+        "chart:aep",
+        "schema:aep-knowledge-schema",
+        "schema:aep-memory-schema"
       ],
       "chart_id": "chart:aep",
       "owner": "lifecycle-jobs",
@@ -1674,6 +1692,28 @@
       "condition": "baseline",
       "runtime_profile": "job",
       "entrypoint": "Reserve original protected installation intent and verify namespace custody before protected initialization effects",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "protected-control",
+      "component_ids": [
+        "C-27"
+      ],
+      "artifact_ids": [
+        "image:aep-backend",
+        "chart:aep"
+      ],
+      "chart_id": "chart:aep",
+      "owner": "lifecycle-jobs",
+      "release_instances": "one immutable lifecycle profile per operation and attempt",
+      "kind": "Job",
+      "condition": "baseline",
+      "runtime_profile": "job",
+      "entrypoint": "/opt/aep/venv/bin/python -I -B -m ai_support.deployment_control.control_supervisor serve",
       "acceptance_ids": [
         "P-29",
         "P-30",

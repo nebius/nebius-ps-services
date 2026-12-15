@@ -62,7 +62,7 @@ class SpecialistContractError(ValueError):
     __slots__ = ("_code",)
 
     def __init__(self, code: str):
-        if code not in _ERRORS:
+        if type(code) is not str or code not in _ERRORS:
             raise ValueError("Unknown specialist rejection category")
         super().__init__("Specialist contract rejected: " + code)
         self._code = code
@@ -77,18 +77,43 @@ def _require(condition: bool, code: str) -> None:
         raise SpecialistContractError(code)
 
 
+def _preflight(value: Any) -> None:
+    """Reject foreign values before serializers or schema validators inspect them."""
+    kind = type(value)
+    if kind is dict:
+        _require(all(type(key) is str for key in value), "schema")
+        for child in value.values():
+            _preflight(child)
+    elif kind is list:
+        for child in value:
+            _preflight(child)
+    else:
+        _require(
+            value is None or kind is str or kind is int or kind is float or kind is bool,
+            "schema",
+        )
+
+
 def _freeze(value: Any) -> Any:
     if type(value) is dict:
         _require(all(type(key) is str for key in value), "schema")
         return MappingProxyType({key: _freeze(item) for key, item in value.items()})
     if type(value) is list:
         return tuple(_freeze(item) for item in value)
-    _require(type(value) in (str, int, float, bool, type(None)), "schema")
+    _require(
+        value is None
+        or type(value) is str
+        or type(value) is int
+        or type(value) is float
+        or type(value) is bool,
+        "schema",
+    )
     return value
 
 
 def _snapshot(value: Any) -> Any:
     try:
+        _preflight(value)
         canonical_json(value)
         return _freeze(value)
     except (ValueError, TypeError, UnicodeError, RecursionError):
@@ -148,13 +173,16 @@ class BindingContext:
             ),
             "scope",
         )
-        _require(type(self.slots) in (list, tuple), "identity")
+        _require(type(self.slots) is list or type(self.slots) is tuple, "identity")
         _require(all(type(slot) is TrustedBindingSlot for slot in self.slots), "identity")
         _require(type(self.purpose_defaults) is dict, "schema")
-        _require(type(self.eligible_selections) in (list, tuple), "eligibility")
+        _require(
+            type(self.eligible_selections) is list or type(self.eligible_selections) is tuple,
+            "eligibility",
+        )
         eligible = []
         for pair in self.eligible_selections:
-            _require(type(pair) in (tuple, list) and len(pair) == 2, "eligibility")
+            _require((type(pair) is tuple or type(pair) is list) and len(pair) == 2, "eligibility")
             purpose, selection = pair
             _require(type(purpose) is str and purpose in _PURPOSES, "purpose")
             _require(type(selection) is dict, "selection")
@@ -215,6 +243,7 @@ class SpecialistContracts:
 
     def _validate(self, name: str, value: Any, code: str = "schema") -> Any:
         try:
+            _preflight(value)
             return self._registry.validate(name, value)
         except (ValueError, TypeError, RecursionError):
             raise SpecialistContractError(code) from None
@@ -358,7 +387,10 @@ class SpecialistContracts:
         self, requested: Sequence[dict[str, Any]], context: BindingContext
     ) -> tuple[BindingChoice, ...]:
         _require(type(context) is BindingContext, "identity")
-        _require(type(requested) in (tuple, list) and 3 <= len(requested) <= 9, "graph")
+        _require(
+            (type(requested) is tuple or type(requested) is list) and 3 <= len(requested) <= 9,
+            "graph",
+        )
         slots = {slot.slot_id: slot for slot in context.slots}
         _require(len(slots) == len(context.slots), "identity")
         rows: dict[str, dict[str, Any]] = {}

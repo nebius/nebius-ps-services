@@ -73,7 +73,7 @@ def policy(profiles):
             "consumer_id": "local-authentication",
         },
         "permission_catalog_digest": hashlib.sha256(
-            (DATA / "human-access.json").read_bytes()
+            (DATA / "current-human-access.json").read_bytes()
         ).hexdigest(),
         "approved_provider_profiles": profiles,
     }

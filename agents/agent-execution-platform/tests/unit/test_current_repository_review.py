@@ -162,6 +162,26 @@ def test_reverse_repository_fixture_server_uses_serialized_mode(monkeypatch, tmp
     assert "ai_support.native_profiles.service" in origins["modules"]
     assert "ai_support.credential_connections.service" in origins["modules"]
 
+    primary = tmp_path / "product-module-origins.json"
+    original = primary.read_bytes()
+    replica = tmp_path / "replica.json"
+    replica.write_bytes(config.read_bytes())
+    events.clear()
+    foundation.serve_protocol(replica)
+    assert events == ["binding", "application", "server"]
+    observations = tmp_path / "replica.json.observations"
+    assert observations.stat().st_mode & 0o777 == 0o700
+    secondary = observations / primary.name
+    assert secondary.stat().st_mode & 0o777 == 0o600
+    recorded = secondary.read_bytes()
+    modules = json.loads(recorded)["modules"]
+    assert modules["ai_support.api"] == origins["modules"]["ai_support.api"]
+    events.clear()
+    with pytest.raises(FileExistsError):
+        foundation.serve_protocol(replica)
+    assert primary.read_bytes() == original
+    assert secondary.read_bytes() == recorded
+
 
 @pytest.mark.parametrize(
     "collection", ["repositories", "native-integration-profiles", "connections"]

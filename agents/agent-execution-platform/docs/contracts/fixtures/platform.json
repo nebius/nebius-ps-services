@@ -3292,7 +3292,8 @@
         "max_children": 6,
         "max_parallel_children": 3,
         "max_model_steps": 20,
-        "max_duration_ms": 3600000
+        "max_duration_ms": 3600000,
+        "max_model_calls": 100
       }
     },
     {
@@ -3309,7 +3310,8 @@
         "max_parallel_children": 3,
         "max_model_steps": 20,
         "max_duration_ms": 3600000,
-        "extra": true
+        "extra": true,
+        "max_model_calls": 100
       }
     },
     {
@@ -4532,7 +4534,8 @@
     "max_children": 6,
     "max_parallel_children": 3,
     "max_model_steps": 20,
-    "max_duration_ms": 3600000
+    "max_duration_ms": 3600000,
+    "max_model_calls": 100
   },
   "profile_binding_base": {
     "settings": {
@@ -4586,7 +4589,8 @@
         "max_children": 6,
         "max_parallel_children": 3,
         "max_model_steps": 20,
-        "max_duration_ms": 3600000
+        "max_duration_ms": 3600000,
+        "max_model_calls": 100
       }
     ]
   },
@@ -4703,7 +4707,8 @@
               "max_children": 6,
               "max_parallel_children": 3,
               "max_model_steps": 20,
-              "max_duration_ms": 3600000
+              "max_duration_ms": 3600000,
+              "max_model_calls": 100
             },
             {
               "profile_id": "standard-test",
@@ -4714,7 +4719,8 @@
               "max_children": 6,
               "max_parallel_children": 3,
               "max_model_steps": 20,
-              "max_duration_ms": 3600000
+              "max_duration_ms": 3600000,
+              "max_model_calls": 100
             }
           ]
         }
@@ -4756,7 +4762,8 @@
               "max_children": 6,
               "max_parallel_children": 3,
               "max_model_steps": 20,
-              "max_duration_ms": 3600000
+              "max_duration_ms": 3600000,
+              "max_model_calls": 100
             },
             {
               "profile_id": "other",
@@ -4767,7 +4774,8 @@
               "max_children": 6,
               "max_parallel_children": 3,
               "max_model_steps": 20,
-              "max_duration_ms": 3600000
+              "max_duration_ms": 3600000,
+              "max_model_calls": 100
             },
             {
               "profile_id": "other",
@@ -4778,7 +4786,8 @@
               "max_children": 6,
               "max_parallel_children": 3,
               "max_model_steps": 20,
-              "max_duration_ms": 3600000
+              "max_duration_ms": 3600000,
+              "max_model_calls": 100
             }
           ]
         }
@@ -4804,7 +4813,8 @@
               "max_children": 6,
               "max_parallel_children": 3,
               "max_model_steps": 20,
-              "max_duration_ms": 3600000
+              "max_duration_ms": 3600000,
+              "max_model_calls": 100
             },
             {
               "profile_id": "other",
@@ -4815,7 +4825,8 @@
               "max_children": 1,
               "max_parallel_children": 3,
               "max_model_steps": 20,
-              "max_duration_ms": 3600000
+              "max_duration_ms": 3600000,
+              "max_model_calls": 100
             }
           ]
         }

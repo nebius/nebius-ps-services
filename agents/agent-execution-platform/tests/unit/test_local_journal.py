@@ -849,3 +849,122 @@ def test_no_unconditional_or_arbitrary_worker_command():
         ObjectVersion.parse(
             {"key": "wrong", "version_id": "v", "sha256": "a" * 64, "bytes": 1}, "journal/head"
         )
+
+
+@pytest.mark.parametrize("mode", ["cancel", "deadline", "late_cancel", "normal", "legacy"])
+def test_sdk_child_cancellation_reaps_exact_real_process(monkeypatch, mode):
+    """Inert real child tests process ownership; it supplies no product observation."""
+    import threading
+    import time
+
+    from ai_support import s3_io
+
+    cancel, launched = threading.Event(), threading.Event()
+    original, children = subprocess.Popen, []
+    script = "import sys,time; sys.stdin.buffer.read(); time.sleep(60)"
+    if mode in {"late_cancel", "normal", "legacy"}:
+        script = 'import sys; sys.stdin.buffer.read(); sys.stdout.buffer.write(b"inert-control")'
+
+    def launch(argv, **kwargs):
+        assert argv[1:] == ["-I", "-B", "-m", "ai_support.local_operators.journal_storage"]
+        child = original([argv[0], "-I", "-B", "-c", script], **kwargs)
+        children.append(child)
+        if mode == "late_cancel":
+            communicate = child.communicate
+
+            def finish(*args, **options):
+                result = communicate(*args, **options)
+                cancel.set()
+                return result
+
+            child.communicate = finish
+        launched.set()
+        return child
+
+    monkeypatch.setattr(s3_io.subprocess, "Popen", launch)
+    helper = None
+    if mode == "cancel":
+
+        def cancel_after_launch():
+            if launched.wait(5):
+                cancel.set()
+
+        helper = threading.Thread(target=cancel_after_launch)
+        helper.start()
+    owner = SDKChildOwner()
+    started = time.monotonic()
+    try:
+        result = owner.run(
+            "ai_support.local_operators.journal_storage",
+            {},
+            started + (0.25 if mode == "deadline" else 5),
+            cancel_event=None if mode == "legacy" else cancel,
+        )
+        assert result.local_quiescent and not owner._unreaped
+        assert result.output == (b"inert-control" if mode in {"normal", "legacy"} else None)
+        assert time.monotonic() - started < 3
+        assert len(children) == 1 and children[0].poll() is not None
+        with pytest.raises(ProcessLookupError):
+            os.kill(children[0].pid, 0)
+        assert children[0].stdin.closed and children[0].stdout.closed
+    finally:
+        cancel.set()
+        if helper:
+            helper.join(5)
+            assert not helper.is_alive()
+        for child in children:
+            if child.poll() is None:
+                child.kill()
+            child.wait(timeout=5)
+        assert owner.close()
+
+
+def test_sdk_cancelled_child_retained_when_cleanup_is_unconfirmed(monkeypatch):
+    import threading
+    import time
+
+    from ai_support import s3_io
+
+    original, children = subprocess.Popen, []
+    event = threading.Event()
+
+    def launch(argv, **kwargs):
+        child = original([argv[0], "-I", "-B", "-c", "import time; time.sleep(60)"], **kwargs)
+        children.append(child)
+        event.set()
+        return child
+
+    owner = SDKChildOwner()
+    reap = owner._reap
+    monkeypatch.setattr(s3_io.subprocess, "Popen", launch)
+    monkeypatch.setattr(owner, "_reap", lambda _child: False)
+    try:
+        result = owner.run(
+            "ai_support.local_operators.journal_storage",
+            {},
+            time.monotonic() + 5,
+            cancel_event=event,
+        )
+        assert result.output is None and not result.local_quiescent
+        assert owner._unreaped == set(children) and len(children) == 1
+        assert children[0].poll() is None
+    finally:
+        monkeypatch.setattr(owner, "_reap", reap)
+        assert owner.close() and not owner._unreaped
+        for child in children:
+            assert child.poll() is not None
+            with pytest.raises(ProcessLookupError):
+                os.kill(child.pid, 0)
+
+
+def test_sdk_pre_cancelled_child_has_no_launch(monkeypatch):
+    import threading
+    import time
+
+    event = threading.Event()
+    event.set()
+    monkeypatch.setattr(subprocess, "Popen", lambda *_a, **_k: pytest.fail("cancelled launch"))
+    result = SDKChildOwner().run(
+        "ai_support.local_operators.journal_storage", {}, time.monotonic() + 1, cancel_event=event
+    )
+    assert result.output is None and result.local_quiescent

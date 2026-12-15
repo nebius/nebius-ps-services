@@ -9,7 +9,7 @@ import pytest
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from tests.fixtures.installation_database import TLSDatabaseFixture, synthetic_payload
-from tests.fixtures.installation_schema import synthetic_projection
+from tests.fixtures.installation_schema import synthetic_application_context, synthetic_projection
 from tests.unit.test_local_journal import entry_for
 
 from ai_support.contracts import canonical_json
@@ -39,7 +39,7 @@ def source():
         key = identity["deployment_id"], identity["environment_id"]
         with database.connect() as connection:
             lock_schema(connection)
-            create_schema(connection, payload["binding"], payload["schema"])
+            create_schema(connection, payload, synthetic_application_context(payload))
             insert_platform(
                 connection, key, identity["recovery_generation"], origin=payload["origin"]
             )

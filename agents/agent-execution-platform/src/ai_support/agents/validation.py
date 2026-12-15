@@ -43,6 +43,11 @@ _LIMITS = (
     "max_duration_seconds",
 )
 
+# The helper budget fields share their names with the corresponding safeguards.
+DRAFT_INTEGER_FIELDS = frozenset(
+    (*_LIMITS, "agent_revision", "configuration_revision", "max_output_tokens")
+)
+
 
 @dataclass(frozen=True, slots=True, repr=False)
 class _Candidate:
@@ -166,7 +171,8 @@ def check_configuration(settings, candidate: _Candidate | None):
     elif compiled is not None:
         budget = compiled["budget_profile"]
         if (
-            safeguards["max_cost_microunits"] > budget["max_cost_microunits"]
+            safeguards["max_model_calls"] > budget["max_model_calls"]
+            or safeguards["max_cost_microunits"] > budget["max_cost_microunits"]
             or safeguards["max_duration_seconds"] * 1000 > budget["max_duration_ms"]
             or safeguards["max_helpers"] > budget["max_children"]
             or safeguards["max_parallel_helpers"] > budget["max_parallel_children"]

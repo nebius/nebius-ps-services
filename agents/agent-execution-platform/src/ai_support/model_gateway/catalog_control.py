@@ -13,7 +13,7 @@ import psycopg
 from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
-from ai_support.deployment_control.registry import _bounds, _clock, _deadline, _guard, _owner
+from ai_support.deployment_control.registry import _bounds, _clock, _guard, _owner
 from ai_support.deployment_control.transport import peer_from_scope
 from ai_support.domain import CurrentAuthorityError, identifier
 from ai_support.model_connections.catalog_commands import staged_pins
@@ -23,7 +23,7 @@ from ai_support.model_connections.credentials import COLUMNS, NAMES, ModelCreden
 from .catalog_contracts import MAX_CATALOG_DISCOVERY_ITEMS, catalog_command
 from .contracts import GatewayError, require
 from .publication import lock_gateway
-from .registry import _designated
+from .registry import _GatewayObservation
 
 _COLUMNS = (
     "connection_id,credential_operation_id,generation,revision,principal_id,context,"
@@ -164,12 +164,7 @@ def _transition(control, db, value, operation, state, *, observation=None):
     return record
 
 
-def _claim(control, db, value, operation, gateway, staged, approval):
-    row = db.execute(
-        "SELECT record FROM aep.model_catalog_claims WHERE tenant_id=%s "
-        "AND application_project_id=%s AND operation_id=%s FOR UPDATE",
-        _key(value),
-    ).fetchone()
+def _claim(control, db, value, operation, gateway, staged, approval, row):
     if row is not None:
         require(operation["state"] == "held" and row[0]["gateway"] == gateway)
         return row[0]
@@ -278,8 +273,16 @@ def handle_catalog(control, action, scope, raw):
                 _bounds(db)
                 _owner(db, control.binding)
                 _guard(db, control.deployment, control.environment)
-                _designated(db, control.deployment, control.environment, peer)
-                _deadline(started)
+                observation = _GatewayObservation.capture(db, control, peer)
+                gateway = lock_gateway(
+                    db, deployment_id=observation.deployment, environment_id=observation.environment
+                )
+                require(
+                    value["expected_designation_revision"] == gateway["designation_revision"]
+                    and value["boot_epoch"] == gateway["boot_epoch"]
+                    and value["boot_id"] == gateway["boot_id"]
+                )
+                observation.check(db, started)
             with db.transaction():
                 started = time.monotonic()
                 _bounds(db)
@@ -292,35 +295,39 @@ def handle_catalog(control, action, scope, raw):
                     ).fetchone()
                     is not None
                 )
-                _guard(db, control.deployment, control.environment)
-                _designated(db, control.deployment, control.environment, peer)
-                gateway = lock_gateway(
-                    db, deployment_id=control.deployment, environment_id=control.environment
-                )
+                _guard(db, observation.deployment, observation.environment)
+                observation.check(db, started)
                 require(
-                    value["expected_designation_revision"] == gateway["designation_revision"]
-                    and value["boot_epoch"] == gateway["boot_epoch"]
-                    and value["boot_id"] == gateway["boot_id"]
+                    lock_gateway(
+                        db,
+                        deployment_id=observation.deployment,
+                        environment_id=observation.environment,
+                    )
+                    == gateway
                 )
                 if action == "discover":
                     result = _discover(control, db, value)
-                    _designated(db, control.deployment, control.environment, peer)
-                    _deadline(started)
+                    observation.check(db, started)
                     return result
                 captured = _operation(db, value)
+                # Only acquiring or using send authority depends on these
+                # deadlines. Retain late outcomes from the original gateway.
+                expiry = None
                 if action in {"claim", "dispatch"}:
                     staged, approval = _current(control, db, value, captured)
+                    expiry = min(captured["expires_at"], staged["eligible_until"])
                 operation = _operation(db, value, lock=True)
                 require(operation == captured)
+                row = db.execute(
+                    "SELECT record,dispatched_at,completion FROM aep.model_catalog_claims "
+                    "WHERE tenant_id=%s AND application_project_id=%s AND operation_id=%s "
+                    "FOR UPDATE",
+                    _key(value),
+                ).fetchone()
+                observation.check(db, started, operation_expiry=expiry)
                 if action == "claim":
-                    result = _claim(control, db, value, operation, gateway, staged, approval)
+                    result = _claim(control, db, value, operation, gateway, staged, approval, row)
                 else:
-                    row = db.execute(
-                        "SELECT record,dispatched_at,completion FROM aep.model_catalog_claims "
-                        "WHERE tenant_id=%s AND application_project_id=%s AND operation_id=%s "
-                        "FOR UPDATE",
-                        _key(value),
-                    ).fetchone()
                     require(
                         row is not None
                         and row[0]["claim_id"] == value["claim_id"]
@@ -343,8 +350,7 @@ def handle_catalog(control, action, scope, raw):
                         result = operation["record"]
                 if action in {"claim", "dispatch"}:
                     _current(control, db, value, captured)
-                _designated(db, control.deployment, control.environment, peer)
-                _deadline(started)
+                observation.check(db, started, operation_expiry=expiry)
             return result
     except (
         ValueError,

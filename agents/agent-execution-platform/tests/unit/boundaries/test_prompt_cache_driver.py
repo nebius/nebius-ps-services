@@ -79,6 +79,10 @@ def test_replacement_manifest_oracle_has_an_exact_static_pin(driver):
     relative = "tests/unit/test_release_manifest.py"
     assert (
         driver.FROZEN_INPUTS[relative]
+        == "c34f2e153de4b7b6cee098be2a66ab1e05b8f6d205d15b5328e88e0e8b17c9e9"
+    )
+    assert (
+        driver.CURRENT_POSTIMAGES[relative]
         == hashlib.sha256((driver.PROJECT / relative).read_bytes()).hexdigest()
     )
 
@@ -96,7 +100,13 @@ def test_current_sources_satisfy_reviewed_composition_and_not_historical_guard(d
         "docs/contracts/schemas/domain.schema.json",
         "src/ai_support/data/schemas/domain.schema.json",
         "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts",
+        "frontend/src/lib/contract-identity.test.tsx",
+        "frontend/src/lib/session.body.test.ts",
+        "frontend/src/test/foundation.test.ts",
         "tests/integration/test_prompt_cache_contract_parity.py",
+        "tests/unit/test_foundation_contract.py",
+        "tests/unit/test_release_manifest.py",
+        "tests/unit/test_package.py",
         "pyproject.toml",
         "uv.lock",
         "docs/contracts/human-access.json",

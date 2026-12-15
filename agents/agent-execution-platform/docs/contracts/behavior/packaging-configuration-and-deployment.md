@@ -50,6 +50,7 @@ Normative behavioral contract. Field definitions are owned by [domain schemas](.
   - [Initial frontend authorization surface](#initial-frontend-authorization-surface)
   - [Implementation and qualification boundary](#implementation-and-qualification-boundary)
 - [Deployment ownership observation — 2026-12-04](#deployment-ownership-observation--2026-12-04)
+- [Fixed Knowledge and Memory installation custody](#fixed-knowledge-and-memory-installation-custody)
 
 ## Ownership and publication matrix
 
@@ -236,8 +237,9 @@ The [capability administration contract](capability-registration-and-configurati
 ## Declarative configuration contract
 
 Required `DeploymentProfile.spec.agent_budget_profiles` supplies strict
-`AgentBudgetProfile` records with unique IDs and parallel-child limits no higher
-than total children. Required `spec.distributed_execution` supplies
+`AgentBudgetProfile` records with unique IDs, required exact max_model_calls from
+1 through 10000 and parallel-child limits no higher than total children. Model-call
+ceilings remain independent of model steps and tool calls. Required `spec.distributed_execution` supplies
 `DistributedExecutionPolicy`: release-bounded lifetime graph ceilings and positive
 project <= tenant <= global pending-Run limits. `spec.resource_management` remains
 the required resource policy. Compile these together with agent/template bindings;
@@ -1133,3 +1135,36 @@ Sources: [object UIDs](https://kubernetes.io/docs/concepts/overview/working-with
 [Job duplicate execution](https://kubernetes.io/docs/concepts/workloads/controllers/job/),
 [current GET semantics](https://kubernetes.io/docs/reference/using-api/api-concepts/#semantics-for-get-and-list),
 [Lease fields](https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/lease-v1/).
+
+## Fixed Knowledge and Memory installation custody
+
+The selected domain chooses a fixed source profile, never permission or a caller
+runner. Separately protected domain database/schema authorities join the genuine
+original installation and journal, signed profile/binding, exact schema artifact
+and selected ordinary wheel. Knowledge and Memory manifests retain unchanged
+M1/M2 and postconditions 1. Their ordinary packaged inventories and signed schema
+catalog entries depend on the exact `wheel:aep-python` instance.
+
+The composed application profile requires migration 66 and postconditions 16.
+M66 registers the accepted empty mandatory-duty assignment schema and adds its
+fixed catalog verification.
+M65 creates empty Case-worker bindings after M64 duty-policy storage and M63
+defaults. Current catalog verification includes exact Case, assignment, policy and defaults
+predicates without creating enrollment or authored originals. Dispatch verifies
+the actual contiguous ledger prefix, executes only missing units, and verifies
+the fixed current catalog on completion and replay without replaying historical
+DDL. Full installation verification retains the additional immutable checksum,
+origin and seal checks. All M1–M64 metadata and source closures remain unchanged.
+
+Fresh absent-schema creation commits immutable checksums and schema provenance
+with an empty domain-original relation. A separate witnessed database transition
+inserts the complete original plus original journal locator. Neither phase
+invents application platform tables, enrollment or allocation-purpose authority.
+Domain-separated witnesses preserve one dispatch and observation-only recovery;
+complete fixed catalog and exact canonical-byte readback are required.
+
+Available protected authority pairs, reservation and journal operations must be
+distinct and internally joined. No authoritative inventory of other workspaces
+is available at this interface, so global cross-workspace operation uniqueness
+remains a design/proof gap. Ambiguity fails closed. See the
+[implementation and evidence boundaries](../../development/domain-installation-custody.md).

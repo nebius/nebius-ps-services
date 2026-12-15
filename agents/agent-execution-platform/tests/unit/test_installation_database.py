@@ -10,13 +10,13 @@ from types import SimpleNamespace
 import pytest
 from tests.fixtures.installation_schema import schema_authority, synthetic_capture
 from tests.fixtures.lifecycle_identity import protected
+from tests.unit import test_local_journal
 from tests.unit.test_installation_issuer import issuance as issuance
 from tests.unit.test_installation_journal import journal as journal
 from tests.unit.test_installation_originals import original as original
 from tests.unit.test_installation_originals import preflight as preflight
 from tests.unit.test_installation_witness import witness_owner as witness_owner
 from tests.unit.test_installation_witness import world as world
-from tests.unit.test_local_journal import inputs as inputs
 
 from ai_support.contracts import canonical_json, strict_json
 from ai_support.deployment_control import installation_database as owner
@@ -30,6 +30,8 @@ from ai_support.deployment_control.installation_journal_custody import (
 )
 from ai_support.deployment_control.installation_target import InstallationTargetCleanupPending
 from ai_support.local_operators.journal import digest
+
+journal_inputs = test_local_journal.inputs
 
 
 class SqlModel:
@@ -77,7 +79,10 @@ class SqlModel:
 
 
 class SchemaModel(SqlModel):
-    def run(self, mode, payload, captured, password, ca, end, cancel_event):
+    def run(self, mode, payload, captured, application_context, password, ca, end, cancel_event):
+        from ai_support.db.application_installation_context import _wire_context
+
+        self.context = _wire_context(application_context, payload)
         return super().run(
             mode,
             {"origin": payload["schema"]["origin"], "pin_record": payload["schema"]["units"]},
@@ -86,6 +91,16 @@ class SchemaModel(SqlModel):
             end,
             cancel_event,
         )
+
+
+@pytest.fixture
+def inputs(journal_inputs):
+    """Select matching unit identities before the journal assembles original bytes."""
+    values = copy.deepcopy(journal_inputs)
+    values[0]["spec"]["application_service_database_binding"].update(
+        deployment_id="deployment", environment_id="environment"
+    )
+    return values
 
 
 @pytest.fixture
@@ -116,7 +131,7 @@ def database(journal, monkeypatch):
         w.database_authority, w.captured.release_manifest_sha256, w.captured.manifest
     )
     protected(w.root / "application-schema-authority.json", canonical_json(w.schema_authority))
-    monkeypatch.setattr(owner, "capture_application_migrations", lambda *args, **kwargs: w.captured)
+    monkeypatch.setattr(owner, "capture_migrations", lambda *args, **kwargs: w.captured)
     monkeypatch.setattr(owner, "_schema_owner", lambda directory: w.schema_sql)
 
     def child(directory):
@@ -157,6 +172,67 @@ def test_actual_journal_path_then_single_sql_create_and_independent_readback(dat
     assert "unit-only-password" not in canonical_json(records(w)).decode()
     assert digest(b"unit-only-password") not in canonical_json(records(w)).decode()
     assert not (w.root / "database-installation.json").exists()
+
+
+@pytest.mark.parametrize("domain", ["knowledge_db", "memory_db"])
+@pytest.mark.parametrize(
+    "fault",
+    [
+        None,
+        "database_collision",
+        "schema_collision",
+        "journal_collision",
+        "orphan_schema",
+        "domain",
+        "binding",
+        "schema_join",
+        "unknown_field",
+    ],
+)
+def test_available_original_pairs_are_closed_and_operation_distinct(database, domain, fault):
+    """Unit originals cover only this supplied workspace, never a global inventory."""
+    from ai_support.deployment_control.installation_domain_profiles import domain_profile
+
+    w = database
+    profile = domain_profile(domain)
+    binding = strict_json(w.originals.profile)["spec"]["domain_databases"][profile.key]
+    authority = copy.deepcopy(w.database_authority)
+    authority.update(
+        format=profile.format("database-authority"),
+        domain=domain,
+        operation_id=profile.key + "-database-operation",
+        binding_sha256=digest(canonical_json(binding)),
+    )
+    schema = copy.deepcopy(w.schema_authority)
+    schema.update(
+        format=profile.format("schema-authority"),
+        domain=domain,
+        operation_id=profile.key + "-schema-operation",
+        database_authority_sha256=digest(canonical_json(authority)),
+    )
+    if fault == "database_collision":
+        authority["operation_id"] = w.database_authority["operation_id"]
+    elif fault == "schema_collision":
+        schema["operation_id"] = w.schema_authority["operation_id"]
+    elif fault == "journal_collision":
+        schema["operation_id"] = w.journal_authority["operation_id"]
+    elif fault == "domain":
+        authority["domain"] = "application_db"
+    elif fault == "binding":
+        authority["binding_sha256"] = w.database_authority["binding_sha256"]
+    elif fault == "schema_join":
+        schema["database_authority_sha256"] = "f" * 64
+    elif fault == "unknown_field":
+        schema["unknown"] = True
+    if fault != "orphan_schema":
+        protected(w.root / profile.file("database-authority"), canonical_json(authority))
+    protected(w.root / profile.file("schema-authority"), canonical_json(schema))
+    if fault is None:
+        assert run(w).state == "present"
+    else:
+        with pytest.raises(owner.InstallationDatabaseError):
+            run(w)
+        assert w.sql.calls == w.schema_sql.calls == []
 
 
 def test_complete_replay_preserves_progressed_anchor_and_advanced_journal(database):
@@ -689,3 +765,63 @@ def test_schema_cleanup_uncertainty_retains_owner_and_withholds_anchor(database)
     assert asyncio.run(error.value.owner.close())
     assert replay(w).state == "present"
     assert w.schema_sql.calls == ["preflight", "create", "observe"]
+
+
+def test_borrowed_context_retains_complete_originals_and_capture(database):
+    session = witness_session(database)
+    context = owner._borrow_application_installation_context(session)
+    payload = strict_json(session.payload_raw)
+    value = context.values(payload)
+    profile = strict_json(session.originals.journal.profile)
+    intent = session.originals.journal.installation.value["intent"]
+    assert value["domain_databases"] == profile["spec"]["domain_databases"]
+    assert (
+        value["application_service_database_binding"]
+        == profile["spec"]["application_service_database_binding"]
+    )
+    assert value["profile_sha256"] == digest(session.originals.journal.profile)
+    assert value["database_origin"] == payload["origin"]
+    assert value["schema"] == session.schema.projection(payload["origin"], session.captured)
+    assert (value["deployment_id"], value["environment_id"]) == (
+        intent["deployment_id"],
+        intent["environment_id"],
+    )
+    assert not database.sql.calls and not database.schema_sql.calls
+
+
+@pytest.mark.parametrize("value", [None, {}, object(), SimpleNamespace()])
+def test_arbitrary_lifecycle_object_cannot_borrow_context(value):
+    with pytest.raises(ValueError):
+        owner._borrow_application_installation_context(value)
+
+
+@pytest.mark.parametrize("fault", ["profile", "schema", "cancel"])
+def test_stale_lineage_refuses_context_before_schema_dispatch(database, fault):
+    session = witness_session(database)
+    session.owners.schema = database.schema_sql
+    if fault == "cancel":
+        session.journal.cancel.set()
+    elif fault == "schema":
+        protected(database.root / "application-schema-authority.json", b"changed")
+    else:
+        session.originals = dataclasses.replace(session.originals, journal=SimpleNamespace())
+    expected = RuntimeError if fault == "cancel" else (ValueError, AttributeError)
+    with pytest.raises(expected):
+        session.schema_sql("create")
+    assert not database.schema_sql.calls
+
+
+@pytest.mark.parametrize("fault", ["authority", "cancel"])
+def test_lineage_is_rechecked_after_joined_schema_child(database, fault):
+    def change():
+        if fault == "cancel":
+            database.kwargs["cancel_event"].set()
+        else:
+            protected(database.root / "application-schema-authority.json", b"changed")
+
+    database.schema_sql.after_create = change
+    with pytest.raises(owner.InstallationDatabaseError):
+        run(database)
+    assert database.schema_sql.calls == ["preflight", "create"]
+    assert not database.sql.calls
+    assert schema_records(database)[-1]["phase"] == "sql_dispatched"

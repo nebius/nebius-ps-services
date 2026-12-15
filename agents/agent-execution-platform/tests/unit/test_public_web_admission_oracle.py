@@ -279,6 +279,7 @@ def test_policy_can_be_requalified_for_narrower_reviewed_bounds():
         ("integration.extra", True),
         ("qualification.action_template.effect_class", "passive_read"),
         ("qualification.action_template.approval_requirement", "human"),
+        ("qualification.action_template.approval_requirement", "service_policy"),
         ("qualification.action_template.remote_idempotency", "idempotent"),
         ("qualification.action_template.compensation_template_id", "compensate"),
         ("qualification.action_template.template_id", "foreign"),

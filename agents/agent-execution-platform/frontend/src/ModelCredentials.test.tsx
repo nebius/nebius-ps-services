@@ -33,7 +33,8 @@ function record(owner: "tenant" | "project" = "project"): Connection {
     owner_scope: owner,
     application_project_id: owner === "project" ? "project-one" : null,
     revision: 7,
-    candidate_digest: "a".repeat(64),
+    candidate_digest:
+      "b993dd4a8a6e15fa0a299c69a2c4b0520e9318a9fe798289e2fc5d835c05de58",
     settings: {
       name: "Saved model",
       environment_id: "environment-one",
@@ -197,7 +198,8 @@ it.each(["tenant", "project"] as const)(
     expect(app.writes[0]?.path).toBe(modelCredentialPath(app.connection));
     expect(app.writes[0]?.body).toEqual({
       expected_revision: 7,
-      candidate_digest: "a".repeat(64),
+      candidate_digest:
+        "b993dd4a8a6e15fa0a299c69a2c4b0520e9318a9fe798289e2fc5d835c05de58",
       expected_credential_generation: 2,
       secret_value: value,
     });
@@ -337,7 +339,13 @@ it.each([null, "/v1/tenants/other/model-connections/operations/operation-one"])(
 it("reconciles an original revision using independently refreshed current candidate CAS", async () => {
   const app = await setup({
     read: async () =>
-      json({ ...record(), revision: 9, candidate_digest: "b".repeat(64) }),
+      json({
+        ...record(),
+        revision: 9,
+        settings: { ...record().settings, name: "Current model" },
+        candidate_digest:
+          "03b340b77c83c2d6346adc329d8d5f3306b220e43822ee30e50385819e00f8f8",
+      }),
     write: async (write) =>
       json(
         outcome(
@@ -362,7 +370,8 @@ it("reconciles an original revision using independently refreshed current candid
   expect(app.writes).toHaveLength(2);
   expect(app.writes[1]?.body).toEqual({
     expected_revision: 9,
-    candidate_digest: "b".repeat(64),
+    candidate_digest:
+      "03b340b77c83c2d6346adc329d8d5f3306b220e43822ee30e50385819e00f8f8",
   });
   expect(app.writes[1]?.headers.get("Idempotency-Key")).not.toBe(
     app.writes[0]?.headers.get("Idempotency-Key"),
@@ -572,3 +581,71 @@ it("does not reconcile when metadata becomes uncertain during the awaited detail
   expect(app.writes).toHaveLength(1);
   expect(app.client.hasUnconfirmedCreate("project-model")).toBe(true);
 });
+
+it.each([
+  "ingress",
+  "lookup",
+  "status",
+  "detail",
+  "digest",
+  "binding",
+  "reconcile",
+] as const)(
+  "keeps recovery scoped and never resends sensitive input on a bad %s response",
+  async (stage) => {
+    const c = record(),
+      location = modelCredentialOperationPath(c, "operation-one");
+    const app = await setup({
+      write: async (w) => {
+        if (stage === "lookup") throw new Error("Lost response");
+        const reconcile = w.path.endsWith("/reconcile");
+        return json(
+          outcome(
+            c,
+            reconcile || stage === "ingress" ? "succeeded" : "accepted",
+          ),
+          reconcile ? 202 : stage === "ingress" ? 200 : 202,
+          location,
+        );
+      },
+      read: async () => {
+        if (stage === "lookup" || stage === "status")
+          return json(outcome(c, "succeeded"), 202, location);
+        if (stage === "digest")
+          return json({
+            ...c,
+            settings: { ...c.settings, name: "Substitution" },
+          });
+        if (stage === "binding")
+          return json({
+            ...c,
+            revision: 8,
+            credential_connection_id: "foreign",
+          });
+        return json(c, stage === "detail" ? 206 : 200);
+      },
+    });
+    enter();
+    await act(async () => {
+      submit();
+    });
+    if (stage !== "ingress")
+      await act(async () => {
+        fireEvent.click(
+          screen.getByRole("button", {
+            name:
+              stage === "lookup" || stage === "status"
+                ? "Check credential submission"
+                : "Refresh and reconcile credential",
+          }),
+        );
+      });
+    expect(screen.queryByText(/Credential staged\./)).toBeNull();
+    expect(
+      screen.getByText(/The credential outcome could not be confirmed/),
+    ).toBeVisible();
+    expect(screen.queryByLabelText("Model API key")).toBeNull();
+    expect(app.writes.filter((w) => "secret_value" in w.body)).toHaveLength(1);
+    expect(app.writes).toHaveLength(stage === "reconcile" ? 2 : 1);
+  },
+);

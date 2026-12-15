@@ -24,6 +24,12 @@ Normative behavioral contract. Field definitions are owned by [domain schemas](.
 - [Task Queues, fairness and overload](#task-queues-fairness-and-overload)
 - [Alternatives and scope of the decision](#alternatives-and-scope-of-the-decision)
 - [Service-owned effect authority](#service-owned-effect-authority)
+- [First Case Jira effect profile](#first-case-jira-effect-profile)
+  - [Separate preparation and effect admission](#separate-preparation-and-effect-admission)
+  - [Current authority and SQL ownership](#current-authority-and-sql-ownership)
+  - [Distinct workload purposes](#distinct-workload-purposes)
+  - [Bounded dispatch, uncertainty and accounting](#bounded-dispatch-uncertainty-and-accounting)
+  - [Implementation and verification boundary](#implementation-and-verification-boundary)
 - [Public Research effects and tool accounting](#public-research-effects-and-tool-accounting)
 - [Human identity freshness and resume](#human-identity-freshness-and-resume)
 - [Task access workflow](#task-access-workflow)
@@ -392,9 +398,266 @@ No Nexus, second agent framework, generic event bus, Redis task queue or automat
 
 The intent binds exact operation, tenant, admitted owner, destination, immutable payload manifest/digest, authorization decision, policy, audience, reservation, recovery generation and expiry. `case_jira` permits only `jira_create`/`jira_update`; `notification` only `notification_send`; `configuration_publication` only `configuration_publish`; `task_access_cleanup` only the exact owned-work/grant removals in TaskAccessCleanupIntent. Cleanup has independently admitted protected lifecycle authority that survives task expiry and cannot provision access. It grants no repository mutation, diagnostic experiment or remediation. Configuration publishers retain their reviewed path/repository restrictions. Case Jira records resolve generation/objective and current cancellation policy; skip new issue creation after cancellation, but separately authorized final Jira synchronization may complete. Notifications apply the independent delivery policy. All service effects obey tenant/installation/security revocation and global outbound/recovery freezes.
 
-Admission uses the same effect ledger and immutable `action_id`, locking deployment/case fences, the admitted service-owner record, effect, authority and budget in that order. It reserves finite connector/rate/cost capacity and persists `submitted` before network dispatch. Retries with unknown outcomes reconcile the same identity, never allocate another action. The service receipt is read through its owning case/notification/configuration/cleanup operation; it is not exposed as a fabricated human approval proposal. UI case delivery/synchronization status distinguishes business outcome from service-effect completion.
+Ensure uses the same effect ledger and immutable `action_id`, following the canonical composed-admission lock ranks, with current authority before deployment guards, destination heads before Case/action/effect rows, and budget accounting afterward. It holds finite connector/rate/cost capacity with approved intent and sends nothing. Dispatch freshly consumes that same held authority and persists its unique `submitted` witness before network dispatch. Retries with unknown outcomes reconcile the same identity, never allocate another action. The service receipt is read through its owning case/notification/configuration/cleanup operation; it is not exposed as a fabricated human approval proposal. UI case delivery/synchronization status distinguishes business outcome from service-effect completion.
 
 A late authoritative receipt or separately authorized operator resolution may settle `reconciliation_required` to `succeeded` or `failed`. Record evidence and resolver identity, retain prior uncertainty history, independently reconcile reservation/spend, and never redispatch, refresh approval or infer a refund from settlement. Conflicting/incomplete evidence keeps the effect blocked. Settling execution does not itself verify the customer outcome. X-30 and X-33 qualify this shared boundary.
+
+## First Case Jira effect profile
+
+The first selected service effect is `case_jira` / `jira_create`, after the
+genuine initial Case create has an applied receipt at generation one and
+transition one. Resolve its actual command, binding, projection, Event and
+current publication from their protected owners. A received, rejected, expired
+or unavailable initialization cannot produce an operation. Cancellation denies
+new creation. Jira unavailability does not roll back Case admission or application.
+
+Use a reviewed static summary containing only the opaque Case identifier and
+the configured static project, issue type and required fields. Do not invent a
+stored title, summarize the seed message, or disclose Case content. Preserve the
+current qualified writer, source and output-audience checks. A service operation
+is immutable and unique both by binding/transition/operation and by Case/operation;
+a reopened generation cannot create a second issue. Bind the exact original
+payload, destination, template, qualified tool schemas, authority, recovery and
+effect-admission generation. Changing any retained input conflicts rather than
+retargeting the operation. Derive its lowercase SHA256 identity from a versioned
+canonical scope/binding/transition/operation tuple, never a transport retry ID.
+
+### Separate preparation and effect admission
+
+The private Case-application listener owns
+`POST /internal/v1/cases/{id}/jira-operations/ensure`, operationId
+`prepare_case_jira_create`. Require mandatory mTLS, the exact current producer
+enrollment and existing `Idempotency-Key`. The closed request contains only
+`schema_version: 1`, `command_id`, `workflow_binding_id`,
+`transition_sequence: 1` and `decision_digest` (64 lowercase hexadecimal digits).
+Existing identifier bounds apply; the raw request is at most 4 KiB. The server
+resolves all scope, payload, destination and authority from actual protected
+originals. The existing `commit_initial_create` credential cannot call this route.
+
+The committed or replayed 200 response contains only `schema_version: 1`,
+`operation: jira_create`, `operation_id`, `operation_digest`, `case_id`,
+`workflow_binding_id` and `transition_sequence: 1`. Both operation identifiers
+and digests are 64 lowercase hexadecimal digits. This immutable reference is
+neither an EffectReceipt nor permission to dispatch. Return `Cache-Control:
+no-store`, server correlation and the existing retry-key expiry header; add no
+status URL. Current authorization precedes historical retry lookup; replay keeps
+the original reference and cannot refresh its authority or change its target.
+
+Use the existing Problem envelope: malformed JSON is 400/invalid_input;
+authentication absence or expiry 401/unauthenticated; wrong purpose, revocation
+or current denial 403/forbidden; absent or invisible ownership 404/not_found;
+identity/digest conflict 409/conflict, stale transition 409/stale_version and
+closed generation 409/closed_generation; expired retained identity 410/expired;
+excess body 413/payload_too_large; schema violations 422/invalid_input; admission
+limit 429/rate_limited; missing current publication or qualified dependency
+503/dependency_unavailable; overload 503/overloaded; unexpected failure sanitized
+500. Preserve ordinary 405/406/415 behavior and never expose foreign ownership,
+retained payloads, credentials or internal SQL/provider exceptions.
+
+The existing `POST /internal/v1/service-effects/ensure` takes exactly
+`{owner_kind: case_jira, owner_id: operation_id, operation: jira_create}`.
+It resolves that existing producer record and uses the shared C-15 actions
+ledger. Unsupported task or service subtypes remain unavailable. Ensure
+atomically records the immutable service authorization, one actual Case budget
+reservation, complete ServiceEffectIntent and approved EffectReceipt. It sends
+no provider request and cannot create a missing Case producer or budget original.
+Current authorization precedes exact replay; retries retain the one reservation.
+
+Dispatch uses the existing `/internal/v1/actions/{id}/dispatch` and closed
+`ActionDispatch` request_digest. It independently rechecks current authority,
+then atomically consumes that same held reservation/authorization and records
+the unique submitted witness. Only the handler receiving acknowledgment of a
+newly committed transition gets one-use in-memory dispatch custody. Replay,
+lost acknowledgment, a later read or a lease timeout grants no send. No second
+reservation, charge or create is permitted. The witness is durable before
+network bytes and binds exact operation/action/effect, payload/tool/destination,
+reservation, gateway identity, current fences and absolute network deadline.
+`submitted` establishes dispatch custody, not provider receipt or success.
+
+### Current authority and SQL ownership
+
+Use READ COMMITTED and the canonical composed-admission lock order. Acquire
+tenant authority, current principal/project and registered ASA/Case authority
+guards at rank 1; enclosing command/idempotency at rank 2; installation,
+publication and qualification/custody guards at rank 4; deployment/recovery,
+configuration/head and lease guards at rank 6; workload registration and
+generation bookkeeping at rank 7; then destination/connection/profile heads
+and their qualification at rank 8. Current authorization and audience guards
+belong to rank 1, not a late post-effect lock. At rank 9, acquire the Case fence,
+workflow binding, immutable operation and action/effect in that order. A Case
+fence is distinct from the rank-1 registered authority guard. Follow ranks 10
+and 11 for physical/vector capacity and tenant/project/root-to-leaf envelope
+accounting, then rank 12 for final originals/outbox/receipts. Unused ranks need
+no locks; no Case path fabricates a Run or Task. Within each rank use the
+canonical complete deduplicated identity order, including implicit locks.
+If later discovery needs an earlier lock, abort and restart from fresh authority.
+Serialize insertion on the original operation and retain unique constraints.
+Require a two-session concurrency oracle composing Case/effect admission with
+the existing shared admission path in both arrival orders: no tenant/deployment
+lock inversion, current denial after waits, and rollback of the losing attempt.
+Recheck actual database
+wall-clock time after waits and immediately before commit, including all current
+denials, recovery, cancellation and effect-admission generations. Bound lock,
+statement, transaction and idle-in-transaction timeouts to 2, 5, 10 and 5 seconds.
+No network, DNS, discovery, credential refresh or model call occurs under SQL locks.
+
+The original applied Case proves prior human admission; it does not renew that
+human session. Later service activity needs its own current published service
+policy and principal/tenant/source/audience denial checks. A caller-supplied
+authority object, parsed declaration or historical verification receipt is
+insufficient. Actual Case-envelope and allocation publishers remain prerequisites.
+Use the existing budget participant and complete current policy dimensions,
+including zero model calls and zero model tokens; do not fabricate a Task or Run.
+
+Keep DomainDatabaseBinding and its retained original bytes unchanged. Add the
+required `DeploymentProfile.spec.application_service_database_binding`, a closed
+ApplicationServiceDatabaseBinding with `schema_version: 1`, `deployment_id`,
+`environment_id`, `database_name: application_db`, `domain_binding_sha256`, and,
+for each fixed prefix `case_jira_producer` and `effect_control`, `_role`,
+`_secret_ref`, `_database_access: [application_db]` and `_pool_limit`. Pool limits
+are positive safe integers. Match deployment/environment and the exact current
+application binding digest. Each service secret reference is a string of 1–512
+characters using the existing DomainDatabaseBinding representation; compare it
+against all six original reference strings. The mutating owner receives explicit
+expected deployment/environment from the enclosing protected installation or
+configuration context, never from the supplied binding itself. Pure compilation
+may check metadata.name/deployment, structure and application-binding digest;
+it remains unqualified for runtime and cannot authenticate an environment or
+authorize provisioning. The mutating path requires current protected authority
+and equality with both expected target identities.
+No absent-field default or implicit activation exists.
+The signed configuration and actual protected publication supply authority;
+the structure alone does not. Retained historical configurations remain evidence.
+
+Extend the existing dedicated-cluster provisioning owner to create both logins
+with NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOINHERIT, NOREPLICATION and NOBYPASSRLS,
+no memberships or role settings, application-only CONNECT and no CREATE/TEMP.
+Both roles, SecretRefs and actual credentials are distinct from each other and
+all existing domain roles/credentials. Preserve existing-credential authentication
+and refusal to replace credentials. Include both pools in maintenance-headroom
+checks; do not reuse the general runtime pooler mapping. Workers receive neither
+SQL credential. Runtime and PUBLIC receive no new execution rights.
+
+Give each service login schema USAGE and EXECUTE only on its new fixed owner
+functions: C-13 preparation versus C-15 ensure, dispatch and observation.
+The existing NOLOGIN, non-superuser, non-BYPASSRLS application schema owner owns
+their SECURITY DEFINER closure. Fully qualify objects, fix search_path to
+`pg_catalog,pg_temp`, prohibit caller-supplied SQL/callbacks and derive scope from
+protected originals. Preserve FORCE RLS and exact function/owner/ACL validation.
+The closure may invoke the existing budget participant through that owner's
+existing authority; add no direct grant on archived tables/functions. New
+CONNECT and schema USAGE grants are explicit current catalog additions.
+The owner remains subject to FORCE RLS. Establish scoped transaction values from
+checked original authority inside the fixed closure; caller-set session values
+are not evidence. Qualify actual service-login execution and forged session
+settings independently. PostgreSQL's
+[definer-function rules](https://www.postgresql.org/docs/18/sql-createfunction.html),
+[row-security rules](https://www.postgresql.org/docs/18/ddl-rowsecurity.html) and
+[lock lifetimes](https://www.postgresql.org/docs/18/explicit-locking.html) constrain
+this closure; schema ownership alone is not a bypass.
+Advance migrations only after the actual accepted inventory head, through the
+single migration owner; preserve historical executable closures and checksums.
+
+### Distinct workload purposes
+
+Keep the original `asa-case-worker` / `asa-case-application` /
+`commit_initial_create` enrollment unchanged. Add two finite profiles:
+`asa-case-worker` / `asa-case-application` / `prepare_case_jira_create`, and
+`asa-case-worker` / `effect-control` / `case_jira_create`. The latter permits only
+ensure, dispatch and owner-scoped receipt reads for its immutable Jira operation;
+it grants no observation upload or assertion of reconciliation results.
+C-15 reconciles internally through its separately registered effects-service
+identity and protected executor custody.
+
+Two further preparation profiles use `asa-case-worker` / `asa-case-application`
+with operations `load_case_commands` and `seal_case_generation`. Their fixed
+directories are `private-load-case-commands` and `private-seal-case-generation`.
+All four added profiles use the existing exact `credential_purpose`
+discriminator. The original registrar and current reader still admit only
+`commit_initial_create`; local preparation enables no new operation or enrollment.
+Each purpose retains its 256 KiB limit. The shared custody lock also protects a
+768 KiB aggregate serialized-byte check, including retained siblings and proposed
+staging, before stage creation. Preserve the 1 MiB mount and refusal on write or
+space failure; this byte bound is not a physical filesystem reservation.
+
+Each profile has a distinct leaf, registration and fixed separate Pod-local
+custody directory. Adding a purpose never replaces an existing key or metadata.
+Reuse approved issuer trust, CSR proof, global fingerprint uniqueness, current
+revocation and complete deployment/environment/tenant/project/build/Pod/release/
+configuration/recovery pins. Audience and operation are retained enrollment
+bindings, not invented certificate extensions or caller headers. Extend the
+credential serializer through a finite discriminated profile; preserve the
+original profile's bytes. The producer stays on the private Case-application
+listener, and effects stay on effect-control. Check the real TLS peer, current
+profile and original owner scope; no public forwarding or browser authentication.
+
+### Bounded dispatch, uncertainty and accounting
+
+The qualified MCP create must atomically retain the stable Case/operation
+correlation in a field that the same reviewed profile can authoritatively read.
+A later property write or REST fallback is unavailable. Freeze exact live tool
+schemas, target, access and capability evidence before enablement; a catalog
+listing or successful login does not qualify atomic correlation. Provider
+permissions remain binding and no production issue is authorized by this design.
+
+Permit one create invocation with no SDK or network write retry, at most
+20 seconds total clipped to the original business deadline. Retain six total
+read calls across at most three reconciliation entries, including any immediate
+success readback. Each entry lasts at most 15 seconds within a two-minute
+window clipped by current read authority. Persist call consumption before each
+invocation; no restart replenishes it. Reserve seven tool calls, zero model
+calls/tokens and the qualified worst-case cost. Unknown cost is unavailable;
+zero cost requires explicit qualified policy. Exhaustion retains
+reconciliation_required; additional calls require new finite authority.
+
+Retain create response and independent exact readback separately. Match site,
+project, type, issue identity, original correlation and reviewed payload fields
+before success and Case/issue binding. A qualified definitive rejection may
+establish failed; generic errors, malformed replies or lost responses stay
+unknown. Zero matches never proves absence or authorizes another create.
+Multiple matches, incomplete coverage or conflicting evidence remain unresolved.
+The committing handler retains and joins its bounded transport; client disconnect
+cannot transfer custody. Cancel-before-submit denies creation; submit-before-
+cancel retains admitted uncertainty. Restore/clone dispatch remains disabled
+until the recovery owner establishes current generation, old-writer exclusion
+and external-effect reconciliation. A local restored ledger cannot establish it.
+
+Keep append-only observations and settlement in the existing domain-budget
+owner. Retain the complete held vector as a charged upper bound and record
+measured use separately. Never decrement archived held counters, refund unknown
+outcomes, double-count the hold or claim unused allowance reusable. Window
+rollover and reclamation require their own qualified owner.
+
+Bounds are 4 KiB requests, 32 KiB operation metadata, 64 KiB canonical payload
+and tool arguments, the existing 2 MiB stored Case-input limit checked before
+parsing, 16 KiB service intent/receipt, 256 KiB per provider observation and
+4 MiB working set per admission. Use JSON depth 32 and 100,000 nodes, exact
+built-in scalars and existing identifier bounds; budget-facing IDs stay within
+128 characters. Allow four local active transports, at most three creates with
+one slot reserved for reconciliation. Enforce 64 unresolved actions per
+tenant/project/destination and 30 submitted creates per destination per
+60-second database-time window under destination locks and indexed bounded
+counts. Published policy may narrow these limits. Local transport capacity is
+not a distributed semaphore or permission to exceed an existing budget.
+
+### Implementation and verification boundary
+
+The selected contract is ready for finite source preparation; no effect is
+implemented or qualified by publication. Required owners are original Case
+application/current C10 and enrollment, service-role provisioning, actual Case
+budget publication, C-13 operation preparation and the shared C-15 ledger and
+executor. Freeze their interfaces before parallel coding; integrate numeric
+migrations serially. Pure types, synthetic applied tuples and storage-only
+fixtures do not satisfy original-producer acceptance.
+
+Qualify populated upgrade/replay/rollback and exact SQL denials, genuine Case
+admission/application/operation production, current-peer and post-wait authority,
+one atomic hold, competing dispatch/cancellation/revocation orders, committed
+witness-before-network, every unknown-commit/response boundary, bounded matching
+readback and preserved accounting. Repeat meaningful cases on ordinary installed
+artifacts with actual parent and child origins, immutable inputs and independent
+cleanup. Controlled MCP fixtures prove local protocol behavior only; exact live
+provider, installation, I-09/C10 and complete workflow acceptance remain separate.
 
 ## Public Research effects and tool accounting
 

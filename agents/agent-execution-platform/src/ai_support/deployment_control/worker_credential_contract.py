@@ -6,7 +6,8 @@ import hashlib
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
+from pathlib import Path
 from types import MappingProxyType
 from typing import Literal
 
@@ -18,6 +19,7 @@ from ai_support.contracts import canonical_json, strict_json
 
 from .inputs import identity, timestamp
 from .worker_inputs import WorkerInputs, parse_worker_inputs
+from .worker_purposes import INITIAL_CREATE, WorkerPurpose, checked_purpose, purpose_from_operation
 
 SCHEMA_VERSION = 1
 WORKER_UID = WORKER_GID = 65532
@@ -43,6 +45,7 @@ _BINDING = {
     "expires_at",
 }
 _ECHO = _BINDING - {"issuer_trust_digest"}
+PURPOSE_FIELD = "credential_purpose"
 _PEM = re.compile(rb"-----BEGIN CERTIFICATE-----\s+[A-Za-z0-9+/=\r\n]+-----END CERTIFICATE-----")
 
 
@@ -87,15 +90,17 @@ def certificate_chain_digest(pem: bytes) -> str:
         raise CredentialContractError("Invalid worker certificate chain") from None
 
 
-def enrollment_digest(expected: WorkerInputs) -> str:
+def encode_enrollment(expected: WorkerInputs) -> bytes:
+    """The complete existing enrollment normalization, without authority."""
+    purpose = checked_purpose(expected.purpose)
     value: dict[str, object] = {
         "schema_version": 1,
         "command_id": expected.command_id,
         "registration_id": expected.registration_id,
         "expected_revision": 0,
-        "service_role": "asa-case-worker",
-        "audience": "asa-case-application",
-        "operation": "commit_initial_create",
+        "service_role": purpose.service_role,
+        "audience": purpose.audience,
+        "operation": purpose.operation,
         "expires_at": _utc(expected.expires_at),
     }
     for name in (
@@ -124,11 +129,16 @@ def enrollment_digest(expected: WorkerInputs) -> str:
     }
     raw = canonical_json(value)
     parse_worker_inputs(raw)
-    return _sha(raw)
+    return raw
+
+
+def enrollment_digest(expected: WorkerInputs) -> str:
+    return _sha(encode_enrollment(expected))
 
 
 @dataclass(frozen=True, slots=True, repr=False)
 class CredentialRequest:
+    purpose: WorkerPurpose
     operation: Literal["prepare", "install"]
     registration_id: str
     pod_uid: str
@@ -155,6 +165,14 @@ def parse_request(raw: bytes) -> CredentialRequest:
         operation = value.get("operation")
         _require(operation in ("prepare", "install"))
         extra = {"csr_sha256", "certificate_chain_pem"} if operation == "install" else set()
+        if PURPOSE_FIELD in value:
+            purpose = purpose_from_operation(value[PURPOSE_FIELD])
+            _require(purpose != INITIAL_CREATE)
+            extra.add(PURPOSE_FIELD)
+        else:
+            # This exact original wire variant remains canonical, not an optional
+            # field default for the two explicitly discriminated variants.
+            purpose = INITIAL_CREATE
         _require(set(value) == _BINDING | extra)
         _require(type(value["schema_version"]) is int and value["schema_version"] == 1)
         for name in ("registration_id", "pod_uid"):
@@ -171,6 +189,7 @@ def parse_request(raw: bytes) -> CredentialRequest:
             intent.pop("certificate_chain_pem")
             intent["certificate_chain_digest"] = certificate_chain_digest(chain)
         return CredentialRequest(
+            purpose,
             operation,
             value["registration_id"],
             value["pod_uid"],
@@ -195,6 +214,7 @@ def _document(request: CredentialRequest) -> dict:
         "issuer_trust_digest": request.issuer_trust_digest,
         "expires_at": _utc(request.expires_at),
     }
+    value.update(_purpose_document(request.purpose))
     if request.operation == "install":
         if request.certificate_chain_pem is None:
             raise CredentialContractError("Invalid worker credential request")
@@ -222,6 +242,7 @@ def prepare_request(expected: WorkerInputs, issuer_trust_digest: str) -> Credent
                 "enrollment_digest": enrollment_digest(expected),
                 "issuer_trust_digest": issuer_trust_digest,
                 "expires_at": _utc(expected.expires_at),
+                **_purpose_document(expected.purpose),
             }
         )
     )
@@ -247,10 +268,11 @@ def parse_response(raw: bytes, expected: CredentialRequest) -> CredentialRespons
             if expected.operation == "prepare"
             else {"certificate_sha256", "certificate_chain_digest"}
         )
+        echo_fields = _ECHO | set(_purpose_document(expected.purpose))
         _require(
             type(value) is dict
             and set(value)
-            == _ECHO
+            == echo_fields
             | {
                 "request_digest",
                 "csr_sha256",
@@ -259,7 +281,7 @@ def parse_response(raw: bytes, expected: CredentialRequest) -> CredentialRespons
             | extra
         )
         echo = _document(expected)
-        for name in _ECHO:
+        for name in echo_fields:
             _require(type(value[name]) is type(echo[name]) and value[name] == echo[name])
         _require(value["request_digest"] == expected.request_digest)
         for name in ("csr_sha256", "spki_sha256"):
@@ -307,3 +329,48 @@ def encode_response(document: Mapping[str, object], expected: CredentialRequest)
     raw = canonical_json(dict(document))
     parse_response(raw, expected)
     return raw
+
+
+def _purpose_document(purpose: WorkerPurpose) -> dict[str, str]:
+    selected = checked_purpose(purpose)
+    return {} if selected == INITIAL_CREATE else {PURPOSE_FIELD: selected.operation}
+
+
+def custody_directory(purpose: WorkerPurpose) -> Path:
+    selected = checked_purpose(purpose)
+    if selected == INITIAL_CREATE:
+        return Path(PRIVATE_DIRECTORY)
+    return Path(IDENTITY_MOUNT) / selected.directory_name
+
+
+def check_transport_binding(
+    scope: dict, expected: WorkerInputs, installed: CredentialRequest, response: bytes
+) -> None:
+    """Check actual TLS peer correspondence only; never current registration or authority."""
+    from .transport import peer_from_scope
+
+    try:
+        _require(installed.operation == "install")
+        _require(installed == parse_request(encode_request(installed)))
+        _require(
+            (
+                installed.purpose,
+                installed.registration_id,
+                installed.pod_uid,
+                installed.enrollment_digest,
+                installed.expires_at,
+            )
+            == (
+                checked_purpose(expected.purpose),
+                expected.registration_id,
+                expected.pod.uid,
+                enrollment_digest(expected),
+                expected.expires_at,
+            )
+        )
+        receipt = parse_response(response, installed).as_dict()
+        peer = peer_from_scope(scope)
+        _require(peer.fingerprint == receipt["certificate_sha256"])
+        _require(peer.not_before <= datetime.now(UTC) < min(peer.not_after, installed.expires_at))
+    except (ValueError, TypeError, KeyError, AttributeError):
+        raise CredentialContractError("Worker credential transport mismatch") from None

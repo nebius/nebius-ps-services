@@ -14,7 +14,7 @@ import pytest
 
 from ai_support.contracts import canonical_json
 from ai_support.deployment_control.inputs import command as registrar_command
-from ai_support.model_gateway import app, loader, loads
+from ai_support.model_gateway import app, loader, loads, registry
 from ai_support.model_gateway.client import GatewayClient
 from ai_support.model_gateway.contracts import GatewayError, command, sha
 from ai_support.model_gateway.loader import GatewayLoader, _Loaded, issued_load
@@ -483,9 +483,14 @@ def test_status_dispatch_does_not_restore_expired_historical_publisher(action, m
     connection = SimpleNamespace(transaction=lambda: nullcontext())
     monkeypatch.setattr(loads.psycopg, "connect", lambda *_args, **_kwargs: nullcontext(connection))
     monkeypatch.setattr(loads, "peer_from_scope", lambda _: object())
-    for name in ("_bounds", "_owner", "_guard", "_deadline"):
+    for name in ("_bounds", "_owner", "_guard"):
         monkeypatch.setattr(loads, name, lambda *_: None)
-    monkeypatch.setattr(loads, "_designated", lambda *_: ((1, "registration"), ("registration",)))
+    monkeypatch.setattr(
+        registry,
+        "_designated",
+        lambda *_: ((1, "registration"), ("registration", "worker", 1, "a" * 64, 1, 10, 8)),
+    )
+    monkeypatch.setattr(registry, "_clock", lambda _: 2)
     monkeypatch.setattr(loads, "_prior", lambda *_: None)
     monkeypatch.setattr(loads, "_lookup", lambda *_: captured)
     monkeypatch.setattr(loads, "_status", lambda *_: {"state": "active"})
@@ -526,3 +531,343 @@ def test_status_dispatch_does_not_restore_expired_historical_publisher(action, m
         with pytest.raises(GatewayError):
             loads.handle_load(control, action, {}, canonical_json(value))
         assert selected == ["publisher"]
+
+
+@pytest.mark.parametrize("action", ["status", "inputs"])
+@pytest.mark.parametrize("expired", [False, True])
+def test_read_only_gateway_rechecks_actor_before_returning(monkeypatch, action, expired):
+    """A successful read must still be withheld when its registration expires."""
+    from ai_support import deployment_control
+
+    raw = canonical_json(pending())
+    captured = SimpleNamespace(canonical_bytes=raw, digest=sha(raw))
+    control = SimpleNamespace(
+        _url="unused", binding={}, deployment="deployment", environment="test", _domain=object()
+    )
+    fetched = []
+    expected = {"state": "active"} if action == "status" else b"fixture"
+
+    def read(*_args, **_kwargs):
+        fetched.append(action)
+        return expected if action == "status" else SimpleNamespace(transport_bytes=expected)
+
+    owner = SimpleNamespace(
+        lock_pending_publication_status_scopes=lambda *_: None,
+        lock_pending_publication_authority=lambda *_a, **_kw: None,
+        lock_pending_publication_models=lambda *_: None,
+        assert_pending_publication_current=lambda *_: None,
+        _read_publication_loader_inputs=read,
+    )
+    monkeypatch.setattr(deployment_control, "configuration_publication", owner, raising=False)
+    connection = SimpleNamespace(transaction=nullcontext)
+    monkeypatch.setattr(loads.psycopg, "connect", lambda *_a, **_kw: nullcontext(connection))
+    monkeypatch.setattr(loads, "peer_from_scope", lambda _: object())
+    for name in ("_bounds", "_owner", "_guard", "_load"):
+        monkeypatch.setattr(loads, name, lambda *_: None)
+    monkeypatch.setattr(loads, "_lookup", lambda *_: captured)
+    monkeypatch.setattr(loads, "_status", read)
+    monkeypatch.setattr(loads, "lock_gateway", lambda *_a, **_kw: pending())
+    monkeypatch.setattr(
+        registry,
+        "_designated",
+        lambda *_: ((1, "registration"), ("registration", "worker", 1, "a" * 64, 1, 10, 8)),
+    )
+    monkeypatch.setattr(registry, "_clock", lambda _: 8 if expired and fetched else 2)
+    if expired:
+        with pytest.raises(GatewayError):
+            loads.handle_load(control, action, {}, status_command())
+    else:
+        assert loads.handle_load(control, action, {}, status_command()) == expected
+    assert fetched == [action]
+
+
+def _gateway_mutation(action, publication):
+    value = command("status", status_command()).record
+    if action == "boot":
+        value.pop("load_id")
+        value.pop("boot_epoch")
+        value["expected_boot_epoch"] = 0
+    elif action == "prepare":
+        value.pop("load_id")
+        value["pending_publication_id"] = publication["publication_id"]
+    else:
+        value.update(
+            load_generation=1,
+            loaded_configuration_digest=publication["configuration_digest"],
+            loaded_release_manifest_digest=publication["release_manifest_digest"],
+            loaded_mapping_digest=mapping_digest(publication),
+            loaded_runtime_digest=publication["runtime_digest"],
+        )
+    return canonical_json(value)
+
+
+@pytest.mark.parametrize("phase", ["lookup", "relock", "replay", "stable"])
+@pytest.mark.parametrize("change", ["registration", "revision", "designation", "expiry"])
+def test_load_replay_requires_same_authenticated_gateway(monkeypatch, phase, change):
+    """Model a registration change at each check around the released lookup locks."""
+    from ai_support import deployment_control
+
+    seen = []
+    peer = SimpleNamespace(fingerprint="a" * 64, not_before=1, not_after=10)
+    control = SimpleNamespace(
+        _url="unused", binding={}, deployment="deployment", environment="test", _domain=object()
+    )
+    raw = _gateway_mutation("prepare", pending())
+    original = "registration"
+    boundary = {"lookup": 2, "relock": 3, "replay": 4, "stable": None}[phase]
+
+    class Connection:
+        observations = 0
+
+        def transaction(self):
+            return nullcontext()
+
+        def execute(self, query, params=None):
+            if query == "SELECT clock_timestamp()":
+                return SimpleNamespace(fetchone=lambda: (2,))
+            if "model_gateway_designations" in query:
+                self.observations += 1
+                changed = self.observations == boundary
+                pair = (
+                    2 if changed and change == "designation" else 1,
+                    "replacement" if changed and change == "registration" else original,
+                )
+                return SimpleNamespace(fetchone=lambda: pair)
+            assert "lifecycle_registrations" in query
+            changed = self.observations == boundary
+            row = (
+                params[0],
+                "worker",
+                2 if changed and change == "revision" else 1,
+                peer.fingerprint,
+                peer.not_before,
+                peer.not_after,
+                9 if changed and change == "expiry" else 8,
+            )
+            return SimpleNamespace(fetchone=lambda: row)
+
+    def prior(_connection, _deployment, _environment, actor, _request):
+        seen.append(actor)
+        return {"load_id": "load-a"} if len(seen) == 2 else None
+
+    owner = SimpleNamespace(lock_pending_publication_authority=lambda *_a, **_kw: None)
+    monkeypatch.setattr(deployment_control, "configuration_publication", owner, raising=False)
+    monkeypatch.setattr(loads.psycopg, "connect", lambda *_a, **_kw: nullcontext(Connection()))
+    monkeypatch.setattr(loads, "peer_from_scope", lambda _: peer)
+    for name in ("_bounds", "_owner", "_guard"):
+        monkeypatch.setattr(loads, name, lambda *_: None)
+    monkeypatch.setattr(loads, "_prior", prior)
+    monkeypatch.setattr(loads, "_lookup", lambda *_: object())
+    if phase == "stable":
+        assert loads.handle_load(control, "prepare", {}, raw) == {"load_id": "load-a"}
+    else:
+        with pytest.raises(GatewayError):
+            loads.handle_load(control, "prepare", {}, raw)
+    assert seen == [original] * (1 if phase in ("lookup", "relock") else 2)
+
+
+@pytest.mark.parametrize(
+    ("action", "boundary"),
+    [
+        (action, boundary)
+        for action in ("boot", "prepare", "acknowledge")
+        for boundary in (
+            "before_write",
+            "before_commit",
+            "stable",
+            "expired",
+            "expired_commit",
+            "expired_during_read",
+            "registration_expired_during_read",
+        )
+        if action != "boot"
+        or "expired" not in boundary
+        or boundary == "registration_expired_during_read"
+    ],
+)
+def test_gateway_checks_after_lock_wait_and_before_commit(monkeypatch, action, boundary):
+    """Exercise the owner paths with modeled rows and transaction exits only."""
+    from contextlib import contextmanager
+
+    from ai_support import deployment_control
+
+    publication = pending()
+    raw = canonical_json(publication)
+    captured = SimpleNamespace(canonical_bytes=raw, digest=sha(raw))
+    owner = SimpleNamespace(
+        lock_pending_publication_authority=lambda *_a, **_kw: None,
+        lock_pending_publication_models=lambda *_: None,
+        assert_pending_publication_current=lambda *_: None,
+    )
+    monkeypatch.setattr(deployment_control, "configuration_publication", owner, raising=False)
+    events = []
+    peer = object()
+    control = SimpleNamespace(
+        _url="unused", binding={}, deployment="deployment", environment="test", _domain=object()
+    )
+
+    class Connection:
+        @contextmanager
+        def transaction(self):
+            try:
+                yield
+            except Exception:
+                events.append("rollback")
+                raise
+            else:
+                events.append("commit")
+
+        def execute(self, query, _params):
+            row = None
+            if query.startswith("INSERT"):
+                events.append("write")
+            elif "FOR UPDATE" in query:
+                events.append("locked")
+                if action == "acknowledge":
+                    row = ("load-a", 1)
+            else:
+                assert "model_gateway_acknowledgements" in query
+            return SimpleNamespace(fetchone=lambda: row)
+
+    def designated(_connection, deployment, environment, observed_peer):
+        assert (deployment, environment, observed_peer) == ("deployment", "test", peer)
+        if "receipt" in events and boundary.endswith("_during_read"):
+            events.append("last_read")
+        changed = (boundary == "before_write" and "locked" in events) or (
+            boundary == "before_commit" and "receipt" in events
+        )
+        expiry = datetime.fromisoformat(publication["expires_at"])
+        registration_expiry = expiry - timedelta(minutes=10)
+        if boundary != "registration_expired_during_read":
+            registration_expiry = expiry + timedelta(minutes=10)
+        return (1, "registration"), (
+            "registration",
+            "worker",
+            2 if changed else 1,
+            "a" * 64,
+            expiry - timedelta(hours=2),
+            expiry + timedelta(hours=2),
+            registration_expiry,
+        )
+
+    connection = Connection()
+
+    def clock(_connection):
+        if "last_read" in events:
+            expiry = datetime.fromisoformat(publication["expires_at"])
+            if boundary == "registration_expired_during_read":
+                return expiry - timedelta(minutes=10)
+            return expiry
+        if (boundary == "expired" and "locked" in events) or (
+            boundary == "expired_commit" and "receipt" in events
+        ):
+            return datetime.fromisoformat(publication["expires_at"])
+        return datetime.now(UTC)
+
+    monkeypatch.setattr(registry, "_designated", designated)
+    monkeypatch.setattr(registry.psycopg, "connect", lambda *_a, **_kw: nullcontext(connection))
+    for module in (loads, registry):
+        monkeypatch.setattr(module, "peer_from_scope", lambda _: peer)
+        for name in ("_bounds", "_owner", "_guard", "_prior"):
+            monkeypatch.setattr(module, name, lambda *_: None)
+        monkeypatch.setattr(module, "_receipt", lambda *_: events.append("receipt"))
+        monkeypatch.setattr(module, "_clock", clock)
+    monkeypatch.setattr(loads, "_lookup", lambda *_: captured)
+    monkeypatch.setattr(loads, "_load", lambda *_: {"load_generation": 1})
+    monkeypatch.setattr(
+        loads,
+        "lock_gateway",
+        lambda *_a, **_kw: {
+            key: publication[key]
+            for key in (
+                "registration_id",
+                "registration_revision",
+                "designation_revision",
+                "boot_epoch",
+                "boot_id",
+            )
+        },
+    )
+    raw = _gateway_mutation(action, publication)
+
+    def invoke():
+        if action == "boot":
+            return registry.GatewayControl.boot(control, {}, raw)
+        return loads.handle_load(control, action, {}, raw)
+
+    if boundary == "stable":
+        assert invoke()
+        assert "write" in events and events[-2:] == ["receipt", "commit"]
+    else:
+        with pytest.raises(GatewayError):
+            invoke()
+        assert events[-1] == "rollback"
+        assert "locked" in events
+        attempted = boundary in ("before_commit", "expired_commit") or boundary.endswith(
+            "_during_read"
+        )
+        assert ("write" in events) == ("receipt" in events) == attempted
+
+
+@pytest.mark.parametrize("action", ["boot", "prepare", "acknowledge"])
+@pytest.mark.parametrize(
+    "change",
+    ["none", "registration", "digest", "not_yet_valid", "leaf_expired", "registration_expired"],
+)
+def test_gateway_first_receipt_replay(monkeypatch, action, change):
+    """A saved result still needs the current actor and matching SQL command digest."""
+    control = SimpleNamespace(
+        _url="unused", binding={}, deployment="deployment", environment="test"
+    )
+    raw = _gateway_mutation(action, pending())
+    request = command(action, raw)
+    value = request.record
+    prior = {"operation_id": value["operation_id"]}
+    peer = object()
+    seen = []
+
+    def execute(query, params):
+        assert "SELECT request_sha256,receipt" in query
+        assert params == ("deployment", "test", "registration", value["operation_id"])
+        seen.append("receipt")
+        digest = "0" * 64 if change == "digest" else request.request_digest
+        return SimpleNamespace(fetchone=lambda: (digest, prior))
+
+    def designated(_connection, _deployment, _environment, observed):
+        assert observed is peer
+        revision = 2 if seen and change == "registration" else 1
+        registration_expiry = 12 if change == "leaf_expired" else 8
+        return (1, "registration"), (
+            "registration",
+            "worker",
+            revision,
+            "a" * 64,
+            1,
+            10,
+            registration_expiry,
+        )
+
+    def observed_time(_connection):
+        assert seen == ["receipt"]
+        return {"not_yet_valid": 0, "leaf_expired": 10, "registration_expired": 8}.get(change, 1)
+
+    connection = SimpleNamespace(transaction=nullcontext, execute=execute)
+    monkeypatch.setattr(registry, "_designated", designated)
+    monkeypatch.setattr(registry, "_clock", observed_time)
+    monkeypatch.setattr(registry.psycopg, "connect", lambda *_a, **_kw: nullcontext(connection))
+    for module in (loads, registry):
+        monkeypatch.setattr(module, "peer_from_scope", lambda _: peer)
+        for name in ("_bounds", "_owner", "_guard"):
+            monkeypatch.setattr(module, name, lambda *_: None)
+
+    def invoke():
+        if action == "boot":
+            return registry.GatewayControl.boot(control, {}, raw)
+        return loads.handle_load(control, action, {}, raw)
+
+    if change == "none":
+        assert invoke() == prior
+    else:
+        with pytest.raises(GatewayError):
+            invoke()
+    assert seen == ["receipt"]

@@ -10,6 +10,7 @@ type Connection = ModelConnectionContracts["ModelConnection"];
 type ModelConnectionOperation =
   ModelConnectionContracts["ModelConnectionOperation"];
 import {
+  boundedRetryWindow,
   ContractMismatchError,
   isRetryWindowOpen,
   RequestError,
@@ -71,10 +72,14 @@ export function ModelConnectionDisable({
   }
   const canReview =
     authorized && valid && !blocked && !unknown && !busy && !paused;
+  // Replace the review when the head changes, keeping the original
+  // operation bound to this scoped connection until its receipt arrives.
+  useEffect(() => {
+    setReview(null);
+  }, [candidate]);
   useEffect(() => {
     ++generation.current;
     ++retryGeneration.current;
-    setReview(null);
     setBusy(false);
     setPending((v) => (v ? { ...v, window: null } : null));
     const invalidate = () => {
@@ -90,7 +95,7 @@ export function ModelConnectionDisable({
       window.removeEventListener("pagehide", invalidate);
       window.removeEventListener("pageshow", invalidate);
     };
-  }, [client, session, candidate]);
+  }, [client, session]);
   async function send(retry = false) {
     if (working.current || busy || blocked || paused || !authorized) return;
     let request: Pending;
@@ -131,7 +136,7 @@ export function ModelConnectionDisable({
         ...request,
         window:
           retryEpoch === retryGeneration.current
-            ? (request.window ?? result.retryWindow)
+            ? boundedRetryWindow(request.window, result.retryWindow)
             : null,
       };
       const operation = validateModelConnectionDisableOperation(
@@ -185,7 +190,7 @@ export function ModelConnectionDisable({
             error.status !== null && error.status >= 400 && error.status < 500
               ? null
               : retryEpoch === retryGeneration.current
-                ? (request.window ?? error.retryWindow)
+                ? boundedRetryWindow(request.window, error.retryWindow)
                 : null,
         };
       if (retryEpoch !== retryGeneration.current)

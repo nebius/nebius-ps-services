@@ -26,7 +26,7 @@ def test_new_project_bootstrap_has_matching_initial_membership_metadata():
     domain.registry = ContractRegistry()
     domain.roles = {
         row["role_id"]: row
-        for row in json.loads((DATA / "human-access.json").read_text())["builtin_roles"]
+        for row in json.loads((DATA / "current-human-access.json").read_text())["builtin_roles"]
     }
     domain.access_change = Mock()
     connection = Mock()
@@ -62,7 +62,7 @@ def test_new_project_bootstrap_has_matching_initial_membership_metadata():
 def packaged_roles():
     return {
         r["role_id"]: r
-        for r in json.loads((DATA / "human-access.json").read_text())["builtin_roles"]
+        for r in json.loads((DATA / "current-human-access.json").read_text())["builtin_roles"]
     }
 
 

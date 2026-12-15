@@ -135,10 +135,19 @@ afterEach(() => {
   caches.splice(0).forEach((c) => c.clear());
   vi.useRealTimers();
 });
-const review = () =>
-  fireEvent.click(
-    screen.getByRole("button", { name: "Review native draft disablement" }),
-  );
+const review = async () => {
+  const button = await waitFor(() => {
+    const current = screen.getByRole("button", {
+      name: "Review native draft disablement",
+    });
+    expect(current).toBeEnabled();
+    return current;
+  });
+  fireEvent.click(button);
+  await screen.findByRole("button", {
+    name: "Confirm native draft disablement",
+  });
+};
 const confirm = () =>
   fireEvent.click(
     screen.getByRole("button", { name: "Confirm native draft disablement" }),
@@ -149,7 +158,7 @@ it("reviews only saved revision/digest, confirms the fence and refreshes operati
   fireEvent.change(screen.getByLabelText("Requested maximum concurrency"), {
     target: { value: "777" },
   });
-  review();
+  await review();
   expect(app.writes).toHaveLength(0);
   expect(
     screen.getByRole("region", { name: "Review native draft disablement" }),
@@ -203,7 +212,7 @@ it("retains unknown outcome across navigation and a disabled detail read", async
       nativeBase + "/operations/unknown",
     ),
   );
-  review();
+  await review();
   confirm();
   await screen.findByText(/Disablement remains unconfirmed/);
   expect(
@@ -239,7 +248,7 @@ it.each([202, 409])(
           ? success()
           : reply({}, status),
     );
-    review();
+    await review();
     confirm();
     await screen.findByText(/Disablement remains unconfirmed/);
     fireEvent.click(
@@ -268,7 +277,7 @@ it.each([400, 403, 409, 422])(
   "settles only its own fresh definite refusal %s",
   async (status) => {
     const app = await setup(async () => reply({}, status));
-    review();
+    await review();
     confirm();
     if (status === 403)
       await screen.findByRole("button", {
@@ -285,7 +294,7 @@ it("does not install a late retry window after a page lifecycle event", async ()
     finish = resolve;
   });
   const app = await setup(async () => response);
-  review();
+  await review();
   confirm();
   await waitFor(() => expect(app.writes).toHaveLength(1));
   fireEvent(window, new Event("pagehide"));
@@ -323,7 +332,7 @@ it("fences a pre-disable detail refresh and obtains a new disabled head", async 
       return reply(current);
     },
   );
-  review();
+  await review();
   confirm();
   await waitFor(() => expect(app.writes).toHaveLength(1));
   hold = true;

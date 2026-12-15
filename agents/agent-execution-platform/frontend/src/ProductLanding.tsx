@@ -1,5 +1,6 @@
 import { useOutletContext, useParams } from "react-router";
 import { ProfileCatalog } from "./ProfileCatalog";
+import { RunWork } from "./RunWork";
 import { AgentDrafts } from "./AgentDrafts";
 import { ModelConnectionDrafts } from "./ModelConnectionDrafts";
 import { ModelConfigurationDrafts } from "./ModelConfigurationDrafts";
@@ -87,7 +88,7 @@ export function ProductLanding({ area }: { area?: "execution" | "support" }) {
             <p className="availability">
               Select a project to browse profiles, save or revise agent drafts,
               or prepare an empty private workspace. Configuration checks,
-              activation and Runs are coming next.
+              activation and starting Runs are coming next.
             </p>
           </article>
         )}
@@ -106,6 +107,14 @@ export function ProductLanding({ area }: { area?: "execution" | "support" }) {
           </article>
         )}
       </div>
+      {area === "execution" &&
+        matches &&
+        projectId &&
+        project?.tenant_id === session.tenant_id &&
+        project?.status === "active" &&
+        session.access_state === "active" && (
+          <RunWork session={session} client={client} />
+        )}
       {matches && session.access_state === "active" && session.tenant_id && (
         <ModelConnectionDrafts
           client={client}

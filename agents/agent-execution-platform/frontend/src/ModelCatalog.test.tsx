@@ -31,7 +31,8 @@ function connection(): Connection {
     owner_scope: "project",
     application_project_id: "project-one",
     revision: 7,
-    candidate_digest: "a".repeat(64),
+    candidate_digest:
+      "793dfe973d18fc9b4dfa9788102260cb60b11704107ead28593182e092117d9b",
     settings: {
       name: "Saved model",
       environment_id: "environment",
@@ -198,7 +199,8 @@ it("submits exact saved pins once and reads catalog observations without activat
   expect(state.writes[0]!.path).toBe(modelCatalogPath(state.record));
   expect(state.writes[0]!.body).toEqual({
     expected_revision: 7,
-    candidate_digest: "a".repeat(64),
+    candidate_digest:
+      "793dfe973d18fc9b4dfa9788102260cb60b11704107ead28593182e092117d9b",
     credential_operation_id: "staging-one",
   });
   expect(
@@ -363,3 +365,39 @@ it("hides results after permission loss and does not retry on access refresh", a
   await waitFor(() => expect(screen.queryByText("provider/model")).toBeNull());
   expect(state.writes).toHaveLength(1);
 });
+
+it.each(["admission", "lookup", "status", "generation"] as const)(
+  "does not accept a mismatched catalog %s or offer another request",
+  async (stage) => {
+    const location = modelCredentialOperationPath(connection(), "catalog-one");
+    const app = await setup({
+      write: async (op) => {
+        if (stage === "lookup") throw new Error("Lost request");
+        return json(op, stage === "admission" ? 200 : 202, location);
+      },
+      read: async (op) =>
+        stage === "generation"
+          ? json({ ...op, staged_credential_generation: 2 }, 200, location)
+          : json(op, 202, location),
+    });
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Check provider catalog" }),
+      );
+    });
+    if (stage !== "admission")
+      await act(async () => {
+        fireEvent.click(
+          screen.getByRole("button", { name: "Check catalog request status" }),
+        );
+      });
+    expect(
+      screen.getByText(/catalog-check outcome is unconfirmed/),
+    ).toBeVisible();
+    expect(screen.queryByText("provider/model")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Request a new catalog check" }),
+    ).toBeNull();
+    expect(app.writes).toHaveLength(1);
+  },
+);

@@ -300,6 +300,15 @@ it("qualifies a tenant candidate with no project, retaining historical evidence 
   });
   fireEvent.click(screen.getByRole("button", { name: "Review candidate" }));
   await screen.findByLabelText("Candidate admission review");
+  const review = screen.getByRole("region", {
+    name: "Candidate admission review",
+  });
+  expect(
+    screen.getByRole("heading", { name: "Review tenant candidate" }),
+  ).toHaveFocus();
+  expect(review).toHaveTextContent("tenant-one");
+  expect(review).toHaveTextContent("Tenant Foundation");
+  expect(review).not.toHaveTextContent("project-one");
   expect(
     fetcher.mock.calls.filter(([, init]) => init?.method === "POST"),
   ).toHaveLength(1);

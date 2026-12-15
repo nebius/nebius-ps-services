@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import base64
+from contextlib import closing
 from dataclasses import dataclass
-
-from psycopg.rows import dict_row
 
 from ai_support.configuration import _tenant_budget_policy
 from ai_support.configuration_admission import _record
 from ai_support.contracts import canonical_json, strict_json
 
+from . import configuration_accounting_provenance as provenance
+from .case_verification_records import PROFILE as CASE_PROFILE
 from .configuration_inputs import (
     CanonicalRecord,
     closed,
@@ -74,6 +75,10 @@ _NUMBERS = {
     "reservation_revision": "g.reservation_revision",
     "settled_cost": "g.settled_cost_microunits",
 }
+_TEXT.update(provenance.TEXT)
+_BLOBS.update(provenance.BLOBS)
+_NUMBERS.update(provenance.NUMBERS)
+
 # Only fixed source-owned expressions enter this SQL. A rejected field remains
 # represented by bounded=false; no predicate silently drops malformed history.
 _BOUNDS = " AND ".join(
@@ -85,6 +90,8 @@ _SOURCE_BYTES = "+".join(
     f"coalesce(octet_length({column})::bigint,0)"
     for column in (*_TEXT.values(), *(column for column, _ in _BLOBS.values()))
 )
+_SOURCE_BYTES += "+coalesce(octet_length(o.revision::text),0)+coalesce(octet_length(to_char(o.send_claimed_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')),0)"
+_BOUNDS += f" AND ({_SOURCE_BYTES})<={_MAX_SOURCE_BYTES}"
 _COLUMNS = ",".join(
     [f"CASE WHEN limits.bounded THEN {column} END AS {name}" for name, column in _TEXT.items()]
     + [
@@ -99,9 +106,11 @@ SELECT limits.bounded,({_SOURCE_BYTES}) AS source_bytes,{_COLUMNS},
        i.generation IS NOT NULL AS import_present,
        c.verification_id IS NOT NULL AS completion_present,
        g.revoked_at,
+       {provenance.VISIBILITY} AS owner_visibility,
+       to_char(o.send_claimed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS operation_send_claimed_at,
        CASE WHEN limits.bounded THEN encode(sha256(c.artifacts),'hex') END AS artifacts_actual_sha256
 FROM aep.configuration_verification_budgets b
-LEFT JOIN aep.configuration_verification_grants g
+FULL OUTER JOIN aep.configuration_verification_grants g
   ON g.deployment_id=b.deployment_id AND g.root_ledger_id=b.root_ledger_id
 LEFT JOIN aep.configuration_publication_imports i
   ON i.deployment_id=g.deployment_id AND i.environment_id=g.environment_id
@@ -109,8 +118,9 @@ LEFT JOIN aep.configuration_publication_imports i
 LEFT JOIN aep.configuration_verification_completions c
   ON c.deployment_id=g.deployment_id AND c.environment_id=g.environment_id
   AND c.verification_id=g.verification_id
+{provenance.JOINS}
 CROSS JOIN LATERAL (SELECT {_BOUNDS} AS bounded) limits
-WHERE b.deployment_id=%s
+WHERE coalesce(b.deployment_id,g.deployment_id)=%s
 LIMIT %s
 """
 
@@ -164,6 +174,11 @@ def _policy(row, deployment):
 
 def _claim(record, state):
     value, grant = record.record, record.record["grant"]
+    if value["profile"] == CASE_PROFILE:
+        from .case_verification_accounting import validate_state
+
+        validate_state(record, state)
+        return
     minimum = {"issued": 1, "held": 2, "claimed": 3, "unknown": 4, "completed": 4}
     require(state["revision"] >= minimum[state["state"]] + int(state["revoked_at"] is not None))
     issued = state["state"] == "issued"
@@ -230,6 +245,19 @@ def _completed(row, record, state):
     report = CanonicalRecord(row["report"])
     require(report.digest == hex_digest(row["report_sha256"]))
     require(hex_digest(row["artifacts_sha256"]) == row["artifacts_actual_sha256"])
+    if record.record["profile"] == CASE_PROFILE:
+        from .case_verification_accounting import _verify_receipt
+        from .case_verification_records import CaseWorkerVerificationArtifact
+
+        artifact = CaseWorkerVerificationArtifact(report.canonical_bytes)
+        _verify_receipt(record, state, receipt, artifact)
+        return {
+            "receipt_sha256": receipt.digest,
+            "report_sha256": artifact.digest,
+            "completed_at": value["completed_at"],
+            "terminal_revision": value["terminal_revision"],
+            "measured_usage": artifact.record["accounting"],
+        }
     # Revalidate the fixed producer's historical report/receipt arithmetic only.
     # No live verifier, signature subprocess or provider observation runs here.
     previous = {
@@ -342,20 +370,16 @@ def _row(row, deployment):
     return ledger, observation
 
 
-def _capture(connection, deployment, check):
+def _capture_details(connection, deployment, check):
     """Private SQL-only operation inside the original owner's transaction."""
     _identity(deployment)
-    ledgers, seen, reservations = {}, set(), set()
-    total = 0
-    with connection.cursor(name="c10_accounting_observation", row_factory=dict_row) as cursor:
-        cursor.itersize = 1
-        cursor.execute(_SQL, (deployment, _MAX_ROWS + 1))
-        for index, row in enumerate(cursor):
-            check()
-            require(index < _MAX_ROWS and row["bounded"] is True)
-            total += integer(row["source_bytes"], 0)
-            require(total <= _MAX_SOURCE_BYTES)
-            ledger, grant = _row(row, deployment)
+    ledgers, seen, reservations, additional = {}, set(), set(), {}
+    with closing(provenance._read(connection, deployment, check)) as rows:
+        for index, (row, ledger, grant, evidence) in enumerate(rows):
+            for key, cost, fingerprint in provenance._additional(row, evidence):
+                require(key not in additional or additional[key] == (cost, fingerprint))
+                additional[key] = (cost, fingerprint)
+            require(len(additional) + index + 1 <= 4096)
             require(
                 grant["verification_id"] not in seen and grant["reservation_id"] not in reservations
             )
@@ -379,7 +403,7 @@ def _capture(connection, deployment, check):
         result.append(
             {**ledger, "grants": sorted(grants, key=lambda item: item["verification_id"])}
         )
-    return ConfigurationBudgetObservation(
+    observation = ConfigurationBudgetObservation(
         canonical_json(
             {
                 "schema_version": 1,
@@ -391,3 +415,10 @@ def _capture(connection, deployment, check):
             }
         )
     )
+
+    return observation, additional
+
+
+def _capture(connection, deployment, check):
+    """Original-owned historical observation; detached results grant no authority."""
+    return _capture_details(connection, deployment, check)[0]

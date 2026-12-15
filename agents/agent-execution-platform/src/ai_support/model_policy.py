@@ -98,6 +98,21 @@ def _reject_constant(_value):
     raise ValueError("Nonfinite JSON")
 
 
+def _plan_integer(token: str) -> int:
+    # JSON already rejects leading zeroes. Signed zero would be lost by int().
+    if token == "-0":
+        raise ValueError("Changed integer representation")
+    return int(token)
+
+
+def _plan_float(token: str) -> float:
+    # Compare the token before rounding can hide different request bytes.
+    value = float(token)
+    if canonical_json(value) != token.encode("ascii"):
+        raise ValueError("Changed number representation")
+    return value
+
+
 def _validate_policy(policy: dict, wire: dict) -> None:
     _CONTRACTS.validate("ModelExecutionPolicy", policy)
     _CONTRACTS.validate("ModelWireContract", wire)
@@ -199,6 +214,8 @@ def admit_response(
         request = json.loads(
             request_bytes.decode("utf-8", errors="strict"),
             object_pairs_hook=_unique_members,
+            parse_int=_plan_integer,
+            parse_float=_plan_float,
             parse_constant=_reject_constant,
         )
         for _ in _walk_json(request, wire_contract["max_json_depth"]):

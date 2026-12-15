@@ -78,12 +78,15 @@ def closure(copy, evidence):
     for name in names:
         assert actual["$defs"][name] == domain["$defs"][name]
     old = expected["previous_runtime_definitions"]
-    # Accepted unavailable capability identity; retain the original object and
-    # bind both its exact predecessor and current schema instead of refreshing it.
+    # Bind each original definition and its reviewed successor independently.
     reviewed_runtime = {
+        "ContractIdentity": (
+            "c21cceeb94e9435335274bd66f6d607e6bdb165e4aed3c25fc4f102938d92938",
+            "d68ab8bc5700538f3157a7f69ddfc8af338d4d6db7b2c9e765befff56a49f4b7",
+        ),
         "SessionView": (
             "3ddd76bfcb0ef40f5750e0d6028bfecc174855ab1a5ca42455abb0b684287b83",
-            "4e61b06ab07e7ecaaff585f9ec8a669c28d9772fccb5dff40f044afdfe91bd73",
+            "dcd21f95844fb64c8bece07836eb4d06692891faab67fbabc1676d01fcadcb4d",
         ),
         "PromptCacheOptionsView": (
             "044e571841bd415175a3d856011924664f84b186653b4c12ff867beadd6a9365",
@@ -353,6 +356,52 @@ def closure(copy, evidence):
         for name in extension:
             assert actual["$defs"][name] == domain["$defs"][name]
         accepted |= extension
+    # Derive this closure from independently selected domain roots. Pin its
+    # membership so a new transitive dependency requires an explicit review.
+    current_roots = {
+        "ActionTemplate",
+        "AgentInvocationView",
+        "CaseJiraCandidate",
+        "CaseJiraOperation",
+        "CaseJiraQualification",
+        "CaseJiraQualificationHead",
+        "DeploymentProfile",
+        "MandatoryDutyAssignmentCommand",
+        "MandatoryDutyAssignmentReceipt",
+        "MandatoryDutyPolicyCommand",
+        "MandatoryDutyPolicyDefinition",
+        "MandatoryDutyPolicyView",
+    }
+    current_members = reviewed_closure(current_roots) - accepted
+    assert len(current_members) == 89 and digest(sorted(current_members)) == (
+        "827ab44fe208482c089561c5072b2b54342d577503264513c39a2f717fe1185d"
+    ), "Current runtime inventory changed"
+    # Keep the complete control inventory at the server boundary. A browser
+    # cannot follow deployment settings into private approval and source pins.
+    packaged = json.loads((copy / "src/ai_support/data/schemas/domain.schema.json").read_bytes())
+    for name in current_members:
+        assert packaged["$defs"][name] == domain["$defs"][name], "Server projection changed"
+    client_members = reviewed_closure(current_roots - {"DeploymentProfile"}) - accepted
+    assert len(client_members) == 29 and digest(sorted(client_members)) == (
+        "3d3b8f276158208869ed6499ffaf34ffb6908710175ef6b3eb1b86c90d02af94"
+    ), "Browser control inventory changed"
+    for name in client_members:
+        assert actual["$defs"][name] == domain["$defs"][name], "Current runtime projection changed"
+    accepted |= client_members
+    work = reviewed_closure({"RunPage", "TaskGroupPage", "TaskViewPage"}) - accepted
+    assert work == {
+        "Run",
+        "RunPage",
+        "TaskGroup",
+        "TaskGroupPage",
+        "TaskView",
+        "TaskViewPage",
+    }, "Run work inventory changed"
+    for name in work:
+        expected = domain["$defs"][name]
+        assert packaged["$defs"][name] == expected, "Server Run projection changed"
+        assert actual["$defs"][name] == expected, "Browser Run projection changed"
+    accepted |= work
     assert set(actual["$defs"]) == accepted
     parser = copy / "frontend/tools/openapi/node_modules/typescript/lib/typescript.js"
     script = r"""
@@ -408,13 +457,62 @@ const current = currentSource.members;
 // Accepted federation metadata, unavailable capability fields and workspace upload projection.
 // Bind both sides; never refresh the original baseline or ignore arbitrary drift.
 const approvedChanges = {
+  // Activation receipts, duty identity, budget, resource coverage, integration and access contracts.
+  'paths."/v1/tenants/{tenant_id}/projects/{application_project_id}/agents/{id}/activate"': [
+    'e2fb6b4517fd1343fbb0676af7af5949e08cf602f791c32c30118526cb6b07b6',
+    'c86dbc56e0bc3d728aa39eac7a5146884fa2536a9d4753023a463010c92f2b05',
+  ],
+  'paths."/internal/v1/resource-observations"': [
+    'ee0ec86378634bf1d5fdced0ed1dbd89b3edf78a6bf0afc04e000519b784e313',
+    '162219619cf6d049ab9346c24f3b886d496d7bac52d2e7769217a6c3e3fec207',
+  ],
+  'components.schemas.Budget': [
+    'c39e109e19c48b147da3476fea13d8b7a837a9119a95b7c346f721805b4f0d90',
+    '530872c4cecc1cf5994d360f5509a6c05c4d2d3293e28a393e9cd8833aab403f',
+  ],
+  'components.schemas.ContractIdentity': [
+    'ef5a2c8009666f6d591330db8c56125683af32eaa8691142338d27cf71e3ed80',
+    '341b15ec5474a5767b9b7d74291caba36de46f1fc047c1bdb85f5119af9d7230',
+  ],
+  'components.schemas.IntegrationProfile': [
+    '4332351cc451717698fe3f9844166d47d69d75af4b1dc4c7d8555c292325f13c',
+    '039f84ceb61c665dbf5a18c7a7f11eb06d4da81be036e20c5ef75e490e52e848',
+  ],
+  'components.schemas.ServiceBinding': [
+    '14c9bd518161a27580f7ff338342d01c76c71bdf4cce23ac1960c429477afa83',
+    'a2778682318f13ed4bda39863f4dadb074622a67b468c6a9350fac835d003cfa',
+  ],
+  'components.schemas.AccessRole': [
+    '7f36c5d290931eb20fe385caa5e7e948e0d32fdcf8bccbe926542a410e6b7287',
+    'e305277356ffa25d790b4ef9f3f32890ce2ea3490397da5728a173ffc3a1cc49',
+  ],
+  'components.schemas.AccessRoleCreate': [
+    '0591e041a86102a40c5f937b1b958947b4258840ca8989782d3213160bd68b70',
+    'a2fa65e2a26528506329069389bbbc148424c178cb3479fa4510aa16f0d88675',
+  ],
+  'components.schemas.AccessRoleUpdate': [
+    '3421f010c77df534305a61a4b34fe73251030c075b141ebeda65a8ce388fb93f',
+    '16a0c2c7a02b320ac0a0079da62c182ee6f7ef0abbca495f5f6306c9fa8bdfba',
+  ],
+  'components.schemas.ResourceObservationBatch': [
+    '3a8dba623870ab465e6fa41038f6644c7aa6a77c24a7179b60b58631d29f9523',
+    '27543b2ef0a6331fdcfe42eec04990050c6fe675fa1de64fe14b5798144e2fe3',
+  ],
+  'operations.activate_project_agent': [
+    '1a0b265956f9b7cb8a6ed0f332d9856f6056b1227b392b2dcdad0ee5b3d3814a',
+    '75d66f7538dcf36ac44a453a902e55ba2b4335d5198efb6c7f849d41ba45af5d',
+  ],
+  'operations.get_project_agent_defaults': [
+    '5c658d5baec078964623fbd0cc6aec65c825362bccf080399257c2799986effd',
+    'b407280d413806b0e6bf4f58354d1e50d23f9374712a8305f3476ab8b1ccd238',
+  ],
   'components.schemas.CredentialConnection': [
     'a3e69741cc87042c7ce989fccd6ea72952f960a9f0f05ab78c1ce3b6d70e7580',
     'b34f500da14d807a05dd4390e284fa3c9c29071e04220c9afe103c03742956ab',
   ],
   'components.schemas.AccessAuditEvent': [
     'ac0f3908f6d3f1896fb29b2d1fc440ff0b632f3463463a5a76169e3a23ca24e5',
-    '04a910de2c29c64a927aa8b2b424cb653ae2d8565c105bfe15c1055b314ea764',
+    'b667ea4c140dd96d058cb0f321e8eb506b4a22cb8fa28befa84ed887deca4686',
   ],
   // Selected repository input and checkout joins; preserve the original members.
   'components.schemas.RunCreate': [
@@ -445,7 +543,7 @@ const approvedChanges = {
   ],
   'components.schemas.SessionView': [
     'fd81ee927c867e29a63cad373c5aa24410164474a6970aa8b9e0fd67a56d5a68',
-    'c48bf45ed9f8467f1d4c80e73994faa5fd0b27ba3989aa39259eed466771d695',
+    '93223cdf1082413c1e3dc3eb023f32087152671942d7b6a0afb15f18d1f18c1d',
   ],
   'operations.create_specification_revision': [
     'f7d1c0165de959153acd1e696223efab9900fa0853ebe6a9aaf4d62fcf1dc7d8',
@@ -605,7 +703,49 @@ const approvedChanges = {
   "operations.test_tenant_extension": ["7b2ee6074c70346a5abba2d2535171c97b99de158e8c01b7edc7381b17cf0f49", "66ca20af5fe6d037c5e04d6fc18f41abdb517a6d068af0ccf18a925469e57ba4"],
   "operations.test_project_extension": ["37eb778fc9b9beb21dd788e82464467e5b462474c852327cdf1a01a3623ae1ee", "6994ff0b36beaff1992c0ae3970c37ba1378be6ac4bfaf452b0872c677b6ac46"],
 };
+// Compare both names and declarations for the current projection.
+const currentAdditions = [
+  'CaseJiraJSONValue',
+  'components.schemas.ActionTemplate',
+  'components.schemas.AgentInvocationPublicHead',
+  'components.schemas.AgentInvocationReceipt',
+  'components.schemas.AgentInvocationView',
+  'components.schemas.CaseJiraAuthoritySnapshot',
+  'components.schemas.CaseJiraCandidate',
+  'components.schemas.CaseJiraCapability',
+  'components.schemas.CaseJiraCost',
+  'components.schemas.CaseJiraDestination',
+  'components.schemas.CaseJiraExecution',
+  'components.schemas.CaseJiraJSONValue',
+  'components.schemas.CaseJiraLimits',
+  'components.schemas.CaseJiraMapping',
+  'components.schemas.CaseJiraOperation',
+  'components.schemas.CaseJiraOperationBinding',
+  'components.schemas.CaseJiraPath',
+  'components.schemas.CaseJiraPayload',
+  'components.schemas.CaseJiraQualification',
+  'components.schemas.CaseJiraQualificationHead',
+  'components.schemas.CaseJiraReviewedField',
+  'components.schemas.CaseJiraScope',
+  'components.schemas.ConditionCoverage',
+  'components.schemas.MandatoryDutyAgentReference',
+  'components.schemas.MandatoryDutyAssignmentCommand',
+  'components.schemas.MandatoryDutyAssignmentReceipt',
+  'components.schemas.MandatoryDutyAuthoredReference',
+  'components.schemas.MandatoryDutyPolicyCommand',
+  'components.schemas.MandatoryDutyPolicyView',
+  'components.schemas.MetricCoverage',
+  'components.schemas.PolicyPublicationReceipt',
+  'operations.get_agent_activation_invocation',
+  'operations.get_mandatory_duty_policy',
+  'operations.write_mandatory_duty_assignment',
+  'operations.write_mandatory_duty_policy',
+  'paths."/v1/tenants/{tenant_id}/projects/{application_project_id}/agent-administration/mandatory-duty-policy"',
+  'paths."/v1/tenants/{tenant_id}/projects/{application_project_id}/agents/{agent_definition_id}/mandatory-duty-assignments"',
+  'paths."/v1/tenants/{tenant_id}/projects/{application_project_id}/agents/{id}/activation-invocations/{invocation_id}"',
+];
 const additions = [
+  ...currentAdditions,
   "components.schemas.ExtensionPackage",
   "components.schemas.ExtensionQualificationEvidence",
   "components.schemas.ExtensionScopeView",
@@ -687,10 +827,16 @@ if (!Object.keys(approvedChanges).every(name => Object.hasOwn(prior, name)))
   throw new Error('Missing reviewed original member');
 const added = Object.keys(current).filter(name => !Object.hasOwn(prior, name)).sort();
 if (JSON.stringify(added) !== JSON.stringify(additions)) throw new Error('Unexpected API additions');
+if (sha256(JSON.stringify(currentAdditions.map(name => [name, current[name]]))) !==
+    'fb24de93be7599e0d96f13b28f6554fefccd1aa595c7faedd1a338184f3b09f6')
+  throw new Error('Current API declaration binding changed');
 if (sha256(current['components.schemas.PlatformFederationActivate']) !==
     '7df1ee046fd346ccc13ab029e811592e3b9d70446d251132a3a5c5cf7238e44d')
   throw new Error('Approved added member binding changed: components.schemas.PlatformFederationActivate');
-console.log(JSON.stringify({prior_members: 1218, unchanged: 1165, reviewed_changes: 53, additions: 64, preserved: true}));
+const priorCount = Object.keys(prior).length;
+const reviewed = Object.keys(approvedChanges).length;
+console.log(JSON.stringify({prior_members: priorCount, unchanged: priorCount - reviewed,
+  reviewed_changes: reviewed, additions: added.length, preserved: true}));
 """
     command(
         [

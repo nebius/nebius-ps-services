@@ -8,6 +8,7 @@ import hashlib
 import hmac
 import json
 import logging
+import re
 import secrets
 import threading
 from contextlib import asynccontextmanager
@@ -29,6 +30,11 @@ from ai_support.administration_operations import (
     install_routes as install_administration_operation_routes,
 )
 from ai_support.agent_profiles import install_routes as install_profile_routes
+from ai_support.agents.duty_assignment_routes import (
+    install_routes as install_duty_assignment_routes,
+)
+from ai_support.agents.duty_policy import load_duty_policy
+from ai_support.agents.duty_policy_routes import install_routes as install_duty_policy_routes
 from ai_support.agents.service import install_routes as install_agent_routes
 from ai_support.agents.tool_setup import install_routes as install_agent_tool_setup_routes
 from ai_support.agents.validation import load_validation_candidate
@@ -87,11 +93,13 @@ from ai_support.model_connections.credential_routes import (
     install_routes as install_model_credential_routes,
 )
 from ai_support.model_connections.service import install_routes as install_model_routes
+from ai_support.model_defaults import install_routes as install_model_default_routes
 from ai_support.native_profiles.service import install_routes as install_native_profile_routes
 from ai_support.pagination import Page
 from ai_support.project_lifecycle import suspend_project
 from ai_support.repositories.service import install_routes as install_repository_routes
 from ai_support.security import IssuerHTTP, digest
+from ai_support.specialist_contracts import SpecialistContracts
 from ai_support.task_permissions.service import TaskPermissions
 
 BODY_TIMEOUT_SECONDS = 10
@@ -170,6 +178,24 @@ def problem(status, *, contract_mismatch=False):
     )
 
 
+def admitted_response(result):
+    status, value, location, expires = result
+    # jsonb does not preserve object insertion order. Use the same compact
+    # representation for both the initial result and the retained receipt.
+    return Response(
+        json.dumps(
+            value, ensure_ascii=False, allow_nan=False, separators=(",", ":"), sort_keys=True
+        ),
+        media_type="application/json",
+        status_code=status,
+        headers={
+            "Location": location,
+            "Idempotency-Key-Expires-At": expires.isoformat(),
+            "Retry-After": "2",
+        },
+    )
+
+
 def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resolve_host=None):
     check_cancelled(cancel_event)
     config = Settings.model_validate(settings)
@@ -230,6 +256,7 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
     )
     identity = {
         "release_id": config.deployment_id,
+        "mandatory_duty_policy_sha256": load_duty_policy().canonical_sha256,
         "api_schema_digest": hashlib.sha256((contracts / "openapi.json").read_bytes()).hexdigest(),
         "runtime_event_schema_digest": hashlib.sha256(
             (contracts / "schemas/domain.schema.json").read_bytes()
@@ -305,7 +332,8 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
             pool.close()
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
-    install_profile_routes(app, domain, registry)
+    agent_catalog = SpecialistContracts()
+    install_profile_routes(app, domain, registry, agent_catalog)
     install_authoring_routes(app, domain, registry, authoring_options)
 
     @app.middleware("http")
@@ -380,17 +408,25 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
         registry.validate(definition, value)
         return JSONResponse(value, headers={"X-Request-ID": secrets.token_hex(16)})
 
-    def admitted_response(result):
-        status, value, location, expires = result
-        return JSONResponse(
-            value,
-            status_code=status,
-            headers={
-                "Location": location,
-                "Idempotency-Key-Expires-At": expires.isoformat(),
-                "Retry-After": "2",
-            },
-        )
+    install_duty_assignment_routes(
+        app,
+        domain,
+        body=body,
+        query=query,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+        cancel_event=cancel_event,
+    )
+    install_duty_policy_routes(
+        app,
+        domain,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+        cancel_event=cancel_event,
+    )
 
     @app.get("/auth/tenant-connections", operation_id="get_login_connections")
     def connections(request: Request):
@@ -430,11 +466,10 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
     @app.get("/v1/session", operation_id="get_session_bootstrap")
     def session_view(request: Request):
         query(request, ("application_project_id",))
-        with domain.session(request, request.query_params.get("application_project_id")) as (
-            _db,
-            session,
-            _visible,
-        ):
+        project = request.query_params.get("application_project_id")
+        if project is not None and re.fullmatch(r"[A-Za-z0-9_-]{1,512}", project) is None:
+            fail(400)
+        with domain.session(request, project) as (_db, session, _visible):
             return output("SessionView", session)
 
     @app.get("/v1/tenants/{tenant_id}/projects", operation_id="list_access_projects")
@@ -734,6 +769,8 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
     install_agent_routes(
         app,
         domain,
+        catalog=agent_catalog,
+        cancel_event=cancel_event,
         validation_candidate=agent_validation,
         body=body,
         query=query,
@@ -777,6 +814,16 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
         domain,
         model_approvals,
         qualification_relay=qualification_relay,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+    )
+
+    install_model_default_routes(
+        app,
+        domain,
         body=body,
         query=query,
         output=output,
@@ -861,3 +908,9 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
     # FastAPI documents replacing this instance method to customize its schema.
     app.openapi = openapi  # type: ignore[method-assign]
     return app
+
+
+if __name__ == "__main__":
+    from ai_support.api_startup import main
+
+    raise SystemExit(main())

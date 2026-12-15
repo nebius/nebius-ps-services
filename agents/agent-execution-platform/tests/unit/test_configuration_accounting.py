@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from dataclasses import FrozenInstanceError
 
 import pytest
+from psycopg.rows import dict_row
 from tests.fixtures.configuration_accounting import history
 
 from ai_support.contracts import canonical_json, strict_json
@@ -18,16 +19,32 @@ class Connection:
 
     @contextmanager
     def cursor(self, *, name, row_factory):
-        assert name == "c10_accounting_observation" and row_factory is product.dict_row
+        assert name == "c10_accounting_observation" and row_factory is dict_row
         try:
             yield self
         finally:
             self.closed = True
 
     def execute(self, statement, parameters):
+        if statement.startswith("SELECT record,record_sha256,original_inputs"):
+            r = next(
+                row
+                for row in self.rows
+                if row["environment"] == parameters[1] and row["generation"] == parameters[2]
+            )
+            self.imported = (
+                r["import_record"],
+                r["import_sha256"],
+                r["original"],
+                r["original_sha256"],
+            )
+            return self
         assert statement is product._SQL
         assert self.itersize == 1
         self.parameters = parameters
+
+    def fetchone(self):
+        return self.imported
 
     def __iter__(self):
         for row in self.rows:

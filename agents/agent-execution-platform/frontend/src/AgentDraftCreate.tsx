@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AgentDraftSteps } from "./AgentDraftSteps";
+import { DraftAccessReview } from "./DraftAccessReview";
 import type { SessionView } from "./lib/contracts";
 import {
+  boundedRetryWindow,
   ContractMismatchError,
   isRetryWindowOpen,
   RequestError,
@@ -14,6 +16,7 @@ import {
   validateCreatedDraft,
   validateDraftPurpose,
 } from "./lib/agent-authoring";
+import { authoringContent } from "./lib/authoring-digest";
 import type {
   AgentDraft,
   AuthoringOptions,
@@ -27,6 +30,7 @@ type Props = {
   client: ReturnType<typeof createSessionClient>;
   session: SessionView;
   profile: StartingProfile | null;
+  onEdited?: (edited: boolean) => void;
   refreshAccess: () => Promise<void>;
 };
 type Pending = {
@@ -35,6 +39,71 @@ type Pending = {
   retryWindow: RetryWindow | null;
   resolve: () => void;
 };
+
+const specialistSetup = {
+  "decision-advisor": [
+    "Decision analysis",
+    "No typed scorer selected. A reasoning model can compare options without one.",
+  ],
+  troubleshooter: [
+    "Troubleshooting",
+    "Repair requires separate authorization and verification. This draft grants no repair access.",
+  ],
+  judge: [
+    "Judging",
+    "A verdict does not verify completion. Independent checks still apply.",
+  ],
+} as const;
+
+function ModelSetup({ profile }: { profile: StartingProfile | null }) {
+  if (
+    !profile ||
+    profile.template_id === "managed-agent" ||
+    profile.template_id === "support-agent"
+  )
+    return (
+      <p>
+        No model or scorer selected. Default model resolution and readiness have
+        not been checked.
+      </p>
+    );
+  const [purpose, boundary] = specialistSetup[profile.template_id];
+  return (
+    <section aria-label="Specialist setup">
+      <h6>
+        {purpose} · {profile.name} · revision {profile.revision}
+      </h6>
+      <p>{boundary}</p>
+      <p>
+        No provider or model selected. Recommendation unavailable. This editor
+        has no eligible model list or evaluation results. Save the draft to
+        continue setup later.
+      </p>
+      <ul aria-label="Required model capabilities">
+        {profile.model_requirements.map((item) => (
+          <li key={item}>
+            {item === "qualified-interactive"
+              ? "Qualified interactive model"
+              : item === "structured-output"
+                ? "Structured output"
+                : item}
+          </li>
+        ))}
+      </ul>
+      <details>
+        <summary>Release profile details</summary>
+        <dl>
+          <dt>Starting profile</dt>
+          <dd>{profile.profile_id}</dd>
+          <dt>Output contract</dt>
+          <dd>{profile.output_contract_id}</dd>
+          <dt>Profile SHA-256</dt>
+          <dd>{profile.digest}</dd>
+        </dl>
+      </details>
+    </section>
+  );
+}
 
 export function AgentDraftCreate(props: Props) {
   const { session, profile } = props;
@@ -73,6 +142,7 @@ function DraftEditor({
   client,
   session,
   profile,
+  onEdited,
   scope,
   refreshAccess,
 }: Props & { scope: AuthoringScope }) {
@@ -84,6 +154,7 @@ function DraftEditor({
     "purpose",
   );
   const [pending, setPending] = useState<Pending | null>(null);
+  const [reviewed, setReviewed] = useState<DraftCreate | null>(null);
   const [saved, setSaved] = useState<AgentDraft | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -99,6 +170,7 @@ function DraftEditor({
   useEffect(() => {
     const admitted = ++version.current;
     setOptions(null);
+    setReviewed(null);
     setOptionsFailed(false);
     setInput((current) => ({ ...current, resource: "", budget: "" }));
     const unregister = client.registerTeardown(() => {
@@ -106,6 +178,7 @@ function DraftEditor({
       working.current = false;
       setOptions(null);
       setInput(initialDraftInputs(null));
+      setReviewed(null);
       setPending(null);
       setSaved(null);
       setBusy(false);
@@ -123,7 +196,8 @@ function DraftEditor({
     window.addEventListener("pageshow", invalidate);
     void client
       .query(["agent-authoring-options"], `${base}/agent-authoring-options`)
-      .then(({ value }) => {
+      .then(({ value, status }) => {
+        if (status !== 200) throw new Error("Unexpected choices status");
         const checked = validateAuthoringOptions(value, scope);
         if (version.current === admitted) setOptions(checked);
       })
@@ -142,7 +216,9 @@ function DraftEditor({
     key: Key,
     value: DraftInputs[Key],
   ) {
+    onEdited?.(true);
     setInput((current) => ({ ...current, [key]: value }));
+    setReviewed(null);
   }
   function advance(next: "capabilities" | "review") {
     if (locked || unavailable) return;
@@ -150,7 +226,7 @@ function DraftEditor({
       validateDraftPurpose(input);
       if (next === "review") {
         if (!options) throw new Error("Missing options");
-        draftSubmission(input, profile, options);
+        setReviewed(draftSubmission(input, profile, options));
       }
       setMessage("");
       setStep(next);
@@ -175,15 +251,16 @@ function DraftEditor({
     setBusy(true);
     setPending(request);
     setMessage("");
-    let retryWindow = request.retryWindow;
+    let advertised: RetryWindow | null = null;
     try {
       const result = await client.mutate(
         `${base}/agents`,
         request.body,
         request.key,
       );
-      retryWindow =
-        retryEpoch === retryGeneration.current ? result.retryWindow : null;
+      advertised = result.retryWindow;
+      if (result.status !== 201)
+        throw new Error("Unexpected draft creation status");
       const record = validateCreatedDraft(result.value, scope, request.body);
       if (
         result.actions.location !==
@@ -194,6 +271,8 @@ function DraftEditor({
       if (version.current !== admitted) return;
       setPending(null);
       setSaved(record);
+      onEdited?.(false);
+      setReviewed(null);
       setInput(initialDraftInputs(profile));
       setMessage(
         "Draft revision 1 saved. Configuration not checked. No work started.",
@@ -217,16 +296,15 @@ function DraftEditor({
         );
         return;
       }
-      if (error instanceof RequestError) {
-        if (error.status !== null && error.status >= 400 && error.status < 500)
-          retryWindow = null;
-        else if (
-          error.retryWindow !== null &&
-          retryEpoch === retryGeneration.current
-        )
-          retryWindow = error.retryWindow;
-      }
-      if (retryEpoch !== retryGeneration.current) retryWindow = null;
+      if (error instanceof RequestError)
+        advertised =
+          error.status !== null && error.status >= 400 && error.status < 500
+            ? null
+            : error.retryWindow;
+      const retryWindow =
+        retryEpoch === retryGeneration.current
+          ? boundedRetryWindow(request.retryWindow, advertised)
+          : null;
       setPending({ ...request, retryWindow });
       setMessage(
         "Draft creation could not be confirmed. New agent creates are paused; a matching saved draft does not confirm this request.",
@@ -242,6 +320,8 @@ function DraftEditor({
     if (locked || unavailable || !options || step !== "review") return;
     try {
       const body = draftSubmission(input, profile, options);
+      if (!reviewed || authoringContent(reviewed) !== authoringContent(body))
+        throw new Error("Review the current request");
       const request = {
         body,
         key: crypto.randomUUID(),
@@ -417,10 +497,7 @@ function DraftEditor({
                       </section>
                     )}
                     <h5>Model</h5>
-                    <p>
-                      No model or scorer selected. Default model resolution and
-                      readiness have not been checked.
-                    </p>
+                    <ModelSetup profile={profile} />
                     <h5>Tools &amp; knowledge</h5>
                     <p>
                       No optional tools, connections, references or helpers are
@@ -613,6 +690,14 @@ function DraftEditor({
                       </button>
                     ) : (
                       <>
+                        {reviewed && (
+                          <DraftAccessReview
+                            settings={reviewed.settings}
+                            budget={budget}
+                            revision={null}
+                            changed={false}
+                          />
+                        )}
                         <p>
                           Configuration not checked. This draft remains
                           incomplete and is not ready to run.
@@ -625,7 +710,7 @@ function DraftEditor({
                         </button>
                         <button
                           type="button"
-                          disabled={!options}
+                          disabled={!options || !reviewed}
                           onClick={save}
                         >
                           Save new draft
@@ -637,10 +722,11 @@ function DraftEditor({
               </fieldset>
             </>
           )}
-          {pending && (
+          {busy && <p role="status">Saving draft…</p>}
+          {pending && !busy && (
             <button
               type="button"
-              disabled={busy || !isRetryWindowOpen(pending.retryWindow)}
+              disabled={!isRetryWindowOpen(pending.retryWindow)}
               onClick={() => void submit(pending, true)}
             >
               Retry same agent create

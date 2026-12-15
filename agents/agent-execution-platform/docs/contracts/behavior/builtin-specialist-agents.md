@@ -9,6 +9,147 @@ owns the formal-materialization handoff. This amendment intentionally removes
 cross-agent model equality. Edition 1.41 materializes the common template/profile/result and per-role
 binding contracts; runtime and model quality qualification remain outstanding.
 
+## Explicit mandatory-duty policy
+
+The closed [mandatory duty definition](../mandatory-duty-policy.json) requires
+reviewer/review and verifier/verification duties, three distinct same-project
+definitions, and separation from the root author. Run overrides, parent
+cancellation, shared writable workspaces and Judge substitution are forbidden.
+Eventual tasks, coordinators and process authority must be distinct; model
+diversity does not prove independence. These are authored obligations, not
+observed execution facts. Both canonical and packaged files are bounded to 16 KiB;
+raw-file and canonical-object SHA256 identify different correspondence surfaces.
+
+The project endpoint is
+`/v1/tenants/{tenant_id}/projects/{application_project_id}/agent-administration/mandatory-duty-policy`.
+GET requires current `project.agents.read`, rejects query fields and returns 404
+without creating policy or browser-activity rows when no policy exists. POST
+requires both `tenant.agent.manage` and `project.agents.read`, the existing
+authenticated session, Origin/CSRF, contract-identity header and ordinary
+idempotency key. No role or permission is implied by the packaged definition.
+
+The closed POST body contains `action`, `expected_head_revision` and
+`expected_policy_sha256`. Use `publish` with revision zero and the canonical digest
+from the current session's `contract_identity.mandatory_duty_policy_sha256`.
+Publication creates revision one only when no head exists. Use `withdraw` with
+revision one and the same digest to append a withdrawal original and advance the
+head to terminal revision two. No caller policy bytes, reactivation or automatic
+publication are accepted. Raw bodies are bounded to 16 KiB; duplicate members,
+booleans, fractions, integral floats and invalid revision bounds are refused.
+
+The 200 response is a historical `PolicyPublicationReceipt`. GET returns the
+original publication receipt alongside `head_revision`, `current_state` and
+`observed_at`; it never rewrites the original receipt to resemble a current grant.
+Same-key replay retains the original result and fixed 24-hour expiry even after
+withdrawal, after rechecking current authorization. Changed bodies conflict and
+expired receipts refuse without renewal. Missing or mismatched package semantics
+deny current consumption. The configured release ID and server/catalog hashes
+establish correspondence, not signed release provenance or administrative approval.
+
+`duty_policy_schema.py` owns the empty originals/head DDL with FORCE RLS, scoped
+foreign keys, immutable originals and a monotonic terminal head. No approval is
+seeded. `duty_policy_records.py` retains canonical policy/original bytes, their
+digests, publisher/session/scope/recovery identities, server and catalog pins, and
+database observation time. Runtime credentials cannot replace or delete originals
+or reopen a withdrawn head.
+
+The SQL original constraint uses the exact closed record fields and canonical
+scalar spelling; JSONB equivalence alone cannot admit different original bytes.
+Retained provider, principal, tenant and project authority revisions accept zero
+according to their owning authority contracts. Stored schema, policy and head
+revisions remain positive. All seven integer fields reject strings, booleans,
+floating-point spelling, negative values and values above the safe integer limit.
+Commands require one inserted original and one head transition. Deferred SQL
+constraints require the final head to match the latest original at commit,
+including direct SQL writes and multiple valid transitions in one transaction.
+Skipped transitions or altered noncanonical bytes roll back the entire command.
+
+The enclosing authenticated transaction creates `DutyPolicyAuthority` at authority
+rank one, before later resource locks. Its caller acquires all relevant agent
+heads before `read_current_duty_policy`; policy identity/head locks then precede
+assignment and defaults locks. The SQL-only participant reloads originals, verifies
+current correspondence and holds its compatible lock until enclosing commit. It
+opens and commits nothing and rejects supplied currentness DTOs. Recheck the
+transaction-bound facts before an enclosing mutation commits. Withdrawal takes the
+exclusive policy lock and does not acquire agent heads afterward.
+
+Ordinary application migration 64 follows defaults migration 63 and creates only
+the empty policy schema. It verifies the exact table/column/check/key/ACL/RLS,
+function and trigger catalogs before recording M64 and on replay. Invalid or
+incomplete history and missing, weakened or crosswired catalogs refuse; a failure
+rolls back the enclosing transaction. Historical migrations and originals stay
+unchanged. Current fresh installation postconditions 16 include this complete
+catalog and the exact 66 checksum units; that initializer still refuses an existing schema.
+
+Local HTTPS/PostgreSQL trials classify issuer/grant and predecessor setup separately
+from real defaults and policy publication. A populated genuine M63 upgrade preserves
+its defaults originals and ledger, creates empty policy tables and then permits
+authenticated publication and withdrawal. Ordinary archive and installed proofs
+retain their distinct boundaries. The assignment migration and controlled installed
+checks below do not complete specialist execution or W-04 obligations.
+
+## Authored duty assignments
+
+The authored producer is POST
+`/v1/tenants/{tenant_id}/projects/{application_project_id}/agents/{agent_definition_id}/mandatory-duty-assignments`.
+Its closed 16 KiB command and historical response are defined in
+[FEAT-005](../../design.md#mandatory-duty-policy-and-assignment-originals).
+Require current `tenant.agent.manage` and `project.agents.read`, ordinary
+Origin/CSRF and contract identity. Reauthorize before exact historical replay;
+replay precedes a new assignment CAS and never renews an original.
+
+For each new assignment, the root, reviewer and verifier revision/digest pairs
+must match the current heads after all three heads are locked in UTF-8 scope
+order. The three definitions must be distinct and in the same project. Load
+authors from retained `created_by`: the publisher and both duty authors differ
+from the root author. Reviewer and verifier authors need not differ from each
+other. Acquire policy then assignment locks after the agent heads; rediscover
+membership after waits and restart if it changed, without late earlier-rank locks.
+
+Retain immutable authored references and authors, policy provenance and the
+assignment head. Later heads cannot rewrite history. A root revision change
+requires a new assignment for current consumption; pinned duty references still
+undergo current disablement, recovery, custody and policy checks. The SQL-only
+reader loads originals under genuine enclosing transaction authority and neither
+opens nor commits a transaction. Historical replay grants no currentness.
+
+Assignment changes no activation state and resolves no model. Reuse the M63
+defaults owner only when later model consumption reaches that precedence tier.
+The source producer and reader use `duty_assignment_records.py`; their closed
+wire validation belongs to `duty_assignments.py`. The response contains only
+`assignment_id`, tenant/project, `assignment_revision`, the authored root/reviewer/
+verifier references, policy publication/head/digest, publisher, recording time and
+`state: assigned_intent`. No caller-supplied author, role or purpose is accepted.
+
+`duty_assignment_schema.py` retains the accepted empty DDL body.
+`duty_assignment_forward.py` registers it as ordinary M66 after exact M1–M65.
+The wrapper accepts only the complete predecessor or M66 replay, verifies the
+fixed PostgreSQL 18 catalog and seeds no assignment. Current installation
+postconditions 16 include both assignment tables and preserve all historical
+M1–M65 executable bytes and checksums.
+Canonical original bytes, their digest, scoped references, monotonic heads and
+deferred final correspondence are enforced in SQL. The producer checks exact
+affected-row counts and retains authentic session/recovery and database-binding
+correspondence; the binding digest is not signed release or runtime qualification.
+
+The SQL-only `read_current_duty_assignment(authority, root_id)` accepts the existing
+genuine rank-one authority, discovers the retained membership, locks every agent
+head, then policy and assignment heads, and rereads the original. A membership
+change raises `AssignmentRestartRequired`: the enclosing owner must abort and
+restart from fresh authority, never add an earlier lock late. Returned immutable
+facts can be rechecked while that enclosing transaction remains active. The
+participant opens no connection or transaction and commits nothing.
+
+Local trials use authentic logins and HTTPS definition/policy/assignment commands.
+Historical M65 setup, synthetic author identities and explicit denial fault
+injections remain distinct from product publication. A populated upgrade preserves
+old originals and ledger timestamps, creates empty assignment tables and rolls
+back its complete suffix on a late failure. Replay after publication verifies the
+current catalog without historical DDL. The catalog expectation is frozen from a
+separate reference setup, cross-checked against accepted source, before trials.
+Ordinary sdist-to-wheel and isolated installed parent/HTTP-child checks establish
+only controlled local behavior; actual duty execution and activation remain open.
+
 ## Requirements and acceptance
 
 | ID | Required outcome | Acceptance |

@@ -9,7 +9,9 @@ from threading import Barrier, Event
 
 import pytest
 from psycopg import errors
+from tests.fixtures.grant_predecessor import advance_to_current
 from tests.integration.backend.test_agent_drafts import fixture
+from tests.integration.backend.test_resource_control_migration import original_database
 
 from ai_support.contracts import canonical_json
 from ai_support.db.transaction import tenant_transaction
@@ -59,8 +61,12 @@ def transaction(context, *, runtime=True, principal="fixture-principal", project
 
 @pytest.fixture
 def context(database, request):
+    return graph_context(database, getattr(request, "param", {}))
+
+
+def graph_context(database, limits):
     result = dict(database=database, tenant=uuid.uuid4().hex, project=uuid.uuid4().hex, run="run-1")
-    raw = canonical_json(policy(**getattr(request, "param", {})))
+    raw = canonical_json(policy(**limits))
     result["original"] = result["current"] = hashlib.sha256(raw).hexdigest()
     with transaction(result, runtime=False) as db:
         db.execute(
@@ -495,7 +501,21 @@ def test_direct_sql_cannot_bypass_graph_validation(context):
     assert observed(context) == before
 
 
-def test_graph_revisions_leave_active_uncertain_resource_accounting_unchanged(context):
+@pytest.fixture
+def retained_context():
+    # Only the historical reservation setup may precede enrollment. Graph
+    # operations run after the registered migration chain reaches M71.
+    database = original_database(maximum=66)
+    try:
+        yield graph_context(database, {})
+    finally:
+        database.close()
+        assert (
+            database.container_id is None and not database.volume_ids and database.temporary is None
+        )
+
+
+def test_graph_revisions_leave_active_uncertain_resource_accounting_unchanged(retained_context):
     from psycopg.types.json import Jsonb
     from tests.integration.backend.test_resource_reservations import (
         counters,
@@ -511,6 +531,7 @@ def test_graph_revisions_leave_active_uncertain_resource_accounting_unchanged(co
     from ai_support.resource_reservations.inputs import allocation_id, physical_pool_id
     from ai_support.resource_reservations.store import reserve, retain
 
+    context = retained_context
     capacity = dict(context, platform=uuid.uuid4().hex, pools=[])
     pool = physical_pool_id("node", capacity["platform"], "node-1", "cpu_millicores")
     capacity["pools"] = [(pool, "cpu_millicores")]
@@ -546,10 +567,33 @@ def test_graph_revisions_leave_active_uncertain_resource_accounting_unchanged(co
                 "SELECT consumed,uncertain,state FROM aep.resource_reservations WHERE tenant_id=%s",
                 (context["tenant"],),
             ),
+            context["database"].observe(
+                "SELECT t.partitioned,t.charged,p.charged "
+                "FROM aep.resource_tenant_allocations t "
+                "JOIN aep.resource_project_allocations p USING (pool_id,tenant_id) "
+                "WHERE t.pool_id=%s AND t.tenant_id=%s AND p.application_project_id=%s",
+                (pool, context["tenant"], context["project"]),
+            ),
         )
 
     before = snapshot()
+    assert before[0] == [("cpu_millicores", 100, 60)]
     assert before[2] == [(20, 10, "unknown")]
-    append(context, request(context, [task("a")]))
+    assert before[3] == [(100, 60, 60)]
+    advance_to_current(context["database"], 66)
+    assert snapshot() == before
+    with (
+        resource_transaction(capacity, runtime=False) as db,
+        pytest.raises(errors.NoDataFound),
+        db.transaction(),
+    ):
+        db.execute("UPDATE aep.resource_pools SET charged=charged WHERE false")
+    assert observed(context) == []
+    first = request(context, [task("a")])
+    receipt = append(context, first)
+    assert snapshot() == before
     append(context, request(context, [task("b", ["a"])], revision=1))
+    assert snapshot() == before
+    assert append(context, first) == receipt
+    assert [row[0] for row in observed(context)] == [1, 2]
     assert snapshot() == before

@@ -16,7 +16,11 @@ from types import MappingProxyType
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 
 from aep_deployment.foundation import compile_profile
-from aep_deployment.plan import resource_sharing_errors
+from aep_deployment.plan import (
+    protected_control_deployment_errors,
+    protected_control_packaging_errors,
+    resource_sharing_errors,
+)
 from aep_deployment.selection import select_workloads
 
 DATA = Path(__file__).parent / "data"
@@ -212,6 +216,10 @@ def _catalogs(packaging, deployment):
     ):
         raise ValueError("selection_runtime_owner")
     _order(units, {key: set(unit["needs"] + unit["optional_needs"]) for key, unit in units.items()})
+    if protected_control_packaging_errors(packaging) or protected_control_deployment_errors(
+        deployment
+    ):
+        raise ValueError("selection_protected_control")
     return workloads, units, excluded
 
 

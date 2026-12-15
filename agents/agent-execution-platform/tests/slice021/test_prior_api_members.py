@@ -156,12 +156,59 @@ class PriorApiMemberTests(unittest.TestCase):
             json.loads(result.stdout),
             {
                 "prior_members": 1218,
-                "unchanged": 1177,
-                "reviewed_changes": 41,
-                "additions": 34,
+                "unchanged": 1153,
+                "reviewed_changes": 65,
+                "additions": 102,
                 "preserved": True,
             },
         )
+
+    def test_duty_identity_and_activation_cannot_revert_or_change(self):
+        for path in (self.prior, self.current):
+            original = path.read_text()
+            for header, name in (
+                ("    ContractIdentity: {", "components.schemas.ContractIdentity"),
+                ("    Budget: {", "components.schemas.Budget"),
+                ("  activate_project_agent: {", "operations.activate_project_agent"),
+            ):
+                with self.subTest(path=path.name, name=name):
+                    self.replace_once(path, header, header + "\n      unexpected?: never;")
+                    self.assert_rejected("Approved member binding changed: " + name)
+                    path.write_text(original)
+
+    def test_current_added_declarations_reject_shape_drift(self):
+        original = self.current.read_text()
+        for name in (
+            "AgentInvocationReceipt",
+            "MandatoryDutyPolicyCommand",
+            "CaseJiraQualification",
+            "MetricCoverage",
+        ):
+            with self.subTest(name=name):
+                header = f"    {name}: {{"
+                self.replace_once(self.current, header, header + "\n      unexpected?: never;")
+                self.assert_rejected("Current API declaration binding changed")
+                self.current.write_text(original)
+
+    def test_runtime_projection_and_transitive_inventory_remain_exact(self):
+        domain = self.root / "docs/contracts/schemas/domain.schema.json"
+        runtime = self.root / self.probe.FRONTEND[1]
+        for path in (domain, runtime):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(self.probe.PROJECT / path.relative_to(self.root), path)
+        actual = json.loads(runtime.read_bytes())
+        actual["$defs"]["AgentInvocationView"]["description"] = "Unreviewed"
+        runtime.write_text(json.dumps(actual))
+        with self.assertRaisesRegex(AssertionError, "Current runtime projection changed"):
+            self.probe.closure(self.root, self.root)
+        canonical = json.loads(domain.read_bytes())
+        canonical["$defs"]["AgentInvocationView"]["properties"]["other"] = {
+            "$ref": "#/$defs/NewRef"
+        }
+        canonical["$defs"]["NewRef"] = {"type": "string"}
+        domain.write_text(json.dumps(canonical))
+        with self.assertRaisesRegex(AssertionError, "Current runtime inventory changed"):
+            self.probe.closure(self.root, self.root)
 
     def member_span(self, content, header):
         self.assertEqual(content.count(header), 1)

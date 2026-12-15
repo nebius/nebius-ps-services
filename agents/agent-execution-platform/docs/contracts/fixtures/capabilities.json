@@ -1089,7 +1089,8 @@
           "deadline": "2026-10-17T00:00:00Z",
           "max_children": 0,
           "max_parallel_children": 0,
-          "max_model_steps": 16
+          "max_model_steps": 16,
+          "max_model_calls": 100
         },
         "expires_at": "2026-10-19T01:00:00Z",
         "authority_scope": "staged_verification",

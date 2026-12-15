@@ -63,6 +63,8 @@ function view() {
       api_schema_digest: "a".repeat(64),
       runtime_event_schema_digest: "b".repeat(64),
       ui_contract_digest: "c".repeat(64),
+      mandatory_duty_policy_sha256:
+        "89b525464d0debead9152a400810bd639c2d41717aa887cf3870fef41b0c0a7e",
     },
   };
 }
@@ -419,6 +421,427 @@ it("keeps stale context visible but withholds setup controls", async () => {
     screen.queryByRole("heading", { name: "Upload an extension ZIP" }),
   ).not.toBeInTheDocument();
 });
+
+it("admits one writer and keeps its frozen revision private to the active session and agent", async () => {
+  const f = await fixture();
+  const first = f.client.beginToolSetup(f.session, "agent-one", 3);
+  expect(Object.isFrozen(first)).toBe(true);
+  expect(Object.keys(first).sort()).toEqual(["expectedRevision", "operation"]);
+  expect(f.client.toolSetupAttempt(f.session, "agent-one")).toBe(first);
+  expect(() => f.client.beginToolSetup(f.session, "agent-one", 99)).toThrow();
+  expect(f.client.toolSetupAttempt(f.session, "agent-two")).toBeNull();
+  for (const bad of [-1, 0.5, Number.MAX_SAFE_INTEGER, NaN]) {
+    expect(() =>
+      f.client.beginToolSetup(f.session, "agent-two", bad),
+    ).toThrow();
+  }
+  expect(() => f.client.beginToolSetup(f.session, "..", 1)).toThrow();
+  const next = await f.client.bootstrap("project-one");
+  expect(f.client.toolSetupAttempt(f.session, "agent-one")).toBeNull();
+  expect(() => f.client.beginToolSetup(f.session, "agent-two", 1)).toThrow();
+  expect(f.client.toolSetupAttempt(next, "agent-one")).toBe(first);
+  expect(f.client.resolveToolSetup(Symbol())).toBe(false);
+  expect(f.client.resolveToolSetup(first.operation)).toBe(true);
+  const second = f.client.beginToolSetup(next, "agent-one", 4);
+  expect(f.client.resolveToolSetup(first.operation)).toBe(false);
+  expect(f.client.toolSetupAttempt(next, "agent-one")).toBe(second);
+});
+
+it.each([200, 409, 503])(
+  "settles only the old operation after a late %i PUT",
+  async (status) => {
+    let resolve!: (response: Response) => void;
+    const f = await fixture({
+      put: () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    });
+    const first = action(f);
+    fireEvent.click(screen.getByRole("button", { name: "Save tool setup" }));
+    await waitFor(() => expect(f.writes).toHaveLength(1));
+    first.unmount();
+    const next = action(f);
+    expect(
+      screen.getByRole("button", { name: "Check saved tool setup" }),
+    ).toBeEnabled();
+    await act(async () => {
+      resolve(json(record(), status, true));
+    });
+    expect(
+      screen.queryByRole("link", { name: "Open project tools" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Retry original tool setup" }),
+    ).toBeNull();
+    if (status === 503) {
+      expect(
+        screen.queryByRole("button", { name: "Save tool setup" }),
+      ).toBeNull();
+      expect(
+        screen.getByRole("button", { name: "Check saved tool setup" }),
+      ).toBeEnabled();
+    } else {
+      expect(
+        screen.getByRole("button", { name: "Save tool setup" }),
+      ).toBeEnabled();
+      expect(f.lockEditor).toHaveBeenLastCalledWith(false);
+    }
+    next.unmount();
+    expect(f.writes).toHaveLength(1);
+  },
+);
+
+it("does not reacquire a retry window while the editor is hidden", async () => {
+  let resolve!: (response: Response) => void;
+  const f = await fixture({
+    put: () =>
+      new Promise((done) => {
+        resolve = done;
+      }),
+  });
+  action(f);
+  fireEvent.click(screen.getByRole("button", { name: "Save tool setup" }));
+  await waitFor(() => expect(f.writes).toHaveLength(1));
+  fireEvent(window, new Event("pagehide"));
+  await act(async () => {
+    resolve(json({}, 503, true));
+  });
+  await screen.findByText(/Tool setup could not be confirmed/);
+  expect(
+    screen.getByRole("button", { name: "Retry original tool setup" }),
+  ).toBeDisabled();
+  expect(f.writes).toHaveLength(1);
+});
+
+it("does not let a later response reset the original retry deadline", async () => {
+  const f = await fixture({
+    put: async (_, call) => {
+      const response = json({}, 503, true);
+      if (call === 1)
+        response.headers.set(
+          "Idempotency-Key-Expires-At",
+          new Date(Date.now() + 30000).toISOString(),
+        );
+      return response;
+    },
+  });
+  action(f);
+  fireEvent.click(screen.getByRole("button", { name: "Save tool setup" }));
+  await screen.findByText(/Tool setup could not be confirmed/);
+  const retry = screen.getByRole("button", {
+    name: "Retry original tool setup",
+  });
+  fireEvent.click(retry);
+  await waitFor(() => expect(f.writes).toHaveLength(2));
+  await screen.findByText(/Tool setup could not be confirmed/);
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60000);
+  await act(async () => {
+    fireEvent.click(retry);
+  });
+  expect(f.writes).toHaveLength(2);
+});
+
+it("hides an earlier link while a new status read fails", async () => {
+  let calls = 0;
+  const f = await fixture({
+    get: async () => (++calls === 1 ? json(record()) : json({}, 503)),
+  });
+  action(f);
+  fireEvent.click(screen.getByRole("button", { name: "Save tool setup" }));
+  await screen.findByRole("link", { name: "Open project tools" });
+  fireEvent.click(screen.getByRole("button", { name: "Save tool setup" }));
+  await screen.findByText(/Saved tool setup is unavailable/);
+  expect(screen.queryByRole("link", { name: "Open project tools" })).toBeNull();
+  expect(f.writes).toEqual([]);
+});
+
+it("keeps draft controls locked on return while the saved context is unresolved", async () => {
+  let done = false;
+  const f = await fixture({
+    get: async () => (done ? json(record()) : json({}, 404)),
+    put: async () => json({}, 503, true),
+  });
+  const first = action(f);
+  fireEvent.click(screen.getByRole("button", { name: "Save tool setup" }));
+  await screen.findByText(/Tool setup could not be confirmed/);
+  first.unmount();
+  page(f, agentEditorPath(f.scope, "agent-one"));
+  const recover = await screen.findByRole("button", {
+    name: "Check saved tool setup",
+  });
+  const edit = screen.getByRole("button", { name: "Back to purpose" });
+  await waitFor(() => expect(edit).toBeDisabled());
+  expect(recover).toBeEnabled();
+  done = true;
+  fireEvent.click(recover);
+  await screen.findByRole("link", { name: "Open project tools" });
+  expect(edit).toBeEnabled();
+  expect(f.writes).toHaveLength(1);
+});
+
+it.each([404, 409, 503, 202, 200])(
+  "keeps an uncertain save across navigation and a non-advancing GET %i",
+  async (status) => {
+    let reads = 0;
+    const prior = record({ ...agent(), candidate_digest: "b".repeat(64) }, 3);
+    const f = await fixture({
+      get: async () =>
+        ++reads === 1
+          ? json(prior)
+          : reads === 2
+            ? json(record(agent(), status === 200 ? 3 : 4), status, true)
+            : json(record(agent(), 4)),
+      put: async () => json({}, 503, true),
+    });
+    const first = action(f);
+    fireEvent.click(screen.getByRole("button", { name: "Save tool setup" }));
+    await screen.findByText(/Tool setup could not be confirmed/);
+    first.unmount();
+    const second = action(f);
+    expect(
+      screen.queryByRole("button", { name: "Save tool setup" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Retry original tool setup" }),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Check saved tool setup" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText(/Checking and saving/)).toBeNull(),
+    );
+    expect(
+      screen.queryByRole("link", { name: "Open project tools" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Save tool setup" }),
+    ).toBeNull();
+    second.unmount();
+    action(f);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Check saved tool setup" }),
+    );
+    await screen.findByRole("link", { name: "Open project tools" });
+    expect(f.writes).toHaveLength(1);
+    expect(f.writes[0].body).toEqual(setupWrite(f.agent, 3));
+  },
+);
+
+it("keeps an ambiguous HTTP timeout through access loss and rechecks only the original scope", async () => {
+  const session = view();
+  const f = await fixture({ session, put: async () => json({}, 408) });
+  const first = action(f);
+  fireEvent.click(screen.getByRole("button", { name: "Save tool setup" }));
+  await waitFor(() => expect(f.writes).toHaveLength(1));
+  await waitFor(() =>
+    expect(screen.queryByText(/Checking and saving/)).toBeNull(),
+  );
+  expect(screen.queryByRole("button", { name: "Save tool setup" })).toBeNull();
+  first.unmount();
+  f.client.clearAccess();
+  session.principal_id = "person-two";
+  const other = action({
+    ...f,
+    session: await f.client.bootstrap("project-one"),
+  });
+  expect(screen.getByRole("button", { name: "Save tool setup" })).toBeEnabled();
+  other.unmount();
+  session.principal_id = "person-one";
+  action({ ...f, session: await f.client.bootstrap("project-one") });
+  expect(
+    screen.getByRole("button", { name: "Check saved tool setup" }),
+  ).toBeEnabled();
+  expect(f.writes).toHaveLength(1);
+});
+
+it("requires an advancing setup revision before a deep link can expose project tools", async () => {
+  let reads = 0;
+  const prior = record({ ...agent(), candidate_digest: "b".repeat(64) }, 2);
+  const f = await fixture({
+    get: async () =>
+      ++reads === 1 ? json(prior) : json(record(agent(), reads)),
+    put: async () => json({}, 500, true),
+  });
+  const first = action(f);
+  fireEvent.click(screen.getByRole("button", { name: "Save tool setup" }));
+  await screen.findByText(/Tool setup could not be confirmed/);
+  first.unmount();
+  const tools = page(f);
+  await waitFor(() =>
+    expect(screen.queryByText(/Recovering your saved tool setup/)).toBeNull(),
+  );
+  expect(
+    screen.queryByRole("heading", { name: "Upload an extension ZIP" }),
+  ).toBeNull();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Reload saved tool setup" }),
+  );
+  await screen.findByRole("heading", { name: "Upload an extension ZIP" });
+  tools.unmount();
+  action(f);
+  expect(screen.getByRole("button", { name: "Save tool setup" })).toBeEnabled();
+  expect(f.writes).toHaveLength(1);
+});
+
+it("reconciles a superseding context without claiming the old draft was saved", async () => {
+  const next = record(
+    { ...agent(), revision: 2, candidate_digest: "b".repeat(64) },
+    1,
+  );
+  let saved = false;
+  const f = await fixture({
+    get: async () => (saved ? json(next) : json({}, 404)),
+    put: async () => json({}, 503, true),
+  });
+  action(f);
+  fireEvent.click(screen.getByRole("button", { name: "Save tool setup" }));
+  await screen.findByText(/Tool setup could not be confirmed/);
+  saved = true;
+  fireEvent.click(
+    screen.getByRole("button", { name: "Check saved tool setup" }),
+  );
+  await waitFor(() =>
+    expect(screen.queryByText(/Checking and saving/)).toBeNull(),
+  );
+  expect(screen.queryByRole("link", { name: "Open project tools" })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Retry original tool setup" }),
+  ).toBeNull();
+  expect(screen.getByText(/newer setup/)).toBeVisible();
+  expect(f.lockEditor).toHaveBeenLastCalledWith(false);
+  expect(f.writes).toHaveLength(1);
+});
+
+it("does not extend an uncertain retry when a later response shortens the window", async () => {
+  const f = await fixture({
+    put: async (_, call) => {
+      const response = json({}, 503, true);
+      if (call === 2)
+        response.headers.set(
+          "Idempotency-Key-Expires-At",
+          "2000-01-01T00:00:00Z",
+        );
+      return response;
+    },
+  });
+  action(f);
+  fireEvent.click(screen.getByRole("button", { name: "Save tool setup" }));
+  await screen.findByText(/Tool setup could not be confirmed/);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Retry original tool setup" }),
+  );
+  await waitFor(() => expect(f.writes).toHaveLength(2));
+  await waitFor(() =>
+    expect(screen.queryByText(/Checking and saving/)).toBeNull(),
+  );
+  expect(
+    screen.getByRole("button", { name: "Retry original tool setup" }),
+  ).toBeDisabled();
+  expect(f.writes[0].key).toBe(f.writes[1].key);
+});
+
+it.each([409, 410, 422, 503])(
+  "keeps the previous outcome uncertain after a recovery read returns %i",
+  async (status) => {
+    let reads = 0;
+    const f = await fixture({
+      get: async () =>
+        ++reads === 1
+          ? json({}, 404)
+          : reads === 2
+            ? json({}, status, true)
+            : json(record()),
+      put: async () => {
+        throw new TypeError("lost response");
+      },
+    });
+    action(f);
+    fireEvent.click(screen.getByRole("button", { name: "Save tool setup" }));
+    await screen.findByText(/Tool setup could not be confirmed/);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Check saved tool setup" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText(/Checking and saving/)).toBeNull(),
+    );
+    expect(
+      screen.queryByRole("button", { name: "Save tool setup" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Retry original tool setup" }),
+    ).toBeDisabled();
+    expect(f.lockEditor).not.toHaveBeenCalledWith(false);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Check saved tool setup" }),
+    );
+    await screen.findByRole("link", { name: "Open project tools" });
+    expect(f.writes).toHaveLength(1);
+  },
+);
+it.each([409, 410, 422])(
+  "keeps recovery available after an uncertain PUT and rejected retry %i",
+  async (status) => {
+    let confirmed = false;
+    const f = await fixture({
+      get: async () => (confirmed ? json(record()) : json({}, 404)),
+      put: async (_, call) => json({}, call === 1 ? 500 : status, true),
+    });
+    action(f);
+    fireEvent.click(screen.getByRole("button", { name: "Save tool setup" }));
+    await screen.findByText(/Tool setup could not be confirmed/);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Retry original tool setup" }),
+    );
+    await waitFor(() => expect(f.writes).toHaveLength(2));
+    await waitFor(() =>
+      expect(screen.queryByText(/Checking and saving/)).toBeNull(),
+    );
+    expect(
+      screen.queryByRole("button", { name: "Save tool setup" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Retry original tool setup" }),
+    ).toBeDisabled();
+    expect(f.lockEditor).not.toHaveBeenCalledWith(false);
+    confirmed = true;
+    fireEvent.click(
+      screen.getByRole("button", { name: "Check saved tool setup" }),
+    );
+    await screen.findByRole("link", { name: "Open project tools" });
+    expect(f.writes).toHaveLength(2);
+    expect(f.writes[1].key).toBe(f.writes[0].key);
+  },
+);
+it.each(["read", "save", "route"])(
+  "withholds tools on a nonfinal %s response",
+  async (mode) => {
+    const f = await fixture({
+      get: async () => (mode === "save" ? json({}, 404) : json(record(), 202)),
+      put: async () => json(record(), 202, true),
+    });
+    if (mode === "route") {
+      page(f);
+      await waitFor(() =>
+        expect(
+          screen.queryByText(/Recovering your saved tool setup/),
+        ).toBeNull(),
+      );
+      expect(screen.queryByText("Recoverable helper")).toBeNull();
+      expect(screen.getByText(/saved tool setup is unavailable/)).toBeVisible();
+    } else {
+      action(f);
+      fireEvent.click(screen.getByRole("button", { name: "Save tool setup" }));
+      await waitFor(() =>
+        expect(screen.queryByText(/Checking and saving/)).toBeNull(),
+      );
+      expect(
+        screen.queryByRole("link", { name: "Open project tools" }),
+      ).toBeNull();
+    }
+    expect(f.writes).toHaveLength(mode === "save" ? 1 : 0);
+  },
+);
 
 it.each(["tenant-two", "project-two"])(
   "does not query a mismatched deep link %s",

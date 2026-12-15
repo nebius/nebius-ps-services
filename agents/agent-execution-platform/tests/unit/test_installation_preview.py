@@ -304,10 +304,13 @@ def current_package_resources(tmp_path, monkeypatch):
     root = Path(__file__).resolve().parents[2]
     package = tmp_path / "package-data"
     (package / "schemas").mkdir(parents=True)
-    for relative in ("schemas/domain.schema.json", "human-access.json"):
+    for relative in ("schemas/domain.schema.json", "current-human-access.json"):
         (package / relative).write_bytes((root / "src/ai_support/data" / relative).read_bytes())
     (package / "agent-runtime.uv.lock").write_bytes((root / "uv.lock").read_bytes())
     monkeypatch.setattr(configuration_artifacts, "DATA", package)
+    from ai_support import human_access_catalog
+
+    monkeypatch.setattr(human_access_catalog, "DATA", package)
 
 
 def test_native_original_signatures_selected_archive_render_and_ownership(
@@ -323,9 +326,94 @@ def test_native_original_signatures_selected_archive_render_and_ownership(
         )
     )
     rows = strict_json(result.normalized_resources)
-    # Tenant budget policy stays private and is not a release artifact.
-    assert originals.artifact_count == 53
-    assert originals.release_count == 20
+    # Independently declared current packaging members plus the five explicit
+    # registry, permission and model-content records. Tenant budgets stay private.
+    expected_artifacts = {
+        "chart:aep",
+        "chart:barman-cloud",
+        "chart:cert-manager",
+        "chart:cloudnative-pg",
+        "chart:cnpg-cluster",
+        "chart:grafana",
+        "chart:grafana-mcp",
+        "chart:loki",
+        "chart:opentelemetry-collector",
+        "chart:redis-ha",
+        "chart:strimzi-kafka-operator",
+        "chart:tempo-distributed",
+        "chart:temporal",
+        "chart:victoriametrics-cluster",
+        "chart:victoriametrics-mcp",
+        "codec:aep-payload-codec",
+        "dataset:aep-evaluation",
+        "human-permissions",
+        "image:aep-agent-runner",
+        "image:aep-backend",
+        "image:aep-frontend",
+        "image:aep-installer",
+        "image:aep-integrations",
+        "image:aep-site-connector",
+        "image:aep-task-sandbox",
+        "image:aep-temporal-server",
+        "image:barman-cloud",
+        "image:cert-manager",
+        "image:cnpg-operator",
+        "image:grafana",
+        "image:grafana-mcp",
+        "image:kafka",
+        "image:loki",
+        "image:otel-contrib",
+        "image:pgbouncer",
+        "image:postgresql-pgvector",
+        "image:redis",
+        "image:strimzi",
+        "image:tempo",
+        "image:temporal-admin-tools",
+        "image:temporal-ui",
+        "image:victoriametrics",
+        "image:victoriametrics-mcp",
+        "model-policy",
+        "model-schema",
+        "model-tools",
+        "policy:aep-policy",
+        "registry-v2",
+        "schema:aep-knowledge-schema",
+        "schema:aep-memory-schema",
+        "schema:aep-schema",
+        "skill_bundle:aep-skills",
+        "tool:aep-installer-toolchain",
+        "tool:github-mcp",
+        "wheel:aep-python",
+    }
+    expected_releases = {
+        "activation-release",
+        "app-db-release",
+        "application-schema-release",
+        "barman-release",
+        "certificates-release",
+        "cnpg-release",
+        "configuration-import-release",
+        "installation-reservation-release",
+        "knowledge-schema-release",
+        "memory-schema-release",
+        "otel-cluster-release",
+        "otel-export-release",
+        "otel-node-release",
+        "product",
+        "protected-control-release",
+        "redis-release",
+        "temporal-bootstrap-release",
+        "temporal-db-release",
+        "temporal-release",
+        "temporal-schema-release",
+        "verification-release",
+    }
+    artifacts = strict_json(originals.original.raw_manifest)["artifacts"]
+    releases = strict_json(originals.original.raw_plan)["releases"]
+    assert len(artifacts) == originals.artifact_count == len(expected_artifacts) == 55
+    assert {row["artifact_id"] for row in artifacts} == expected_artifacts
+    assert len(releases) == originals.release_count == len(expected_releases) == 21
+    assert {row["release_instance_id"] for row in releases} == expected_releases
     assert len([row for row in rows if row["kind"] == "ResourceQuota"]) == 5
     assert len([row for row in rows if row["kind"] == "NetworkPolicy"]) == 5
     assert any(

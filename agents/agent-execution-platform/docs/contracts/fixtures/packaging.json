@@ -196,7 +196,7 @@
       "sbom_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
       "minimum_supported_data_version": 1,
       "maximum_supported_data_version": 1,
-      "packaging_catalog_digest": "c2731ad41a0f3f3b2a241466a02cc1ccb41d723d749fed677d4ecb6962e5b170",
+      "packaging_catalog_digest": "7da4ff2c0b8bcb668d6a222dcea5da69562722138975a29a3be3fc8be4e079c7",
       "selected_workload_ids": [
         "foundation",
         "frontend"
@@ -204,13 +204,13 @@
       "platforms": [
         "linux/amd64"
       ],
-      "deployment_catalog_digest": "9e61a62049ad15238d365267ff684089bc78d5167b316b4b09b530ec54a8ed16",
+      "deployment_catalog_digest": "eb9032346dea3fb769b21db1171fb7bf687fae47723307278dc4f9fbd15fea8b",
       "upgrade_edges": [],
       "compatibility_record": {
         "record_id": "synthetic-qualified-record",
         "url": "https://evidence.example.invalid/1.0.0/compatibility.json",
-        "digest": "f3e74b61cfc723761af7febd0941fb6ea79d63bd06f6c94c76f8a98455e39f79",
-        "subject_digest": "588bbca79e452c29219c6c5d4154d44dbf7e9100c31249ee995d3bbbbc65a7c5"
+        "digest": "c7579a1ebaaac6e29fd25036d90eeffa81b3a85e08bb21f754d045289149fd8c",
+        "subject_digest": "4623819ec5002e6161124952c3880cee15b66a648994eead5840b458baf4115f"
       }
     },
     "publication": {
@@ -316,8 +316,8 @@
       "scope": "public_artifact_compatibility",
       "subject": {
         "configuration_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "packaging_catalog_digest": "c2731ad41a0f3f3b2a241466a02cc1ccb41d723d749fed677d4ecb6962e5b170",
-        "deployment_catalog_digest": "9e61a62049ad15238d365267ff684089bc78d5167b316b4b09b530ec54a8ed16",
+        "packaging_catalog_digest": "7da4ff2c0b8bcb668d6a222dcea5da69562722138975a29a3be3fc8be4e079c7",
+        "deployment_catalog_digest": "eb9032346dea3fb769b21db1171fb7bf687fae47723307278dc4f9fbd15fea8b",
         "minimum_supported_data_version": 1,
         "maximum_supported_data_version": 1,
         "platforms": [
@@ -3790,8 +3790,8 @@
             "scope": "public_artifact_compatibility",
             "subject": {
               "configuration_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "packaging_catalog_digest": "c2731ad41a0f3f3b2a241466a02cc1ccb41d723d749fed677d4ecb6962e5b170",
-              "deployment_catalog_digest": "9e61a62049ad15238d365267ff684089bc78d5167b316b4b09b530ec54a8ed16",
+              "packaging_catalog_digest": "7da4ff2c0b8bcb668d6a222dcea5da69562722138975a29a3be3fc8be4e079c7",
+              "deployment_catalog_digest": "eb9032346dea3fb769b21db1171fb7bf687fae47723307278dc4f9fbd15fea8b",
               "minimum_supported_data_version": 1,
               "maximum_supported_data_version": 1,
               "platforms": [
@@ -3882,7 +3882,7 @@
                     "kind": "qualification",
                     "url": "https://evidence.example.invalid/1.0.0/serializer.json",
                     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                    "subject_digest": "588bbca79e452c29219c6c5d4154d44dbf7e9100c31249ee995d3bbbbc65a7c5",
+                    "subject_digest": "4623819ec5002e6161124952c3880cee15b66a648994eead5840b458baf4115f",
                     "issuer": "release"
                   }
                 ]
@@ -4544,7 +4544,7 @@
             "compatibility_record",
             "digest"
           ],
-          "value": "ecc66067bb8bfbee799598cf389c7ec3d458be5433e39ad0899141fb299fdbe6"
+          "value": "33bfbcbf1803c8d861de2456bb124cb2c2ef2ca7a99b25ebc25f6578cf39d402"
         }
       ],
       "expected_shape_valid": true,
@@ -4565,8 +4565,8 @@
             "scope": "public_artifact_compatibility",
             "subject": {
               "configuration_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "packaging_catalog_digest": "c2731ad41a0f3f3b2a241466a02cc1ccb41d723d749fed677d4ecb6962e5b170",
-              "deployment_catalog_digest": "9e61a62049ad15238d365267ff684089bc78d5167b316b4b09b530ec54a8ed16",
+              "packaging_catalog_digest": "7da4ff2c0b8bcb668d6a222dcea5da69562722138975a29a3be3fc8be4e079c7",
+              "deployment_catalog_digest": "eb9032346dea3fb769b21db1171fb7bf687fae47723307278dc4f9fbd15fea8b",
               "minimum_supported_data_version": 1,
               "maximum_supported_data_version": 1,
               "platforms": [
@@ -5310,7 +5310,7 @@
             "compatibility_record",
             "digest"
           ],
-          "value": "6fbc471a87bb2fb5a48b4ea9cf4803653780f94d126a915378d383a54bc9ab83"
+          "value": "263e4f869310996d60d46545536565de44134014f2e7c4c038374e1d6a315112"
         },
         {
           "op": "replace",
@@ -5319,7 +5319,7 @@
             "compatibility_record",
             "digest"
           ],
-          "value": "6fbc471a87bb2fb5a48b4ea9cf4803653780f94d126a915378d383a54bc9ab83"
+          "value": "c96a50c14bfd60793bb498f0eaa829ac381147d187f4777a16596dc10b82bee9"
         }
       ],
       "expected_shape_valid": true,
@@ -5342,8 +5342,8 @@
             "scope": "public_artifact_compatibility",
             "subject": {
               "configuration_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "packaging_catalog_digest": "c2731ad41a0f3f3b2a241466a02cc1ccb41d723d749fed677d4ecb6962e5b170",
-              "deployment_catalog_digest": "9e61a62049ad15238d365267ff684089bc78d5167b316b4b09b530ec54a8ed16",
+              "packaging_catalog_digest": "7da4ff2c0b8bcb668d6a222dcea5da69562722138975a29a3be3fc8be4e079c7",
+              "deployment_catalog_digest": "eb9032346dea3fb769b21db1171fb7bf687fae47723307278dc4f9fbd15fea8b",
               "minimum_supported_data_version": 1,
               "maximum_supported_data_version": 1,
               "platforms": [
@@ -5421,7 +5421,7 @@
                     "kind": "qualification",
                     "url": "https://evidence.example.invalid/1.0.0/serializer.json",
                     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                    "subject_digest": "588bbca79e452c29219c6c5d4154d44dbf7e9100c31249ee995d3bbbbc65a7c5",
+                    "subject_digest": "4623819ec5002e6161124952c3880cee15b66a648994eead5840b458baf4115f",
                     "issuer": "release"
                   }
                 ]
@@ -6083,7 +6083,7 @@
             "compatibility_record",
             "digest"
           ],
-          "value": "5cc5cdf6c9d7c7057468395e239f36b05cdd7202ad93ab3cf63638446014bb22"
+          "value": "9b3734bf7147148ec5d120bd5a0ebdedf37e52d5066800ed9d56cb44b4657bcf"
         }
       ],
       "expected_shape_valid": true,
@@ -6106,8 +6106,8 @@
             "scope": "private_target_qualification",
             "subject": {
               "configuration_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "packaging_catalog_digest": "c2731ad41a0f3f3b2a241466a02cc1ccb41d723d749fed677d4ecb6962e5b170",
-              "deployment_catalog_digest": "9e61a62049ad15238d365267ff684089bc78d5167b316b4b09b530ec54a8ed16",
+              "packaging_catalog_digest": "7da4ff2c0b8bcb668d6a222dcea5da69562722138975a29a3be3fc8be4e079c7",
+              "deployment_catalog_digest": "eb9032346dea3fb769b21db1171fb7bf687fae47723307278dc4f9fbd15fea8b",
               "minimum_supported_data_version": 1,
               "maximum_supported_data_version": 1,
               "platforms": [
@@ -6848,8 +6848,8 @@
             "scope": "public_artifact_compatibility",
             "subject": {
               "configuration_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "packaging_catalog_digest": "c2731ad41a0f3f3b2a241466a02cc1ccb41d723d749fed677d4ecb6962e5b170",
-              "deployment_catalog_digest": "9e61a62049ad15238d365267ff684089bc78d5167b316b4b09b530ec54a8ed16",
+              "packaging_catalog_digest": "7da4ff2c0b8bcb668d6a222dcea5da69562722138975a29a3be3fc8be4e079c7",
+              "deployment_catalog_digest": "eb9032346dea3fb769b21db1171fb7bf687fae47723307278dc4f9fbd15fea8b",
               "minimum_supported_data_version": 1,
               "maximum_supported_data_version": 1,
               "platforms": [
@@ -7591,8 +7591,8 @@
             "scope": "public_artifact_compatibility",
             "subject": {
               "configuration_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "packaging_catalog_digest": "c2731ad41a0f3f3b2a241466a02cc1ccb41d723d749fed677d4ecb6962e5b170",
-              "deployment_catalog_digest": "9e61a62049ad15238d365267ff684089bc78d5167b316b4b09b530ec54a8ed16",
+              "packaging_catalog_digest": "7da4ff2c0b8bcb668d6a222dcea5da69562722138975a29a3be3fc8be4e079c7",
+              "deployment_catalog_digest": "eb9032346dea3fb769b21db1171fb7bf687fae47723307278dc4f9fbd15fea8b",
               "minimum_supported_data_version": 1,
               "maximum_supported_data_version": 1,
               "platforms": [
@@ -8692,7 +8692,7 @@
             "record_id": "synthetic-qualified-record",
             "url": "https://evidence.example.invalid/1.0.0/compatibility.json",
             "digest": "63f7006fb63ee908388daff2fcb7f8537676cfd589aa89ad42d4a6ff185c7e82",
-            "subject_digest": "2ebb1f5c0fb2262bbc70420e000faa1b8a4a4fa0d593fb7b247bc8afa1d23dbb"
+            "subject_digest": "60c0b52c7bdef7df09ca88a416af5f79e1d7afebe4a64ec51d257c65eaaff7f0"
           }
         },
         {
@@ -8706,8 +8706,8 @@
             "scope": "public_artifact_compatibility",
             "subject": {
               "configuration_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "packaging_catalog_digest": "c2731ad41a0f3f3b2a241466a02cc1ccb41d723d749fed677d4ecb6962e5b170",
-              "deployment_catalog_digest": "9e61a62049ad15238d365267ff684089bc78d5167b316b4b09b530ec54a8ed16",
+              "packaging_catalog_digest": "7da4ff2c0b8bcb668d6a222dcea5da69562722138975a29a3be3fc8be4e079c7",
+              "deployment_catalog_digest": "eb9032346dea3fb769b21db1171fb7bf687fae47723307278dc4f9fbd15fea8b",
               "minimum_supported_data_version": 1,
               "maximum_supported_data_version": 1,
               "platforms": [
@@ -8914,7 +8914,7 @@
                     "kind": "qualification",
                     "url": "https://releases.example.invalid/evidence/synthetic-upgrade",
                     "digest": "7777777777777777777777777777777777777777777777777777777777777777",
-                    "subject_digest": "2ebb1f5c0fb2262bbc70420e000faa1b8a4a4fa0d593fb7b247bc8afa1d23dbb",
+                    "subject_digest": "60c0b52c7bdef7df09ca88a416af5f79e1d7afebe4a64ec51d257c65eaaff7f0",
                     "issuer": "release"
                   }
                 ]
@@ -9466,7 +9466,7 @@
             "compatibility_record",
             "digest"
           ],
-          "value": "75196f32dbcf06c3c141312995c80ad7ea7ca34f71dffa9607cfc07779e4ab2c"
+          "value": "f240b384cbf52a6a2fee2cf9a3bcb3212c99513621ec93158b0003f9b53387dd"
         }
       ],
       "expected_shape_valid": true,
@@ -9528,7 +9528,7 @@
             "record_id": "synthetic-qualified-record",
             "url": "https://evidence.example.invalid/1.0.0/compatibility.json",
             "digest": "63f7006fb63ee908388daff2fcb7f8537676cfd589aa89ad42d4a6ff185c7e82",
-            "subject_digest": "2ebb1f5c0fb2262bbc70420e000faa1b8a4a4fa0d593fb7b247bc8afa1d23dbb"
+            "subject_digest": "60c0b52c7bdef7df09ca88a416af5f79e1d7afebe4a64ec51d257c65eaaff7f0"
           }
         },
         {
@@ -9542,8 +9542,8 @@
             "scope": "public_artifact_compatibility",
             "subject": {
               "configuration_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "packaging_catalog_digest": "c2731ad41a0f3f3b2a241466a02cc1ccb41d723d749fed677d4ecb6962e5b170",
-              "deployment_catalog_digest": "9e61a62049ad15238d365267ff684089bc78d5167b316b4b09b530ec54a8ed16",
+              "packaging_catalog_digest": "7da4ff2c0b8bcb668d6a222dcea5da69562722138975a29a3be3fc8be4e079c7",
+              "deployment_catalog_digest": "eb9032346dea3fb769b21db1171fb7bf687fae47723307278dc4f9fbd15fea8b",
               "minimum_supported_data_version": 1,
               "maximum_supported_data_version": 1,
               "platforms": [
@@ -9750,7 +9750,7 @@
                     "kind": "qualification",
                     "url": "https://releases.example.invalid/evidence/synthetic-upgrade",
                     "digest": "7777777777777777777777777777777777777777777777777777777777777777",
-                    "subject_digest": "2ebb1f5c0fb2262bbc70420e000faa1b8a4a4fa0d593fb7b247bc8afa1d23dbb",
+                    "subject_digest": "60c0b52c7bdef7df09ca88a416af5f79e1d7afebe4a64ec51d257c65eaaff7f0",
                     "issuer": "release"
                   }
                 ]
@@ -10312,7 +10312,7 @@
             "compatibility_record",
             "digest"
           ],
-          "value": "75196f32dbcf06c3c141312995c80ad7ea7ca34f71dffa9607cfc07779e4ab2c"
+          "value": "f240b384cbf52a6a2fee2cf9a3bcb3212c99513621ec93158b0003f9b53387dd"
         }
       ],
       "expected_shape_valid": true,
@@ -10341,6 +10341,168 @@
       "expected_shape_valid": true,
       "expected_codes": [
         "PKG_COORDINATOR_BOUNDARY"
+      ]
+    },
+    {
+      "name": "protected-control-owner",
+      "lane": "catalog",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "catalog",
+            "workloads",
+            52,
+            "owner"
+          ],
+          "value": "controller"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "PKG_PROTECTED_CONTROL"
+      ]
+    },
+    {
+      "name": "protected-control-kind",
+      "lane": "catalog",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "catalog",
+            "workloads",
+            52,
+            "kind"
+          ],
+          "value": "Deployment"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "PKG_PROTECTED_CONTROL"
+      ]
+    },
+    {
+      "name": "protected-control-runtime_profile",
+      "lane": "catalog",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "catalog",
+            "workloads",
+            52,
+            "runtime_profile"
+          ],
+          "value": "service"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "PKG_PROTECTED_CONTROL"
+      ]
+    },
+    {
+      "name": "protected-control-artifact_ids",
+      "lane": "catalog",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "catalog",
+            "workloads",
+            52,
+            "artifact_ids"
+          ],
+          "value": [
+            "image:aep-installer",
+            "chart:aep"
+          ]
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "PKG_PROTECTED_CONTROL"
+      ]
+    },
+    {
+      "name": "protected-control-chart_id",
+      "lane": "catalog",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "catalog",
+            "workloads",
+            52,
+            "chart_id"
+          ],
+          "value": "chart:redis"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "PKG_CHART_REFERENCE",
+        "PKG_PROTECTED_CONTROL"
+      ]
+    },
+    {
+      "name": "protected-control-entrypoint",
+      "lane": "catalog",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "catalog",
+            "workloads",
+            52,
+            "entrypoint"
+          ],
+          "value": "other-command"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "PKG_PROTECTED_CONTROL"
+      ]
+    },
+    {
+      "name": "protected-control-condition",
+      "lane": "catalog",
+      "patches": [
+        {
+          "op": "replace",
+          "path": [
+            "catalog",
+            "workloads",
+            52,
+            "condition"
+          ],
+          "value": "self_hosted"
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "PKG_PROTECTED_CONTROL"
+      ]
+    },
+    {
+      "name": "protected-control-missing",
+      "lane": "catalog",
+      "patches": [
+        {
+          "op": "remove",
+          "path": [
+            "catalog",
+            "workloads",
+            52
+          ]
+        }
+      ],
+      "expected_shape_valid": true,
+      "expected_codes": [
+        "PKG_PROTECTED_CONTROL"
       ]
     }
   ]

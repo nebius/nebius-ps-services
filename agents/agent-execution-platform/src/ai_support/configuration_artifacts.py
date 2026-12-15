@@ -53,6 +53,11 @@ from ai_support.configuration_model_artifacts import (
     _check_model_artifacts,
     _snapshot_model_artifacts,
 )
+from ai_support.configuration_protocol_references import (
+    _check_native_protocol_all,
+    _NativeProtocolReferences,
+    _snapshot_native_connection_requests,
+)
 from ai_support.configuration_references import (
     ConfigurationReferences,
     _check_configuration_references,
@@ -103,6 +108,7 @@ from ai_support.configuration_workload_identity import (
     _snapshot_workload_artifacts,
 )
 from ai_support.contracts import DATA, canonical_json, strict_json
+from ai_support.human_access_catalog import capture_current_catalog
 from ai_support.release_inventory import VerifiedReleaseInventory, verify_release_inventory
 
 _SMALL_BYTES = 16 * 1024
@@ -156,6 +162,15 @@ class VerifiedConfigurationReferences:
     global_budget_policy: _GlobalBudgetPolicyContent
     workload_identity: WorkloadIdentityDeclarations
     qualified_for_runtime: bool = False
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class VerifiedConfigurationProtocolReferences:
+    """Authenticated native declarations, never current or runtime authority."""
+
+    references: VerifiedConfigurationReferences
+    protocol_references: _NativeProtocolReferences
+    qualified_for_runtime: bool = dataclass_field(default=False, init=False)
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -583,6 +598,94 @@ def verify_configuration_references(
         cancel_event=cancel_event,
         **{key: value for key, value in locals().items() if key != "cancel_event"},
     )[0]
+
+
+def verify_configuration_protocol_references(
+    *,
+    raw_native_connection_requests_by_connection_id: dict[str, bytes],
+    raw_registry: bytes,
+    artifact_bytes_by_id: dict[str, bytes],
+    workload_identity_artifact_bytes_by_id: dict[str, bytes],
+    raw_permission_catalog: bytes,
+    raw_tenant_budget_policy: bytes,
+    raw_global_budget_policy: bytes,
+    raw_revision: bytes,
+    raw_payload: bytes,
+    configuration_trust_policy: object,
+    configuration_signer_identity: str,
+    configuration_public_key_pem: bytes,
+    configuration_bundle_bytes: bytes,
+    expected_repository_binding_id: str,
+    expected_environment_id: str,
+    expected_deployment_id: str,
+    raw_manifest: bytes,
+    release_signature: object,
+    release_trust_policy: object,
+    release_public_key_pem: bytes,
+    release_bundle_bytes: bytes,
+    packaging_catalog_bytes: bytes,
+    deployment_catalog_bytes: bytes,
+    cosign_executable: Path,
+    cancel_event: threading.Event,
+) -> VerifiedConfigurationProtocolReferences:
+    """Bind original signed bytes before checking native protocol declarations.
+
+    The request snapshot owns bytes only. The original verifier owns signature,
+    scope and schema admission; its actual result and captured schema are retained.
+    The derived assembly profile is never a substitute for the signed payload.
+    """
+    _protected_key.check_cancelled(cancel_event)
+    requests = _snapshot_native_connection_requests(
+        raw_native_connection_requests_by_connection_id=raw_native_connection_requests_by_connection_id,
+        cancel_event=cancel_event,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    references, schema_snapshot = _verify_configuration_references(
+        raw_registry=raw_registry,
+        artifact_bytes_by_id=artifact_bytes_by_id,
+        workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
+        raw_permission_catalog=raw_permission_catalog,
+        raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_global_budget_policy=raw_global_budget_policy,
+        raw_revision=raw_revision,
+        raw_payload=raw_payload,
+        configuration_trust_policy=configuration_trust_policy,
+        configuration_signer_identity=configuration_signer_identity,
+        configuration_public_key_pem=configuration_public_key_pem,
+        configuration_bundle_bytes=configuration_bundle_bytes,
+        expected_repository_binding_id=expected_repository_binding_id,
+        expected_environment_id=expected_environment_id,
+        expected_deployment_id=expected_deployment_id,
+        raw_manifest=raw_manifest,
+        release_signature=release_signature,
+        release_trust_policy=release_trust_policy,
+        release_public_key_pem=release_public_key_pem,
+        release_bundle_bytes=release_bundle_bytes,
+        packaging_catalog_bytes=packaging_catalog_bytes,
+        deployment_catalog_bytes=deployment_catalog_bytes,
+        cosign_executable=cosign_executable,
+        cancel_event=cancel_event,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    retained_manifest = references.assembly.release.manifest.manifest_bytes
+    if (
+        _digest(raw_payload) != references.assembly.configuration.payload_sha256
+        or retained_manifest != raw_manifest
+        or _digest(raw_registry) != references.references.registry_sha256
+    ):
+        raise ValueError("configuration_protocol_references_originals") from None
+    _protected_key.check_cancelled(cancel_event)
+    protocol_references = _check_native_protocol_all(
+        requests=requests,
+        raw_payload=raw_payload,
+        raw_manifest=retained_manifest,
+        raw_registry=raw_registry,
+        schema=schema_snapshot[0],
+        expected_environment_id=references.assembly.configuration.environment_id,
+        cancel_event=cancel_event,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    return VerifiedConfigurationProtocolReferences(references, protocol_references)
 
 
 def verify_configuration_agent_catalog_sources(
@@ -1427,12 +1530,14 @@ def _verify_configuration_references(
     artifacts = _snapshot_model_artifacts(artifact_bytes_by_id)
     workload_artifacts = _snapshot_workload_artifacts(workload_identity_artifact_bytes_by_id)
     try:
-        with (DATA / "human-access.json").open("rb") as stream:
-            packaged_permission_catalog = stream.read(_JSON_BYTES + 1)
-    except OSError:
-        raise ValueError("configuration_human_permissions_resource") from None
-    if not 0 < len(packaged_permission_catalog) <= _JSON_BYTES:
-        raise ValueError("configuration_human_permissions_bytes")
+        packaged_permission_catalog = capture_current_catalog()
+    except ValueError as exc:
+        reason = {
+            "human_access_catalog_resource": "configuration_human_permissions_resource",
+            "human_access_catalog_bytes": "configuration_human_permissions_bytes",
+            "human_access_catalog_json": "configuration_human_permissions_json",
+        }.get(str(exc), "configuration_human_permissions_resource")
+        raise ValueError(reason) from None
     runtime_lock_bytes = _capture_runtime_lock(
         cancel_event=cancel_event,
     )

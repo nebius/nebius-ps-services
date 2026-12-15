@@ -7,13 +7,13 @@ The [recovered projection](../planning/recovered-program.json) retains original 
 
 ## Coverage and proof boundaries
 
-- Documents: **651**, with **738,188** frozen structural units.
+- Documents: **676**, with **758,872** frozen structural units.
 - Derived documents bound by the enclosing validation result: **3**.
 - Original slices: **190**; recovered definitions: **180**; unavailable definitions: **10**.
 - Component evidence: **84** native contributions plus **1** separately unallocated delivered commit.
 - New full-slice acceptance credit from this map: **0**. Current product acceptance is **not reverified**.
 - Open accounting and qualification gaps: **109**; see their owners and actions below.
-- Reviewed structural routing: **189** documents / **119,690** units; **11** explicitly unresolved routes.
+- Reviewed structural routing: **203** documents / **134,392** units; **11** explicitly unresolved routes.
 
 The inherited 12/190 checkpoint is historical and not freshly reverified. The recovered migration has ten whole-slice records; later SLICE-006/021 context must not be fabricated from task admissions.
 
@@ -29,11 +29,11 @@ Historical material, research, fixtures and component evidence remain distinct f
 | --- | ---: |
 | acceptance | 605 |
 | checks | 134 |
-| definitions | 611 |
+| definitions | 676 |
 | features | 46 |
-| fixture_cases | 3550 |
+| fixture_cases | 3780 |
 | gates | 42 |
-| operations | 423 |
+| operations | 427 |
 | packages | 8 |
 | protocols | 63 |
 | readiness | 23 |
@@ -265,31 +265,31 @@ or establish per-clause completion-check equivalence.
 | Requirement / feature | Source documents | Readiness packages | Gates | Check associations |
 | --- | ---: | --- | --- | ---: |
 | [REQ-001](../requirements.md#req-001-administrator-capabilities-and-connections) / FEAT-001 | 32 | W-01 | Q-ADMIN-CONNECTIONS | 5 |
-| [REQ-002](../requirements.md#req-002-agent-execution-and-skills) / FEAT-002 | 42 | W-04 | Q-AGENT-RUNTIME, Q-QUALITY | 8 |
-| [REQ-003](../requirements.md#req-003-agent-feature-and-context-engineering-roadmap) / FEAT-003 | 11 | W-04 | Q-AGENT-RUNTIME, Q-CONTEXT | 6 |
+| [REQ-002](../requirements.md#req-002-agent-execution-and-skills) / FEAT-002 | 43 | W-04 | Q-AGENT-RUNTIME, Q-QUALITY | 8 |
+| [REQ-003](../requirements.md#req-003-agent-feature-and-context-engineering-roadmap) / FEAT-003 | 12 | W-04 | Q-AGENT-RUNTIME, Q-CONTEXT | 6 |
 | [REQ-004](../requirements.md#req-004-agent-resource-management-and-self-monitoring) / FEAT-004 | 49 | W-04 | Q-RESOURCE-SAFETY | 5 |
-| [REQ-005](../requirements.md#req-005-built-in-specialist-agents-and-independent-model-bindings) / FEAT-005 | 105 | W-04 | Q-AGENT-RUNTIME, Q-QUALITY, Q-SPECIALIST-AGENTS | 13 |
+| [REQ-005](../requirements.md#req-005-built-in-specialist-agents-and-independent-model-bindings) / FEAT-005 | 106 | W-04 | Q-AGENT-RUNTIME, Q-QUALITY, Q-SPECIALIST-AGENTS | 13 |
 | [REQ-006](../requirements.md#req-006-cache-and-redis) / FEAT-006 | 14 | W-07 | Q-CACHE | 1 |
 | [REQ-007](../requirements.md#req-007-capability-registration-and-configuration) / FEAT-007 | 37 | W-01 | Q-CAPABILITIES | 5 |
 | [REQ-008](../requirements.md#req-008-channels-and-public-api) / FEAT-008 | 33 | W-06 | Q-API | 6 |
 | [REQ-009](../requirements.md#req-009-cloud-workspaces-sustained-work-and-automations) / FEAT-009 | 44 | W-06 | Q-WORKFLOW, Q-API, Q-HUMAN-ACCESS, Q-CLOUD-WORKSPACE | 30 |
-| [REQ-010](../requirements.md#req-010-distributed-agent-runs) / FEAT-010 | 35 | W-04 | Q-DISTRIBUTED, Q-AEP-PLATFORM | 13 |
+| [REQ-010](../requirements.md#req-010-distributed-agent-runs) / FEAT-010 | 37 | W-04 | Q-DISTRIBUTED, Q-AEP-PLATFORM | 13 |
 | [REQ-011](../requirements.md#req-011-corporate-sso-administrator-guide) / FEAT-011 | 15 | W-01 | Q-HUMAN-ACCESS | 13 |
 | [REQ-012](../requirements.md#req-012-git-repositories-builds-and-artifact-publication) / FEAT-012 | 56 | W-06 | Q-GIT-CONNECTIONS, Q-AEP-BUILDS, Q-ARTIFACT-PUBLICATION | 4 |
 | [REQ-013](../requirements.md#req-013-hosted-extensions) / FEAT-013 | 30 | W-04 | Q-HOSTED-EXTENSIONS | 5 |
-| [REQ-014](../requirements.md#req-014-human-access-and-federation) / FEAT-014 | 61 | W-01 | Q-HUMAN-ACCESS | 13 |
+| [REQ-014](../requirements.md#req-014-human-access-and-federation) / FEAT-014 | 62 | W-01 | Q-HUMAN-ACCESS | 13 |
 | [REQ-015](../requirements.md#req-015-identity-and-access-management) / FEAT-015 | 64 | W-01 | Q-HUMAN-ACCESS, Q-PROJECT-ISOLATION | 24 |
 | [REQ-016](../requirements.md#req-016-information-boundaries-and-handling) / FEAT-016 | 44 | W-01 | Q-RELEASE | 7 |
-| [REQ-017](../requirements.md#req-017-whole-system-installation-and-upgrade-contract) / FEAT-017 | 60 | W-01 | Q-RELEASE | 7 |
+| [REQ-017](../requirements.md#req-017-whole-system-installation-and-upgrade-contract) / FEAT-017 | 63 | W-01 | Q-RELEASE | 7 |
 | [REQ-018](../requirements.md#req-018-integrations-and-credentials) / FEAT-018 | 35 | W-04 | Q-INTEGRATION | 1 |
-| [REQ-019](../requirements.md#req-019-knowledge-retrieval-and-memory) / FEAT-019 | 31 | W-03 | Q-KNOWLEDGE, Q-MEMORY | 4 |
+| [REQ-019](../requirements.md#req-019-knowledge-retrieval-and-memory) / FEAT-019 | 34 | W-03 | Q-KNOWLEDGE, Q-MEMORY | 4 |
 | [REQ-020](../requirements.md#req-020-model-provider-administration) / FEAT-020 | 57 | W-01 | Q-ADMIN-CONNECTIONS, Q-AEP-PLATFORM | 10 |
 | [REQ-021](../requirements.md#req-021-nebius-workload-identity-and-authorization) / FEAT-021 | 22 | W-01 | Q-WORKLOAD-IDENTITY | 4 |
 | [REQ-022](../requirements.md#req-022-nebius-observability-deployment-and-investigation) / FEAT-022 | 19 | W-04 | Q-OBSERVABILITY | 5 |
 | [REQ-023](../requirements.md#req-023-observability-runbooks) / FEAT-023 | 18 | W-08 | Q-OBSERVABILITY, Q-RESOURCE-SAFETY | 10 |
 | [REQ-024](../requirements.md#req-024-observability) / FEAT-024 | 29 | W-01 | Q-OBSERVABILITY | 5 |
 | [REQ-025](../requirements.md#req-025-operations-ha-and-recovery) / FEAT-025 | 38 | W-08 | Q-WORKFLOW, Q-HA, Q-RELEASE | 11 |
-| [REQ-026](../requirements.md#req-026-packaging-configuration-and-deployment) / FEAT-026 | 94 | W-01 | Q-RELEASE | 7 |
+| [REQ-026](../requirements.md#req-026-packaging-configuration-and-deployment) / FEAT-026 | 97 | W-01 | Q-RELEASE | 7 |
 | [REQ-027](../requirements.md#req-027-integrated-aep-and-asa) / FEAT-027 | 61 | W-04 | Q-AEP-PLATFORM | 5 |
 | [REQ-028](../requirements.md#req-028-prompt-prefix-caching-and-model-selection-controls) / FEAT-028 | 21 | W-04 | Q-CONTEXT, Q-PROMPT-CACHE | 7 |
 | [REQ-029](../requirements.md#req-029-governed-public-web-research) / FEAT-029 | 22 | W-04 | Q-PUBLIC-WEB, Q-PUBLIC-WEB-RESEARCH | 5 |
@@ -297,14 +297,14 @@ or establish per-clause completion-check equivalence.
 | [REQ-031](../requirements.md#req-031-openai-agents-sdk-integration) / FEAT-031 | 24 | W-04 | Q-AGENT-RUNTIME, Q-CONTEXT | 6 |
 | [REQ-032](../requirements.md#req-032-security-and-governance) / FEAT-032 | 42 | W-06 | Q-TASK-ACCESS, Q-PROJECT-ISOLATION | 17 |
 | [REQ-033](../requirements.md#req-033-task-permissions-and-sandboxing) / FEAT-033 | 50 | W-06 | Q-TASK-ACCESS | 4 |
-| [REQ-034](../requirements.md#req-034-tenants-projects-and-execution-isolation) / FEAT-034 | 45 | W-01 | Q-PROJECT-ISOLATION | 13 |
+| [REQ-034](../requirements.md#req-034-tenants-projects-and-execution-isolation) / FEAT-034 | 47 | W-01 | Q-PROJECT-ISOLATION | 13 |
 | [REQ-035](../requirements.md#req-035-troubleshooting-method-routing-and-specialist-roles) / FEAT-035 | 56 | W-04 | Q-QUALITY | 1 |
 | [REQ-036](../requirements.md#req-036-web-ui-and-agent-workspace) / FEAT-036 | 59 | W-06 | Q-API, Q-HUMAN-ACCESS, Q-WEB-UI | 20 |
-| [REQ-037](../requirements.md#req-037-workflows-and-effects) / FEAT-037 | 41 | W-02 | Q-WORKFLOW, Q-TEMPORAL-AUTH | 6 |
+| [REQ-037](../requirements.md#req-037-workflows-and-effects) / FEAT-037 | 43 | W-02 | Q-WORKFLOW, Q-TEMPORAL-AUTH | 6 |
 | [REQ-038](../requirements.md#req-038-workspace-tools-agent-assignments-and-execution-environments) / FEAT-038 | 43 | W-06 | Q-AGENT-RUNTIME, Q-CLOUD-WORKSPACE, Q-WORKSPACE-TOOLS | 24 |
-| [REQ-039](../requirements.md#req-039-governed-durable-memory) / FEAT-039 | 29 | W-03 | Q-KNOWLEDGE, Q-MEMORY | 4 |
+| [REQ-039](../requirements.md#req-039-governed-durable-memory) / FEAT-039 | 31 | W-03 | Q-KNOWLEDGE, Q-MEMORY | 4 |
 | [REQ-040](../requirements.md#req-040-wider-workspace-and-environment-interfaces) / FEAT-040 | 21 | W-06 | Q-WORKFLOW, Q-API, Q-HUMAN-ACCESS, Q-CLOUD-WORKSPACE | 30 |
-| [REQ-041](../requirements.md#req-041-user-automation-and-email-interfaces) / FEAT-041 | 26 | W-06 | Q-WORKFLOW, Q-API, Q-HUMAN-ACCESS, Q-CLOUD-WORKSPACE | 30 |
+| [REQ-041](../requirements.md#req-041-user-automation-and-email-interfaces) / FEAT-041 | 29 | W-06 | Q-WORKFLOW, Q-API, Q-HUMAN-ACCESS, Q-CLOUD-WORKSPACE | 30 |
 | [REQ-042](../requirements.md#req-042-restricted-native-build-qualification) / FEAT-042 | 23 | W-06 | Q-GIT-CONNECTIONS, Q-AEP-BUILDS, Q-ARTIFACT-PUBLICATION | 4 |
 | [REQ-043](../requirements.md#req-043-conflict-safe-artifact-distribution) / FEAT-043 | 24 | W-06 | Q-GIT-CONNECTIONS, Q-AEP-BUILDS, Q-ARTIFACT-PUBLICATION | 4 |
 | [REQ-044](../requirements.md#req-044-provider-observability-activation) / FEAT-044 | 21 | W-04 | Q-OBSERVABILITY | 5 |
@@ -336,6 +336,19 @@ These additions and refinements retain existing package and acceptance ownership
 | active-req032 | W-01-C10, W-01-C7, W-01-C9, W-04-C10, W-04-C8, W-06-C11, W-06-C7, W-08-C7, W-08-C9 | 0 / 0 / 0 | Cross-cutting security has explicit active canonical scope; coverage under other IDs does not remove its own prose obligations. |
 | native-resource-review-declarations | W-01-C-GRA, W-01-C2 | 1 / 0 / 15 | Exact immutable native-profile, repository and artifact destination review declarations share the signed configuration carrier; closed kind-specific schema fixtures test their distinct configuration shapes. |
 | private-global-budget-content | W-01-C1 | 1 / 0 / 4 | Required canonical private global ceilings authenticate through the signed deployment configuration, join tenant deployment/window and bind original input and replay identity. |
+| resource-v2-policy-and-continuous-coverage |  | 10 / 0 / 22 | Explicit v2 policy, qualified interval and condition coverage, and recovery rules bind these current resource definitions and synthetic fixture cases to the resource-management contract. |
+| knowledge-inert-markdown-records | W-03-C1, W-03-C3 | 3 / 0 / 0 | Bounded inert Markdown source, ACL and exact capture-byte records prepare source acquisition and project-local lineage without changing their existing owners. |
+| mandatory-duty-policy-and-authored-assignments |  | 8 / 3 / 14 | Packaged reviewer/verifier obligations, authenticated policy GET and policy/assignment POST, immutable authored references and exact permission conjunctions share the current mandatory-duty owner. ContractIdentity requires its policy digest; independent missing, malformed and extra-authority controls retain schema meaning. |
+| inert-application-service-database-binding |  | 1 / 0 / 2 | The closed binding joins protected deployment/environment and original application-domain digest, separate Case-preparation/effect-control identities and finite pool capacity. Current shape and source provisioning evidence preserves inert application-only access. |
+| knowledge-memory-schema-wheel-dependencies |  | 0 / 0 / 2 | Each fixed Knowledge/Memory schema artifact requires its exact ordinary Python wheel dependency. The two negative contract cases reject missing closure independently of accepted original-custody preparation. |
+| agent-invocation-current-custody |  | 7 / 1 / 0 | Explicit current definitions and fixture specifications are associated with their canonical feature owner. These are additions to current source contracts, not reconstructed original criteria or observed runtime outcomes. |
+| case-jira-current-records |  | 17 / 0 / 0 | Explicit current definitions and fixture specifications are associated with their canonical feature owner. These are additions to current source contracts, not reconstructed original criteria or observed runtime outcomes. |
+| protected-control-current-catalog |  | 0 / 0 / 20 | Explicit current definitions and fixture specifications are associated with their canonical feature owner. These are additions to current source contracts, not reconstructed original criteria or observed runtime outcomes. |
+| case-service-current-fixtures |  | 0 / 0 / 5 | Explicit current definitions and fixture specifications are associated with their canonical feature owner. These are additions to current source contracts, not reconstructed original criteria or observed runtime outcomes. |
+| registry-v4-source-native-declarations |  | 8 / 0 / 0 | Reviewed current Registry v4 declarations and source correspondence are implemented; this relation records no recovered historical criteria or runtime acceptance. |
+| immutable-project-partition-policy |  | 1 / 0 / 0 | Selected strict producer schema for immutable project partitions carried in the existing authenticated tenant policy; structural declaration only. |
+| pure-corpus-grant-current-contract |  | 5 / 0 / 120 | Five current closed corpus-grant definitions and synthetic fixtures support the integrated pure kernel. This relation does not reconstruct historical criteria or establish runtime acceptance. |
+| corpus-grant-admission-records |  | 5 / 0 / 45 | Five closed Application record types and 45 synthetic examples cover admission, observation, authorization decisions, delivery and paging. |
 
 ## Component evidence index
 
@@ -444,15 +457,18 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/behavior/administration-and-connections.md](../contracts/behavior/administration-and-connections.md) | current | mapped-at-document-scope | 75 |
 | [contracts/behavior/agent-execution-and-skills.md](../contracts/behavior/agent-execution-and-skills.md) | current | mapped-at-document-scope | 173 |
 | [contracts/behavior/agent-feature-roadmap.md](../contracts/behavior/agent-feature-roadmap.md) | current | mapped-at-document-scope | 53 |
-| [contracts/behavior/agent-resource-management.md](../contracts/behavior/agent-resource-management.md) | current | mapped-at-document-scope | 92 |
-| [contracts/behavior/asa-aep-api-boundary.md](../contracts/behavior/asa-aep-api-boundary.md) | current | mapped-at-document-scope | 196 |
-| [contracts/behavior/builtin-specialist-agents.md](../contracts/behavior/builtin-specialist-agents.md) | current | mapped-at-document-scope | 64 |
+| [contracts/behavior/agent-resource-management.md](../contracts/behavior/agent-resource-management.md) | current | mapped-at-document-scope | 456 |
+| [contracts/behavior/asa-aep-api-boundary.md](../contracts/behavior/asa-aep-api-boundary.md) | current | mapped-at-document-scope | 245 |
+| [contracts/behavior/automation-admission-kernel.md](../contracts/behavior/automation-admission-kernel.md) | current | mapped-at-document-scope | 42 |
+| [contracts/behavior/builtin-specialist-agents.md](../contracts/behavior/builtin-specialist-agents.md) | current | mapped-at-document-scope | 82 |
 | [contracts/behavior/cache-and-redis.md](../contracts/behavior/cache-and-redis.md) | current | mapped-at-document-scope | 97 |
 | [contracts/behavior/capability-registration-and-configuration.md](../contracts/behavior/capability-registration-and-configuration.md) | current | mapped-at-document-scope | 72 |
-| [contracts/behavior/channels-and-public-api.md](../contracts/behavior/channels-and-public-api.md) | current | mapped-at-document-scope | 131 |
+| [contracts/behavior/channels-and-public-api.md](../contracts/behavior/channels-and-public-api.md) | current | mapped-at-document-scope | 153 |
 | [contracts/behavior/cloud-workspaces-and-automation.md](../contracts/behavior/cloud-workspaces-and-automation.md) | current | mapped-at-document-scope | 109 |
+| [contracts/behavior/context-working-state-kernel.md](../contracts/behavior/context-working-state-kernel.md) | current | mapped-at-unit-scope | 46 |
 | [contracts/behavior/contract-consistency.md](../contracts/behavior/contract-consistency.md) | current | mapped-at-document-scope | 18 |
 | [contracts/behavior/distributed-agent-runs.md](../contracts/behavior/distributed-agent-runs.md) | current | mapped-at-document-scope | 33 |
+| [contracts/behavior/email-submission-kernels.md](../contracts/behavior/email-submission-kernels.md) | current | mapped-at-unit-scope | 31 |
 | [contracts/behavior/federation-onboarding.md](../contracts/behavior/federation-onboarding.md) | current | mapped-at-document-scope | 18 |
 | [contracts/behavior/git-repositories-and-artifact-registries.md](../contracts/behavior/git-repositories-and-artifact-registries.md) | current | mapped-at-document-scope | 55 |
 | [contracts/behavior/hosted-extensions.md](../contracts/behavior/hosted-extensions.md) | current | mapped-at-document-scope | 38 |
@@ -461,16 +477,17 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/behavior/information-boundaries.md](../contracts/behavior/information-boundaries.md) | current | mapped-at-document-scope | 47 |
 | [contracts/behavior/installation-and-upgrades.md](../contracts/behavior/installation-and-upgrades.md) | current | mapped-at-document-scope | 89 |
 | [contracts/behavior/integrations-and-credentials.md](../contracts/behavior/integrations-and-credentials.md) | current | mapped-at-document-scope | 115 |
-| [contracts/behavior/knowledge-retrieval-and-memory.md](../contracts/behavior/knowledge-retrieval-and-memory.md) | current | mapped-at-document-scope | 181 |
+| [contracts/behavior/knowledge-retrieval-and-memory.md](../contracts/behavior/knowledge-retrieval-and-memory.md) | current | mapped-at-document-scope | 244 |
 | [contracts/behavior/local-operator-journal.md](../contracts/behavior/local-operator-journal.md) | current | mapped-at-document-scope | 85 |
+| [contracts/behavior/memory-admission-kernel.md](../contracts/behavior/memory-admission-kernel.md) | current | mapped-at-unit-scope | 31 |
 | [contracts/behavior/model-and-evaluation-profiles.md](../contracts/behavior/model-and-evaluation-profiles.md) | current | mapped-at-document-scope | 22 |
-| [contracts/behavior/model-provider-administration.md](../contracts/behavior/model-provider-administration.md) | current | mapped-at-document-scope | 104 |
+| [contracts/behavior/model-provider-administration.md](../contracts/behavior/model-provider-administration.md) | current | mapped-at-document-scope | 114 |
 | [contracts/behavior/nebius-workload-identity.md](../contracts/behavior/nebius-workload-identity.md) | current | mapped-at-document-scope | 45 |
 | [contracts/behavior/observability-nebius.md](../contracts/behavior/observability-nebius.md) | current | mapped-at-document-scope | 35 |
 | [contracts/behavior/observability-runbooks.md](../contracts/behavior/observability-runbooks.md) | current | mapped-at-document-scope | 47 |
 | [contracts/behavior/observability.md](../contracts/behavior/observability.md) | current | mapped-at-document-scope | 74 |
 | [contracts/behavior/operations-ha-and-recovery.md](../contracts/behavior/operations-ha-and-recovery.md) | current | mapped-at-document-scope | 139 |
-| [contracts/behavior/packaging-configuration-and-deployment.md](../contracts/behavior/packaging-configuration-and-deployment.md) | current | mapped-at-document-scope | 223 |
+| [contracts/behavior/packaging-configuration-and-deployment.md](../contracts/behavior/packaging-configuration-and-deployment.md) | current | mapped-at-document-scope | 228 |
 | [contracts/behavior/platform-and-agents.md](../contracts/behavior/platform-and-agents.md) | current | mapped-at-document-scope | 73 |
 | [contracts/behavior/portable-execution-profiles.md](../contracts/behavior/portable-execution-profiles.md) | current | mapped-at-document-scope | 22 |
 | [contracts/behavior/product-installation.md](../contracts/behavior/product-installation.md) | current | mapped-at-document-scope | 42 |
@@ -479,14 +496,16 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/behavior/public-web-research.md](../contracts/behavior/public-web-research.md) | current | mapped-at-document-scope | 36 |
 | [contracts/behavior/qualification-and-delivery.md](../contracts/behavior/qualification-and-delivery.md) | current | mapped-at-document-scope | 145 |
 | [contracts/behavior/repository-workspaces.md](../contracts/behavior/repository-workspaces.md) | current | mapped-at-document-scope | 37 |
+| [contracts/behavior/retrieval-planning-kernel.md](../contracts/behavior/retrieval-planning-kernel.md) | current | mapped-at-unit-scope | 32 |
 | [contracts/behavior/sdk-runtime-integration.md](../contracts/behavior/sdk-runtime-integration.md) | current | mapped-at-document-scope | 39 |
 | [contracts/behavior/security-and-governance.md](../contracts/behavior/security-and-governance.md) | current | mapped-at-document-scope | 68 |
+| [contracts/behavior/semantic-admission-kernels.md](../contracts/behavior/semantic-admission-kernels.md) | current | mapped-at-document-scope | 50 |
 | [contracts/behavior/smtp-email.md](../contracts/behavior/smtp-email.md) | current | mapped-at-document-scope | 31 |
 | [contracts/behavior/task-permissions-and-sandboxing.md](../contracts/behavior/task-permissions-and-sandboxing.md) | current | mapped-at-document-scope | 50 |
-| [contracts/behavior/tenancy-and-projects.md](../contracts/behavior/tenancy-and-projects.md) | current | mapped-at-document-scope | 41 |
+| [contracts/behavior/tenancy-and-projects.md](../contracts/behavior/tenancy-and-projects.md) | current | mapped-at-document-scope | 42 |
 | [contracts/behavior/troubleshooting-method.md](../contracts/behavior/troubleshooting-method.md) | current | mapped-at-document-scope | 66 |
 | [contracts/behavior/web-ui.md](../contracts/behavior/web-ui.md) | current | mapped-at-document-scope | 88 |
-| [contracts/behavior/workflows-and-effects.md](../contracts/behavior/workflows-and-effects.md) | current | mapped-at-document-scope | 114 |
+| [contracts/behavior/workflows-and-effects.md](../contracts/behavior/workflows-and-effects.md) | current | mapped-at-document-scope | 144 |
 | [contracts/behavior/workspace-lifecycle-and-schedules.md](../contracts/behavior/workspace-lifecycle-and-schedules.md) | current | mapped-at-document-scope | 36 |
 | [contracts/behavior/workspace-tools-and-sandboxes.md](../contracts/behavior/workspace-tools-and-sandboxes.md) | current | mapped-at-document-scope | 123 |
 | [contracts/capabilities.json](../contracts/capabilities.json) | current | mapped-at-unit-scope | 277 |
@@ -496,7 +515,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/data-model.json](../contracts/data-model.json) | current | mapped-at-unit-scope | 663 |
 | [contracts/decisions.json](../contracts/decisions.json) | current | mapped-at-unit-scope | 601 |
 | [contracts/delivery-map.json](../contracts/delivery-map.json) | derived | derived | snapshot |
-| [contracts/deployment.json](../contracts/deployment.json) | current | mapped-at-unit-scope | 769 |
+| [contracts/deployment.json](../contracts/deployment.json) | current | mapped-at-unit-scope | 792 |
 | [contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/Agent-Execution-Platform-Design-Validation.md](../contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/Agent-Execution-Platform-Design-Validation.md) | historical | historical | 464 |
 | [contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/Agent-Execution-Platform-Design.md](../contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/Agent-Execution-Platform-Design.md) | historical | historical | 337 |
 | [contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/README.md](../contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/README.md) | historical | historical | 28 |
@@ -724,45 +743,46 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/design-extractions/b6ed575d6bf760ccf2f2a54c5ac0dd2ed4a9aedfe71bf9be65acda13a52c756c/manifest.v2.json](../contracts/design-extractions/b6ed575d6bf760ccf2f2a54c5ac0dd2ed4a9aedfe71bf9be65acda13a52c756c/manifest.v2.json) | historical | historical | 67981 |
 | [contracts/design-extractions/b6ed575d6bf760ccf2f2a54c5ac0dd2ed4a9aedfe71bf9be65acda13a52c756c/manifest.v3.json](../contracts/design-extractions/b6ed575d6bf760ccf2f2a54c5ac0dd2ed4a9aedfe71bf9be65acda13a52c756c/manifest.v3.json) | historical | historical | 67981 |
 | [contracts/design-extractions/b6ed575d6bf760ccf2f2a54c5ac0dd2ed4a9aedfe71bf9be65acda13a52c756c/source-items.json](../contracts/design-extractions/b6ed575d6bf760ccf2f2a54c5ac0dd2ed4a9aedfe71bf9be65acda13a52c756c/source-items.json) | historical | historical | 23122 |
-| [contracts/design-readiness.json](../contracts/design-readiness.json) | current | mapped-at-unit-scope | 699 |
+| [contracts/design-readiness.json](../contracts/design-readiness.json) | current | mapped-at-unit-scope | 745 |
 | [contracts/distributed-execution.json](../contracts/distributed-execution.json) | current | mapped-at-unit-scope | 36 |
 | [contracts/extensions.json](../contracts/extensions.json) | current | mapped-at-unit-scope | 76 |
 | [contracts/fixtures/administration.json](../contracts/fixtures/administration.json) | evidence | mapped-at-unit-scope | 780 |
-| [contracts/fixtures/agent-authoring.json](../contracts/fixtures/agent-authoring.json) | evidence | mapped-at-unit-scope | 4534 |
+| [contracts/fixtures/agent-authoring.json](../contracts/fixtures/agent-authoring.json) | evidence | mapped-at-unit-scope | 4540 |
 | [contracts/fixtures/alignment.json](../contracts/fixtures/alignment.json) | evidence | mapped-at-unit-scope | 784 |
-| [contracts/fixtures/capabilities.json](../contracts/fixtures/capabilities.json) | evidence | mapped-at-unit-scope | 1080 |
+| [contracts/fixtures/capabilities.json](../contracts/fixtures/capabilities.json) | evidence | mapped-at-unit-scope | 1081 |
 | [contracts/fixtures/context.json](../contracts/fixtures/context.json) | evidence | mapped-at-unit-scope | 1403 |
-| [contracts/fixtures/deployment.json](../contracts/fixtures/deployment.json) | evidence | mapped-at-unit-scope | 1330 |
+| [contracts/fixtures/deployment.json](../contracts/fixtures/deployment.json) | evidence | mapped-at-unit-scope | 1480 |
 | [contracts/fixtures/design-alignment.json](../contracts/fixtures/design-alignment.json) | evidence | mapped-at-unit-scope | 1793 |
-| [contracts/fixtures/design-closure.json](../contracts/fixtures/design-closure.json) | evidence | mapped-at-unit-scope | 2828 |
+| [contracts/fixtures/design-closure.json](../contracts/fixtures/design-closure.json) | evidence | mapped-at-unit-scope | 2846 |
 | [contracts/fixtures/distributed.json](../contracts/fixtures/distributed.json) | evidence | mapped-at-unit-scope | 1387 |
-| [contracts/fixtures/domain.json](../contracts/fixtures/domain.json) | evidence | mapped-at-unit-scope | 25906 |
+| [contracts/fixtures/domain.json](../contracts/fixtures/domain.json) | evidence | mapped-at-unit-scope | 33201 |
 | [contracts/fixtures/human-access.json](../contracts/fixtures/human-access.json) | evidence | mapped-at-unit-scope | 2387 |
 | [contracts/fixtures/iam.json](../contracts/fixtures/iam.json) | evidence | mapped-at-unit-scope | 428 |
 | [contracts/fixtures/implementation.json](../contracts/fixtures/implementation.json) | evidence | mapped-at-unit-scope | 240 |
 | [contracts/fixtures/information-boundaries.json](../contracts/fixtures/information-boundaries.json) | evidence | mapped-at-unit-scope | 180 |
 | [contracts/fixtures/memory.json](../contracts/fixtures/memory.json) | evidence | mapped-at-unit-scope | 1088 |
 | [contracts/fixtures/native-delivery.json](../contracts/fixtures/native-delivery.json) | evidence | mapped-at-unit-scope | 1821 |
-| [contracts/fixtures/packaging.json](../contracts/fixtures/packaging.json) | evidence | mapped-at-unit-scope | 7533 |
-| [contracts/fixtures/platform.json](../contracts/fixtures/platform.json) | evidence | mapped-at-unit-scope | 3656 |
+| [contracts/fixtures/packaging.json](../contracts/fixtures/packaging.json) | evidence | mapped-at-unit-scope | 7613 |
+| [contracts/fixtures/platform.json](../contracts/fixtures/platform.json) | evidence | mapped-at-unit-scope | 3667 |
 | [contracts/fixtures/prompt-caching.json](../contracts/fixtures/prompt-caching.json) | evidence | mapped-at-unit-scope | 829 |
-| [contracts/fixtures/public-web.json](../contracts/fixtures/public-web.json) | evidence | mapped-at-unit-scope | 787 |
-| [contracts/fixtures/resources.json](../contracts/fixtures/resources.json) | evidence | mapped-at-unit-scope | 1854 |
+| [contracts/fixtures/public-web.json](../contracts/fixtures/public-web.json) | evidence | mapped-at-unit-scope | 792 |
+| [contracts/fixtures/resources.json](../contracts/fixtures/resources.json) | evidence | mapped-at-unit-scope | 7281 |
 | [contracts/fixtures/runtime.json](../contracts/fixtures/runtime.json) | evidence | mapped-at-unit-scope | 2423 |
 | [contracts/fixtures/task-permissions.json](../contracts/fixtures/task-permissions.json) | evidence | mapped-at-unit-scope | 651 |
-| [contracts/fixtures/tenancy.json](../contracts/fixtures/tenancy.json) | evidence | mapped-at-unit-scope | 1339 |
+| [contracts/fixtures/tenancy.json](../contracts/fixtures/tenancy.json) | evidence | mapped-at-unit-scope | 1351 |
 | [contracts/fixtures/web-ui.json](../contracts/fixtures/web-ui.json) | evidence | mapped-at-unit-scope | 366 |
 | [contracts/fixtures/workload-identity.json](../contracts/fixtures/workload-identity.json) | evidence | mapped-at-unit-scope | 146 |
 | [contracts/fixtures/workspace-specification-readiness.json](../contracts/fixtures/workspace-specification-readiness.json) | evidence | mapped-at-unit-scope | 17 |
-| [contracts/human-access.json](../contracts/human-access.json) | current | mapped-at-unit-scope | 2637 |
+| [contracts/human-access.json](../contracts/human-access.json) | current | mapped-at-unit-scope | 2674 |
 | [contracts/implementation.json](../contracts/implementation.json) | current | mapped-at-document-scope | 2037 |
 | [contracts/information-boundaries.json](../contracts/information-boundaries.json) | current | mapped-at-unit-scope | 653 |
 | [contracts/interactions.json](../contracts/interactions.json) | current | mapped-at-unit-scope | 1299 |
+| [contracts/mandatory-duty-policy.json](../contracts/mandatory-duty-policy.json) | current | mapped-at-unit-scope | 21 |
 | [contracts/native-integrations.json](../contracts/native-integrations.json) | current | mapped-at-unit-scope | 252 |
 | [contracts/observability.json](../contracts/observability.json) | current | mapped-at-unit-scope | 3050 |
-| [contracts/openapi.json](../contracts/openapi.json) | current | mapped-at-unit-scope | 27114 |
-| [contracts/packaging.json](../contracts/packaging.json) | current | mapped-at-unit-scope | 1174 |
-| [contracts/protocols.json](../contracts/protocols.json) | current | mapped-at-unit-scope | 1593 |
+| [contracts/openapi.json](../contracts/openapi.json) | current | mapped-at-unit-scope | 27369 |
+| [contracts/packaging.json](../contracts/packaging.json) | current | mapped-at-unit-scope | 1202 |
+| [contracts/protocols.json](../contracts/protocols.json) | current | mapped-at-unit-scope | 1601 |
 | [contracts/provider-profiles/nebius-capacity-planning.md](../contracts/provider-profiles/nebius-capacity-planning.md) | mixed | mapped-at-unit-scope | 22 |
 | [contracts/research/administration-and-connections-evidence.md](../contracts/research/administration-and-connections-evidence.md) | evidence | evidence-only | 7 |
 | [contracts/research/aep-platform-2026-11-07.md](../contracts/research/aep-platform-2026-11-07.md) | evidence | evidence-only | 5 |
@@ -815,7 +835,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/schemas/delivery-map.schema.json](../contracts/schemas/delivery-map.schema.json) | derived | derived | 660 |
 | [contracts/schemas/deployment-plan.schema.json](../contracts/schemas/deployment-plan.schema.json) | current | mapped-at-unit-scope | 437 |
 | [contracts/schemas/deployment.schema.json](../contracts/schemas/deployment.schema.json) | current | mapped-at-unit-scope | 148 |
-| [contracts/schemas/domain.schema.json](../contracts/schemas/domain.schema.json) | current | mapped-at-document-scope | 25039 |
+| [contracts/schemas/domain.schema.json](../contracts/schemas/domain.schema.json) | current | mapped-at-document-scope | 28648 |
 | [contracts/schemas/information-boundaries.schema.json](../contracts/schemas/information-boundaries.schema.json) | current | mapped-at-unit-scope | 135 |
 | [contracts/schemas/model-catalog-approvals.schema.json](../contracts/schemas/model-catalog-approvals.schema.json) | current | mapped-at-document-scope | 64 |
 | [contracts/schemas/model-credential-approvals.schema.json](../contracts/schemas/model-credential-approvals.schema.json) | current | mapped-at-document-scope | 57 |
@@ -903,42 +923,50 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/support-agent-skills/skills/support-verification/evals/evals.json](../contracts/support-agent-skills/skills/support-verification/evals/evals.json) | evidence | mapped-at-unit-scope | 15 |
 | [contracts/support-agent-skills/skills/support-verification/evals/trigger-prompts.csv](../contracts/support-agent-skills/skills/support-verification/evals/trigger-prompts.csv) | evidence | mapped-at-unit-scope | 7 |
 | [contracts/support-agent-skills/validation-report.md](../contracts/support-agent-skills/validation-report.md) | historical | historical | 28 |
-| [contracts/system-design.md](../contracts/system-design.md) | mixed | mapped-at-unit-scope | 326 |
+| [contracts/system-design.md](../contracts/system-design.md) | mixed | mapped-at-unit-scope | 334 |
 | [contracts/task-permissions.json](../contracts/task-permissions.json) | current | mapped-at-unit-scope | 56 |
-| [contracts/tenancy.json](../contracts/tenancy.json) | current | mapped-at-unit-scope | 97 |
+| [contracts/tenancy.json](../contracts/tenancy.json) | current | mapped-at-unit-scope | 98 |
 | [contracts/ui/README.md](../contracts/ui/README.md) | historical | historical | 61 |
-| [design.md](../design.md) | mixed | mapped-at-document-scope | 3389 |
-| [development/admission-predicates.md](../development/admission-predicates.md) | mixed | mapped-at-document-scope | 40 |
+| [design.md](../design.md) | mixed | mapped-at-document-scope | 4503 |
+| [development/admission-predicates.md](../development/admission-predicates.md) | mixed | mapped-at-document-scope | 45 |
+| [development/agent-activation-invocations.md](../development/agent-activation-invocations.md) | current | mapped-at-document-scope | 68 |
 | [development/agent-authoring-options.md](../development/agent-authoring-options.md) | mixed | mapped-at-unit-scope | 22 |
 | [development/agent-configuration.md](../development/agent-configuration.md) | mixed | mapped-at-document-scope | 17 |
-| [development/agent-drafts.md](../development/agent-drafts.md) | mixed | mapped-at-document-scope | 51 |
+| [development/agent-drafts.md](../development/agent-drafts.md) | mixed | mapped-at-document-scope | 61 |
 | [development/agent-profile-catalog.md](../development/agent-profile-catalog.md) | mixed | mapped-at-unit-scope | 17 |
 | [development/agent-runtime-package.md](../development/agent-runtime-package.md) | mixed | mapped-at-unit-scope | 17 |
-| [development/agent-tool-setup.md](../development/agent-tool-setup.md) | mixed | mapped-at-document-scope | 16 |
+| [development/agent-tool-setup.md](../development/agent-tool-setup.md) | mixed | mapped-at-document-scope | 20 |
 | [development/agent-validation-ui.md](../development/agent-validation-ui.md) | mixed | mapped-at-unit-scope | 8 |
-| [development/artifact-destination-drafts.md](../development/artifact-destination-drafts.md) | mixed | mapped-at-unit-scope | 18 |
+| [development/api-startup.md](../development/api-startup.md) | current | mapped-at-document-scope | 15 |
+| [development/application-service-database-binding.md](../development/application-service-database-binding.md) | current | mapped-at-unit-scope | 15 |
+| [development/artifact-destination-drafts.md](../development/artifact-destination-drafts.md) | mixed | mapped-at-unit-scope | 19 |
+| [development/artifact-destination-review-correspondence.md](../development/artifact-destination-review-correspondence.md) | current | mapped-at-document-scope | 26 |
 | [development/authoring-contracts.md](../development/authoring-contracts.md) | mixed | mapped-at-document-scope | 7 |
 | [development/browser-session-idle.md](../development/browser-session-idle.md) | mixed | mapped-at-document-scope | 11 |
+| [development/budget-allocation-owner.md](../development/budget-allocation-owner.md) | current | mapped-at-unit-scope | 483 |
 | [development/budget-conservation.md](../development/budget-conservation.md) | mixed | mapped-at-unit-scope | 13 |
-| [development/case-application.md](../development/case-application.md) | mixed | mapped-at-document-scope | 26 |
+| [development/case-application.md](../development/case-application.md) | mixed | mapped-at-document-scope | 31 |
 | [development/case-audiences.md](../development/case-audiences.md) | mixed | mapped-at-unit-scope | 14 |
 | [development/case-cancellation.md](../development/case-cancellation.md) | mixed | mapped-at-unit-scope | 15 |
-| [development/case-intake-api.md](../development/case-intake-api.md) | mixed | mapped-at-document-scope | 29 |
+| [development/case-intake-api.md](../development/case-intake-api.md) | mixed | mapped-at-document-scope | 34 |
 | [development/case-intake.md](../development/case-intake.md) | mixed | mapped-at-document-scope | 12 |
+| [development/case-jira-records.md](../development/case-jira-records.md) | current | mapped-at-document-scope | 55 |
 | [development/case-message-authority.md](../development/case-message-authority.md) | mixed | mapped-at-unit-scope | 7 |
-| [development/case-projection-reads.md](../development/case-projection-reads.md) | mixed | mapped-at-document-scope | 10 |
+| [development/case-projection-reads.md](../development/case-projection-reads.md) | mixed | mapped-at-document-scope | 16 |
 | [development/case-registration-fences.md](../development/case-registration-fences.md) | mixed | mapped-at-document-scope | 8 |
+| [development/case-service-contracts.md](../development/case-service-contracts.md) | current | mapped-at-document-scope | 63 |
 | [development/case-signal-handoffs.md](../development/case-signal-handoffs.md) | mixed | mapped-at-document-scope | 19 |
 | [development/case-start-handoffs.md](../development/case-start-handoffs.md) | mixed | mapped-at-document-scope | 16 |
 | [development/case-worker-target.md](../development/case-worker-target.md) | mixed | mapped-at-unit-scope | 21 |
+| [development/case-worker-verification.md](../development/case-worker-verification.md) | current | mapped-at-document-scope | 48 |
 | [development/cloud-workspaces.md](../development/cloud-workspaces.md) | mixed | mapped-at-document-scope | 45 |
 | [development/configuration-agent-catalog-sources.md](../development/configuration-agent-catalog-sources.md) | mixed | mapped-at-unit-scope | 26 |
-| [development/configuration-budget-accounting.md](../development/configuration-budget-accounting.md) | mixed | mapped-at-unit-scope | 13 |
+| [development/configuration-budget-accounting.md](../development/configuration-budget-accounting.md) | mixed | mapped-at-unit-scope | 15 |
 | [development/configuration-change-drafts.md](../development/configuration-change-drafts.md) | mixed | mapped-at-unit-scope | 18 |
 | [development/configuration-change-reviews.md](../development/configuration-change-reviews.md) | mixed | mapped-at-unit-scope | 13 |
 | [development/configuration-database.md](../development/configuration-database.md) | mixed | mapped-at-unit-scope | 12 |
 | [development/configuration-evidence-retention.md](../development/configuration-evidence-retention.md) | mixed | mapped-at-unit-scope | 9 |
-| [development/configuration-import.md](../development/configuration-import.md) | mixed | mapped-at-unit-scope | 15 |
+| [development/configuration-import.md](../development/configuration-import.md) | mixed | mapped-at-unit-scope | 22 |
 | [development/configuration-provenance.md](../development/configuration-provenance.md) | mixed | mapped-at-document-scope | 24 |
 | [development/configuration-publication.md](../development/configuration-publication.md) | mixed | mapped-at-unit-scope | 27 |
 | [development/configuration-references.md](../development/configuration-references.md) | mixed | mapped-at-document-scope | 45 |
@@ -966,12 +994,14 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/deployment-ownership.md](../development/deployment-ownership.md) | mixed | mapped-at-unit-scope | 20 |
 | [development/deployment-selection.md](../development/deployment-selection.md) | mixed | mapped-at-document-scope | 15 |
 | [development/deployment-worker-identity.md](../development/deployment-worker-identity.md) | mixed | mapped-at-unit-scope | 11 |
-| [development/domain-budget-reservations.md](../development/domain-budget-reservations.md) | mixed | mapped-at-unit-scope | 21 |
+| [development/domain-budget-reservations.md](../development/domain-budget-reservations.md) | mixed | mapped-at-unit-scope | 41 |
+| [development/domain-enrollment.md](../development/domain-enrollment.md) | current | mapped-at-unit-scope | 79 |
+| [development/domain-installation-custody.md](../development/domain-installation-custody.md) | current | mapped-at-unit-scope | 17 |
 | [development/domain-storage.md](../development/domain-storage.md) | mixed | mapped-at-unit-scope | 20 |
 | [development/extension-bundle-candidates.md](../development/extension-bundle-candidates.md) | mixed | mapped-at-unit-scope | 19 |
 | [development/extension-installation.md](../development/extension-installation.md) | mixed | mapped-at-unit-scope | 51 |
 | [development/extension-package-validation.md](../development/extension-package-validation.md) | mixed | mapped-at-document-scope | 17 |
-| [development/extension-quarantine.md](../development/extension-quarantine.md) | mixed | mapped-at-document-scope | 26 |
+| [development/extension-quarantine.md](../development/extension-quarantine.md) | mixed | mapped-at-document-scope | 28 |
 | [development/federation-activation.md](../development/federation-activation.md) | mixed | mapped-at-unit-scope | 21 |
 | [development/federation-disablement.md](../development/federation-disablement.md) | mixed | mapped-at-unit-scope | 12 |
 | [development/federation-drafts.md](../development/federation-drafts.md) | mixed | mapped-at-document-scope | 26 |
@@ -981,6 +1011,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/foundation-chart.md](../development/foundation-chart.md) | mixed | mapped-at-unit-scope | 12 |
 | [development/foundation.md](../development/foundation.md) | mixed | mapped-at-unit-scope | 34 |
 | [development/global-budget-content.md](../development/global-budget-content.md) | mixed | mapped-at-unit-scope | 9 |
+| [development/human-identity-leases.md](../development/human-identity-leases.md) | current | mapped-at-document-scope | 184 |
 | [development/human-permission-catalog.md](../development/human-permission-catalog.md) | mixed | mapped-at-unit-scope | 13 |
 | [development/information-boundary-checker.md](../development/information-boundary-checker.md) | mixed | mapped-at-document-scope | 57 |
 | [development/installation-database-initialization.md](../development/installation-database-initialization.md) | mixed | mapped-at-unit-scope | 32 |
@@ -994,31 +1025,32 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/installation-migration-journal.md](../development/installation-migration-journal.md) | mixed | mapped-at-unit-scope | 18 |
 | [development/installation-migration-payload.md](../development/installation-migration-payload.md) | mixed | mapped-at-unit-scope | 25 |
 | [development/installation-mutation-seal.md](../development/installation-mutation-seal.md) | mixed | mapped-at-unit-scope | 12 |
-| [development/installation-observation.md](../development/installation-observation.md) | mixed | mapped-at-unit-scope | 14 |
+| [development/installation-observation.md](../development/installation-observation.md) | mixed | mapped-at-unit-scope | 15 |
 | [development/installation-observed-denials.md](../development/installation-observed-denials.md) | mixed | mapped-at-unit-scope | 13 |
 | [development/installation-originals.md](../development/installation-originals.md) | mixed | mapped-at-unit-scope | 16 |
 | [development/installation-preview.md](../development/installation-preview.md) | mixed | mapped-at-unit-scope | 17 |
 | [development/installation-runtime-journal.md](../development/installation-runtime-journal.md) | mixed | mapped-at-unit-scope | 21 |
-| [development/installation-schema-initialization.md](../development/installation-schema-initialization.md) | mixed | mapped-at-document-scope | 24 |
+| [development/installation-schema-initialization.md](../development/installation-schema-initialization.md) | mixed | mapped-at-document-scope | 39 |
 | [development/installation-sealed-source.md](../development/installation-sealed-source.md) | mixed | mapped-at-unit-scope | 16 |
 | [development/installation-target.md](../development/installation-target.md) | mixed | mapped-at-unit-scope | 15 |
 | [development/integration-identities-ui.md](../development/integration-identities-ui.md) | mixed | mapped-at-unit-scope | 11 |
 | [development/integration-identities.md](../development/integration-identities.md) | mixed | mapped-at-unit-scope | 9 |
 | [development/kubernetes-worker-enrollment.md](../development/kubernetes-worker-enrollment.md) | mixed | mapped-at-unit-scope | 22 |
-| [development/local-composition.md](../development/local-composition.md) | mixed | mapped-at-document-scope | 20 |
+| [development/local-composition.md](../development/local-composition.md) | mixed | mapped-at-document-scope | 21 |
 | [development/local-operator-factors.md](../development/local-operator-factors.md) | mixed | mapped-at-unit-scope | 17 |
 | [development/local-operators.md](../development/local-operators.md) | mixed | mapped-at-unit-scope | 55 |
 | [development/local-upload-scanner.md](../development/local-upload-scanner.md) | mixed | mapped-at-unit-scope | 24 |
 | [development/login-historical-qualification.md](../development/login-historical-qualification.md) | mixed | mapped-at-unit-scope | 10 |
-| [development/model-catalog-check.md](../development/model-catalog-check.md) | mixed | mapped-at-document-scope | 31 |
+| [development/model-catalog-check.md](../development/model-catalog-check.md) | mixed | mapped-at-document-scope | 34 |
 | [development/model-configuration-disablement.md](../development/model-configuration-disablement.md) | mixed | mapped-at-unit-scope | 10 |
 | [development/model-connection-disablement.md](../development/model-connection-disablement.md) | mixed | mapped-at-document-scope | 15 |
 | [development/model-connection-drafts.md](../development/model-connection-drafts.md) | mixed | mapped-at-document-scope | 24 |
+| [development/model-consumer-access.md](../development/model-consumer-access.md) | current | mapped-at-document-scope | 80 |
 | [development/model-credential-staging.md](../development/model-credential-staging.md) | mixed | mapped-at-document-scope | 21 |
-| [development/model-credential-ui.md](../development/model-credential-ui.md) | mixed | mapped-at-document-scope | 15 |
-| [development/model-gateway.md](../development/model-gateway.md) | mixed | mapped-at-document-scope | 20 |
+| [development/model-credential-ui.md](../development/model-credential-ui.md) | mixed | mapped-at-document-scope | 17 |
+| [development/model-gateway.md](../development/model-gateway.md) | mixed | mapped-at-document-scope | 90 |
 | [development/model-qualification-relay.md](../development/model-qualification-relay.md) | mixed | mapped-at-document-scope | 7 |
-| [development/model-qualification.md](../development/model-qualification.md) | mixed | mapped-at-unit-scope | 22 |
+| [development/model-qualification.md](../development/model-qualification.md) | mixed | mapped-at-unit-scope | 25 |
 | [development/namespace-quotas.md](../development/namespace-quotas.md) | mixed | mapped-at-unit-scope | 11 |
 | [development/native-connection-review-correspondence.md](../development/native-connection-review-correspondence.md) | mixed | mapped-at-unit-scope | 20 |
 | [development/native-profile-disablement.md](../development/native-profile-disablement.md) | mixed | mapped-at-unit-scope | 10 |
@@ -1026,19 +1058,22 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/native-profile-drafts.md](../development/native-profile-drafts.md) | mixed | mapped-at-unit-scope | 23 |
 | [development/oidc-login.md](../development/oidc-login.md) | mixed | mapped-at-document-scope | 28 |
 | [development/oidc-profile.md](../development/oidc-profile.md) | mixed | mapped-at-document-scope | 29 |
-| [development/private-workspace-uploads.md](../development/private-workspace-uploads.md) | mixed | mapped-at-document-scope | 22 |
+| [development/private-workspace-uploads.md](../development/private-workspace-uploads.md) | mixed | mapped-at-document-scope | 24 |
 | [development/project-access-ui.md](../development/project-access-ui.md) | mixed | mapped-at-document-scope | 25 |
 | [development/project-access.md](../development/project-access.md) | mixed | mapped-at-document-scope | 34 |
 | [development/project-configuration-evidence.md](../development/project-configuration-evidence.md) | mixed | mapped-at-unit-scope | 16 |
 | [development/project-lifecycle.md](../development/project-lifecycle.md) | mixed | mapped-at-document-scope | 17 |
-| [development/project-model-configuration-ui.md](../development/project-model-configuration-ui.md) | mixed | mapped-at-document-scope | 30 |
+| [development/project-model-configuration-ui.md](../development/project-model-configuration-ui.md) | mixed | mapped-at-document-scope | 32 |
 | [development/project-model-configurations.md](../development/project-model-configurations.md) | mixed | mapped-at-document-scope | 21 |
-| [development/project-model-publication.md](../development/project-model-publication.md) | mixed | mapped-at-unit-scope | 9 |
-| [development/prompt-cache-contracts.md](../development/prompt-cache-contracts.md) | mixed | mapped-at-document-scope | 40 |
+| [development/project-model-publication.md](../development/project-model-publication.md) | mixed | mapped-at-unit-scope | 37 |
+| [development/prompt-cache-contracts.md](../development/prompt-cache-contracts.md) | mixed | mapped-at-document-scope | 61 |
 | [development/prompt-cache-validation.md](../development/prompt-cache-validation.md) | mixed | mapped-at-unit-scope | 14 |
-| [development/public-web-admission.md](../development/public-web-admission.md) | mixed | mapped-at-document-scope | 36 |
+| [development/protected-control-originals.md](../development/protected-control-originals.md) | current | mapped-at-document-scope | 86 |
+| [development/public-web-admission.md](../development/public-web-admission.md) | mixed | mapped-at-document-scope | 62 |
 | [development/release-archives.md](../development/release-archives.md) | mixed | mapped-at-unit-scope | 18 |
+| [development/release-artifact-signatures.md](../development/release-artifact-signatures.md) | current | mapped-at-document-scope | 5 |
 | [development/release-artifacts.md](../development/release-artifacts.md) | mixed | mapped-at-document-scope | 12 |
+| [development/release-chart-dependencies.md](../development/release-chart-dependencies.md) | current | mapped-at-document-scope | 21 |
 | [development/release-compatibility.md](../development/release-compatibility.md) | mixed | mapped-at-unit-scope | 16 |
 | [development/release-evidence.md](../development/release-evidence.md) | mixed | mapped-at-unit-scope | 7 |
 | [development/release-inventory.md](../development/release-inventory.md) | mixed | mapped-at-document-scope | 7 |
@@ -1047,13 +1082,15 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/repository-review-correspondence.md](../development/repository-review-correspondence.md) | mixed | mapped-at-document-scope | 20 |
 | [development/resource-measurements.md](../development/resource-measurements.md) | mixed | mapped-at-unit-scope | 14 |
 | [development/resource-reservations.md](../development/resource-reservations.md) | mixed | mapped-at-unit-scope | 19 |
+| [development/run-control-records.md](../development/run-control-records.md) | current | mapped-at-document-scope | 57 |
+| [development/run-owner-records.md](../development/run-owner-records.md) | current | mapped-at-document-scope | 154 |
 | [development/runtime-content-templates.md](../development/runtime-content-templates.md) | mixed | mapped-at-unit-scope | 12 |
 | [development/session-revocation.md](../development/session-revocation.md) | mixed | mapped-at-unit-scope | 15 |
-| [development/specialist-contracts.md](../development/specialist-contracts.md) | mixed | mapped-at-unit-scope | 16 |
+| [development/specialist-contracts.md](../development/specialist-contracts.md) | mixed | mapped-at-unit-scope | 22 |
 | [development/support-tickets-ui.md](../development/support-tickets-ui.md) | mixed | mapped-at-document-scope | 19 |
-| [development/task-graphs.md](../development/task-graphs.md) | mixed | mapped-at-document-scope | 18 |
-| [development/task-permissions.md](../development/task-permissions.md) | mixed | mapped-at-document-scope | 44 |
-| [development/tenancy-isolation.md](../development/tenancy-isolation.md) | mixed | mapped-at-document-scope | 23 |
+| [development/task-graphs.md](../development/task-graphs.md) | mixed | mapped-at-document-scope | 19 |
+| [development/task-permissions.md](../development/task-permissions.md) | mixed | mapped-at-document-scope | 45 |
+| [development/tenancy-isolation.md](../development/tenancy-isolation.md) | mixed | mapped-at-document-scope | 24 |
 | [development/tenant-budget-content.md](../development/tenant-budget-content.md) | mixed | mapped-at-unit-scope | 9 |
 | [development/tenant-group-commands.md](../development/tenant-group-commands.md) | mixed | mapped-at-unit-scope | 12 |
 | [development/tenant-group-membership.md](../development/tenant-group-membership.md) | mixed | mapped-at-document-scope | 16 |
@@ -1061,6 +1098,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/tenant-role-assignments.md](../development/tenant-role-assignments.md) | mixed | mapped-at-unit-scope | 13 |
 | [development/user-session-revocation.md](../development/user-session-revocation.md) | mixed | mapped-at-unit-scope | 11 |
 | [development/worker-credential-command.md](../development/worker-credential-command.md) | mixed | mapped-at-unit-scope | 15 |
+| [development/worker-purpose-credentials.md](../development/worker-purpose-credentials.md) | current | mapped-at-unit-scope | 18 |
 | [development/workspace-custody.md](../development/workspace-custody.md) | mixed | mapped-at-unit-scope | 21 |
 | [development/workspace-specification-readiness.md](../development/workspace-specification-readiness.md) | mixed | mapped-at-unit-scope | 15 |
 | [development/workspace-specifications-ui.md](../development/workspace-specifications-ui.md) | mixed | mapped-at-document-scope | 12 |
@@ -1087,7 +1125,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source-inventory.json](../reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source-inventory.json) | historical | historical | 853 |
 | [reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv](../reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv) | historical | historical | 4199 |
 | [reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/validation.md](../reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/validation.md) | historical | historical | 8 |
-| [requirements.md](../requirements.md) | current | mapped-at-document-scope | 766 |
+| [requirements.md](../requirements.md) | current | mapped-at-document-scope | 777 |
 
 ## Explicit supersessions
 

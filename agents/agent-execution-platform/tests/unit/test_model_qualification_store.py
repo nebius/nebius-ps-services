@@ -259,7 +259,6 @@ def test_qualification_replay_precedes_fresh_candidate_even_after_observation_ga
 ):
     """Inert transaction ordering only; this constructs no authentic C10 authority."""
     from ai_support.deployment_control import (
-        configuration_publication,
         configuration_verification,
         registry,
     )
@@ -324,10 +323,10 @@ def test_qualification_replay_precedes_fresh_candidate_even_after_observation_ga
         events.append("transaction")
         yield
 
-    monkeypatch.setattr(configuration_publication, "_transaction", transaction)
+    monkeypatch.setattr(type(owner), "_transaction", transaction)
     monkeypatch.setattr(registry, "_guard", lambda *_args: events.append("guard"))
     monkeypatch.setattr(
-        operation_owner, "_read_probe_operation", lambda *_args, **_kwargs: operation
+        type(owner), "_admit_current_operation", lambda *_args, **_kwargs: operation
     )
 
     def no_fresh_check(*_args, **_kwargs):

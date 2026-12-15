@@ -5,10 +5,12 @@ import json
 from re import fullmatch
 from urllib.parse import urlsplit
 
+from aep_deployment.plan import protected_control_packaging_errors
+
 
 def catalog_errors(catalog, components, acceptance_ids):
     """Validate closed catalog references and ownership after structural validation."""
-    errors = []
+    errors = protected_control_packaging_errors(catalog)
     artifacts = {a["id"]: a for a in catalog["artifacts"]}
     profiles = {p["id"] for p in catalog["runtime_profiles"]}
     workloads = {w["id"]: w for w in catalog["workloads"]}

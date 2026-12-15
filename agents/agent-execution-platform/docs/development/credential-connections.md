@@ -21,7 +21,21 @@ requires `project.credentials.manage`. List and detail independently require
 permissions, Origin, CSRF, contract identity and one ASCII idempotency key are
 checked before replay. Exact replay retains the original result, backend Location
 and expiry. The current generated contract does not declare that Location header.
-Changed intent under the same key conflicts.
+After checking current access, compare the request digest before resolving
+a new identity. A changed identity or environment under the same key
+returns 409. With a fresh key, the proposed identity must exist in that
+project and environment or creation returns 404. A caller without project
+visibility receives 404 even when reusing a key from another project.
+An authenticated reservation requires both categories of management
+permission even when the caller administers agents. Revoking credential
+management prevents both replay and disclosure of a conflict.
+The session must still be
+active after a retry waits for the receipt lock. Expired sessions receive
+401 without receipt metadata. The local upgrade trial checks an M66
+reservation through restart and M71 replay. It checks that concurrent
+disconnects create one operation, that replay returns the original operation
+after upgrade and that a refused fresh disconnect leaves the reservation
+intact. No external credential is involved.
 
 Migration 22 stores canonical request bytes and SHA256, the public reserved record
 and captured identity pins in one immutable row. The insert trigger enforces the

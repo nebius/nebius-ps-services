@@ -17,7 +17,7 @@ from ai_support.contracts import canonical_json
 from ._installation_capture import write_capture
 from ._installation_child import _Attempt, _ChildCustody
 from .installation_migration_bootstrap import BOOTSTRAP
-from .installation_migration_inputs import capture_application_migrations
+from .installation_migration_inputs import capture_migrations
 
 
 def _sha(value):
@@ -48,6 +48,8 @@ class MigrationChildOwner(_ChildCustody):
         cosign,
         end,
         cancel_event,
+        *,
+        domain="application_db",
     ):
         if not self._lock.acquire(blocking=False):
             return MigrationDescription("unresolved", False)
@@ -63,19 +65,22 @@ class MigrationChildOwner(_ChildCustody):
                 or cancel_event.is_set()
             ):
                 raise ValueError("migration_description_input")
-            captured = capture_application_migrations(
+            captured = capture_migrations(
                 original,
                 selection,
                 migration_artifact_id,
                 wheel_artifact_id,
                 cosign,
                 cancel_event=cancel_event,
+                domain=domain,
             )
             if end <= time.monotonic() or cancel_event.is_set():
                 raise ValueError("migration_description_cancelled")
             attempt = _Attempt(Path(tempfile.mkdtemp(prefix="migration-", dir=self.directory)))
             self._pending.append(attempt)
-            manifest, libraries = write_capture(attempt.root, captured, end, cancel_event)
+            manifest, libraries = write_capture(
+                attempt.root, captured, end, cancel_event, domain=domain
+            )
             with tempfile.TemporaryFile(dir=attempt.root) as request:
                 request.write(
                     canonical_json({"manifest": manifest, "libraries": libraries, "end": end})

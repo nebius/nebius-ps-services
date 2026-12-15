@@ -6,7 +6,7 @@ from datetime import datetime
 from ai_support.contracts import canonical_json
 
 MAXIMUM = 2**53 - 1
-AMOUNTS = ("tokens", "tool_calls", "cost_microunits")
+AMOUNTS = ("tokens", "tool_calls", "model_calls", "cost_microunits")
 KEYS = {
     "operation_id",
     "envelope_id",

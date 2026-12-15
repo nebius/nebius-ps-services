@@ -4,15 +4,23 @@ import copy
 import dataclasses
 import json
 import pickle
+import threading
 from pathlib import Path
 
 import pytest
+from tests.fixtures.configuration_protocol_references import (
+    install_native_declarations,
+    native_profile,
+    native_request,
+)
 from tests.unit import test_configuration_change_review_binding as historical
 from tests.unit.test_configuration_change_intent import declared_documents
 from tests.unit.test_configuration_change_review_binding import seal, sha
 from tests.unit.test_configuration_references import reseal
+from tests.unit.test_credential_connections import smtp_configuration
 from tests.unit.test_integration_identities import intent as identity_request
 
+from ai_support import configuration_protocol_references as protocol_references
 from ai_support.contracts import canonical_json, strict_json
 from ai_support.credential_connections import review_binding as owner
 from ai_support.deployment_control.configuration_evidence_migration import RETAINED_LIMIT
@@ -119,7 +127,9 @@ def arguments(state):
     profile, registry, manifest = (
         copy.deepcopy(state[name]) for name in ("profile", "registry", "manifest")
     )
-    reseal(profile, registry, manifest["artifacts"][-1])
+    carriers = [row for row in manifest["artifacts"] if row["artifact_id"] == "registry-v2"]
+    assert len(carriers) == 1
+    reseal(profile, registry, carriers[0])
     blobs, metadata = copy.deepcopy(state["blobs"]), copy.deepcopy(state["metadata"])
     raw_payload, raw_manifest = canonical_json(profile), canonical_json(manifest)
     configuration_digest, release_digest = sha(raw_payload), sha(raw_manifest)
@@ -189,8 +199,9 @@ def arguments(state):
     }
 
 
-def compare(args):
-    return owner._compare_current_connection_review(**args)
+def compare(args, *, cancel_event=None):
+    event = threading.Event() if cancel_event is None else cancel_event
+    return owner._compare_current_connection_review(**args, cancel_event=event)
 
 
 def rejected(args):
@@ -298,6 +309,11 @@ def test_comparison_does_not_read_resources_or_resolve_unrelated_declarations(st
     args = arguments(state)
     monkeypatch.setattr(Path, "read_bytes", lambda *_: pytest.fail("unexpected resource read"))
     monkeypatch.setattr(Path, "read_text", lambda *_: pytest.fail("unexpected resource read"))
+    monkeypatch.setattr(
+        owner,
+        "_check_native_protocol_one",
+        lambda **_: pytest.fail("MCP comparison must retain its original distinct owner"),
+    )
     assert compare(args).qualified_for_runtime is False
 
 
@@ -489,7 +505,9 @@ def test_second_profile_naming_selected_connection_is_ambiguous(state):
         ("protocol_revision", "other"),
     ],
 )
-def test_signed_integration_pins_are_exact_and_mcp_only(state, field, value):
+def test_mcp_profile_cannot_be_retyped_or_substituted_without_native_declarations(
+    state, field, value
+):
     state["profile"]["spec"]["integration_profiles"][0][field] = value
     rejected(arguments(state))
 
@@ -757,3 +775,536 @@ def test_lookalike_retained_observation_has_no_authority(state):
 def test_private_result_rejects_unbounded_or_unshaped_metadata(raw):
     with pytest.raises(owner.ConnectionReviewBindingError, match="^connection_review_binding$"):
         owner._CurrentConnectionReviewObservation(raw)
+
+
+def smtp_reservation(state, top="smtp_password", nested="password", **authentication):
+    """Complete schema-admitted reservation data, without a native success receipt."""
+    request = smtp_configuration(top, nested, **authentication)
+    request.update(
+        application_project_id=state["scope"]["application_project_id"],
+        environment_id=state["scope"]["environment_id"],
+    )
+    request["smtp_profile"]["display_name"] = ""
+    record = reservation(request, state["scope"])
+    return request, record
+
+
+def check_reservation(state, request, record, *, raw_request=None):
+    raw = canonical_json(request) if raw_request is None else raw_request
+    return owner._reservation(
+        raw,
+        canonical_json(record),
+        sha(raw),
+        record["connection_id"],
+        state["scope"],
+        {"expected_generation": 1, "expected_authorization_generation": 1},
+        state["schema"],
+    )
+
+
+@pytest.mark.parametrize(
+    "top,nested",
+    [
+        ("smtp_password", "password"),
+        ("smtp_app_password", "app_password"),
+        ("smtp_expiring_token", "expiring_token"),
+        ("service_oauth", "oauth"),
+        ("delegated_oauth", "oauth"),
+    ],
+)
+def test_current_reservation_accepts_schema_valid_empty_display_and_unresolved_modes(
+    state, top, nested
+):
+    request, record = smtp_reservation(state, top, nested)
+    before = copy.deepcopy((request, record, state["schema"]))
+    observed = check_reservation(state, request, record)
+    assert observed == (request, record)
+    assert (request, record, state["schema"]) == before
+    assert record["smtp_profile"]["display_name"] == ""
+    if nested == "oauth":
+        assert (
+            request["smtp_profile"]["authentication"]["oauth_connection_id"]
+            != record["connection_id"]
+        )
+    assert record["credential_ref"] is record["credential_generation"] is None
+    assert record["verified_subject"] is record["verified_provider_tenant"] is None
+    assert record["generation"] == record["authorization_generation"] == 1
+
+
+@pytest.mark.parametrize(
+    "timestamp", ["2000-02-29T00:00:00Z", "2030-01-01t00:00:00." + "1" * 600 + "z"]
+)
+def test_current_reservation_keeps_smtp_calendar_without_expiry_or_512_rule(state, timestamp):
+    request, record = smtp_reservation(
+        state, "smtp_expiring_token", "expiring_token", expires_at=timestamp
+    )
+    assert check_reservation(state, request, record) == (request, record)
+    assert record["expires_at"] is None
+    assert record["smtp_profile"]["authentication"]["expires_at"] == timestamp
+
+
+@pytest.mark.parametrize("fault", ["mode", "calendar", "nul", "required-id"])
+def test_current_reservation_uses_shared_semantic_and_field_aware_schema_checks(state, fault):
+    request, _ = smtp_reservation(state, "smtp_expiring_token", "expiring_token")
+    if fault == "mode":
+        request["auth_profile"] = "smtp_password"
+    elif fault == "calendar":
+        request["smtp_profile"]["authentication"]["expires_at"] = "2030-02-31T00:00:00Z"
+    elif fault == "nul":
+        request["smtp_profile"]["display_name"] = "private\x00sender"
+    else:
+        request["smtp_profile"]["profile_id"] = ""
+    record = reservation(request, state["scope"])
+    before = copy.deepcopy((request, record))
+    with pytest.raises(ValueError):
+        check_reservation(state, request, record)
+    assert (request, record) == before
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "revision",
+        "max_message_bytes",
+        "max_recipients",
+        "max_messages_per_minute",
+        "connection_timeout_seconds",
+        "phase_timeout_seconds",
+        "attempt_timeout_seconds",
+    ],
+)
+@pytest.mark.parametrize("value", [True, 1.0])
+def test_shared_text_traversal_never_weakens_actual_integer_smtp_fields(state, field, value):
+    request, record = smtp_reservation(state)
+    request["smtp_profile"][field] = value
+    record = reservation(request, state["scope"])
+    raw = json.dumps(request, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    with pytest.raises(ValueError):
+        check_reservation(state, request, record, raw_request=raw)
+
+
+def native_metadata_shape(state, target_kind):
+    """Constructor-shape data only, never substituted for a native kernel result."""
+    value = compare(arguments(state)).document
+    del value["mcp_server_id"]
+    value.update(
+        kind="current_native_connection_review_correspondence",
+        protocol_definition_sha256="a" * 64,
+        protocol_correspondence_sha256="b" * 64,
+        native_connection_request_sha256="c" * 64,
+        target={"kind": target_kind, "definition_id": "declared-adapter"},
+        smtp_profile_binding=None
+        if target_kind == "provider_api"
+        else {"profile_id": "distinct-smtp-instance", "revision": 1, "profile_sha256": "d" * 64},
+    )
+    return value
+
+
+@pytest.mark.parametrize("target_kind", ["provider_api", "smtp"])
+def test_native_metadata_constructor_is_closed_redacted_frozen_and_unserializable(
+    state, target_kind
+):
+    value = native_metadata_shape(state, target_kind)
+    observation = owner._CurrentConnectionReviewObservation(canonical_json(value))
+    assert observation.document == value and observation.qualified_for_runtime is False
+    assert "declared-adapter" not in repr(observation)
+    assert not hasattr(observation, "__dict__")
+    view = observation.document
+    view["target"]["definition_id"] = "changed"
+    assert observation.document == value
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        observation.metadata_bytes = b"{}"
+    for operation in (
+        pickle.dumps,
+        lambda observed: observed.__getstate__(),
+        lambda observed: observed.__reduce__(),
+    ):
+        with pytest.raises(TypeError, match="cannot be serialized"):
+            operation(observation)
+
+
+@pytest.mark.parametrize("target_kind", ["provider_api", "smtp"])
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "extra",
+        "mcp-field",
+        "missing",
+        "hash",
+        "target-extra",
+        "target-kind",
+        "target-id",
+        "smtp-mismatch",
+        "version",
+        "qualified",
+        "oversize",
+    ],
+)
+def test_native_metadata_variant_rejects_mixed_or_malformed_fields(state, target_kind, fault):
+    value = native_metadata_shape(state, target_kind)
+    if fault == "extra":
+        value["endpoint"] = "https://private.example.invalid:443"
+    elif fault == "mcp-field":
+        value["mcp_server_id"] = "not-native"
+    elif fault == "missing":
+        del value["protocol_definition_sha256"]
+    elif fault == "hash":
+        value["native_connection_request_sha256"] = "A" * 64
+    elif fault == "target-extra":
+        value["target"]["host"] = "private.example.invalid"
+    elif fault == "target-kind":
+        value["target"]["kind"] = "mcp"
+    elif fault == "target-id":
+        value["target"]["definition_id"] = ""
+    elif fault == "smtp-mismatch":
+        value["smtp_profile_binding"] = (
+            {"profile_id": "instance", "revision": 1, "profile_sha256": "d" * 64}
+            if target_kind == "provider_api"
+            else None
+        )
+    elif fault == "version":
+        value["version"] = True
+    elif fault == "qualified":
+        value["qualified_for_runtime"] = True
+    else:
+        value["target"]["definition_id"] = "x" * (owner.METADATA_BYTES + 1)
+    with pytest.raises(owner.ConnectionReviewBindingError, match="^connection_review_binding$"):
+        owner._CurrentConnectionReviewObservation(canonical_json(value))
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("profile_id", ""),
+        ("revision", True),
+        ("revision", 1.0),
+        ("revision", 0),
+        ("revision", 2147483648),
+        ("profile_sha256", "A" * 64),
+        ("unknown", True),
+    ],
+)
+def test_native_smtp_instance_binding_has_exact_fields_types_and_bounds(state, field, value):
+    metadata = native_metadata_shape(state, "smtp")
+    metadata["smtp_profile_binding"][field] = value
+    raw = json.dumps(metadata, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    with pytest.raises(owner.ConnectionReviewBindingError, match="^connection_review_binding$"):
+        owner._CurrentConnectionReviewObservation(raw)
+
+
+def test_mcp_metadata_does_not_accept_native_fields(state):
+    value = compare(arguments(state)).document
+    value["native_connection_request_sha256"] = "a" * 64
+    with pytest.raises(owner.ConnectionReviewBindingError, match="^connection_review_binding$"):
+        owner._CurrentConnectionReviewObservation(canonical_json(value))
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "protocol_definition_sha256",
+        "protocol_correspondence_sha256",
+        "native_connection_request_sha256",
+    ],
+)
+@pytest.mark.parametrize("value", [None, False, "A" * 64])
+def test_each_native_metadata_digest_requires_exact_lowercase_text(state, field, value):
+    metadata = native_metadata_shape(state, "provider_api")
+    metadata[field] = value
+    with pytest.raises(owner.ConnectionReviewBindingError, match="^connection_review_binding$"):
+        owner._CurrentConnectionReviewObservation(canonical_json(metadata))
+
+
+def test_comparator_preserves_same_cancellation_before_interpreting_inputs():
+    event = threading.Event()
+    event.set()
+    with pytest.raises(RuntimeError, match="^verification_cancelled$"):
+        compare(
+            {
+                name: None
+                for name in (
+                    "raw_enrollment",
+                    "connection_id",
+                    "raw_reservation_request",
+                    "reservation_request_sha256",
+                    "raw_reservation_record",
+                    "identity_pins",
+                    "raw_identity_record",
+                    "raw_revision",
+                    "raw_payload",
+                    "raw_manifest",
+                    "raw_registry",
+                    "release_manifest_digest",
+                    "retained",
+                    "scope",
+                    "head_revision",
+                    "import_receipt_sha256",
+                    "schema",
+                )
+            },
+            cancel_event=event,
+        )
+
+
+@pytest.mark.parametrize("transport", ["mcp", "rest", "smtp"])
+def test_final_cancel_poll_withholds_an_actual_constructed_observation(
+    state, monkeypatch, transport
+):
+    if transport != "mcp":
+        native_state(state, transport)
+    event = threading.Event()
+    original = owner._CurrentConnectionReviewObservation
+    constructed = []
+
+    def observe_then_cancel(raw):
+        result = original(raw)
+        constructed.append(result)
+        event.set()
+        return result
+
+    monkeypatch.setattr(owner, "_CurrentConnectionReviewObservation", observe_then_cancel)
+    with pytest.raises(RuntimeError, match="^verification_cancelled$"):
+        compare(arguments(state), cancel_event=event)
+    assert len(constructed) == 1 and constructed[0].qualified_for_runtime is False
+
+
+def native_state(state, transport, auth_profile=None):
+    """Extend genuine declared review inputs; unit IDs are not current DB authority."""
+    mode = auth_profile or ("service_api_key" if transport == "rest" else "smtp_password")
+    if mode != "none":
+        authenticated(state)
+        identity_binding = {
+            field: state["identity"][field]
+            for field in ("identity_id", "generation", "intent_digest")
+        }
+    else:
+        identity_binding = None
+    # Preserve the old MCP declaration without ambiguously reusing the selected connection.
+    state["profile"]["spec"]["integration_profiles"][0]["connection_id"] = (
+        "unselected-mcp-connection"
+    )
+    declarations = install_native_declarations(
+        state["profile"],
+        state["registry"],
+        state["manifest"],
+        transport=transport,
+        auth_profile=mode,
+    )
+    request = native_request(
+        declarations,
+        application_project_id=state["scope"]["application_project_id"],
+        environment_id=state["scope"]["environment_id"],
+        identity_binding=identity_binding,
+    )
+    if transport == "smtp":
+        request["smtp_profile"]["display_name"] = ""
+    state["request"] = request
+    state["record"] = reservation(request, state["scope"])
+    integration = native_profile(
+        declarations,
+        connection_id=state["record"]["connection_id"],
+        raw_request=canonical_json(request),
+        identity_binding=identity_binding,
+    )
+    state["profile"]["spec"]["integration_profiles"].append(integration)
+    return declarations, integration
+
+
+def observe_real_kernel(monkeypatch):
+    original = owner._check_native_protocol_one
+    calls, results = [], []
+
+    def observe(**kwargs):
+        calls.append(kwargs)
+        result = original(**kwargs)
+        results.append(result)
+        return result
+
+    monkeypatch.setattr(owner, "_check_native_protocol_one", observe)
+    return calls, results
+
+
+@pytest.mark.parametrize(
+    "transport,mode",
+    [
+        ("rest", "none"),
+        ("rest", "service_api_key"),
+        ("smtp", "smtp_password"),
+        ("smtp", "smtp_app_password"),
+        ("smtp", "smtp_expiring_token"),
+        ("smtp", "service_oauth"),
+        ("smtp", "delegated_oauth"),
+    ],
+)
+def test_real_native_kernel_receives_exact_originals_and_projects_inert_current_pins(
+    state, monkeypatch, transport, mode
+):
+    declarations, integration = native_state(state, transport, mode)
+    args = arguments(state)
+    before = copy.deepcopy(args)
+    event = threading.Event()
+    calls, results = observe_real_kernel(monkeypatch)
+    observation = compare(args, cancel_event=event)
+    assert len(calls) == len(results) == 1
+    assert calls[0] == {
+        "integration_profile_id": integration["profile_id"],
+        "connection_id": args["connection_id"],
+        "raw_connection_request": args["raw_reservation_request"],
+        "raw_payload": args["raw_payload"],
+        "raw_manifest": args["raw_manifest"],
+        "raw_registry": args["raw_registry"],
+        "schema": args["schema"],
+        "expected_environment_id": args["scope"]["environment_id"],
+        "cancel_event": event,
+    }
+    for field in ("raw_payload", "raw_manifest", "raw_registry", "schema", "cancel_event"):
+        expected = event if field == "cancel_event" else args[field]
+        assert calls[0][field] is expected
+    assert args["raw_payload"] != dict(args["retained"].original_bytes)["assembled_profile"]
+    document = observation.document
+    assert document["kind"] == "current_native_connection_review_correspondence"
+    assert "mcp_server_id" not in document and "transport" not in document
+    assert document["protocol_definition_sha256"] == sha(canonical_json(declarations.definition))
+    assert document["protocol_correspondence_sha256"] == results[0].correspondence_sha256
+    assert document["native_connection_request_sha256"] == sha(args["raw_reservation_request"])
+    assert document["target"] == state["request"]["target"]
+    assert document["integration_profile_id"] == integration["profile_id"]
+    assert document["identity_binding"] == integration["identity_binding"]
+    assert document["generation"] == document["authorization_generation"] == 1
+    assert document["configuration_digest"] == sha(args["raw_payload"])
+    assert document["release_manifest_digest"] == sha(args["raw_manifest"])
+    assert document["import_receipt_sha256"] == args["import_receipt_sha256"]
+    assert document["qualified_for_runtime"] is observation.qualified_for_runtime is False
+    if transport == "smtp":
+        smtp = state["request"]["smtp_profile"]
+        assert document["smtp_profile_binding"] == {
+            "profile_id": smtp["profile_id"],
+            "revision": smtp["revision"],
+            "profile_sha256": sha(canonical_json(smtp)),
+        }
+        assert smtp["profile_id"] != document["target"]["definition_id"]
+        encoded = observation.metadata_bytes.decode()
+        for field in ("host", "header_from", "envelope_from"):
+            assert smtp[field] not in encoded
+        assert smtp["authentication"]["username"] not in encoded
+        if smtp["authentication"]["kind"] == "oauth":
+            assert smtp["authentication"]["oauth_connection_id"] != args["connection_id"]
+            assert smtp["authentication"]["oauth_connection_id"] not in encoded
+    else:
+        assert document["smtp_profile_binding"] is None
+    assert len(observation.metadata_bytes) <= owner.METADATA_BYTES
+    assert args == before and not event.is_set()
+
+
+@pytest.mark.parametrize("fault", ["stored", "signed", "changed-request"])
+def test_native_request_hash_requires_stored_recomputed_and_signed_agreement(
+    state, monkeypatch, fault
+):
+    _, integration = native_state(state, "smtp")
+    if fault == "signed":
+        integration["native_connection_request_sha256"] = "0" * 64
+    elif fault == "changed-request":
+        state["request"]["smtp_profile"]["display_name"] = "changed after signed selection"
+        state["record"] = reservation(state["request"], state["scope"])
+    args = arguments(state)
+    if fault == "stored":
+        args["reservation_request_sha256"] = "0" * 64
+    calls, _ = observe_real_kernel(monkeypatch)
+    rejected(args)
+    assert calls == []
+
+
+@pytest.mark.parametrize(
+    "transport,fault",
+    [
+        ("rest", "disabled"),
+        ("smtp", "disabled"),
+        ("rest", "tool-hash"),
+        ("smtp", "tool-hash"),
+        ("rest", "target"),
+        ("smtp", "target"),
+        ("rest", "origin"),
+        ("smtp", "action-hash"),
+    ],
+)
+def test_current_native_semantic_failures_come_from_the_real_shared_kernel(
+    state, monkeypatch, transport, fault
+):
+    declarations, integration = native_state(state, transport)
+    if fault == "disabled":
+        declarations.definition["enabled"] = False
+    elif fault == "tool-hash":
+        declarations.definition["tool_bindings"][0]["tool_definition_sha256"] = "0" * 64
+    elif fault == "target":
+        state["request"]["target"] = {
+            **state["request"]["target"],
+            "definition_id": "another-adapter",
+        }
+        state["record"] = reservation(state["request"], state["scope"])
+        integration["native_connection_request_sha256"] = sha(canonical_json(state["request"]))
+    elif fault == "origin":
+        declarations.binding["endpoint"] = "https://native.example.invalid:443/extra-path"
+    else:
+        declarations.definition["tool_bindings"][0]["action_template_sha256"] = "0" * 64
+    args = arguments(state)
+    before = copy.deepcopy(args)
+    calls, results = observe_real_kernel(monkeypatch)
+    rejected(args)
+    assert len(calls) == 1 and results == []
+    assert args == before
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "profile_id",
+        "connection_id",
+        "binding_id",
+        "authentication_profile_id",
+        "native_connection_request_sha256",
+        "protocol_revision",
+        "transport",
+    ],
+)
+def test_current_projection_rechecks_actual_selected_kernel_identity(state, field):
+    _, integration = native_state(state, "rest")
+    args = arguments(state)
+    protocol = owner._check_native_protocol_one(
+        integration_profile_id=integration["profile_id"],
+        connection_id=args["connection_id"],
+        raw_connection_request=args["raw_reservation_request"],
+        raw_payload=args["raw_payload"],
+        raw_manifest=args["raw_manifest"],
+        raw_registry=args["raw_registry"],
+        schema=args["schema"],
+        expected_environment_id=args["scope"]["environment_id"],
+        cancel_event=threading.Event(),
+    )
+    changed = dict(integration, **{field: "0" * 64 if field.endswith("sha256") else "another"})
+    connection = "another" if field == "connection_id" else args["connection_id"]
+    with pytest.raises(owner.ConnectionReviewBindingError, match="^connection_review_binding$"):
+        owner._native_result(protocol, changed, connection)
+
+
+def test_current_projection_refuses_a_genuine_all_profile_result(state):
+    _, integration = native_state(state, "rest")
+    args = arguments(state)
+    event = threading.Event()
+    requests = protocol_references._snapshot_native_connection_requests(
+        raw_native_connection_requests_by_connection_id={
+            args["connection_id"]: args["raw_reservation_request"]
+        },
+        cancel_event=event,
+    )
+    protocol = protocol_references._check_native_protocol_all(
+        requests=requests,
+        raw_payload=args["raw_payload"],
+        raw_manifest=args["raw_manifest"],
+        raw_registry=args["raw_registry"],
+        schema=args["schema"],
+        expected_environment_id=args["scope"]["environment_id"],
+        cancel_event=event,
+    )
+    assert protocol.selection == "all_native"
+    with pytest.raises(owner.ConnectionReviewBindingError, match="^connection_review_binding$"):
+        owner._native_result(protocol, integration, args["connection_id"])

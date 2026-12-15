@@ -11,6 +11,7 @@ import type {
   ModelConfigurationOperationKind,
 } from "./lib/model-configurations";
 import {
+  boundedRetryWindow,
   ContractMismatchError,
   isRetryWindowOpen,
   RequestError,
@@ -80,11 +81,16 @@ export function ModelConfigurationOperations({
   const canStart = authorized && !blocked && !unknown && !busy && !paused;
   const canReview = canStart && available("disable");
   useEffect(() => {
+    setReview(null);
+    setPaused(false);
+  }, [candidate]);
+  // The parent keys this component by configuration within the session.
+  // A head refresh invalidates review, but the original operation still
+  // belongs to its saved revision and can return a terminal receipt.
+  useEffect(() => {
     ++generation.current;
     ++retryGeneration.current;
-    setReview(null);
     setBusy(false);
-    setPaused(false);
     setPending((v) => (v ? { ...v, window: null } : null));
     const invalidate = () => {
       ++retryGeneration.current;
@@ -99,7 +105,7 @@ export function ModelConfigurationOperations({
       window.removeEventListener("pagehide", invalidate);
       window.removeEventListener("pageshow", invalidate);
     };
-  }, [client, session, candidate]);
+  }, [client, session]);
   async function send(kind: ModelConfigurationOperationKind, retry = false) {
     if (working.current || busy || blocked || paused || !authorized) return;
     let request: Pending;
@@ -157,7 +163,7 @@ export function ModelConfigurationOperations({
         ...request,
         window:
           retryEpoch === retryGeneration.current
-            ? (request.window ?? result.retryWindow)
+            ? boundedRetryWindow(request.window, result.retryWindow)
             : null,
       };
       setPending(request);
@@ -219,7 +225,7 @@ export function ModelConfigurationOperations({
             error.status !== null && error.status >= 400 && error.status < 500
               ? null
               : retryEpoch === retryGeneration.current
-                ? (request.window ?? error.retryWindow)
+                ? boundedRetryWindow(request.window, error.retryWindow)
                 : null,
         };
       if (retryEpoch !== retryGeneration.current)

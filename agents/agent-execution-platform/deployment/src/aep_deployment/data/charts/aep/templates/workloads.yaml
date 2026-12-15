@@ -32,6 +32,10 @@
 {{- $_ := set $volume "emptyDir" (dict "medium" "Memory" "sizeLimit" $size) -}}
 {{- else if eq .kind "secret" -}}
 {{- $_ := set $volume "secret" (dict "secretName" .source_name "defaultMode" 292) -}}
+{{- if eq $row.workload_id "protected-control" -}}
+{{- $_ := set $volume.secret "defaultMode" 288 -}}
+{{- $_ := set $volume.secret "optional" false -}}
+{{- end -}}
 {{- else if eq .kind "config_map" -}}
 {{- $_ := set $volume "configMap" (dict "name" .source_name "defaultMode" 292) -}}
 {{- else -}}
@@ -69,6 +73,10 @@
 "nodeSelector" (dict "kubernetes.io/os" "linux" "kubernetes.io/arch" "amd64")
 "securityContext" (dict "runAsNonRoot" true "runAsUser" .runtime.uid "runAsGroup" .runtime.gid "seccompProfile" (dict "type" "RuntimeDefault"))
 "containers" (list $container) "volumes" $volumes "imagePullSecrets" $pullSecrets -}}
+{{- if eq .workload_id "protected-control" -}}
+{{- $_ := set $pod.securityContext "fsGroup" .runtime.fs_group -}}
+{{- range $key := list "hostPID" "hostIPC" "hostNetwork" "shareProcessNamespace" -}}{{- $_ := set $pod $key false -}}{{- end -}}
+{{- end -}}
 {{- $template := dict "metadata" (dict "labels" $labels "annotations" $annotations) "spec" $pod -}}
 {{- $spec := dict "template" $template -}}
 {{- $apiVersion := "apps/v1" -}}
@@ -84,7 +92,9 @@
 ---
 {{ dict "apiVersion" $apiVersion "kind" .kind "metadata" (dict "name" .object_name "namespace" .namespace "labels" $labels "annotations" $annotations) "spec" $spec | toPrettyJson }}
 {{- if $servicePorts }}
+{{- $serviceName := .object_name -}}
+{{- if eq .workload_id "protected-control" -}}{{- $serviceName = .service_name -}}{{- end }}
 ---
-{{ dict "apiVersion" "v1" "kind" "Service" "metadata" (dict "name" .object_name "namespace" .namespace "labels" $labels "annotations" $annotations) "spec" (dict "type" "ClusterIP" "selector" $selector "ports" $servicePorts) | toPrettyJson }}
+{{ dict "apiVersion" "v1" "kind" "Service" "metadata" (dict "name" $serviceName "namespace" .namespace "labels" $labels "annotations" $annotations) "spec" (dict "type" "ClusterIP" "selector" $selector "ports" $servicePorts) | toPrettyJson }}
 {{- end -}}
 {{- end -}}

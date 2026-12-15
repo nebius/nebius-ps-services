@@ -1,18 +1,29 @@
-"""Actual three-domain transactions over explicitly synthetic protected enrollment."""
+"""Vec4 SQL mechanics on an explicit historical M57/M2 kernel, not enrollment.
+
+Current-owner refusal is separately asserted in test_domain_model_call_migration.
+No guarded current source is modified or presented as an available producer.
+"""
 
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
+from importlib import import_module
 from threading import Barrier, Event
 from time import monotonic, sleep
 
 import pytest
 from psycopg import Error, sql
 from psycopg.types.json import Jsonb
-from tests.fixtures.foundation import DatabaseFixture
+from tests.integration.backend.test_domain_enrollment_forward import OwnedDatabase
 
+from ai_support.db.current_source_registration_schema import _catalog
+from ai_support.db.migration_inventory import domain_inventory
 from ai_support.db.transaction import tenant_transaction
+from ai_support.domain_budgets.enrollment_guard import ASSERT_BODY, LOCK_NAME
+from ai_support.domain_budgets.enrollment_migration import BUDGET_FUNCTIONS
+from ai_support.domain_budgets.model_call_migration import _install_amount_delta
+from ai_support.domain_budgets.model_call_schema import predecessor_projection
 from ai_support.domain_budgets.schema import verify_schema
 from ai_support.domain_budgets.store import reserve
 
@@ -22,7 +33,10 @@ DOMAINS = ("application_db", "knowledge_db", "memory_db")
 
 @pytest.fixture(scope="module")
 def database(record_testsuite_property):
-    with DatabaseFixture() as result:
+    with OwnedDatabase(migrate_schemas=False) as result:
+        result.model_kernel_predecessors = {}
+        for domain in DOMAINS:
+            prepare_kernel(result, domain)
         record_testsuite_property("domain_budget_fixture_directory", str(result.directory))
         record_testsuite_property("domain_budget_database_container", result.container_id)
         for volume in result.volume_ids:
@@ -30,8 +44,72 @@ def database(record_testsuite_property):
         yield result
 
 
+def prepare_kernel(database, domain, *, upgrade=True):
+    """Source-selected historical DDL and isolated amount delta, not current migration."""
+    selected = database.bindings[domain.removesuffix("_db")]
+    ledger = sql.Identifier(*selected["migration_ledger"].split("."))
+    with database.connect(domain) as connection:
+        connection.execute("SET LOCAL search_path=pg_catalog")
+        connection.execute("CREATE SCHEMA aep")
+        connection.execute("REVOKE ALL ON SCHEMA aep FROM PUBLIC")
+        connection.execute(
+            sql.SQL("GRANT USAGE ON SCHEMA aep TO {}").format(
+                sql.Identifier(selected["runtime_role"])
+            )
+        )
+        connection.execute(
+            sql.SQL(
+                "CREATE TABLE {} (version integer PRIMARY KEY,applied_at timestamptz NOT NULL DEFAULT now())"
+            ).format(ledger)
+        )
+        maximum = 57 if domain == "application_db" else 2
+        units = domain_inventory(domain)[:maximum]
+        assert [unit.version for unit in units] == list(range(1, maximum + 1))
+        for unit in units:
+            module, name = unit.entrypoint.split(":")
+            getattr(import_module(module), name)(connection, ledger, selected["runtime_role"])
+        verify_schema(
+            connection,
+            selected["owner_role"],
+            selected["runtime_role"],
+            allocation_migration_role=None,
+        )
+        # Explicit fixture composition preserves the real guard predicate, but
+        # issues no enrollment and has no current source-owner transition.
+        connection.execute(
+            sql.SQL(
+                "CREATE FUNCTION aep.enrollment_assert_guard() RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog,pg_temp AS {}"
+            ).format(sql.Literal(ASSERT_BODY))
+        )
+        connection.execute("REVOKE ALL ON FUNCTION aep.enrollment_assert_guard() FROM PUBLIC")
+        for name, (
+            arguments,
+            result,
+            language,
+            volatility,
+            definer,
+            body,
+        ) in BUDGET_FUNCTIONS.items():
+            connection.execute(
+                sql.SQL(
+                    "CREATE OR REPLACE FUNCTION aep.{}({}) RETURNS {} LANGUAGE {} {} SECURITY {} SET search_path=pg_catalog,pg_temp AS {}"
+                ).format(
+                    sql.Identifier(name),
+                    sql.SQL(arguments),
+                    sql.SQL(result),
+                    sql.SQL(language),
+                    sql.SQL(volatility),
+                    sql.SQL("DEFINER" if definer else "INVOKER"),
+                    sql.Literal(body),
+                )
+            )
+        if upgrade:
+            database.model_kernel_predecessors[domain] = _catalog(connection, selected)
+            _install_amount_delta(connection)
+
+
 @contextmanager
-def transaction(context, *, runtime=True, project=None):
+def transaction(context, *, runtime=True, project=None, waiting=None):
     with (
         context["database"].connect(context["domain"], runtime=runtime) as connection,
         tenant_transaction(
@@ -41,6 +119,12 @@ def transaction(context, *, runtime=True, project=None):
             application_project_id=project or context["project"],
         ),
     ):
+        if waiting is not None:
+            pids, started = waiting
+            pids.append(connection.info.backend_pid)
+            started.set()
+        # Synthetic protected-kernel prologue, not a current original owner.
+        connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))", (LOCK_NAME,))
         yield connection
 
 
@@ -58,11 +142,11 @@ def capacity(database, request):
     )
     with transaction(context, runtime=False) as connection:
         connection.execute(
-            "INSERT INTO aep.budget_allocations (tenant_id,policy_digest,window_id,recovery_id,window_start,window_end,tokens_limit,tool_calls_limit,cost_microunits_limit) VALUES (%s,%s,'fixture-window','fixture-recovery',%s,%s,100,100,100)",
+            "INSERT INTO aep.budget_allocations (tenant_id,policy_digest,window_id,recovery_id,window_start,window_end,tokens_limit,tool_calls_limit,cost_microunits_limit,model_calls_limit,model_calls_partitioned) VALUES (%s,%s,'fixture-window','fixture-recovery',%s,%s,100,100,100,100,0)",
             (context["tenant"], "a" * 64, now - timedelta(days=1), now + timedelta(days=3)),
         )
         connection.execute(
-            "INSERT INTO aep.budget_projects (tenant_id,application_project_id,tokens_limit,tool_calls_limit,cost_microunits_limit) VALUES (%s,%s,100,100,100)",
+            "INSERT INTO aep.budget_projects (tenant_id,application_project_id,tokens_limit,tool_calls_limit,cost_microunits_limit,model_calls_limit,model_calls_partitioned) VALUES (%s,%s,100,100,100,100,0)",
             (context["tenant"], context["project"]),
         )
         envelope(context, connection, "root", 100)
@@ -71,7 +155,7 @@ def capacity(database, request):
 
 def envelope(context, connection, identifier, amount, parent=None, *, owner=None, deadline=None):
     connection.execute(
-        "INSERT INTO aep.budget_envelopes (tenant_id,application_project_id,envelope_id,parent_id,owner_kind,owner_id,deadline,tokens_limit,tool_calls_limit,cost_microunits_limit) VALUES (%s,%s,%s,%s,'job',%s,%s,%s,%s,%s)",
+        "INSERT INTO aep.budget_envelopes (tenant_id,application_project_id,envelope_id,parent_id,owner_kind,owner_id,deadline,tokens_limit,tool_calls_limit,cost_microunits_limit,model_calls_limit,model_calls_held,model_calls_children) VALUES (%s,%s,%s,%s,'job',%s,%s,%s,%s,%s,%s,0,0)",
         (
             context["tenant"],
             context["project"],
@@ -79,6 +163,7 @@ def envelope(context, connection, identifier, amount, parent=None, *, owner=None
             parent,
             owner or identifier,
             deadline or context["deadline"],
+            amount,
             amount,
             amount,
             amount,
@@ -94,7 +179,12 @@ def request(context, operation="operation", semantic="request", amount=60, targe
         "expected_fence": 1,
         "request_id": semantic,
         "request_digest": "b" * 64,
-        "amounts": {"tokens": amount, "tool_calls": amount, "cost_microunits": amount},
+        "amounts": {
+            "tokens": amount,
+            "tool_calls": amount,
+            "model_calls": amount,
+            "cost_microunits": amount,
+        },
         "deadline": context["deadline"],
     }
 
@@ -129,7 +219,11 @@ def test_pristine_catalog_matches_fixed_source(database):
     for domain in DOMAINS:
         binding = database.bindings[domain.removesuffix("_db")]
         with database.connect(domain) as connection:
-            verify_schema(connection, binding["owner_role"], binding["runtime_role"])
+            connection.execute("SET LOCAL search_path=pg_catalog")
+            assert (
+                predecessor_projection(_catalog(connection, binding))
+                == database.model_kernel_predecessors[domain]
+            )
 
 
 def test_direct_sql_deadline_24_refuses_without_effects(capacity):
@@ -401,9 +495,7 @@ def test_fence_waits_for_committing_reservation(capacity):
     waiter = []
 
     def fence():
-        with transaction(capacity, runtime=False) as connection:
-            waiter.append(connection.info.backend_pid)
-            started.set()
+        with transaction(capacity, runtime=False, waiting=(waiter, started)) as connection:
             return connection.execute(
                 "SELECT aep.budget_fence(%s,1)", (capacity["tenant"],)
             ).fetchone()[0]
@@ -427,9 +519,7 @@ def test_reservation_waits_for_committing_fence(capacity):
 
     def attempt():
         try:
-            with transaction(capacity) as connection:
-                waiter.append(connection.info.backend_pid)
-                started.set()
+            with transaction(capacity, waiting=(waiter, started)) as connection:
                 reserve(connection, request(capacity))
         except Error as error:
             assert error.diag.message_primary == "domain_budget_fenced"
@@ -458,7 +548,7 @@ def wait_blocked(context, waiter, holder):
     raise AssertionError("Expected independent observation of the exact transaction blocker")
 
 
-@pytest.mark.parametrize("dimension", ["tokens", "tool_calls", "cost_microunits"])
+@pytest.mark.parametrize("dimension", ["tokens", "tool_calls", "cost_microunits", "model_calls"])
 def test_dimensions_are_independent_and_exact(capacity, dimension):
     data = request(capacity)
     data["amounts"] = dict.fromkeys(data["amounts"], 0)
@@ -480,10 +570,13 @@ def test_dimensions_are_independent_and_exact(capacity, dimension):
         reserve(connection, data)
 
 
-@pytest.mark.parametrize("dimension", ["tokens", "tool_calls", "cost_microunits"])
+@pytest.mark.parametrize("dimension", ["tokens", "tool_calls", "cost_microunits", "model_calls"])
 @pytest.mark.parametrize("level", ["project", "root"])
 def test_upper_allocations_cannot_duplicate_capacity(capacity, dimension, level):
-    amounts = {name: int(name == dimension) for name in ("tokens", "tool_calls", "cost_microunits")}
+    amounts = {
+        name: int(name == dimension)
+        for name in ("tokens", "tool_calls", "cost_microunits", "model_calls")
+    }
     before = snapshot(capacity)
     with (
         pytest.raises(Error) as failure,
@@ -493,12 +586,12 @@ def test_upper_allocations_cannot_duplicate_capacity(capacity, dimension, level)
     ):
         if level == "project":
             connection.execute(
-                "INSERT INTO aep.budget_projects (tenant_id,application_project_id,tokens_limit,tool_calls_limit,cost_microunits_limit) VALUES (%s,'second-project',%s,%s,%s)",
+                "INSERT INTO aep.budget_projects (tenant_id,application_project_id,tokens_limit,tool_calls_limit,cost_microunits_limit,model_calls_limit,model_calls_partitioned) VALUES (%s,'second-project',%s,%s,%s,%s,0)",
                 (capacity["tenant"], *amounts.values()),
             )
         else:
             connection.execute(
-                "INSERT INTO aep.budget_envelopes (tenant_id,application_project_id,envelope_id,owner_kind,owner_id,deadline,tokens_limit,tool_calls_limit,cost_microunits_limit) VALUES (%s,%s,'second-root','job','second-owner',%s,%s,%s,%s)",
+                "INSERT INTO aep.budget_envelopes (tenant_id,application_project_id,envelope_id,owner_kind,owner_id,deadline,tokens_limit,tool_calls_limit,cost_microunits_limit,model_calls_limit,model_calls_held,model_calls_children) VALUES (%s,%s,'second-root','job','second-owner',%s,%s,%s,%s,%s,0,0)",
                 (capacity["tenant"], capacity["project"], capacity["deadline"], *amounts.values()),
             )
     assert failure.value.sqlstate == "23514"

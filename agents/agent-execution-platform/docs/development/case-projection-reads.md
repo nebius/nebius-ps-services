@@ -52,3 +52,46 @@ Earlier failed trials remain separate: one compared randomized cursor ciphertext
 and another exposed missing forward-migration omissions in old test setup. The
 final 17-case trial passes with frozen inputs and independently verified absence
 of its owned API processes, containers, volumes and protected fixture directories.
+
+## Selected committed conversation reader
+
+The integrated reader implements `GET /v1/cases/{id}/messages` and
+`ConversationPage` for generation-one committed human records. Source and native
+reader checks pass. This contribution adds no application writer, assistant
+output, redaction or later-generation producer.
+
+Publish the sequence-one seed only after exact applied initialization. Join each
+follow-up to its applied command, input, transition and binding, checking original
+bytes, digest, immutable revision identity, contributor, text and timestamp.
+Pending, rejected or expired initialization publishes no conversation. Use the
+requesting reader's current permission, content eligibility and per-original
+source/audience access; the original contributor's session need not remain alive.
+Denied existence is omitted without a placeholder or hidden count, while
+unavailable authority refuses the read.
+
+Capture projection version and conversation high watermark consistently. A
+dedicated authenticated cursor binds tenant, project, reader and current
+authorization, Case/generation, snapshot watermark and last scanned sequence.
+Paginate ascending under that watermark; later commits appear only in a fresh
+snapshot. Bound scanning and encoded response bytes, retaining the published
+default of 50 and maximum of 100 messages. Recheck authority before returning.
+The existing hash-key page cursor cannot replace this snapshot contract.
+
+Verify real HTTP/PostgreSQL reads, exact applied/negative ordering, concurrent
+application and rollback, cursor substitution, corrupt original associations,
+source expiry and shared-audience removal. Independent SQL must show unchanged
+commands, receipts, messages, application heads and Events. Explicit fixture-owned
+application tuples qualify the reader only; they do not establish a genuine
+application writer, activation, Run or effect authority.
+
+The final worker cohort passes 105 distinct cases: 70 unit checks, ten actual
+HTTPS/PostgreSQL conversation cases and 25 unchanged projection regressions.
+Independent review finds no remaining scoped findings. The composed integration
+checkout passes 106 cases, including the conversation suite and a corrected
+historical runtime-role control; these overlapping counts are not additive.
+All recorded cohort processes, containers, volumes and directories are absent.
+Original failed trials and fixture restart diagnostics remain retained.
+The reader verifies exact applied original bytes and checks all retained source
+leases against one final database-time observation. Fixture-owned applied tuples
+remain explicit prerequisites, so genuine writers, worker/Temporal execution,
+installed-package and deployment qualification remain separate.

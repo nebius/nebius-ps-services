@@ -179,7 +179,7 @@ def test_resource_quantities_cannot_be_coerced_from_floats(inputs, nested):
         resource["requests"]["runtime_pods"] = 1.0
     else:
         resource["max_queue_items"] = 100.0
-    with pytest.raises(ValueError, match="integer resource"):
+    with pytest.raises(ValueError, match="^resource_policy_schema$"):
         configuration.compile_agent_configuration(settings, deployment)
 
 

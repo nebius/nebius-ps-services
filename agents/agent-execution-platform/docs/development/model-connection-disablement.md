@@ -65,6 +65,10 @@ uncertainty barrier. A detail read, newer revision or denied retry cannot resolv
 an unknown command. Exact valid acknowledgements settle only their own marker;
 a historical revision receipt retains any newer current head. Confirmed
 disablement fences older reads before refreshing the disabled projection.
+If current detail arrives first, the pending disablement still belongs to its
+original connection and revision. A later receipt fences edits and credential
+staging. An explicit retry keeps its original identity and cannot extend the
+earliest server deadline.
 
 Credential custody uses its separate retained outcome metadata. Metadata
 uncertainty blocks credential submission and reconciliation, including after an

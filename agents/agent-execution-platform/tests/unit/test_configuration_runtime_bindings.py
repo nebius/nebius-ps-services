@@ -253,7 +253,7 @@ def test_fixed_capture_occurs_once_before_original_signature_paths(inputs, monke
             raw_registry=b"{}",
             artifact_bytes_by_id={},
             workload_identity_artifact_bytes_by_id={},
-            raw_permission_catalog=(facade.DATA / "human-access.json").read_bytes(),
+            raw_permission_catalog=(facade.DATA / "current-human-access.json").read_bytes(),
             raw_tenant_budget_policy=b"{}",
             raw_global_budget_policy=b"{}",
             **inputs,

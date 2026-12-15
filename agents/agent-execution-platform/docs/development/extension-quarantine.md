@@ -123,6 +123,25 @@ and historical identities instead of silently admitting new work.
 
 ## Verification boundaries
 
+Use a fresh interpreter with the candidate wheel installed for configured
+uploads. The isolated storage process must resolve the installed package
+without the checkout. Run the
+[upgrade tests](../../tests/integration/backend/test_extension_inventory_upgrade.py)
+with local networking. One test creates a project through the public API
+at migration 66 and upgrades through 71 before the first PUT. Both sides
+of the upgrade must show no existing uploads. Verify the original bytes,
+exact receipt replay, conflicting retry, single object version and pool
+charges. On migration 66, exercise installation, validation, retry, disablement
+and removal. Verify the retained inventory and object versions after upgrading.
+A separate test checks that disabled and rejected installations keep their
+state across the same upgrade.
+
+These tests use projects created before migration 71. Without enrollment, the
+upgraded runtime cannot write a new installation receipt. Check that a valid
+upload still succeeds and the installation returns 503 without leaving a scope
+head, installation, reference or receipt. Verify the original object and
+capacity charge again. Fresh project creation has its own admission check.
+
 The focused tests use the real TLS API, PostgreSQL and a versioned object-store
 fixture, observing object bytes, versions, journal rows and capacity independently.
 They cover scoped authorization, exact replay, multiple API owners and revoked

@@ -99,7 +99,8 @@
       "cost_microunits",
       "execution_cpu_millicores",
       "execution_memory_bytes",
-      "execution_pods"
+      "execution_pods",
+      "model_calls"
     ],
     "domains": [
       "application_db",

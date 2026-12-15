@@ -4,10 +4,13 @@ import {
   validateModelConnection,
   disabledModelConnection,
   modelComponent,
+  modelCredentialBase,
+  currentModelCredentialConnection,
 } from "./lib/model-connections";
 import { ModelConnectionDisable } from "./ModelConnectionDisable";
 import type { ModelConnectionContracts } from "./lib/model-connections";
 import {
+  boundedRetryWindow,
   ContractMismatchError,
   isRetryWindowOpen,
   RequestError,
@@ -37,7 +40,7 @@ type Props = {
 };
 type Pending = {
   identity: string | null;
-  revision: number | null;
+  previous: Connection | null;
   path: string;
   key: string;
   body:
@@ -199,6 +202,7 @@ function ConnectionScope({
   >(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [connection, setConnection] = useState<Connection | null>(null);
+  const [stale, setStale] = useState(false);
   const [fields, setFields] = useState<Fields | null>(null);
   const [review, setReview] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
@@ -212,6 +216,7 @@ function ConnectionScope({
     current = true,
   ): Connection {
     const record = validateModelConnection("ModelConnection", value);
+    modelCredentialBase(record);
     if (
       record.tenant_id !== session.tenant_id ||
       record.owner_scope !== owner ||
@@ -223,14 +228,7 @@ function ConnectionScope({
       throw new Error("Wrong model owner");
     if (current) {
       const seen = seenHeads.current.get(record.connection_id);
-      if (
-        seen &&
-        (record.revision < seen.revision ||
-          (record.revision === seen.revision &&
-            record.candidate_digest !== seen.candidate_digest) ||
-          (seen.state === "disabled" && record.state !== "disabled"))
-      )
-        throw new Error("Regressing model connection projection");
+      if (seen) currentModelCredentialConnection(record, seen);
       if (
         record.owner_scope === "project" &&
         record.state === "disabled" &&
@@ -240,38 +238,40 @@ function ConnectionScope({
             JSON.stringify(["connection_disabled"]))
       )
         throw new Error("Unsupported disabled connection projection");
-      seenHeads.current.set(record.connection_id, record);
     }
     return record;
   }
   function checkedPage(value: unknown, after: string | null) {
     const result = validateModelConnection("ModelConnectionPage", value);
-    result.items.forEach((item) => checked(item));
     if (
+      result.items.length > 50 ||
       new Set(result.items.map((item) => item.connection_id)).size !==
         result.items.length ||
       (result.next_cursor !== null &&
         (result.items.length === 0 || result.next_cursor === after))
     )
       throw new Error("Invalid connection page");
+    result.items.forEach((item) => checked(item));
+    result.items.forEach((item) =>
+      seenHeads.current.set(item.connection_id, item),
+    );
     return result;
   }
   async function readPage(after: string | null) {
     const query = new URLSearchParams({ limit: "50" });
     if (after) query.set("cursor", after);
-    return checkedPage(
-      (
-        await client.query(
-          ["model-connections", owner, readEpoch.current, after],
-          `${base}?${query}`,
-        )
-      ).value,
-      after,
+    const response = await client.query(
+      ["model-connections", owner, readEpoch.current, after],
+      `${base}?${query}`,
     );
+    if (response.status !== 200)
+      throw new Error("Incomplete model connections");
+    return response.value;
   }
   useEffect(() => {
     const admitted = ++version.current;
     working.current = false;
+    setStale(false);
     setPage(null);
     setCursor(null);
     setConnection(null);
@@ -283,6 +283,7 @@ function ConnectionScope({
     setMessage("");
     const unregister = client.registerTeardown(() => {
       version.current += 1;
+      seenHeads.current.clear();
       working.current = false;
       setPage(null);
       setConnection(null);
@@ -304,7 +305,7 @@ function ConnectionScope({
     if (canRead)
       void readPage(null)
         .then((result) => {
-          if (version.current === admitted) setPage(result);
+          if (version.current === admitted) setPage(checkedPage(result, null));
         })
         .catch(() => {
           if (version.current === admitted)
@@ -328,17 +329,25 @@ function ConnectionScope({
     setBusy(true);
     setMessage("");
     try {
-      const result = await readPage(after);
+      const value = await readPage(after);
       if (version.current !== admitted) return;
+      const result = checkedPage(value, after);
+      const selected = result.items.find(
+        (item) => item.connection_id === connection?.connection_id,
+      );
       if (
+        selected &&
         connection &&
-        result.items.some(
-          (item) =>
-            item.connection_id === connection.connection_id &&
-            item.revision < connection.revision,
-        )
-      )
-        throw new Error("Older connection projection");
+        (selected.revision !== connection.revision ||
+          selected.state !== connection.state ||
+          selected.active_revision !== connection.active_revision ||
+          selected.credential_generation !== connection.credential_generation)
+      ) {
+        setStale(true);
+        setMessage(
+          "The connection changed. Load the latest model revision before editing or staging credentials.",
+        );
+      }
       setPage(result);
       setCursor(after);
       if (pending?.identity === null)
@@ -373,18 +382,18 @@ function ConnectionScope({
     setBusy(true);
     setMessage("");
     try {
-      const record = checked(
-        (
-          await client.query(
-            ["model-connection", owner, readEpoch.current, identity],
-            `${base}/${modelComponent(identity)}`,
-          )
-        ).value,
-        identity,
+      const response = await client.query(
+        ["model-connection", owner, readEpoch.current, identity],
+        `${base}/${modelComponent(identity)}`,
       );
       if (version.current !== admitted) return;
+      if (response.status !== 200)
+        throw new Error("Incomplete connection detail");
+      const record = checked(response.value, identity);
       if (record.revision < known)
         throw new Error("Older connection projection");
+      seenHeads.current.set(record.connection_id, record);
+      setStale(false);
       setConnection(record);
       setFields(fieldsFor(record.settings));
       setReview(false);
@@ -393,8 +402,10 @@ function ConnectionScope({
           "Current metadata does not confirm the earlier save. Retry only its exact original request while available.",
         );
     } catch {
-      if (version.current === admitted)
+      if (version.current === admitted) {
+        if (connection?.connection_id === identity) setStale(true);
         setMessage("The latest model connection could not be loaded.");
+      }
     } finally {
       if (version.current === admitted) {
         working.current = false;
@@ -407,6 +418,8 @@ function ConnectionScope({
     working.current = false;
     readEpoch.current = crypto.randomUUID();
     const projection = checked(disabledModelConnection(candidate));
+    seenHeads.current.set(projection.connection_id, projection);
+    setStale(false);
     setConnection(projection);
     setPage(null);
     setCursor(null);
@@ -422,6 +435,7 @@ function ConnectionScope({
     )
       return;
     setConnection(null);
+    setStale(false);
     setFields({ ...emptyFields });
     setReview(false);
     setMessage("");
@@ -429,6 +443,7 @@ function ConnectionScope({
   function reviewDraft() {
     if (
       !fields ||
+      stale ||
       pending ||
       working.current ||
       client.hasUnconfirmedCreate(`${owner}-model`) ||
@@ -484,7 +499,7 @@ function ConnectionScope({
       );
       retryWindow =
         retryEpoch === retryGeneration.current
-          ? (request.retryWindow ?? result.retryWindow)
+          ? boundedRetryWindow(request.retryWindow, result.retryWindow)
           : null;
       const record = checked(
         result.value,
@@ -493,22 +508,36 @@ function ConnectionScope({
       );
       if (
         result.status !== (request.identity === null ? 201 : 200) ||
-        record.revision !== (request.revision ?? 0) + 1 ||
+        record.revision !== (request.previous?.revision ?? 0) + 1 ||
+        (request.previous &&
+          record.credential_connection_id !==
+            request.previous.credential_connection_id) ||
+        record.active_revision !==
+          (request.previous?.active_revision ?? null) ||
+        record.credential_generation !==
+          (request.previous?.credential_generation ?? null) ||
+        record.blocking_codes.length !== 1 ||
+        record.blocking_codes[0] !== "provider_not_qualified" ||
         record.state !== "draft" ||
         JSON.stringify(fieldsFor(record.settings)) !==
           JSON.stringify(fieldsFor(request.body.settings))
       )
         throw new Error("Model save response differs");
+      const currentHead = seenHeads.current.get(record.connection_id);
+      if (
+        currentHead &&
+        (currentHead.credential_connection_id !==
+          record.credential_connection_id ||
+          (currentHead.revision === record.revision &&
+            currentHead.candidate_digest !== record.candidate_digest))
+      )
+        throw new Error("Conflicting model save receipt");
       // A validated outcome can resolve its own marker after the editor left
       // this scope. Protected response data still cannot enter the new view.
       request.resolveCreate?.();
       if (version.current !== admitted) return;
-      const currentHead = seenHeads.current.get(record.connection_id);
-      if (
-        currentHead &&
-        (currentHead.state === "disabled" ||
-          currentHead.revision > record.revision)
-      ) {
+      setStale(false);
+      if (currentHead && currentHead.revision >= record.revision) {
         setConnection(currentHead);
         setFields(fieldsFor(currentHead.settings));
         setPending(null);
@@ -516,11 +545,12 @@ function ConnectionScope({
         setMessage(
           currentHead.state === "disabled"
             ? "Original save confirmed. The current connection remains disabled."
-            : "Original save confirmed. The newer current revision is retained.",
+            : "Original save confirmed. The current revision is retained.",
         );
         return;
       }
       checked(record);
+      seenHeads.current.set(record.connection_id, record);
       setConnection(record);
       setFields(fieldsFor(record.settings));
       setPending(null);
@@ -548,6 +578,12 @@ function ConnectionScope({
       if (!retry && rejected) {
         setPending(null);
         setReview(false);
+        if (
+          request.previous &&
+          error instanceof RequestError &&
+          error.status === 409
+        )
+          setStale(true);
         setMessage(
           "The model draft was rejected. Refresh current access and saved metadata before reviewing again.",
         );
@@ -556,11 +592,11 @@ function ConnectionScope({
       if (error instanceof RequestError) {
         if (error.status !== null && error.status >= 400 && error.status < 500)
           retryWindow = null;
-        else if (
-          error.retryWindow !== null &&
-          retryEpoch === retryGeneration.current
-        )
-          retryWindow = request.retryWindow ?? error.retryWindow;
+        else if (retryEpoch === retryGeneration.current)
+          retryWindow = boundedRetryWindow(
+            request.retryWindow,
+            error.retryWindow,
+          );
       }
       if (retryEpoch !== retryGeneration.current) retryWindow = null;
       setPending({ ...request, retryWindow });
@@ -577,7 +613,7 @@ function ConnectionScope({
     }
   }
   function save() {
-    if (!fields || pending) return;
+    if (!fields || pending || stale || !review) return;
     const settings = settingsFor(fields);
     const body = connection
       ? validateModelConnection("ModelConnectionRevision", {
@@ -587,7 +623,7 @@ function ConnectionScope({
       : validateModelConnection("ModelConnectionCreate", { settings });
     void submit({
       identity: connection?.connection_id ?? null,
-      revision: connection?.revision ?? null,
+      previous: connection,
       path: connection
         ? `${base}/${modelComponent(connection.connection_id)}/revisions`
         : base,
@@ -610,7 +646,9 @@ function ConnectionScope({
   const editable =
     (connection
       ? canRevise && !["disabled", "revoked"].includes(connection.state)
-      : canCreate) && !unconfirmedCreate;
+      : canCreate) &&
+    !unconfirmedCreate &&
+    !stale;
   const formFields: [keyof Fields, string][] = [
     ["name", "Connection name"],
     ["environment", "Environment reference"],
@@ -743,7 +781,7 @@ function ConnectionScope({
                       candidate={connection}
                       session={session}
                       client={client}
-                      blocked={busy || unavailable || pending !== null}
+                      blocked={busy || unavailable || pending !== null || stale}
                       onConfirmed={refreshDisabled}
                     />
                   )}
@@ -881,7 +919,7 @@ function ConnectionScope({
                   session={session}
                   connection={connection}
                   disabled={unavailable}
-                  mutationsDisabled={busy || Boolean(pending)}
+                  mutationsDisabled={busy || Boolean(pending) || stale}
                   refreshAccess={refreshAccess}
                 />
               )}

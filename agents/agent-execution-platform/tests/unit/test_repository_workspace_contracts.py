@@ -256,7 +256,7 @@ def test_resolve_is_read_only_scoped_observation():
     assert "200" in operation["responses"]
     assert not {"201", "202"} & operation["responses"].keys()
     access = (PROJECT / "docs/contracts/human-access.json").read_bytes()
-    assert (PROJECT / "src/ai_support/data/human-access.json").read_bytes() == access
+    assert (PROJECT / "src/ai_support/data/current-human-access.json").read_bytes() == access
     mapping = next(
         row
         for row in json.loads(access)["api_operations"]

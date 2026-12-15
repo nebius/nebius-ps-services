@@ -19,6 +19,18 @@ and approved inputs. Only the designated, registered gateway may claim work.
 The gateway retains no database credentials; the public API and protected
 control owner do not send upstream keys or perform provider requests.
 
+For every catalog command the control service checks the peer certificate,
+registration, designation and requested boot before opening the tenant
+transaction. It releases the deployment locks, acquires the tenant lock and
+requires the same gateway rows and boot when it reacquires the deployment
+locks. It checks the registration and certificate against database time
+after the locked reads, including before returning discovery or status.
+
+Claim and dispatch must also precede both the operation expiry and the end
+of staged credential eligibility. Check those deadlines after locking the
+claim and again before commit. A current gateway can report a late outcome
+for its original claim. Recording or replaying the outcome grants no send.
+
 The gateway retrieves the exact immutable Secret through its custody owner.
 It then obtains a definite committed dispatch decision after another current
 authority, candidate, approval, gateway-registration and deadline check. A
@@ -167,6 +179,11 @@ that operation or key when the user requests status. There is no automatic POST,
 polling or resend. Unknown operations block another check; stale staging cannot
 start new work. Access changes withhold retained content. The request reference
 must be retained separately for recovery after a full browser reload.
+
+Admission requires HTTP 202 and lookup or status requires HTTP 200. The
+session retains the first confirmed staged credential generation for the
+operation. A different generation cannot replace it or supply model IDs.
+Use the existing status action to read the original operation again.
 
 Discovered IDs are displayed as text. They do not select a configured model,
 change a default, qualify inference or activate a credential.

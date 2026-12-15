@@ -86,7 +86,7 @@ class MessageDatabase(base.Database):
                 params[9],
             )
             self.after_retry_write()
-            return base.Rows()
+            return base.Rows([(self.retries[tuple(params[:5])][2],)])
         if q.startswith("SELECT m.revision"):
             return base.Rows([(1,)] if self.member else [])
         for table, values in self.tables.items():

@@ -2,7 +2,7 @@
 
 import re
 
-from ai_support.contracts import canonical_json
+from ai_support._bounded_json import bounded_canonical_json
 
 MAX_BYTES = 16 * 1024 * 1024
 
@@ -67,7 +67,7 @@ def request_bytes(request):
         if edges > 40000:
             raise ValueError("Graph edges exceed limit")
         normalized.append({**task, "dependencies": sorted(dependencies)})
-    raw = canonical_json({**request, "tasks": sorted(normalized, key=lambda task: task["task_id"])})
-    if len(raw) > MAX_BYTES:
-        raise ValueError("Graph command exceeds limit")
-    return raw
+    normalized.sort(key=lambda task: task["task_id"])
+    return bounded_canonical_json(
+        {**request, "tasks": normalized}, limit=MAX_BYTES, label="Graph command"
+    )

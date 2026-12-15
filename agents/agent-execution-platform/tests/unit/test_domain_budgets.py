@@ -18,12 +18,12 @@ def request():
         "expected_fence": 1,
         "request_id": "request",
         "request_digest": "a" * 64,
-        "amounts": {"tokens": 1, "tool_calls": 0, "cost_microunits": 0},
+        "amounts": {"tokens": 1, "tool_calls": 0, "model_calls": 0, "cost_microunits": 0},
         "deadline": "2030-01-01T12:00:00Z",
     }
 
 
-@pytest.mark.parametrize("dimension", ["tokens", "tool_calls", "cost_microunits"])
+@pytest.mark.parametrize("dimension", ["tokens", "tool_calls", "model_calls", "cost_microunits"])
 @pytest.mark.parametrize("amount", [1, MAXIMUM])
 def test_detached_exact_amounts(dimension, amount):
     value = request()
@@ -45,7 +45,14 @@ def test_identifier_boundaries(field, value):
 
 @pytest.mark.parametrize(
     "field",
-    ["expected_fence", "expected_envelope_revision", "tokens", "tool_calls", "cost_microunits"],
+    [
+        "expected_fence",
+        "expected_envelope_revision",
+        "tokens",
+        "tool_calls",
+        "model_calls",
+        "cost_microunits",
+    ],
 )
 @pytest.mark.parametrize("value", [True, False, -1, MAXIMUM + 1, 1.0, "1", None])
 def test_exact_integer_boundaries(field, value):
@@ -120,3 +127,16 @@ def test_receipt_is_detached_and_not_runtime_authority():
     result.snapshot()["qualified_for_runtime"] = True
     assert result.snapshot() == value
     assert "held" not in repr(result)
+
+
+def test_three_dimension_request_has_no_current_compatibility_path():
+    data = request()
+    data["amounts"].pop("model_calls", None)
+    with pytest.raises(ValueError, match="domain_budget_request"):
+        validated(data)
+
+
+def test_independent_model_call_amount_is_current():
+    data = request()
+    data["amounts"] = {"tokens": 0, "tool_calls": 0, "model_calls": MAXIMUM, "cost_microunits": 0}
+    assert validated(data)["amounts"] == data["amounts"]

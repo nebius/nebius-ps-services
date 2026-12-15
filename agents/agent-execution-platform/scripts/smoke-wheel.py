@@ -20,6 +20,7 @@ from zipfile import ZipFile
 
 PACKAGE = "ai_support"
 RUNTIME_LOCK = "data/agent-runtime.uv.lock"
+RESOURCE_SCHEMA = "schemas/resource-control-v1.schema.json"
 SUPPORT_INSTRUCTIONS = "data/support-agent-skills/skills/"
 CATALOG_SOURCES = (
     "agent-templates.json",
@@ -29,10 +30,15 @@ CATALOG_SOURCES = (
 RESOURCES: tuple[str, ...] = (
     RUNTIME_LOCK,
     "data/application-migrations.json",
+    "data/knowledge-migrations.json",
+    "data/memory-migrations.json",
     "data/human-access.json",
+    "data/current-human-access.json",
+    "data/mandatory-duty-policy.json",
     *("data/" + name for name in CATALOG_SOURCES),
     "data/schemas/capabilities.schema.json",
     "data/schemas/domain.schema.json",
+    "data/" + RESOURCE_SCHEMA,
     "data/schemas/role-catalog.schema.json",
     "data/schemas/model-credential-approvals.schema.json",
     "data/schemas/model-catalog-approvals.schema.json",
@@ -51,6 +57,8 @@ assert all(pathlib.Path(p).resolve().is_relative_to(pathlib.Path(sys.prefix).res
 assert importlib.metadata.version(name) == version, 'distribution version mismatch'
 for resource in resources:
     assert importlib.resources.files(package).joinpath(resource).is_file(), resource
+from ai_support.resource_contract import load_resource_contract_schema
+assert len(load_resource_contract_schema()) == 1_415_756
 import inspect
 from ai_support.agent_profiles import install_routes
 from ai_support.project_lifecycle import suspend_project
@@ -67,6 +75,19 @@ from ai_support.specialist_contracts import SpecialistContracts
 catalog = SpecialistContracts()
 profiles = catalog.profiles()
 assert callable(install_routes) and len(profiles) == 9
+from ai_support.agents.duty_policy import load_duty_policy, command, DutyPolicyError
+duty_policy = load_duty_policy()
+assert duty_policy.policy_id == 'mandatory-duty-assignment-v1'
+assert duty_policy.revision == 1 and duty_policy.qualified_for_runtime is False
+assert command({'action': 'publish', 'expected_head_revision': 0,
+                'expected_policy_sha256': duty_policy.canonical_sha256})['action'] == 'publish'
+try:
+    command({'action': 'publish', 'expected_head_revision': 0.0,
+             'expected_policy_sha256': duty_policy.canonical_sha256})
+except DutyPolicyError:
+    pass
+else:
+    raise AssertionError('duty policy command normalized an integral float')
 assert callable(install_agent_routes) and callable(migrate_agents)
 assert len({profile['template_id'] for profile in profiles}) == 5
 profiles[0]['examples'].clear()
@@ -412,6 +433,55 @@ def verify_catalog_archives(
         for content in expected.values()
     ):
         raise RuntimeError("catalog source inputs")
+    return _verify_catalog_archive_members(source, wheel, expected)
+
+
+def permission_source_bytes(project: Path) -> dict[str, bytes]:
+    """Preserve immutable migration input separately from current contract bytes."""
+    data = project / "src" / PACKAGE / "data"
+    historical = (data / "human-access.json").read_bytes()
+    if len(historical) != 126719 or hashlib.sha256(historical).hexdigest() != (
+        "6580c72d9f2f21135ea616b51a1c756153a0ec7b0e902c4c7c847d3baddc6954"
+    ):
+        raise RuntimeError("historical permission input")
+    current = (data / "current-human-access.json").read_bytes()
+    if (
+        not 0 < len(current) <= 1024 * 1024
+        or current != (project / "docs/contracts/human-access.json").read_bytes()
+    ):
+        raise RuntimeError("current permission source projection")
+    return {"human-access.json": historical, "current-human-access.json": current}
+
+
+def verify_permission_archives(
+    source: Path, wheel: Path, expected: dict[str, bytes]
+) -> dict[str, dict[str, str | int]]:
+    if set(expected) != {"human-access.json", "current-human-access.json"} or any(
+        type(raw) is not bytes or not 0 < len(raw) <= 1024 * 1024 for raw in expected.values()
+    ):
+        raise RuntimeError("permission archive inputs")
+    return _verify_catalog_archive_members(source, wheel, expected)
+
+
+def verify_resource_schema_archives(
+    source: Path, wheel: Path, project: Path
+) -> dict[str, dict[str, str | int]]:
+    """Bind both archives to the fixed resource schema independently of the runtime loader."""
+    asset = project / "src" / PACKAGE / "data" / RESOURCE_SCHEMA
+    descriptor = os.open(asset, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(descriptor, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_size != 1_415_756:
+            raise RuntimeError("resource contract source")
+        raw = stream.read(1_415_756 + 1)
+    if len(raw) != 1_415_756 or hashlib.sha256(raw).hexdigest() != (
+        "baa84bebc4f219859bd26b079c32e98ce00e7b5eabcc1fdfbb3f4b6bb28d54fa"
+    ):
+        raise RuntimeError("resource contract source")
+    return _verify_catalog_archive_members(source, wheel, {RESOURCE_SCHEMA: raw})
+
+
+def _verify_catalog_archive_members(source, wheel, expected):
     with tarfile.open(source) as archive, ZipFile(wheel) as installed:
         members = archive.getmembers()
         roots = {PurePosixPath(member.name).parts[0] for member in members}
@@ -430,6 +500,8 @@ def verify_catalog_archives(
                     raise RuntimeError("catalog source archive")
             if (
                 installed.namelist().count(relative) != 1
+                or stat.S_IFMT(installed.getinfo(relative).external_attr >> 16)
+                not in {0, stat.S_IFREG}
                 or installed.getinfo(relative).file_size != len(content)
                 or installed.read(relative) != content
             ):
@@ -554,6 +626,7 @@ def main() -> None:
     args = parser.parse_args()
     project = Path(__file__).resolve().parents[1]
     source_catalogs = catalog_source_bytes(project)
+    source_permissions = permission_source_bytes(project)
     source_instructions = support_instruction_source_bytes(project)
     descriptor = os.open(project / "uv.lock", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(descriptor, "rb") as stream:
@@ -611,12 +684,19 @@ def main() -> None:
         if len(wheels) != 1:
             raise RuntimeError("Expected exactly one freshly built wheel")
         lock_identity = verify_lock_archives(sources[0], wheels[0], source_lock)
+        schema_identity = verify_resource_schema_archives(sources[0], wheels[0], project)
         catalog_identity = verify_catalog_archives(sources[0], wheels[0], source_catalogs)
+        permission_identity = verify_permission_archives(sources[0], wheels[0], source_permissions)
         instruction_identity = verify_support_instruction_archives(
             sources[0], wheels[0], source_instructions
         )
         print(json.dumps({"runtime_lock_archives": lock_identity}, sort_keys=True), flush=True)
+        print(json.dumps({"resource_schema_archives": schema_identity}, sort_keys=True), flush=True)
         print(json.dumps({"catalog_source_archives": catalog_identity}, sort_keys=True), flush=True)
+        print(
+            json.dumps({"permission_source_archives": permission_identity}, sort_keys=True),
+            flush=True,
+        )
         print(
             json.dumps({"support_instruction_archives": instruction_identity}, sort_keys=True),
             flush=True,
@@ -625,8 +705,14 @@ def main() -> None:
             (evidence / "runtime-lock-archives.json").write_text(
                 json.dumps(lock_identity, sort_keys=True) + "\n"
             )
+            (evidence / "resource-schema-archives.json").write_text(
+                json.dumps(schema_identity, sort_keys=True) + "\n"
+            )
             (evidence / "catalog-source-archives.json").write_text(
                 json.dumps(catalog_identity, sort_keys=True) + "\n"
+            )
+            (evidence / "permission-source-archives.json").write_text(
+                json.dumps(permission_identity, sort_keys=True) + "\n"
             )
             (evidence / "support-instruction-archives.json").write_text(
                 json.dumps(instruction_identity, sort_keys=True) + "\n"

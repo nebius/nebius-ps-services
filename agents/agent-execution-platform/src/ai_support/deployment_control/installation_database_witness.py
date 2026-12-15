@@ -22,7 +22,9 @@ class _Witness:
         self.storage = journal.witness._storage
         self.key = (
             originals.journal.installation.value["witness"]["namespace"]
-            + "/database_initializations/"
+            + "/"
+            + originals.profile.witness_namespace("database")
+            + "/"
             + scope_hash(originals.journal.scope)
         )
 
@@ -31,7 +33,8 @@ class _Witness:
         payload = strict_json(self.payload_raw)
         raw = canonical_json(
             {
-                "format": "aep.installation-database-witness.v1",
+                "format": self.originals.profile.format("database-witness"),
+                **self.originals.profile.extra_fields,
                 "origin": payload["origin"],
                 "pin_record": payload["pin_record"],
                 "witness": self.originals.journal.installation.value["witness"],

@@ -200,6 +200,104 @@ def test_design_validation_uses_the_installed_complete_plan_owner_directly():
     assert design_predicates.graph_errors is plan_owner.graph_errors
     assert design_predicates.upgrade_errors is plan_owner.upgrade_errors
     assert design_predicates.resource_key is plan_owner.resource_key
+    assert (
+        design_predicates.protected_control_deployment_errors
+        is plan_owner.protected_control_deployment_errors
+    )
+
+
+def test_packaging_and_deployment_use_captured_control_predicates():
+    from aep_design_validation.predicates import packaging_validation
+
+    assert (
+        packaging_validation.protected_control_packaging_errors
+        is plan_owner.protected_control_packaging_errors
+    )
+
+
+@pytest.mark.parametrize("mode", ["external", "self_hosted", "optional"])
+def test_complete_synthetic_control_plan_preserves_ordinary_lifecycle(documents, mode):
+    value = context(documents, mode)
+    assert codes(documents, value) == []
+    steps = {row["unit_id"]: row for row in value["plan"]["steps"]}
+    assert steps["protected-control"]["needs"] == ["configuration-import"]
+    assert steps["protected-control"]["phase"] == 9
+    assert steps["configuration-import"]["phase"] == 7
+    assert steps["configuration-import"]["workload_ids"] == ["lifecycle"]
+    assert steps["activation"]["needs"] == ["verification"]
+
+
+@pytest.mark.parametrize(
+    "case", ["phase", "owner", "image", "chart", "missing-import", "activation-cycle"]
+)
+def test_complete_plan_refuses_wrong_control_joins(documents, case):
+    value = context(documents)
+    step = next(row for row in value["plan"]["steps"] if row["unit_id"] == "protected-control")
+    release = next(
+        row
+        for row in value["plan"]["releases"]
+        if row["release_instance_id"] == step["release_instance_id"]
+    )
+    if case == "phase":
+        step["phase"] = 8
+    elif case == "owner":
+        release["owner_id"] = "another-owner"
+    elif case == "image":
+        release["artifact_bindings"]["image:aep-backend"] = "image:aep-installer"
+    elif case == "chart":
+        release["chart_id"] = "chart:redis"
+    elif case == "missing-import":
+        step["needs"] = []
+    else:
+        step["needs"] = ["activation"]
+        next(row for row in value["plan"]["steps"] if row["unit_id"] == "activation")[
+            "needs"
+        ].append(step["step_id"])
+    assert codes(documents, value)
+
+
+@pytest.mark.parametrize("suite", ["packaging", "deployment"])
+def test_registered_catalog_and_plan_fixture_suites(suite):
+    from aep_design_validation.predicates.packaging_validation import validate_packaging
+
+    def load(name):
+        return json.loads((CONTRACTS / name).read_bytes())
+
+    failures = []
+
+    def check(ok, message):
+        if not ok:
+            failures.append(message)
+
+    domain = load("schemas/domain.schema.json")
+    if suite == "packaging":
+        validate_packaging(
+            CONTRACTS,
+            domain,
+            load("components.json")["components"],
+            {row["id"] for row in load("acceptance.json")["tests"]},
+            check,
+        )
+    else:
+        design_predicates.validate_deployment(CONTRACTS, domain, check)
+    assert failures == []
+
+
+def test_control_mutations_are_explicitly_registered():
+    root = CONTRACTS.parents[1]
+    registry = json.loads(
+        (
+            root / "tools/design-validation/src/aep_design_validation/fixture-registry.json"
+        ).read_bytes()
+    )
+    for name, families in (("packaging", ("cases",)), ("deployment", ("cases", "catalog_cases"))):
+        path = "docs/contracts/fixtures/" + name + ".json"
+        document = json.loads((root / path).read_bytes())
+        for family in families:
+            names = [row["name"] for row in document[family]]
+            assert names == registry["files"][path]["/" + family]["case_ids"]
+            assert len(names) == len(set(names))
+            assert any(name.startswith("protected-control") for name in names)
 
 
 def test_upstream_recipe_cannot_claim_product_chart(documents):

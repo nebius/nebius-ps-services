@@ -16,6 +16,8 @@ from tests.integration.backend.test_credential_connections import (
 from tests.integration.backend.test_session_revocation import waiting_pid
 from tests.integration.test_user_session_revocation import second_owner
 
+from ai_support.domain import COOKIE
+
 pytestmark = pytest.mark.local_network
 
 
@@ -128,6 +130,22 @@ def test_expired_idle_is_shared_across_api_replicas(protocol):
         assert second.get("/v1/session").status_code == 401
         assert protocol.client.get("/v1/session").status_code == 401
         assert observations(protocol) == before
+
+
+def test_logout_is_committed_before_replica_rejection(protocol):
+    session = protocol.client.get("/v1/session")
+    assert session.status_code == 200
+    with second_owner(SimpleNamespace(protocol=protocol), protocol.client.cookies) as second:
+        assert observations(protocol)[0][2] is False
+        response = protocol.client.post("/auth/logout", headers=protocol.headers(session.json()))
+        assert response.status_code == 303
+        committed = protocol.database.observe(
+            "SELECT revoked FROM aep.sessions WHERE tenant_id=%s", (protocol.tenant,)
+        )
+        assert committed == [(True,)]
+        denied = second.get("/v1/session")
+        assert COOKIE + "=" in denied.request.headers.get("cookie", "")
+        assert denied.status_code == 401
 
 
 def test_unimplemented_route_cannot_renew_activity(protocol):

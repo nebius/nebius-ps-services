@@ -14,6 +14,7 @@ from pathlib import Path
 from time import monotonic
 
 import pytest
+from psycopg import sql
 from psycopg.rows import dict_row
 from tests.fixtures.lifecycle_identity import protected
 from tests.integration.test_installation_database import (
@@ -89,7 +90,7 @@ def snapshot(trial, root):
             for name in ("application_migration_checksums", "application_schema_origin")
         }
     )
-    ledger = '"' + trial.binding["migration_ledger"].replace('"', '""') + '"'
+    ledger = sql.Identifier("aep", trial.binding["migration_ledger"].split(".")[-1])
     return {
         "protected": {p.name: (p.read_bytes(), p.stat().st_mode) for p in root.iterdir()},
         "schema_absent": absent,
@@ -97,7 +98,9 @@ def snapshot(trial, root):
         "ledger": None
         if absent
         else trial.database.observe(
-            "SELECT version,applied_at::text FROM aep." + ledger + " ORDER BY version"
+            sql.SQL("SELECT version,applied_at::text FROM {} ORDER BY version")
+            .format(ledger)
+            .as_string()
         ),
         "rows": None if absent else trial.rows(),
         "remote_head": journal.git.head(),

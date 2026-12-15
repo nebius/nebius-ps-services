@@ -106,7 +106,10 @@ def versions(observer, binding):
 
 
 def test_native_receipt_custody_retry_and_wrong_bytes(native):
-    protocol, database, binding, observer = native
+    check_receipt_custody_retry_and_wrong_bytes(*native)
+
+
+def check_receipt_custody_retry_and_wrong_bytes(protocol, database, binding, observer):
     content, key = archive(), secrets.token_hex(16)
     result = send(protocol, content, key=key)
     assert result.status_code == 201, result.text
@@ -142,10 +145,10 @@ def test_native_receipt_custody_retry_and_wrong_bytes(native):
         == result.headers["Idempotency-Key-Expires-At"]
     )
     assert send(protocol, content + b"different", key=key).status_code == 409
-    assert len(versions(observer, binding)) == 1
-    record = rows(database, protocol)
-    assert len(record) == 1
-    assert record[0][1:5] == ("stored", True, "retained", True)
+    assert versions(observer, binding) == stored
+    assert rows(database, protocol) == [
+        (receipt["artifact_id"], "stored", True, "retained", True, receipt)
+    ]
     assert pool(database) == (1, MAX_BYTES, 0)
 
 

@@ -172,6 +172,7 @@ def produce(
     local_enrollment=False,
     mcp_review=False,
     native_review=False,
+    project_partitions=None,
 ) -> SignedProductPreviewFixture:
     """Produce originals only; actual product verifiers remain the test consumers."""
     artifacts_root, evidence_root = root / "artifacts", root / "evidence"
@@ -224,6 +225,12 @@ print(json.dumps(dict(profile=r['profile'], manifest=json.loads(r['raw_manifest'
     catalog = (PROJECT / "docs/contracts/deployment.json").read_bytes()
     schema = configuration_artifacts._schemas()[2]
     spec = profile["spec"]
+    # This fixture installs the actual Application migration owner. Bind its
+    # canonical ledger before compiling and signing the configuration originals.
+    spec["domain_databases"]["application"]["migration_ledger"] = "aep.application_migrations"
+    spec["application_service_database_binding"]["domain_binding_sha256"] = digest(
+        canonical_json(spec["domain_databases"]["application"])
+    )
     # The blueprint supplies installation bindings; documents() owns this
     # positive graph's explicit model service closure. Keep both before signing.
     model_bindings = {row["binding_id"] for row in spec["model_profiles"]}
@@ -264,10 +271,15 @@ print(json.dumps(dict(profile=r['profile'], manifest=json.loads(r['raw_manifest'
     assert manifest["upgrade_edges"] == []
     carrier = next(row for row in manifest["artifacts"] if row["artifact_id"] == "registry-v2")
     model_contents = install_contents(registry, manifest)
-    permission = (DATA / "human-access.json").read_bytes()
+    permission = (DATA / "current-human-access.json").read_bytes()
     spec["human_access"]["permission_catalog_digest"] = digest(permission)
     budget = budget_policy()
     budget["deployment_id"] = profile["metadata"]["name"]
+    if project_partitions is not None:
+        budget["project_partitions"] = copy.deepcopy(project_partitions)
+        from ai_support.configuration_project_partitions import validate_project_partition_policy
+
+        validate_project_partition_policy(canonical_json(budget))
     budget_raw = canonical_json(budget)
     spec["project_execution"]["tenant_budget_policy_digest"] = digest(budget_raw)
     from tests.fixtures.global_budget import global_budget_policy
@@ -371,10 +383,24 @@ print(json.dumps(dict(profile=r['profile'], manifest=json.loads(r['raw_manifest'
         backend = next(
             row for row in manifest["artifacts"] if row["artifact_id"] == "image:aep-backend"
         )
-        backend["dependencies"].append(migration["artifact_id"])
+        # Select the authority fixture's migration ID once within this family.
+        assert backend["dependencies"].count("schema:aep-schema") == 1
+        backend["dependencies"] = [
+            migration["artifact_id"] if key == "schema:aep-schema" else key
+            for key in backend["dependencies"]
+        ]
         blobs[migration["artifact_id"]] = produce_migration_artifact(
             application_wheel, "wheel:aep-python"
         )
+        for domain in ("knowledge", "memory"):
+            catalog_id = "schema:aep-" + domain + "-schema"
+            selected = next(row for row in manifest["artifacts"] if row["catalog_id"] == catalog_id)
+            selected["dependencies"] = ["wheel:aep-python"]
+            if selected["artifact_id"] not in backend["dependencies"]:
+                backend["dependencies"].append(selected["artifact_id"])
+            blobs[selected["artifact_id"]] = produce_migration_artifact(
+                application_wheel, "wheel:aep-python", domain + "_db"
+            )
     for row in manifest["artifacts"]:
         if row["kind"] not in {"image", "chart"}:
             raw = blobs.get(

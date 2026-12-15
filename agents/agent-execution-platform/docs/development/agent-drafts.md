@@ -51,6 +51,18 @@ The locked current head cannot advance past the same safe-integer ceiling;
 that conflict returns `409` without a new revision or receipt. Exact integer
 replay retains its original response and does not move the current head.
 
+The same ordering applies to helper revisions and budgets, root and helper
+safeguard limits, connection configuration revisions and non-null model
+output-token limits. After checking permission, create and revise reject
+integral floats in these fields before reading a retry receipt. Temperatures
+remain numeric. The [draft tests](../../tests/unit/test_specialist_binding_types.py)
+cover all 18 nested positions on fresh and repeated requests. The
+[upgrade tests](../../tests/integration/backend/test_agent_draft_upgrade.py)
+save an inert draft through the API on migration 66 and retry on migration 71.
+They verify unchanged records and no active revision. The historical specialist
+chooser remains pinned by migration 64. Calling it directly does not provide
+the draft API's integer validation.
+
 Name and instructions must contain non-whitespace text. A selected profile must
 match the release catalog's identifier, revision and digest, plus its template
 and output contract. Unsupported NUL text is rejected before persistence.
@@ -150,6 +162,9 @@ reference, template and output contract; Custom starts a blank General agent.
 Creation currently supports conversation-only drafts. Model, scorer, tools,
 helpers, references and extensions remain unconfigured, and saving starts no
 work. Authorized project readers can see the saved definition.
+Switching profiles or catalog pages asks before discarding unsaved edits.
+Choose **Keep editing** to return to the picker with all fields intact.
+A pending create locks profile changes until the original request resolves.
 
 The capability step uses current scoped
 [authoring options](agent-authoring-options.md). Resource and budget references
@@ -158,32 +173,69 @@ separately; the editor neither invents defaults nor clamps user requests to thos
 ceilings. Missing options prevent this editor from saving, without changing the
 API's ability to store an incomplete draft.
 
-Creation validates the returned scope, settings, candidate digest, first revision,
+Creation requires HTTP 201 and validates the returned scope, settings,
+candidate digest, first revision,
 draft state, null active revision, configuration blocker and Location. Refresh
 saved drafts to open the definition. An uncertain create leaves an opaque outcome
 marker in the shared session creation registry across navigation and access
 refresh. The exact input and key remain editor-local; explicit retry is possible
 only while the editor retains them and the existing timing rules allow it. A
 later denial does not prove the original request had no effect. Full reload ends
-the in-memory guard.
+the in-memory guard. While a request is in flight the editor shows
+**Saving draft…**. A later response cannot extend the initial retry
+deadline. Profile and authoring choices require HTTP 200.
 
 ## Saved-draft WebUI
 
 Within an explicitly selected AEP project, current readers can open saved drafts;
 current authors can revise the name, description, instructions and examples.
 Resource/budget references and requested model-call, cost and duration limits
-can also be revised; other capabilities remain exactly as saved. Save sends the selected
-revision as `expected_revision`. The client validates the returned identity,
-scope, revision and settings before displaying success, and rejects an older
-projection. Scope changes, access refresh and sign-out clear protected content.
+can also be revised. Save sends the selected
+revision as `expected_revision`. Lists, details, authoring choices, revisions
+and disables require a final HTTP 200. The client checks the exact identity,
+scope, next revision, settings and their canonical digest. A new revision must
+preserve the active predecessor and report a draft whose only blocker is
+`configuration_not_checked`. Scope changes, access refresh and sign-out clear
+protected content.
+
+In **Capabilities**, a saved model reference can show **Prompt caching**.
+The editor needs project model read access and the exact active configuration
+revision. Only an author can edit. Choose the model default to inherit future
+changes or select an explicit permitted option. The review shows the model
+revision and effective choice. A stale saved choice needs an explicit decision
+before replacement. An unchanged unresolved draft can retain its references.
+
+A changed choice triggers a fresh model read before the first save. A different
+projection or unavailable model stops that write. Use **Check current model**
+to reload, or **Discard caching change** to restore just that setting. The
+server remains responsible for authorization at commit. Current draft models
+return unavailable projections. A local Playwright fixture supplies example
+active choices for keyboard and mobile checks.
 
 An uncertain save retains the exact request and idempotency key. Explicit retry
 requires valid server time and expiry headers, with a conservative allowance
 measured from request start using both wall and monotonic clocks. Page lifecycle
 changes revoke retry permission, including for a response still in flight.
 Missing or expired timing and conflicts require checking the latest revision.
-There is no automatic replay or replacement key for an uncertain save. Definitive
-validation rejection leaves the input editable.
+Later responses cannot lengthen the original retry window for saves,
+disables or configuration checks. An initial payload or validation rejection
+allows correction. A rejected retry leaves the prior outcome unresolved.
+
+**Check latest revision** reads the current agent without writing. Within
+the session, the client remembers an unresolved save or disable for that
+principal, tenant, project and agent. Only the original editor keeps the
+request body and key. Returning to the same agent restores the editing
+restriction. A newer revision with matching settings and digest permits
+review. An exact disabled record can also reconcile a disable at the same
+revision. Neither observation proves which request produced the record.
+Sign-out and full reload end this in-memory protection.
+
+An offline Chromium trial at 320, 390, 1024 and 1440 pixels uses simulated
+nonfinal save and disable responses. After switching to Support and back,
+an inconsistent newer record leaves editing locked. A verified successor
+restores editing and a separate read recovers the disabled state. Each
+journey sends one create, one revision and one disable. This trial covers
+browser behavior only.
 
 The saved-draft capability extension changes resource/budget references and
 three requested usage limits while preserving other settings and exact retries.
@@ -206,6 +258,30 @@ revision and exact replay, including all five edited fields, preservation of oth
 capabilities and immutable predecessors. Independent database and cleanup checks
 pass on its frozen candidate. This is one API/storage criterion, not a complete
 suite, capability browser journey, activation or execution qualification.
+
+## Review access and limits
+
+On the last step, review web and file access, code execution and network
+destinations, private connection count, external changes, memory, background
+eligibility and helper limits. These are requests. The editor cannot confirm
+effective permissions, provider or data destinations.
+
+When the selected budget is available, the editor compares model calls, cost
+in USD microunits, duration in milliseconds, total helpers and parallel helpers.
+It lists each excess separately. For example, a request for 120 seconds
+compares as 120000 milliseconds. A zero-cost budget stays zero. Model steps
+never supply a missing call count. An unfinished read continues during Review.
+An unavailable or unmatched budget leaves the comparison unavailable.
+Saving retains the request. The protected configuration check owns validation.
+
+New drafts and unsaved edits are untested. A saved revision has no test
+result in the definition response. Neither a previous active revision nor a
+configuration check proves a test passed. **Test agent** and **Start work**
+remain separate, unavailable actions.
+
+Local Playwright checks used simulated responses at 320, 390, 1024 and 1440
+pixels. They held budget responses until Review, verified focus and exact
+values, and saved one draft per context. These checks cover the client only.
 
 ## Durable configuration checks
 

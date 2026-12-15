@@ -12,6 +12,9 @@ import base64
 import time
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
+from threading import current_thread
+from weakref import WeakKeyDictionary, ref
 
 from psycopg.pq import TransactionStatus
 
@@ -204,6 +207,217 @@ def _read_active_configuration(connection, *, deployment_id, environment_id):
     ).fetchone()
     require(row is not None)
     return replace(imported, active_publication_id=row[0])
+
+
+_ASA_OBSERVATIONS = WeakKeyDictionary()
+
+
+class _CurrentAsaSelection:
+    """Owner-lifetime observation, never an input authority or reusable ticket.
+
+    The publication was current at capture; later admission needs a fresh read.
+    """
+
+    __slots__ = ("__weakref__",)
+
+    def __new__(cls):
+        raise TypeError("ASA observations require original custody")
+
+    def __repr__(self):
+        return "<CurrentAsaSelection redacted>"
+
+    def __reduce_ex__(self, protocol):
+        raise TypeError("ASA observations cannot be serialized")
+
+    def __getstate__(self):
+        raise TypeError("ASA observations cannot be serialized")
+
+    def _value(self):
+        from .configuration_database import _require_asa_owner
+
+        require(self in _ASA_OBSERVATIONS)
+        owner, selection, publication, import_digest, expires = _ASA_OBSERVATIONS[self]
+        _require_asa_owner(owner())
+        require(datetime.now(UTC) < expires)
+        return selection, publication, import_digest
+
+    @property
+    def selection_bytes(self):
+        return self._value()[0].selection_bytes
+
+    @property
+    def selection_digest(self):
+        return self._value()[0].selection_digest
+
+    @property
+    def publication_bytes(self):
+        return self._value()[1].canonical_bytes
+
+    @property
+    def publication_digest(self):
+        return self._value()[1].digest
+
+    @property
+    def import_digest(self):
+        return self._value()[2]
+
+
+def _asa_publication(connection, *, deployment, environment, generation, imported, schema):
+    from ai_support.configuration_native_resources import _validate
+
+    row = connection.execute(
+        "SELECT record,record_sha256,publication_id FROM aep.configuration_publication_activations "
+        "WHERE deployment_id=%s AND environment_id=%s AND generation=%s",
+        (deployment, environment, generation),
+    ).fetchone()
+    require(row is not None)
+    publication = CanonicalRecord(bytes(row[0]))
+    require(publication.digest == row[1])
+    value, record = publication.record, imported.record
+    closed(
+        value,
+        (
+            "schema_version",
+            "operation_id",
+            "publication_id",
+            "configuration_digest",
+            "generation",
+            "completion_sha256",
+            "activation",
+            "activated_at",
+            "coverage_profile",
+            "qualified_for_runtime",
+        ),
+    )
+    activation = value["activation"]
+    _validate("ConfigurationActivation", activation, schema)
+    identity(value["operation_id"])
+    identity(value["publication_id"])
+    hex_digest(value["completion_sha256"])
+    timestamp(value["activated_at"])
+    require(
+        type(value["schema_version"]) is int
+        and value["schema_version"] == 1
+        and value["publication_id"] == row[2]
+        and integer(value["generation"]) == generation
+        and value["coverage_profile"] == PUBLICATION_PROFILE
+        and value["qualified_for_runtime"] is False
+        and value["configuration_digest"] == record["desired_revision"]["configuration_digest"]
+        and canonical_json(activation["desired_revision"])
+        == canonical_json(record["desired_revision"])
+        and activation["configuration_digest"] == value["configuration_digest"]
+        and activation["release_manifest_digest"] == record["release_manifest_digest"]
+        and activation["recovery_generation"] == record["recovery_generation"]
+    )
+    return publication
+
+
+async def _observe_current_asa_selection(owner, *, tenant_id, application_project_id):
+    from ai_support.configuration_admission import _timestamp
+    from ai_support.configuration_artifacts import _schemas
+    from ai_support.configuration_asa_selections import _parse
+    from ai_support.configuration_native_resources import _scope
+    from ai_support.native_profiles.current_review import _retained_base
+
+    from .configuration_database import _require_asa_owner, _require_asa_worker
+    from .installation_database_io import validate_payload
+
+    proof = _require_asa_owner(owner)
+    task = asyncio.current_task()
+    require(task is not None and owner._busy and tuple(owner._workers) == (task,))
+    original = validate_payload(strict_json(owner._lineage.payload_raw))
+    original_identity = original["origin"]["identity"]
+    deployment, environment = (
+        original_identity["deployment_id"],
+        original_identity["environment_id"],
+    )
+    _scope(tenant_id, application_project_id, environment)
+    schema, _, raw_schema = _schemas()
+
+    def capture():
+        thread = current_thread()
+
+        def check():
+            _require_asa_worker(owner, proof, task, thread)
+
+        check()
+        with owner._original_transaction() as connection:
+            require(
+                connection.execute("SHOW transaction_isolation").fetchone() == ("read committed",)
+            )
+            head = _head(connection, deployment, environment, lock=True)
+            check()
+            require(head is not None and head["active_generation"] is not None)
+            generation = integer(head["active_generation"])
+            recovery = connection.execute(
+                "SELECT recovery_generation FROM aep.local_platforms WHERE deployment_id=%s AND environment_id=%s",
+                (deployment, environment),
+            ).fetchone()
+            check()
+            require(recovery == (original_identity["recovery_generation"],))
+            require(head["recovery_generation"] == recovery[0])
+            imported, loader = _import(connection, deployment, environment, generation)
+            check()
+            require(imported.record["schema_sha256"] == digest(raw_schema))
+            payload, _ = _retained_base(
+                imported,
+                loader,
+                deployment=deployment,
+                environment=environment,
+                generation=generation,
+                recovery=recovery[0],
+            )
+            entries = _parse(payload, expected_environment_id=environment, schema=schema)
+            selected = [
+                row
+                for row in entries
+                if (row.tenant_id, row.application_project_id)
+                == (tenant_id, application_project_id)
+            ]
+            require(len(selected) == 1, "asa_selection_unavailable")
+            selected = selected[0]
+            expires = _timestamp(strict_json(selected.selection_bytes)["expires_at"])
+            publication = _asa_publication(
+                connection,
+                deployment=deployment,
+                environment=environment,
+                generation=generation,
+                imported=imported,
+                schema=schema,
+            )
+            check()
+            require(_head(connection, deployment, environment) == head)
+            require(
+                _asa_publication(
+                    connection,
+                    deployment=deployment,
+                    environment=environment,
+                    generation=generation,
+                    imported=imported,
+                    schema=schema,
+                )
+                == publication
+            )
+            require(
+                connection.execute(
+                    "SELECT recovery_generation FROM aep.local_platforms WHERE deployment_id=%s AND environment_id=%s",
+                    (deployment, environment),
+                ).fetchone()
+                == recovery
+            )
+            require(_clock(connection) < expires)
+            check()
+        check()
+        require(datetime.now(UTC) < expires)
+        result = object.__new__(_CurrentAsaSelection)
+        _ASA_OBSERVATIONS[result] = (ref(owner), selected, publication, imported.digest, expires)
+        return result
+
+    await owner._refresh()
+    result = await asyncio.to_thread(capture)
+    _require_asa_owner(owner)
+    result._value()
+    return result
 
 
 def _lease_current(connection, lease, deployment_id, environment_id, *, expected_fence=None):

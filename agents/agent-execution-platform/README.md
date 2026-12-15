@@ -1,5 +1,69 @@
 # Agent Execution Platform
 
+The private Python checks compare task results, model usage and repository
+claims with their original records. They also evaluate research events,
+memory promotion proposals and task-access cleanup evidence. The caller
+still owns authentication, durable writes and any decision to release a
+reservation. A passing check grants no permission to run a task.
+
+The [JSON input tests](tests/unit/test_json_input_boundaries.py) exercise
+the [prompt cache](docs/development/prompt-cache-contracts.md),
+[specialist](docs/development/specialist-contracts.md) and
+[public web](docs/development/public-web-admission.md) validators.
+
+The [Slack direct-message selection checks](docs/development/case-intake-api.md#slack-direct-message-selection)
+bind a five-minute choice to the linked sender and pending event. The private
+component checks the current SQL identity lease, browser session and explicit
+project choice. Signed Slack ingress, link storage and atomic ticket intake
+remain open. No Slack route is enabled.
+
+The integrated [GitHub connection preparation](docs/design.md#integrated-github-preparation-component)
+provides bounded inert records, private Secret custody and a fixed GitHub App
+read sequence. Its 169 destination controls include ten local TLS cases. The
+component remains unmounted; live provider qualification, durable enrollment,
+signed scope publication and Knowledge grants remain separate.
+
+The selected [message application writer](docs/development/case-service-contracts.md#selected-message-application-writer)
+keeps message authority and negative initialization outcomes explicit. The
+reviewed SQL contribution passes 149 destination checks, including late-expiry
+atomic rollback. The integrated private transport passes 42 unit and 34 local
+TLS/SQL checks, with 68 independent cleanup checks. Genuine enrollment, installed
+transport and worker delivery remain separate.
+The Message Activity now passes destination Go normal/race checks and twelve
+local SDK/SQL/mTLS cases using the built destination binary. All 67 independent
+cleanup observations pass. Worker startup, Temporal polling and genuine installed
+service authority remain unfinished.
+
+The selected [Case service contracts](docs/development/case-service-contracts.md)
+define the dedicated initial writer and Case-only automatic policy boundary.
+The fixed SQL writer now validates current authority before replay and commits
+canonical journal outcomes atomically, with cancellation refusal. Its 770 passing
+checks establish fixture SQL mechanics. Private mandatory-mTLS transport and
+joined cancellation cleanup now pass local fixture checks; ordinary migration
+and genuine Case publication remain separate work.
+
+The selected [activation invocation contract](docs/development/agent-activation-invocations.md)
+requires current agent read and manage permissions for activation and disablement;
+disablement also cancels a pending invocation atomically. Authenticated pending
+admission, current reads and immutable originals are implemented with matching
+permission declarations. Ordinary application M68 registers the empty invocation
+catalog; installed qualification and successful activation remain separate work.
+The candidate binding reader now preserves three authenticated authored slots
+and current custody; model selection and consumption remain separate participants.
+
+The selected [domain enrollment kernel](docs/development/domain-enrollment.md)
+now includes closed records, historical original custody, inventory checks and
+reserved closure mechanics. The retained C10 provenance reader now validates original joins and bounded
+accounting. Positive enrollment still requires genuine forward schema authority
+and the retained C10 writer. Knowledge/Memory empty inventory
+capture now verifies original policy custody before taking source locks and
+checks all seven sources; genuine signed-owner success remains unqualified.
+Ordinary fresh migration source now registers application M68 after enrollment M67
+and Knowledge/Memory M3, with complete catalog and runtime-membership checks on replay. Fresh signed
+originals and installed qualification remain separate.
+
+The selected initial-Case original reader is non-authorizing source preparation; genuine application and service effects remain unqualified.
+
 > **Work in progress (WIP).** This project is under active development. Some
 > implementation is incomplete or not fully validated; it is not production-ready.
 
@@ -16,7 +80,588 @@ The application design is in
 [docs/requirements.md](docs/requirements.md) and executable contracts in
 [docs/contracts](docs/contracts).
 
+The [allocation assembly
+component](docs/design.md#allocation-assembly-component-delivery) provides ordered,
+resumable three-domain enrollment over the existing journal. Retained evidence
+contains 190 distinct cases, including two installed storage cases with explicit
+authority doubles and synthetic genesis. Genuine operational assembly and
+current spending authority remain unqualified.
+
+The four corrected configuration-protocol fixture and test files are composed against current
+source. Their retained harness evidence contains 23 controls; the 88 distinct product cases remain
+unexecuted under the retained M71 original-import hold. Source composition and lint do not
+establish source or installed protocol qualification.
+
+An [empty application database](docs/development/domain-enrollment.md#selected-genuine-empty-application-bootstrap)
+can enroll before its first configuration import. The owner verifies the
+installation, approval, source visibility and absence of prior data.
+[Accounting for the first import](docs/development/configuration-import.md#selected-current-source-participant)
+and authorization for runtime use remain separate steps.
+The signed local test covers first enrollment and exact receipt replay with a
+disposable custodian.
+
+The selected [joint allocation custody contract](docs/development/budget-allocation-owner.md#selected-joint-allocation-current-custody)
+requires approved originals, bootstrap capacity before enrollment and durable
+denial before Domain closure. The first application gate source component passes
+968 unit and 34 disposable SQL checks with independent review and cleanup. Local
+Domain enforcement, genuine owner integration, ordinary registration and runtime
+qualification remain separate; historical assembly grants no current spending
+permission.
+
 ## Development status
+
+The selected [application enrollment candidate
+preparation](docs/development/domain-enrollment.md#selected-application-enrollment-candidate-preparation)
+derives detached proposed authority bytes from authenticated originals. The existing external
+custodian separately approves, retains and provisions the fixed original. This four-path selection
+creates no authority file, SQL enrollment or permission grant; implementation and genuine
+qualification remain separate.
+
+The integrated [internal runtime request source
+component](docs/design.md#runtime-request-source-component-delivery) covers
+project-creation receipt accounting and historical replay. The correction
+preserves retained audit/outbox correspondence across permission-catalog changes
+and rejects non-integer original revisions. Its retained 377 controls establish
+bounded source and fixture SQL mechanics. Genuine original-owner atomic
+persistence, current-authority races, public ingress and installed qualification
+remain separate.
+
+Three bounded components are integrated: [internal model draft
+admission](docs/design.md#model-draft-admission-component-delivery), [pre-Job launch
+observation](docs/design.md#pre-job-launch-observation-component-delivery) and
+[Case notification originals](docs/design.md#case-notification-original-component-delivery).
+Their combined destination cohort passes 650 distinct unit controls. Repeating the
+same cohort after three fixture-import alias corrections confirms preservation;
+it adds no new case count. The other seventeen component paths remain unchanged,
+and scoped Ruff, formatting and Markdown checks pass. Native and genuine-authority
+proof retain the separate limits recorded for each component.
+
+The integrated [protected Case terminal census
+component](docs/design.md#protected-case-terminal-census-component-delivery) retains
+54 distinct passing fixture controls. Its private SQL helper preserves READ COMMITTED,
+protected visibility and bounded locking. Ordinary registration, genuine seal entry,
+installed composition and complete workflow delivery remain unfinished.
+
+The reviewed [publication source-accounting
+component](docs/design.md#publication-source-accounting-component-composition) is integrated with
+the current source. It retains 940 unit passes and three native catalog/refusal checks; a separate
+overlapping combined destination cohort passes 1,803 distinct unit cases. The separate combined
+destination native cohort passes 52 selected cases with verified cleanup. Ordinary M71 still
+excludes activate, public activate remains 503, and genuine positive/installed qualification
+remains open. The earlier nine-path preparation retains its separate 255 unit and five
+synthetic-table cases. The publication checks verify the ordinary M71 catalog
+and require the installed M72 verifier to reject that database.
+
+Historical permission-data isolation is selected to restore deterministic migration
+replay while preserving the current 63-permission vocabulary. The first contribution
+separates current consumers and validates the fixed M39 resource before dispatch and
+wheel acceptance. Forward permission SQL, fresh installed qualification and original
+model-revision visibility remain separate.
+
+The reviewed [native protocol correspondence
+component](docs/design.md#native-protocol-correspondence-source-component-delivery)
+supplies the all/one declaration kernel, verifier facade and current connection-review
+reader. Its 865 destination unit checks preserve MCP behavior and cancellation. Genuine
+SQL, signatures, installed behavior, enrollment and runtime qualification remain
+separate.
+
+The [Go command-loader Activity source
+component](docs/design.md#go-command-loader-activity-source-component-delivery) passes
+380 destination Go cases with the race detector, alongside 31 retained source codec
+cases. Strict semantic refusals are classified within the raw-JSON entry; converter
+failures before entry remain separate. An earlier native trial stopped before SQL.
+Ten subsequent local loader tests reached the compiled Go Activity, mutual TLS
+and PostgreSQL with synthetic installation and Case prerequisites. They cover
+ordered reads, replay, page bounds, refusal, cancellation and a concurrent append.
+Genuine installation and workflow polling remain unfinished.
+
+The [enrollment and model-draft source components](docs/design.md#enrollment-producer-and-model-draft-source-component-delivery)
+are integrated with 332 and 682 passing destination controls. Native draft
+qualification previously encountered historical permission-data drift; the integrated
+repair below closes that local migration prerequisite. Original revision visibility
+and genuine admission remain unqualified.
+The integrated [Knowledge metadata
+reader](docs/design.md#knowledge-current-metadata-source-component-delivery) passes 416
+destination unit and two signed/TLS fixture checks. Separate
+[two-tenant checks](tests/integration/backend/test_knowledge_reader_upgrade.py)
+exercise the Human admission step and browser lease reads through local
+PostgreSQL before and after upgrade. Ordinary project access does not confer
+Knowledge administration. Active publication remains unverified.
+The integrated [Case seal-purpose
+registration](docs/design.md#case-seal-purpose-registration-source-component-delivery)
+passes 132 unit and 53 native destination component cases. Genuine active-publication
+and installed authority, Knowledge grants, terminal sealing and complete workflow
+polling remain separate.
+
+The [Registry v4 source component](docs/design.md#combined-registry-source-component-delivery)
+is integrated with 839 passing destination controls. Genuine signatures, current
+authority and installed qualification remain separate.
+The internal draft-admission source component is integrated, while genuine admission,
+public ingress and runtime authority remain unqualified.
+
+The integrated Archive transaction/catalog component passes 111 destination
+checks, with 46 independent resource cleanup observations. The fresh installation
+registry now includes Application M72 with postconditions v22. Public admission
+and genuine custody qualification remain separate. Existing migration history
+remains unchanged. See the [component evidence](docs/design.md#integrated-archive-transaction-and-catalog-component).
+The corrected fixed inventory verifier also passes 128 destination controls,
+including every catalog case, while preserving the historical source closures.
+Current checksum fixtures match their actual source bytes; their authority
+records remain synthetic. Current replay uses the current dispatcher, while
+historical migration controls stay explicit. Signed preview fixtures preserve
+one selected artifact per family. The [workspace source-accounting component](docs/design.md#workspace-source-component-delivery)
+is integrated and passes 227 destination controls. Private ingress and genuine
+enrollment remain separate prerequisites.
+
+The integrated Archive metadata observation controls pass 76 focused DOM/unit
+cases, including stale-read and historical-receipt protection. Type, format and
+lint checks pass. Backend evidence is scoped above; ordinary installed
+qualification remains separate work.
+
+The selected [authenticated Run-human prerequisite](docs/development/run-owner-records.md#selected-authenticated-human-prerequisite)
+composes existing OIDC lease custody and current project permissions in one live
+transaction. The integrated producer passes 801 unit and 40 local OIDC/SQL checks,
+with 83 independent cleanup observations. It creates no Run or workflow;
+public project admission, service authority and installed/runtime qualification
+remain separate work.
+
+The integrated chart composition fixes the protected-control launch projection,
+shared fixture and Helm validation together. All 303 destination controls pass,
+including 64 actual Helm cases. Runtime custody, effective guard and Kubernetes
+isolation remain unqualified. The integrated Go message client
+keeps its credential purpose distinct and validates saved historical receipts.
+Normal and race-detector destination checks each pass 262 test/subtest events.
+Its SDK Activity follows this client and the integrated server transport; startup
+authority and genuine installed qualification remain pending.
+The integrated loader credential preparation passes 251 unit and 51 local native
+checks, with 34 independent cleanup observations. It preserves initial/message
+record bytes and historical migrations. The authenticated loader is integrated
+with 144 unit/local native controls for bounded ordered command references,
+current SQL joins and the existing pool. Ordinary installation and SDK/Temporal
+qualification remain separate work.
+
+Protected-control packaging now selects a finite phase-9 lifecycle operation,
+fixed backend entrypoint and private listener. The integrated catalog and selector
+composition passes 402 deployment and 56 validator checks. Chart, bootstrap and
+authenticated runtime joins remain implementation work; no deployment is implied.
+
+The integrated [pre-Job launch
+observation](docs/design.md#pre-job-launch-observation-component-delivery) retains
+161 passing unit controls and two narrowly scoped native controls. Genuine current
+observation remains blocked by missing current enrollment. Effective policy, launch
+effects and installed/runtime qualification remain separate.
+
+The [control attempt parser](docs/development/protected-control-originals.md#fixed-child-original)
+checks the canonical post-creation record, including the observed Helm or Flux
+owner, the Job and Pod identifiers, and the eight material references.
+For a planned Helm install, the comparison also checks the intended release,
+Job name, target and material versions. A matching record supplies data only.
+Startup still requires authenticated originals,
+live observations and a current deadline.
+
+The [protected-control receipt](docs/development/protected-control-originals.md#purpose-specific-receipt)
+records up to four mutations. A repeated call must match its kind, selector,
+peer and request digest. A match reuses the record and grants no permission
+to dispatch again. An unknown outcome closes the attempt. The local checks
+compare object identities across records and reject a conflicting identity
+even when each record passes its own format checks.
+
+The material validator compares all eight supplied Secret responses with
+their recorded identities, versions, key sets and size limits. It returns no
+material. The deadline check uses the earliest expiry on both UTC and
+monotonic clocks. Neither check opens a connection. The service still needs
+an authenticated owner to acquire the actual Lease, retrieve the materials,
+verify trust and confirm every effect before releasing the holder.
+
+The gateway compares the registration and designation it first observed
+with the locked records after a load lookup, before a write, and before
+returning a receipt or committing. A replacement or expiry ends the
+request. The gateway checks database time after the locked reads, including
+on boot, status, loader inputs and replay. Load preparation and acknowledgement
+also check the publication deadline at that same instant.
+
+The unnumbered Case purpose-schema contribution preserves initial records and
+adds the closed message-purpose constraint/digest checks. Independent review and
+208 destination checks pass. The reviewed credential contribution also passes
+612 destination checks, including actual local key/CSR/install and registration.
+The current message SQL purpose correction passes another 178 destination checks,
+and four final-guard deadline controls pass with recorded cleanup. Genuine cluster
+enrollment, ordinary installation and private dispatch remain separate work.
+
+Reviewed browser/OIDC source fixtures now serve the frozen frontend and API over
+local TLS with joined cleanup. The integration checkout passes 41 focused cases;
+the separate bounded harness passes cancellation and ordinary-login trials.
+Synthetic issuer mechanics do not qualify genuine or installed product login.
+
+The selected current-source catalog repair supports valid authenticated runtime
+roles by checking twelve declared trigger arguments exactly before normalization.
+Historical migration bytes remain fixed. The integrated M71 component passes
+834 destination checks; its frozen ordinary wheel and three local signed-original
+controls also pass. Current readers now use that verifier and pass 508 unit plus
+51 current SQL checks. A historical group timeout and its passing isolated replay
+remain explicit in the [reader design](docs/design.md#current-reader-adoption).
+Production authority remains separate.
+
+Local [release-artifact signature verification](docs/development/release-artifact-signatures.md)
+is integrated with matching source and installed component checks. Runtime and
+full network qualification remain separate. The published Case conversation
+reader is integrated with source and HTTPS/PostgreSQL checks; see its
+[bounded read contract](docs/development/case-projection-reads.md#selected-committed-conversation-reader).
+
+Reviewed packaged-chart closure and the current physical source/storage
+composition are integrated. Matching source/installed chart checks and scoped
+PostgreSQL source-accounting controls pass. Genuine runtime-owner continuation,
+numbered source registration and whole-product qualification remain separate.
+See [chart closure](docs/development/release-chart-dependencies.md) and
+[source storage](docs/development/domain-enrollment.md#reviewed-current-source-and-storage-composition).
+
+The [public API startup](docs/development/api-startup.md) now owns protected input
+loading, the existing application lifespan and joined TLS/server cleanup.
+Source and bounded installed-process checks pass; successful installed OIDC login
+remains a separate qualification requirement.
+
+The [model consumer access](docs/development/model-consumer-access.md) source
+component checks packaged inputs and rejects floating-point safeguard limits
+before canonicalization. Historical M70 tests exercise the SQL encoders and
+catalog checks. Genuine enrollment, downstream consumption and runtime
+qualification remain open. The selected [protected control custody
+contract](docs/development/protected-control-originals.md) remains separate;
+publication alone does not establish activation or model-call authority.
+
+The C5 durable resource store is integrated with corrected original-receipt
+custody and current-schema checks. Ordinary M70/postconditions 20 registration
+and matching source/installed component checks pass. Authenticated producer and
+complete runtime qualification remain separate.
+
+The [delivery map](docs/development/delivery-map.md) binds current duty policy,
+installation custody, inert service storage and purpose preparation to their
+existing owners. Permission and semantic fixture checks establish contract
+consistency only. The initial Case historical reader and bounded enrollment
+preparation are implemented without effect authority; full features remain
+unassessed and runtime gates remain not-run.
+
+The [Case Jira records](docs/development/case-jira-records.md) now implement
+bounded qualification parsing, pure payload preparation and immutable operation
+comparison. Both create and readback respect the narrower integration deadline.
+Supplied records grant no current authority or permission to create an issue.
+
+The [artifact correspondence observer](docs/development/artifact-destination-review-correspondence.md)
+is integrated with the current original configuration database owner. Pure and
+owner-wiring checks pass while preserving allocation observation. Fresh native
+and installed qualification remain separate; results stay unqualified for runtime.
+
+The [application service database binding](docs/development/application-service-database-binding.md)
+now declares separate initial-Case writer, Case preparation and effect-control SQL identities, protected
+credential references and finite pools. Dedicated-cluster source provisioning
+creates inert application-only logins, authenticates existing credentials without
+replacement and rejects unsafe roles or grants. This preparation adds no service
+listener, function execution right, migration or effect-dispatch authority.
+
+The original-installation observer explicitly selects application-database
+custody. Its focused preservation test starts with genuine initialization and
+checks two repeated observations without changing the captured installation state.
+Knowledge and Memory custody use their own domain owners.
+
+Project-scoped mandatory-duty policy publication and terminal withdrawal now have
+authenticated HTTP commands, immutable SQL originals and a transaction-bound
+current reader. The [policy guide](docs/contracts/behavior/builtin-specialist-agents.md#explicit-mandatory-duty-policy)
+distinguishes packaged obligations from administrative publication and execution.
+Canonical original bytes and final original/head consistency are enforced by SQL;
+each command also requires exactly one inserted original and head transition.
+Authority revisions retain their owning zero-based bounds; stored schema, policy
+and head revisions remain positive, and all revision values require exact integers.
+Ordinary application migration 64 creates empty policy tables and verifies their
+exact catalog on replay. Its later M66 installation uses postconditions 16, including
+the later Case-worker and mandatory-duty assignment catalogs. A populated M63
+upgrade preserves defaults and prior ledger rows; specialist execution remains open.
+The [selected assignment contract](docs/contracts/behavior/builtin-specialist-agents.md#authored-duty-assignments)
+requires new root/reviewer/verifier references to match their locked current heads
+and preserves historical authored references without granting activation.
+Ordinary application migration 66 registers the accepted empty assignment schema
+after M65. The assignment POST and SQL-only current reader retain immutable
+originals, stored authors and policy provenance, and enforce monotonic heads, current
+permissions and exact historical retries. Fixed catalog verification rejects
+weakened columns, constraints, functions, triggers, policies and grants. Controlled
+populated-upgrade and installed producer/reader checks remain separate from
+specialist execution and activation.
+
+Fresh Knowledge and Memory installation custody now has fixed signed migration
+capture and separate schema and database-original phases. The supplied domain
+selects a fixed profile; separately protected custodian originals authorize each
+transition. Unchanged domain migrations M1/M2 create the schema, immutable
+checksum/schema-origin metadata and an empty original relation. A later witnessed
+transition inserts the exact original and journal locator. Replays observe exact
+rows and never recreate an ambiguous dispatch. See
+[domain installation custody](docs/development/domain-installation-custody.md).
+Local source and installed qualification are separate from enrollment, allocation,
+provider deployment and runtime authority. The composed application installation
+now selects M68/postconditions 18 and Knowledge/Memory M3/postconditions 2. Earlier
+M66 and M1/M2 custody evidence retains its original scope.
+
+Shared policy contracts now require a distinct model-call ceiling in task budgets
+and signed agent profiles, plus seven explicit global/tenant allocation dimensions.
+The pure compiler preserves conservation and complete policy digests; agent
+diagnostics compare requested model calls with the signed ceiling. Project-defaults
+commands admit first CAS zero, responses start at revision one, and the singleton
+GET exposes no pagination. Schema mirrors and generated frontend contracts agree.
+Persisted model-call accounting and verification-grant production remain separate
+integration gates; these shared contracts establish no spending or dispatch authority.
+
+The [project-purpose defaults API](docs/contracts/behavior/model-provider-administration.md#authored-project-purpose-defaults)
+stores complete authored selections through current authorization, strict wire
+validation, atomic CAS and original-result retries. Ordinary migration 63 adds
+immutable revisions, eight scoped members and a contiguous head; its historical
+installation postconditions 13 remain included in current postconditions 16.
+Migrations 1–62 remain unchanged. Both schema
+verifiers check complete column and CHECK definitions and enforcement; insertion
+rejects noncanonical public bytes before immutable history can commit. Local signed-login
+and PostgreSQL fixtures exercise the actual routes with genuine draft model
+references. Saving defaults performs no active-model resolution, provider call,
+AgentActivation or Run; installed-process and runtime qualification remain open.
+
+Seven inert components are composed with these shared contracts: Semantic,
+Knowledge, Retrieval, Memory, Automation, Email and Context. Lineage and
+Automation retain unchanged consumed schema definitions under the new whole-schema
+pin. Knowledge profile selection and Context original TaskLaunch validation
+require explicit `max_model_calls` within 1–10,000. Retrieval's private budget
+and Memory's 1–1,000 extraction limit remain separate. Fresh combined package
+checks include retained Knowledge selection; they establish no authenticated
+source custody, migration registration or whole-application runtime authority.
+
+The component counts below describe retained separate runs and are not additive.
+
+The [pure semantic kernels](docs/contracts/behavior/semantic-admission-kernels.md)
+provide Calendar evaluation, complete Lineage validation and Temporal evidence
+selection. Their retained source preparation passed 270 focused checks
+(73 Calendar, 110 Lineage and 87 Temporal), including the corrected current-schema
+pin and raw integer-valued JSON float rejection. Independent source review
+reported no blocking findings. Results retain false runtime qualification.
+
+Calendar previews distinguish a complete window containing exactly the
+requested number of slots from a shorter prefix of a larger schedule.
+Only an additional eligible instant makes a result partial. The scheduling
+owner still has to establish the latest due slot independently.
+
+The ordinary source distribution and wheel preserve six selected files; an
+isolated installation passes three pure-kernel probes. Authenticated producers,
+current owner authority, database and full runtime delivery remain unqualified.
+
+The private [retrieval planning kernel](docs/contracts/behavior/retrieval-planning-kernel.md)
+implements deterministic hybrid fusion and bounded rendered-prefix selection.
+Each candidate must match the admitted tenant, project, scope, authorization
+revision and original admission before ranking. The private receipt adapter
+retains the admission, allocation and tokenizer digests and deducts prior
+consumption. Selection rechecks the reservation and materialization context,
+honors the earliest eligibility deadline and refuses a replacement tokenizer.
+Earlier installed probes cover the previous private interface. Live permission
+checks, cumulative reservations across branches, durable
+settlement and installed service qualification remain open.
+
+The [Memory governance workflow](deploy/temporal/README.md#memory-governance-workflow)
+coordinates an admitted correction or deletion independently of a Case.
+It checks saved receipts before advancing and requires reconciliation
+after an uncertain write. The Activity checks independent journal
+acknowledgments. Restore preparation compares every scoped denial with
+the protected cut. Its Go SDK tests use supplied owner and journal data.
+Durable Memory transactions and live worker registration remain open.
+
+The private [Memory submission checks](src/ai_support/memory/submission.py)
+interpret an existing inbox lookup. A retry can recover its original
+response only with current receipt access and a matching project, producer,
+key and response digest. An uncertain outcome stays unresolved. Polling
+checks its own permission and can report a completed ingestion with
+unavailable indexes. These checks use supplied records and perform no
+database writes or dispatch.
+
+The private [Memory admission binder](docs/contracts/behavior/memory-admission-kernel.md)
+checks an existing accepted ingestion receipt against complete supplied inputs,
+shared Lineage evidence and original extraction-job bounds. Its composed source
+checks passed 302 cases: 105 Memory, 110 Lineage and 87 Temporal. Historical
+binding validation never renews current authority. Eight selected files match
+the source, ordinary sdist, wheel and fresh isolated installation; three
+installed positive paths and six denial controls pass with synthetic inputs.
+Authentic producer and expected-digest custody, durable inbox/accounting,
+current authorization, model dispatch, publication and retention remain
+unfinished. Full governed Memory delivery and runtime qualification remain
+unproven.
+
+The private [Memory recheck](src/ai_support/memory/recheck.py) compares a
+saved extraction with fresh owner observations. A revoked input blocks the
+comparison even when only an earlier summary used it. Changed graph edges,
+reused decisions and attempts to reset the original job also fail. The
+comparison supplies no model or publication authority.
+
+The [Memory revision selector](src/ai_support/memory/recall.py) checks
+historical eligibility and current permission separately. It returns
+revision references with the resolved cut and time gap. It preserves
+conflicting evidence and separates intentions from completed actions.
+Completion needs a matching [receipt and independently checked outcome](src/ai_support/memory/effects.py).
+For workspace facts, the supporting evidence must match the reader and
+current access binding. Each required owner decision must be issued
+during the request. Recall cannot restore access or activate a tool.
+The Memory curator supplies the origin of each revision and the evidence
+for verified claims. A specialist reflection must have a source link and
+independent verification. Ordinary episodes can retain unresolved claims.
+These are private checks on supplied records. They do not authenticate
+the data, fetch content or expose a search endpoint.
+
+The [private Automation admission kernel](docs/contracts/behavior/automation-admission-kernel.md)
+composes Calendar into bounded occurrence proposals over supplied original
+records and owner observations. A buffered slot keeps its first delivery.
+Only that delivery can advance after current authority and budget checks.
+An existing occurrence can return its receipt without purchasing another Run.
+The earlier 207 source checks and eight installed probes covered the prior
+buffer format. The revised buffer has local source tests. Every result
+retains false runtime qualification. Authentic scheduler/current work authority,
+original ledgers, atomic deduplication/persistence and budget ownership,
+Run/Email execution and full-feature delivery remain unfinished.
+
+The [private email kernels](docs/contracts/behavior/email-submission-kernels.md)
+bind frozen MIME to supplied approval/current pins and propose fenced SMTP journal
+transitions. The retained focused source suites passed 550 cases, including cumulative
+header-separator limits. Three Email files match source, ordinary sdist, wheel and
+fresh isolated installation; two installed positive paths, two denial controls
+and nine SMTP transitions pass. These components authenticate no authority and
+perform no transport or durable journal writes. TLS, authenticated producers,
+database CAS, socket quiescence, full installed application and runtime
+qualification remain unproven. Relay acceptance is not delivery, and no result
+permits automatic retry.
+
+The private [observation history renderer](src/ai_support/task_context/observation_page.py)
+builds bounded, chronological pages from authorized records. Encrypted
+cursors preserve the original snapshot and expiry across pages. The size
+check counts the entire response, including metadata and continuation.
+The [private effect history store](src/ai_support/task_context/observation_store.py)
+saves each receipt and its visibility decision together. A lost reply cannot
+expose a hidden result on replay. An uncertain effect requires reconciliation.
+Local PostgreSQL tests use synthetic authority and custody records. The
+table has no numbered migration or runtime grants. The live route, current
+lineage checks, artifact owner and admitted tokenizer remain open.
+
+The private [evidence reader](src/ai_support/knowledge/evidence_artifacts.py)
+searches a registered UTF-8 artifact for literal text. Follow the returned
+anchor for an excerpt and the cursor for the next page. Each page binds the
+original object, workspace, reader, task, authorization revision, purpose and
+recipient. Cursors and anchors retain the earliest deadline. Both source and
+destination policies must approve before search and before release. Treat all
+returned text as untrusted evidence. Local tests use immutable bytes, fixture
+policies and a test counter. The live Knowledge adapter,
+original-source permissions and production token accounting remain open.
+
+The [Context working-state foundation](docs/contracts/behavior/context-working-state-kernel.md)
+provides bounded proposal parsing, owner-only atomic admission and guarded blocked
+snapshots. Retained focused checks passed 183 cases: 127 pure and 56 owner-only SQL;
+18 exact fixture resource sets were independently confirmed absent afterward.
+Ordinary source-distribution and wheel builds, followed by a fresh isolated
+installation, preserve ten selected files; four installed pure probe groups pass
+with 12 package-module origins and bytes verified. Those probes perform no SQL
+operations and do not repeat the 56 fixture SQL cases. Explicit scope selects
+records without granting authority. Genuine Run/TaskLaunch, head/epoch and
+delivered-input producers, numbered migration registration, authenticated Context
+ingress, ready context and runtime authority remain unfinished.
+
+The private [task brief projection](src/ai_support/task_context/projection.py)
+works on a supplied snapshot with its original objective and checkpoint.
+It retains all active claims, constraints, verified receipts, unresolved
+effects, pending work and citations. Only optional evidence references may
+be omitted. It measures the complete response with the manifest digest and
+resource view. A missing input, revoked dependency or mandatory overflow
+returns no usable brief. The live context reader still blocks while current
+authority, storage and lifecycle integration remain open.
+
+The [resource view](src/ai_support/task_context/resource_view.py) checks
+the decision against the task launch and the current control record before
+assembly and again before release. It exposes at most four ranked reasons
+and the allowed work classes. The task receives no observation IDs, raw
+metrics or reservation IDs. A view never authorizes dispatch. Live resource
+observations and response reserves still require qualification.
+
+The [resource recovery contract](docs/contracts/behavior/agent-resource-management.md#explicit-policy-and-continuous-recovery)
+selects explicit qualified reserves, signed policy version 2 and complete continuous
+evidence with preserved stop deadlines. This is source preparation: authenticated
+observation producers, current C-20 authority and runtime qualification remain open.
+
+The implemented pure C3 coverage owner retains the first-ingestion result so
+mixed-batch replay preserves each observation's original receipt and age. It
+checks full registered metric/condition expansion, method receipts and
+conservative interval bounds. Missing custody yields empty coverage after
+available evidence is checked; contradictions and memory_bytes/volume refuse.
+Fallback batch receipts cannot invent an older observation's receive clock.
+The initial combined selection passed 265 tests; two direct comparator controls
+then exposed a callback defect, and the repaired selection passed 267. These
+runs overlap. Independent static rereview reported zero remaining findings;
+the exact C3 source component and current documentation are accepted locally
+after alignment.
+This evidence does not qualify C1, C4, persistence, producers, C-20 authority or
+runtime recovery. Complete fingerprints never authenticate their inputs.
+
+The implemented
+[pure recovery evaluator](docs/contracts/behavior/agent-resource-management.md#pure-recovery-correspondence-api)
+retains interval heads and limits, replay/reset cutoffs, sticky lease/restriction
+history and original stop deadlines. The final four-suite pure run passes
+640 cases, including all 626 prior cases and 14 new storage-bound controls.
+The final independent static rereview reports zero material findings.
+
+Its native cancellation guard checks the exact Event/two-entry dict layout and
+built-in `dict.__sizeof__(state) <= 1024` before scanning, then exact string
+keys and boolean flag. It rejects sparse retained tables without caller callbacks,
+preserves the original Event and passes it to C1. This is a representation/scan
+bound, not a RAM quota. The guide retains original failures and repair evidence.
+Candidates grant no dispatch, reservation release or runtime recovery clearance.
+C5 persistence, authenticated producers, current Run/lease/resume authority,
+physical qualification and original deadline translation remain separate owners.
+
+The selected [durable resource custody contract](docs/contracts/behavior/agent-resource-management.md#c-20-retained-state-cas-and-stop-deadlines)
+defines twelve private records, five original-byte envelopes, seven transaction
+APIs and ten tables with owner-only scope, common locks and finite closure
+reserves. Store APIs require explicit original schema bytes; isolated store/schema
+source preparation precedes the separate numbered-migration/native acceptance.
+Recovery custody fixes exact reservation snapshot bytes and six-role original
+joins, including complete Run cancellation evidence and the original clock pin;
+it supplies no external current-authority or runtime qualification.
+The implemented pure record/request codecs preserve all 34 original
+dataclass value types and unchanged public receipt bytes through ByteRecord.
+Their focused run passes 243 tests: 228 codec cases plus 15 existing strict-JSON
+cases, including real original-owner pure interoperability. ContractRegistry
+is a dependency, not a serialized value. Derived evidence lists preserve up to
+256 clock IDs and 65 qualification IDs; shared method receipt IDs require
+matching digests. The separate RegistrationReceipt <=64 field is unchanged.
+
+A complete snapshot over 16 MiB, built from 40 ingestion requests, retained
+2,560 observations without truncation; an exact 16 MiB request passed and one byte
+over refused. The 128 MiB raw / 256 MiB encoded standalone ceilings have
+arithmetic preflight controls, not full-size allocation or measured storage
+proof. Three independent-review findings were repaired: request string admission
+before hashing, nonempty recovery metric keys, and original interval limit and
+counter bounds. The repaired selection passes 243 tests; independent re-review
+reports zero remaining findings. This is local pure component evidence. Existing
+C1/C3/C4 source evidence remains separate; C5 persistence, SQL validation,
+original producers, current Run/lease authority and runtime qualification
+remain open. No codec result grants dispatch or reservation release.
+
+The [local revocation trials](docs/development/human-identity-leases.md#migration-verification-and-remaining-gates)
+check logout on two API processes and preserve an administrator's M66
+revocation through the ordinary M71 upgrade. A new revocation that cannot
+store its receipt returns HTTP 503. The targeted session remains usable.
+Operators must treat that response as a failed revocation.
+
+The selected [human identity lease contract](docs/development/human-identity-leases.md)
+defines original publication from verified OIDC login and immutable current SQL
+revocation facts. Its pure record module now implements six private factories,
+five inert immutable native records and unchanged public canonical lease bytes.
+The focused local run passed 300 tests (285 new plus 15 unchanged strict-JSON
+controls), with no material issue in independent static review. Human identity lease SQL/auth and revoke-all integration now uses ordinary
+application migration 62 and installation postconditions 12. Local ordinary-wheel
+qualification passed 153 distinct cases across 154 executions: pristine/catalog
+checks, combined migrations, signed-fixture HTTPS identity flows and retained
+capacity enforcement. Independent cleanup verified all 136 fixture owners absent.
+Snapshot floor reads preserve SELECT-only runtime privileges under the existing
+tenant guard. This evidence qualifies the frozen local implementation and catalog
+path; it does not establish production/cloud readiness, external issuer authority,
+complete denial/recovery custody, Run resume, Resource C5 or allocation authority.
+Existing false qualification properties and earlier evidence remain unchanged.
+Pure records still grant no current identity, work, dispatch, resume or recovery
+authority. Bounded retention can refuse new login establishment at capacity.
 
 The [design and delivery map](docs/development/delivery-map.md) preserves all 190
 original slice IDs, current design obligations and the component delivery index.
@@ -30,6 +675,45 @@ check schema provenance, the original platform/pin pair and an unset mutation
 seal while retaining custody through connection cleanup. Import authenticates the
 signed candidate and acquired coordinator, then atomically stores inert desired
 state. Current allocation, spending and activation remain unavailable.
+
+The [allocation-owner prerequisite](docs/development/budget-allocation-owner.md)
+implements a fixed original-custodian purpose and bounded application-only
+inventory across 23 existing tables. Its 501 focused unit tests pass, with
+independent zero-finding review after three reproduced defects were repaired.
+Current-policy refusal and incomplete/unqualified result flags remain intact.
+Migration 61/postconditions 11 is implemented and reviewed. Its affected schema
+selection passes 809 offline tests; separate native trials pass three migration,
+124 schema and seven original-custody cases. Genuine remote-owner fences and
+positive allocation remain open.
+
+The [allocation publication
+records](docs/development/budget-allocation-owner.md#selected-bounded-allocation-publication-records)
+have an integrated nine-path metadata-preparation component covering closed records, finite
+immutable state and controlled protected-store mechanics. A separate catalog correction rejects
+undeclared rewrite rules and passes 49 SQL controls, including ten that failed against the
+original verifier. The composed destination passes 1,803 distinct unit and regression checks
+across allocation and publication, plus a separate 52-case PostgreSQL cohort: 49 allocation
+controls and three publication prerequisite/refusal controls. All phases pass; execution is joined
+and exact resource cleanup is independently verified. These overlapping combined cohorts are not
+added to earlier component counts. Independent composition review found no remaining scoped
+findings. Genuine current assembly, Domain originals, production publication, consumer integration
+and ordinary installed qualification remain open. Current-policy admission stays closed.
+
+The reviewed [immutable project-partition
+declaration component](docs/development/budget-allocation-owner.md#selected-immutable-project-partition-declarations)
+validates conserved maps and passes 449 retained source/synthetic-signature cases.
+Historical missing maps grant no capacity. Genuine retained import, replay and
+conflict remain blocked by M71 enrollment/current-source prerequisites. Declaration
+validation does not establish SQL materialization, project capacity or runtime
+authority.
+
+The bounded current-key transport now passes 11 distinct ordinary-installed
+MinIO/WitnessPeer cases and 336 offline controls, with independent version/readback
+and cleanup verification. Exact CA bytes load before SDK connections while normal
+certificate and hostname checks remain enforced. A strict peer NoSuchKey response
+does not establish authoritative absence or allocation rights. Provider and full
+recovery qualification remain separate; the guide also retains later byte, row
+and canonical-output closure.
 
 The private [current native review compiler](docs/development/current-native-review.md)
 combines that retained desired configuration with exact project draft revisions.
@@ -97,10 +781,23 @@ evidence across replacement and rejects contradictory supplied facts. This pure
 prerequisite does not authenticate its inputs, apply database changes or grant
 recovery authority; persistent replay and successor opening remain unfinished.
 
+The [publication-original
+contract](docs/development/project-model-publication.md#selected-publication-originals) separates
+whole-P preparation from model probes. Its reviewed fourteen-path source-accounting component
+implements operation, idempotency receipt and bound-plan persistence within one original-owned
+transaction, with retained historical replay. Separate successor-catalog registration and positive
+current qualification remain required. Public activate, publication grant/completion accounting,
+relay effects, allocation, executing-gateway and installed qualification remain closed or
+unqualified.
+
 The [staged credential catalog check](docs/development/model-catalog-check.md)
 adds explicit project API/WebUI commands and a registered private gateway path
 for one bounded provider catalog request. Unknown outcomes retain their sender
-claim; discovered IDs grant no inference, credential promotion or activation.
+claim. Discovered IDs grant no inference, credential promotion or activation.
+The control service verifies the gateway boot before any tenant lookup and
+requires the same registration, designation and boot when it reacquires the
+locks. A claim or dispatch must still be eligible after the claim lock wait
+and at the final database check. A late outcome can still be recorded once.
 An explicit continuing gateway owner discovers approved pending operations and
 executes them through the existing claims. Controlled native trials verify
 automatic delivery, scope isolation, pagination and joined shutdown. The
@@ -108,8 +805,30 @@ automatic delivery, scope isolation, pagination and joined shutdown. The
 loads protected original inputs and joins shutdown on Unix signals. Deployment
 installation and inference-runtime qualification remain unfinished.
 
+The [Run control records](docs/development/run-control-records.md) implement four
+immutable private records and two pure canonical byte codecs. They check bounded
+fields and intrinsic fence/resume combinations without consulting current
+authority or a database. The local source suite passes 1,625 tests, including
+15 unchanged strict-JSON checks, and independent source/test review found no
+material issue. This qualifies inert data handling; original Run admission,
+leases, storage, installed-package and runtime qualification remain unfinished.
+
+The [Run owner records](docs/development/run-owner-records.md) implement ten
+inert records, strict original-byte envelopes and two separate pure codecs.
+The composed selection passes 2,288 tests: 378 owner-codec cases and 1,910 existing
+control, human-parser and strict-JSON cases. Independent review found no remaining
+material issue after repairing oversized decoder-selector admission before
+hashing. Three producer/replay record formats remain explicitly refused. Actual
+HTTP target binding, original authority/activation, SQL migration, installed
+packaging and runtime qualification remain separate gates. Existing test counts
+overlap earlier suites and are not additive coverage. Composition replaced an
+obsolete version-1 test policy with the canonical Resource version-2 fixture;
+the production decoder is unchanged and still rejects version 1.
+
 The private [task graph accounting participant](docs/development/task-graphs.md)
 retains immutable lifetime task identities and graph revisions in PostgreSQL.
+Encoding stops before a write would take a command past 16 MiB. The limit
+counts canonical UTF-8 bytes, including JSON escapes.
 It enforces finite DAG limits under original and current policy, with serialized
 replay and revision checks. Protected context issuance, current Run admission,
 queues, dispatch and execution remain unfinished; graph receipts grant no runtime
@@ -117,10 +836,16 @@ authority. Migration 51 starts with empty storage.
 
 The private [physical reservation kernel](docs/development/resource-reservations.md)
 conserves global, tenant and project capacity in PostgreSQL, reserves whole
-vectors atomically and partitions parent capacity among children. Unknown
-ownership retains charges; release requires exact protected evidence. Allocation
-issuance, current Run admission and runtime containment remain separate unfinished
-predecessors. The empty migration enables no execution or public admission route.
+vectors atomically and partitions parent capacity among children. Before
+accessing the database it checks the parent ID, verifies the project allocation
+for a root and limits the encoded vector to 256 KiB. Unknown
+ownership retains charges. Release requires exact protected evidence. The
+[workspace reservation participant](src/ai_support/resource_reservations/workspace.py)
+checks recovery thresholds on both scratch and persistent storage. It reserves
+the workspace slot, CPU, memory, processes, storage, inodes and provider output
+in a single transaction. Allocation issuance, current Run admission and
+runtime containment remain open. The empty migration enables no execution
+or public admission route.
 
 The private [installation issuer](docs/development/installation-issuer.md) joins
 original custodian approval to signed configuration, repository review and target
@@ -205,6 +930,9 @@ the original inventory, and preview fixtures keep tenant budgets outside public
 release artifacts. Local TLS fixture certificates support strict X.509 verification
 without changing product TLS settings. Native signature/render components and installed-wheel checks have separate proof
 boundaries; complete qualification remains open.
+The Case worker uses the Temporal Go SDK v1.44.0 directly. Run
+`make check-temporal` with the prepared module cache to verify the manifest,
+test the Go packages, run vet and build the frontend server.
 
 The [federation disablement API](docs/development/federation-disablement.md)
 fences one connection while requiring the requester to retain current
@@ -258,7 +986,17 @@ six coding-agent products and Git's isolation limits. The Run selection,
 immutable manifest, checkout joins and ref-preview contracts are materialized
 across schema mirrors, OpenAPI and generated frontend types. Focused
 Python/JavaScript checks cover bounded inputs, duplicate repository IDs, Git ref
-spelling, object formats and closed internal records. Registration, preview IO,
+spelling, object formats and closed internal records.
+
+The offline repository verifier checks an assignment, its checkout and the
+submitted changes against independently supplied evidence. It reads complete
+Git trees in memory and compares file contents, executable bits and paths
+against the source and the previous target. Combined verification supports
+disjoint changes with exact file claims. A separate progress report keeps
+each repository's outcome and any outstanding checkout holds visible,
+including after cancellation. These checks require the controller to provide
+authenticated inputs and leave Git references and resource charges untouched.
+Registration, preview IO,
 Run admission and isolated execution remain pending implementation and
 qualification; the UI does not expose repository selection yet.
 
@@ -367,7 +1105,19 @@ Kubernetes trial additionally verifies the installed pending worker, restricted
 Pod execution, exact package inventory and normal termination. It does not qualify
 combined chart delivery, issuer enrollment, queue/build admission or Case application.
 
+The selected [original registration contract](docs/contracts/behavior/asa-aep-api-boundary.md#original-case-worker-registration)
+adds bounded enrollment/evidence custody in the shared identity registry. Inert
+records and schema preparation precede registrar composition, a root-allocated
+migration and native qualification; enrollment grants no Case application.
+
 The local worker credential command is integrated with 62 focused passing tests.
+The [finite purpose extension](docs/development/worker-purpose-credentials.md)
+prepares six separate worker credentials. The current registrar can start
+credential observation for initial Case creation, Case messages, command
+loading and generation sealing. Both Jira purposes must be refused before
+observation. The historical parser and transaction-local current reader
+still accept only initial creation. Preparation alone grants no authority.
+
 The initial agent-validation backend is integrated with 196 component passes,
 including eight original-signature cases. A fresh trial of all seven native
 HTTP/PostgreSQL cases now passes with complete handoffs, independent cleanup and
@@ -518,6 +1268,9 @@ closed registration/source inputs and physical deployment scope, preserve immuta
 pins, and compute absolute deadlines. All 208 focused declaration tests pass.
 The [ticket API](docs/development/case-intake-api.md) implements initial
 admission, receipt recovery and authorized detail with current authority checks.
+New tickets require notification storage that remains outside the ordinary
+migration sequence. If that table is absent, intake rolls back and returns
+503. Positive intake on the current schema remains open.
 Its source review and 389 combined unit/adjacent checks pass. The initial SQL
 locking defect is repaired; all 30 native criteria have passing outcomes across
 three declared trials, with prior failures retained. This component proof predates
@@ -544,6 +1297,10 @@ in AEP, under their own permissions.
 The shared AEP/ASA WebUI foundation includes persistent area navigation and
 explicit project-scoped routes. Authorized project users can browse the nine
 release profiles and preview their starting content, or choose Custom in AEP.
+The API and editor verify profile content before use. Switching a profile
+or page asks before discarding edits. Decision Advisor, Troubleshooter and
+Judge show model requirements and the limits of each role. Provider
+selection and recommendation evidence remain unavailable in this editor.
 The API supports durable agent draft creation, listing and revision with current
 authority and retry checks. The WebUI saves new conversation-only drafts from a
 profile or Custom, with explicit resource, budget and safeguard choices. It lists
@@ -551,23 +1308,35 @@ saved drafts and revises purpose, resource/budget references, three requested
 usage limits and independent Safeguards through Purpose → Capabilities → Review,
 preserving other settings. Both editors identify the current step and move
 keyboard focus to its heading on step transitions while retaining entered values.
-The saved-revision Disable action clears the active
-pointer while retaining immutable history; uncertain retries retain their exact
-key and payload. Profile selection alone saves nothing.
+Review shows requested access, usage limits and any amounts above the declared
+budget. Saving keeps the requested values. New drafts and edits appear as
+untested. The saved definition does not report test results or effective access.
+The saved-revision Disable action clears the active pointer while retaining
+immutable history. An unconfirmed save or disable keeps editing paused when
+you return in the same session. Choose **Check latest revision** to recover
+current state. Only the original editor retains the retry key and payload.
+Profile selection alone saves nothing.
 The implemented [configuration check](docs/contracts/behavior/platform-and-agents.md#durable-agent-configuration-check)
 uses a protected signed candidate and explicit unresolved-authority blockers.
 Configuration activation, workflow execution and ticket resolution remain
 pending. See the
 [profile catalog guide](docs/development/agent-profile-catalog.md) and
 [agent draft guide](docs/development/agent-drafts.md).
+Draft creation and revision check nested token limits, safeguard and helper
+budgets, and helper and connection revisions before replay. A decimal
+temperature remains valid.
 The [saved tool-setup API](docs/development/agent-tool-setup.md) stores a private
 return context for an exact saved draft, with independent setup revision checks
 and immutable retries. The saved draft's Capabilities step now saves that context
 before opening existing project tools. Reloading and selecting the matching
 project recovers the private context; returning opens the exact agent at
 Capabilities. Stale contexts remain readable but require review and an explicit
-fresh save before setup continues. Installed tool references and automatic tool
-selection remain pending.
+fresh save before setup continues. If a save is unconfirmed, use **Check saved
+tool setup**. Returning to the editor in the same session preserves the check
+without resubmitting the request. Installed tool references and automatic
+tool selection remain pending. Historical migration checks use the original draft
+and setup SQL writers. A separate HTTPS check saves a context at M66 and
+recovers it after the ordinary upgrade to M71.
 Draft revisions now reject integer-coercing inputs before retry lookup and enforce
 the safe-integer ceiling under the existing lock. Causal tests and ten actual
 local HTTPS/PostgreSQL cases verify the repair; drafts remain inert.
@@ -707,6 +1476,12 @@ local component cases pass on its frozen candidate, with installed-origin and
 independent cleanup checks. Subsequent contract changes have separate focused
 validation; this result does not qualify deployment or the complete foundation slice.
 
+The [authenticated API](docs/development/foundation.md#authority-and-storage)
+returns HTTP 503 if the service lacks permission to store a required
+idempotency receipt. The transaction rolls back. On an unenrolled M71 database
+new project creation remains unavailable. An authorized caller can still
+recover a matching unexpired receipt retained through the upgrade.
+
 The [tenant-budget content check](docs/development/tenant-budget-content.md)
 binds canonical private policy bytes to signed configuration, verifies deployment
 identity, and reuses the existing allocation checks. Public release signatures
@@ -733,17 +1508,56 @@ checks protected C10 history across a deployment's environments through the
 original database owner. It reconciles cumulative counters with full grant maxima,
 including completed and revoked grants, and bounds streamed input and output.
 Its private observation remains incomplete and grants no spending authority.
+Retained v1 template and plan decoding is fixed independently of current
+admission parsers; missing model-call evidence remains unavailable.
 
-The private [domain spending participant](docs/development/domain-budget-reservations.md)
+The historical [domain spending participant](docs/development/domain-budget-reservations.md)
 retains token, tool-call and cost reservations across application, knowledge and
 memory databases. Protected root/child envelopes conserve allocations; retries,
 unknown outcomes and one-way fencing retain their charges. Empty protected
 allocations and missing admission/dispatch owners keep ordinary spending unavailable.
 
+Its reviewed [forward model-call
+amount](docs/development/domain-budget-reservations.md#forward-amount-component-evidence)
+implements strict four-amount source accounting through eight paths. Retained
+evidence passes 339 component cases plus one separate reference check; the
+composed destination passes all 251 backend cases with independent cleanup.
+Local catalog transitions and synthetic reservation positives have distinct
+limits. Application73 remains conditional on accepted Archive72; registration,
+genuine funding, settlement and current/installed/runtime authority remain open.
+
+The selected [application and C10 funding continuation](docs/development/budget-allocation-owner.md#selected-application-domain-funding-original) requires a separate custodian-approved funding purpose, immutable allocation/project originals and one transaction for exclusive reservation, grant and association. It preserves existing debit owners and uncertain holds. Source preparation, genuine bootstrap/funding, ordinary installation and current/runtime qualification remain distinct; current-policy admission stays closed.
+
+The selected application project-partition continuation retains immutable originals, materializes the signed limits through the genuine current project transaction, and accounts for allocation, partition and funding effects through one shared source owner. Implementation and qualification remain separate from the reviewed declaration component. Genuine execution still requires the original-backed publisher participant, supported current custody/accounting and ordinary catalog closure; current-policy admission remains closed.
+
+The pure funding/partition records and forward source projection have reviewed
+source-unit implementations. The allocation-owner guide now fixes their closed
+source identities and same-grant replay, plus atomic C10 completion/Q ownership.
+Genuine funding, complete SQL catalogs and installed/runtime qualification remain
+separate unfinished work.
+
+Local custody, funding source-family records and capture ordering now have
+reviewed source components and passing combined destination tests. The
+[capture comparison](src/ai_support/knowledge/capture_order.py) preserves a
+known provider version through incomplete records and checks comparable
+deletion evidence before proposing removal. The source owner must still
+authenticate observations and recheck the current head at publication. The fixed
+funding predecessor validator is selected for complete catalog comparison;
+genuine funding, ordinary installation and runtime qualification remain open.
+
 The [runtime-content compiler](docs/development/runtime-content-templates.md)
 renders a fixed C-21 template with explicit image and resource bindings. Its 208
 focused cases and installed-package CLI smoke pass; the output remains unqualified
-and creates no Pod. The
+and creates no Pod. The [project placement check](src/ai_support/project_execution.py)
+compares a ready project binding with the current namespace identity,
+dedicated service account, policy and quota observations. It requires a
+resource decision permitting a new task under the deployed runtime profile.
+The [coordinator content check](src/ai_support/coordinator_content.py) joins
+that placement to the original template, release manifest and launch image.
+It rejects extra containers, credentials and resource changes. The controller
+still owns live verification, the execution lease and Pod creation.
+
+The
 [extension package validator](docs/development/extension-package-validation.md)
 checks bounded instruction-only ZIP bytes and their external manifest with 152
 passing cases. Structural validity grants no installation or execution authority.
@@ -799,9 +1613,11 @@ they do not establish database atomicity or runtime authority.
 
 The [authoring contract checks](docs/development/authoring-contracts.md) exercise
 the original positive and negative examples through the product validator and
-generated frontend schemas. Start/setup and workspace binding definitions retain
-their canonical fields and closed shapes; generated contracts do not activate
-their future workflows.
+generated frontend schemas. They compare all 14 generated authoring definitions
+with the canonical schema, including the installation reference and the three
+tool-setup objects. Saving setup and running tools require separate runtime
+checks. The draft trial uses the invocation tables supplied by migration 68
+and checks their initial state before attempting project creation.
 
 A frozen combined candidate passes 256 focused frontend test executions,
 generation and type checks, a production build and 17,903 static assertions.
@@ -830,9 +1646,14 @@ installation or execution authority.
 The [inert installation API](docs/development/extension-installation.md) now retains
 an exact quarantined object version with a separate external manifest. Explicit
 validation records structural results, and scoped list/detail and disable/remove
-operations preserve durable revisions and artifact references. Local source,
-ordinary installed-package and browser checks pass; full-slice qualification
-remains open. Structural success grants no activation or execution authority.
+operations preserve durable revisions and artifact references. The installation
+guide records earlier source, installed-package and browser results. For a
+configured upload, the isolated Python subprocess must be able to import the
+product independently. Installed checks cover the first upload to an upgraded
+project, exact retry and conflicting bytes, and preservation of disabled and
+rejected records. A new installation and a new project each require a separate
+admission receipt. Without enrollment, both requests fail on migration 71.
+Structural success grants no activation or execution authority.
 
 Instruction-only content qualification extends that path with an explicit test
 and scoped historical evidence. It re-reads the retained ZIP without repacking,
@@ -848,11 +1669,20 @@ receipts and evidence retain explicit scope, while sharing the existing bounded
 uncertainty and file owners. Mandatory candidate metadata does not establish
 active inheritance; activation and runtime consumption remain unfinished.
 
-Local verification passes all 2,961 frontend tests and a clean tenant-only browser
-journey without a project. Separate fault trials verify scoped response refusals,
-one-effect original retries, retained uncertain outcomes and actual permission
-revocation with current-access refresh. Independent state and cleanup checks pass;
-these instruction-content checks do not close full S015 acceptance.
+In Agent Execution, choose **Load runs** to inspect an active project's
+Runs, then open a group and choose **Versions** for a task. The panel
+shows the bundle and artifact digests reported for that task. Each request
+loads up to ten records. **Stop loading** interrupts only the read. These
+[Run views](frontend/README.md#inspect-runs) have been tested with simulated
+responses. The serving API and execution workflow remain unqualified.
+
+The installation guide shows Source, Inspect, Access, Test and Install.
+Before admission, review the exact tenant, project when applicable, source
+artifact, package version, skill count and requested agent roles. Choose
+**Edit candidate** to return to the form. Missing permissions are explained
+separately. Activation remains unavailable. The earlier tenant-only browser
+journey and fault trials are recorded in the installation guide. A metadata
+refresh cannot recover a lost command receipt after a browser restart.
 
 The Agent Execution project view now provides a ZIP upload panel for users with
 current tool-install permission. Selected files survive navigation within the
@@ -863,7 +1693,10 @@ installation or activation.
 
 The [private file API](docs/development/private-workspace-uploads.md) admits uploads,
 stores and scans their exact bytes, publishes immutable workspace revisions and
-downloads committed files. Publication uses a complete manifest and current-head
+downloads committed files. Readiness and subsequent reads require the accepted
+scan for the original user's file and exact storage version. Downloads and
+internal document reads stop if that source changes during transfer.
+Publication uses a complete manifest and current-head
 CAS; it performs no object-store write. Generated clients, permission mappings,
 the [storage adapter](docs/development/workspace-custody.md) and
 [local text scanner](docs/development/local-upload-scanner.md) are integrated.
@@ -894,6 +1727,17 @@ tool name on different servers; names still cannot collide within one server.
 Its separate model-setting helper checks explicit choices against supplied
 capabilities and returns compatibility diagnostics. It supplies no defaults or
 eligibility and performs no provider or lifecycle operation.
+The current version-2 resource policy compiler shares one semantic reducer with
+configuration consumers and retains complete immutable qualification/recovery
+data. The focused source run passed 448 pure cases, followed by independent
+review with no confirmed material findings. Its accepted independent design
+predicate remains separate source proof. Nine current signed-assembly cases are
+authored and statically checked only. The exact C1 source component and its
+current documentation composition are accepted locally, with separate local C3
+source acceptance; native configuration composition and runtime qualification
+remain pending. C4 pure source evidence is recorded above. See the
+[resource contract](docs/contracts/behavior/agent-resource-management.md#compilerconfiguration-source-evidence).
+
 The [authoring options API](docs/development/agent-authoring-options.md) supplies
 current-authorized resource and budget choices from explicit immutable startup
 configuration. It shares profile validation with the compiler and exposes no
@@ -905,7 +1749,9 @@ design-validation tooling.
 The [release manifest verifier](docs/development/release-manifest-verification.md)
 authenticates exact supplied bytes using independently trusted keys and a pinned
 local Cosign executable. Artifact evidence, desired-state import and deployment
-activation remain separate obligations.
+activation remain separate obligations. Uncertain verifier cleanup preserves the
+original exception, process handle and retained directory through the manifest
+facade; it cannot become a successful verification.
 The composed [inventory verifier](docs/development/release-inventory.md) binds
 catalog/schema bytes and declared dependencies. The
 [local payload verifier](docs/development/release-artifacts.md) additionally
@@ -915,6 +1761,9 @@ The [chart inspector](docs/development/release-archives.md) composes that chain,
 rehashes exact chart bytes and inspects bounded gzip, TAR and YAML contents.
 It records metadata and file presence without extracting or executing charts;
 dependency closure, rendering and runtime qualification remain separate.
+The selected [packaged dependency contract](docs/development/release-chart-dependencies.md)
+defines the next offline closure boundary and its source/installed revalidation;
+its retained preparation is not yet delivered or qualified.
 The [evidence byte binder](docs/development/release-evidence.md) checks declared
 subjects, required report kinds and exact files, keeping issuer authenticity and
 qualification conclusions separate.
@@ -997,14 +1846,28 @@ automatic cleanup in this increment.
 The [credential UI](docs/development/model-credential-ui.md) stages a key from a
 visible model draft and provides explicit submission status and reconciliation.
 Its masked field clears before dispatch, and session recovery retains metadata
-only. The frontend tests and production build pass; the actual API/browser trial
-remains separate.
+only. The editor verifies each connection's settings digest before staging.
+A changed connection pauses new actions. Catalog status must refer to the
+original staging operation and its observed generation. The offline browser
+trial uses intercepted replies. Live custody and provider checks remain separate.
+
 The [historical login fixture](docs/development/login-historical-qualification.md)
-is separately qualified against the current storage SDK dependencies while
-preserving its original producers, inventory and earlier acceptance evidence.
+checks the original producer against the current package inputs. The upgrade
+test preserves every original migration row and timestamp, checks Application
+through version 71 and Knowledge and Memory through version 3, then verifies
+that replay leaves all three ledgers unchanged. The original inventory and
+earlier acceptance evidence remain intact.
 The current [OIDC validation tooling](docs/development/oidc-login.md) also verifies
 the exact Markdown package with a qualified official Node runtime; this tooling
 check remains separate from a new complete login run.
+
+The [session lifetime trials](tests/integration/backend/test_oidc_session_lifetime.py)
+exercise the HTTPS API with a local signed issuer. Sign-in lasts at most
+one hour and ends earlier when the ID token expires. Browser activity can
+refresh the 30-minute idle deadline only within that limit. A refused exchange
+does not extend access. Sensitive reauthentication rotates the session and
+limits the new proof to five minutes or less. External directory propagation
+and organization MFA policy still require provider qualification.
 
 The [project model configuration API](docs/development/project-model-configurations.md)
 stores inert candidates against explicit startup approvals and same-project
@@ -1013,7 +1876,9 @@ limits and rechecks binding-change authority on receipt replay. Capabilities
 remain Not checked. The shared [model configuration editor](docs/development/project-model-configuration-ui.md)
 lists, inspects, creates and revises these candidates in AEP. It keeps
 limits explicit, preserves revision CAS and exact retries, and reads the current
-head after a save. Saved configurations can be validated locally with exact
+head after a save. A revision receipt must preserve its active predecessor
+and protected credential generation. If the list shows a changed binding,
+refresh current detail before editing. Saved configurations can be validated locally with exact
 saved-revision receipts and read-only operation refresh. This leaves capabilities
 Not checked and grants no runtime access. Saves, validation and disablement share
 an uncertainty barrier across navigation. [Reviewed draft disablement](docs/development/model-configuration-disablement.md)
@@ -1045,6 +1910,13 @@ it never resumes the old command after login. Focused UI and actual response
 composition tests and two controlled frozen browser scenarios pass. Real-provider,
 deployment and complete OIDC qualification remain pending.
 
+**Federation upgrade limits.** The local write trials start at migration 66.
+After upgrading through migration 71, active providers still accept new sign-ins
+and authorized callers can replay saved activation receipts. Disabled providers
+stay disabled. New reservations, revisions and disablements return HTTP 503
+when the runtime role cannot record the required receipt. These requests leave
+the provider and existing sessions intact. The tests use the registered grants.
+
 The [custom role API](docs/development/custom-access-roles.md) creates and edits
 bounded tenant-owned roles, enforces revision checks and applies current
 permissions to both group-assignment paths. Empty roles grant no access;
@@ -1074,6 +1946,23 @@ The pure [workload selector](docs/development/deployment-selection.md) derives
 enabled workloads and deployment units from explicit configuration and catalogs,
 including diagnostic targets independently of observability mode. It validates
 operator, namespace and optional-component dependencies without target access.
+
+The private [diagnostic query check](src/ai_support/diagnostic_query.py)
+compares a registered read with the generic Grafana read profile, current
+task permissions and the product telemetry namespaces. It checks supplied
+usage against the original limits. The [observation check](src/ai_support/diagnostic_observation.py)
+distinguishes measured zero from empty, missing or denied data. It withholds
+coverage metadata after denial. These checks exercise supplied records
+only. They do not contact a backend, reserve capacity or qualify a route.
+
+The [diagnostic result check](src/ai_support/diagnostic_result.py)
+rebuilds the task context and checks each observation against the admitted
+incident, current access and original evidence. A supported cause still
+needs independent verification. The [referral review](src/ai_support/diagnostic_referral.py)
+keeps the original root in charge of sibling investigations. An exact retry
+reuses its prior child identity. A repeated question without new evidence
+stops before another reservation. Both checks rely on authenticated inputs
+from the controller and neither launches work.
 
 `make sync` installs all three locked Python environments and both frontend npm
 lockfiles. `make check-offline` checks portable components, both installed Python
@@ -1114,11 +2003,27 @@ The [integration identity API](docs/development/integration-identities.md) creat
 and reads project-owned intent records. Creation requires both integration and
 credential management authority; every record starts unverified. Local
 HTTPS/PostgreSQL checks cover persistence, restart, retries and isolation.
+The restart and upgrade trials create the records at M66 and check replay
+at M71. A session that expires while a retry waits for its receipt gets
+HTTP 401 without the original Location or expiry.
 The [connection reservation API](docs/development/credential-connections.md)
 creates and reads immutable, project/environment-owned proposals, capturing an
-exact identity intent when authentication is requested. Local native checks pass;
-records remain reserved with configuration review required. Provider ownership,
+exact identity intent when authentication is requested. The initial record
+remains reserved with configuration review required. Provider ownership,
 credentials, enrollment and activation remain separate operations.
+For an authenticated reservation, a project agent administrator also needs
+integration and credential management. An authorized retry returns the
+original receipt even after disconnect. Reusing the same key with a changed
+identity or environment returns HTTP 409. An unused key requires a matching
+identity in the selected project and environment.
+
+The project change checker compares supplied project settings against
+their pinned predecessor and requires all permissions for the changed
+fields. It also checks where an unchanged profile would send credentials
+after a service edit. Stored ownership, signed review and activation remain
+with their respective owners. Local upgrade tests verify that tenant
+governance alone cannot restore access to a project disconnect receipt.
+
 The [identity intent panel](docs/development/integration-identities-ui.md) and
 [reservation panel](docs/development/connection-reservations-ui.md) now expose
 these APIs in the explicitly selected AEP project. The combined mounted candidate
@@ -1140,6 +2045,10 @@ namespace policies. The API accepts only its application credential. The
 conformance command and its shared-cluster recovery limits. Implementation still
 requires its documented acceptance checks; this text is not a test result.
 Replay checks compare complete growing ledgers in every domain.
+
+Omit `application_project_id` on `GET /v1/session` to request tenant scope.
+Empty or malformed selectors return `400 invalid_input`. Database transactions
+reject malformed scope identifiers before opening a transaction or savepoint.
 
 The local TEN-01 checks cover two tenants with two projects each, non-owner
 forced RLS, transaction-pool reuse and retries, scoped API routes and separation
@@ -1290,6 +2199,12 @@ requirement/feature mappings. The functions consume trusted observations and
 return pure decisions. Signature authenticity, transaction/locking integration,
 provider and Temporal execution, and live activation remain separate obligations.
 
+The [Responses stream checks](docs/development/admission-predicates.md#responses-function-call-streams)
+compare a retained Run dispatch with both original request bodies. They
+return proposed calls only after every argument, identifier and terminal
+event matches and the transport owner confirms closure. A rejected batch
+leaves execution and spend for the owning services to reconcile.
+
 ## Public-web admission
 
 The [public-web admission guide](docs/development/public-web-admission.md)
@@ -1299,16 +2214,41 @@ Research, local checks and all 24 W-01-C4 requirement/feature mappings. The pure
 predicate compares caller-authenticated observations and always returns
 `qualified_for_runtime=False`. Provider execution, authentication, credential
 custody, grants, budgets and durable Research job limits remain separate work.
+The [passive read calculation](docs/development/public-web-admission.md#passive-read-cost)
+prices one attempt at its qualified maximum and checks the proposed budget
+request. The caller still has to acquire the hold.
+The [direct result checks](docs/development/public-web-admission.md#direct-retrieval-results)
+preserve per-URL failures and result order, flag missing or truncated content
+and keep Search and Map leads distinct from retrieved pages.
+The [routing and claim checks](docs/development/public-web-admission.md#search-and-extract-routing)
+reuse known pages, bind new requests to a disclosure decision and compare
+reviewed Extract excerpts with current Knowledge access. They report stale
+or conflicting evidence without fetching pages or publishing claims.
+The [Research checks](docs/development/public-web-admission.md#research-requests-and-reconciliation)
+bind an approved brief and model to one investigation scope, compare the
+proposal and policy grant with the current budget quote, and keep a hold
+when execution or cost is unknown. Generated reports remain unverified leads.
+These checks rely on supplied records. The effects owner still has to consume
+grants, persist reservations and reconcile provider responses.
 
 ## Task permission reviews
 
 The [task permissions guide](docs/development/task-permissions.md) documents
 immutable review validation, full and approval-only disclosure, independent
-authorization purposes and authenticated approval command admission. Decisions
-return durable received receipts with current-authority retry and polling;
-workflow application, upstream grants and target execution remain separate.
+authorization purposes and authenticated approval command admission. A retry
+rechecks the caller's authority for that purpose after waiting for the receipt
+lock. The upgrade tests cover retained receipts and safe rollback when storage
+refuses a new receipt. Workflow application, upstream grants and target
+execution remain separate.
 The guide includes the complete local conformance command and all 24 W-01-C7
 requirement/feature mappings with their remaining obligations.
+
+The private [proposal preparer](src/ai_support/task_permissions/proposal.py)
+uses authorized metadata to compare a control-only request with the previous
+manifest. It identifies which operations changed without contacting a target.
+The [passive read check](src/ai_support/task_permissions/passive.py) rechecks
+existing approval, current rights, lease and call limits for an exact
+registered read. Neither check issues access or executes the operation.
 
 ## Information boundary checks
 
@@ -1325,6 +2265,16 @@ custody, deployment, final artifacts or public release.
 The [specialist contract guide](docs/development/specialist-contracts.md) describes
 backend/client validation, immutable binding choices, generation and the complete
 local specialist acceptance lane. These checks grant no runtime authority.
+The backend and frontend tests use the same five pinned launch examples.
+Each test supplies one model call only to an exact copy of the corresponding
+frozen example. Requests without the required limit still fail validation.
+The artifact probe checks the reviewed package inputs, compares source
+and wheel resources, and passes their digests to the installed consumer.
+The migration permission file and current access contract have separate
+resource names and checks.
+The generated API check compares every original member, verifies the
+reviewed additions and follows the current runtime dependencies back
+to the canonical domain schema.
 
 ## Prompt-cache contract foundation
 
@@ -1333,10 +2283,292 @@ documents the ten generated server/client contract roots, strict shape validatio
 the pure exact-profile option predicate and reproducible generation/check commands.
 Local conformance covers synthetic observations and source consistency; it does
 not authenticate authority, qualify a provider or dispatch model requests.
-Policy, durable execution, browser behavior and measured provider qualification
-remain with W-02, W-04, W-06 and W-08, including full PC-01–PC-12,
-Q-PROMPT-CACHE and I-21 evidence.
+For W-02, the [project policy resolver](docs/development/prompt-cache-contracts.md#project-policy-resolution)
+checks every offered option against the supplied effective policy and the
+qualified profile. A short reuse lifetime cannot substitute for evidence of
+maximum retention. Current authorization, policy publication, persistent
+selection, browser behavior and provider qualification remain open.
+
+The saved-agent editor can review a prompt caching choice for an existing
+explicit model. It checks current model access and rereads the same active
+revision before submitting a changed choice. Current draft model responses
+keep caching unavailable. Local Playwright tests use synthetic responses to
+exercise the available choices. See the
+[saved-agent guide](docs/development/agent-drafts.md#saved-draft-webui).
+
+Local Run checks compare each model and prompt cache choice with supplied
+project authorization and qualification evidence. On resume, a changed
+default leaves an admitted choice intact. Revoked options and mismatched
+task, model or serializer references block the comparison. The controller
+still owns persistence and final dispatch authorization.
+
+For serverless Responses requests, the
+[plan checker](docs/development/prompt-cache-contracts.md#prepared-responses-requests)
+matches the actual body against approved input groups and the token
+reservation. It rechecks all source permissions and resource limits
+before returning the body. Earlier assistant messages and tool results
+require retained producer receipts and complete input lineage. A matching
+prefix alone cannot authorize a request or establish provider savings.
+
+For service requests, the checker binds the approved request, native body,
+domain and reservation to the original service profile. Accounting checks
+count each token class once and preserve unknown spend. These local
+comparisons leave provider qualification and ledger updates to their
+respective owners. See the [service and accounting checks](docs/development/prompt-cache-contracts.md#service-and-accounting-checks).
 
 ## License
 
 [Apache License 2.0](LICENSE).
+
+The [Markdown source/ACL/capture codecs](docs/contracts/behavior/knowledge-retrieval-and-memory.md#inert-markdown-source-acl-and-capture-records)
+now validate inert declarations and exact original bytes. The composed Knowledge
+and Resource checks pass 1,069 tests; all four Resource consumers enforce the one
+current schema digest. Current source custody, authorization, enrollment and
+serving remain separate unfinished work.
+
+The [retained Markdown SourceProfile selector](docs/contracts/behavior/knowledge-retrieval-and-memory.md#retained-markdown-sourceprofile-selection)
+now checks canonical document and registry joins with offline schema validation
+and immutable output. Its retained corrected source passed 1,103 focused/consumer tests;
+nine native Cosign cases are skipped. Independent review found no remaining
+issues. It grants no current source-access or runtime authority.
+
+The [inert gateway process records](docs/development/model-gateway.md#inert-process-profile-and-declared-closure)
+and code/binding comparison are implemented, with 168 current-base unit checks.
+They grant no runtime authority; process qualification remains separate.
+Case registration records separate
+retained-record parsing from protected original-input checks.
+The [protected Case-worker registrar](docs/contracts/behavior/asa-aep-api-boundary.md#protected-registrar-source-delivery)
+now composes the existing credential ceremony, installer observations and shared
+registry with exact historical retries. Its current reader uses the actual mTLS
+peer inside a caller-owned transaction. Controlled local TLS/WSS/PostgreSQL tests
+exercise the real credential filesystem owner and ordinary M65 after a populated
+M64 predecessor. The numbered migration creates empty bindings and preserves
+existing identities; fixed postconditions 16 verify the Case and assignment catalogs
+alongside the retained defaults and duty-policy invariants. The dispatcher checks the actual
+contiguous ledger, applies only missing units and verifies the current catalog on
+replay without historical DDL. Full installation verification additionally checks
+checksum, origin and seal custody. Real Kubernetes/issuer custody, polling, C10
+and Case application remain separate.
+
+The [selected first Case Jira effect profile](docs/contracts/behavior/workflows-and-effects.md#first-case-jira-effect-profile)
+defines separate preparation and effect admission, one retained reservation,
+one acknowledged dispatch and finite reconciliation. Its service-role binding
+and workload purposes require implementation and qualification; documentation
+does not enable Jira writes or establish complete Case workflow delivery.
+
+The selected [Case worker verification](docs/development/case-worker-verification.md)
+uses a separate staged-worker profile in existing I-09 stores. Its initial record
+contribution supplies inert data validation; genuine polling, observation and
+publication remain separate implementation and qualification work.
+
+Model-choice preparation now retains genuine invocation/default provenance and
+verifies fresh-entry and savepoint lock custody. Its local fixture checks do not
+establish model eligibility, successful activation or executing gateway behavior.
+
+The historical application catalog includes M70/postconditions 20. Closed Case
+verification records are integrated; signed installed qualification and genuine
+worker polling remain separate. See the domain-enrollment and Case verification
+development guides for the bounded evidence and next prerequisites.
+
+Reviewed C10 v2 tail preparation and the private 25-source transaction capture
+are integrated. Original-owner model capability records preserve unavailable
+execution evidence, and both Temporal poll RPCs now bind identity, deployment
+and build to the verified peer. Combined checks pass 1,304 Python unit cases
+and 396 Temporal cases. Storage adoption, ordinary writer admission, genuine
+gateway execution and complete Case worker qualification remain separate.
+
+The unnumbered C10 v2 storage owner, forward definitions and independent catalog verifier are
+integrated. They retain the actual owner connection and lease, verify complete history and
+latest grant membership, enforce CAS and original replay, and roll back source/head/tail work
+under the owning savepoint. Positive source growth remains refused. Root integration passes 646
+unit cases; 34 retained PostgreSQL cases separately exercise storage mechanics with explicit
+original-authentication and source-observation fixture seams. These checks do not establish
+genuine enrollment, ordinary writer authority, numbered registration or installed runtime
+qualification. Existing historical migrations and v1 consumers are unchanged.
+
+Case preparation now separates five credential purposes under a shared 768 KiB
+serialized-custody bound and requires four inert service logins with complete
+credential and pool accounting. Authenticated original-wheel source capture and
+nonexecuting expected-code compilation are also integrated. Combined checks pass
+688 application and 38 deployment cases. New-purpose enrollment, command owners,
+ordinary installed behavior and executing-gateway qualification remain unfinished.
+
+## Initial-create Activity component
+
+The Temporal Case component now includes the initial-create Activity, bounded private mTLS
+client and protected credential reader. Empty or whitespace-only certificate chains refuse
+before any network connection and release credential descriptors and locks. The exact composed
+Go inputs have 534 passing leaf tests and 138 passing race checks; these are component checks.
+Endpoint/trust mount production, workflow startup and an installed polling worker remain
+pending.
+
+## Historical inputs and current preparation
+
+Current credential preparation now has separate purpose, input and wire owners. They reuse
+immutable historical record classes while retaining the five-purpose behavior and exact
+original-profile wire bytes. The two historical modules are restored byte for byte; unchanged
+100-, 104- and 108-file migration checks pass. Root integration passes 685 unit cases; retained
+worker evidence totals 761 unique local cases. Registrar evidence uses the declared original M66
+cohort. One unchanged legacy current-tip replay test remains outside that proof, so current-tip
+and installed compatibility remain unqualified. Initial-only registration, shared custody limits
+and all historical migration inventories are unchanged.
+
+## Current resource schema identity
+
+The resource owners consume their fixed packaged schema asset. A bounded
+20-definition correspondence check compares the current schema before configuration
+compilation, allowing unrelated definitions to evolve while refusing changed
+resource semantics. The six historical owners and all 118 closure inputs remain
+unchanged. Source, historical M70 and ordinary installed component checks pass;
+the destination contract/store cohort passes 198 checks after both fixture caller
+corrections. Genuine current database and runtime authority remain separate.
+The resource migration tests use the original M70 catalog for drift and
+rollback checks. The populated upgrade test replays M70 before advancing
+to M71 with the ordinary dispatcher. It checks the original rows and ledger
+timestamps at each step and rejects M70 replay against M71.
+The wheel smoke test checks the fixed asset against its independent size
+and SHA-256 before installation, verifies both archives and calls the
+packaged loader in the installed consumer.
+
+## Current schema admission kernels
+
+The unnumbered current-source forward component now composes M70/C5 with the
+declared v3 delta using an independently frozen catalog. Source and private
+ordinary installed cohorts each pass 97 cases; all 70 historical migration
+checksums remain unchanged. M71 registration and current reader adoption now have
+separate integrated component evidence. Genuine original/enrollment authority
+remains separate work.
+
+The selected M71 registration keeps its fixed migration definitions and catalog
+observer isolated from current installation, reader and controller code. Its
+complete immutable source closure must fit the existing 128-path inventory
+limit, with exact parity to the accepted component and unchanged historical
+checksums. Fresh provenance remains owned by the current installation verifier.
+
+Case-message enrollment is selected as a distinct current purpose. Its forward
+SQL constraints, current credential producer and private command-control pool
+are separate contributions. Existing initial-create records and historical
+migrations remain unchanged; genuine installed message dispatch is pending.
+
+The initial Case writer now acquires foundation before protected relation
+discovery and lifecycle before platform, preserving human authority first.
+Its 114 focused cases and independent review qualify fixture SQL mechanics;
+they do not establish an existing-database upgrade or genuine controller authority.
+
+The current Knowledge lineage, Memory admission and Automations admission kernels bind the
+accepted complete resource schema while preserving exact whole-file rejection. The two owning
+production modules change only their size and digest constants. The exact predecessor schema,
+semantic whitespace changes, reachable constraint mutations and remote references remain
+rejected. Lineage preserves its evidence-envelope digest; Memory and Automations independently
+bind the current schema in their decision fingerprints. Root integration passes all 445 affected
+cases, with independent reviews reporting no findings and the original failed controls retained.
+This establishes offline source behavior only; it does not establish authenticated producer,
+database, installed process or runtime qualification.
+
+The current model-call ceiling contract selects template and plan version 2 with
+an explicit signed `max_model_calls` value. The seven-path implementation passes
+187 destination controls; genuine allocation authority remains unavailable. Controller caller
+composition passes 186 destination unit checks, while the storage oracle still
+lacks its required original input and is not qualified.
+
+The integrated Registry component selects version 4 with required, empty-allowed
+native-protocol and source-capability arrays. The combined schema and pure
+declaration checks preserve historical signatures and explicit Knowledge
+permissions; current metadata, enrollment and grant authority remain separate.
+
+The [historical permission-data
+repair](docs/design.md#historical-permission-data-source-and-installed-component-delivery)
+passes 351 focused destination units, 109 package/preview checks and the same two
+migration cases in source and installed-package environments. Genuine current authority
+remains separate. The selected [Case notification
+original](docs/contracts/behavior/channels-and-public-api.md#case-local-notification-original-and-inbox)
+prepares immutable intake evidence; delivery, the inbox endpoint and terminal sealing
+are separate implementation and qualification steps.
+
+The integrated [ASA execution-selection source
+component](docs/design.md#asa-execution-selection-source-component-delivery)
+provides the bounded configuration carrier and owner-bound publication reader.
+Its retained source cohort passed 406 controls with three signed checks skipped.
+The controlled evidence grants no genuine current authority, ASA workload
+identity or execution authority.
+
+The [pure Case seal codec](docs/design.md#selected-pure-case-seal-records) is
+integrated with 367 passing destination tests and an independent review with no
+confirmed findings. Parsed records grant no authority or proof of commit.
+
+The [pure corpus-grant kernel](docs/design.md#selected-pure-corpus-grant-kernel)
+and its canonical schemas are integrated with 592 passing destination tests.
+Independent reviews found no issues. Genuine grant admission, persistence,
+content authorization and runtime qualification remain separate.
+
+The fixed funding predecessor component is integrated: 122 destination unit
+cases and 99 pure projection controls pass, with 44 separate retained SQL
+controls. The [publisher contract](docs/development/budget-allocation-owner.md#fixed-publisher-source-participant)
+now has a private transaction owner for exact receipt checks. It binds one
+worker to the original connection and checks the protected Funding file and
+joint gate. A first-allocation absence check now matches the verified assembly,
+enrollment and source inventory. The accounting planner checks every column
+of a single new allocation. Missing receipts never trigger a resend. Publication
+stays blocked pending authentic originals, atomic storage and qualified catalogs.
+The private [Funding checks](docs/development/budget-allocation-owner.md#funding-policy-and-installation-checks)
+derive the four limits from the full budget, verify all three activation
+readbacks and distinguish fresh M72 from ordinary M73.
+
+The [bounded process-capture contract](docs/development/model-gateway.md#bounded-execution-process-capture)
+is selected for actual local Linux process observations. The five-file source component is integrated with 238 passing destination tests
+and independent review. Its separately declared Linux trial remains pending;
+capture supplies no genuine launcher, executing-code or runtime authority.
+
+The [authenticated application installation context](docs/development/installation-schema-initialization.md#selected-authenticated-application-context)
+is integrated with 234 passing destination tests through the existing fresh-schema
+child. It does not
+register migrations or authorize upgrades, Case admission or Knowledge writes.
+
+The [publisher-purpose custody correction](docs/development/budget-allocation-owner.md#selected-publisher-purpose-custody-correction)
+is integrated with 2,377 passing destination tests. It keeps publisher and
+observation originals distinct and validates the actual publisher carrier.
+Funding checks cover all five ordered package digests. If the confirmed
+enrollment head changes version after the three domain readbacks, verification
+stops even when the stored bytes are identical.
+Genuine authority and runtime qualification remain separate.
+
+The [corpus-grant admission design](docs/design.md#selected-corpus-grant-admission-and-authorization-delivery)
+selects fixed metadata administration, nonrenewing decisions and original-backed
+revocation delivery. Its fixed Human reader is integrated with 458 passing
+destination cases. The [admission records](docs/design.md#application-corpus-grant-admission-records)
+define five closed shapes for Application data. The private codec, capture
+owner and explicit migration are available for component testing. A private
+receiver checks decision deadlines, denial events and suspension receipts.
+The reader covers six access writers and federation disablement. It checks
+that exactly one journal event and one stored delivery agree at the current
+tenant revision. Disabling a provider fences pending attempts for the tenant.
+[Retention limits](docs/design.md#private-grant-receiver-and-retention-limits)
+reserve space for denials. Installed delivery and grant application remain pending.
+
+The [private role checks](docs/design.md#private-knowledge-role-and-audit-checks)
+extend the project permission list and its audit check together on an exact
+ordinary M72 fixture. Built-in roles, migration registration and runtime grants
+stay unchanged. The reader compares each current role event with the live
+definition or deletion tombstone before deciding whether to revoke access.
+The PostgreSQL fixture verifies that a mismatched audit digest leaves no
+delivery or charge after rollback. A denied delivery insert also rolls back
+the originating role mutation. HTTP idempotency still
+requires a guarded, enrolled writer.
+
+[Fresh Application Archive registration](docs/development/installation-schema-initialization.md#selected-fresh-application-archive-registration)
+uses authenticated installation context for M72 and postconditions v22.
+The context-free dispatcher stops at M71. The earlier checksums are unchanged.
+The combined source passed 1,013 unit tests. Native SQL, signed installation
+and runtime qualification remain open.
+
+The [protected Case verification producer](docs/development/case-worker-verification.md#selected-protected-case-producer-source-contribution)
+includes a private owner and a Go 1.26.11 observer. Isolated tests exercise
+the protocol without contacting a worker. The v4 accounting planner verifies
+physical changes across 32 tables, prior commitments and renewal capacity.
+The private reader requires locks on all 32 tables and checks the combined
+row and byte limits before reading values. Isolated PostgreSQL trials exercise
+the two private relations after advancing the fixture to M71. A second attempt
+for the same verification cannot replace the first observation. The Linux ARM64
+observer tests run without network access or a live Temporal worker.
+Issuance remains disabled pending guarded SQL integration, genuine funding,
+enrollment and installed startup evidence.

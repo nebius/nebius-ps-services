@@ -22,6 +22,123 @@ OWNER_FIELDS = (
 OPERATOR_UNITS = frozenset({"cnpg", "barman", "certificates", "kafka-operator"})
 
 
+def protected_control_packaging_errors(packaging):
+    """Fixed declaration only; no image, toolchain or runtime qualification."""
+    rows = [row for row in packaging["workloads"] if row["id"] == "protected-control"]
+    expected = dict(
+        component_ids=["C-27"],
+        artifact_ids=["image:aep-backend", "chart:aep"],
+        chart_id="chart:aep",
+        owner="lifecycle-jobs",
+        kind="Job",
+        condition="baseline",
+        runtime_profile="job",
+        entrypoint="/opt/aep/venv/bin/python -I -B -m ai_support.deployment_control.control_supervisor serve",
+    )
+    if len(rows) != 1 or any(rows[0].get(key) != value for key, value in expected.items()):
+        return ["PKG_PROTECTED_CONTROL"]
+    for family, kind in (
+        ("image:aep-backend", "image"),
+        ("chart:aep", "chart"),
+        ("tool:aep-installer-toolchain", "tool"),
+    ):
+        artifacts = [row for row in packaging["artifacts"] if row["id"] == family]
+        if len(artifacts) != 1 or (artifacts[0]["kind"], artifacts[0]["origin"]) != (
+            kind,
+            "first_party",
+        ):
+            return ["PKG_PROTECTED_CONTROL"]
+    return []
+
+
+def protected_control_deployment_errors(catalog):
+    """Keep bootstrap after import and independent of verification/activation."""
+    errors = []
+    rows = [row for row in catalog["units"] if row["id"] == "protected-control"]
+    expected = dict(
+        workload_ids=["protected-control"],
+        chart_id="chart:aep",
+        phase=9,
+        needs=["configuration-import"],
+        optional_needs=[],
+        namespace_role="control",
+        kind="operation",
+        owner="deployment",
+        uninstall="retain",
+        multiplicity="operation",
+        postconditions=["protected-control-ready", "no-activation"],
+        release_profile="lifecycle",
+        shared_namespace_refs=[],
+        shared_resource_gvks=[],
+    )
+    if (
+        len(rows) != 1
+        or any(rows[0].get(key) != value for key, value in expected.items())
+        or [row["id"] for row in catalog["units"] if "protected-control" in row["workload_ids"]]
+        != ["protected-control"]
+        or "protected-control" in catalog["excluded_workload_ids"]
+    ):
+        errors.append("DEP_PROTECTED_CONTROL")
+    dependencies = [
+        row
+        for row in catalog["required_artifact_dependencies"]
+        if row["catalog_id"] == "image:aep-backend"
+    ]
+    if (
+        len(dependencies) != 1
+        or dependencies[0]["requires"].count("tool:aep-installer-toolchain") != 1
+    ):
+        errors.append("DEP_PROTECTED_CONTROL_TOOLCHAIN")
+    units = {row["id"]: row for row in catalog["units"]}
+    pending, seen = ["configuration-import"], set()
+    while pending:
+        key = pending.pop()
+        if key in {"activation", "verification", "protected-control"} or key not in units:
+            errors.append("DEP_PROTECTED_CONTROL_DEPENDENCY")
+            break
+        if key not in seen:
+            seen.add(key)
+            pending.extend(units[key]["needs"] + units[key]["optional_needs"])
+    return sorted(set(errors))
+
+
+def protected_control_plan_errors(plan, manifest):
+    """Selected step/image joins, without authenticating the supplied metadata."""
+    controls = [row for row in plan["steps"] if row["unit_id"] == "protected-control"]
+    imports = [row for row in plan["steps"] if row["unit_id"] == "configuration-import"]
+    if len(controls) != 1 or len(imports) != 1:
+        return ["DEP_PROTECTED_CONTROL_PLAN"]
+    step = controls[0]
+    releases = [
+        row for row in plan["releases"] if row["release_instance_id"] == step["release_instance_id"]
+    ]
+    if (
+        len(releases) != 1
+        or step["needs"] != [imports[0]["step_id"]]
+        or step["workload_ids"] != ["protected-control"]
+        or step["phase"] != 9
+        or releases[0]["delivery_owner"] != "helm"
+    ):
+        return ["DEP_PROTECTED_CONTROL_PLAN"]
+    if manifest is None:
+        return ["DEP_PROTECTED_CONTROL_PLAN"]
+    key = releases[0]["artifact_bindings"].get("image:aep-backend")
+    images = [row for row in manifest["artifacts"] if row["artifact_id"] == key]
+    if len(images) != 1 or any(
+        images[0].get(field) != value
+        for field, value in dict(
+            catalog_id="image:aep-backend",
+            kind="image",
+            origin="first_party",
+            transport="oci",
+            digest_kind="oci_manifest",
+            platforms=["linux/amd64"],
+        ).items()
+    ):
+        return ["DEP_PROTECTED_CONTROL_PLAN"]
+    return []
+
+
 def _record(value, fields=None):
     if not isinstance(value, Mapping) or (fields is not None and set(value) != set(fields)):
         raise ValueError("schema")
@@ -833,7 +950,10 @@ def plan_errors(plan, catalog, packaging, manifests, selection, observed_resourc
     The caller must verify manifests/config bytes and observe live ownership. Passing
     this function synthetic dictionaries proves only these deterministic predicates.
     """
-    errors = []
+    errors = protected_control_packaging_errors(packaging) + protected_control_deployment_errors(
+        catalog
+    )
+    errors += protected_control_plan_errors(plan, manifests.get(plan["release_manifest_digest"]))
     recipes = {u["id"]: u for u in catalog["units"]}
     workloads = {w["id"]: w for w in packaging["workloads"]}
     enabled = set(plan["enabled_workload_ids"])

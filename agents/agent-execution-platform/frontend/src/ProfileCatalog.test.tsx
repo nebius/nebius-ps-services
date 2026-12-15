@@ -52,6 +52,8 @@ function session(project: string | null, permission = true) {
       api_schema_digest: "a".repeat(64),
       runtime_event_schema_digest: "b".repeat(64),
       ui_contract_digest: "c".repeat(64),
+      mandatory_duty_policy_sha256:
+        "89b525464d0debead9152a400810bd639c2d41717aa887cf3870fef41b0c0a7e",
     },
   };
 }
@@ -252,3 +254,36 @@ it("ignores a late catalog after a project switch", async () => {
     ).not.toBeInTheDocument(),
   );
 });
+
+it.each([
+  "instructions",
+  "requirements",
+  "digest",
+  "revision",
+  "custom",
+  "nonfinal",
+])(
+  "keeps an inconsistent %s profile out of preview and selection",
+  async (kind) => {
+    const item = structuredClone(profiles[0]);
+    if (kind === "instructions") item.instructions += " Changed content.";
+    if (kind === "requirements") item.model_requirements.reverse();
+    if (kind === "digest") item.digest = "f".repeat(64);
+    if (kind === "revision") item.revision = Number.MAX_SAFE_INTEGER + 1;
+    if (kind === "custom") item.profile_id = "custom";
+    await setup({
+      response: async () =>
+        json(
+          { items: [item], next_cursor: null },
+          kind === "nonfinal" ? 202 : 200,
+        ),
+    });
+    await waitFor(() =>
+      expect(screen.queryByText(/Loading profiles/)).toBeNull(),
+    );
+    expect(
+      screen.queryByRole("combobox", { name: "Agent profile" }),
+    ).toBeNull();
+    expect(await screen.findByText(/Profiles are unavailable/)).toBeVisible();
+  },
+);

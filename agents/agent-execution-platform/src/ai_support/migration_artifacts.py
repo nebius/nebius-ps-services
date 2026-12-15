@@ -25,7 +25,12 @@ from ai_support.configuration_support_instruction_sources import (
     _path as _instruction_path,
 )
 from ai_support.contracts import canonical_json, strict_json
-from ai_support.db.migration_inventory import RESOURCE, parse_inventory
+from ai_support.db.historical_migration_data import (
+    HISTORICAL_PERMISSION_RESOURCE,
+    verify_historical_permission_input,
+)
+from ai_support.db.migration_inventory import parse_inventory
+from ai_support.deployment_control.installation_domain_profiles import domain_profile
 
 # An ordinary 313-member wheel measured 1,006,917 compressed / 4,640,134
 # uncompressed bytes, largest member 1,285,028 bytes. These are explicit ceilings.
@@ -53,7 +58,9 @@ class CapturedMigrationWheel:
     files: tuple[tuple[str, bytes], ...]
 
 
-def inspect_migration_wheel(raw: bytes) -> CapturedMigrationWheel:
+def inspect_migration_wheel(raw: bytes, domain: str = "application_db") -> CapturedMigrationWheel:
+    profile = domain_profile(domain)
+    resource = profile.inventory_resource
     if type(raw) is not bytes or not 0 < len(raw) <= WHEEL_LIMIT:
         raise ValueError("migration_wheel_limit")
     try:
@@ -154,10 +161,17 @@ def inspect_migration_wheel(raw: bytes) -> CapturedMigrationWheel:
                         raise ValueError("migration_wheel_record")
             if recorded != names:
                 raise ValueError("migration_wheel_record")
-            required = {"ai_support/__init__.py", "ai_support/" + RESOURCE, RUNTIME_LOCK}
+            required = {"ai_support/__init__.py", "ai_support/" + resource, RUNTIME_LOCK}
             if not required <= names or not 0 < len(contents[RUNTIME_LOCK]) <= 1024**2:
                 raise ValueError("migration_wheel_closure")
-            parse_inventory(contents["ai_support/" + RESOURCE])
+            if domain == "application_db":
+                try:
+                    verify_historical_permission_input(
+                        contents.get("ai_support/" + HISTORICAL_PERMISSION_RESOURCE, b"")
+                    )
+                except ValueError:
+                    raise ValueError("migration_wheel_historical_permission_input") from None
+            parse_inventory(contents["ai_support/" + resource], domain)
             return CapturedMigrationWheel(
                 _digest(raw),
                 tuple(
@@ -170,7 +184,11 @@ def inspect_migration_wheel(raw: bytes) -> CapturedMigrationWheel:
         raise ValueError("migration_wheel_invalid") from None
 
 
-def describe_migration_wheel(captured: CapturedMigrationWheel, wheel_artifact_id: str) -> bytes:
+def describe_migration_wheel(
+    captured: CapturedMigrationWheel, wheel_artifact_id: str, domain: str = "application_db"
+) -> bytes:
+    profile = domain_profile(domain)
+    resource = profile.inventory_resource
     if type(wheel_artifact_id) is not str or _ID.fullmatch(wheel_artifact_id) is None:
         raise ValueError("migration_wheel_selector")
     contents = dict(captured.files)
@@ -179,7 +197,7 @@ def describe_migration_wheel(captured: CapturedMigrationWheel, wheel_artifact_id
         for path, raw in captured.files
     }
     units = []
-    for unit in parse_inventory(contents["ai_support/" + RESOURCE]):
+    for unit in parse_inventory(contents["ai_support/" + resource], domain):
         if any(path not in records for path in unit.source_paths):
             raise ValueError("migration_wheel_closure")
         inputs = [records[path] for path in unit.source_paths]
@@ -197,16 +215,16 @@ def describe_migration_wheel(captured: CapturedMigrationWheel, wheel_artifact_id
         )
     result = canonical_json(
         {
-            "format": "aep.application-migrations.v1",
-            "domain": "application_db",
+            "format": profile.manifest_format,
+            "domain": profile.domain,
             "predecessor": "absent",
-            "target_version": 60,
-            "runner": "aep.application-schema.v1",
+            "target_version": profile.target_version,
+            "runner": profile.runner,
             "wheel": {"artifact_id": wheel_artifact_id, "sha256": captured.wheel_sha256},
             "runtime_lock_sha256": _digest(contents[RUNTIME_LOCK]),
             "files": list(records.values()),
             "units": units,
-            "postconditions_version": 10,
+            "postconditions_version": profile.postconditions_version,
         }
     )
     if len(result) > MANIFEST_LIMIT:
@@ -214,18 +232,22 @@ def describe_migration_wheel(captured: CapturedMigrationWheel, wheel_artifact_id
     return result
 
 
-def produce_migration_artifact(wheel_bytes: bytes, wheel_artifact_id: str) -> bytes:
-    return describe_migration_wheel(inspect_migration_wheel(wheel_bytes), wheel_artifact_id)
+def produce_migration_artifact(
+    wheel_bytes: bytes, wheel_artifact_id: str, domain: str = "application_db"
+) -> bytes:
+    return describe_migration_wheel(
+        inspect_migration_wheel(wheel_bytes, domain), wheel_artifact_id, domain
+    )
 
 
 def validate_migration_artifact(
-    raw: bytes, wheel_bytes: bytes, wheel_artifact_id: str
+    raw: bytes, wheel_bytes: bytes, wheel_artifact_id: str, domain: str = "application_db"
 ) -> CapturedMigrationWheel:
     if type(raw) is not bytes or not 0 < len(raw) <= MANIFEST_LIMIT:
         raise ValueError("migration_manifest_limit")
     # Exact canonical equality also rejects unknown fields, reorderings and stale checksums.
     strict_json(raw, max_bytes=MANIFEST_LIMIT)
-    captured = inspect_migration_wheel(wheel_bytes)
-    if raw != describe_migration_wheel(captured, wheel_artifact_id):
+    captured = inspect_migration_wheel(wheel_bytes, domain)
+    if raw != describe_migration_wheel(captured, wheel_artifact_id, domain):
         raise ValueError("migration_manifest_join")
     return captured

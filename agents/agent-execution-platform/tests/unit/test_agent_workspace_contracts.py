@@ -47,6 +47,10 @@ CLIENT_BOUNDARIES = {
     "AgentModelSettings",
     "AgentSafeguards",
     "AgentToolComponentSelection",
+    "AgentToolInstallationReference",
+    "AgentToolSetupContext",
+    "AgentToolSetupWrite",
+    "AgentToolSetupRecord",
     "WorkspaceCapabilitySelection",
     "WorkspaceAgentAttachmentCreate",
     "WorkspaceAgentAttachmentUpdate",
@@ -83,6 +87,7 @@ def test_authoring_schema_mirrors_and_public_client_definitions(registry):
     )
     client = json.loads((ROOT / "frontend/src/lib/generated/runtime.schema.json").read_bytes())
     assert registry.schema == canonical == deployed
+    assert BOUNDARIES.intersection(client["$defs"]) == CLIENT_BOUNDARIES
     for name in BOUNDARIES:
         assert canonical["$defs"][name]["additionalProperties"] is False
     for name in CLIENT_BOUNDARIES:
@@ -109,7 +114,7 @@ def test_start_and_setup_commands_keep_scoped_idempotent_contract(operation_id, 
     for name in ("Idempotency-Key", "X-CSRF-Token", "X-AEP-Contract-Identity"):
         assert parameters[name]["required"] is True
         assert parameters[name]["in"] == "header"
-    access = json.loads((ROOT / "src/ai_support/data/human-access.json").read_bytes())
+    access = json.loads((ROOT / "src/ai_support/data/current-human-access.json").read_bytes())
     # The operation policy remains the authority owner; wire declarations alone
     # cannot confer either permission or an effective workspace binding.
     entries = [row for row in access["api_operations"] if row["operation_id"] == operation_id]

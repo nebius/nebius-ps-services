@@ -78,7 +78,10 @@ def mutate(protocol, path, value, *, key=None):
 
 
 def test_native_install_validate_retry_list_disable_remove(native):
-    protocol, database, binding, observer = native
+    check_install_validate_retry_list_disable_remove(*native)
+
+
+def check_install_validate_retry_list_disable_remove(protocol, database, binding, observer):
     base, content = protocol.base.removesuffix("/uploads"), archive()
     uploaded = send(protocol, content)
     assert uploaded.status_code == 201, uploaded.text

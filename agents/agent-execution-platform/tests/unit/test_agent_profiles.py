@@ -1,6 +1,7 @@
 """Catalog/API regressions with isolated session custody; real DB proof is separate."""
 
 import copy
+import hashlib
 import json
 import threading
 from contextlib import contextmanager
@@ -12,6 +13,7 @@ from fastapi import HTTPException
 from starlette.requests import Request
 
 from ai_support import api
+from ai_support.contracts import canonical_json
 from ai_support.specialist_contracts import SpecialistContracts
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -155,6 +157,36 @@ def test_continuation_rechecks_current_authority(catalog_api, change):
     assert error.value.status_code == (403 if change == "denied" else 400)
 
 
+def _digest(profile):
+    content = {key: value for key, value in profile.items() if key != "digest"}
+    return hashlib.sha256(canonical_json(content)).hexdigest()
+
+
+@pytest.mark.parametrize("case", ["instructions", "purpose", "digest", "revision", "custom"])
+def test_reject_inconsistent_release_before_publishing_profiles(catalog_api, monkeypatch, case):
+    _, _, build = catalog_api
+    original = SpecialistContracts.profiles
+
+    def changed(self):
+        profiles = original(self)
+        profile = profiles[0]
+        if case == "custom":
+            profile["profile_id"] = "custom"
+            profile["digest"] = _digest(profile)
+        elif case == "revision":
+            profile["revision"] = 1.0
+            profile["digest"] = _digest(profile)
+        elif case == "digest":
+            profile["digest"] = "0" * 64
+        else:
+            profile[case] += " Changed content."
+        return profiles
+
+    monkeypatch.setattr(SpecialistContracts, "profiles", changed)
+    with pytest.raises(ValueError, match="Invalid release agent profile"):
+        build()
+
+
 def test_continuation_is_bound_to_catalog_content(catalog_api, monkeypatch):
     _, get, build = catalog_api
     cursor = get("limit=1")["next_cursor"]
@@ -163,6 +195,7 @@ def test_continuation_is_bound_to_catalog_content(catalog_api, monkeypatch):
     def changed(self):
         profiles = original(self)
         profiles[0]["name"] = "New release content"
+        profiles[0]["digest"] = _digest(profiles[0])
         return profiles
 
     monkeypatch.setattr(SpecialistContracts, "profiles", changed)

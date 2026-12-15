@@ -86,6 +86,24 @@ textarea {
 .native-profiles input[type="checkbox"] {
   width: auto;
 }
+.draft-access-review {
+  margin-block: 1rem;
+  padding: 1rem;
+  background: var(--surface);
+  border-inline-start: 3px solid var(--accent);
+  overflow-wrap: anywhere;
+}
+.draft-access-review h5 {
+  margin-block: 0.5rem;
+  font-size: 1rem;
+}
+.draft-access-review dt {
+  margin-top: 0.75rem;
+  font-weight: 600;
+}
+.draft-access-review dd {
+  margin-inline-start: 0;
+}
 .draft-list {
   list-style: none;
   padding: 0;
@@ -171,6 +189,105 @@ button:disabled {
   .product-nav a {
     flex: 1 1 100%;
   }
+}
+.run-work {
+  border-top: 1px solid var(--border);
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  overflow-wrap: anywhere;
+}
+.run-navigation {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.run-work ul {
+  list-style: none;
+  padding: 0;
+}
+.run-work li {
+  border-inline-start: 3px solid var(--accent);
+  padding: 1rem;
+  background: var(--surface);
+  margin-block: 0.75rem;
+}
+.run-work button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.run-work bdi {
+  white-space: pre-wrap;
+}
+.run-work dt {
+  font-weight: 600;
+  margin-top: 0.75rem;
+}
+.run-work dd {
+  margin-inline-start: 0;
+}
+.extension-installation,
+.extension-upload {
+  overflow-wrap: anywhere;
+}
+.extension-installation fieldset {
+  min-width: 0;
+  margin: 1.25rem 0 0;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+}
+.extension-installation button,
+.extension-upload button {
+  max-width: 100%;
+  margin-right: 0;
+}
+.extension-installation button + button {
+  margin-inline-start: 0.5rem;
+  max-width: calc(100% - 0.5rem);
+}
+.extension-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 1rem;
+  padding-inline-start: 0;
+  list-style-position: inside;
+  color: var(--muted);
+}
+.extension-steps li {
+  border-top: 0.2rem solid var(--border);
+  padding-top: 0.5rem;
+  font-size: 0.925rem;
+}
+.extension-steps strong {
+  color: var(--text);
+}
+.extension-steps strong::after {
+  content: "";
+  display: block;
+  margin-bottom: 0.25rem;
+}
+.extension-steps [aria-current="step"] {
+  border-color: var(--accent);
+}
+.extension-steps [aria-current="step"] strong {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.extension-review {
+  margin-block: 1rem;
+  padding: 1rem;
+  background: var(--surface);
+  border-inline-start: 0.2rem solid var(--accent);
+}
+.extension-review h4 {
+  margin-top: 0;
+}
+.extension-review dt {
+  font-weight: 600;
+}
+.extension-installation dd,
+.extension-upload dd {
+  margin: 0 0 0.5rem;
 }
 .federation-settings {
   overflow-wrap: anywhere;

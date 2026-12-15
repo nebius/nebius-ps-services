@@ -1,4 +1,4 @@
-"""Atomic suspension of private workspace content with settled upload custody."""
+"""Atomic terminal lifecycle of private content with settled upload custody."""
 
 import hashlib
 import re
@@ -62,7 +62,7 @@ def operation_record(service, request, operation_id):
     return operation
 
 
-def suspend(service, request, workspace_id, command):
+def transition(service, request, workspace_id, command):
     scope = service.tenant, service.project, workspace_id
     row = service.db.execute(
         "SELECT record FROM aep.cloud_workspaces WHERE tenant_id=%s "
@@ -72,8 +72,9 @@ def suspend(service, request, workspace_id, command):
     if row is None or row[0]["owner_principal_id"] != service.session["principal_id"]:
         fail(404)
     saved = row[0]
+    target_state = {"suspend": "suspended", "archive": "archived"}.get(command["action"])
     if (
-        command["action"] != "suspend"
+        target_state is None
         or command["active_work_disposition"] != "reject_if_active"
         or command["expected_head_revision_id"] != saved["head_revision_id"]
         or command["expected_lifecycle_revision"] != saved["lifecycle_revision"]
@@ -125,14 +126,14 @@ def suspend(service, request, workspace_id, command):
     )
     service.db.execute(
         "INSERT INTO aep.workspace_suspensions "
-        "(tenant_id,application_project_id,cloud_workspace_id,principal_id,operation_id,record) "
-        "VALUES(%s,%s,%s,%s,%s,%s)",
-        (*scope, service.session["principal_id"], operation_id, Jsonb(operation)),
+        "(tenant_id,application_project_id,cloud_workspace_id,principal_id,operation_id,record,target_state) "
+        "VALUES(%s,%s,%s,%s,%s,%s,%s)",
+        (*scope, service.session["principal_id"], operation_id, Jsonb(operation), target_state),
     )
     service.db.execute(
         "UPDATE aep.cloud_workspaces SET record=%s WHERE tenant_id=%s "
         "AND application_project_id=%s AND cloud_workspace_id=%s",
-        (Jsonb({**saved, "state": "suspended", "lifecycle_revision": 1}), *scope),
+        (Jsonb({**saved, "state": target_state, "lifecycle_revision": 1}), *scope),
     )
     current_authority(service, request)
     return 202, operation, location(service, operation_id)
@@ -175,7 +176,7 @@ def install_routes(app, domain, *, body, query, output, admitted_response, origi
                     OPERATION,
                     request.url.path,
                     value,
-                    lambda _: suspend(service, request, workspace_id, value),
+                    lambda _: transition(service, request, workspace_id, value),
                     validate_after_lock=lambda: current_authority(service, request),
                 )
                 if operation_record(service, request, result[1]["operation_id"]) != result[1]:

@@ -1,6 +1,5 @@
 import Ajv2020 from "ajv/dist/2020";
-import { sha256 } from "@noble/hashes/sha2.js";
-import { bytesToHex } from "@noble/hashes/utils.js";
+import { authoringContent, authoringDigest } from "./authoring-digest";
 import type { components } from "./generated/api";
 import schema from "./generated/runtime.schema.json";
 import { validateSpecialistContract } from "./specialist-contracts";
@@ -41,16 +40,6 @@ const optionsValidator = ajv.compile<AuthoringOptions>({
   $ref: "#/$defs/AgentAuthoringOptions",
 });
 
-// All object keys in these closed DTOs are ASCII. Strings remain unchanged.
-export function authoringContent(value: unknown): string {
-  return JSON.stringify(value, (_key, item: unknown) =>
-    item && typeof item === "object" && !Array.isArray(item)
-      ? Object.fromEntries(
-          Object.entries(item).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
-        )
-      : item,
-  );
-}
 function safeIntegers(value: unknown): boolean {
   if (typeof value === "number") return Number.isSafeInteger(value);
   return (
@@ -76,17 +65,30 @@ export function validateAuthoringOptions(
   )
     throw new Error("Invalid authoring choices");
   const { projection_sha256, ...content } = value;
-  if (
-    bytesToHex(sha256(new TextEncoder().encode(authoringContent(content)))) !==
-    projection_sha256
-  )
+  if (authoringDigest(content) !== projection_sha256)
     throw new Error("Authoring choices content differs");
   return value;
+}
+export function validateStartingProfile(value: unknown): StartingProfile {
+  const profile = validateSpecialistContract("AgentProfile", value);
+  const { digest, ...content } = profile;
+  if (
+    profile.profile_id === "custom" ||
+    !Number.isSafeInteger(profile.revision) ||
+    Object.values(content).some((field) =>
+      (Array.isArray(field) ? field : [field]).some(
+        (text) => typeof text === "string" && /[\uD800-\uDFFF]/u.test(text),
+      ),
+    ) ||
+    authoringDigest(content) !== digest
+  )
+    throw new Error("Invalid release agent profile");
+  return profile;
 }
 export function initialDraftInputs(
   profile: StartingProfile | null,
 ): DraftInputs {
-  if (profile) validateSpecialistContract("AgentProfile", profile);
+  if (profile) validateStartingProfile(profile);
   return {
     name: "",
     description: "",
@@ -181,7 +183,7 @@ export function draftSubmission(
   options: AuthoringOptions,
 ): DraftCreate {
   validateDraftPurpose(input);
-  if (profile) validateSpecialistContract("AgentProfile", profile);
+  if (profile) validateStartingProfile(profile);
   if (
     !input.conversationOnly ||
     !options.resource_profiles.some(
@@ -258,10 +260,7 @@ export function validateCreatedDraft(
         character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
     ) ||
     authoringContent(record.settings) !== authoringContent(request.settings) ||
-    record.candidate_digest !==
-      bytesToHex(
-        sha256(new TextEncoder().encode(authoringContent(request.settings))),
-      )
+    record.candidate_digest !== authoringDigest(request.settings)
   )
     throw new Error("Draft creation response differs");
   return record;

@@ -6,6 +6,8 @@ import pytest
 from psycopg import Error, sql
 from tests.fixtures.foundation import DatabaseFixture
 
+from ai_support.db import application_migrations
+from ai_support.db.migration_inventory import application_inventory
 from ai_support.domain_budgets.migration import COLUMNS
 from ai_support.domain_budgets.schema import verify_schema
 from ai_support.domain_budgets.transitions import FUNCTIONS, PRIMITIVES
@@ -51,8 +53,14 @@ def test_each_domain_atomic_rollback_replay_and_empty_privileges(monkeypatch, re
         domain: getattr(module, "migrate_" + domain.removesuffix("_db") + "_budgets")
         for domain in DOMAINS
     }
+    inventory = application_inventory()
     with monkeypatch.context() as patch:
-        patch.setattr(module, "migrate_application_budgets", lambda *args: None)
+        # Explicit M56 predecessor. Later inventory units are not this historical trial.
+        patch.setattr(
+            application_migrations,
+            "application_inventory",
+            lambda: tuple(unit for unit in inventory if unit.version <= 56),
+        )
         patch.setattr(driver, "migrate_knowledge_budgets", lambda *args: None)
         patch.setattr(driver, "migrate_memory_budgets", lambda *args: None)
         with DatabaseFixture() as database:
@@ -100,7 +108,12 @@ def test_each_domain_atomic_rollback_replay_and_empty_privileges(monkeypatch, re
                 assert catalog(database, domain) == ([], [])
                 with database.connect(domain) as connection:
                     originals[domain](connection, ledger(database, domain), binding["runtime_role"])
-                    verify_schema(connection, binding["owner_role"], binding["runtime_role"])
+                    verify_schema(
+                        connection,
+                        binding["owner_role"],
+                        binding["runtime_role"],
+                        allocation_migration_role=None,
+                    )
                 installed_rows, installed_catalog = (
                     rows(database, domain),
                     catalog(database, domain),
@@ -122,7 +135,14 @@ def test_each_domain_atomic_rollback_replay_and_empty_privileges(monkeypatch, re
             before = {
                 domain: (rows(database, domain), catalog(database, domain)) for domain in DOMAINS
             }
-            driver.migrate(database.migration_urls, database.bindings)
+            # Replay the declared M57 cohort, not current application acceptance.
+            with monkeypatch.context() as historical:
+                historical.setattr(
+                    application_migrations,
+                    "application_inventory",
+                    lambda: tuple(unit for unit in inventory if unit.version <= 57),
+                )
+                driver.migrate(database.migration_urls, database.bindings)
             assert {
                 domain: (rows(database, domain), catalog(database, domain)) for domain in DOMAINS
             } == before

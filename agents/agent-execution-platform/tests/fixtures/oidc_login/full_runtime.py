@@ -510,7 +510,7 @@ class LoginWorld(base.World):
                 "consumer_id": "local-authentication",
             },
             "permission_catalog_digest": hashlib.sha256(
-                (contract_data / "human-access.json").read_bytes()
+                (contract_data / "current-human-access.json").read_bytes()
             ).hexdigest(),
             "approved_provider_profiles": list(approved_profiles.values()),
         }

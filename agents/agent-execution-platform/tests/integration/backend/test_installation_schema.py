@@ -7,6 +7,7 @@ import psycopg
 import pytest
 from psycopg import sql
 from tests.fixtures.installation_database import TLSDatabaseFixture, synthetic_payload
+from tests.fixtures.installation_schema import synthetic_application_context
 
 from ai_support.db.installation_schema import create_schema, lock_schema
 from ai_support.deployment_control.installation_database_io import DatabaseChildOwner
@@ -20,7 +21,7 @@ def schema(record_property):
         payload = synthetic_payload(database)
         with database.connect() as connection:
             lock_schema(connection)
-            create_schema(connection, payload["binding"], payload["schema"])
+            create_schema(connection, payload, synthetic_application_context(payload))
         rows = database.observe(
             "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
             "WHERE n.nspname='aep' AND c.relrowsecurity ORDER BY c.relname"
@@ -324,7 +325,7 @@ def test_schema_catalog_drift_blocks_anchor(schema, tmp_path, fault):
             )
         elif fault == "extra_ledger":
             ledger = sql.Identifier(*payload["binding"]["migration_ledger"].split("."))
-            connection.execute(sql.SQL("INSERT INTO {} (version) VALUES (61)").format(ledger))
+            connection.execute(sql.SQL("INSERT INTO {} (version) VALUES (67)").format(ledger))
         elif fault in {"missing_checksum", "checksum_mismatch"}:
             connection.execute(
                 "ALTER TABLE aep.application_migration_checksums DISABLE TRIGGER immutable_schema_origin"
@@ -607,4 +608,150 @@ def test_domain_budget_schema_drift_blocks_anchor(schema, tmp_path, fault):
             connection.execute(
                 "ALTER TABLE aep.budget_envelopes ALTER COLUMN tokens_held SET DEFAULT 1"
             )
+    assert observe_anchor(schema, tmp_path) == "unresolved"
+
+
+@pytest.mark.parametrize("bound", (70, 72))
+def test_current_checksum_range_must_be_exactly_one_through_71(schema, tmp_path, bound):
+    database, _payload = schema
+    with database.connect() as connection:
+        connection.execute(
+            "ALTER TABLE aep.application_migration_checksums DROP CONSTRAINT application_migration_checksums_version_check"
+        )
+        # NOT VALID permits the deliberately incompatible bound70 fixture; both
+        # the exact bound and its validated/enforced state remain required.
+        connection.execute(
+            sql.SQL(
+                "ALTER TABLE aep.application_migration_checksums ADD CONSTRAINT application_migration_checksums_version_check CHECK(version BETWEEN 1 AND {}) NOT VALID"
+            ).format(sql.Literal(bound))
+        )
+    assert observe_anchor(schema, tmp_path) == "unresolved"
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "check_weakened",
+        "check_unvalidated",
+        "fk_target",
+        "fk_disabled_child",
+        "fk_replica_parent",
+        "source_unique",
+        "column_default",
+        "column_grant",
+        "floor_update_grant",
+        "function_parallel",
+        "function_public",
+        "foreign_trigger",
+        "conditional_trigger",
+        "index_direction",
+        "index_predicate",
+        "index_missing",
+        "extra_index",
+        "policy_extra",
+        "unforced",
+    ],
+)
+def test_human_m62_catalog_drift_blocks_current_installation(schema, tmp_path, fault):
+    database, payload = schema
+    admin = fault in {"fk_disabled_child", "fk_replica_parent"}
+    with (
+        psycopg.connect(database.admin_url, dbname=payload["binding"]["database_name"])
+        if admin
+        else database.connect()
+    ) as connection:
+        if fault in {"check_weakened", "check_unvalidated"}:
+            connection.execute(
+                "ALTER TABLE aep.human_identity_leases DROP CONSTRAINT human_lease_wire_bytes_check"
+            )
+            clause = (
+                "CHECK (octet_length(wire_bytes)>0)"
+                if fault == "check_weakened"
+                else "CHECK ((octet_length(wire_bytes) BETWEEN 1 AND 32768) IS TRUE) NOT VALID"
+            )
+            connection.execute(
+                "ALTER TABLE aep.human_identity_leases ADD CONSTRAINT human_lease_wire_bytes_check "
+                + clause
+            )
+        elif fault == "fk_target":
+            connection.execute(
+                "ALTER TABLE aep.human_lease_revocation_floors DROP CONSTRAINT human_lease_floor_person"
+            )
+            connection.execute(
+                "ALTER TABLE aep.human_lease_revocation_floors ADD CONSTRAINT human_lease_floor_person FOREIGN KEY (tenant_id,user_id) REFERENCES aep.groups(tenant_id,group_id)"
+            )
+        elif fault in {"fk_disabled_child", "fk_replica_parent"}:
+            table = "human_identity_leases" if fault.endswith("child") else "principals"
+            trigger = connection.execute(
+                "SELECT t.tgname FROM pg_trigger t JOIN pg_constraint c ON c.oid=t.tgconstraint "
+                "WHERE c.conrelid='aep.human_identity_leases'::regclass AND c.conname='human_lease_person_parent' "
+                "AND t.tgrelid=to_regclass(%s) ORDER BY t.tgname LIMIT 1",
+                ("aep." + table,),
+            ).fetchone()[0]
+            connection.execute(
+                sql.SQL("ALTER TABLE {} {} TRIGGER {}").format(
+                    sql.Identifier("aep", table),
+                    sql.SQL("DISABLE" if fault.endswith("child") else "ENABLE REPLICA"),
+                    sql.Identifier(trigger),
+                )
+            )
+        elif fault == "source_unique":
+            connection.execute(
+                "ALTER TABLE aep.human_identity_leases DROP CONSTRAINT human_lease_source_transaction_key"
+            )
+        elif fault == "column_default":
+            connection.execute(
+                "ALTER TABLE aep.human_lease_budgets ALTER COLUMN original_count SET DEFAULT 0"
+            )
+        elif fault in {"column_grant", "floor_update_grant"}:
+            privilege = sql.SQL("SELECT(user_id)" if fault == "column_grant" else "UPDATE")
+            role = (
+                sql.SQL("PUBLIC")
+                if fault == "column_grant"
+                else sql.Identifier(payload["binding"]["runtime_role"])
+            )
+            connection.execute(
+                sql.SQL("GRANT {} ON aep.human_lease_revocation_floors TO {}").format(
+                    privilege, role
+                )
+            )
+        elif fault == "function_parallel":
+            connection.execute("ALTER FUNCTION aep.human_lease_floor_guard() PARALLEL SAFE")
+        elif fault == "function_public":
+            connection.execute("GRANT EXECUTE ON FUNCTION aep.human_lease_insert_guard() TO PUBLIC")
+        elif fault in {"foreign_trigger", "conditional_trigger"}:
+            connection.execute(
+                "DROP TRIGGER human_lease_floor_guard ON aep.human_lease_revocation_floors"
+            )
+            if fault == "foreign_trigger":
+                connection.execute(
+                    "CREATE FUNCTION public.human_lease_floor_guard() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS 'BEGIN RETURN NEW; END'"
+                )
+                connection.execute(
+                    "CREATE TRIGGER human_lease_floor_guard BEFORE INSERT OR UPDATE OR DELETE ON aep.human_lease_revocation_floors FOR EACH ROW EXECUTE FUNCTION public.human_lease_floor_guard()"
+                )
+            else:
+                connection.execute(
+                    "CREATE TRIGGER human_lease_floor_guard BEFORE INSERT OR UPDATE OR DELETE ON aep.human_lease_revocation_floors FOR EACH ROW WHEN (false) EXECUTE FUNCTION aep.human_lease_floor_guard()"
+                )
+        elif fault in {"index_direction", "index_predicate", "index_missing"}:
+            from ai_support.db.human_leases_migration import INDEX_DEFINITIONS
+
+            connection.execute("DROP INDEX aep.human_lease_revoke_source")
+            if fault != "index_missing":
+                statement = INDEX_DEFINITIONS["human_lease_revoke_source"]
+                connection.execute(
+                    statement.replace(" DESC", " ASC")
+                    if fault == "index_direction"
+                    else statement.replace("revoke_access_user_sessions", "other_operation")
+                )
+        elif fault == "extra_index":
+            connection.execute(
+                "CREATE INDEX extra_human_floor ON aep.human_lease_revocation_floors(user_id)"
+            )
+        elif fault == "policy_extra":
+            connection.execute("CREATE POLICY extra ON aep.human_lease_audit USING (true)")
+        else:
+            assert fault == "unforced"
+            connection.execute("ALTER TABLE aep.human_lease_outbox NO FORCE ROW LEVEL SECURITY")
     assert observe_anchor(schema, tmp_path) == "unresolved"

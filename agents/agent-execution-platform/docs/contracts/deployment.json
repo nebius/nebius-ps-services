@@ -1084,6 +1084,30 @@
       "release_profile": "lifecycle",
       "shared_namespace_refs": [],
       "shared_resource_gvks": []
+    },
+    {
+      "id": "protected-control",
+      "workload_ids": [
+        "protected-control"
+      ],
+      "chart_id": "chart:aep",
+      "phase": 9,
+      "needs": [
+        "configuration-import"
+      ],
+      "optional_needs": [],
+      "namespace_role": "control",
+      "kind": "operation",
+      "owner": "deployment",
+      "uninstall": "retain",
+      "multiplicity": "operation",
+      "postconditions": [
+        "protected-control-ready",
+        "no-activation"
+      ],
+      "release_profile": "lifecycle",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     }
   ],
   "excluded_workload_ids": [
@@ -1095,7 +1119,10 @@
       "requires": [
         "wheel:aep-python",
         "schema:aep-schema",
-        "codec:aep-payload-codec"
+        "codec:aep-payload-codec",
+        "schema:aep-knowledge-schema",
+        "schema:aep-memory-schema",
+        "tool:aep-installer-toolchain"
       ]
     },
     {
@@ -1130,6 +1157,18 @@
       "catalog_id": "image:aep-task-sandbox",
       "requires": [
         "schema:aep-schema"
+      ]
+    },
+    {
+      "catalog_id": "schema:aep-knowledge-schema",
+      "requires": [
+        "wheel:aep-python"
+      ]
+    },
+    {
+      "catalog_id": "schema:aep-memory-schema",
+      "requires": [
+        "wheel:aep-python"
       ]
     }
   ],

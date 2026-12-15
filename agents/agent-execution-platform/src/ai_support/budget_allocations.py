@@ -14,6 +14,7 @@ _DIMENSIONS = frozenset(
     (
         "tokens",
         "tool_calls",
+        "model_calls",
         "cost_microunits",
         "execution_cpu_millicores",
         "execution_memory_bytes",
