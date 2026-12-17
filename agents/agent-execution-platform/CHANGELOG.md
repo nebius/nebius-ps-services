@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Update the Temporal frontend’s Go dependencies, including the YAML and zstd
+decoder fixes. Use OpenTelemetry core and SDK 1.46.0 with the logs API
+required by Temporal Server 1.32.2.
+
 - Reconcile saved-agent disable, independent Safeguards editing and project
   creation/pagination safeguards with the current authoring, federation and
   authority owners. Preserve exact retries and immutable revision history.
