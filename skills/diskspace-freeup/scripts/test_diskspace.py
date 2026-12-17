@@ -27,6 +27,11 @@ class ArtifactTests(unittest.TestCase):
         )
         self.addCleanup(self.temp.cleanup)
         self.scope = Path(self.temp.name)
+        self.home = self.scope / "home"
+        self.home.mkdir()
+        # Never depend on or inspect the real user's credential/configuration paths.
+        self.enterContext(patch.object(d.Path, "home", return_value=self.home))
+        self.enterContext(patch.dict(os.environ, {}, clear=True))
         self.target = self.scope / "finished"
         self.target.mkdir()
         (self.target / "generated.txt").write_text("disposable fixture")
@@ -75,24 +80,98 @@ class ArtifactTests(unittest.TestCase):
         plan = self.prepare()
         self.target.rename(self.scope / "original")
         self.target.symlink_to(self.scope / "original", target_is_directory=True)
-        with self.assertRaises(OSError):
+        with self.assertRaises((OSError, d.Refusal)):
             d.retire(plan, EVIDENCE)
         self.assertTrue((self.scope / "original/generated.txt").exists())
 
     def test_ancestor_symlink_refuses(self):
         alias = self.scope / "alias"
         alias.symlink_to(self.scope, target_is_directory=True)
-        with self.assertRaises(OSError):
+        with self.assertRaises((OSError, d.Refusal)):
             d.prepare(str(alias), str(alias / "finished"), [])
 
     def test_reserved_content_refuses(self):
-        for name in ("current.md", ".git", ".env", "auth.json", "build.lock"):
+        for name in (
+            "current.md",
+            ".git",
+            ".env",
+            "auth.json",
+            "build.lock",
+            "CURRENT.MD",
+            "secret.KEY",
+        ):
             with self.subTest(name=name):
                 p = self.target / name
                 p.write_text("required")
                 with self.assertRaises(d.Refusal):
                     self.prepare()
                 p.unlink()
+
+    def test_filesystem_case_aliases_protect_without_folding_distinct_paths(self):
+        protected = self.home / "Library/Application Support/synthetic"
+        protected.mkdir(parents=True)
+        candidate = self.home / "Library/application support/synthetic"
+        if candidate.exists():
+            self.assertTrue(candidate.samefile(protected))
+            with self.assertRaisesRegex(d.Refusal, "protected_path"):
+                d.check_cache_path(str(candidate), [])
+            raw_alias = self.home / "library/application support/synthetic"
+            if raw_alias.exists():
+                with self.assertRaisesRegex(d.Refusal, "protected_path"):
+                    d.prepare(str(self.home / "library"), str(raw_alias), [])
+        else:
+            candidate.mkdir(parents=True)
+            self.assertFalse(candidate.samefile(protected))
+            self.assertEqual(
+                d.check_cache_path(str(candidate), [])["status"],
+                "path_preconditions_pass",
+            )
+        self.assertTrue(protected.is_dir())
+
+    def test_unicode_aliases_and_container_case_aliases(self):
+        protected = self.home / "caf\u00e9"
+        protected.mkdir()
+        candidate = self.home / "cafe\u0301"
+        if candidate.exists():
+            self.assertTrue(candidate.samefile(protected))
+            with self.assertRaisesRegex(d.Refusal, "protected_path"):
+                d.check_cache_path(str(candidate), [str(protected)])
+        else:
+            candidate.mkdir()
+            self.assertEqual(
+                d.check_cache_path(str(candidate), [str(protected)])["status"],
+                "path_preconditions_pass",
+            )
+        container = self.home / ".codex"
+        container.mkdir()
+        alias = self.home / ".CODEX"
+        if alias.exists():
+            with self.assertRaisesRegex(d.Refusal, "protected"):
+                d.check_cache_path(str(alias), [])
+            # Use a non-root scope to exercise the container guard itself.
+            with self.assertRaisesRegex(d.Refusal, "protected_container_root"):
+                d.container_guard(str(alias), [str(container)])
+        self.assertTrue(container.is_dir())
+
+    def test_protection_changes_immediately_before_first_effect(self):
+        plan = self.prepare()
+        original = d.protection_context
+        calls = 0
+
+        def changing(extra):
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                os.environ["XDG_DATA_HOME"] = str(self.target)
+            return original(extra)
+
+        with patch.object(d, "protection_context", side_effect=changing):
+            result = d.retire(plan, EVIDENCE)
+        self.assertEqual(result["status"], "refused")
+        self.assertEqual(result["removed_entries"], 0)
+        self.assertEqual(
+            (self.target / "generated.txt").read_text(), "disposable fixture"
+        )
 
     def test_protected_descendant_or_ancestor_refuses(self):
         for protected in (self.target / "generated.txt", self.scope):
@@ -134,6 +213,19 @@ class ArtifactTests(unittest.TestCase):
         ):
             with self.assertRaises(d.Refusal):
                 self.prepare()
+
+    def test_mount_case_alias_uses_physical_identity(self):
+        mount = self.target / "MOUNT"
+        mount.mkdir()
+        alias = self.target / "mount"
+        if alias.exists():
+            self.assertTrue(alias.samefile(mount))
+            with self.assertRaisesRegex(d.Refusal, "target_contains_mount"):
+                d.mount_guard(str(alias), ("/", str(mount)))
+        else:
+            alias.mkdir()
+            d.mount_guard(str(alias), ("/", str(mount)))
+        self.assertTrue(mount.is_dir())
 
     def test_mount_change_after_prepare_refuses(self):
         plan = self.prepare()
@@ -280,6 +372,250 @@ class ArtifactTests(unittest.TestCase):
         self.assertEqual(result["status"], "refused")
         self.assertFalse(result["effects_uncertain"])
         self.assertTrue((self.target / "generated.txt").exists())
+
+    def test_default_sensitive_subtrees_and_files_are_protected(self):
+        for name in (
+            ".gnupg",
+            ".azure",
+            ".kube",
+            ".docker",
+            ".config",
+            ".local/share",
+            ".mozilla",
+            "snap",
+            ".var/app",
+            ".vscode",
+            ".terraform.d",
+            ".npm/_npx",
+            ".cache/huggingface",
+        ):
+            with self.subTest(name=name):
+                root = self.home / name
+                root.mkdir(parents=True, exist_ok=True)
+                child = root / "cache-looking"
+                child.mkdir()
+                (child / "opaque-data").write_text("retain")
+                with self.assertRaisesRegex(d.Refusal, "protected_path"):
+                    d.prepare(str(root), str(child), [])
+                self.assertTrue((child / "opaque-data").exists())
+        context = d.protection_context([])
+        for name in (".gitconfig", ".git-credentials", ".netrc", ".npmrc", ".pypirc"):
+            self.assertIn(str(self.home / name), context["files"])
+
+    def test_directory_overrides_preserve_defaults_and_selected_roots(self):
+        for key, default in (
+            ("XDG_CONFIG_HOME", ".config"),
+            ("XDG_DATA_HOME", ".local/share"),
+            ("GNUPGHOME", ".gnupg"),
+            ("DOCKER_CONFIG", ".docker"),
+            ("AZURE_CONFIG_DIR", ".azure"),
+        ):
+            custom = self.scope / key
+            custom.mkdir()
+            with (
+                self.subTest(key=key),
+                patch.dict(os.environ, {key: str(custom) + "/"}),
+            ):
+                context = d.protection_context([])
+                self.assertIn(str(custom), context["trees"])
+                self.assertIn(str(self.home / default), context["trees"])
+                with self.assertRaisesRegex(d.Refusal, "protected_path"):
+                    d.check_cache_path(str(custom), [])
+
+    def test_file_overrides_and_kubeconfig_path_list(self):
+        secret = self.target / "opaque-file"
+        secret.write_text("synthetic credential")
+        for key in (
+            "AWS_SHARED_CREDENTIALS_FILE",
+            "AWS_CONFIG_FILE",
+            "GOOGLE_APPLICATION_CREDENTIALS",
+            "KUBECONFIG",
+        ):
+            value = (
+                str(secret) + os.pathsep + os.pathsep + str(self.scope / "future")
+                if key == "KUBECONFIG"
+                else str(secret)
+            )
+            with self.subTest(key=key), patch.dict(os.environ, {key: value}):
+                with self.assertRaisesRegex(d.Refusal, "protected_path"):
+                    self.prepare()
+                self.assertTrue(secret.exists())
+
+    def test_xdg_invalid_empty_and_nonexistent_values(self):
+        with patch.dict(os.environ, {"XDG_CONFIG_HOME": "", "XDG_CACHE_HOME": ""}):
+            self.assertIn(str(self.home / ".config"), d.protection_context([])["trees"])
+            self.assertEqual(
+                d.protection_context([])["cache_home"], str(self.home / ".cache")
+            )
+        for key in (
+            "XDG_CONFIG_HOME",
+            "XDG_DATA_HOME",
+            "XDG_STATE_HOME",
+            "XDG_RUNTIME_DIR",
+            "XDG_CACHE_HOME",
+        ):
+            for value in ("relative", str(self.scope) + "/../escape", "/bad\npath"):
+                with (
+                    self.subTest(key=key, value=value),
+                    patch.dict(os.environ, {key: value}),
+                ):
+                    with self.assertRaises(d.Refusal):
+                        self.prepare()
+            absent = str(self.scope / "not-created" / key)
+            with patch.dict(os.environ, {key: absent}):
+                self.prepare()
+                self.assertFalse(Path(absent).exists())
+
+    def test_default_protection_alias_refuses_destination_deletion(self):
+        for name in (".ssh", ".config", ".gitconfig"):
+            alias = self.home / name
+            alias.symlink_to(
+                self.target if name != ".gitconfig" else self.target / "generated.txt"
+            )
+            with (
+                self.subTest(name=name),
+                self.assertRaisesRegex(d.Refusal, "ambiguous_protection"),
+            ):
+                self.prepare()
+            self.assertTrue((self.target / "generated.txt").exists())
+            alias.unlink()
+
+    def test_file_override_alias_and_parent_alias_refuse(self):
+        alias = self.scope / "credential-link"
+        alias.symlink_to(self.target / "generated.txt")
+        parent = self.scope / "parent-link"
+        parent.symlink_to(self.target, target_is_directory=True)
+        for value in (str(alias), str(parent / "future-file")):
+            with patch.dict(os.environ, {"AWS_CONFIG_FILE": value}):
+                with self.assertRaisesRegex(d.Refusal, "ambiguous_protection"):
+                    self.prepare()
+
+    def test_exact_completed_artifacts_under_agent_and_state_roots(self):
+        roots = [
+            self.home / ".codex",
+            self.home / ".claude",
+            self.home / ".local/state",
+        ]
+        custom = {
+            "CODEX_HOME": str(self.scope / "custom-codex"),
+            "CLAUDE_CONFIG_DIR": str(self.scope / "custom-claude"),
+            "XDG_STATE_HOME": str(self.scope / "custom-state"),
+        }
+        with patch.dict(os.environ, custom):
+            for root in roots + [Path(p) for p in custom.values()]:
+                child = root / "completed" / "generated"
+                child.mkdir(parents=True)
+                (child / "output").write_text("reproducible fixture")
+                with self.subTest(root=str(root)):
+                    plan = d.prepare(str(root / "completed"), str(child), [])
+                    self.assertEqual(d.retire(plan, EVIDENCE)["status"], "removed")
+                    with self.assertRaises(d.Refusal):
+                        d.prepare(str(root.parent), str(root), [])
+
+    def test_agent_defaults_remain_protected_after_custom_home(self):
+        for env, default, child in (
+            ("CODEX_HOME", ".codex", "sessions"),
+            ("CLAUDE_CONFIG_DIR", ".claude", "projects"),
+        ):
+            root = self.home / default
+            target = root / child / "history"
+            target.mkdir(parents=True)
+            with patch.dict(os.environ, {env: str(self.scope / "custom")}):
+                with self.assertRaisesRegex(d.Refusal, "protected_path"):
+                    d.prepare(str(root), str(target), [])
+
+    def test_agent_runtime_descendants_and_summary_protected(self):
+        for name in (".codex/plugins", ".codex/mcp", ".claude/mcp", ".claude/hooks"):
+            target = self.home / name / "unused-looking"
+            target.mkdir(parents=True)
+            with self.assertRaisesRegex(d.Refusal, "protected_path"):
+                d.prepare(str(target.parent), str(target), [])
+        state = self.home / ".local/state/finished"
+        state.mkdir(parents=True)
+        (state / "current.md").write_text("continuity")
+        with self.assertRaisesRegex(d.Refusal, "protected_entry"):
+            d.prepare(str(state.parent), str(state), [])
+
+    def test_context_change_and_old_schema_refuse(self):
+        plan = self.prepare()
+        with patch.dict(
+            os.environ, {"XDG_CONFIG_HOME": str(self.scope / "new-config")}
+        ):
+            with self.assertRaisesRegex(d.Refusal, "protection_changed"):
+                d.retire(plan, EVIDENCE)
+        with self.assertRaisesRegex(d.Refusal, "invalid_or_expired_snapshot"):
+            d.retire({**plan, "schema": "diskspace-artifact/v1"}, EVIDENCE)
+        self.assertTrue((self.target / "generated.txt").exists())
+
+    def test_missing_protected_location_becomes_alias_after_prepare(self):
+        plan = self.prepare()
+        (self.home / ".ssh").symlink_to(self.target, target_is_directory=True)
+        with self.assertRaisesRegex(d.Refusal, "ambiguous_protection"):
+            d.retire(plan, EVIDENCE)
+        self.assertTrue((self.target / "generated.txt").exists())
+
+    def test_cache_path_checks_do_not_weaken_raw_library_protection(self):
+        cache = self.home / "Library/Caches/pip"
+        cache.mkdir(parents=True)
+        (cache / "entry").write_text("retain during inspection")
+        before = d.stamp((cache / "entry").stat())
+        result = d.check_cache_path(str(cache), [])
+        self.assertEqual(result["status"], "path_preconditions_pass")
+        self.assertNotIn("classification", result)
+        self.assertEqual(before, d.stamp((cache / "entry").stat()))
+        with self.assertRaisesRegex(d.Refusal, "protected_path"):
+            d.prepare(str(cache.parent), str(cache), [])
+        for suffix in ("Keychains", "Application Support", "Safari", "Containers"):
+            target = self.home / "Library" / suffix
+            target.mkdir(exist_ok=True)
+            with self.assertRaisesRegex(d.Refusal, "protected_path"):
+                d.check_cache_path(str(target), [])
+
+    def test_cache_overlaps_persistent_roots_in_either_direction(self):
+        cache = self.home / "cache-area"
+        cache.mkdir()
+        nested = cache / "nested"
+        nested.mkdir()
+        for key in (
+            "XDG_CONFIG_HOME",
+            "XDG_DATA_HOME",
+            "XDG_STATE_HOME",
+            "XDG_RUNTIME_DIR",
+            "CODEX_HOME",
+            "CLAUDE_CONFIG_DIR",
+        ):
+            for value, target in ((cache, cache), (nested, cache), (cache, nested)):
+                with self.subTest(key=key), patch.dict(os.environ, {key: str(value)}):
+                    with self.assertRaises(d.Refusal):
+                        d.check_cache_path(str(target), [])
+
+    def test_cache_preflight_respects_extra_protection_mounts_and_aliases(self):
+        with self.assertRaisesRegex(d.Refusal, "protected_path"):
+            d.check_cache_path(str(self.target), [str(self.target / "generated.txt")])
+        with patch.object(
+            d, "mounts", return_value=d.mounts() + (str(self.target / "bind"),)
+        ):
+            with self.assertRaisesRegex(d.Refusal, "target_contains_mount"):
+                d.check_cache_path(str(self.target), [])
+        alias = self.scope / "cache-alias"
+        alias.symlink_to(self.target, target_is_directory=True)
+        with self.assertRaises((OSError, d.Refusal)):
+            d.check_cache_path(str(alias), [])
+
+    def test_cache_preflight_cli_is_read_only(self):
+        before = d.snapshot(str(self.target))
+        with (
+            patch.object(
+                d.sys, "argv", ["diskspace.py", "check-cache-path", str(self.target)]
+            ),
+            patch.object(d, "retire", side_effect=AssertionError("must not mutate")),
+            contextlib.redirect_stdout(io.StringIO()) as output,
+        ):
+            self.assertEqual(d.main(), 0)
+        self.assertEqual(
+            json.loads(output.getvalue())["status"], "path_preconditions_pass"
+        )
+        self.assertEqual(before, d.snapshot(str(self.target)))
 
 
 class ParserAndCapacityTests(unittest.TestCase):

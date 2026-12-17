@@ -1083,6 +1083,14 @@ def _flux_soperator_main_release(
         projected["chart_version"] = chart_version
     if app_version:
         projected["app_version"] = app_version
+    # The release graph is owned by an umbrella HelmRelease. An upgrade has to take
+    # over that umbrella; rendering a second one under the main workload's name is
+    # refused later as foreign ownership of every child release.
+    umbrella_name = str(labels.get("helm.toolkit.fluxcd.io/name") or "").strip()
+    umbrella_namespace = str(labels.get("helm.toolkit.fluxcd.io/namespace") or "").strip()
+    if umbrella_name and umbrella_namespace:
+        projected["umbrella_name"] = umbrella_name
+        projected["umbrella_namespace"] = umbrella_namespace
     return projected
 
 

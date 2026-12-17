@@ -608,7 +608,7 @@ No independent verification evidence was recorded before schema migration.
 
 <!-- /FEATURE: FEAT-014 -->
 
-<!-- FEATURE: FEAT-015 reqs=REQ-015 status=ready delivery=unassessed priority=P0 version=53 -->
+<!-- FEATURE: FEAT-015 reqs=REQ-015 status=ready delivery=unassessed priority=P0 version=56 -->
 ### FEAT-015: Canonical Soperator CLI lifecycle
 
 Command alignment binds fresh upgrade planning to the initially read source
@@ -1188,6 +1188,34 @@ and a final Terraform no-op before restoring its own maintenance. Its receipt,
 report, recovery ledger, and config-generation chain are independent of the
 Soperator upgrade campaign. Its receipt is forward-only after cutover and
 legacy pre-mutation checkpoints are refused rather than translated.
+
+Before maintenance begins, `migrate node-group --abandon --approve` validates
+recorded config, backend and cluster authority under the execution owner,
+config lock and migration Lease. Migration v4 persists creation ownership before
+forward configuration publication. Abandonment freezes rollback and deletion
+scope, then records planned, generation-applied, deletion-running,
+absence-verified and complete checkpoints. The config-generation transaction
+recovers only its exact preimage/postimage; a missing replacement key never
+proves publication succeeded. Forward execution refuses abandonment-in-progress.
+A saved plan permits only exact owned replacement and exclusively owned unused
+GPU-cluster deletion, with every other managed resource unchanged and no
+unrelated refresh drift. Independent absence, source preservation and final
+no-op verification precede operation-ID-based archival. Unsupported receipts
+and unbound resource identities remain untouched and require recovery.
+Node-group migration and node-template upgrade share one helper
+(`node_group_operations.apply_saved_terraform_plan`) that plans to a private
+file and applies exactly that file. Outside deploy, the apply guard admits such
+a plan next to a WireGuard gateway only when the plan shows as many gateways as
+the configuration declares and every resource under each gateway's top-level
+module is a no-op; a plan without a recorded digest, or any other apply, is
+refused. Lifecycle rendering carries the provider lock file of every Terraform
+root into the staged bundle so resume sees an unchanged project generation.
+
+Live verification in the test project: a migration and its resume, an
+interrupted migration followed by abandon, and a node-template upgrade from
+1.35 to 1.36 all completed next to a WireGuard gateway whose instance stayed
+unchanged across six saved-plan applies. Abandon was refused for a migration
+that had already moved workloads.
 
 #### Selected Option
 
@@ -1971,7 +1999,7 @@ No independent verification evidence was recorded before schema migration.
 
 <!-- /FEATURE: FEAT-019 -->
 
-<!-- FEATURE: FEAT-020 reqs=REQ-020 status=ready delivery=unassessed priority=P0 version=9 -->
+<!-- FEATURE: FEAT-020 reqs=REQ-020 status=ready delivery=unassessed priority=P0 version=10 -->
 ### FEAT-020: Product readiness and explicit observability verification
 
 #### Requirements Covered
@@ -1994,11 +2022,9 @@ An operator may separately run
 `soperator status CONFIG --target TARGET --verify-observability`. Status first
 validates the exact live target and Kubernetes context, then queries the
 project-scoped Nebius Prometheus and Loki endpoints directly. The verifier uses
-one short-lived access token from the operator's selected Nebius CLI profile:
-non-browser acquisition is attempted first, and browser SSO may be attempted
-only for an explicitly interactive TTY invocation. It never falls back to a
-runtime service account, delegated identity, IAM-token environment variable,
-static key, or Kubernetes Secret.
+one short-lived access token from the identity cxcli is already running as,
+acquired through the SDK. It never starts a browser login, asks for a profile,
+or creates a static key or Kubernetes Secret.
 
 The metric proof uses
 `kube_customresource_slurmcluster_info` bound to project, MK8s cluster,
@@ -3184,7 +3210,7 @@ permissions, ownership, saved-plan identity and mutation-fence guards are unchan
 
 <!-- /FEATURE: FEAT-024 -->
 
-<!-- FEATURE: FEAT-025 reqs=REQ-025 status=ready delivery=unassessed priority=P0 version=10 -->
+<!-- FEATURE: FEAT-025 reqs=REQ-025 status=ready delivery=unassessed priority=P0 version=12 -->
 ### FEAT-025: Recoverable project generations and credential compensation
 
 #### Requirements Covered
@@ -3321,7 +3347,7 @@ committed. A completed record is historical; active-operation generation
 verification is a separate explicit check. The IAM
 service records write-ahead create intents, exact result identities, delivery
 evidence, and compensation checkpoints without recording returned secret
-material.
+material. Interrupted standalone generated-directory swaps restore one backup only when generated/ is absent. When both exist, recovery preserves every backup and the current directory, then reports ambiguous promotion; no file-presence heuristic authorizes cleanup. Offline regression cases preserve state with trust files, reports or partial Terraform output and one or several backups; the existing absent-output restoration case also passes.
 
 #### Test-First Success Criteria
 
@@ -3428,6 +3454,20 @@ preview and create tests passed. Regression coverage includes role convergence,
 healthy no-op reruns, direct and wrapped SDK permission denial, missing operator
 authority, redaction, exact cached identity, canonical postchecks, and read-only
 preview/CI behavior. Source lint and affected Markdown validation passed.
+
+Runtime authentication treats a cached key as stale when token acquisition
+fails and IAM, asked with operator credentials, no longer has that key; it then
+issues a new one. A cached Object Storage key is kept only while the service
+account id is unchanged. Both recoveries passed a live replay after the
+project service account had been deleted.
+
+`terraform_ops.terraform_plan` retries up to three times when the diagnostics
+show that no connection to the provider API was established (gRPC
+`Unavailable ... connection error`, failed lookup, refused or timed-out dial).
+Planning only reads; applies and answered errors are not retried. Four such
+failures were recorded in live runs and serve as test fixtures. A fault
+injection against a real plan showed the retry triggering; recovery is covered
+by unit tests only, and the origin of the short outages is not established.
 
 A clean live replay of the original `create` workflow reached the first
 post-authentication wizard prompt after product-owned conversion of the managed
@@ -5847,8 +5887,9 @@ Workload literal empty environment values may be omitted only without a
 Helm values remain complete maps, unrelated resources receive no Soperator
 normalization, and evidence retains the original desired/observed digests.
 Removing or renaming whole ordinary
-resources is rejected before admission because deploy has no resource-pruning owner;
-retained resources still support complete value removal. Deployment v2, campaign v8
+resources is refused at target admission by the live release inventory check, because
+deploy has no resource-pruning owner; retained resources still support complete value
+removal. Deployment v2, campaign v8
 and receipt v6 replace their prior private formats without compatibility readers.
 Supported execution failures retain their checkpoint for forward recovery.
 Install repair selection distinguishes its predecessor/successor from a later
@@ -10755,7 +10796,7 @@ Review repair: readiness now uses inputs.cluster.parent_id with the root-project
 
 <!-- /FEATURE: FEAT-057 -->
 
-<!-- FEATURE: FEAT-058 reqs=REQ-047,REQ-050 status=ready delivery=implemented priority=P1 version=4 -->
+<!-- FEATURE: FEAT-058 reqs=REQ-047,REQ-050 status=ready delivery=implemented priority=P1 version=6 -->
 ### FEAT-058: Unified observability intent, ownership and end-to-end acceptance
 
 #### Requirements Covered
@@ -10813,6 +10854,8 @@ Implemented shared workflow and required source checks pass; reports truthfully 
 #### Implementation Evidence
 
 Implemented shared intent/defaults in observability_intent, observability_routing, wizard_defaults and grafana_install; collector retirement and stable trace Service in observability_collectors and flux_render; staged execution in observability_handover through the existing deployment entrypoint. Generic PostgreSQL and grafana-postgresql now have distinct catalog identities, ownership and Secret contracts. observability_probe and observability_e2e provide bounded Prometheus/stdout/OTLP generation and independent backend/managed-or-local Grafana readback. Frozen configuration and validation-contract digests bind reports, and required missing/skipped/stale evidence fails the shared report aggregator. README, CLI help, configuration and observability guides are aligned. The alignment pass preserves ordinary per-signal opt-outs and routes for re-enablement; keeps storage/query intent independent of collection; resets canonical writes, reserved reads and unavailable local defaults only on explicit managed-mode selection; prints the native Soperator trace gateway; clears selected reports before fallible deployment preparation; and persists sanitized cleanup failures.
+
+Managed-mode verification reads the Nebius monitoring, logging and tracing read endpoints with the running identity (`observability_e2e`); the hosted Grafana portal path and the personal-profile requirement are removed, because that portal exposes only shared data sources and none per project. Verified live from a workstation and from a pipeline. The check deletes its probe Pod with a uid precondition, retries that delete up to three times and records a sanitized reason when it still fails; one unexplained failed delete in a live migration motivated this, and its cause is not established.
 
 #### Verification Evidence
 
@@ -10887,7 +10930,7 @@ Review repair validates managed project_id against inputs.cluster.parent_id; bot
 
 <!-- /FEATURE: FEAT-059 -->
 
-<!-- FEATURE: FEAT-060 reqs=REQ-052,REQ-053 status=ready delivery=verified priority=P0 version=14 -->
+<!-- FEATURE: FEAT-060 reqs=REQ-052,REQ-053 status=ready delivery=verified priority=P0 version=15 -->
 ### FEAT-060: WireGuard access and private-network reliability
 
 #### Requirements Covered
@@ -10943,7 +10986,7 @@ Separate local and live evidence.
 
 #### Implementation Evidence
 
-Guest MTU/MSS, immutable bootstrap and client verification implemented. Empty peer registry persists at first boot; repair rejects missing state. CLI/help/docs aligned.
+Guest MTU/MSS, immutable bootstrap and client verification implemented. Empty peer registry persists at first boot; repair rejects missing state. CLI/help/docs aligned. On macOS, when several utun interfaces carry the client address, verification selects the one that the system routes every client route through; this passed live next to a second connected gateway.
 
 #### Verification Evidence
 
@@ -11310,6 +11353,398 @@ permissions. Read-only review found no remaining blocker in that repair scope;
 GitHub deployment and registry behavior remain unverified.
 
 <!-- /FEATURE: FEAT-062 -->
+
+<!-- FEATURE: FEAT-063 reqs=REQ-056 status=ready delivery=implemented priority=P1 version=3 -->
+### FEAT-063: Fail safely and report truthfully across lifecycle commands
+
+#### Requirements Covered
+
+- REQ-056: Fail safely and report truthfully across lifecycle commands.
+
+#### Context Evidence
+
+A whole-codebase review on 2026-12-07 read all of `src/nebius_cxcli` in 28 slices
+and reported about 125 findings. Soperator findings were excluded afterwards.
+
+#### Design Details
+
+Reads that decide a deletion, a release or a verdict distinguish "not found" from
+any other failure: the Slurm job query, the Training Operator probe, the Flux CRD
+read before destroy, the status pollers and the copy Job inspection. Selection in
+`component remove` uses the component and instance together, and
+`observability_routing.apps_restored_by_routing` refuses a removal that routing
+would undo. `nebius_api_helpers.provider_refused_request` classifies a definite
+provider refusal; credential, WireGuard secret and Tailscale import journals drop
+the marker of a refused request and keep it for an ambiguous one.
+`runtime_auth_rotation` records a replaced runtime auth key until it is revoked.
+Destroy uses one nonexpansion cluster/PVC validator before terminal retry or
+resubmission with the original key when no matching operation was located.
+Recovered operations remain poll-only; absent list evidence is not proof of
+nonacceptance. `mk8s_upgrade` treats a zero-size node group at the target
+template as complete. `render` recovers an interrupted `generated/` swap and
+excludes Flux bootstrap files from the files it owns.
+`grafana_dashboard_validation.contracts_for_target` limits validation to the
+target's datasources, and dashboard preflight returns when the release is not
+Ready so that deploy can repair it.
+
+#### Selected Option
+
+Repair each defect at the module that owns the decision, with one regression per
+defect, and keep the fail-closed behaviour wherever the outcome is ambiguous.
+
+#### Alternatives Considered
+
+A shared retry or classification layer for all provider calls was not introduced:
+the call sites differ in what an ambiguous outcome may safely do.
+
+#### Implementation Boundaries
+
+The accepted follow-up repairs private deployment replay, in-place rootfs
+population evidence, migration abandonment publication and deletion scope,
+destroy retry scope, and exact WireGuard output exclusion. Public flags remain
+unchanged. Existing Tailscale repairs remain independent.
+
+WireGuard resolves the client name and absolute output directory once before
+allocation. The generation owner checks tracking and exclusion of the final
+credential and temporary publication paths before enrollment, then verifies the
+actual temporary file before writing its secret and again before publication.
+Existing exclusion is left untouched; otherwise narrow anchored filename and
+staging-pattern rules are appended without replacing user rules. Tracked paths,
+unsafe ignore-file edits and indeterminate Git checks fail even with force.
+Publication retains owner-only permissions; relative and absolute destinations
+use the same resolved path throughout.
+
+#### Test-First Success Criteria
+
+Regression and interruption tests exercise the production decision owners,
+including configuration transactions, recovery journals, saved-plan validation,
+CLI wiring and Git exclusion. Cover lost acknowledgements, identity drift,
+foreign ownership, incomplete evidence and relative output paths.
+
+#### Validation Plan
+
+Unit suite, lint, format, architecture and type gates, then live replay.
+
+#### Test Plan
+
+One regression per repaired defect; existing tests are changed only where they
+encoded the defect, never to fit a repair that contradicts intended behaviour.
+
+#### Evaluation Plan
+
+Track each finding and each live step in the campaign ledger.
+
+#### Rollout And Rollback
+
+Migration intent and receipt v4 reject unsupported unfinished records without
+translation. Refresh attempts missing required evidence pause without inferred
+completion. Retain journals for recovery; do not roll back a binary across an
+incompatible active receipt. No live infrastructure actions are part of the
+implementation verification scope.
+
+#### Done Definition
+
+Gates and the unit suite pass, and the live replays in the test project pass or
+their limits are stated.
+
+#### Implementation Evidence
+
+The six accepted follow-up repairs are implemented in the working tree:
+
+- Saved deployment replay discovers project-wide attempts, rechecks the selected
+  record under local ownership, and executes its immutable generation and frozen
+  backend through the shared private execution path.
+- In-place rootfs admission freezes source and target authority; the storage
+  barrier binds live PV/PVC identities. Separate population intent, Job binding
+  and completion records preserve exact Job/Pod evidence through retries.
+  Completed-storage checks, partial activation and campaign handoff verify the
+  same sealed population and operation frontier, including the fast profile.
+- Migration intent and receipt v4 record creation ownership before publication.
+  Abandonment recovers the canonical configuration transaction, freezes rollback
+  and deletion scope, validates the exact saved Terraform plan, checks independent
+  cloud absence and retained state, then validates a fresh no-op plan before its
+  unique operation archive. Forward execution refuses begun abandonment.
+- Cluster destroy uses the same nonexpansion scope check for terminal retry and
+  same-key resubmission; an already recovered operation remains poll-only.
+- WireGuard protects both final and temporary credential paths before secret
+  writes and reuses the resolved client and directory through enrollment and
+  atomic publication.
+
+The earlier logical-name scheduling repair remains intact. README, MK8s operator
+instructions and the Unreleased changelog describe the resulting behavior.
+
+#### Verification Evidence
+
+Local verification on 2026-12-10 passed `make ci-quality verify-wheel-cli`:
+10,349 unit cases passed, 3 skipped and 34 integration cases were deselected.
+Combined line/branch coverage was 76.02%, above the 70.4% global floor, with all
+five critical-module coverage ratchets passing. Ruff lint passed; format debt
+was 6 files against the existing 41-file allowance, mypy debt was 488 errors
+against the existing 493-error limit, and CLI architecture counted 1,111
+implementation definitions against the 1,191 limit. No baseline was relaxed.
+The built wheel installed into an isolated environment, passed dependency
+consistency checks, and verified all 74 public and 1 hidden CLI surfaces.
+
+Regression and interruption coverage includes private saved-generation replay,
+backend pinning, same-key deletion scope expansion, recovery through canonical
+configuration transactions, exact saved-plan rejection, missing or foreign
+replacement identities, rootfs Job/PVC/PV/Pod drift, lost acknowledgements,
+completed-storage replay, partial activation and campaign handoff. WireGuard
+regressions cover tracked outputs, ignore-file links, ambient Git index overrides,
+temporary credential exclusion before content writes, and relative output paths.
+Final scoped review found no remaining blocker after repairing temporary-file
+exposure, relative output resolution, replacement identity binding and in-place
+journal/fast-profile wiring. Documentation and spec alignment use the same
+accepted contracts.
+
+These results establish local source, interruption-fixture and packaged CLI
+behavior. No live Nebius or Kubernetes mutation, GPU workload, migration,
+abandonment or traffic qualification was performed for these follow-up repairs.
+
+The historical results below do not verify the follow-up repairs.
+
+Unit suite on 2026-12-07: 10,208 passed, 3 skipped. Live in the test project the
+same day: zero-size node-template upgrade, plan retry recovery, single-app
+interactive removal, refused removal of a routing-owned app, Grafana validation
+on a local-store install, dashboard preflight on a release that is not Ready,
+WireGuard gateway deploy, client generation and retirement, interrupted-render
+recovery, destroy summary and the Flux read path passed. Repair of a broken
+Grafana by deploy was not proven: the test fixture's own edit blocked the apply.
+Repairs that need GPUs, a Soperator cluster or an injected provider fault are
+covered by tests only.
+
+<!-- /FEATURE: FEAT-063 -->
+
+<!-- FEATURE: FEAT-064 reqs=REQ-057 status=ready delivery=implemented priority=P1 version=4 -->
+### FEAT-064: Install Soperator 5 and upgrade a 4.x cluster to it
+
+#### Requirements Covered
+
+- REQ-057: Install Soperator 5 and upgrade a 4.x cluster to it.
+
+#### Context Evidence
+
+Soperator 5.0.0 changes the chart and CRD contract that the adapter compiled
+for 4.x. A static comparison of the verified 4.1.18 and 5.0.0 source trees
+listed seventeen breaks; live install and upgrade runs on 2026-12-07 found the
+rest.
+
+#### Design Details
+
+Saved configuration keeps one release-independent shape. The adapter compiles
+it per release generation, taken from the release version
+(`soperator_deployment_profile.profile_generation`): for 5.x it binds NodeSets
+to the cluster, replaces the Supervisor ConfigMap reference by the native
+Docker setting, renames the scripts ConfigMap mounts, drops
+`slurmConfig.topologyPlugin`, uses a REST gate that reads the included base
+configuration, omits the security profiles operator and switches the NCCL
+profile collector off. Values read back from a cluster are inverted by the
+generation that installed them (`deployment_live_values.authored_values`).
+
+Check resources carry the cluster name on 5.x. The policy records that prefix
+and translates rule names (`SoperatorChecksPolicy.live_name`); source-side
+resource lookups use the names recorded from the cluster. Schedule restoration
+maps surviving resource names back through `SoperatorChecksPolicy.logical_name`
+before reading the owning release's declared flags, while retaining the live
+name and UID for patches. Acceptance jobs on 5.x are
+submitted once into the maintenance reservation, and their output is read from
+the node that ran them. The fast Dev/Test profile has one reviewed inventory
+per generation.
+
+For an upgrade, `soperator_graph_transition.classify_graph` accepts the
+reviewed removal of the security profiles operator release. Before the release
+graph is applied, `soperator_generation_handoff.prepare_cluster` deletes the
+adapter's AppArmor profile resource and labels running nodes; the umbrella
+chart source is applied and observed at its target digest before the umbrella
+release. A DaemonSet loads the Enroot AppArmor profile with the node's parser
+on 5.x.
+
+An upgrade across a release generation populates the spare jail root
+filesystem slot and switches to it (`soperator_rootfs_refresh`). The authored
+configuration and bundle stay unchanged; the campaign publishes a generation
+projected with the jail handoff, and acceptance records it as the effective
+generation. Because that projection changes value fingerprints, the final
+reconcile compares the admitted compatibility proof of Soperator-owned rows by
+release artifact (`compatibility_execution.verify_constraint_replay` with
+`jail_projected`). `soperator profiling install` builds on the authored bundle
+with the target's accepted protected files and jail state laid over it
+(`deployment_jail_state.overlay_accepted_target`), as deploy does, and so
+publishes the accepted slot.
+
+`soperator upgrade` discovers unfinished attempts across validated project-local
+journal namespaces, independently of the current manifest. It verifies the
+saved generation, attempt and target, then rechecks under the frozen backend's
+execution owner. The saved manifest's execution backend and recorded controls
+feed the same private immutable-generation executor used by ordinary deploy.
+Current source, rendered files, Terraform runtime state, trust and prior reports
+remain intact. Missing, ambiguous or corrupt recovery authority never falls back
+to current inputs.
+
+In-place rootfs refresh uses the versioned rootfs admission preflight before
+anchoring the operation. Admission binds source identity, exact image and target
+storage contract; the storage barrier is followed by binding physical PV/PVC
+UIDs. The cluster-authoritative recovery journal records population intent,
+observed Job/Pod identities and successful completion separately. Exact admitted
+workload and controller ownership reconcile a lost acknowledgement without a
+second population. Completed storage and release activation both verify this
+proof. Arbitrary consumers and labels are never completion evidence. Retain Job
+and Pod evidence until the operation is sealed; failed, replaced or missing
+bound objects pause without automatic recreation, including after activation. Native worker activation resolves the Pod owner through the Kruise StatefulSet API and follows exact controller UIDs to the NodeSet. Its existing release-specific cluster binding and explicit jail PVC must match the admitted SlurmCluster and target claim; API-group drift, replacement, foreign bindings and wrong claims are rejected. Offline activated-worker regressions cover both supported cluster-binding forms and reject replaced StatefulSets/NodeSets, foreign API groups, foreign clusters and wrong jail claims. Live upgrade validation remains unrun for this release.
+
+Final readiness on 5.x reads passive health-check evidence through the worker
+probe (`soperator_passive_probe`): the output directory comes from the mounted
+wrapper script, a script the chart renders as a template is expected in its
+rendered form, and the probe accepts the 5.x runner, which no longer exposes
+the reservation, memory size or platform-tag functions. Waits emit the worker
+and reason they are pending on. An ActiveCheck reported `Skipped` counts as
+available for Slurm checks; an accepted run reported `Failed`, `Error` or
+`Cancelled` raises. Partition restore maps the 4.x `ExclusiveUser` and
+`ExclusiveTopo` pair to `Exclusive`; check selector values are compared as
+sets; a registered GPU node group is matched by its name or ID label.
+
+The up-front source resolution of an upgrade skips every chart source that an
+unsuspended live HelmRelease in `flux-system` consumes
+(`prepare_soperator_release_sources(defer_live_consumed=True)`). Source objects
+are named per chart, not per version, so publishing one upgrades its consumer
+at once with the previous values; the staged apply publishes each stage's
+sources after it suspends the frontier. Rendered Flux documents are dumped with
+sorted keys (`flux_render._dump_yaml`), because deploy re-renders from a
+key-sorted stored copy of the configuration. The passive policy compiler
+reports a reviewed bundle as unsupported for maintenance suppression when its
+`check_runner.py` has no `skip_for_reservation_prefixes`. The final desired
+state verification accepts a removed resource that is still live when a Helm
+release now owns it and the previous document was not Helm-owned.
+
+#### Selected Option
+
+Translate at compile time and keep saved configuration unchanged, so that one
+project can move between releases without rewriting its values. Label running
+nodes instead of changing node-group templates, because Managed Kubernetes
+replaces every node of a group whose template changes.
+
+#### Alternatives Considered
+
+Retargeting every upstream node selector to an existing cxcli label was
+rejected: three selectors are fixed in upstream templates. Disabling the
+AppArmor user-namespace restriction node-wide was rejected in favour of the
+narrow profile that 4.x already used.
+
+Publishing version-qualified source names was rejected for now: it is the
+complete fix for early upgrades but changes the ownership checks, the graph
+contract and source cleanup. Caching the release artifact verification to
+shorten the three preparation passes was deferred until a timed run shows
+which step costs the time.
+
+#### Implementation Boundaries
+
+4.x behaviour is unchanged. The Soperator 5 NCCL profile collector is not
+installed. Node-group templates of existing groups are not changed. A
+non-interactive upgrade still requires its explicit target selectors.
+
+#### Test-First Success Criteria
+
+Each translation, admission rule and read-back inversion has a unit test, and
+values read from a 4.x cluster compile for 5.x in a test built on both
+generations.
+
+#### Validation Plan
+
+Unit suite and quality gates, a schema check of rendered resources against the
+5.0.0 CRDs, then live install and upgrade runs on GPU nodes.
+
+#### Test Plan
+
+Regressions in `tests/test_code_review_regressions.py` and
+`tests/test_deployment_live_values.py`; defects found live get a test modelled on
+the observed data.
+
+#### Evaluation Plan
+
+Record every live attempt, its failure and its fix in the campaign ledger, and
+mark a trial that needed outside diagnosis as not passed.
+
+#### Rollout And Rollback
+
+Ships with the next release. 4.x targets take the previous code paths, selected
+by release generation.
+
+#### Done Definition
+
+A fresh 5.0.0 install passes live; the upgrade from 4.x passes live or its
+unverified state is stated.
+
+#### Implementation Evidence
+
+Commit `48ab154e` on branch `nebius-ps-services-5zvfeg1n` and later working-tree
+changes; the changelog lists them under Unreleased.
+
+#### Verification Evidence
+
+On 2026-12-10, the prefixed surviving-check regression failed before the name
+mapping repair and passed afterwards. The 24 focused source-maintenance,
+phase and catch-up tests passed, as did scoped Ruff, formatting and mypy checks.
+This proves local schedule restoration; no live upgrade replay was performed
+for this repair.
+
+Unit suite on 2026-12-08: 10,239 passed, 3 skipped; quality gates passed. Live in
+the test project on two 8-GPU H100 nodes: a fresh Soperator 5.0.0 install with
+the standard profile passed on its fourth attempt, including GPU checks on both
+workers, followed by `soperator status`, `profiling install`, `profiling show`,
+an Enroot user-namespace check for an unprivileged user and a second deploy on
+the accepted cluster. Earlier attempts found the collector, exporter-memory,
+acceptance-submission, verdict, Enroot and readiness defects that this feature
+fixes. The 4.1.18 install, `status`, `discover` and profiling passed on 4.x.
+The 4.1.18 to 5.0.0 upgrade failed in its first live run, which found the
+chart-source race and the read-back defects; its fixes are covered by tests and
+a local cross-generation harness only and have not been replayed live.
+
+On 2026-12-09, on two 1-GPU H100 nodes with the fast Dev/Test profile: a 4.1.18
+install was onboarded into a second project root and upgraded to 5.0.0. The
+upgrade completed, with `soperator status` Healthy afterwards, but only after
+thirteen resumes with a code fix between most of them, so it is a
+forward-recovered trial and not a clean single-pass run. `soperator profiling
+install` then passed on its third attempt, after the overlay fix. Each fix has
+a unit test. Unit suite on 2026-12-09 before the profiling and status edits:
+10,260 passed, 3 skipped. A single-pass managed or onboarded upgrade has not
+yet been run.
+
+Later on 2026-12-09 a managed 4.1.18 install (single pass) was upgraded to
+5.0.0 in the same project. The upgrade completed with `soperator status`
+Healthy after four resumes: the fixes between them were the health-check jail
+claim following the slot switch, a retried live inventory read, and the
+handed-over dashboard resources in the final verification. It is again a
+forward-recovered trial. The deferred source publication and sorted render were
+added after that run started and have unit tests only. Unit suite after these
+changes: 10,268 passed, 3 skipped; quality gates passed. Known gaps left open:
+install-recovery output paths and three 5.0-only passive diagnostics
+(unreachable until the 5.0 passive bundle is reviewed), fixed `login-0` and
+`controller-0` pod names, three preparation passes before the first change, a
+release snapshot selector that differs between passes, and no abort or
+rollback command for a paused upgrade.
+
+A second managed trial on 2026-12-09 exercised the deferred source publication
+and the sorted render from a fresh 4.1.18 install: OpenKruise stayed on 1.8.0
+after source resolution and moved to 1.9.1 inside its own install stage, and
+the final verification accepted the dashboards the 5.0 chart release adopted.
+That trial needed one resume. Its first attempt stopped before any change on a
+502 from the provider registry during `terraform init`, and a from-scratch
+attempt stopped entering maintenance on a resource-version conflict while
+suspending a check writer; both are now retried (`terraform_ops`,
+`soperator_checks._patch`) and have unit tests.
+
+Single-pass proof on 2026-12-09 to 2026-12-10, on code frozen before the run
+(unit suite 10,273 passed, 3 skipped; quality gates passed): a fresh managed
+4.1.18 install passed in one pass (57.6 minutes), and one `soperator upgrade`
+then took it to 5.0.0 with no resume, no error and no outside action in 186.8
+minutes, followed by `soperator status` Healthy on all components. The only
+retry in that run was the existing Terraform plan retry on a temporary network
+error. Timed logs show about 20 minutes of preparation before the first
+change, 11.6 of them in the observed-source round trip, which renders the
+project twice; reducing that, the final reconcile and the two check-policy
+passes is left as a separate speed change. The clusters were destroyed after
+each trial.
+
+<!-- /FEATURE: FEAT-064 -->
 
 <!-- maintain-project-specs:design:end -->
 

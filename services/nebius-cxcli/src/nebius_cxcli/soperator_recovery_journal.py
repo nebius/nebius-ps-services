@@ -18,10 +18,26 @@ _STAGE_NAME = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 _IMMUTABLE_IMAGE = re.compile(r"[^\s@]+@sha256:[0-9a-f]{64}")
 
 
+def same_replay_supersession_intent(first: object, second: object) -> bool:
+    """Compare two supersession intents, ignoring the volatile resourceVersion."""
+
+    def stable(intent: object) -> object:
+        if not isinstance(intent, Mapping):
+            return intent
+        return {key: value for key, value in intent.items() if key != "workloadResourceVersion"}
+
+    return stable(first) == stable(second)
+
+
 class RecoveryCommandResult(Protocol):
-    returncode: int
-    stdout: str
-    stderr: str
+    @property
+    def returncode(self) -> int: ...
+
+    @property
+    def stdout(self) -> str: ...
+
+    @property
+    def stderr(self) -> str: ...
 
 
 RecoveryCommandRunner = Callable[..., RecoveryCommandResult]
@@ -465,7 +481,9 @@ class SoperatorRecoveryJournal:
         }
         existing = payload.get("supersededReplayIntent")
         if existing is not None:
-            if existing != intent:
+            # The Job's resourceVersion moves with every status write; its UID and
+            # content digests are what identify the workload.
+            if not same_replay_supersession_intent(existing, intent):
                 raise RuntimeError(
                     "recovery-required: Soperator replay supersession intent changed"
                 )

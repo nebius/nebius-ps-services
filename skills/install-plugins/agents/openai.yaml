@@ -1,0 +1,6 @@
+interface:
+  display_name: "Install Plugins"
+  short_description: "Manage native plugins, skills, hooks and MCPs"
+  default_prompt: "Use $install-plugins --local to install the current repository's declared plugins."
+policy:
+  allow_implicit_invocation: true

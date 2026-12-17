@@ -8,7 +8,6 @@ from collections.abc import Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
 
-from .compatibility_adapters import receipt
 from .compatibility_artifacts import admit_chart_sources, frozen_chart_inputs
 from .compatibility_execution import freeze_compatibility, validate_frozen_compatibility
 from .compatibility_matrix import assess, digest, load_matrix, require_admitted
@@ -139,21 +138,17 @@ def admit_applications(
             ]
         from .mk8s_gpu import mk8s_gpu_dependency_issues
 
-        for subject in inventory:
-            if subject.get(
-                "enabled", True
-            ) and "gpu_network_driver_and_nfd_ownership" in subject.get("required_adapters", []):
-                issues = mk8s_gpu_dependency_issues(payload)
-                if issues:
-                    raise ValueError("GPU/RDMA compatibility: " + "; ".join(issues))
-                evidence.append(
-                    receipt(
-                        subject,
-                        "gpu_network_driver_and_nfd_ownership",
-                        payload,
-                        reason="Selected GPU, network, driver and NFD ownership validated",
-                    )
-                )
+        # The cluster row is a Terraform subject and is not in this inventory, so look
+        # for it in the frozen one: a GPU cluster must pass the ownership check here too.
+        if any(
+            row.get("enabled", True)
+            and "gpu_network_driver_and_nfd_ownership" in row.get("required_adapters", [])
+            and row["instance_id"].split("/", 1)[0] in target_refs
+            for row in frozen["inventory"]
+        ):
+            issues = mk8s_gpu_dependency_issues(payload)
+            if issues:
+                raise ValueError("GPU/RDMA compatibility: " + "; ".join(issues))
         report = assess(inventory, matrix=load_matrix(), receipts=evidence, admission=True)
         require_admitted(report)
         return {

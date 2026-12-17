@@ -166,7 +166,7 @@ receipt does not adopt an execution runtime or authorize a new body.
   exact source files. HQ uses `hq-allocate-support-repair` and
   `hq-seal-support-repair` with its generation. The source checkout is isolated;
   these operations grant no runtime adoption, product mutation or repair closure.
-  Package the sealed source through `install-skills.sh --build-runtime-bundle
+  Package the sealed source through `python3 -B worktree/scripts/workflow_runtime_install.py
   --run-dir RUN --operation REPAIR --hq-generation HQ_GENERATION`. Packaging
   authenticates the same request and revision, including a retained missing-pin
   bootstrap; activation/adoption is a separate coordinator operation. Return exact

@@ -87,6 +87,7 @@ def next_component_instance_id(
 
 
 __all__ = [
+    "component_selection_key",
     "INSTANCE_ID_FIELD",
     "INSTANCE_ID_PATTERN",
     "component_instance_id",
@@ -96,3 +97,9 @@ __all__ = [
     "next_component_instance_id",
     "normalize_component_token",
 ]
+
+
+def component_selection_key(row: Any) -> str:
+    """Identify one configured row; an instance id alone can be shared by several apps."""
+
+    return f"{row['id']}@{row['instance_id']}".strip().lower()

@@ -200,9 +200,19 @@ def render_replaceable_generated_files(paths: ProjectPaths) -> tuple[Path, ...]:
             if path.is_file()
             and path not in preserved_reports
             and not _terraform_runtime_artifact(path, paths)
+            and not _flux_bootstrap_artifact(path, paths)
             and path != paths.generated_dir / DEFAULT_SSH_KNOWN_HOSTS_FILENAME
         )
     )
+
+
+def _flux_bootstrap_artifact(path: Path, paths: ProjectPaths) -> bool:
+    """Return whether ``path`` is a file `flux bootstrap` committed, which render never owns."""
+    try:
+        parts = path.relative_to(paths.flux_dir).parts
+    except ValueError:
+        return False
+    return len(parts) > 3 and parts[0] == "targets" and parts[2] == "flux-system"
 
 
 def _project_generation_snapshot_digest(
@@ -549,6 +559,31 @@ def _preserve_ssh_trust(staged_paths: ProjectPaths, final_paths: ProjectPaths) -
         os.close(directory)
 
 
+def _recover_interrupted_generated_swap(final_paths: ProjectPaths) -> None:
+    """Finish or undo a generated/ swap that a crash left half done.
+
+    The swap is two renames. A process killed between them leaves the previous
+    bundle, with its local Terraform state, only in a backup directory.
+    """
+    backups = sorted(final_paths.project_dir.glob(".generated-backup-*"))
+    if not backups:
+        return
+    if final_paths.generated_dir.exists():
+        # Reports, trust provisioning, or another render can recreate generated/.
+        # Its contents cannot prove that this backup's promotion completed.
+        raise RuntimeError(
+            "An interrupted render left generated/ and one or more backups; "
+            "promotion is unverified. Preserve both, inspect the bundles and their "
+            "Terraform state, and restore the intended bundle before retrying."
+        )
+    if len(backups) != 1:
+        raise RuntimeError(
+            "Several interrupted generated-bundle backups exist in "
+            f"{final_paths.project_dir}; keep the one to restore as generated/ and remove the rest."
+        )
+    backups[0].rename(final_paths.generated_dir)
+
+
 def promote_staged_generated_paths(
     staged_paths: ProjectPaths,
     final_paths: ProjectPaths,
@@ -558,6 +593,7 @@ def promote_staged_generated_paths(
     """Swap a fully rendered staged bundle into the canonical generated/ path."""
     from .wireguard_dependencies import assert_rendered_access_continuity
 
+    _recover_interrupted_generated_swap(final_paths)
     assert_rendered_access_continuity(final_paths, staged_paths, config)
     backup_dir: Path | None = None
     runtime = ExitStack()

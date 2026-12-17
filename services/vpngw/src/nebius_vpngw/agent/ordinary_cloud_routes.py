@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import time
+from collections.abc import Iterable
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -19,7 +20,7 @@ from .. import ordinary_route_binding as binding
 from ..apply_approval import digest
 from ..deploy.operator_guest import read_file
 from ..deploy.operator_keys import protected_directory
-from ..deploy.ordinary_route_discovery import Discovery
+from ..deploy.ordinary_route_discovery import Discovery, bound_subnets
 from ..deploy.ordinary_route_execute import execute
 from ..deploy.ordinary_route_plan import inspect
 from ..deploy.ordinary_route_policy import AbsenceObservations, Policy
@@ -27,6 +28,7 @@ from ..deploy.replacement_cloud import message_digest
 from ..deploy.route_manager import RouteManager
 from ..deploy.vm_ha_cloud import vm_ha_observation_budget, vm_ha_request_kwargs
 from ..ha_tunnel_policy import connection_policies
+from ..nebius.policy import ReadPolicy
 from ..vm_ha_credentials import credential_ids_from_payload, read_vm_ha_credential_source
 from . import ordinary
 from .enforced_routing import table_matches
@@ -111,11 +113,14 @@ class _BoundManager:
 
     def __init__(self, sdk: Any, value: dict) -> None:
         self.sdk, self.value, self.project_id = sdk, value, value["project"]
+        # The Compute read by the latest ``inspect_ordinary_targets``, for the
+        # ``get_ha_instance`` that discovery makes right after it.
+        self.inspected: tuple[str, Any] | None = None
 
     def _get_client(self):
         return self.sdk
 
-    def get_ha_instance(self, identifier):
+    def _read_instance(self, identifier):
         from nebius.api.nebius.compute.v1 import GetInstanceRequest, InstanceServiceClient
 
         return (
@@ -124,13 +129,24 @@ class _BoundManager:
             .wait()
         )
 
+    def get_ha_instance(self, identifier):
+        # Discovery reads the gateway's Compute twice per pass: here, to prove
+        # ownership, right after ``inspect_ordinary_targets`` proved its name.
+        # The second use takes the first read, once; any other read is fresh.
+        inspected, self.inspected = self.inspected, None
+        if inspected is not None and inspected[0] == identifier:
+            return inspected[1]
+        return self._read_instance(identifier)
+
     def inspect_ordinary_targets(self, names):
+        self.inspected = None
         guest = self.value["infrastructure"]["gateways"]["0"]
         if tuple(names) != (guest["name"],):
             raise RuntimeError("Ordinary runtime route node changed")
-        compute = self.get_ha_instance(guest["compute_id"])
+        compute = self._read_instance(guest["compute_id"])
         if compute.metadata.name != guest["name"]:
             raise RuntimeError("Ordinary runtime route Compute identity changed")
+        self.inspected = (guest["compute_id"], compute)
         return {guest["name"]: (guest["compute_id"], "")}
 
 
@@ -151,11 +167,36 @@ class RuntimeDiscovery(Discovery):
             journal,
             RouteManager(value["project"]),
             summarize=value["policy"]["summarize"],
+            # The runtime owner keeps the conversion rule it has always had: a
+            # gateway bound before stage 4a with selected subnets sharing one
+            # table must keep reconciling every tick (REQ-048). Only a reviewed
+            # workstation apply plans a stage-4a private copy.
+            isolate_tables=False,
+            # A workload subnet of another project is selected only when this
+            # binding names it (REQ-048): a binding published before stage 4b
+            # names none, so it keeps reconciling exactly as before.
+            admitted_foreign=bound_subnets(value["infrastructure"]),
         )
         self.value, self.cfg = value, cfg
 
+    def verify_workload_owners(self, sdk: Any, subnets: Iterable[Any], policy: ReadPolicy) -> None:
+        """The operator admitted these exact IDs. The gateway does not read workload IAM."""
+        bound = bound_subnets(self.value["infrastructure"])
+        for subnet in subnets:
+            if not subnet.metadata.parent_id:
+                raise RuntimeError("Runtime workload subnet has no owning project")
+            if (
+                subnet.metadata.parent_id != self.value["project"]
+                and subnet.metadata.id not in bound
+            ):
+                raise RuntimeError("Cross-project workload subnet lacks an operator binding")
+
     def observe(self, *, completed=False) -> dict:
-        result = super().observe(completed=completed)
+        self.manager.inspected = None
+        try:
+            result = super().observe(completed=completed)
+        finally:
+            self.manager.inspected = None
         if (
             result["infrastructure"] != self.value["infrastructure"]
             or digest(result["policy"].mapping()) != digest(self.value["policy"])
@@ -335,6 +376,20 @@ class OrdinaryCloudRoutes:
 
         admission = require(runtime_binding=value)
         identity = digest([identity, admission])
+        # The latest observation, with the journal's submission count when it
+        # was taken. A request's admission may use it once if no submission
+        # has happened since, as the executor observes after each one.
+        latest: list[tuple[int, dict]] = []
+
+        def submissions() -> int:
+            state = getattr(journal, "state", None)
+            transaction = state.get("transaction") if isinstance(state, dict) else None
+            if not transaction:
+                return 0
+            return sum(
+                operation.get("submission_count", 0)
+                for operation in transaction["operations"].values()
+            )
 
         def observe():
             operations.require_idle()
@@ -349,7 +404,9 @@ class OrdinaryCloudRoutes:
             if require(runtime_binding=value) != admission:
                 raise RuntimeError("Routing semantic admission changed during reconciliation")
             protection.verify()
-            return discovery.observe()
+            result = discovery.observe()
+            latest[:] = [(submissions(), result)]
+            return result
 
         protection = ordinary.destination_protection(cfg)
         protection.verify()
@@ -430,7 +487,15 @@ class OrdinaryCloudRoutes:
             raise RuntimeError("Runtime route effects exceed generated destination authority")
 
         def admit_request(request):
-            observed = observe()
+            # Every authority check lives in ``observe``. The cloud receipt
+            # owner counts a submission only after this admission, so an
+            # observation made here or later, before the request is sent, is
+            # never reused for the next one.
+            if latest and latest[0][0] == submissions():
+                observed = latest.pop()[1]
+            else:
+                observed = observe()
+            latest.clear()
             if type(request).__name__ == "DeleteRouteRequest":
                 label, wanted = next(
                     (label, item)

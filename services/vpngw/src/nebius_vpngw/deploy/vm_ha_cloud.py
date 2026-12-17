@@ -21,13 +21,17 @@ from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
 
+from ..nebius.errors import nebius_request_error_code_is
+from ..nebius.policy import (
+    VM_HA_OPERATION_POLL_INTERVAL_SECONDS,
+    VM_HA_OPERATION_TIMEOUT_SECONDS,
+    VM_HA_PER_RETRY_TIMEOUT_SECONDS,
+    VM_HA_REQUEST_RETRIES,
+    VM_HA_REQUEST_TIMEOUT_SECONDS,
+    ReadPolicy,
+)
 from ..nebius_pagination import NebiusPaginationError
 
-VM_HA_REQUEST_TIMEOUT_SECONDS = 30.0
-VM_HA_PER_RETRY_TIMEOUT_SECONDS = 10.0
-VM_HA_REQUEST_RETRIES = 3
-VM_HA_OPERATION_TIMEOUT_SECONDS = 300.0
-VM_HA_OPERATION_POLL_INTERVAL_SECONDS = 1.0
 _OBSERVATION_DEADLINE: ContextVar[t.Callable[[], float] | None] = ContextVar(
     "vm_ha_observation_remaining", default=None
 )
@@ -66,17 +70,6 @@ def vm_ha_observation_budget(
 
 
 _VM_HA_IDEMPOTENCY_KEY = re.compile(r"[A-Za-z0-9-]+", flags=re.ASCII)
-
-
-def nebius_request_error_code_is(error: BaseException, code_name: str) -> bool:
-    """Match one typed Nebius SDK request status without parsing its message."""
-
-    try:
-        from nebius.aio.service_error import RequestError
-    except ImportError:
-        return False
-    status_code = getattr(getattr(error, "status", None), "code", None)
-    return isinstance(error, RequestError) and (getattr(status_code, "name", None) == code_name)
 
 
 def _cloud_error_cause(error: Exception) -> Exception:
@@ -217,6 +210,12 @@ def vm_ha_request_kwargs(operation_id: str | None = None) -> dict[str, t.Any]:
     if operation_id:
         value["metadata"] = (("x-idempotency-key", vm_ha_idempotency_key(operation_id)),)
     return value
+
+
+# Exact reads by id send the bounded options once, with no retries, and let SDK
+# errors (and an expired deadline's TimeoutError) reach callers unwrapped: the
+# runner rule. The lambda resolves ``vm_ha_request_kwargs`` at call time.
+VM_HA_EXACT_READ = ReadPolicy(runner=lambda call: call(vm_ha_request_kwargs()))
 
 
 def wait_vm_ha_operation(operation: t.Any) -> None:

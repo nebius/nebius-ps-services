@@ -332,7 +332,11 @@ def enforce_periodic_routing_invariants(cfg: dict[str, Any]) -> None:
 
         from ..ha_repair import writer_locks
         from .main import _vm_ha_writer_inhibition_operation_id
-        from .vm_ha.auto_healing import require_auto_healing_writer_quiescent
+        from .vm_ha.auto_healing import (
+            AutoHealingWriterActive,
+            require_auto_healing_writer_quiescent,
+        )
+        from .vm_ha.restoration import StandbyRestorationActive
 
         state_dir = VM_HA_STATUS_PATH.parent
         with ExitStack() as stack:
@@ -344,7 +348,15 @@ def enforce_periodic_routing_invariants(cfg: dict[str, Any]) -> None:
             except RuntimeError:
                 print("[RoutingGuard] HA writer lock held; skipping")
                 return
-            require_auto_healing_writer_quiescent(state_dir)
+            try:
+                require_auto_healing_writer_quiescent(state_dir)
+            except (StandbyRestorationActive, AutoHealingWriterActive) as error:
+                # Another exact writer (a restoration after a failover, or an
+                # auto-healing transaction) owns the node, like a held lock: skip
+                # this run, as the timer's next run rechecks. An unreadable or
+                # invalid record still raises.
+                print(f"[RoutingGuard] HA writer active ({error}); skipping")
+                return
             ha = cfg["vm_ha"]
             if (
                 _vm_ha_writer_inhibition_operation_id(

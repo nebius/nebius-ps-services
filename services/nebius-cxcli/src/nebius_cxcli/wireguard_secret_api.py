@@ -29,6 +29,23 @@ class WireGuardRequestError(RuntimeError):
         )
 
 
+# Statuses that prove the provider refused the request, so no operation exists.
+_REJECTED_STATUSES = frozenset(
+    {"PERMISSION_DENIED", "UNAUTHENTICATED", "INVALID_ARGUMENT", "NOT_FOUND", "FAILED_PRECONDITION"}
+)
+
+
+def _clear_rejected_dispatch(journal: Any, error: WireGuardRequestError) -> None:
+    """Drop the in-flight marker of a request the provider definitely refused.
+
+    Leaving it would hold the gateway lock forever: recovery asks for an operation
+    ID, and a refused request never has one. Ambiguous outcomes keep the marker.
+    """
+    if error.status_code in _REJECTED_STATUSES and journal.value.get("in_flight"):
+        journal.value.pop("in_flight", None)
+        journal.save()
+
+
 @contextmanager
 def wireguard_api(*, credentials_file: str | None = None) -> Iterator[SecretStashAPI]:
     """Human identity is strict. Automation must explicitly select a credential file."""
@@ -384,17 +401,21 @@ class SecretStashAPI:
             collection="versions",
             key=key,
         )
-        operation = self.call(
-            self.versions.create,
-            box.CreateSecretVersionRequest(
-                metadata=ResourceMetadata(parent_id=secret),
-                spec=box.SecretVersionSpec(
-                    payload=[box.Payload(key=k, string_value=v) for k, v in payload.items()],
-                    set_primary=False,
+        try:
+            operation = self.call(
+                self.versions.create,
+                box.CreateSecretVersionRequest(
+                    metadata=ResourceMetadata(parent_id=secret),
+                    spec=box.SecretVersionSpec(
+                        payload=[box.Payload(key=k, string_value=v) for k, v in payload.items()],
+                        set_primary=False,
+                    ),
                 ),
-            ),
-            operation_key=intent["nonce"],
-        )
+                operation_key=intent["nonce"],
+            )
+        except WireGuardRequestError as exc:
+            _clear_rejected_dispatch(journal, exc)
+            raise
         return self._wait(operation, journal, intent)
 
     def publish(self, journal: Any, secret: str, version: str, expected: str) -> None:
@@ -415,14 +436,18 @@ class SecretStashAPI:
         journal.begin_effect(
             client="SecretServiceClient", nonce=nonce, collection="publication", key=secret
         )
-        operation = self.call(
-            self.secrets.update,
-            box.UpdateSecretRequest(
-                metadata=current.metadata,
-                spec=current.spec,
-            ),
-            operation_key=nonce,
-        )
+        try:
+            operation = self.call(
+                self.secrets.update,
+                box.UpdateSecretRequest(
+                    metadata=current.metadata,
+                    spec=current.spec,
+                ),
+                operation_key=nonce,
+            )
+        except WireGuardRequestError as exc:
+            _clear_rejected_dispatch(journal, exc)
+            raise
         journal.value["in_flight"]["operation_id"] = operation.id
         journal.save()
         try:

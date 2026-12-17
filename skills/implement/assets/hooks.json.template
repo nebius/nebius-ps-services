@@ -1,0 +1,62 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "SKILLS_AGENT=codex python3 -B \"${CODEX_HOME:-$HOME/.codex}/hooks/implement_dispatch_heartbeat.py\"",
+            "async": true,
+            "timeout": 3660
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "SKILLS_AGENT=codex python3 -B \"${CODEX_HOME:-$HOME/.codex}/hooks/implement_dispatch_heartbeat.py\"",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "SKILLS_AGENT=codex python3 -B \"${CODEX_HOME:-$HOME/.codex}/hooks/implement_dispatch_heartbeat.py\"",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "SKILLS_AGENT=codex python3 -B \"${CODEX_HOME:-$HOME/.codex}/hooks/implement_dispatch_heartbeat.py\"",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "SKILLS_AGENT=codex python3 -B \"${CODEX_HOME:-$HOME/.codex}/hooks/implement_dispatch_heartbeat.py\"",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}

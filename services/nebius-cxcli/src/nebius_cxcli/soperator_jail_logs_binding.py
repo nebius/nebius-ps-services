@@ -31,6 +31,12 @@ def jail_logs_binding_operations(
     values: Mapping[str, Any], adapter_documents: Sequence[Mapping[str, Any]]
 ) -> list[dict[str, Any]]:
     """Return a source-checked patch for this collector alone, never shared values."""
+    from .soperator_generation_handoff import targets_generation_5
+
+    if targets_generation_5(values):
+        # The Soperator 5 collector is a DaemonSet that reads node-local output
+        # from a host path; it has no jail volume to bind.
+        return []
     observability = values.get("observability", {})
     logs = observability.get("opentelemetry", {}).get("logs", {})
     if logs.get("overrideValues"):

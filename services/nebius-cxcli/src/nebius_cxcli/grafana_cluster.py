@@ -29,6 +29,45 @@ from .paths import ProjectPaths
 from .runtime_config import to_plain_data
 
 
+def release_failed_at_generation(live: Mapping[str, Any]) -> bool:
+    """Return whether a live HelmRelease reports a failure for its current generation.
+
+    A release that is still reconciling is not failed: only an explicit
+    ``Ready=False`` for the current generation means it needs a repair.
+    """
+    status = live.get("status", {})
+    ready: Mapping[str, Any] = next(
+        (item for item in status.get("conditions", []) if item.get("type") == "Ready"), {}
+    )
+    return ready.get("status") == "False" and ready.get(
+        "observedGeneration", status.get("observedGeneration")
+    ) == live.get("metadata", {}).get("generation")
+
+
+def without_published_root_url(
+    live_spec: dict[str, Any], desired_spec: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Drop the public ``root_url`` cxcli itself patches into the live release.
+
+    Deploy writes that one value after the public address is known. It is not part
+    of the rendered release, so it must not count as a foreign change.
+    """
+
+    def root_url_holder(spec: Mapping[str, Any]) -> Any:
+        return spec.get("values", {}).get("grafana.ini", {}).get("server", {})
+
+    if "root_url" in root_url_holder(desired_spec) or "root_url" not in root_url_holder(live_spec):
+        return live_spec
+    result = copy.deepcopy(live_spec)
+    values = result["values"]
+    values["grafana.ini"]["server"].pop("root_url")
+    if not values["grafana.ini"]["server"]:
+        values["grafana.ini"].pop("server")
+    if not values["grafana.ini"]:
+        values.pop("grafana.ini")
+    return result
+
+
 @contextmanager
 def release_client(
     config: Any,
@@ -112,7 +151,7 @@ def _verify_release(
         return result
 
     desired_spec = with_server_defaults(release_spec)
-    live_spec = with_server_defaults(live.get("spec", {}))
+    live_spec = without_published_root_url(with_server_defaults(live.get("spec", {})), desired_spec)
     if (
         live_spec.get("suspend")
         or live_spec.get("kubeConfig")
@@ -456,6 +495,10 @@ def preflight_dashboard_ownership(config: Any, *, target: str, env: Mapping[str,
     ).hexdigest()
     if live.get("metadata", {}).get("annotations", {}).get("cxcli.nebius.com/app-owner") != owner:
         raise GrafanaError("Grafana release belongs to another project or target")
+    if release_failed_at_generation(live):
+        # Deploy is how an unhealthy Grafana gets repaired. Its dashboards cannot be
+        # read now; ownership is checked again when they are imported afterwards.
+        return
     _verify_release(spec, live, env)
     with release_client(config, target=target, env=env, fence=fence) as client:
         for entry in entries:

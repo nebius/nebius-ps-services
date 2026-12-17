@@ -18,6 +18,25 @@ from .soperator_populate_jail import (
 )
 
 
+def _follow_active_rootfs(values: dict[str, Any], *, previous_pvc: str, active_pvc: str) -> None:
+    """Move a bound ActiveChecks jail volume with the active rootfs claim.
+
+    Rendered configuration carries the health checks bound to the claim that was
+    active when it was rendered; after a slot switch that claim is the old one.
+    """
+    checks = values.get("soperator-activechecks")
+    container = checks.get("jobContainer") if isinstance(checks, dict) else None
+    volumes = container.get("volumes") if isinstance(container, dict) else None
+    for volume in volumes if isinstance(volumes, list) else ():
+        claim = volume.get("persistentVolumeClaim") if isinstance(volume, dict) else None
+        if (
+            isinstance(claim, dict)
+            and volume.get("name") == "jail"
+            and claim.get("claimName") == previous_pvc
+        ):
+            claim["claimName"] = active_pvc
+
+
 def plan_soperator_rootfs_transition(
     current_values: Mapping[str, Any],
     *,
@@ -42,6 +61,9 @@ def plan_soperator_rootfs_transition(
         switched_adoption["rollbackSource"] = "slot"
         switched_adoption.pop("legacyPvcName", None)
         switched_slots = active_passive_jail_rootfs_slots(switched_values)
+        _follow_active_rootfs(
+            switched_values, previous_pvc=live_jail_pvc, active_pvc=switched_slots.active_pvc
+        )
         return switched_values, {
             "currentActiveSource": "slot",
             "currentActiveSlot": current_slots.active_slot,
@@ -71,6 +93,9 @@ def plan_soperator_rootfs_transition(
     switched_values = switch_active_passive_jail_rootfs_values(adopted_values)
     adopted_slots = active_passive_jail_rootfs_slots(adopted_values)
     switched_slots = active_passive_jail_rootfs_slots(switched_values)
+    _follow_active_rootfs(
+        switched_values, previous_pvc=live_jail_pvc, active_pvc=switched_slots.active_pvc
+    )
     return switched_values, {
         "currentActiveSource": "legacy-rootfs",
         "currentActiveSlot": "legacy-rootfs",
@@ -99,6 +124,7 @@ def recover_soperator_rootfs_transition(
     slots = active_passive_jail_rootfs_slots(current_values)
     if source == "slot" and slots.active_slot == desired_slot:
         switched = copy.deepcopy(dict(current_values))
+        _follow_active_rootfs(switched, previous_pvc=live_pvc, active_pvc=target_pvc)
     else:
         # Reuse admission's planner: a retained passive slot may need a new
         # physical generation before it can become the active logical slot.

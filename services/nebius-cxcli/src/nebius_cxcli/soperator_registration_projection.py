@@ -38,6 +38,23 @@ def _live_slurm_cluster(snapshot: Mapping[str, Any]) -> Mapping[str, Any]:
     return selected[0]
 
 
+_CHART_RESOURCE_NAMES = {"ephemeral-storage": "ephemeralStorage"}
+
+
+def _chart_resources(resources: Mapping[str, Any]) -> dict[str, Any]:
+    """Name live container resources the way the NodeSet chart values name them.
+
+    A live NodeSet lists Kubernetes resource names. The chart reads
+    ``ephemeralStorage`` and silently ignores ``ephemeral-storage``. The GPU count
+    keeps its live name here; materialization translates it against the node group.
+    """
+    plain = to_plain_data(dict(resources))
+    return {
+        _CHART_RESOURCE_NAMES.get(str(name), str(name)): copy.deepcopy(value)
+        for name, value in plain.items()
+    }
+
+
 def _nodeset_topology(spec: Mapping[str, Any], *, name: str) -> dict[str, Any]:
     """Project only release-neutral NodeSet topology into source config."""
 
@@ -98,11 +115,23 @@ def _nodeset_topology(spec: Mapping[str, Any], *, name: str) -> dict[str, Any]:
         if projected_node_config:
             projected["nodeConfig"] = projected_node_config
 
+    slurmd: dict[str, Any] = {}
     slurmd_resources = _mapping_path_value(spec, "slurmd.resources")
     if isinstance(slurmd_resources, Mapping):
-        projected["slurmd"] = {
-            "resources": copy.deepcopy(to_plain_data(dict(slurmd_resources))),
-        }
+        slurmd["resources"] = _chart_resources(slurmd_resources)
+    # The spool volume is a workload setting, not release payload. Soperator 5 refuses
+    # a NodeSet without one, so an upgrade compiled from the registration needs the
+    # volume the cluster already uses. The worker environment is not copied: it can
+    # hold inline secrets.
+    spool = _mapping_path_value(spec, "slurmd.volumes.spool")
+    if isinstance(spool, Mapping):
+        slurmd["volumes"] = {"spool": copy.deepcopy(to_plain_data(dict(spool)))}
+    if slurmd:
+        projected["slurmd"] = slurmd
+    # Soperator 5 also refuses a NodeSet without munge resources.
+    munge_resources = _mapping_path_value(spec, "munge.resources")
+    if isinstance(munge_resources, Mapping):
+        projected["munge"] = {"resources": _chart_resources(munge_resources)}
 
     return projected
 
@@ -323,3 +352,14 @@ def soperator_registration_adoption_values_from_snapshot(
 
 
 __all__ = ["soperator_registration_adoption_values_from_snapshot"]
+
+
+def soperator_registration_umbrella_identity(
+    chart_row: dict[str, Any], live_release: Mapping[str, Any]
+) -> None:
+    """Name the registered chart row after the umbrella that owns the live graph."""
+    name = _non_empty_text(live_release.get("umbrella_name"))
+    namespace = _non_empty_text(live_release.get("umbrella_namespace"))
+    if name and namespace:
+        chart_row["release-name"] = name
+        chart_row["namespace"] = namespace

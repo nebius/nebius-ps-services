@@ -8,9 +8,9 @@ import typing as t
 
 from nebius.aio.token.token import Bearer, Receiver, Token
 
+from .nebius.policy import CLI_TOKEN_BUDGET_SECONDS as _CLI_TOKEN_BUDGET_SECONDS
 from .vpngw_sa import _cli_access_token
 
-_CLI_TOKEN_BUDGET_SECONDS = 30.0
 _SDK_USER_AGENT_PREFIX = "nebius-vpngw"
 
 

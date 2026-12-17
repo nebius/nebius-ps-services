@@ -40,6 +40,18 @@ class StatusReadError(RuntimeError):
     """A fixed, safe status diagnostic that contains no raw transport output."""
 
 
+def nodeset_cluster_name(nodeset: Mapping[str, Any]) -> str:
+    """Return the cluster a NodeSet belongs to.
+
+    Soperator 5 binds it in ``spec.clusterName``; earlier releases record the
+    binding in an annotation written by their webhook.
+    """
+    spec = nodeset.get("spec")
+    bound = str(spec.get("clusterName") or "") if isinstance(spec, Mapping) else ""
+    annotations = nodeset.get("metadata", {}).get("annotations") or {}
+    return bound or str(annotations.get("slurm.nebius.ai/parental-cluster-ref") or "")
+
+
 def mapping(value: object) -> Mapping[str, Any]:
     return value if isinstance(value, Mapping) else {}
 
@@ -517,8 +529,7 @@ def project_status_health(snapshot: Mapping[str, Any]) -> StatusHealthReport:
         for r in custom
         if r.get("kind") == "NodeSet"
         and metadata(r).get("namespace") == namespace
-        and mapping(metadata(r).get("annotations")).get("slurm.nebius.ai/parental-cluster-ref")
-        == metadata(cluster).get("name")
+        and nodeset_cluster_name(r) == metadata(cluster).get("name")
     ]
     for nodeset in sorted(nodesets, key=lambda n: str(metadata(n).get("name"))):
         name = str(metadata(nodeset).get("name"))

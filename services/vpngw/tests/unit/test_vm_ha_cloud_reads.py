@@ -283,7 +283,12 @@ def test_route_page_retries_reuse_token_inside_one_inventory_deadline(monkeypatc
                 return SimpleNamespace(
                     items=[
                         SimpleNamespace(
-                            metadata=SimpleNamespace(id="second" if request.page_token else "first")
+                            metadata=SimpleNamespace(
+                                id="second" if request.page_token else "first",
+                                # The route's table, as the API returns it;
+                                # nebius.vpc.list_routes_in checks it.
+                                parent_id=request.parent_id,
+                            )
                         )
                     ],
                     next_page_token="" if request.page_token else "next",
@@ -291,11 +296,12 @@ def test_route_page_retries_reuse_token_inside_one_inventory_deadline(monkeypatc
 
             return SimpleNamespace(wait=wait)
 
-    monkeypatch.setattr(
-        route_manager.NebiusSDKRouteBackend,
-        "_client_types",
-        staticmethod(lambda: (Client, Request)),
-    )
+    from nebius.api.nebius.vpc import v1
+
+    # _raw_routes lists through nebius.vpc.list_routes_in, which builds the
+    # SDK client and request itself.
+    monkeypatch.setattr(v1, "RouteServiceClient", Client)
+    monkeypatch.setattr(v1, "ListRoutesRequest", Request)
     monkeypatch.setattr(
         route_manager,
         "vm_ha_observation_budget",

@@ -7,8 +7,9 @@ import json
 import os
 import re
 import time
-from collections.abc import Mapping
-from contextlib import suppress
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager, suppress
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
@@ -30,6 +31,24 @@ class TerraformBackendSettings:
     bucket: str
     key: str
     endpoint: str
+
+
+_FROZEN_BACKEND: ContextVar[TerraformBackendSettings | None] = ContextVar(
+    "frozen_terraform_backend", default=None
+)
+
+
+@contextmanager
+def frozen_backend_settings(settings: TerraformBackendSettings) -> Iterator[None]:
+    """Replay the recorded backend without ambient bucket/key overrides."""
+    current = _FROZEN_BACKEND.get()
+    if current is not None and current != settings:
+        raise RuntimeError("A nested operation cannot change its frozen Terraform backend")
+    token = _FROZEN_BACKEND.set(settings)
+    try:
+        yield
+    finally:
+        _FROZEN_BACKEND.reset(token)
 
 
 @dataclass(frozen=True)
@@ -123,6 +142,16 @@ def backend_settings_from_config(config: Any) -> TerraformBackendSettings:
         raise RuntimeError(
             "client_info.nebius.region_id is required to derive Terraform backend settings"
         )
+
+    frozen = _FROZEN_BACKEND.get()
+    if frozen is not None:
+        if (project_id, client_name, region_id) != (
+            frozen.project_id,
+            frozen.client_name,
+            frozen.region_id,
+        ):
+            raise RuntimeError("Configuration differs from the frozen Terraform backend owner")
+        return frozen
 
     object_key = _as_text(
         os.environ.get("NEBIUS_CXCLI_TFSTATE_OBJECT_KEY", DEFAULT_STATE_OBJECT_KEY)

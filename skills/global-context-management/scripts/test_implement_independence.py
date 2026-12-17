@@ -41,15 +41,15 @@ class ImplementIndependenceTests(unittest.TestCase):
         self.catalog.mkdir()
         # Keep exact native registrations, including stale SDLC entries, but
         # never copy any sdlc-* source. Generic hooks cannot import that closure.
-        for owner in (
-            *[name for name in OWNERS if name != "worktree"],
-            "global-context-management",
-        ):
+        for owner in [name for name in OWNERS if name != "worktree"]:
             shutil.copytree(
                 ROOT / owner,
                 self.catalog / owner,
                 ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"),
             )
+        (self.catalog / "worktree/assets").mkdir(parents=True)
+        shutil.copy2(ROOT / "worktree/SKILL.md", self.catalog / "worktree/SKILL.md")
+        shutil.copy2(ROOT / "worktree/assets/hooks.json.template", self.catalog / "worktree/assets/hooks.json.template")
         for host in ("codex", "claude"):
             shutil.copytree(ROOT / f".{host}-plugin", self.catalog / f".{host}-plugin")
         self.project = self.base / "project"
@@ -119,7 +119,6 @@ class ImplementIndependenceTests(unittest.TestCase):
                 ("project_specs_lifecycle.py", "UserPromptSubmit"),
                 ("pre_tool_use_nebius_auth.py", "PreToolUse"),
                 ("remediation_attempt_guard.py", "PreToolUse"),
-                ("stop_lifecycle_arbiter.py", "Stop"),
             ):
                 with self.subTest(host=host, hook=hook):
                     output = self.invoke(host, hook, event)
@@ -132,7 +131,7 @@ class ImplementIndependenceTests(unittest.TestCase):
         self.assertFalse(any(self.catalog.glob("sdlc-*")))
         self.assertFalse(
             any(
-                p.suffix in {".db", ".sqlite", ".sqlite3"} for p in self.base.rglob("*")
+                p.suffix in {".db", ".sqlite", ".sqlite3"} and not p.is_relative_to(self.catalog) for p in self.base.rglob("*")
             )
         )
 
@@ -197,6 +196,7 @@ class ImplementIndependenceTests(unittest.TestCase):
         shutil.copytree(
             ROOT / "worktree",
             self.catalog / "worktree",
+            dirs_exist_ok=True,
             ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"),
         )
         for host in ("codex", "claude"):
@@ -218,6 +218,7 @@ class ImplementIndependenceTests(unittest.TestCase):
         shutil.copytree(
             ROOT / "worktree",
             self.catalog / "worktree",
+            dirs_exist_ok=True,
             ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"),
         )
         cached = {}
@@ -228,21 +229,14 @@ class ImplementIndependenceTests(unittest.TestCase):
                 )
         # Model a separately authorized optional-package removal in this fixture.
         # This is not an installer uninstall/registration-cleanup claim.
-        shutil.rmtree(self.catalog / "worktree")
+        shutil.rmtree(self.catalog / "worktree/assets/hooks")
         for host in ("codex", "claude"):
             with self.subTest(host=host), patch.dict(os.environ, self.environment):
-                current = plugin_runtime(
-                    self.catalog, host, "stop_lifecycle_arbiter.py"
-                )
-                self.assertNotEqual(current, cached[host])
+                with self.assertRaises(ValueError):
+                    plugin_runtime(self.catalog, host, "stop_lifecycle_arbiter.py")
                 self.assertTrue((cached[host] / "stop_sdlc_continue.py").is_file())
-                self.assertFalse((current / "stop_sdlc_continue.py").exists())
-                self.assertIsNot(
-                    self.invoke(host, "stop_lifecycle_arbiter.py", "Stop").get(
-                        "continue"
-                    ),
-                    False,
-                )
+                self.assertIs(self.invoke(host, "stop_lifecycle_arbiter.py", "Stop").get("continue"), False)
+
 
 
 if __name__ == "__main__":

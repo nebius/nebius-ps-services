@@ -3962,6 +3962,8 @@ def test_render_native_mysterybox_eso_objects_in_external_secrets_release(
     assert release_doc["spec"]["install"] == {"createNamespace": True}
     assert "upgrade" not in release_doc["spec"]
 
+    annotations = release_doc["metadata"].pop("annotations")
+    assert set(annotations) == {"cxcli.nebius.com/app-owner"}
     assert release_doc["metadata"] == {
         "name": "external-secrets",
         "namespace": "external-secrets",
@@ -5570,3 +5572,55 @@ def test_flux_bootstrap_manifests_survive_render_for_targets_still_rendered(tmp_
     assert (kept / "flux-system" / "gotk-sync.yaml").read_text() == "sync for kept\n"
     assert sorted(item.name for item in kept.iterdir()) == ["flux-system", "helmrelease-new.yaml"]
     assert not (paths.flux_dir / "targets" / "removed").exists()
+
+
+def test_flux_render_bytes_do_not_depend_on_config_key_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Deploy re-renders from a stored, key-sorted copy of the authored config."""
+    _set_catalog_override(_local_catalog_path(), source_profile=SourceProfile.LOCAL)
+    monkeypatch.setattr(
+        "nebius_cxcli.infra_render.module_variables",
+        lambda _source: _mk8s_module_variables(),
+    )
+    payload = _starter_payload(selected_infra={"mk8s"}, selected_apps={"nvidia-gpu-operator"})
+    mk8s = _infra_component_row(payload, "mk8s")
+    mk8s.setdefault("inputs", {}).update(
+        _mk8s_inputs(
+            cluster_name="cluster1",
+            subnet_id="subnet-abc123",
+            cpu=True,
+            gpu=True,
+            gpu_platform="gpu-b300-sxm",
+            gpu_preset="8gpu-192vcpu-2768gb",
+            gpu_stack_source="nebius_image",
+        )
+    )
+    _align_infra_resource_name(payload, mk8s, "cluster1")
+    operator = next(row for row in payload["apps"]["charts"] if row["id"] == "nvidia-gpu-operator")
+    operator["values"] = {
+        "validator": {"plugin": {"env": []}},
+        "migManager": {"enabled": False},
+        "dcgmExporter": {"serviceMonitor": {"enabled": True}, "enabled": True},
+    }
+
+    def rendered(name: str, document: dict[str, object]) -> dict[str, bytes]:
+        reset_component_entry_cache()
+        config_path = _project_config_path(tmp_path / name)
+        config_path.parent.mkdir(parents=True, exist_ok=True)
+        config_path.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
+        config = load_config(config_path)
+        paths = resolve_project_paths(config_path)
+        validate_path_alignment(config, paths)
+        materialize_mk8s_gpu_app_values(config)
+        render_project(config, paths, source_profile=SourceProfile.LOCAL)
+        flux = _target_flux_dir(paths, "cluster1")
+        return {
+            str(item.relative_to(flux)): item.read_bytes() for item in sorted(flux.rglob("*.yaml"))
+        }
+
+    authored = rendered("authored", payload)
+    stored = rendered("stored", json.loads(json.dumps(payload, sort_keys=True)))
+
+    assert "helmrelease-platform-gpu-operator.yaml" in authored
+    assert authored == stored

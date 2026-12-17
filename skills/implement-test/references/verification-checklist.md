@@ -3,7 +3,7 @@
 ## Standalone source profile
 
 - Explicit-only metadata and exact session actions match Implement instructions.
-- Only the physical eleven-file source closure supplies inputs; missing or
+- Only the explicitly declared physical source closure supplies inputs; missing or
   changed files fail without an ambient host fallback.
 - Instruction tests are collected and executed; empty, skipped, missing or
   failed required checks cannot produce PASS.

@@ -108,6 +108,22 @@ def _preflight_soperator_upgrade_checks(values: Mapping[str, Any], frozen: Any) 
     )
 
 
+def source_cluster_name(flux_dir: Path, chart_values: Mapping[str, Any]) -> str:
+    """Return the Slurm cluster name of the generation a campaign starts from.
+
+    A managed source renders the Soperator values. The source of an onboarded
+    cluster on its registered release renders only the cluster handoff, so its
+    name comes from the registered chart values.
+    """
+    if (flux_dir / "configmap-terraform-fluxcd-values.yaml").is_file():
+        rendered = _rendered_soperator_upstream_values(flux_dir)
+        return str(rendered["slurmCluster"]["overrideValues"]["clusterName"])
+    name = str(chart_values.get("clusterName") or "").strip()
+    if not name:
+        raise RuntimeError("The campaign source does not name its Slurm cluster")
+    return name
+
+
 def _soperator_checks_target_writers(flux_dir: Path) -> tuple[tuple[str, str], ...]:
     graph = rendered_soperator_graph_contract(flux_dir)
     if not isinstance(graph, Mapping):

@@ -19,7 +19,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Iterable, Mapping
-from contextlib import suppress
+from contextlib import ExitStack, suppress
 from dataclasses import asdict, dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, BinaryIO
@@ -30,7 +30,9 @@ from .soperator_receipt_io import read_owner_only_json, write_owner_only_json
 from .soperator_release import (
     SoperatorReleaseMetadata,
     SoperatorReleaseSnapshot,
+    soperator_document_link_target,
     soperator_documentation_link_blob,
+    soperator_tooling_link,
     verify_soperator_source_git_tree,
 )
 
@@ -217,7 +219,10 @@ def extract_soperator_release_archive(
                     raise ValueError(
                         f"release archive member is not a regular file: {relative!r}"
                     ) from exc
-                documentation_links[relative] = member.linkname
+                if not soperator_tooling_link(relative):
+                    documentation_links[relative] = soperator_document_link_target(
+                        relative, member.linkname
+                    )
             elif not member.isreg():
                 raise ValueError(f"release archive member is not a regular file: {relative!r}")
             else:
@@ -344,9 +349,9 @@ def _load_cached_receipt(
         )
         if not isinstance(payload, Mapping):
             raise TypeError("cached Soperator source receipt must be a mapping")
+        receipt = SoperatorSourceReceipt(**payload)
     except (OSError, RuntimeError, TypeError, json.JSONDecodeError) as exc:
         raise ValueError(f"cached Soperator source has no valid receipt: {receipt_path}") from exc
-    receipt = SoperatorSourceReceipt(**payload)
     expected = SoperatorSourceReceipt(
         schema=SOPERATOR_SOURCE_CACHE_SCHEMA,
         release=snapshot.release,
@@ -449,7 +454,8 @@ def acquire_soperator_release_source(
     root = prepare_private_cache_root(
         (cache_root or default_soperator_source_cache_root()).expanduser()
     )
-    with locked_cache_entry(root, metadata.commit):
+    with ExitStack() as locks:
+        locks.enter_context(locked_cache_entry(root, metadata.commit))
         staging = Path(tempfile.mkdtemp(prefix=f".{metadata.release}-", dir=root))
         try:
             archive = staging / "release.tar.gz"
@@ -459,6 +465,9 @@ def acquire_soperator_release_source(
                 max_bytes=effective_limits.max_compressed_bytes,
             )
             accepted_dir = root / archive_sha256.removeprefix("sha256:")
+            # The reuse path locks this directory by its archive digest; take the same
+            # lock before validating, removing or publishing it.
+            locks.enter_context(locked_cache_entry(root, accepted_dir.name))
             if accepted_dir.is_dir() and not accepted_dir.is_symlink():
                 receipt_path = _receipt_path(accepted_dir)
                 try:

@@ -184,21 +184,28 @@ def download(artifact, *, cached_only=False):
         request = urllib.request.Request(
             artifact["url"], headers={"User-Agent": "nebius-cxcli/nsight-admission"}
         )
-        with (
-            urllib.request.urlopen(request, timeout=90) as source,
-            tempfile.NamedTemporaryFile(dir=CACHE, suffix=".partial", delete=False) as out,
-        ):
-            temp = Path(out.name)
-            size = 0
-            while chunk := source.read(1024 * 1024):
-                size += len(chunk)
-                if size > 1024 * 1024 * 1024:
-                    raise RuntimeError("Nsight package exceeds the bounded artifact size")
-                out.write(chunk)
-        if sha(temp) != artifact["sha256"]:
-            raise RuntimeError("Nsight downloaded artifact failed its frozen SHA256")
-        temp.chmod(0o644)
-        temp.replace(path)
+        temp = None
+        try:
+            with (
+                urllib.request.urlopen(request, timeout=90) as source,
+                tempfile.NamedTemporaryFile(dir=CACHE, suffix=".partial", delete=False) as out,
+            ):
+                temp = Path(out.name)
+                size = 0
+                while chunk := source.read(1024 * 1024):
+                    size += len(chunk)
+                    if size > 1024 * 1024 * 1024:
+                        raise RuntimeError("Nsight package exceeds the bounded artifact size")
+                    out.write(chunk)
+            if sha(temp) != artifact["sha256"]:
+                raise RuntimeError("Nsight downloaded artifact failed its frozen SHA256")
+            temp.chmod(0o644)
+            temp.replace(path)
+            temp = None
+        finally:
+            # A failed download must not strand a partial file in the shared cache.
+            if temp is not None:
+                temp.unlink(missing_ok=True)
     fields = run(
         ["dpkg-deb", "--show", "--showformat=${Package}\n${Version}\n", str(path)]
     ).splitlines()

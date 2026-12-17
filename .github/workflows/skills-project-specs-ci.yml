@@ -292,10 +292,24 @@ jobs:
           set -euo pipefail
           python -m pip install ruff==0.14.11 -r align-skill/scripts/requirements.txt
 
+      - name: Set up native plugin test tools
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: "24"
+
+      - name: Install pinned native plugin CLIs
+        run: |
+          set -euo pipefail
+          npm install --global --ignore-scripts --no-audit --no-fund \
+            @openai/codex@0.174.0 @anthropic-ai/claude-code@2.1.332
+          node "$(npm root --global)/@anthropic-ai/claude-code/install.cjs"
+          codex --version
+          claude --version
+
       - name: Validate source contracts
         run: |
           set -euo pipefail
-          bash -n install-skills.sh
+          python -B install-plugins/scripts/install_plugins.py --help >/dev/null
           python -m json.tool maintain-project-specs/assets/hooks.json.template >/dev/null
           python -m json.tool worktree/assets/worker-result.schema.json >/dev/null
           python -B maintain-project-specs/scripts/validate_project_specs.py \
@@ -378,6 +392,10 @@ jobs:
         run: |
           set -euo pipefail
           python -B global-context-management/scripts/check-plugin-manifests.py --catalogs
+          python -B install-plugins/scripts/test_install_plugins.py
+          python -B install-plugins/scripts/test_plugin_payload.py
+          python -B install-plugins/scripts/test_plugin_hooks.py
+          python -B install-plugins/scripts/test_plugin_hook_socket.py
           python -B global-context-management/scripts/test-agent-installation.py
           python -B global-context-management/scripts/test_implement_independence.py
           python -B global-context-management/scripts/test_remove_sdlc_hooks.py
@@ -385,6 +403,7 @@ jobs:
           python -B global-context-management/evals/repair/test_repair.py
           python -B global-context-management/scripts/test_host_memory.py
           python -B config-codex/scripts/test-check-local-idempotency.py
+          python -B config-codex/scripts/test-plugin-hooks.py
           python -B config-claude/scripts/test-check-local-idempotency.py
           python -B global-context-management/scripts/test-claude-roles.py
           python -B worktree/scripts/test-worktree-manager.py WorktreeManagerTest.test_worktree_and_commit_share_selected_agent_lock
@@ -393,10 +412,11 @@ jobs:
           python -B align-skill/scripts/test-validate-skill-structure.py
           python -B align-skill/scripts/test-skill-frontmatter.py
           python -B align-skill/scripts/test-npx-compatibility.py
+          python -B align-skill/scripts/test-plugin-packaging.py
           python -B align-skill/scripts/test-skill-evals.py
           python -B align-skill/scripts/validate-skill-structure.py --policy repository --agent codex --require-evals .
           python -B align-skill/scripts/validate-skill-structure.py --policy repository --agent claude --require-evals .
-          ruff check --no-cache global-context-management/scripts/agent_runtime.py \
+          ruff check --no-cache install-plugins/scripts global-context-management/scripts/agent_runtime.py \
             global-context-management/scripts/trusted_runtime.py \
             global-context-management/scripts/preflight_hook_support.py \
             global-context-management/scripts/test_preflight_hook_support.py \

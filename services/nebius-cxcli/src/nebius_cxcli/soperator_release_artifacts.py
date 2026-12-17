@@ -382,6 +382,15 @@ def soperator_consumer_namespaces(
     return namespaces
 
 
+def _chart_rejection_reason(error: str) -> str:
+    """Return Helm's own one-line reason for a rejected render, without values."""
+    for line in error.splitlines():
+        marker = "execution error at ("
+        if marker in line:
+            return ": " + line[line.index(marker) :].strip()[:300]
+    return ""
+
+
 def _validate_child_renders(
     lock: SoperatorReleaseSnapshot,
     consumers: tuple[dict, ...],
@@ -431,8 +440,11 @@ def _validate_child_renders(
                         if isinstance(doc, Mapping)
                     ],
                 )
-        except RuntimeError:
-            raise ValueError(f"Frozen Soperator {role} chart rejected the configuration") from None
+        except RuntimeError as exc:
+            raise ValueError(
+                f"Frozen Soperator {role} chart rejected the configuration"
+                + _chart_rejection_reason(str(exc))
+            ) from None
 
 
 def verify_soperator_release_artifacts(

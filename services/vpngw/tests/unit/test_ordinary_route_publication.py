@@ -219,6 +219,38 @@ def test_lost_release_reply_never_replays_finished_cloud_effects(scenario):
     assert s.events.count("release") == 1
 
 
+def test_a_lost_release_reply_is_verified_under_the_bindings_own_admission(scenario, monkeypatch):
+    """REQ-048: verification observes as the runtime owner would.
+
+    A fresh ``prepare`` admits every subnet of another project; the released
+    binding admits only those it names, so a matching subnet of another project
+    attached after publication does not fail the recheck.
+    """
+    from nebius_vpngw.deploy.ordinary_route_discovery import bound_subnets
+
+    s = scenario
+    with s.command:
+        s.composed.begin()
+        s.command.started("routes")
+        receipt = s.routes.finish(s.composed.approval)
+        s.command.verified("routes", receipt)
+        s.transport.lose_reply = True
+        with pytest.raises(OSError, match="lost terminal"):
+            s.pub.finish(s.routes)
+        admissions = []
+        observe = Discovery.observe
+
+        def observed(self, *a, **k):
+            admissions.append(self.admitted_foreign)
+            return observe(self, *a, **k)
+
+        monkeypatch.setattr(Discovery, "observe", observed)
+        s.routes.discovery.admitted_foreign = None
+        assert s.routes.finish(s.composed.approval) == receipt
+    binding = s.owner.read()["binding"]
+    assert admissions == [bound_subnets(binding["infrastructure"])] == [frozenset({"workload"})]
+
+
 def test_interruption_before_handoff_keeps_runtime_excluded(scenario):
     s = scenario
     with s.command:
@@ -372,3 +404,71 @@ def test_multi_vm_inspection_selects_only_the_installed_writer(scenario, monkeyp
             assert result.instance is first and not result.runtime_enabled
         else:
             assert result is None
+
+
+@pytest.mark.parametrize("capable", [True, False], ids=["capable", "older-gateway"])
+def test_the_runtime_binding_waits_for_a_gateway_that_supports_other_projects(
+    scenario, monkeypatch, capable
+):
+    """REQ-048: the runtime owner must reproduce a binding shaped by other projects.
+
+    Another project's subnet is attached to the VPC while routes execute, so
+    only the binding's own observation sees it: the gate there still runs
+    before the binding is installed.
+    """
+    from nebius_vpngw.deploy.recovery import CrossProjectAgentRequired
+
+    s = scenario
+    observe = Discovery.observe
+
+    def observed(self, *a, **k):
+        attached = ("foreign-1",) if s.cloud.effects else ()
+        return {**observe(self, *a, **k), "cross_project_subnets": attached}
+
+    monkeypatch.setattr(Discovery, "observe", observed)
+
+    def gate(self, subnet_ids):
+        s.events.append(("gate", tuple(subnet_ids)))
+        if not capable:
+            raise CrossProjectAgentRequired("Gateway gateway-0 does not support it")
+
+    monkeypatch.setattr(Discovery, "require_cross_project_agents", gate)
+    with s.command:
+        s.composed.begin()
+        s.command.started("routes")
+        s.command.verified("routes", s.routes.finish(s.composed.approval))
+        if capable:
+            s.pub.finish(s.routes)
+        else:
+            with pytest.raises(CrossProjectAgentRequired):
+                s.pub.finish(s.routes)
+
+    gated = ("gate", ("foreign-1",))
+    if capable:
+        assert s.events == ["credentials", "reserve", gated, "install", "release"]
+    else:
+        assert s.events == ["credentials", "reserve", gated]
+        assert s.owner.read()["writer"] == "workstation"
+
+
+def test_route_effects_wait_for_the_gate_before_the_runtime_writer_is_reserved(
+    scenario, monkeypatch
+):
+    from nebius_vpngw.deploy.recovery import CrossProjectAgentRequired
+
+    s = scenario
+    s.routes.cross_project = ("foreign-1",)
+
+    def gate(self, subnet_ids):
+        s.events.append(("gate", tuple(subnet_ids)))
+        raise CrossProjectAgentRequired("Gateway gateway-0 does not support it")
+
+    monkeypatch.setattr(Discovery, "require_cross_project_agents", gate)
+    with s.command:
+        s.composed.begin()
+        s.command.started("routes")
+        with pytest.raises(CrossProjectAgentRequired):
+            s.routes.finish(s.composed.approval)
+
+    assert s.events == ["credentials", ("gate", ("foreign-1",))]
+    assert s.cloud.effects == [] and s.owner.read() is None

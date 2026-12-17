@@ -198,39 +198,16 @@ python3 -m py_compile \
 
 ## Install To A Local Runtime
 
-Installation is explicit because hooks change local Codex behavior:
+Run the report-obligation preflight, then install the complete native plugin:
 
 ```bash
 python3 troubleshoot/scripts/preflight_report_obligations.py
-
-skills_source_root="$(pwd -P)"
-installed_skills_root="${AGENTS_SKILLS_DIR:-${HOME}/.agents/skills}"
-codex_runtime_root="${CODEX_HOME:-${HOME}/.codex}"
-test "$(cat "${installed_skills_root}/troubleshoot/.install-source-id")" = \
-  "local:${skills_source_root}"
-mkdir -p "${codex_runtime_root}/skill-backups"
-skill_backup_dir="$(mktemp -d \
-  "${codex_runtime_root}/skill-backups/troubleshoot.XXXXXX")"
-chmod 700 "${skill_backup_dir}"
-cp -a "${installed_skills_root}/troubleshoot" "${skill_backup_dir}/"
-rsync -ai --delete --omit-dir-times \
-  --exclude .DS_Store --exclude .install-source-id \
-  troubleshoot/ "${installed_skills_root}/troubleshoot/"
-
-./install-skills.sh \
-  --install-hooks troubleshoot/assets/hooks \
-  --register-hooks
+python3 -B install-plugins/scripts/install_plugins.py --local
 ```
 
-The preflight prints aggregate schema/status counts only, preserves recognized
-terminal v1/v2 records, and exits nonzero for active legacy, unknown-schema,
-unsupported-status, unreadable, or malformed sidecars. Do not activate after a
-nonzero exit.
-The targeted sync intentionally preserves the root-source ownership marker so
-later full-root installs still recognize the skill. Keep the skill backup
-directory together with the hook installer's backup for exact rollback.
-
-Set `CODEX_HOME` first to target a disposable or non-default Codex home. After
-installing, restart Codex and review and trust all three hook registrations in
-`/hooks`. The normal skill installer does not install or trust this bundle.
-The Stop entry is the shared arbiter, not a concurrent remediation-only owner.
+A nonzero preflight preserves active legacy, unknown or malformed obligations;
+reconcile those before activation. The plugin owns all three registrations;
+its Stop entry is the shared completion arbiter. Existing copied installations
+migrate through the source helper with ownership checks and retained backups.
+Preserve private remediation state. Restart Codex and review new/changed hooks
+through `/hooks` before claiming native activation.

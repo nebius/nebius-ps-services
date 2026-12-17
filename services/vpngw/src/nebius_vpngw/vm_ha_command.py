@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 from typing import Any
@@ -63,6 +63,10 @@ class VMHACommandImpact:
     destructive: bool | None
     vpn_traffic_interruption: bool | None
     resource_creation: bool | None
+    # Review detail rendered under the summary (a route table conversion and its
+    # quota reading). Not part of the approval digest or plan equality: a quota
+    # reading may change between review and execution without changing the plan.
+    review: tuple[str, ...] = field(default=(), compare=False)
 
     @property
     def approval_required(self) -> bool:
@@ -216,6 +220,7 @@ class VMHACommandResult:
             lines.append(f"Reasons: {', '.join(self.reasons)}")
         if self.impact is not None:
             lines.append(f"Impact: {self.impact.summary}.")
+            lines.extend(f"  - {line}" for line in self.impact.review)
         if self.approval is not None:
             lines.extend(
                 (

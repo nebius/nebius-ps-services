@@ -14,7 +14,7 @@ UID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,40}\Z")
 MAX_JSON_BYTES = 20 * 1024 * 1024
 IMPORTS_FIELD = "dashboard_imports"
 IMPORTS_PROVIDER = "cxcli-api-imports"
-INTERNAL_SOURCES = {"-- Grafana --", "grafana", "__expr__", "-- Mixed --"}
+INTERNAL_SOURCES = {"-- Grafana --", "grafana", "__expr__", "-- Mixed --", "-- Dashboard --"}
 
 
 class DatasourceMappingRequired(ValueError):
@@ -117,8 +117,13 @@ def load_dashboards(paths: Sequence[Path], *, recursive: bool = False) -> list[d
         if path.is_dir():
             candidates = path.rglob("*.json") if recursive else path.glob("*.json")
             for candidate in sorted(candidates):
-                if any(parent.is_symlink() for parent in (candidate, *candidate.parents)):
-                    raise ValueError("Dashboard inputs must not traverse symlinks")
+                # Check only below the directory the user named; its ancestors (for
+                # example /tmp on macOS) may be system symlinks.
+                below = path
+                for part in candidate.relative_to(path).parts:
+                    below = below / part
+                    if below.is_symlink():
+                        raise ValueError("Dashboard inputs must not traverse symlinks")
                 files.append(candidate)
         else:
             files.append(path)

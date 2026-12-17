@@ -348,8 +348,10 @@ def write_outputs(
     dashboards: Sequence[dict[str, Any]], output: Path, *, overwrite: bool
 ) -> list[Path]:
     output = output.expanduser().absolute()
-    if output.is_symlink() or any(parent.is_symlink() for parent in output.parents):
-        raise ValueError("Output directory must not traverse symlinks")
+    # Ancestors such as /tmp are system symlinks on macOS; only the chosen directory
+    # itself must be real.
+    if output.is_symlink():
+        raise ValueError("Output directory must not be a symlink")
     output.mkdir(parents=True, exist_ok=True)
     txn = ProjectBundleTransaction(output)
     generation = publication_identity("output", output)
@@ -825,7 +827,9 @@ def validate_command(
                         "Configured dashboard datasource/read-endpoint checks failed"
                     )
                 if not dashboards and not results:
-                    raise ValueError("No configured dashboards to validate")
+                    # Nothing to check is not a failure: a target that stores its
+                    # signals locally has no bundled or declared dashboards.
+                    emit("No dashboards are configured for this target; nothing to validate")
     except (ValueError, RuntimeError, OSError) as exc:
         emit(f"Error: {exc}")
         raise typer.Exit(1) from None

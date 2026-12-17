@@ -129,7 +129,7 @@ def _remove_dashboard_child_patches(
         if row.get("releaseName") == DASHBOARD_RELEASE
     ]
     if len(rows) != 1 or type(rows[0].get("stage")) is not int or rows[0]["stage"] < 0:
-        raise RuntimeError("Install dashboard repair lacks its exact original child stage")
+        raise RuntimeError("Install repair lacks its exact original child stage")
     patches = outer["spec"]["postRenderers"][0]["kustomize"]["patches"]
     pair = []
     for name in (UPSTREAM_DASHBOARD_RELEASE, DASHBOARD_RELEASE):
@@ -145,7 +145,7 @@ def _remove_dashboard_child_patches(
             or matches[0].get("target") != target
             or set(matches[0]) != {"target", "patch"}
         ):
-            raise RuntimeError("Install dashboard repair lacks its exact original child patch pair")
+            raise RuntimeError("Install repair lacks its exact original child patch pair")
         pair.append(matches[0])
     expected_labels = {
         "apiVersion": "helm.toolkit.fluxcd.io/v2",
@@ -160,7 +160,7 @@ def _remove_dashboard_child_patches(
         },
     }
     if yaml.safe_load(pair[1]["patch"]) != expected_labels:
-        raise RuntimeError("Install dashboard repair changed its original child ownership patch")
+        raise RuntimeError("Install repair changed its original child ownership patch")
     for item in pair:
         patches.remove(item)
 
@@ -180,12 +180,12 @@ def validate_dashboard_render_delta(
         or candidate.keys() - previous.keys() != {DASHBOARD_FILE}
         or changed != {VALUES_FILE, OUTER_FILE, GRAPH_FILE}
     ):
-        raise RuntimeError("Install dashboard repair changes unrelated generated files")
+        raise RuntimeError("Install repair changes unrelated generated files")
     if (
         _documents(candidate[DASHBOARD_FILE]) != expected_dashboards
         or len(expected_dashboards) != 7
     ):
-        raise RuntimeError("Install dashboard repair changed the verified upstream dashboards")
+        raise RuntimeError("Install repair changed the verified upstream dashboards")
 
     values_docs = _documents(previous[VALUES_FILE])
     if len(values_docs) != 1:
@@ -199,7 +199,7 @@ def validate_dashboard_render_delta(
     values_docs[0]["data"]["values.yaml"] = ""
     new_values_docs[0]["data"]["values.yaml"] = ""
     if values != new_values or values_docs != new_values_docs:
-        raise RuntimeError("Install dashboard repair changes other approved chart values")
+        raise RuntimeError("Install repair changes other approved chart values")
 
     outer_docs = _documents(previous[OUTER_FILE])
     if len(outer_docs) != 1:
@@ -208,7 +208,7 @@ def validate_dashboard_render_delta(
     _disable_dashboard(outer["spec"]["values"], release)
     _remove_dashboard_child_patches(outer, previous=previous, release=release)
     if outer_docs != _documents(candidate[OUTER_FILE]):
-        raise RuntimeError("Install dashboard repair changes unrelated release wiring")
+        raise RuntimeError("Install repair changes unrelated release wiring")
 
     graph_docs = _documents(previous[GRAPH_FILE])
     sources = [
@@ -219,7 +219,7 @@ def validate_dashboard_render_delta(
         and item.get("metadata", {}).get("namespace") == "flux-system"
     ]
     if len(sources) != 1 or sources[0].get("spec", {}).get("ref") != {"digest": chart_digest}:
-        raise RuntimeError("Install dashboard repair changed the frozen chart digest")
+        raise RuntimeError("Install repair changed the frozen chart digest")
     graph_docs.remove(sources[0])
     graph_maps = [
         item
@@ -238,13 +238,13 @@ def validate_dashboard_render_delta(
         or rows[0].get("isMain") is not False
         or any(DASHBOARD_RELEASE in item.get("dependencies", []) for item in contract["releases"])
     ):
-        raise RuntimeError("Install dashboard repair changes a dependent or foreign graph child")
+        raise RuntimeError("Install repair changes a dependent or foreign graph child")
     contract["releases"].remove(rows[0])
     graph_maps[0]["data"]["graph.json"] = json.dumps(
         contract, sort_keys=True, separators=(",", ":")
     )
     if graph_docs != _documents(candidate[GRAPH_FILE]):
-        raise RuntimeError("Install dashboard repair changes unrelated graph authority")
+        raise RuntimeError("Install repair changes unrelated graph authority")
 
 
 def _validate_dashboard_pre_main_frontier(predecessor: Mapping[str, Any]) -> None:
@@ -267,7 +267,7 @@ def _validate_dashboard_pre_main_frontier(predecessor: Mapping[str, Any]) -> Non
         ]
         or predecessor.get("irreversibleFrontier") is not None
     ):
-        raise RuntimeError("Install dashboard repair is outside its original pre-main frontier")
+        raise RuntimeError("Install repair is outside its original pre-main frontier")
     applied = transitions[-1]
     intent = predecessor.get("irreversibleIntent")
     if final_status == "failed" and (
@@ -285,7 +285,7 @@ def _validate_dashboard_pre_main_frontier(predecessor: Mapping[str, Any]) -> Non
             }
         )
     ):
-        raise RuntimeError("Install dashboard repair lacks its exact failed apply evidence")
+        raise RuntimeError("Install repair lacks its exact failed apply evidence")
 
 
 def validate_failed_dashboard(
@@ -320,7 +320,7 @@ def validate_failed_dashboard(
         or any(item.get("status") in {"deployed", "superseded"} for item in history)
         or source_digest != status.get("lastAttemptedRevisionDigest")
     ):
-        raise RuntimeError("Install dashboard repair lacks its exact failed child evidence")
+        raise RuntimeError("Install repair lacks its exact failed child evidence")
     return str(metadata["uid"])
 
 
@@ -343,12 +343,12 @@ def _kube_get(
         command, env=dict(env), capture_output=True, text=True, timeout=45
     )
     if result.returncode:
-        raise RuntimeError("Install dashboard repair cannot prove its Kubernetes checkpoint")
+        raise RuntimeError("Install repair cannot prove its Kubernetes checkpoint")
     if optional and not result.stdout.strip():
         return None
     payload = json.loads(result.stdout)
     if not isinstance(payload, Mapping):
-        raise RuntimeError("Install dashboard repair received malformed Kubernetes evidence")
+        raise RuntimeError("Install repair received malformed Kubernetes evidence")
     return payload
 
 
@@ -439,11 +439,11 @@ def _bind_repair_admission(
         or repair.get("interventionGeneration")
         != predecessor.get("operation", {}).get("spec", {}).get("intervention_generation", 0) + 1
     ):
-        raise RuntimeError("Install dashboard repair predecessor is invalid")
+        raise RuntimeError("Install repair predecessor is invalid")
     spec = SoperatorOperationSpec(**predecessor["operation"]["spec"])
     authority = assert_authority()
     if not isinstance(authority, SoperatorLeaseAuthority):
-        raise RuntimeError("Install dashboard repair lost fencing authority")
+        raise RuntimeError("Install repair lost fencing authority")
     anchor = SoperatorOperationAnchor(
         kube_context=kube_context,
         cluster_id=spec.nebius_cluster_id,
@@ -483,13 +483,13 @@ def _bind_repair_admission(
         or data.get("kubernetesUid") != spec.kubernetes_uid
         or data.get("status") not in {"active", "superseded"}
     ):
-        raise RuntimeError("Install dashboard repair lost its cluster predecessor authority")
+        raise RuntimeError("Install repair lost its cluster predecessor authority")
     if key in data:
         if data[key] != admission_hash:
-            raise RuntimeError("Install dashboard repair differs from its cluster-bound admission")
+            raise RuntimeError("Install repair differs from its cluster-bound admission")
         return
     if not create or data.get("status") != "active" or not metadata.get("resourceVersion"):
-        raise RuntimeError("Install dashboard repair has no cluster-bound admission")
+        raise RuntimeError("Install repair has no cluster-bound admission")
     patch = [
         {"op": "test", "path": "/metadata/resourceVersion", "value": metadata["resourceVersion"]},
         {
@@ -521,12 +521,12 @@ def _bind_repair_admission(
         timeout=45,
     )
     if result.returncode:
-        raise RuntimeError("Install dashboard repair could not bind its admission atomically")
+        raise RuntimeError("Install repair could not bind its admission atomically")
     confirmed = _kube_get(
         ["configmap", anchor.name, "-n", "kube-system"], env=env, kube_context=kube_context
     )
     if confirmed is None or confirmed.get("data", {}).get(key) != admission_hash:
-        raise RuntimeError("Install dashboard repair admission readback failed")
+        raise RuntimeError("Install repair admission readback failed")
 
 
 def prepare_install_dashboard_repair(
@@ -575,7 +575,7 @@ def prepare_install_dashboard_repair(
         or scheduling_journal.get("lastCompletedStage") != "gated"
         or scheduling_journal.get("actions") != []
     ):
-        raise RuntimeError("Install dashboard repair requires the exact unchanged scheduling gate")
+        raise RuntimeError("Install repair requires the exact unchanged scheduling gate")
     previous_spec_sha256 = str(scheduling_journal.get("operationSpecSha256") or "")
     predecessors = []
     for path in paths.reports_dir.glob("soperator-release-reconcile-*.json"):
@@ -586,7 +586,7 @@ def prepare_install_dashboard_repair(
         ):
             predecessors.append(row)
     if len(predecessors) != 1:
-        raise RuntimeError("Install dashboard repair requires one exact reconcile predecessor")
+        raise RuntimeError("Install repair requires one exact reconcile predecessor")
     predecessor = predecessors[0]
     spec = predecessor["operation"]["spec"]
     _validate_dashboard_pre_main_frontier(predecessor)
@@ -605,7 +605,7 @@ def prepare_install_dashboard_repair(
             deployment_profile=rendered_deployment_profile(paths),
         )
     ):
-        raise RuntimeError("Install dashboard repair is outside its original pre-main frontier")
+        raise RuntimeError("Install repair is outside its original pre-main frontier")
     graph_map = next(
         doc
         for doc in _documents(existing[GRAPH_FILE])
@@ -615,7 +615,7 @@ def prepare_install_dashboard_repair(
     graph = json.loads(graph_map["data"]["graph.json"])
     main_rows = [row for row in graph["releases"] if row.get("isMain") is True]
     if len(main_rows) != 1:
-        raise RuntimeError("Install dashboard repair has no exact main release")
+        raise RuntimeError("Install repair has no exact main release")
     main = _kube_get(
         ["helmrelease", main_rows[0]["releaseName"], "-n", "flux-system"],
         env=env,
@@ -635,7 +635,7 @@ def prepare_install_dashboard_repair(
         or main.get("status", {}).get("lastAttemptedRevision")
         or main.get("status", {}).get("history")
     ):
-        raise RuntimeError("Install dashboard repair cannot run after the main release started")
+        raise RuntimeError("Install repair cannot run after the main release started")
     crd = _kube_get(
         ["crd", "slurmclusters.slurm.nebius.ai"], env=env, kube_context=kube_context, optional=True
     )
@@ -644,7 +644,7 @@ def prepare_install_dashboard_repair(
             ["slurmclusters.slurm.nebius.ai", "-A"], env=env, kube_context=kube_context
         )
         if clusters is None or clusters.get("items") != []:
-            raise RuntimeError("Install dashboard repair requires no existing SlurmCluster")
+            raise RuntimeError("Install repair requires no existing SlurmCluster")
     failed = _kube_get(
         ["helmrelease", DASHBOARD_RELEASE, "-n", "flux-system"], env=env, kube_context=kube_context
     )

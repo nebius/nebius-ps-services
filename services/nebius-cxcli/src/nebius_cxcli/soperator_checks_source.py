@@ -60,7 +60,9 @@ class SourceChecksMaintenance:
             metadata = live.get("metadata", {})
             if metadata.get("uid") != item["uid"]:
                 continue
-            declared = _declared_schedule_flags(releases, metadata, item["name"])
+            declared = _declared_schedule_flags(
+                releases, metadata, self.checks.policy.logical_name(item["name"])
+            )
             patch = {
                 flag: value
                 for flag, value in declared.items()

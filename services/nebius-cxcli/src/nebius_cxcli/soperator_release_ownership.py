@@ -1031,6 +1031,35 @@ def restore_source_release_ownership(
             "target Soperator release ownership is visible; automatic source rollback "
             "is unsafe and the protected upgrade must resume forward"
         )
+    # Quiescing scaled the source controllers to zero and resuming an in-sync HelmRelease
+    # does not undo that. Scale them back first, while the releases are still suspended
+    # and cannot race the patch.
+    for owner in ownership.owners:
+        if owner.kind != "Deployment" or owner.original_replicas is None:
+            continue
+        current = _json_command(
+            runner,
+            _kubectl(
+                kube_context, "-n", owner.namespace, "get", "deployment", owner.name, "-o", "json"
+            ),
+        )
+        metadata = _mapping(current.get("metadata"))
+        if str(metadata.get("uid") or "") != owner.uid:
+            raise RuntimeError("source owner UID changed; automatic rollback is unsafe")
+        if _mapping(current.get("spec")).get("replicas") == owner.original_replicas:
+            continue
+        assert_authority()
+        _cas_merge_patch(
+            runner,
+            kube_context=kube_context,
+            namespace=owner.namespace,
+            resource="deployment",
+            name=owner.name,
+            uid=owner.uid,
+            resource_version=str(metadata.get("resourceVersion") or ""),
+            spec_patch={"replicas": owner.original_replicas},
+        )
+        restored.append(f"{owner.kind}:{owner.namespace}/{owner.name}")
     for owner in ownership.owners:
         if owner.kind != "HelmRelease":
             continue

@@ -145,7 +145,10 @@ case "$1" in
   --print-architecture) echo amd64 ;;
   --audit)
     count=$(($(cat "$VPNGW_FAKE_STATE/audits" 2>/dev/null || echo 0) + 1))
-    echo "$count" > "$VPNGW_FAKE_STATE/audits"
+    # The observer can terminate us at its deadline. Publish the test counter
+    # atomically so that a killed writer cannot leave an empty observation.
+    echo "$count" > "$VPNGW_FAKE_STATE/audits.next"
+    mv "$VPNGW_FAKE_STATE/audits.next" "$VPNGW_FAKE_STATE/audits"
     if [ "$count" -le "$VPNGW_FAKE_BUSY" ]; then
       echo "The following packages have been unpacked but not yet configured:"
       echo " private-agent-package   secret package description"

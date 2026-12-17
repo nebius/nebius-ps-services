@@ -15,7 +15,7 @@ from typing import Any
 
 from .destroy import DESTROY_SCHEMA
 from .paths import ProjectPaths
-from .sdk_auth import acquire_operator_access_token
+from .sdk_auth import acquire_nebius_access_token
 from .soperator_full_stack_upgrade import campaign_receipt_path, load_campaign_receipt
 from .soperator_operation import SOPERATOR_RELEASE_INTENT_SCHEMA
 from .soperator_receipt_io import read_owner_only_json, write_owner_only_json
@@ -86,9 +86,8 @@ def run_soperator_observability_verification(
     project_id: str,
     release: str,
     live_context: SoperatorLiveStatusContext,
-    interactive: bool,
     command_runner: Callable[..., object],
-    token_acquirer: Callable[..., str] = acquire_operator_access_token,
+    token_acquirer: Callable[..., str] = acquire_nebius_access_token,
     verifier: Callable[..., SoperatorObservabilityReceipt] = verify_soperator_observability,
     emit: Callable[[str], None] | None = None,
 ) -> SoperatorObservabilityVerificationResult:
@@ -168,14 +167,12 @@ def run_soperator_observability_verification(
             )
         else:
             try:
-                token = token_acquirer(
-                    interactive=interactive,
-                    context="Soperator observability verification",
-                )
+                # The identity cxcli already runs as; no browser login.
+                token = token_acquirer(context="Soperator observability verification")
             except Exception as exc:
                 raise SoperatorObservabilityFailure(
                     "authentication-unavailable",
-                    "Operator IAM authentication is unavailable for observability verification",
+                    "Nebius authentication is unavailable for observability verification",
                 ) from exc
             receipt = verifier(
                 scope,
@@ -347,7 +344,9 @@ def read_soperator_operation_status(
         if destroy is not None:
             path, payload = destroy
             status = str(payload.get("status") or "unknown").strip()
-            if status != "complete":
+            # A preview or a declined confirmation leaves a "planned" receipt with no
+            # checkpoint. Nothing was approved or changed, so it is not an operation.
+            if status != "complete" and (status != "planned" or payload.get("checkpoints")):
                 checkpoints = payload.get("checkpoints")
                 last_checkpoint = (
                     str(checkpoints[-1]).strip()

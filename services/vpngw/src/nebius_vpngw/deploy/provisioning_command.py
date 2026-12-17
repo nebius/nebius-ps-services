@@ -20,6 +20,7 @@ from . import (
 from .apply_command import CommandJournal
 from .apply_plan import CommandPlan, Effect, Progress
 from .ordinary_command import guest_effect, guest_key
+from .ordinary_route_command import _quota_review
 from .ordinary_route_command import prepare as prepare_routes
 from .ordinary_route_discovery import Discovery
 from .ordinary_route_ownership import RouteJournal
@@ -132,6 +133,18 @@ class ProvisioningCommand:
     routes: Any = None
     route_receipt: dict | None = None
     publication: Any = None
+    # The quota read for the route plan a fresh provisioning freezes
+    # (``ordinary_route_quota``); None when resumed or nothing is created.
+    route_quota: Any = None
+
+    def route_quota_lines(self) -> tuple[str, ...]:
+        return self.route_quota.lines() if self.route_quota is not None else ()
+
+    def require_route_quota(self) -> None:
+        """Refuse, before approval and before any VM exists, routes the quota cannot hold."""
+        refusal = self.route_quota.blocked() if self.route_quota is not None else None
+        if refusal is not None:
+            raise refusal
 
     @property
     def approval(self) -> str:
@@ -271,6 +284,7 @@ class ProvisioningCommand:
             ssh_policy=ssh_policy,
             runtime_changes=True,
             publication=self.publication,
+            check_quota=True,
         )
         completed = routes.completed
         if completed is not None and completed["approval"] == self.approval:
@@ -297,8 +311,12 @@ class ProvisioningCommand:
             return
         if self.journal.state["transaction"]["progress"]["routes"] == Progress.VERIFIED.value:
             raise RuntimeError("Completed provisioned routes lost their child receipt")
-        if routes.intent != bound:
+        if routes.intent != bound and not routes.adopt_frozen_rule(
+            bound, defer_bgp=True, check_quota=True
+        ):
             raise RuntimeError("Provisioned route scope changed from the original approved intent")
+        # The same quota check as the review, before the first route effect.
+        routes.require_quota()
         # This child exists even when its eventual request set is empty. It owns
         # deferred BGP selection and exact post-provisioning destination coverage.
         routes.required = True
@@ -422,18 +440,26 @@ def inspect(
         configuration_sha256=apply_approval.digest(local),
         artifact_sha256=artifact,
         bootstraps=bootstraps,
-        retained_disks=provisioning_retirement.retained_disks(resource_owner, manager._get_client()),
+        retained_disks=provisioning_retirement.retained_disks(
+            resource_owner, manager._get_client()
+        ),
     )
     if provisioning_retirement.receipt(resource_owner, retired_resources) is not None:
-        provisioning_retirement.require_successor(resource_owner, resources, state=retired_resources)
+        provisioning_retirement.require_successor(
+            resource_owner, resources, state=retired_resources
+        )
     discovery = Discovery(
         manager,
         deployment,
         local,
         RouteJournal(journal.project, journal.gateway),
         RouteManager(manager.project_id, auth_token=manager.auth_token, ssh_policy=ssh_policy),
+        # Workstation planning: private tables and foreign workload selection
+        # only for explicit cross-project opt-in (REQ-048).
+        isolate_tables=bool(local.get("gateway_group", {}).get("additional_workload_project_ids")),
+        admitted_foreign=None,
     )
-    routes = provisioning_routes.prepare(discovery, resources)
+    routes, selected = provisioning_routes.select(discovery, resources)
     intents = {"ssh": trust, "provisioning": resources, "routes": routes}
     prefix, extra_intents = publication.prefix() if publication is not None else ([], {})
     intents.update(extra_intents)
@@ -529,4 +555,5 @@ def inspect(
         local,
         trust_scope,
         publication=publication,
+        route_quota=_quota_review(manager, local, selected),
     )

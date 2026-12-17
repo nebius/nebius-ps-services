@@ -66,7 +66,8 @@ def test_connections_preserve_outer_authority_through_real_nested_client(
                 return {"status": "OK"}
             import time
 
-            return {"data": {"result": [{"value": [time.time(), "1"]}]}}
+            # timestamp(up): the value is the time of the last scrape.
+            return {"data": {"result": [{"value": [time.time(), str(time.time())]}]}}
 
     monkeypatch.setattr(
         grafana_cluster, "_grafana_admin_credentials", lambda *a, **k: ("fixture", "fixture")

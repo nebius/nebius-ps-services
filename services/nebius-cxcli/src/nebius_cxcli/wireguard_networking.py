@@ -100,8 +100,8 @@ with (state/'network-install.lock').open('a') as lock:
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     marker = state/'network-upgrade.json'
     intent = {'sha256': request['sha256'], 'wireguard_mtu': request.get('wireguard_mtu')}
-    if marker.exists() and json.loads(marker.read_text()) != intent:
-        raise RuntimeError('A different networking update is pending')
+    # A newer intent supersedes a pending one: a defective asset must not block its
+    # own correction. network-helper.previous keeps the last helper that completed.
     atomic(marker, json.dumps(intent).encode())
     backup = state/'network-helper.previous'
     if not backup.exists(): atomic(backup, target.read_bytes())
@@ -122,7 +122,7 @@ with (state/'network-install.lock').open('a') as lock:
         'wireguard_mtu': request.get('wireguard_mtu'), 'revision': request['sha256']
     }), text=True, capture_output=True, timeout=90)
     if result.returncode:
-        raise RuntimeError('Guest networking reconciliation failed; retained state requires same-intent resume')
+        raise RuntimeError('Guest networking reconciliation failed; rerun the update, with a corrected asset if this one is defective')
     response = json.loads(result.stdout)
     response['sha256'] = hashlib.sha256(target.read_bytes()).hexdigest()
     if response['sha256'] != request['sha256']: raise RuntimeError('Networking asset changed during update')

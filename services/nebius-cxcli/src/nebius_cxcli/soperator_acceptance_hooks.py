@@ -19,6 +19,17 @@ _WAITER_IMAGE = re.compile(
     rb"(?m)^(          image: )[a-z0-9][a-z0-9.-]*"
     rb"(/soperator-proxy-docker-io/alpine/k8s:1\.31\.11)$"
 )
+# Soperator 5: newer kubectl image, a cluster-prefixed Job name, the hook runs after
+# install only, and a skipped Slurm check counts as done. Same read-only waiter.
+_WAITER_CONTRACT_V5 = (
+    re.compile(
+        rb"(?m)^(          image: )[a-z0-9][a-z0-9.-]*"
+        rb"(/soperator-proxy-docker-io/alpine/k8s:1\.36\.4)$"
+    ),
+    "a7781b58301e19256845fc3b930c313a9b2ee96282b116a2fab2dd3582582319",
+    True,
+    frozenset({"post-install"}),
+)
 ACTIVE_CHECKS_RELEASE = "soperator-fluxcd-soperator-activechecks"
 HOOK_CONTROL = {"adapter": "cxcli-activechecks-waiter/v1", "install": True, "upgrade": True}
 
@@ -27,9 +38,24 @@ def verify_waiter_inventory(
     files: Mapping[str, bytes], rendered: Sequence[Mapping[str, Any]]
 ) -> None:
     template = files.get("templates/wait-for-checks-job.yaml", b"")
-    contract, image_count = _WAITER_IMAGE.subn(rb"\1<release-registry>\2", template)
-    if image_count != 1 or hashlib.sha256(contract).hexdigest() != WAITER_TEMPLATE_CONTRACT_SHA256:
+    reviewed = None
+    contracts = (
+        (
+            _WAITER_IMAGE,
+            WAITER_TEMPLATE_CONTRACT_SHA256,
+            False,
+            frozenset({"post-install", "post-upgrade"}),
+        ),
+        _WAITER_CONTRACT_V5,
+    )
+    for image, digest, cluster_prefixed, hook_events in contracts:
+        contract, image_count = image.subn(rb"\1<release-registry>\2", template)
+        if image_count == 1 and hashlib.sha256(contract).hexdigest() == digest:
+            reviewed = (cluster_prefixed, hook_events)
+            break
+    if reviewed is None:
         raise ValueError("ActiveChecks waiter has no reviewed acceptance adapter")
+    cluster_prefixed, hook_events = reviewed
     hooks = [
         doc
         for doc in rendered
@@ -61,10 +87,18 @@ def verify_waiter_inventory(
     ]
     if len(affected) != 1 or (
         affected[0][0].get("kind") != "Job"
-        or affected[0][0].get("metadata", {}).get("name") != "wait-for-active-checks"
-        or affected[0][1] != {"post-install", "post-upgrade"}
+        or not _waiter_job_name_matches(
+            str(affected[0][0].get("metadata", {}).get("name") or ""), cluster_prefixed
+        )
+        or affected[0][1] != hook_events
     ):
         raise ValueError("ActiveChecks hook inventory differs from the reviewed sole waiter")
+
+
+def _waiter_job_name_matches(name: str, cluster_prefixed: bool) -> bool:
+    if cluster_prefixed:
+        return name.endswith("-wait-for-active-checks")
+    return name == "wait-for-active-checks"
 
 
 def verify_policy_hooks(chart: Path, projections: Sequence[Mapping[str, Any]]) -> None:

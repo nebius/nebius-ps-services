@@ -37,7 +37,7 @@ Collect these values first:
 
 ```text
 CODEX_HOME=${CODEX_HOME:-$HOME/.codex}
-SKILLS_HOME=$HOME/.agents/skills
+PLUGIN=skills@nebius-ps-services
 PROJECT_ROOT=<PROJECT_ROOT>
 ```
 
@@ -177,13 +177,6 @@ replace-if-unmodified rules after the list.
 ```text
 assets/AGENTS.md.template              -> $CODEX_HOME/AGENTS.md
 assets/config.toml.template            -> $CODEX_HOME/config.toml
-assets/hooks.json.template             -> $CODEX_HOME/hooks.json
-assets/hooks/global_context_state.py.template
-  -> $CODEX_HOME/hooks/global_context_state.py
-assets/hooks/session_start_context.py.template
-  -> $CODEX_HOME/hooks/session_start_context.py
-assets/hooks/user_prompt_context.py.template
-  -> $CODEX_HOME/hooks/user_prompt_context.py
 Optional local hook policy:
 assets/hooks/global_context_policy.json.template
   -> $CODEX_HOME/hooks/global_context_policy.json
@@ -201,7 +194,7 @@ match its `[agents.<name>]` declaration in `config.toml`, and `sandbox_mode`
 must remain `read-only`. Each configured target must be a regular non-symlink
 file that resolves inside Codex home.
 
-For hook scripts, custom-agent TOML files, and optional policy files, use
+For custom-agent TOML files and optional policy files, use
 replace-if-unmodified behavior:
 
 - Copy the file when the target is missing.
@@ -216,35 +209,14 @@ Replace placeholders:
 - `{{CODEX_HOME}}` with the user's Codex home.
 - `{{PROJECT_ROOT}}` with the user's trusted project root.
 
-The `hooks.json` template intentionally uses
-`${CODEX_HOME:-$HOME/.codex}` directly, so the hook commands stay portable when
-the user sets `CODEX_HOME` in the shell before starting Codex.
-
-Treat `hooks.json` as a semantic merge target on existing machines. Ensure the
-global-context `SessionStart` and `UserPromptSubmit` entries from the template
-are present, but preserve additional reviewed workflow entries such as Agentic
-SDLC `PreToolUse` and `Stop` hooks. Do not replace `hooks.json` just to match
-the template byte-for-byte.
-
-The root `install-skills.sh --register-hooks` path follows the same semantic
-merge model for hook bundles by default: it validates `hooks.json` before
-payload sync, preserves existing entries, and appends only missing source
-entries. It also refuses duplicate Python hook files within the same hook event
-so stale variants cannot silently run alongside current registrations. Hook
-file installation copies missing files, leaves matching files unchanged, and
-records hook file provenance hashes. It backs up differing existing hook files,
-then refreshes them from the selected source. It still does not trust hooks or
-patch `config.toml`. Add
-`--refresh-hook-registrations` when differing registrations for the same
-event/script and handlers, allowing only `statusMessage` metadata to differ,
-should be replaced while unrelated entries remain.
-Add
-`--replace-hooks-json` only when the operator intentionally wants to back up
-and replace `hooks.json` with a clean file built from the selected source
-manifests. Hook install modes are idempotent and report extra installed hook
-files or `hooks.json` entries that are not present in the selected source
-manifests; those reports are advisory and do not delete files or edit existing
-registrations unless `--replace-hooks-json` is explicitly set.
+Install the native plugin using `$install-plugins --local` or the documented
+native bootstrap commands. Native manifests provide the hook registrations;
+do not render `hooks.json.template` or copy its hook scripts into a second global
+route. The templates remain source declarations for generation and inspection.
+Migrate owned copied installations through the source helper at quiescence,
+preserving unrelated registrations and private state. Review hook trust in the
+host and start a fresh session before claiming activation. The checker accepts
+authenticated native installation ownership and verifies source parity.
 
 If `$CODEX_HOME/AGENTS.md` is missing, create it from
 `assets/AGENTS.md.template`. If it exists, do not replace it. Append or update a
@@ -523,7 +495,7 @@ After creating a missing config from the recovery baseline, put
 `codex features list` as the separate feature-status check; the `features`
 subcommand rejects the runtime strict-config flag in the installed CLI.
 
-Parse hooks JSON:
+Parse global hooks JSON, if unrelated global registrations exist:
 
 ```bash
 python3 - <<'PY'
@@ -532,8 +504,10 @@ import os
 from pathlib import Path
 
 codex_home = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
-json.loads((codex_home / "hooks.json").read_text(encoding="utf-8"))
-print("hooks.json is valid JSON")
+path = codex_home / "hooks.json"
+if path.exists():
+    json.loads(path.read_text(encoding="utf-8"))
+    print("Global hooks.json is valid JSON")
 PY
 ```
 
@@ -660,13 +634,12 @@ reporting delegation unavailable.
 
 ## Shared Host Runtime Dependency
 
-Copy `agent_runtime.py` and `hook_runtime.py` from the installed or source
-`global-context-management/scripts/` directory beside the hook payloads.
-The local installer performs this automatically from the selected source.
-Use the shared runtime when configuring hooks; do not invent independent
-Claude and Codex home resolvers. Source templates remain Codex configuration
-assets; the installer and native manifests bind the selected runtime host.
-Existing Codex configuration reconciliation continues to preserve user settings.
+The native plugin supplies `agent_runtime.py` and `hook_runtime.py` from
+`global-context-management/scripts/` and projects complete hook payloads into
+private plugin data. Install or refresh through `install-plugins`; do not copy
+helpers into a second global hook route. Source templates remain configuration
+assets and native manifests bind the selected runtime host. Existing Codex
+configuration reconciliation continues to preserve user settings.
 
 ## Selected Tavily Bridge Check
 

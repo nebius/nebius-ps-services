@@ -27,6 +27,16 @@ SCHEMA = "nebius-cxcli.native-graph-transition.v1"
 REPAIR_REASON = "native-token-writer-retirement-v1"
 HR = "helmreleases.helm.toolkit.fluxcd.io"
 _ALLOWED_RESOURCES = {"ServiceAccount", "Role", "RoleBinding", "Deployment"}
+# Reviewed removals made by an official release: Soperator 5 no longer installs
+# the security profiles operator. It holds no credentials or persistent data.
+UPSTREAM_RETIRED_RELEASES = frozenset(
+    {("flux-system", "cxcli-soperator-fluxcd-security-profiles-operator")}
+)
+# The same releases under the name the umbrella chart renders before cxcli's
+# graph patch renames them.
+UPSTREAM_RETIRED_RAW_RELEASES = frozenset(
+    (namespace, name.removeprefix("cxcli-")) for namespace, name in UPSTREAM_RETIRED_RELEASES
+)
 
 
 def identity(resource: Mapping[str, Any]) -> tuple[str, str]:
@@ -262,12 +272,26 @@ def classify_graph(
         )
         if not selected:
             continue
+        if (
+            key in UPSTREAM_RETIRED_RAW_RELEASES
+            and key not in observed
+            and annotations.get("meta.helm.sh/release-name") == identity(parent)[1]
+            and annotations.get("meta.helm.sh/release-namespace") == identity(parent)[0]
+        ):
+            # The umbrella rendered this child before a graph patch could rename it,
+            # so it never carried the graph label. The target umbrella deletes it.
+            observed.add(key)
+            continue
         if key in observed or not owned_by(resource, parent):
             raise SoperatorSafetyPauseError(
                 "Native graph has ambiguous or foreign release ownership"
             )
         observed.add(key)
     retiring = observed - wanted
+    # A release the official target no longer ships leaves with the umbrella
+    # upgrade: Helm deletes the child and Flux uninstalls it.
+    released = retiring & (UPSTREAM_RETIRED_RELEASES | UPSTREAM_RETIRED_RAW_RELEASES)
+    retiring -= released
     if retiring - {("flux-system", OWNED_WRITER)}:
         raise SoperatorSafetyPauseError(
             "Native graph removes an unqualified release; admission stopped before maintenance"
@@ -276,6 +300,7 @@ def classify_graph(
         "retained": sorted(observed & wanted),
         "added": sorted(wanted - observed),
         "retiring": sorted(retiring),
+        "released": sorted(released),
     }
 
 
