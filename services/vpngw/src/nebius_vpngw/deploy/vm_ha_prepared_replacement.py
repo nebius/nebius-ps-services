@@ -159,13 +159,14 @@ def advance(
     return successor
 
 
+def pending(state: VMHALifecycleState) -> bool:
+    tx = state.transaction
+    return tx is not None and tx.approval_kind == KIND and tx.checkpoint != PREFIX + "complete"
+
+
 def validate_successor(previous: VMHALifecycleState, successor: VMHALifecycleState) -> bool:
     before, after = previous.transaction, successor.transaction
-    if (
-        before is not None
-        and before.approval_kind == KIND
-        and before.checkpoint != PREFIX + "complete"
-    ):
+    if before is not None and pending(previous):
         if (
             after is None
             or after.approval_kind != KIND

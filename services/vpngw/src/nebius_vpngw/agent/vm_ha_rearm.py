@@ -18,7 +18,6 @@ from typing import Any, Protocol
 import yaml
 
 from nebius_vpngw.agent.vm_ha.runtime import (
-    RenewableNebiusSDK,
     _live_peer_binding_from_mtls,
     begin_runtime_identity_preflight,
     build_identity_bound_sdk,
@@ -41,6 +40,7 @@ from nebius_vpngw.deploy.vm_ha_cloud import (
     allocation_observation,
     compute_observation,
 )
+from nebius_vpngw.nebius.client import NebiusClient
 from nebius_vpngw.schema import VMHARuntimeBinding, VMHARuntimeNodeBinding
 
 from .vm_ha.auto_healing import (
@@ -1636,7 +1636,7 @@ class RearmRuntime:
 @dataclass
 class DefaultRearmRuntime:
     runtime: RearmRuntime
-    sdk: RenewableNebiusSDK
+    sdk: NebiusClient
 
     def step(self) -> dict[str, object]:
         return self.runtime.step()
@@ -1695,7 +1695,7 @@ def build_default_rearm_runtime(
         )
     try:
         journal = VMHACloudOperationJournal(state_dir / REARM_OPERATION_PATH.name)
-        cloud = SDKRearmCloudPort(sdk.client, journal=journal, binding=binding, state_dir=state_dir)
+        cloud = SDKRearmCloudPort(sdk.sdk, journal=journal, binding=binding, state_dir=state_dir)
 
         def live_peer_binding() -> VMHARuntimeNodeBinding:
             return _live_peer_binding_from_mtls(

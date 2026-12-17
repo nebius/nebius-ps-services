@@ -1,0 +1,163 @@
+"""Construct and close the synchronous Nebius SDK for each credential source."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Callable
+from contextlib import suppress
+from pathlib import Path
+from typing import Any
+
+from grpc.aio import UnaryUnaryClientInterceptor  # type: ignore[import-untyped]
+from nebius.aio.token.token import Bearer
+
+from .auth import NebiusCLIAuthenticationError, renewable_cli_access_token_credentials
+from .operations import OperationIdentityError
+
+_SDK_USER_AGENT_PREFIX = "nebius-vpngw"
+
+
+class _OperationIdentityInterceptor(UnaryUnaryClientInterceptor):
+    """Reject a mismatched Get before the SDK waiter adopts its mutable identity."""
+
+    async def intercept_unary_unary(
+        self, continuation: Any, client_call_details: Any, request: Any
+    ) -> Any:
+        call = await continuation(client_call_details, request)
+        if client_call_details.method == b"/nebius.common.v1.OperationService/Get":
+            response = await call
+            if not request.id or response.id != request.id:
+                raise OperationIdentityError("Cloud operation identity changed during Get")
+        return call
+
+
+def _sdk(**options: Any) -> Any:
+    from nebius.sdk import SDK
+
+    return SDK(interceptors=[_OperationIdentityInterceptor()], **options)
+
+
+def _resolved_profile_name(config_reader: Any) -> str:
+    """Name the profile the CLI config reader selected, explicit or default.
+
+    Supported SDKs expose it as ``profile_name()`` (newer) or only as the
+    reader's resolved ``_profile_name`` (0.3.40). A reader that cannot name
+    its profile fails closed: an unnamed profile cannot be bound for refresh.
+    """
+
+    selector = getattr(config_reader, "profile_name", None)
+    name = selector() if callable(selector) else getattr(config_reader, "_profile_name", None)
+    if not isinstance(name, str) or not name:
+        raise NebiusCLIAuthenticationError("Nebius CLI profile selection is unavailable")
+    return name
+
+
+def _cli_config(profile: str | None) -> Any:
+    from nebius.aio.cli_config import Config  # type: ignore
+
+    return Config(no_env=True, no_parent_id=True, profile=profile, endpoint=None)
+
+
+def build_operator_sdk_client(*, explicit_token: str | None) -> Any:
+    """Build an operator SDK without making explicit tokens depend on CLI config.
+
+    An explicit endpoint is authoritative. An explicitly selected profile is
+    consulted only when its endpoint is needed. Tokenless operation keeps the
+    renewable CLI bearer and default-profile endpoint discovery, and binds the
+    CLI profile selected here to every later token refresh. An explicit token
+    is a fixed credential: the SDK never refreshes or replaces it.
+    """
+
+    endpoint = os.environ.get("NEBIUS_ENDPOINT") or None
+    profile = os.environ.get("NEBIUS_PROFILE") or None
+
+    if endpoint is not None:
+        credentials: str | Bearer
+        if explicit_token is not None:
+            credentials = explicit_token
+        else:
+            # The endpoint is authoritative, but token refresh still runs the
+            # CLI: bind the profile it selects now so a later default-profile
+            # change cannot switch the identity behind this client.
+            credentials = renewable_cli_access_token_credentials(
+                profile=profile or _resolved_profile_name(_cli_config(None))
+            )
+        return _sdk(
+            credentials=credentials,
+            domain=endpoint,
+            user_agent_prefix=_SDK_USER_AGENT_PREFIX,
+        )
+
+    if profile is not None or explicit_token is None:
+        config_reader = _cli_config(profile)
+        if explicit_token is not None:
+            credentials = explicit_token
+        else:
+            credentials = renewable_cli_access_token_credentials(
+                profile=_resolved_profile_name(config_reader)
+            )
+        return _sdk(
+            credentials=credentials,
+            config_reader=config_reader,
+            user_agent_prefix=_SDK_USER_AGENT_PREFIX,
+        )
+
+    return _sdk(
+        credentials=explicit_token,
+        user_agent_prefix=_SDK_USER_AGENT_PREFIX,
+    )
+
+
+def build_route_read_sdk(*, explicit_token: str | None) -> Any:
+    """Preserve the route reader's explicit or environment bearer selection."""
+    token = explicit_token or os.environ.get("NEBIUS_IAM_TOKEN")
+    if not token:
+        raise ValueError(
+            "No authentication token available. Set NEBIUS_IAM_TOKEN or pass auth_token."
+        )
+    return _sdk(credentials=token, user_agent_prefix=_SDK_USER_AGENT_PREFIX)
+
+
+def build_credentials_file_sdk(*, credentials_file_name: str) -> Any:
+    return _sdk(credentials_file_name=credentials_file_name)
+
+
+def read_service_account_credentials(path: Path) -> Any:
+    from nebius.base.service_account.credentials_file import Reader
+
+    return Reader(path).read()
+
+
+def close_sdk(client: Any) -> None:
+    """Close a client that must provide the synchronous lifecycle interface."""
+    client.sync_close()
+
+
+def optional_sdk_closer(client: Any) -> Callable[[], None] | None:
+    close = getattr(client, "sync_close", None)
+    return close if callable(close) else None
+
+
+def close_sdk_quietly(client: Any) -> None:
+    close = optional_sdk_closer(client)
+    if close is not None:
+        with suppress(Exception):
+            close()
+
+
+def _credential_file(path: str, name: str) -> Path:
+    candidate = Path(path)
+    try:
+        stat = candidate.lstat()
+        if (
+            not candidate.is_absolute()
+            or candidate.is_symlink()
+            or not candidate.is_file()
+            or stat.st_mode & 0o077
+        ):
+            raise ValueError
+        with candidate.open("rb"):
+            pass
+    except (OSError, ValueError):
+        raise ValueError(f"installed VM-HA {name} is not a private readable regular file") from None
+    return candidate

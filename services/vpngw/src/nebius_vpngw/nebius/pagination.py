@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import typing as t
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 
 DEFAULT_MAX_PAGES = 1000
 _SAFE_CONTEXT = re.compile(r"[A-Za-z][A-Za-z0-9 -]{0,63}\Z")
@@ -12,6 +13,28 @@ _SAFE_CONTEXT = re.compile(r"[A-Za-z][A-Za-z0-9 -]{0,63}\Z")
 
 class NebiusPaginationError(RuntimeError):
     """A complete Nebius collection could not be proven."""
+
+
+@dataclass(frozen=True)
+class EvidencePage:
+    """One bounded diagnostic page and the continuation marker that proves more exist.
+
+    Operational lists never return this: they consume every page or fail.
+    """
+
+    response: t.Any
+    next_page_token: str
+
+    @classmethod
+    def of(cls, response: t.Any) -> EvidencePage:
+        token = getattr(response, "next_page_token", None)
+        if not isinstance(token, str):
+            raise NebiusPaginationError("Evidence page continuation is invalid")
+        return cls(response, token)
+
+    @property
+    def truncated(self) -> bool:
+        return bool(self.next_page_token)
 
 
 def nebius_resource_id(resource: object) -> str | None:

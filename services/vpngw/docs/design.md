@@ -1522,6 +1522,8 @@ Keep one additive `apply --prepare-vm-ha-peer-rotation` checkpoint inside the ex
 
 **Control and failure flow:** Preparation performs the same bootstrap, passive-first staging, exact locks, current-owner declaration, activation, locked-passive status proof, and mTLS finalization for static, BGP, or mixed VM-HA input. Any failure preserves the exact locks and exits nonzero. Success intentionally leaves both data planes passive until peer mutation finishes. Ordinary apply then recreates the lock transaction, unlocks only the cloud-selected owner, accepts only the existing complete active route receipt and mode-specific readiness, unlocks the passive last, and persists the existing terminal lifecycle state.
 
+**Continuation activation receipts:** Preparation and continuation share immutable lifecycle activation effects, but each command owns its own activation recovery history. Continuation still freshly activates and verifies both stopped members. Before reactivation, validate any completed release record against the exact package version, wheel digest and operation; after successful activation, preserve its original bytes and verification timestamp. On resume, skip a completed lifecycle activation only when the current command also records that exact stage as verified with any repair cleanup complete. Preparation history alone cannot skip unfinished continuation work. Static and BGP orchestration regressions cover preparation, unchanged repeat, first continuation and interrupted continuation; negative receipt tests preserve fail-closed identity and journal immutability.
+
 **Security and operations:** The core receives no peer-cloud credentials and never prints or transports peer secrets outside its existing protected configuration path. Provider documentation determines whether the peer update is in-place, per-tunnel disruptive, credential-reload based, or delete/recreate. Operators must plan the resulting outage and verify peer identity/topology before mutation. Non-VM-HA gateways remain outside this checkpoint because they do not have the two-member passive-lock invariant.
 
 #### Selected Option
@@ -2025,7 +2027,7 @@ No independent verification evidence was recorded before migration.
 <!-- /FEATURE: TI-DES-005 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: TI-DES-006 reqs=TI-REQ-001,TI-REQ-002,TI-REQ-003,TI-REQ-004,TI-REQ-005,TI-REQ-006 status=ready delivery=implemented priority=P1 version=3 -->
+<!-- FEATURE: TI-DES-006 reqs=TI-REQ-001,TI-REQ-002,TI-REQ-003,TI-REQ-004,TI-REQ-005,TI-REQ-006 status=ready delivery=implemented priority=P1 version=5 -->
 ### TI-DES-006: Passive-first apply and operator integration
 
 #### Requirements Covered
@@ -2069,6 +2071,18 @@ observation on refusal, and retry after independently simulated controller rearm
 qualify live promotion or rearm.
 
 **Migration checkpoint refinement:** A `PROVISIONING` checkpoint is not passive-failure evidence. Only a cycle-specific completed bootstrap-timeout effect, written after final health reads prove the active ready and only the passive unready, unlocks the replacement preview. The route backend may also defer HA label synchronization only for the exact approval-bound ordinary predecessor whose current next hop is the recorded ordinary allocation. Planning durably adopts that predecessor, and reconciliation rereads the resulting ledger before its mutation closure so the first clean controller cycle has the same authority that produced the plan. After the verified reconciliation plan creates the shared-allocation successor, the runtime synchronizes the full authority labels before committing route state. Any other next-hop or identity mismatch remains blocking.
+
+On retry, only the current unfinished replacement cycle can reuse its recorded
+approval and retired VM and disk IDs. The manager still checks current cloud
+state before proceeding. The manager compares each created disk or VM with
+the exact resource ID returned by its accepted operation. A missing completed
+disk stops replay. Once Compute creation is accepted, both retained addresses
+must match the accepted VM and its single eth0 interface before completion.
+At terminal activation the original provisioning or
+migration command verifies the passive's consecutive timeout, approval, deletion
+and creation receipts against the original and final VM and disk identities.
+This check grants no authority to replan. A changed SSH identity at bootstrap
+reports `ssh-bootstrap-conflict` without including provider details.
 
 **Operator SDK authentication:** `cli.py` preserves an explicit `NEBIUS_IAM_TOKEN` as the selected static credential and otherwise leaves the token unset. IAM preflight and `VMManager` share one internal SDK factory for change analysis, provisioning, and strict postcondition observations: it passes an explicit token through `SDK(credentials=...)`, or passes an SDK-native bearer that obtains a short-lived token from the supported current-profile `nebius iam get-access-token` command, and identifies every channel with the stable `nebius-vpngw` user-agent prefix. An explicit endpoint is passed directly as the SDK domain. A selected profile is loaded only when its endpoint context is needed, so an explicit token with neither profile nor endpoint does not depend on a local CLI configuration file. Tokenless default-profile operation retains CLI endpoint discovery. The bearer runs without browser login, removes `NEBIUS_IAM_TOKEN` from the child environment, bounds acquisition, shares its cached token through a thread-safe event-loop-neutral refresh boundary, and allows one forced token refresh after a request-level `UNAUTHENTICATED`. No acquired token is exported or logged. `VMManager` reuses one SDK instance, and member discovery treats only typed `NOT_FOUND` as absence. `VMManager` is also the deterministic lifecycle owner for that cached SDK. The nine production command owners enter every manager through a command-local context stack; apply keeps its separate discovery and mutation managers nested so discovery remains available through the final deferred SSH-trust assertion. Exit marks a manager closed before calling `sync_close()` at most once. Closing without an SDK is inert, use after close is rejected, and a cleanup failure emits one fixed sanitized warning without changing a successful command result or masking a body exception.
 
@@ -3150,7 +3164,7 @@ Replace the two request-and-return public callbacks with one role-neutral planne
 
 **Control and failure flow:** Preparation still proves one exact owner and fresh target standby before the role-bound request is written. The target command then polls validated status until the new promotion receipt matches the current owner, ownership epoch, generation, route operation, request intent, stopped former owner, exclusive candidate attachment, active data plane, and clear lock/effect state. A fresh cloud read must independently prove the same target owner, former owner `Stopped` and alias-free, and exclusive candidate attachment; a final status read must remain exact. Private reader wrappers translate only read-safe agent timeouts/transport loss and typed retryable or ambiguous cloud-read failures into a closed observation-source category. The shared wait treats that category as no proof yet, remembers it only while it is the latest blocking observation, and retries through its existing phase loop without a second request or effect. Permanent or malformed evidence and well-formed drift bypass that retry path and fail immediately. Exhaustion before cutover raises a typed unverified-outcome result; exhaustion after cutover raises a typed unverified-restoration result with the frozen cutover and elapsed durations. Both render sanitized nonzero guidance instead of claiming product failure. The monotonic clock is checked again after every terminal read sequence so a late successful read cannot cross its phase deadline and authorize cutover or terminal success.
 
-**Compatibility and operations:** Existing stdout JSON, request schemas, command names, exit-zero already-owner behavior, configuration, lifecycle, controller checkpoints, and effect records remain unchanged. Human progress moves to stderr so the request and already-owner JSON bytes remain unchanged; longstanding authentication progress is outside this new output surface. The synchronous wait observes the controller-owned transition and gains no direct stop, allocation, route, firewall, or forwarding authority.
+**Compatibility and operations:** Existing stdout JSON, request schemas, command names, exit-zero already-owner behavior, configuration, lifecycle, controller checkpoints, and effect records remain unchanged. In JSON mode, authentication and all preparation, request, and wait progress go to stderr; stdout contains only the sorted request or already-owner JSON record, emitted without terminal formatting. Text-mode authentication progress remains unchanged. The synchronous wait observes the controller-owned transition and gains no direct stop, allocation, route, firewall, or forwarding authority.
 
 #### Selected Option
 
@@ -4661,7 +4675,7 @@ false status, and the focused and repository quality gates pass.
 
 #### Implementation Evidence
 
-- `nebius_pagination.py` owns one bounded synchronous collector for SDK
+- `nebius/pagination.py` owns one bounded synchronous collector for SDK
   waitables and immediate responses. It validates item and token shape,
   buffers complete tuples, rejects token cycles, page-bound exhaustion, and
   duplicate stable identities, and exposes only a fixed safe-context error.
@@ -6691,7 +6705,18 @@ outage may remain safely degraded. VM ownership failback remains independent.
 
 Keep FRR automatic BGP selection, native backups/imports, exact received/selected/
 advertised coverage, and connection-level export policy. Share observation and
-policy rather than duplicating health logic. Preserve the existing 30-second
+policy rather than duplicating health logic.
+
+After BGP activation, persist the verification phase, revalidate exact authority,
+and take one fresh native observation within the original operation deadline.
+Require a second healthy observation on a later controller pass; never credit
+pre-activation health collection. The first post-reload observation can be
+incomplete or down while routing converges, so it earns no healthy credit and
+leaves negative-path handling to subsequent passes. Keep the existing deadline
+checks after verification and fresh active-authority proof, and preserve
+normal-policy restoration after expiry without renewing either deadline.
+
+Preserve the existing 30-second
 Static episode and five-second BGP repair, including the final fencing reserve,
 restart persistence, peer grace rules and former-owner-Stopped transfer checks.
 Saved BGP intent is revalidated in both fenced PASSIVE and ORIGINATING phases.
@@ -8543,7 +8568,7 @@ Automated enrollment against live customer VMs was not run.
 
 <!-- /FEATURE: FEAT-029 -->
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-030 reqs=REQ-031 status=ready delivery=implemented priority=P0 version=2 -->
+<!-- FEATURE: FEAT-030 reqs=REQ-031 status=ready delivery=implemented priority=P0 version=3 -->
 ### FEAT-030: Prepared and verified gateway replacement
 
 #### Requirements Covered
@@ -8581,6 +8606,10 @@ provisioning, delete-first replacement and outstanding owner-review behavior.
 - One logical-to-physical member binding drives apply/status/routes/recovery/destroy.
   A private project/gateway journal and registry retain exact operation receipts,
   candidates and checkpoints. Cloud transaction markers expose pending replacement.
+- Verify the candidate's effective security groups with the same typed VPC
+  service used during preparation. While a staged HA replacement is pending,
+  destroy reports `destroy-replacement-pending` before cloud work and directs
+  the operator to complete the original replacement.
 - apply --resume-replacement PATH accepts a matching recovery bundle after the
   former writer is quiescent. Any authorized operator may perform routine work;
   interruption recovery may require the bundle. No additional cloud state storage.
@@ -15363,7 +15392,7 @@ customer deployment and release publication remain outside this focused scope.
 
 <!-- /FEATURE: FEAT-049 -->
 
-<!-- FEATURE: FEAT-050 reqs=REQ-048,REQ-049 status=ready delivery=implemented priority=P1 version=5 -->
+<!-- FEATURE: FEAT-050 reqs=REQ-048,REQ-049 status=ready delivery=implemented priority=P1 version=6 -->
 ### FEAT-050: Cross-project workload subnets on one Nebius VPC read layer
 
 #### Requirements Covered
@@ -15385,9 +15414,8 @@ others, each gateway mode therefore fails differently.
 The package `nebius_vpngw.nebius` owns every Nebius API call. `policy.py` holds the
 per-request timeout constants and `ReadPolicy`. `vpc.py` holds exact single-object
 reads, exact-name lookups and the gateway-network resolver. `errors.py` holds typed
-read errors and the NOT_FOUND classifier. The package imports only the SDK and
-`nebius_pagination`; it never imports deploy, agent or CLI modules, so all three
-can use it. SDK imports are absolute and made at call time. Because the package
+read errors and the NOT_FOUND classifier. `pagination.py` collects complete
+inventories. The package has no dependency on deploy, agent or CLI modules. SDK imports are absolute and made at call time. Because the package
 name matches the SDK's top-level name, no entry point may put
 `src/nebius_vpngw/` on `sys.path`.
 
@@ -15444,11 +15472,34 @@ table update. A
 source-audit test lists the files that still build VPC read requests outside the
 package, each with the step that removes it.
 
-Later delivery steps extend the same package without changing this contract: the
-route table per managed subnet and cross-project workload subnets, the remaining
-reads (allocations, security groups, compute, IAM, operations), and SDK
-construction, operation settling and write submission. Each step moves calls
-only; journals and receipts keep their formats.
+The remaining service families now use the same package: allocations, security
+groups, Compute, IAM and operations, together with SDK construction and keyed
+write submission. `NebiusClient` owns one SDK lifetime; operator, route-read and
+gateway factories select its authentication. Typed service groups bind request
+construction and dispatch. Per-call read policies remain uncached. Features keep
+their plans, approvals, journals, fencing and postcondition checks.
+
+Quota lookups validate the resource ID, parent, name and region. Allocation
+recovery never reconciles a changed operation ID by looking up a matching
+name. Terminal outcome checks require boolean completion and success values.
+When retiring repair journals, provider request metadata is payload. Labels
+inside it cannot authorize a provider operation lookup.
+
+Features verify the approved request digest. Mutation descriptors bind the request
+type to its originating service and preserve the recorded idempotency key on dispatch.
+Operation recovery reopens the accepted ID on that same service. Single-poll
+observations and blocking waits reject a changed operation identity; each feature
+retains its existing terminal-success, failure and acknowledgement rules. Bounded
+HA waiters retain their budgets, while SDK-default consumers retain their default
+wait behavior. Journal and receipt formats remain unchanged. For older ambiguous
+submissions without an accepted ID, the original outcome must be established
+before replay because the earlier SDK could replace the recorded key on the wire.
+
+Gateway subnet preparation now waits for a successful terminal create operation
+before reading the subnet back. Submission followed by a fixed delay is not a
+completion proof. The support bundle uses one package-owned route evidence page
+and marks a continuation as `source-limit`; operational inventory follows every
+page.
 
 Delivered in the fourth step (4a-i, ordinary non-HA mode; VM-HA and enforced
 routing are the second part, 4a-ii, below): explicitly opted-in cross-project
@@ -15867,17 +15918,19 @@ mode, and aligned requirements, design, README and changelog.
 
 #### Implementation Evidence
 
-Stages 1 to 4 are delivered. `src/nebius_vpngw/nebius/` (`vpc`, `policy`, `errors`,
-`quotas`) holds one gateway-network resolver, `VpcObservation` and `Scope`.
+The shared package now covers VPC topology and the remaining service families,
+SDK authentication/lifetime, mutation submission and operation recovery.
+`src/nebius_vpngw/nebius/` holds one gateway-network resolver, `VpcObservation`
+and `Scope`, with typed service groups exposed by `NebiusClient`.
 Ordinary discovery, VM-HA target selection and verification, the HA table
 inventory, `list-routes-local`, provisioning inventory and the support bundle read
 the VPC through it. Cross-project opt-in uses one route table per managed subnet
 (4a); project-only paths retain the safe behavior described above. Workload
 subnets in explicitly configured projects are selected in every mode behind
-operator admission and a release-capability gate (4b). A source-audit test refuses a VPC read request built
-outside the package, except allowlisted files that each name the REQ-049 stage that
-moves them. VM-HA approvals bind `vm_ha_approval_view`, which leaves out the live
-owner's BGP churn and retained-table rows.
+operator admission and a release-capability gate (4b). The source audit covers all
+feature modules. The support bundle calls the package for one route evidence page
+and emits `source-limit` when the response has a continuation token. VM-HA approvals bind
+`vm_ha_approval_view`, which leaves out the live owner's BGP churn and retained-table rows.
 
 #### Verification Evidence
 

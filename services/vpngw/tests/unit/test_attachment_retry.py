@@ -214,6 +214,7 @@ def test_ha_rejected_owner_request_preserves_both_locks_and_settled_standby(
                 id="operation-" + value.metadata.id,
                 resource_id=value.metadata.id,
                 sync_wait=lambda **kw: None,
+                done=lambda: True,
                 successful=lambda: True,
             )
         )

@@ -1024,6 +1024,7 @@ class TunnelController(Generic[AuthorityT]):
         if policy.mode == "bgp" and op["verb"] in {"failback", "release"}:
             target = None
         try:
+            first_bgp_observation = False
             verify_now = op["phase"] not in {"suspend", "activate", "restore"}
             if op["phase"] == "suspend":
                 op["effects_started"] = True
@@ -1061,6 +1062,18 @@ class TunnelController(Generic[AuthorityT]):
                         self._expire_selection(policy)
                         return
                     verify_now = True
+                elif policy.mode == "bgp":
+                    # Persist the read-only phase before collecting a fresh
+                    # post-activation sample. A second healthy observation on
+                    # a later pass remains required within the original budget.
+                    self._save()
+                    if not self.effects.revalidate(authority):
+                        return
+                    if op["verb"] != "release" and current_time() >= verification_deadline:
+                        self._expire_selection(policy)
+                        return
+                    verify_now = True
+                    first_bgp_observation = True
             if verify_now:
                 restoring = op["phase"] == "verify-restore"
                 if (
@@ -1103,8 +1116,11 @@ class TunnelController(Generic[AuthorityT]):
                 elif (
                     not restoring
                     and observed is Health.DOWN
+                    and not first_bgp_observation
                     and (preserving or current_time() >= op["attempt_deadline"])
                 ):
+                    # The extra first BGP sample can precede post-reload
+                    # convergence; retain negative handling on later passes.
                     # Pending probe hysteresis or unavailable evidence cannot
                     # prove candidate failure. The original request deadline
                     # still bounds waiting and retains its expiry cleanup.

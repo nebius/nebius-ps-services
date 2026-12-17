@@ -20,7 +20,7 @@ from nebius_vpngw.deploy import route_manager, vm_ha_cloud
 from nebius_vpngw.deploy.route_manager import NebiusSDKRouteBackend
 from nebius_vpngw.deploy.vm_manager import VMManager
 from nebius_vpngw.nebius.errors import NebiusIdentityError
-from nebius_vpngw.nebius_pagination import NebiusPaginationError
+from nebius_vpngw.nebius.pagination import NebiusPaginationError
 from nebius_vpngw.schema import VMHARouteTarget
 
 PROJECT = "project-test"

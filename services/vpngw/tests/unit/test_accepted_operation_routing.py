@@ -1,5 +1,6 @@
 """Accepted receipts must reach their originating service without another mutation."""
 
+import json
 from copy import deepcopy
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -17,6 +18,11 @@ from nebius_vpngw.deploy.vm_ha_cloud import (
     AmbiguousHACloudError,
     NebiusSDKCloudClient,
     VMHACloudOperationJournal,
+)
+from nebius_vpngw.nebius.identities import (
+    CloudOperationIdError,
+    OperationIdentityError,
+    OperationResourceIdentityError,
 )
 
 ROUTES = [
@@ -64,7 +70,11 @@ def accepted_journal(request_type, *, label="effect"):
 
 def bound_service(monkeypatch, module, name, *, identifier="opaque-operation"):
     operation = SimpleNamespace(
-        id=identifier, resource_id="exact-resource", sync_wait=Mock(), successful=lambda: True
+        id=identifier,
+        resource_id="exact-resource",
+        sync_wait=Mock(),
+        done=lambda: True,
+        successful=lambda: True,
     )
     service = Mock()
     service.operation_service.return_value.get.return_value.wait.return_value = operation
@@ -171,11 +181,18 @@ def test_ha_accepted_compute_operation_uses_bound_read_only_lookup(tmp_path, mon
     accepted = AcceptedCloudOperation("action-original", kind, "opaque-operation")
     journal.save(accepted)
     client = NebiusSDKCloudClient(object(), operation_journal=journal)
-    submit = Mock(side_effect=AssertionError("accepted mutation was resubmitted"))
-    client._mutate(action_operation_id=accepted.action_operation_id, kind=kind, submit=submit)
+    options = Mock(side_effect=AssertionError("accepted mutation was resubmitted"))
+    client._mutate(
+        action_operation_id=accepted.action_operation_id,
+        kind=kind,
+        request=Mock(),
+        request_options=options,
+    )
     assert journal.load() is None
     generic.assert_not_called()
-    submit.assert_not_called()
+    options.assert_not_called()
+    service.start.assert_not_called()
+    service.stop.assert_not_called()
     service.operation_service.assert_called_once_with()
 
 
@@ -190,18 +207,151 @@ def test_ha_wrong_operation_response_retains_receipt(tmp_path, monkeypatch):
     assert journal.load() == accepted
 
 
+@pytest.mark.parametrize(
+    ("returned_operation", "returned_instance", "error_type"),
+    [
+        ("foreign-operation", "vm-expected", OperationIdentityError),
+        ("opaque-operation", "vm-foreign", OperationResourceIdentityError),
+    ],
+)
+def test_start_recovery_distinguishes_operation_and_resource_identity(
+    tmp_path, monkeypatch, returned_operation, returned_instance, error_type
+):
+    service, _, generic = bound_service(
+        monkeypatch, compute, "InstanceServiceClient", identifier=returned_operation
+    )
+    lookup = service.operation_service.return_value.get
+    response = lookup.return_value.wait.return_value
+    response.resource_id = returned_instance
+    response.done = Mock(side_effect=AssertionError("inspected status before proving identity"))
+    journal = VMHACloudOperationJournal(tmp_path / "accepted.json")
+    accepted = AcceptedCloudOperation("action-original", "start-instance", "opaque-operation")
+    journal.save(accepted)
+    client = NebiusSDKCloudClient(object(), operation_journal=journal)
+    with pytest.raises(AmbiguousHACloudError) as caught:
+        client.observe_accepted_start(accepted, "vm-expected")
+    assert type(caught.value.__cause__) is error_type
+    assert journal.load() == accepted
+    assert not (tmp_path / "rearm-operation-result.json").exists()
+    lookup.assert_called_once()
+    assert lookup.call_args.args[0].id == accepted.cloud_operation_id
+    response.done.assert_not_called()
+    generic.assert_not_called()
+    service.start.assert_not_called()
+
+
+@pytest.mark.parametrize("value", [None, "", 7, "two operations"])
+def test_malformed_accepted_journal_does_not_grant_dispatch(tmp_path, monkeypatch, value):
+    service, factory, _ = bound_service(monkeypatch, compute, "InstanceServiceClient")
+    journal = VMHACloudOperationJournal(tmp_path / "accepted.json")
+    journal.save(AcceptedCloudOperation("action-original", "start-instance", "opaque-operation"))
+    record = json.loads(journal.path.read_text())
+    record["cloud_operation_id"] = value
+    journal.path.write_text(json.dumps(record))
+    before = journal.path.read_bytes()
+    client = NebiusSDKCloudClient(object(), operation_journal=journal)
+    with pytest.raises(CloudOperationIdError):
+        client.submit_start("vm", "action-original")
+    assert journal.path.read_bytes() == before
+    factory.assert_not_called()
+    service.start.assert_not_called()
+
+
 @pytest.mark.parametrize("identifier", ["opaque-operation", "foreign-operation"])
-def test_ha_route_receipt_uses_origin_and_exact_operation_identity(monkeypatch, identifier):
+@pytest.mark.parametrize(
+    ("action", "request_name"),
+    [
+        ("create", "CreateRouteRequest"),
+        ("delete", "DeleteRouteRequest"),
+        ("restore", "CreateRouteRequest"),
+    ],
+)
+def test_ha_route_receipt_uses_origin_and_exact_operation_identity(
+    monkeypatch, identifier, action, request_name
+):
     service, _, generic = bound_service(
         monkeypatch, vpc, "RouteServiceClient", identifier=identifier
     )
     backend = NebiusSDKRouteBackend(object())
     if identifier == "foreign-operation":
         with pytest.raises(RuntimeError, match="operation identity"):
-            backend._resume_operation("opaque-operation")
+            backend._resume_operation("opaque-operation", action)
     else:
-        assert backend._resume_operation("opaque-operation").id == identifier
+        operation = backend._resume_operation("opaque-operation", action)
+        assert operation.id == identifier
+        assert operation.mutation.request_name == request_name
     generic.assert_not_called()
     service.operation_service.assert_called_once_with()
     service.create.assert_not_called()
     service.delete.assert_not_called()
+
+
+@pytest.mark.parametrize("successful", [True, False])
+def test_rearm_port_reopens_terminal_outcome_before_separate_ack(tmp_path, monkeypatch, successful):
+    from nebius_vpngw.agent.vm_ha_rearm import (
+        REARM_CHECKPOINT_PATH,
+        RearmCheckpoint,
+        SDKRearmCloudPort,
+        _write_checkpoint,
+    )
+    from nebius_vpngw.deploy.vm_ha_cloud import PermanentHACloudError
+
+    path = tmp_path / "rearm-cloud-operation.json"
+    binding = SimpleNamespace(nodes=[SimpleNamespace(node_id="node", compute_id="vm")])
+
+    def reopen():
+        return SDKRearmCloudPort(object(), journal=VMHACloudOperationJournal(path), binding=binding)
+
+    _write_checkpoint(
+        tmp_path / REARM_CHECKPOINT_PATH.name,
+        RearmCheckpoint("promotion", "node", "revision", "action", "starting", 0.0),
+    )
+    operation = SimpleNamespace(
+        id="opaque",
+        resource_id="vm",
+        done=lambda: True,
+        successful=lambda: successful,
+        sync_wait=Mock(side_effect=AssertionError("nonblocking Start waited")),
+    )
+    service = Mock()
+    service.start.return_value.wait.return_value = operation
+    lookup = service.operation_service.return_value.get
+    lookup.return_value.wait.return_value = operation
+    monkeypatch.setattr(compute, "InstanceServiceClient", lambda sdk: service)
+    original = reopen()
+    if successful:
+        original.start_instance("vm", "action")
+        # Even re-entry through submission while already terminal retains acceptance.
+        reopen().start_instance("vm", "action")
+    else:
+        with pytest.raises(PermanentHACloudError):
+            original.start_instance("vm", "action")
+
+    accepted = AcceptedCloudOperation("action", "start-instance", "opaque")
+    assert reopen().accepted_operation() == accepted
+    if successful:
+        reopen().finalize_accepted_start(accepted)
+    else:
+        with pytest.raises(PermanentHACloudError):
+            reopen().finalize_accepted_start(accepted)
+
+    result = json.loads((tmp_path / "rearm-operation-result.json").read_text())
+    assert result["cloud_operation_id"] == accepted.cloud_operation_id
+    assert result["successful"] is successful
+
+    calls_before_restart = lookup.call_count
+    assert calls_before_restart == (2 if successful else 1)
+    assert lookup.call_args.args[0].id == "opaque"
+    after_crash = reopen()
+    assert after_crash.accepted_operation() == accepted
+    if successful:
+        after_crash.finalize_accepted_start(accepted)
+    else:
+        with pytest.raises(PermanentHACloudError):
+            after_crash.finalize_accepted_start(accepted)
+    assert lookup.call_count == calls_before_restart
+    assert after_crash.accepted_operation() == accepted
+    after_crash.acknowledge_accepted_start(accepted)
+    assert reopen().accepted_operation() is None
+    service.start.assert_called_once()
+    operation.sync_wait.assert_not_called()

@@ -11,15 +11,15 @@ from test_provisioning_plan import compute, disk
 
 from nebius_vpngw.deploy import provisioning_execute
 from nebius_vpngw.deploy.provisioning_journal import ProvisioningJournal
-from nebius_vpngw.deploy.provisioning_network import (
-    create_allocation,
+from nebius_vpngw.deploy.provisioning_plan import Reference, Request
+from nebius_vpngw.deploy.replacement_cloud import message_digest
+from nebius_vpngw.deploy.vm_ha_cloud import clone_nebius_sdk_message
+from nebius_vpngw.nebius.allocations import create_allocation_request
+from nebius_vpngw.nebius.network_requests import (
     create_default_route,
     create_subnet,
     create_table,
 )
-from nebius_vpngw.deploy.provisioning_plan import Reference, Request
-from nebius_vpngw.deploy.replacement_cloud import message_digest
-from nebius_vpngw.deploy.vm_ha_cloud import clone_nebius_sdk_message
 
 
 def resource_plan():
@@ -51,7 +51,9 @@ def resource_plan():
         requests.append(
             Request.freeze(
                 label,
-                create_allocation("project-a", label, "@subnet", public=public),
+                create_allocation_request(
+                    "project-a", label, "@subnet", public=public, cidr="/32" if public else None
+                ),
                 references=(Reference("spec.ipv4_" + label + ".subnet_id", "subnet", "subnet"),),
             )
         )

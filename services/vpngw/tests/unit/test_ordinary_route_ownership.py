@@ -49,6 +49,7 @@ def route_case(tmp_path, monkeypatch):
             state.operation = NS(
                 id="operation",
                 resource_id="route",
+                done=lambda: True,
                 successful=lambda: True,
                 sync_wait=lambda **kwargs: None,
             )
@@ -114,10 +115,10 @@ def test_unsubmitted_retirement_never_discards_effect_provenance(route_case, pro
                     RuntimeError("admission changed")
                 )
                 with pytest.raises(RuntimeError, match="admission changed"):
-                    cloud.mutate("create", request, create)
+                    cloud.mutate("create", request)
                 assert state.effects == 0
             else:
-                cloud.mutate("create", request, create)
+                cloud.mutate("create", request)
     expected = journal.snapshot()
     before = journal.path.read_bytes()
     with journal, pytest.raises(RuntimeError, match="exactly unsubmitted"):
@@ -132,7 +133,7 @@ def test_successful_creation_and_exact_readback_are_both_required(route_case):
         cloud = Cloud(object(), journal)
         with pytest.raises(RuntimeError, match="receipt"):
             journal.created(cloud, "create", state.route, index=0)
-        cloud.mutate("create", request, create)
+        cloud.mutate("create", request)
         foreign = clone_nebius_sdk_message(state.route)
         foreign.spec.description = "changed independently"
         with pytest.raises(RuntimeError, match="request"):
@@ -157,7 +158,7 @@ def test_streamed_admission_validates_saved_route_plan_without_installed_package
         journal.begin(plan, approval="a" * 64)
         if settled:
             cloud = Cloud(object(), journal)
-            cloud.mutate("create", request, create)
+            cloud.mutate("create", request)
             journal.created(cloud, "create", state.route, index=0)
     value = journal.snapshot()
     if corrupt:
@@ -202,9 +203,9 @@ def test_interruption_settles_original_create_before_recording_ownership(route_c
         cloud = Cloud(object(), journal)
         if state.lose_receipt:
             with pytest.raises(TimeoutError):
-                cloud.mutate("create", request, create)
+                cloud.mutate("create", request)
         else:
-            cloud.mutate("create", request, create)
+            cloud.mutate("create", request)
     assert journal.inventory() == {}
     with journal:
         journal.begin(plan, approval="a" * 64)
@@ -222,7 +223,7 @@ def test_changed_route_cannot_reuse_ledger_authority(route_case, change):
     with journal:
         journal.begin(plan, approval="a" * 64)
         cloud = Cloud(object(), journal)
-        cloud.mutate("create", request, create)
+        cloud.mutate("create", request)
         journal.created(cloud, "create", state.route, index=0)
     other = clone_nebius_sdk_message(state.route)
     if change == "id":

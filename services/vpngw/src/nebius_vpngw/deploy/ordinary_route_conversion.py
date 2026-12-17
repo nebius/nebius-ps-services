@@ -10,13 +10,14 @@ no consumer has its vpngw-owned routes retired after every attachment
 
 from __future__ import annotations
 
-import base64
 import binascii
 import ipaddress
 from copy import deepcopy
 from typing import Any
 
 from ..apply_approval import digest
+from ..nebius.mutations import MUTATIONS
+from ..nebius.network_requests import allocation_route, copy_route, create_table
 from .ordinary_route_ownership import GATEWAY, MANAGED, labels, snapshot
 from .replacement_cloud import message_digest
 
@@ -103,17 +104,6 @@ def convert(
     emptied-source retirements existed: every owned route of a source is
     released, whether or not the source keeps a consumer.
     """
-    from nebius.api.nebius.common.v1 import ResourceMetadata
-    from nebius.api.nebius.vpc.v1 import (
-        AllocationNextHop,
-        CreateRouteRequest,
-        CreateRouteTableRequest,
-        DeleteRouteRequest,
-        DestinationMatch,
-        NextHop,
-        RouteSpec,
-        RouteTableSpec,
-    )
 
     from .ordinary_route_plan import request_record
     from .ordinary_route_policy import Policy
@@ -153,16 +143,14 @@ def convert(
             else {}
         )
         plan["requests"][table_label(copy_id)] = request_record(
-            CreateRouteTableRequest(
-                metadata=ResourceMetadata(
-                    parent_id=plan["project"],
-                    name=copy_name(plan["gateway"], copy_id, conversion),
-                    labels={
-                        MANAGED: "ordinary-table-v1",
-                        GATEWAY: digest([plan["project"], plan["gateway"]])[:32],
-                    },
-                ),
-                spec=RouteTableSpec(network_id=plan["infrastructure"]["network_id"]),
+            create_table(
+                plan["project"],
+                copy_name(plan["gateway"], copy_id, conversion),
+                plan["infrastructure"]["network_id"],
+                labels={
+                    MANAGED: "ordinary-table-v1",
+                    GATEWAY: digest([plan["project"], plan["gateway"]])[:32],
+                },
             ),
             source=source,
             copy_id=copy_id,
@@ -221,12 +209,8 @@ def convert(
                 raise RuntimeError("Enforced destination lacks an exact gateway allocation")
             key = digest([copy_id, destination])[:32]
             plan["requests"]["enforce-" + key] = request_record(
-                CreateRouteRequest(
-                    metadata=ResourceMetadata(parent_id=source, name="vpngw-" + key),
-                    spec=RouteSpec(
-                        destination=DestinationMatch(cidr=destination),
-                        next_hop=NextHop(allocation=AllocationNextHop(id=allocation)),
-                    ),
+                allocation_route(
+                    table=source, name="vpngw-" + key, cidr=destination, allocation_id=allocation
                 ),
                 instance_index=index,
                 replaces=None,
@@ -253,7 +237,7 @@ def convert(
         if before is None:
             raise RuntimeError("Route planning requires complete exact target-table inventories")
         plan["requests"]["emptied-" + identifier] = request_record(
-            DeleteRouteRequest(id=identifier),
+            MUTATIONS["DeleteRouteRequest"].new_request(id=identifier),
             before=deepcopy(before),
             reason=SOURCE_EMPTIED,
             instance_index=index,
@@ -267,11 +251,12 @@ def resolve(record: dict, plan: dict, operations: dict) -> Any:
     from google.protobuf.json_format import MessageToDict  # type: ignore[import-untyped]
     from google.protobuf.message import DecodeError  # type: ignore[import-untyped]
 
-    from .ordinary_route_plan import request_types
+    from .ordinary_route_plan import ORDINARY_ROUTE_REQUESTS
 
     try:
-        request = request_types()[record["type"]]()
-        request.__pb2_message__.ParseFromString(base64.b64decode(record["protobuf"], validate=True))
+        if record["type"] not in ORDINARY_ROUTE_REQUESTS:
+            raise ValueError("Unsupported route request type")
+        request = MUTATIONS[record["type"]].restore(record["protobuf"])
         if (
             message_digest(request) != record["sha256"]
             or MessageToDict(request.__pb2_message__, preserving_proto_field_name=True)
@@ -345,22 +330,7 @@ def readback_matches(resource: Any, request: Any) -> bool:
 
 
 def copy_inventory(routes: tuple[Any, ...]) -> dict:
-    from nebius.api.nebius.common.v1 import ResourceMetadata
-    from nebius.api.nebius.vpc.v1 import CreateRouteRequest
 
     from .ordinary_route_plan import request_record
-    from .vm_ha_cloud import clone_nebius_sdk_message
 
-    return {
-        snapshot(route)["id"]: request_record(
-            CreateRouteRequest(
-                metadata=ResourceMetadata(
-                    parent_id=route.metadata.parent_id,
-                    name=route.metadata.name,
-                    labels=dict(route.metadata.labels),
-                ),
-                spec=clone_nebius_sdk_message(route.spec),
-            )
-        )
-        for route in routes
-    }
+    return {snapshot(route)["id"]: request_record(copy_route(route)) for route in routes}

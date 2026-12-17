@@ -5,7 +5,7 @@ from __future__ import annotations
 import ipaddress
 import json
 from collections.abc import Collection
-from typing import Any, cast
+from typing import Any
 
 from ..enforced_routing import Policy, prefixes, resolve_sources
 from ..nebius.errors import NebiusIdentityError
@@ -315,8 +315,6 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
     are already isolated gets no plan and no audit, so its observation is
     unchanged.
     """
-    from nebius.api.nebius.vpc.v1 import Subnet
-
     journal = TableJournal(manager.project_id, spec.name)
     saved = journal.snapshot()
     from .ordinary_route_ownership import RouteJournal
@@ -369,7 +367,7 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
     _, network, _, _ = manager._resolve_gateway_network(client, spec)
     scope = Scope(manager.project_id, spec.additional_workload_project_ids)
     try:
-        raw_subnets: tuple | None = list_subnets_on(
+        raw_subnets = list_subnets_on(
             client,
             network_id=network,
             policy=_SUBNET_READS,
@@ -380,7 +378,7 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
         raw_subnets = None
     if raw_subnets is None:
         raise RuntimeError("HA table inventory crossed exact project and network authority")
-    subnets = cast(tuple[Subnet, ...], raw_subnets)
+    subnets = raw_subnets
     route_manager = RouteManager(project_id=manager.project_id)
     gateway_name = str(manager._gateway_subnet_settings(spec)["name"])
     # Selection sees every subnet on the VPC, of any project, as plain VM-HA

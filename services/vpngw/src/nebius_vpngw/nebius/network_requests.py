@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .vm_ha_cloud import clone_nebius_sdk_message
+from .mutations import MUTATIONS, clone_nebius_sdk_message
 
 
 def _update_parts(resource: Any, project: str) -> tuple[Any, Any]:
@@ -53,12 +53,14 @@ def create_subnet(project: str, name: str, network: str, cidr: str) -> Any:
     )
 
 
-def create_table(project: str, name: str, network: str) -> Any:
+def create_table(
+    project: str, name: str, network: str, *, labels: dict[str, str] | None = None
+) -> Any:
     from nebius.api.nebius.common.v1 import ResourceMetadata
     from nebius.api.nebius.vpc.v1 import CreateRouteTableRequest, RouteTableSpec
 
     return CreateRouteTableRequest(
-        metadata=ResourceMetadata(name=name, parent_id=project),
+        metadata=ResourceMetadata(name=name, parent_id=project, labels=labels),
         spec=RouteTableSpec(network_id=network),
     )
 
@@ -76,26 +78,79 @@ def create_default_route(table: str) -> Any:
     )
 
 
-def create_allocation(
-    project: str, name: str, subnet: str, *, public: bool, address: str | None = None
+def allocation_route(
+    *,
+    table: str,
+    name: str,
+    cidr: str,
+    allocation_id: str,
+    labels: dict[str, str] | None = None,
+    description: str | None = None,
+) -> Any:
+    from nebius.api.nebius.common.v1 import ResourceMetadata
+    from nebius.api.nebius.vpc.v1 import AllocationNextHop, DestinationMatch, NextHop, RouteSpec
+
+    return MUTATIONS["CreateRouteRequest"].new_request(
+        metadata=ResourceMetadata(name=name, parent_id=table, labels=labels),
+        spec=RouteSpec(
+            destination=DestinationMatch(cidr=cidr),
+            next_hop=NextHop(allocation=AllocationNextHop(id=allocation_id)),
+            description=description,
+        ),
+    )
+
+
+def copy_route(route: Any) -> Any:
+    from nebius.api.nebius.common.v1 import ResourceMetadata
+
+    return MUTATIONS["CreateRouteRequest"].new_request(
+        metadata=ResourceMetadata(
+            parent_id=route.metadata.parent_id,
+            name=route.metadata.name,
+            labels=dict(route.metadata.labels),
+        ),
+        spec=clone_nebius_sdk_message(route.spec),
+    )
+
+
+def subnet_update(subnet: Any) -> Any:
+    return MUTATIONS["UpdateSubnetRequest"].new_request(
+        metadata=clone_nebius_sdk_message(subnet.metadata),
+        spec=clone_nebius_sdk_message(subnet.spec),
+    )
+
+
+def update_allocation_route(
+    *,
+    route_id: str,
+    parent_id: str,
+    name: str,
+    resource_version: int,
+    labels: dict[str, str],
+    description: str,
+    prefix: str,
+    allocation_id: str,
 ) -> Any:
     from nebius.api.nebius.common.v1 import ResourceMetadata
     from nebius.api.nebius.vpc.v1 import (
-        AllocationSpec,
-        CreateAllocationRequest,
-        IPv4PrivateAllocationSpec,
-        IPv4PublicAllocationSpec,
+        AllocationNextHop,
+        DestinationMatch,
+        NextHop,
+        RouteSpec,
+        UpdateRouteRequest,
     )
 
-    if not public and address is not None:
-        raise ValueError("Primary private allocation uses its reviewed subnet allocation policy")
-    spec = (
-        AllocationSpec(
-            ipv4_public=IPv4PublicAllocationSpec(subnet_id=subnet, cidr=address or "/32")
-        )
-        if public
-        else AllocationSpec(ipv4_private=IPv4PrivateAllocationSpec(subnet_id=subnet))
-    )
-    return CreateAllocationRequest(
-        metadata=ResourceMetadata(name=name, parent_id=project), spec=spec
+    return UpdateRouteRequest(
+        metadata=ResourceMetadata(
+            id=route_id,
+            parent_id=parent_id,
+            name=name,
+            resource_version=resource_version,
+            labels=dict(labels),
+        ),
+        spec=RouteSpec(
+            description=description,
+            destination=DestinationMatch(cidr=prefix),
+            next_hop=NextHop(allocation=AllocationNextHop(id=allocation_id)),
+        ),
     )

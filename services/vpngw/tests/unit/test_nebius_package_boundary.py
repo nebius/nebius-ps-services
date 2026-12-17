@@ -26,6 +26,8 @@ def test_subpackage_name_does_not_shadow_the_nebius_sdk() -> None:
         "nebius_vpngw.nebius",
         "nebius_vpngw.nebius.policy",
         "nebius_vpngw.nebius.errors",
+        "nebius_vpngw.nebius.pagination",
+        "nebius_vpngw.nebius.compute",
         "nebius_vpngw.nebius.vpc",
     ):
         importlib.import_module(name)
@@ -73,6 +75,8 @@ def test_nebius_subpackage_modules_exist() -> None:
         "__init__.py",
         "policy.py",
         "errors.py",
+        "pagination.py",
+        "compute.py",
         "vpc.py",
         "quotas.py",
     }
@@ -91,8 +95,7 @@ def test_nebius_subpackage_never_imports_upper_layers() -> None:
     assert offenders == []
 
 
-def test_nebius_subpackage_imports_only_pagination_and_siblings_from_vpngw() -> None:
-    allowed = {"nebius_vpngw.nebius_pagination"}
+def test_nebius_subpackage_imports_only_siblings_from_vpngw() -> None:
     offenders: list[str] = []
     for path in sorted(NEBIUS_DIR.glob("*.py")):
         for module, _names in _absolute_imports(path, "nebius_vpngw.nebius"):
@@ -100,8 +103,7 @@ def test_nebius_subpackage_imports_only_pagination_and_siblings_from_vpngw() -> 
                 continue
             if module == "nebius_vpngw.nebius" or module.startswith("nebius_vpngw.nebius."):
                 continue
-            if module not in allowed:
-                offenders.append(f"{path.name}: {module}")
+            offenders.append(f"{path.name}: {module}")
     assert offenders == []
 
 
@@ -219,3 +221,97 @@ def test_shadowing_audit_detects_package_directory_roots() -> None:
     assert _path_insertions_of_package('sys.path.insert(0, "src/nebius_vpngw")')
     assert _path_insertions_of_package("PYTHONPATH=/srv/src/nebius_vpngw python x.py")
     assert not _path_insertions_of_package('sys.path.insert(0, "src")')
+
+
+_SDK_LIFETIME_CALLS = frozenset(
+    {
+        "_sdk",
+        "build_credentials_file_sdk",
+        "build_operator_sdk_client",
+        "build_route_read_sdk",
+        "close_sdk",
+        "close_sdk_quietly",
+        "optional_sdk_closer",
+    }
+)
+
+
+def _called_names(path: Path) -> set[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            func = node.func
+            if isinstance(func, ast.Name):
+                names.add(func.id)
+            elif isinstance(func, ast.Attribute):
+                names.add(func.attr)
+    return names
+
+
+def test_only_the_sdk_module_constructs_the_public_sdk() -> None:
+    importers = sorted(
+        path.name
+        for path in NEBIUS_DIR.glob("*.py")
+        if any(
+            module == "nebius.sdk" or (module == "nebius" and "sdk" in names)
+            for module, names in _absolute_imports(path, "nebius_vpngw.nebius")
+        )
+    )
+    assert importers == ["sdk.py"]
+
+
+def test_inside_the_package_only_the_client_owns_sdk_lifetimes() -> None:
+    owners = sorted(
+        path.name
+        for path in NEBIUS_DIR.glob("*.py")
+        if path.name != "sdk.py" and _called_names(path) & _SDK_LIFETIME_CALLS
+    )
+    assert owners == ["client.py"]
+
+
+# Calling forms the typed client replaced. Inside ``nebius/`` none may be defined,
+# assigned or imported; elsewhere none may be imported or used as an attribute.
+_RETIRED_CALLING_FORMS = frozenset(
+    {
+        "accepted_operation",
+        "authorized_key_service",
+        "bind_service",
+        "for_bound_request",
+        "iam_services",
+        "observed_outcome",
+        "operation_done",
+        "operation_success",
+        "originating_endpoint",
+        "poll_listed_operation",
+        "read_instance",
+        "read_instance_by_name",
+        "submit_on",
+        "wait_for_completion",
+    }
+)
+# Legal names elsewhere; inside the package a mutation descriptor exposes only the
+# typed ``accept`` forms, and ``submit`` exists only on ``OperationServices``.
+_PACKAGE_ONLY_RETIRED = {"bind": None, "submit": "nebius/services.py"}
+
+
+def test_retired_calling_forms_are_gone_from_the_package_and_its_importers() -> None:
+    found: list[str] = []
+    for path in sorted(PACKAGE_ROOT.rglob("*.py")):
+        relative = path.relative_to(PACKAGE_ROOT).as_posix()
+        inside = relative.startswith("nebius/")
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            names: set[str] = set()
+            if isinstance(node, ast.FunctionDef) and inside:
+                names = {node.name}
+                if _PACKAGE_ONLY_RETIRED.get(node.name, relative) != relative:
+                    found.append(f"{relative}:{node.name}")
+            elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store) and inside:
+                names = {node.id}
+            elif isinstance(node, ast.alias):
+                names = {node.asname or node.name, node.name} if inside else {node.name}
+            elif isinstance(node, ast.Attribute):
+                names = {node.attr} & {"bind_service", "submit_on"}
+            found.extend(f"{relative}:{name}" for name in sorted(names & _RETIRED_CALLING_FORMS))
+    assert not found, found

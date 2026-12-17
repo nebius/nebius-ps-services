@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..nebius_pagination import collect_nebius_pages, nebius_resource_id
+from ..nebius.compute import list_instances
 from .replacement_cloud import LOGICAL_LABEL, ROLE_LABEL, TRANSACTION_LABEL
 
 
@@ -29,14 +29,8 @@ def admit(instance: Any, logical_name: str) -> None:
 
 def admit_absence(sdk: Any, project: str, logical_name: str) -> None:
     """A rename gap must never be mistaken for authorization to create a VM."""
-    from nebius.api.nebius.compute.v1 import InstanceServiceClient, ListInstancesRequest
-
-    instances: Any = collect_nebius_pages(
-        lambda token: InstanceServiceClient(sdk).list(
-            ListInstancesRequest(parent_id=project, page_token=token, page_size=100)
-        ),
-        context="Replacement logical member",
-        item_identity=nebius_resource_id,
+    instances = list_instances(
+        sdk, project_id=project, page_size=100, list_context="Replacement logical member"
     )
     for instance in instances:
         if instance.metadata.labels.get(LOGICAL_LABEL) == logical_name:

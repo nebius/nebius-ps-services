@@ -162,8 +162,8 @@ def test_uncertain_network_update_replays_exact_cas_with_opaque_fields(tmp_path,
     from nebius.api.nebius.vpc import v1 as vpc
 
     from nebius_vpngw.deploy.provisioning_inventory import snapshot
-    from nebius_vpngw.deploy.provisioning_network import extend_pool
     from nebius_vpngw.deploy.provisioning_plan import Request
+    from nebius_vpngw.nebius.network_requests import extend_pool
 
     pool = vpc.Pool(
         metadata=ResourceMetadata(

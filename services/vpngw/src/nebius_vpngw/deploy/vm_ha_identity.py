@@ -18,7 +18,9 @@ from enum import Enum
 import yaml
 
 from ..config_loader import GatewayGroupSpec
-from ..nebius_pagination import collect_nebius_pages
+from ..nebius.errors import NebiusIdentityError
+from ..nebius.policy import WORKSTATION_EXACT_READ
+from ..nebius.services import CloudServices
 from ..schema import VMHARole
 from .vm_ha_cloud import (
     HACloudError,
@@ -435,24 +437,8 @@ def _read_former_allocation(
     """List with the generated SDK contract, then re-read one exact private candidate."""
 
     try:
-        from nebius.api.nebius.vpc.v1 import (  # type: ignore
-            AllocationServiceClient,
-            GetAllocationRequest,
-            ListAllocationsRequest,
-        )
-
-        service = AllocationServiceClient(client)
-        items = collect_nebius_pages(
-            lambda page_token: service.list(
-                ListAllocationsRequest(
-                    parent_id=project_id,
-                    page_size=1000,
-                    page_token=page_token,
-                )
-            ),
-            context="Former allocation",
-            item_identity=resource_id,
-        )
+        cloud = CloudServices.over(client)
+        items = cloud.vpc.list_allocations(project_id=project_id, context="Former allocation")
     except Exception as error:
         raise RuntimeError("Former VM-HA allocation evidence could not be read") from error
 
@@ -479,10 +465,11 @@ def _read_former_allocation(
     ):
         return None
     try:
-        pending_current = service.get(GetAllocationRequest(id=allocation_id))
-        current: t.Any = (
-            pending_current.wait() if hasattr(pending_current, "wait") else pending_current
+        current = cloud.vpc.get_allocation(
+            allocation_id=allocation_id, policy=WORKSTATION_EXACT_READ
         )
+    except NebiusIdentityError:
+        return None
     except Exception as error:
         raise RuntimeError("Former VM-HA allocation evidence could not be re-read") from error
     if (
@@ -512,17 +499,12 @@ def _read_exact_former_allocation(
     """Read one runtime-bound legacy allocation without project-wide list authority."""
 
     try:
-        from nebius.api.nebius.vpc.v1 import (  # type: ignore
-            AllocationServiceClient,
-            GetAllocationRequest,
+        current = CloudServices.over(client).vpc.get_allocation(
+            allocation_id=allocation_id,
+            policy=WORKSTATION_EXACT_READ,
         )
-
-        pending_current = AllocationServiceClient(client).get(
-            GetAllocationRequest(id=allocation_id)
-        )
-        current: t.Any = (
-            pending_current.wait() if hasattr(pending_current, "wait") else pending_current
-        )
+    except NebiusIdentityError:
+        return None
     except Exception as error:
         raise RuntimeError("Former VM-HA allocation evidence could not be re-read") from error
     if (

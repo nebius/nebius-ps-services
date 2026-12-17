@@ -5,9 +5,11 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
+from ..nebius.vpc import get_route
 from .ordinary_route_ownership import RouteJournal, owned
 from .ordinary_runtime_handoff import Handoff, import_journal
 from .replacement_cloud import Cloud
+from .vm_ha_cloud import VM_HA_EXACT_READ
 
 
 def settle(journal: RouteJournal, sdk: Any) -> dict:
@@ -17,9 +19,8 @@ def settle(journal: RouteJournal, sdk: Any) -> dict:
     An uncertain submitted request retains its original idempotency identity.
     No unsubmitted plan item is executed to finish an obsolete desired state.
     """
-    from nebius.api.nebius.vpc.v1 import GetRouteRequest, RouteServiceClient
 
-    from .vm_ha_cloud import nebius_request_error_code_is, vm_ha_request_kwargs
+    from .vm_ha_cloud import nebius_request_error_code_is
 
     with journal:
         transaction = journal.state["transaction"]
@@ -39,12 +40,8 @@ def settle(journal: RouteJournal, sdk: Any) -> dict:
                     if "instance_index" not in wanted:
                         continue
                     try:
-                        route = (
-                            RouteServiceClient(sdk)
-                            .get(
-                                GetRouteRequest(id=record["resource_id"]), **vm_ha_request_kwargs()
-                            )
-                            .wait()
+                        route = get_route(
+                            sdk, route_id=record["resource_id"], policy=VM_HA_EXACT_READ
                         )
                     except Exception as error:
                         if not nebius_request_error_code_is(error, "NOT_FOUND"):
@@ -57,11 +54,7 @@ def settle(journal: RouteJournal, sdk: Any) -> dict:
         # Missing objects are stale receipts, never permission to adopt others.
         for identifier in tuple(journal.state["bindings"]):
             try:
-                route = (
-                    RouteServiceClient(sdk)
-                    .get(GetRouteRequest(id=identifier), **vm_ha_request_kwargs())
-                    .wait()
-                )
+                route = get_route(sdk, route_id=identifier, policy=VM_HA_EXACT_READ)
             except Exception as error:
                 if not nebius_request_error_code_is(error, "NOT_FOUND"):
                     raise

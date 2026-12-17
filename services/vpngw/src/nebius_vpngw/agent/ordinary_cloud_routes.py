@@ -26,8 +26,10 @@ from ..deploy.ordinary_route_plan import inspect
 from ..deploy.ordinary_route_policy import AbsenceObservations, Policy
 from ..deploy.replacement_cloud import message_digest
 from ..deploy.route_manager import RouteManager
-from ..deploy.vm_ha_cloud import vm_ha_observation_budget, vm_ha_request_kwargs
+from ..deploy.vm_ha_cloud import VM_HA_EXACT_READ, vm_ha_observation_budget
 from ..ha_tunnel_policy import connection_policies
+from ..nebius.client import NebiusClient
+from ..nebius.compute import get_instance
 from ..nebius.policy import ReadPolicy
 from ..vm_ha_credentials import credential_ids_from_payload, read_vm_ha_credential_source
 from . import ordinary
@@ -36,7 +38,6 @@ from .local_commands import CURRENT, CommandBudget, run
 from .ordinary_route_authority import ROOT, RouteAuthority
 from .ordinary_selection import require_quiescent
 from .vm_ha.runtime import (
-    RenewableNebiusSDK,
     _configured_bgp_summary_sessions,
     _confirmed_down_bgp_sessions,
     _established_bgp_sessions,
@@ -121,13 +122,7 @@ class _BoundManager:
         return self.sdk
 
     def _read_instance(self, identifier):
-        from nebius.api.nebius.compute.v1 import GetInstanceRequest, InstanceServiceClient
-
-        return (
-            InstanceServiceClient(self.sdk)
-            .get(GetInstanceRequest(id=identifier), **vm_ha_request_kwargs())
-            .wait()
-        )
+        return get_instance(self.sdk, instance_id=identifier, policy=VM_HA_EXACT_READ)
 
     def get_ha_instance(self, identifier):
         # Discovery reads the gateway's Compute twice per pass: here, to prove
@@ -283,7 +278,7 @@ class OrdinaryCloudRoutes:
         config_path: Path = ordinary.CONFIG,
         binding_path: Path = binding.PATH,
         root: Path = ROOT,
-        sdk_factory=RenewableNebiusSDK,
+        sdk_factory=NebiusClient.for_gateway,
         discovery_factory=RuntimeDiscovery,
     ) -> None:
         self.config_path, self.binding_path, self.root = config_path, binding_path, root
@@ -358,7 +353,7 @@ class OrdinaryCloudRoutes:
                 )
                 self.sdk_identity = identity
             journal = owner.journal(value)
-            discovery = self.discovery_factory(self.sdk.client, value, cfg, journal)
+            discovery = self.discovery_factory(self.sdk.sdk, value, cfg, journal)
             token = CURRENT.set(CommandBudget(time.monotonic() + TICK_BUDGET_SECONDS))
             try:
                 with vm_ha_observation_budget(seconds=TICK_BUDGET_SECONDS):
@@ -534,7 +529,7 @@ class OrdinaryCloudRoutes:
                     raise
 
         execute(
-            self.sdk.client,
+            self.sdk.sdk,
             journal,
             plan,
             approval=approval,

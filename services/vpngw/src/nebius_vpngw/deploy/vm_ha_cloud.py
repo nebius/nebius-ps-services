@@ -21,7 +21,24 @@ from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
 
-from ..nebius.errors import nebius_request_error_code_is
+from ..nebius import compute_requests
+from ..nebius.errors import is_nebius_request_error, nebius_request_error_code_is
+from ..nebius.identities import (
+    ActionOperationId,
+    CloudOperationId,
+    CloudOperationIdError,
+    IdempotencyKey,
+)
+from ..nebius.mutations import AcceptedOperation, MutationRequest
+from ..nebius.mutations import clone_nebius_sdk_message as clone_nebius_sdk_message
+from ..nebius.operations import (
+    OperationIdentityError,
+    OperationOutcome,
+    OperationStatusError,
+    operation_outcome,
+    wait_bounded,
+)
+from ..nebius.pagination import NebiusPaginationError
 from ..nebius.policy import (
     VM_HA_OPERATION_POLL_INTERVAL_SECONDS,
     VM_HA_OPERATION_TIMEOUT_SECONDS,
@@ -30,7 +47,7 @@ from ..nebius.policy import (
     VM_HA_REQUEST_TIMEOUT_SECONDS,
     ReadPolicy,
 )
-from ..nebius_pagination import NebiusPaginationError
+from ..nebius.services import CloudServices
 
 _OBSERVATION_DEADLINE: ContextVar[t.Callable[[], float] | None] = ContextVar(
     "vm_ha_observation_remaining", default=None
@@ -83,10 +100,8 @@ def _cloud_error_cause(error: Exception) -> Exception:
 
 
 def _cloud_error_code(error: Exception) -> str:
-    from nebius.aio.service_error import RequestError
-
-    if isinstance(error, RequestError):
-        return _enum_name(getattr(error.status, "code", None))
+    if is_nebius_request_error(error):
+        return _enum_name(getattr(getattr(error, "status", None), "code", None))
     code = getattr(error, "code", None)
     try:
         return _enum_name(code() if callable(code) else code)
@@ -191,12 +206,13 @@ def operation_status_lookup_unsupported(error: BaseException) -> bool:
     return nebius_request_error_code_is(error, "UNIMPLEMENTED")
 
 
-def vm_ha_idempotency_key(operation_id: str) -> str:
+def vm_ha_idempotency_key(operation_id: str) -> IdempotencyKey:
     """Map one durable action ID to a replay-stable Nebius request key."""
 
-    if _VM_HA_IDEMPOTENCY_KEY.fullmatch(operation_id):
-        return operation_id
-    return hashlib.sha256(operation_id.encode("utf-8")).hexdigest()
+    action = ActionOperationId(operation_id)
+    if _VM_HA_IDEMPOTENCY_KEY.fullmatch(action):
+        return IdempotencyKey(str(action))
+    return IdempotencyKey(hashlib.sha256(action.encode("utf-8")).hexdigest())
 
 
 def vm_ha_request_kwargs(operation_id: str | None = None) -> dict[str, t.Any]:
@@ -219,11 +235,10 @@ VM_HA_EXACT_READ = ReadPolicy(runner=lambda call: call(vm_ha_request_kwargs()))
 
 
 def wait_vm_ha_operation(operation: t.Any) -> None:
-    if not callable(getattr(operation, "sync_wait", None)):
-        raise RuntimeError("VM-HA mutation returned no bounded operation waiter")
     provider = _OBSERVATION_DEADLINE.get()
     remaining = VM_HA_OPERATION_TIMEOUT_SECONDS if provider is None else provider()
-    operation.sync_wait(
+    wait_bounded(
+        operation,
         interval=min(VM_HA_OPERATION_POLL_INTERVAL_SECONDS, remaining),
         timeout=min(VM_HA_OPERATION_TIMEOUT_SECONDS, remaining),
         poll_iteration_timeout=min(VM_HA_REQUEST_TIMEOUT_SECONDS, remaining),
@@ -235,9 +250,21 @@ def wait_vm_ha_operation(operation: t.Any) -> None:
 
 @dataclass(frozen=True)
 class AcceptedCloudOperation:
-    action_operation_id: str
+    action_operation_id: ActionOperationId
     kind: str
-    cloud_operation_id: str
+    cloud_operation_id: CloudOperationId
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "action_operation_id", ActionOperationId(self.action_operation_id))
+        object.__setattr__(self, "cloud_operation_id", CloudOperationId(self.cloud_operation_id))
+
+
+_COMPUTE_REQUEST_FOR_EFFECT = {
+    "stop-instance": "StopInstanceRequest",
+    "start-instance": "StartInstanceRequest",
+    "set-alias-present": "UpdateInstanceRequest",
+    "set-alias-absent": "UpdateInstanceRequest",
+}
 
 
 class VMHACloudOperationJournal:
@@ -267,18 +294,13 @@ class VMHACloudOperationJournal:
             or value.get("schema") != self._SCHEMA
         ):
             raise ValueError("VM-HA accepted cloud operation record is invalid")
-        fields = tuple(
-            value.get(key)
-            for key in (
-                "action_operation_id",
-                "kind",
-                "cloud_operation_id",
-            )
-        )
-        if any(not isinstance(item, str) or not item for item in fields):
+        kind = value["kind"]
+        if not isinstance(kind, str) or kind not in _COMPUTE_REQUEST_FOR_EFFECT:
             raise ValueError("VM-HA accepted cloud operation identity is invalid")
         return AcceptedCloudOperation(
-            t.cast(str, fields[0]), t.cast(str, fields[1]), t.cast(str, fields[2])
+            ActionOperationId(value["action_operation_id"]),
+            kind,
+            CloudOperationId(value["cloud_operation_id"]),
         )
 
     def save(self, record: AcceptedCloudOperation) -> None:
@@ -512,6 +534,7 @@ class NebiusSDKCloudClient:
         request_timeout_provider: t.Callable[[], float] | None = None,
     ) -> None:
         self.sdk = sdk
+        self.cloud = CloudServices.over(sdk)
         self.operation_journal = operation_journal
         self._request_timeout_provider = request_timeout_provider
 
@@ -530,45 +553,46 @@ class NebiusSDKCloudClient:
         )
         return kwargs
 
-    def _resume_operation(self, cloud_operation_id: str) -> t.Any:
-        from nebius.api.nebius.common.v1 import GetOperationRequest
-        from nebius.api.nebius.compute.v1 import InstanceServiceClient
-
-        # Every mutation owned here is an Instance service operation, including
-        # alias attachment updates. A generic operation client loses that route.
-        operation = (
-            InstanceServiceClient(self.sdk)
-            .operation_service()
-            .get(
-                GetOperationRequest(id=cloud_operation_id),
-                **self._request_kwargs(),
+    def _resume_operation(self, cloud_operation_id: str, kind: str) -> AcceptedOperation:
+        try:
+            reference = self.cloud.operations.ref(
+                _COMPUTE_REQUEST_FOR_EFFECT[kind], cloud_operation_id
             )
-            .wait()
-        )
-        if str(getattr(operation, "id", "") or "") != cloud_operation_id:
-            raise AmbiguousHACloudError("VM-HA cloud operation identity changed")
-        return operation
+            return reference.poll_once(ReadPolicy(request_kwargs=self._request_kwargs))
+        except OperationIdentityError as error:
+            raise AmbiguousHACloudError("VM-HA cloud operation identity changed") from error
 
     @staticmethod
-    def _require_operation_success(operation: t.Any) -> None:
-        successful = getattr(operation, "successful", None)
-        if not callable(successful):
-            raise AmbiguousHACloudError("VM-HA cloud operation exposed no terminal success status")
+    def _require_operation_success(operation: AcceptedOperation) -> None:
         try:
-            succeeded = bool(successful())
+            outcome = operation_outcome(operation)
         except Exception as error:
             raise AmbiguousHACloudError(
                 "VM-HA cloud operation success status is unavailable"
             ) from error
-        if not succeeded:
+        if outcome is OperationOutcome.PENDING:
+            raise AmbiguousHACloudError("VM-HA cloud operation exposed no terminal success status")
+        if outcome is OperationOutcome.FAILED:
             raise PermanentHACloudError("VM-HA cloud operation finished unsuccessfully")
+
+    def _submit(
+        self, request: MutationRequest, request_options: t.Callable[[], dict[str, t.Any]]
+    ) -> AcceptedOperation:
+        """Submit once with this attempt's bounded options and key."""
+        try:
+            return self.cloud.operations.submit(request, **request_options())
+        except CloudOperationIdError as error:
+            raise AmbiguousHACloudError(
+                "VM-HA mutation returned no durable operation identity"
+            ) from error
 
     def _mutate(
         self,
         *,
         action_operation_id: str | None,
         kind: str,
-        submit: t.Callable[[], t.Any],
+        request: MutationRequest,
+        request_options: t.Callable[[], dict[str, t.Any]],
         wait_for_completion: bool = True,
         expected_resource_id: str | None = None,
         retain_terminal_receipt: bool = False,
@@ -591,17 +615,19 @@ class NebiusSDKCloudClient:
                 )
             if not wait_for_completion:
                 self.poll_pending_action(
-                    action_operation_id, kind, expected_resource_id=expected_resource_id
+                    action_operation_id,
+                    kind,
+                    expected_resource_id=expected_resource_id,
+                    retain_terminal_receipt=retain_terminal_receipt,
                 )
                 return
             try:
-                operation = self._resume_operation(accepted.cloud_operation_id)
+                operation = self._resume_operation(accepted.cloud_operation_id, accepted.kind)
             except Exception as error:
                 if not operation_status_lookup_unsupported(error):
                     raise
-                operation = submit().wait()
-                resumed_operation_id = str(getattr(operation, "id", "") or "")
-                if resumed_operation_id != accepted.cloud_operation_id:
+                operation = self._submit(request, request_options)
+                if operation.id != accepted.cloud_operation_id:
                     raise AmbiguousHACloudError(
                         "VM-HA idempotent replay returned a different cloud operation identity"
                     ) from error
@@ -609,20 +635,19 @@ class NebiusSDKCloudClient:
             self._require_operation_success(operation)
             journal.clear(accepted)
             return
-        operation = submit().wait()
-        cloud_operation_id = str(getattr(operation, "id", "") or "")
+        operation = self._submit(request, request_options)
         if journal is not None:
-            if not action_operation_id or not cloud_operation_id:
+            if not action_operation_id:
                 raise AmbiguousHACloudError("VM-HA mutation returned no durable operation identity")
             accepted = AcceptedCloudOperation(
-                action_operation_id=action_operation_id,
+                action_operation_id=ActionOperationId(action_operation_id),
                 kind=kind,
-                cloud_operation_id=cloud_operation_id,
+                cloud_operation_id=operation.id,
             )
             journal.save(accepted)
         if not wait_for_completion:
             self._require_nonblocking_operation(
-                operation, cloud_operation_id, expected_resource_id=expected_resource_id
+                operation, expected_resource_id=expected_resource_id
             )
             assert journal is not None and accepted is not None
             if not retain_terminal_receipt:
@@ -635,30 +660,22 @@ class NebiusSDKCloudClient:
 
     def _require_nonblocking_operation(
         self,
-        operation: t.Any,
-        cloud_operation_id: str,
+        operation: AcceptedOperation,
         *,
         expected_resource_id: str | None,
     ) -> None:
-        if str(getattr(operation, "id", "") or "") != cloud_operation_id:
-            raise AmbiguousHACloudError("VM-HA cloud operation identity changed")
-        done = getattr(operation, "done", None)
-        if not callable(done):
-            raise AmbiguousHACloudError("VM-HA cloud operation exposed no completion status")
+        if self._settled_outcome(operation, expected_resource_id) is not OperationOutcome.SUCCEEDED:
+            raise PermanentHACloudError("VM-HA cloud operation finished unsuccessfully")
+
+    @staticmethod
+    def _settled_outcome(operation: AcceptedOperation, resource_id: str | None) -> OperationOutcome:
         try:
-            completed = done()
-        except Exception as error:
-            raise AmbiguousHACloudError(
-                "VM-HA cloud operation completion status is unavailable"
-            ) from error
-        if type(completed) is not bool:
-            raise AmbiguousHACloudError("VM-HA cloud operation completion status is invalid")
-        resource_id = getattr(operation, "resource_id", None)
-        if expected_resource_id is not None and resource_id != expected_resource_id:
-            raise AmbiguousHACloudError("VM-HA cloud operation resource identity changed")
-        if not completed:
+            outcome = operation_outcome(operation, resource_id=resource_id)
+        except (OperationStatusError, OperationIdentityError) as error:
+            raise AmbiguousHACloudError(str(error)) from error
+        if outcome is OperationOutcome.PENDING:
             raise PendingHACloudOperation("accepted VM-HA cloud operation is still pending")
-        self._require_operation_success(operation)
+        return outcome
 
     def poll_pending_action(
         self,
@@ -666,6 +683,7 @@ class NebiusSDKCloudClient:
         kind: str | None,
         *,
         expected_resource_id: str | None = None,
+        retain_terminal_receipt: bool = False,
     ) -> None:
         """Read one exact accepted operation once, without waiting or resubmitting."""
         journal = self.operation_journal
@@ -677,11 +695,10 @@ class NebiusSDKCloudClient:
             raise PermanentHACloudError(
                 "accepted cloud receipt does not match the pending controller action"
             )
-        operation = self._resume_operation(accepted.cloud_operation_id)
-        self._require_nonblocking_operation(
-            operation, accepted.cloud_operation_id, expected_resource_id=expected_resource_id
-        )
-        journal.clear(accepted)
+        operation = self._resume_operation(accepted.cloud_operation_id, accepted.kind)
+        self._require_nonblocking_operation(operation, expected_resource_id=expected_resource_id)
+        if not retain_terminal_receipt:
+            journal.clear(accepted)
 
     def settle_pending_action(self, operation_id: str | None, kind: str | None) -> None:
         """Settle acceptance before a controller can acknowledge cloud postconditions."""
@@ -705,49 +722,38 @@ class NebiusSDKCloudClient:
         accepted = journal.load()
         if accepted != expected:
             raise PermanentHACloudError("accepted VM-HA cloud operation identity changed")
-        operation = self._resume_operation(accepted.cloud_operation_id)
+        operation = self._resume_operation(accepted.cloud_operation_id, accepted.kind)
         wait_vm_ha_operation(operation)
         self._require_operation_success(operation)
         journal.clear(accepted)
 
     def get_instance(self, instance_id: str) -> t.Any:
-        from nebius.api.nebius.compute.v1 import GetInstanceRequest, InstanceServiceClient
-
-        return read_vm_ha_cloud(
-            lambda kwargs: (
-                InstanceServiceClient(self.sdk)
-                .get(
-                    GetInstanceRequest(id=instance_id),
-                    **kwargs,
+        return self.cloud.compute.get_instance(
+            instance_id=instance_id,
+            policy=ReadPolicy(
+                runner=lambda call: read_vm_ha_cloud(
+                    call, timeout_provider=self._request_timeout_provider
                 )
-                .wait()
             ),
-            timeout_provider=self._request_timeout_provider,
         )
 
     def stop_instance(self, instance_id: str, operation_id: str | None = None) -> None:
-        from nebius.api.nebius.compute.v1 import InstanceServiceClient, StopInstanceRequest
 
         self._mutate(
             action_operation_id=operation_id,
             kind="stop-instance",
-            submit=lambda: InstanceServiceClient(self.sdk).stop(
-                StopInstanceRequest(id=instance_id),
-                **self._request_kwargs(operation_id),
-            ),
+            request=compute_requests.STOP_INSTANCE.new_request(id=instance_id),
+            request_options=lambda: self._request_kwargs(operation_id),
         )
 
     def request_stop_instance(self, instance_id: str, operation_id: str) -> None:
         """Submit one Stop and retain its acceptance until a later terminal read."""
-        from nebius.api.nebius.compute.v1 import InstanceServiceClient, StopInstanceRequest
 
         self._mutate(
             action_operation_id=operation_id,
             kind="stop-instance",
-            submit=lambda: InstanceServiceClient(self.sdk).stop(
-                StopInstanceRequest(id=instance_id),
-                **self._request_kwargs(operation_id),
-            ),
+            request=compute_requests.STOP_INSTANCE.new_request(id=instance_id),
+            request_options=lambda: self._request_kwargs(operation_id),
             wait_for_completion=False,
             expected_resource_id=instance_id,
         )
@@ -755,28 +761,21 @@ class NebiusSDKCloudClient:
     def start_instance(self, instance_id: str, operation_id: str | None = None) -> None:
         """Start one exact Compute instance through the bounded mutation path."""
 
-        from nebius.api.nebius.compute.v1 import InstanceServiceClient, StartInstanceRequest
-
         self._mutate(
             action_operation_id=operation_id,
             kind="start-instance",
-            submit=lambda: InstanceServiceClient(self.sdk).start(
-                StartInstanceRequest(id=instance_id),
-                **{**self._request_kwargs(operation_id), "retries": 1},
-            ),
+            request=compute_requests.START_INSTANCE.new_request(id=instance_id),
+            request_options=lambda: {**self._request_kwargs(operation_id), "retries": 1},
         )
 
     def submit_start(self, instance_id: str, operation_id: str) -> None:
         """Submit once, journal acceptance, and yield while the operation runs."""
-        from nebius.api.nebius.compute.v1 import InstanceServiceClient, StartInstanceRequest
 
         self._mutate(
             action_operation_id=operation_id,
             kind="start-instance",
-            submit=lambda: InstanceServiceClient(self.sdk).start(
-                StartInstanceRequest(id=instance_id),
-                **{**self._request_kwargs(operation_id), "retries": 1},
-            ),
+            request=compute_requests.START_INSTANCE.new_request(id=instance_id),
+            request_options=lambda: {**self._request_kwargs(operation_id), "retries": 1},
             wait_for_completion=False,
             expected_resource_id=instance_id,
             retain_terminal_receipt=True,
@@ -817,37 +816,17 @@ class NebiusSDKCloudClient:
 
     def read_start_outcome(self, cloud_operation_id: str, instance_id: str) -> bool:
         """Observe one exact accepted Start; never submit or wait for completion."""
-        operation = self._resume_operation(cloud_operation_id)
-        if (
-            str(getattr(operation, "id", "")) != cloud_operation_id
-            or getattr(operation, "resource_id", None) != instance_id
-        ):
-            raise AmbiguousHACloudError("accepted Start resource identity changed")
-        done = getattr(operation, "done", None)
-        completed = done() if callable(done) else None
-        if type(completed) is not bool:
-            raise AmbiguousHACloudError("accepted Start completion is unavailable")
-        if not completed:
-            raise PendingHACloudOperation("accepted Start is pending")
-        try:
-            self._require_operation_success(operation)
-        except PermanentHACloudError:
-            return False
-        return True
+        operation = self._resume_operation(cloud_operation_id, "start-instance")
+        return self._settled_outcome(operation, instance_id) is OperationOutcome.SUCCEEDED
 
     def get_allocation(self, allocation_id: str) -> t.Any:
-        from nebius.api.nebius.vpc.v1 import AllocationServiceClient, GetAllocationRequest
-
-        return read_vm_ha_cloud(
-            lambda kwargs: (
-                AllocationServiceClient(self.sdk)
-                .get(
-                    GetAllocationRequest(id=allocation_id),
-                    **kwargs,
+        return self.cloud.vpc.get_allocation(
+            allocation_id=allocation_id,
+            policy=ReadPolicy(
+                runner=lambda call: read_vm_ha_cloud(
+                    call, timeout_provider=self._request_timeout_provider
                 )
-                .wait()
             ),
-            timeout_provider=self._request_timeout_provider,
         )
 
     def set_alias_allocation(
@@ -858,11 +837,6 @@ class NebiusSDKCloudClient:
         present: bool,
         operation_id: str | None = None,
     ) -> None:
-        from nebius.api.nebius.compute.v1 import (
-            InstanceServiceClient,
-            IPAlias,
-            UpdateInstanceRequest,
-        )
 
         instance = self.get_instance(instance_id)
         original_spec = getattr(instance, "spec", None)
@@ -894,16 +868,14 @@ class NebiusSDKCloudClient:
             if present
             else tuple(current_id for current_id in current_ids if current_id != allocation_id)
         )
-        updated.aliases = [IPAlias(allocation_id=current_id) for current_id in desired_ids]
+        updated.aliases = compute_requests.aliases(desired_ids)
         interfaces[index] = updated
         spec.network_interfaces = interfaces
         self._mutate(
             action_operation_id=operation_id,
             kind="set-alias-present" if present else "set-alias-absent",
-            submit=lambda: InstanceServiceClient(self.sdk).update(
-                UpdateInstanceRequest(metadata=metadata, spec=spec),
-                **self._request_kwargs(operation_id),
-            ),
+            request=compute_requests.UPDATE_INSTANCE.new_request(metadata=metadata, spec=spec),
+            request_options=lambda: self._request_kwargs(operation_id),
         )
 
 
@@ -950,19 +922,6 @@ def network_interface_alias_allocation_ids(
     if len(set(allocation_ids)) != len(allocation_ids):
         raise AmbiguousHACloudError(f"{description} has duplicate alias allocation IDs")
     return allocation_ids
-
-
-def clone_nebius_sdk_message(message: t.Any) -> t.Any:
-    """Clone generated Nebius messages across supported SDK representations."""
-
-    protobuf = getattr(message, "__pb2_message__", None)
-    if protobuf is not None:
-        cloned_protobuf = type(protobuf)()
-        cloned_protobuf.CopyFrom(protobuf)
-        return type(message)(cloned_protobuf)
-    if hasattr(message, "_values"):
-        return type(message)(message)
-    raise TypeError("Unsupported Nebius SDK generated-message representation")
 
 
 def instance_cloud_state(instance: t.Any) -> InstanceCloudState:

@@ -5496,16 +5496,17 @@ including VM-HA failover. Report local and live evidence separately.
 Maintainers must be able to tell where vpngw calls Nebius. VPC reads were spread
 over many modules in three client styles, with four gateway-network resolvers and
 two subnet-scoping rules. The VPC topology reads, one resolver and caller-owned
-request options are in `src/nebius_vpngw/nebius/`, delivered with REQ-048. The
-remaining reads, every write submission, SDK construction and operation settling
-still live in feature modules.
+request options introduced with REQ-048 belong in `src/nebius_vpngw/nebius/`
+alongside all other reads, write submissions, SDK construction and operation
+settling.
 
 #### Acceptance Criteria
 
 - All Nebius API calls (SDK construction, reads, write submission and operation
-  settling) live in `src/nebius_vpngw/nebius/`; source-audit tests enforce this.
-  The only allowlist entry left is the support bundle's single-page route
-  evidence (REQ-041). Plans, journals and receipts stay with their features and
+  settling) live in `src/nebius_vpngw/nebius/`. Source-audit tests enforce this
+  for every feature. For REQ-041 the package returns a single route evidence
+  page with its continuation token. Operational route inventory follows every
+  page. Plans, journals and receipts stay with their features and
   call into the package. The package imports no deploy, agent or CLI module.
 - One gateway-network resolver serves every caller and keeps REQ-009's order:
   explicit `network_id`, then `default-network`, then the only VPC, otherwise an

@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from ..apply_approval import digest
+from ..nebius.mutations import MUTATIONS
 from .replacement import Journal, metadata_only
 from .replacement_cloud import Cloud, message_digest, resource_id
 
@@ -337,7 +338,6 @@ def creation_binding(
     cloud: Cloud, label: str, route: Any, *, project: str, gateway: str, index: int
 ) -> dict:
     from google.protobuf.json_format import ParseDict  # type: ignore[import-untyped]
-    from nebius.api.nebius.vpc.v1 import CreateRouteRequest
 
     operation = cloud.records.get(
         digest([cloud.journal.state["transaction"]["approval"], cloud.member_index, label])
@@ -351,7 +351,7 @@ def creation_binding(
         or operation["resource_id"] != resource_id(route)
     ):
         raise RuntimeError("Route ownership requires its successful exact creation receipt")
-    request = CreateRouteRequest()
+    request = MUTATIONS["CreateRouteRequest"].new_request()
     ParseDict(operation["request_metadata"], request.__pb2_message__)
     if (
         message_digest(request) != operation["request_sha256"]

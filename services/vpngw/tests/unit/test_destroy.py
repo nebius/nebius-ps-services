@@ -6,8 +6,12 @@ import os
 from dataclasses import dataclass, replace
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 import pytest
+from nebius.api.nebius.compute import v1 as compute
+from nebius.api.nebius.vpc import v1 as vpc
+from tests.sdk_boundary import serve
 
 import nebius_vpngw.deploy.destroy as destroy_module
 from nebius_vpngw.deploy.destroy import (
@@ -35,6 +39,13 @@ from nebius_vpngw.deploy.vm_ha_lifecycle import (
     normalize_vm_ha_observation,
     vm_ha_destroyed_retained_public_bindings,
 )
+from nebius_vpngw.deploy.vm_manager import VMManager
+from nebius_vpngw.nebius.client import NebiusClient
+from nebius_vpngw.nebius.services import CloudServices
+
+
+def _test_nebius_client() -> NebiusClient:
+    return NebiusClient(lambda: SimpleNamespace(sync_close=lambda: None))
 
 
 @pytest.fixture(autouse=True)
@@ -575,7 +586,10 @@ def retained_repair(tmp_path, monkeypatch):
             ],
         ),
     )
-    backend.client, backend.instances = object(), object()
+    backend.client = _test_nebius_client()
+    monkeypatch.setattr(
+        compute, "InstanceServiceClient", lambda _: SimpleNamespace(operation_service=object)
+    )
     backend._get_instance_by_id = lambda target: instance if target in backend.compute else None
     backend.command_compute_absent = lambda target: target not in backend.compute
     backend.build_plan = lambda _: plan
@@ -681,7 +695,7 @@ def test_completed_repair_does_not_block_authorized_replacement_destruction(
         disks=(replace(plan.disks[0], resource_id="replacement-disk"),),
     )
     backend = _Backend(current)
-    backend.client = object()
+    backend.client = _test_nebius_client()
     backend._get_instance_by_id = lambda target: (
         None
         if target != "replacement"
@@ -789,8 +803,9 @@ def test_destroy_settles_original_request_identity_before_final_fencing(
             raise TimeoutError("lost reply")
         return SimpleNamespace(wait=lambda: operation(pending=True))
 
+    serve(monkeypatch, submit)
     with pytest.raises(TimeoutError):
-        admission.cloud.mutate("old-" + action, request, submit)
+        admission.cloud.mutate("old-" + action, request)
 
     def replay(request, **kwargs):
         assert message_digest(request) == original_request
@@ -815,15 +830,8 @@ def test_destroy_settles_original_request_identity_before_final_fencing(
             )
         )
 
-    monkeypatch.setattr(
-        compute,
-        "InstanceServiceClient",
-        lambda _: SimpleNamespace(
-            **{action: replay},
-            get=get,
-            operation_service=lambda: SimpleNamespace(get=lookup),
-        ),
-    )
+    monkeypatch.setattr(compute, "InstanceServiceClient", lambda _: SimpleNamespace(get=get))
+    serve(monkeypatch, replay, operation_get=lookup)
     DestroyCoordinator(backend, _ordinary_journal(tmp_path, plan), repair=admission).run()
     assert journal.load() is None
     assert backend.events.index("settle-old-" + action) < next(
@@ -2389,7 +2397,7 @@ def test_ordinary_destroy_preflight_rechecks_the_exact_plan_and_route_set(
     plan = backend.build_plan("a" * 64)
     planned_route = backend._route_inventory()[0][1]
     backend._route_by_id = lambda _route: planned_route
-    backend.client = object()
+    backend.client = _test_nebius_client()
 
     backend.preflight(plan, require_revisions=True)
 
@@ -2418,15 +2426,19 @@ def test_ordinary_destroy_preflight_rechecks_the_exact_plan_and_route_set(
 
 
 def test_destroy_rechecks_new_cross_tenant_table_consumer_before_delete(
-    destroy_table_consumers, workload_iam
+    destroy_table_consumers, workload_iam, monkeypatch
 ):
     backend = _ordinary_build_plan_backend(route_name="vpngw-remote-prefix")
     plan = backend.build_plan("a" * 64)
     planned_route = backend._route_inventory()[0][1]
     backend._route_by_id = lambda _route: planned_route
-    backend.client = object()
-    backend.routes = SimpleNamespace(
-        delete=lambda *a, **kw: pytest.fail("Deleted a cross-tenant route")
+    backend.client = _test_nebius_client()
+    monkeypatch.setattr(
+        vpc,
+        "RouteServiceClient",
+        lambda _: SimpleNamespace(
+            delete=lambda *a, **kw: pytest.fail("Deleted a cross-tenant route")
+        ),
     )
     backend.preflight(plan)
 
@@ -2447,50 +2459,48 @@ def test_destroy_rechecks_new_cross_tenant_table_consumer_before_delete(
         backend.preflight(plan)
 
 
-def test_destroy_inventory_reads_every_page_and_rejects_token_cycles() -> None:
-    class Request:
-        def __init__(self, *, parent_id: str, page_size: int, page_token: str) -> None:
-            self.parent_id = parent_id
-            self.page_size = page_size
-            self.page_token = page_token
+def test_destroy_inventory_reads_every_page_and_rejects_token_cycles(monkeypatch) -> None:
+    from nebius.api.nebius.vpc import v1 as vpc
 
-    class Client:
-        def __init__(self) -> None:
-            self.cycle = False
+    cycle = False
 
-        def list(self, request: Request, **_kwargs):
-            assert request.parent_id == "project-a"
-            assert request.page_size == 1000
-            if request.page_token == "":
-                return SimpleNamespace(items=["first"], next_page_token="second")
-            return SimpleNamespace(
-                items=["second"],
-                next_page_token="second" if self.cycle else "",
-            )
+    def tables(request, **options):
+        assert request.parent_id == "project-a"
+        assert request.page_size == 1000
+        page = "first" if not request.page_token else "second"
+        token = "second" if page == "first" or cycle else ""
+        table = SimpleNamespace(metadata=SimpleNamespace(id=page, parent_id="project-a"))
+        return SimpleNamespace(items=[table], next_page_token=token)
 
-    client = Client()
-    assert NebiusDestroyBackend._list_items(
-        client,
-        Request,
-        parent_id="project-a",
-    ) == ("first", "second")
-    client.cycle = True
+    def routes(request, **options):
+        table = request.parent_id
+        route = SimpleNamespace(metadata=SimpleNamespace(id="route-" + table, parent_id=table))
+        return SimpleNamespace(items=[route], next_page_token="")
 
+    monkeypatch.setattr(vpc, "RouteTableServiceClient", lambda sdk: SimpleNamespace(list=tables))
+    monkeypatch.setattr(vpc, "RouteServiceClient", lambda sdk: SimpleNamespace(list=routes))
+    backend = object.__new__(NebiusDestroyBackend)
+    backend.client = _test_nebius_client()
+    backend.project_id = "project-a"
+    assert [(table, route.metadata.id) for table, route in backend._route_inventory()] == [
+        ("first", "route-first"),
+        ("second", "route-second"),
+    ]
+    cycle = True
     with pytest.raises(RuntimeError, match="inventory is unavailable"):
-        NebiusDestroyBackend._list_items(client, Request, parent_id="project-a")
+        backend._route_inventory()
 
 
 @pytest.mark.parametrize(
-    ("client_attribute", "lookup_name"),
+    ("module", "service_name", "lookup_name"),
     (
-        ("instances", "_get_instance_by_name"),
-        ("disks", "_get_disk_by_name"),
-        ("allocations", "_get_allocation_by_name"),
+        (compute, "InstanceServiceClient", "_get_instance_by_name"),
+        (compute, "DiskServiceClient", "_get_disk_by_name"),
+        (vpc, "AllocationServiceClient", "_get_allocation_by_name"),
     ),
 )
 def test_destroy_exact_name_reads_reject_foreign_parent(
-    client_attribute: str,
-    lookup_name: str,
+    module, service_name: str, lookup_name: str, monkeypatch
 ) -> None:
     resource = SimpleNamespace(
         metadata=SimpleNamespace(
@@ -2499,12 +2509,13 @@ def test_destroy_exact_name_reads_reject_foreign_parent(
             parent_id="foreign-project",
         )
     )
-    client = SimpleNamespace(
+    service = SimpleNamespace(
         get_by_name=lambda _request, **_kwargs: SimpleNamespace(wait=lambda: resource)
     )
+    monkeypatch.setattr(module, service_name, lambda _: service)
     backend = object.__new__(NebiusDestroyBackend)
     backend.project_id = "project-a"
-    setattr(backend, client_attribute, client)
+    backend.client = _test_nebius_client()
 
     with pytest.raises(RuntimeError, match="inexact identity"):
         getattr(backend, lookup_name)("gateway-resource")
@@ -2524,6 +2535,7 @@ def test_destroy_exact_name_reads_reject_foreign_parent(
 def test_cloud_fence_deletes_every_non_stopped_compute_state(
     raw_state: str,
     deleted: bool,
+    monkeypatch,
 ) -> None:
     operation = SimpleNamespace(id="cloud-operation")
     rpc_waits = 0
@@ -2544,7 +2556,8 @@ def test_cloud_fence_deletes_every_non_stopped_compute_state(
             return Request()
 
     backend = object.__new__(NebiusDestroyBackend)
-    backend.instances = Instances()
+    backend.client = _test_nebius_client()
+    monkeypatch.setattr(compute, "InstanceServiceClient", lambda _: Instances())
     backend._strict_resource = lambda _resource: SimpleNamespace(
         status=SimpleNamespace(state=raw_state)
     )
@@ -2552,7 +2565,10 @@ def test_cloud_fence_deletes_every_non_stopped_compute_state(
 
     observed = backend.submit_stop(resource, "operation-key")
 
-    assert (observed is operation) is deleted
+    assert (observed is not None) is deleted
+    if observed is not None:
+        assert observed.id == operation.id
+        assert observed.mutation.request_name == "DeleteInstanceRequest"
     assert delete_requests == (["compute-0"] if deleted else [])
     assert rpc_waits == int(deleted)
 
@@ -2570,10 +2586,12 @@ def test_terminal_failed_predecessor_operation_is_resolved_for_destroy(
     resource_id: str,
 ) -> None:
     operation = SimpleNamespace(
+        id="cloud-operation",
         done=lambda: True,
         successful=lambda: False,
         result=None,
         resource_id=resource_id,
+        sync_wait=lambda **_: None,
     )
 
     class Service:
@@ -2581,11 +2599,11 @@ def test_terminal_failed_predecessor_operation_is_resolved_for_destroy(
             return operation
 
     backend = object.__new__(NebiusDestroyBackend)
-    backend.client = object()
-    backend.vm_manager = SimpleNamespace(
-        _vm_ha_operation_service=lambda _client, _effect: Service()
+    backend.client = _test_nebius_client()
+    backend.vm_manager = VMManager
+    monkeypatch.setattr(
+        compute, "InstanceServiceClient", lambda _sdk: SimpleNamespace(operation_service=Service)
     )
-    monkeypatch.setattr(destroy_module, "wait_vm_ha_operation", lambda _operation: None)
 
     resolution = backend.resume_prior_vm_ha_operation(effect, "cloud-operation")
 
@@ -2596,15 +2614,22 @@ def test_terminal_failed_predecessor_operation_is_resolved_for_destroy(
 def test_destroy_owned_terminal_failed_operation_is_typed_for_supersession(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    operation = SimpleNamespace(done=lambda: True, successful=lambda: False)
+    operation = SimpleNamespace(
+        id="cloud-operation",
+        done=lambda: True,
+        successful=lambda: False,
+        sync_wait=lambda **_: None,
+    )
 
     class Service:
         def get(self, _request, **_kwargs):
             return operation
 
     backend = object.__new__(NebiusDestroyBackend)
-    backend._operation_service = lambda _kind: Service()
-    monkeypatch.setattr(destroy_module, "wait_vm_ha_operation", lambda _operation: None)
+    backend.client = _test_nebius_client()
+    monkeypatch.setattr(
+        compute, "InstanceServiceClient", lambda _: SimpleNamespace(operation_service=Service)
+    )
 
     resolution = backend.resume_operation("compute", "cloud-operation")
 
@@ -2612,6 +2637,62 @@ def test_destroy_owned_terminal_failed_operation_is_typed_for_supersession(
         lookup_supported=True,
         succeeded=False,
     )
+
+
+@pytest.mark.parametrize("predecessor", [False, True], ids=["destroy-owned", "predecessor"])
+@pytest.mark.parametrize(
+    ("done", "result"),
+    [(False, "remains ambiguous"), (True, "status is unavailable"), (True, False)],
+)
+def test_destroy_recovers_only_readable_terminal_status_after_wait_error(
+    monkeypatch, predecessor, done, result
+):
+    wait_error = TimeoutError("wait interrupted")
+    status_error = ValueError("status unreadable")
+
+    def successful():
+        assert done, "a pending operation has no terminal status"
+        if result == "status is unavailable":
+            raise status_error
+        return result
+
+    def wait(**_kwargs):
+        raise wait_error
+
+    operation = SimpleNamespace(
+        id="accepted",
+        sync_wait=wait,
+        done=lambda: done,
+        successful=successful,
+        result=SimpleNamespace(
+            resource=SimpleNamespace(id="direct", metadata=SimpleNamespace(id="nested"))
+        ),
+        resource_id="wrapper",
+    )
+    endpoint = SimpleNamespace(get=lambda *_args, **_kwargs: operation)
+    service = SimpleNamespace(operation_service=lambda: endpoint)
+    backend = object.__new__(NebiusDestroyBackend)
+    backend.client = _test_nebius_client()
+    monkeypatch.setattr(compute, "InstanceServiceClient", lambda _sdk: service)
+    if predecessor:
+        backend.vm_manager = VMManager
+        resume = backend.resume_prior_vm_ha_operation
+        effect = "replace-failed-gateway-1-delete-compute"
+        context = "VM-HA predecessor cloud operation"
+    else:
+        resume = backend.resume_operation
+        effect = "compute"
+        context = "Destroy accepted cloud operation"
+
+    if isinstance(result, str):
+        with pytest.raises(RuntimeError, match=f"^{context} {result}$") as raised:
+            resume(effect, "accepted")
+        assert raised.value.__cause__ is (status_error if done else wait_error)
+        return
+    resolution = resume(effect, "accepted")
+    assert resolution.succeeded is False
+    if predecessor:
+        assert resolution.resource_id == "direct"
 
 
 def test_destroy_owned_unsupported_operation_lookup_requires_idempotent_replay(
@@ -2625,7 +2706,10 @@ def test_destroy_owned_unsupported_operation_lookup_requires_idempotent_replay(
             raise UnsupportedLookup
 
     backend = object.__new__(NebiusDestroyBackend)
-    backend._operation_service = lambda _kind: Service()
+    backend.client = _test_nebius_client()
+    monkeypatch.setattr(
+        vpc, "RouteServiceClient", lambda _: SimpleNamespace(operation_service=Service)
+    )
     monkeypatch.setattr(
         destroy_module,
         "operation_status_lookup_unsupported",
@@ -3159,3 +3243,49 @@ def test_union_retirement_still_requires_absence_of_both_candidates(
     backend.command_compute_absent = lambda target: target != "foreign"
     with pytest.raises(DestroyFailure, match="admission could not be retired"):
         execute_destroy(**args)
+
+
+def test_destroy_blocks_when_an_accepted_delete_has_no_operation_identity() -> None:
+    resource = SimpleNamespace(kind="compute", resource_id="computeinstance-owned", name="gateway")
+    key = "owned-destroy-attempt"
+    effect = "destroy-compute-owned"
+    state = {"absent": False}
+    checks: list[bool] = []
+    journal = SimpleNamespace(
+        completed_effects=(),
+        accepted_operation=None,
+        begin=Mock(return_value=key),
+        complete=Mock(),
+        record_cloud_operation=Mock(),
+    )
+    backend = object.__new__(NebiusDestroyBackend)
+    backend.client = SimpleNamespace(cloud=CloudServices.over(object()))
+
+    def resource_absent(_resource) -> bool:
+        checks.append(state["absent"])
+        return state["absent"]
+
+    def delete(request, **options):
+        assert options["metadata"] == (("x-idempotency-key", key),)
+        state["absent"] = True  # the delete took effect, but its reply lost the ID
+        return SimpleNamespace(wait=lambda: SimpleNamespace(id=""))
+
+    backend.resource_absent = resource_absent  # type: ignore[method-assign]
+    service = Mock()
+    service.delete.side_effect = delete
+    with (
+        patch.object(compute, "InstanceServiceClient", return_value=service),
+        pytest.raises(DestroyFailure, match="no operation identity"),
+    ):
+        DestroyCoordinator(backend, journal)._run_effect(
+            effect=effect,
+            kind=resource.kind,
+            reason_code="destroy-compute-delete-failed",
+            postcondition=lambda: backend.resource_absent(resource),
+            submit=lambda key: backend.submit_delete_resource(resource, key),
+        )
+    # No absence read may turn the identity loss into completion.
+    assert checks == [False, False]
+    journal.complete.assert_not_called()
+    journal.record_cloud_operation.assert_not_called()
+    service.delete.assert_called_once()

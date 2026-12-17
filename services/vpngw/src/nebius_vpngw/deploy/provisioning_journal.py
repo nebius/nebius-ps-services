@@ -8,8 +8,9 @@ from pathlib import Path
 from typing import Any
 
 from ..apply_approval import digest
-from .provisioning_inventory import resource_types
-from .provisioning_plan import Request, creation_receipt, request_types, validate_requests
+from ..nebius.mutations import MUTATIONS
+from .provisioning_inventory import RESOURCE_KINDS
+from .provisioning_plan import PROVISIONING_ACTIONS, Request, creation_receipt, validate_requests
 from .replacement import Journal, metadata_only
 from .replacement_cloud import effect_key, message_digest
 
@@ -41,7 +42,7 @@ def requests_from_plan(plan: dict) -> tuple[Request, ...]:
             hashes.append("status_sha256")
         if (
             set(observed) != fields
-            or observed["kind"] not in resource_types()
+            or observed["kind"] not in RESOURCE_KINDS
             or not isinstance(identifier, str)
             or not identifier
             or observed["id"] != identifier
@@ -58,9 +59,9 @@ def requests_from_plan(plan: dict) -> tuple[Request, ...]:
         raise ValueError("Provisioning requires frozen inventory boundaries")
     scopes = set()
     slots = {
-        r.key: request_types()[r.type][3]
+        r.key: PROVISIONING_ACTIONS[r.type]
         for r in requests
-        if request_types()[r.type][2] == "create"
+        if MUTATIONS[r.type].method == "create"
     }
     for inventory in plan["inventories"]:
         if (
@@ -105,11 +106,11 @@ def requests_from_plan(plan: dict) -> tuple[Request, ...]:
             and template.metadata.parent_id != plan["project_id"]
         ):
             raise ValueError("Provisioning request belongs to another project")
-        if request_types()[request.type][2] == "update" and (
+        if MUTATIONS[request.type].method == "update" and (
             not template.metadata.id
             or template.metadata.resource_version <= 0
             or template.metadata.id not in plan["observed"]
-            or plan["observed"][template.metadata.id]["kind"] != request_types()[request.type][3]
+            or plan["observed"][template.metadata.id]["kind"] != PROVISIONING_ACTIONS[request.type]
         ):
             raise ValueError("Provisioning update requires an exact versioned resource")
     return requests
@@ -195,7 +196,8 @@ class ProvisioningJournal(Journal):
                     if record["status"] != "settled":
                         raise ValueError("Verified provisioning effect is unsettled")
                     recipe = requests[keys.index(label)]
-                    _, _, method, kind = request_types()[recipe.type]
+                    method = MUTATIONS[recipe.type].method
+                    kind = PROVISIONING_ACTIONS[recipe.type]
                     if method == "create":
                         if not record["resource_id"]:
                             raise ValueError("Created resource has no authoritative identity")
@@ -272,7 +274,7 @@ class ProvisioningJournal(Journal):
             raise RuntimeError("Provisioning effect is not exactly settled")
         if recipe.key in transaction["verified"]:
             return
-        if request_types()[recipe.type][2] == "create":
+        if MUTATIONS[recipe.type].method == "create":
             self.state["bindings"][recipe.key] = creation_receipt(recipe, record, request)
         transaction["verified"].append(recipe.key)
         self.save()

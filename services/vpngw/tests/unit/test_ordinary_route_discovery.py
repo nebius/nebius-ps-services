@@ -1,14 +1,19 @@
+from copy import deepcopy
 from types import SimpleNamespace as NS
 
 import pytest
 from nebius.api.nebius.common.v1 import ResourceMetadata
+from nebius.api.nebius.compute import v1 as compute
 from nebius.api.nebius.vpc import v1 as vpc
+from tests.route_fixtures import simulated_route_status
 
+from nebius_vpngw.deploy.ordinary_route_command import _observe_plan
 from nebius_vpngw.deploy.ordinary_route_discovery import Discovery
 from nebius_vpngw.deploy.ordinary_route_ownership import RouteJournal
 from nebius_vpngw.deploy.route_manager import RouteManager
+from nebius_vpngw.deploy.vm_manager import VMManager
 from nebius_vpngw.nebius.errors import NetworkResolutionError
-from nebius_vpngw.nebius_pagination import NebiusPaginationError
+from nebius_vpngw.nebius.pagination import NebiusPaginationError
 
 
 @pytest.fixture
@@ -142,6 +147,122 @@ def test_discovery_binds_workload_tables_exact_compute_and_primary_allocation_wi
     assert result["policy"].excluded("10.0.0.0/24")
     assert not discovery.journal.root.exists()
     assert state.calls
+
+
+@pytest.mark.parametrize("second_page", [True, False], ids=["complete", "first-page-only"])
+def test_mutating_route_discovery_reads_every_route_page(scope, monkeypatch, second_page):
+    _state, discovery = scope
+    desired_prefix = "192.168.1.0/24"
+    requests = []
+
+    def list_page(request, **kwargs):
+        requests.append(request)
+        if not request.page_token:
+            identifier, destination = "route-1", "172.16.1.0/24"
+            next_hop = vpc.NextHop(default_egress_gateway=True)
+            next_token = "page-2" if second_page else ""
+        else:
+            assert request.page_token == "page-2"
+            identifier, destination = "route-2", desired_prefix
+            next_hop = vpc.NextHop(allocation=vpc.AllocationNextHop(id="allocation"))
+            next_token = ""
+        route = vpc.Route(
+            metadata=ResourceMetadata(
+                id=identifier, name=identifier, parent_id="workload-table", resource_version=1
+            ),
+            spec=vpc.RouteSpec(
+                destination=vpc.DestinationMatch(cidr=destination),
+                next_hop=next_hop,
+            ),
+        )
+        return NS(wait=lambda: NS(items=[route], next_page_token=next_token))
+
+    monkeypatch.setattr(vpc, "RouteServiceClient", lambda sdk: NS(list=list_page))
+
+    plan, unknown = _observe_plan(discovery, discovery.observe(), defer_bgp=False)
+
+    assert not unknown
+    page_tokens = ["", "page-2"] if second_page else [""]
+    assert [(request.parent_id, request.page_size, request.page_token) for request in requests] == [
+        ("workload-table", 1000, token) for token in page_tokens
+    ]
+    creates = [
+        record["request"]
+        for record in plan["requests"].values()
+        if record["type"] == "CreateRouteRequest"
+    ]
+    if second_page:
+        assert not creates
+        assert list(plan["coverage"].values()) == [
+            {
+                "table": "workload-table",
+                "destination": desired_prefix,
+                "allocation": "allocation",
+                "kind": "external",
+                "route": "route-2",
+            }
+        ]
+    else:
+        (create,) = creates
+        assert create["metadata"]["parent_id"] == "workload-table"
+        assert create["spec"]["destination"]["cidr"] == desired_prefix
+        assert create["spec"]["next_hop"]["allocation"]["id"] == "allocation"
+
+
+def test_route_next_hops_use_exact_configured_instance_lookups(scope, monkeypatch):
+    state, discovery = scope
+    manager = VMManager(project_id="project", region="region")
+    monkeypatch.setattr(manager, "_build_sdk_client", lambda _region: object())
+    monkeypatch.setattr(manager, "_get_client", object)
+    discovery.manager = manager
+
+    instances = tuple(NS(hostname=f"gateway-{index}", instance_index=index) for index in range(2))
+    discovery.deployment.iter_instance_configs = lambda: iter(instances)
+    instances_by_name = {}
+    instances_by_id = {}
+    allocations = {}
+    for index, instance in enumerate(instances):
+        vm = deepcopy(state.compute)
+        vm.metadata.id = f"compute-{index}"
+        vm.metadata.name = instance.hostname
+        nic = vm.status.network_interfaces[0]
+        nic.public_ip_address = NS(address=f"192.0.2.{index + 1}/32")
+        nic.ip_address.address = f"10.0.0.{index + 2}/24"
+        nic.ip_address.allocation_id = f"allocation-{index}"
+        allocation = deepcopy(state.allocation)
+        allocation.metadata.id = nic.ip_address.allocation_id
+        allocation.status.assignment.network_interface.instance_id = vm.metadata.id
+        allocation.status.details.allocated_cidr = f"10.0.0.{index + 2}/32"
+        instances_by_name[instance.hostname] = vm
+        instances_by_id[vm.metadata.id] = vm
+        allocations[allocation.metadata.id] = allocation
+
+    name_requests = []
+    id_requests = []
+
+    def get_by_name(request):
+        name_requests.append((request.parent_id, request.name))
+        return NS(wait=lambda: instances_by_name[request.name])
+
+    def get_instance(request, **kwargs):
+        id_requests.append(request.id)
+        return NS(wait=lambda: instances_by_id[request.id])
+
+    def get_allocation(request, **kwargs):
+        return NS(wait=lambda: allocations[request.id])
+
+    monkeypatch.setattr(
+        compute,
+        "InstanceServiceClient",
+        lambda sdk: NS(get_by_name=get_by_name, get=get_instance),
+    )
+    monkeypatch.setattr(vpc, "AllocationServiceClient", lambda sdk: NS(get=get_allocation))
+
+    observation = discovery.observe()
+
+    assert observation["allocations"] == {0: "allocation-0", 1: "allocation-1"}
+    assert name_requests == [("project", "gateway-0"), ("project", "gateway-1")]
+    assert id_requests == ["compute-0", "compute-1"]
 
 
 @pytest.mark.parametrize("failure", [None, "old-package", "config", "ha", "malformed"])
@@ -821,7 +942,7 @@ def _redistributed(identifier, table, cidr):
             destination=vpc.DestinationMatch(cidr=cidr),
             next_hop=vpc.NextHop(default_egress_gateway=True),
         ),
-        status=vpc.RouteStatus(type=vpc.RouteStatus.Type.REDISTRIBUTED),
+        status=simulated_route_status("redistributed"),
     )
 
 

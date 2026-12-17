@@ -2562,7 +2562,7 @@ def test_default_rearm_reads_current_managed_peer_each_cycle(
     binding = _binding()
     local, peer = binding.nodes
     cloud = FakeCloud(owner=local.compute_id, target_state=InstanceCloudState.RUNNING)
-    sdk = SimpleNamespace(client=object(), close=lambda: None)
+    sdk = SimpleNamespace(sdk=object(), close=lambda: None)
     selected = SimpleNamespace(node_id=peer.node_id, compute_id=peer.compute_id)
     calls = []
 

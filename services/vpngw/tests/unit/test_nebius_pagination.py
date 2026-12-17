@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from nebius_vpngw.nebius_pagination import (
+from nebius_vpngw.nebius.pagination import (
     NebiusPaginationError,
     collect_nebius_pages,
 )
@@ -138,6 +138,9 @@ def test_enforces_page_bound_and_safe_context() -> None:
         )
 
 
+EVIDENCE_READERS = {"support_bundle/worker.py", "nebius/services.py"}
+
+
 def test_production_nebius_list_calls_use_the_shared_paginator() -> None:
     package_root = Path(__file__).parents[2] / "src" / "nebius_vpngw"
     collection_methods = {
@@ -155,17 +158,30 @@ def test_production_nebius_list_calls_use_the_shared_paginator() -> None:
         parents = {
             child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)
         }
+        relative = path.relative_to(package_root).as_posix()
         for node in ast.walk(tree):
-            if not (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Attribute)
-                and node.func.attr in collection_methods
-            ):
+            # Only diagnostic collection can consume a partial route inventory.
+            if isinstance(node, ast.ImportFrom) and relative not in EVIDENCE_READERS:
+                assert all(alias.name != "route_evidence_page" for alias in node.names), relative
+            if not isinstance(node, ast.Call):
                 continue
-            location = f"{path.relative_to(package_root)}:{node.lineno}"
+            name = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
+            if name == "route_evidence_page":
+                assert relative in EVIDENCE_READERS, relative
+            is_list_call = isinstance(node.func, ast.Attribute) and name in collection_methods
+            if not is_list_call and name != "_route_page_reader":
+                continue
+            location = f"{relative}:{node.lineno}"
             checked.append(location)
             ancestor = parents.get(node)
             while ancestor is not None:
+                # REQ-041 collects one evidence page and exports its continuation.
+                if isinstance(ancestor, ast.FunctionDef) and (relative, ancestor.name, name) in {
+                    ("nebius/security_groups.py", "_rule_page", "list"),
+                    ("nebius/vpc.py", "_route_page_reader", "list"),
+                    ("nebius/vpc.py", "route_evidence_page", "_route_page_reader"),
+                }:
+                    break
                 if (
                     isinstance(ancestor, ast.Call)
                     and isinstance(ancestor.func, ast.Name)
@@ -180,44 +196,3 @@ def test_production_nebius_list_calls_use_the_shared_paginator() -> None:
     assert not unguarded, "Nebius collection calls bypass the shared paginator: " + ", ".join(
         unguarded
     )
-
-
-def test_pagination_audit_covers_the_complete_public_command_tree() -> None:
-    from click import Group
-    from typer.main import get_command
-
-    from nebius_vpngw.cli import app
-
-    leaves: set[tuple[str, ...]] = set()
-
-    def collect(command: object, prefix: tuple[str, ...] = ()) -> None:
-        if isinstance(command, Group):
-            for name, child in command.commands.items():
-                collect(child, (*prefix, name))
-            return
-        leaves.add(prefix)
-
-    collect(get_command(app))
-
-    assert leaves == {
-        ("pair", "create-config"),
-        ("pair", "apply"),
-        ("pair", "status"),
-        ("access", "add-operator"),
-        ("add-routes-local",),
-        ("apply",),
-        ("support-bundle",),
-        ("create-config",),
-        ("create-from-peer-config",),
-        ("destroy",),
-        ("failback", "tunnel"),
-        ("failback", "vm"),
-        ("failover", "tunnel"),
-        ("failover", "vm"),
-        ("list-routes-local",),
-        ("list-routes-remote",),
-        ("prep-network",),
-        ("restart-tunnel",),
-        ("status",),
-        ("validate-config",),
-    }

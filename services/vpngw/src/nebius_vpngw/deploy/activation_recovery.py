@@ -188,6 +188,16 @@ class Recovery:
             raise RuntimeError("approved activation recovery history is missing")
         return deepcopy(value["attempts"])
 
+    def verified(self, stage: str) -> bool:
+        """Whether this command completed the exact stage and its repair cleanup."""
+        value = self.read()
+        if value is None:
+            raise RuntimeError("approved activation recovery history is missing")
+        attempts = [item for item in value["attempts"] if item["stage"] == stage]
+        if attempts:
+            return attempts[-1]["state"] == "verified" and attempts[-1]["cleaned"] is True
+        return value["initial"].get(stage) == "verified"
+
     def initial(self, stage: str, *, state: str | None = None) -> str | None:
         value = self.read()
         if value is None:

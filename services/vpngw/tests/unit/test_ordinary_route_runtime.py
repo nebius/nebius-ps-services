@@ -312,11 +312,20 @@ def test_periodic_runtime_adds_and_withdraws_through_existing_receipt_owner(
     owner = RouteAuthority(root)
     owner.reserve("1" * 64, digest(owner.snapshot()))
     owner.release("1" * 64, value, None)
+    acquired: list[SimpleNamespace] = []
+
+    def acquire(*_args, **_kwargs):
+        # One owned client per authority identity, reused across ticks.
+        owned = SimpleNamespace(sdk=object(), closes=0)
+        owned.close = lambda: setattr(owned, "closes", owned.closes + 1)
+        acquired.append(owned)
+        return owned
+
     runtime = module.OrdinaryCloudRoutes(
         config_path=config,
         binding_path=path,
         root=root,
-        sdk_factory=lambda *a, **kw: SimpleNamespace(client=object(), close=lambda: None),
+        sdk_factory=acquire,
         discovery_factory=Discovery,
     )
     assert runtime.step()["cloud_routes"] == "verified"
@@ -326,6 +335,7 @@ def test_periodic_runtime_adds_and_withdraws_through_existing_receipt_owner(
     runtime.step()
     runtime.step()
     assert len(cloud.routes) == (3 if mixed_summary else 2)
+    assert len(acquired) == 1 and acquired[0].closes == 0
     learned["unknown"] = ()
     with pytest.raises(RuntimeError, match="unknown"):
         runtime.step()

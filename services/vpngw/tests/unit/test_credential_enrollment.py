@@ -10,13 +10,16 @@ from nebius.api.nebius.common import v1 as common
 from test_vm_ha_managed_credentials import _credential_set
 
 from nebius_vpngw import vm_ha_managed_credentials as managed
-from nebius_vpngw import vpngw_sa
 from nebius_vpngw.apply_approval import digest
 from nebius_vpngw.deploy import credential_enrollment
 from nebius_vpngw.deploy.apply_command import CommandJournal
 from nebius_vpngw.deploy.apply_plan import CommandPlan, Effect
 from nebius_vpngw.deploy.credential_enrollment import REQUESTS, EnrollmentJournal
 from nebius_vpngw.deploy.replacement_cloud import message_digest
+from nebius_vpngw.nebius import auth as nebius_auth
+from nebius_vpngw.nebius import sdk
+from nebius_vpngw.nebius.client import NebiusClient
+from nebius_vpngw.nebius.identities import OperationIdentityError
 
 
 def missing():
@@ -59,6 +62,9 @@ class Service:
         def get(request, **_options):
             operation = self.graph.operations[self.label]
             assert request.id == operation.id
+            self.graph.lookups.append((self.label, request.id, operation.done()))
+            if self.graph.wrong_id == self.label:
+                return NS(wait=lambda: NS(id="unrelated-operation"))
             return NS(wait=lambda: operation)
 
         return NS(get=get)
@@ -77,12 +83,16 @@ class Service:
         metadata.__pb2_message__.CopyFrom(request.metadata.__pb2_message__)
         metadata.id = self.label + "-created"
         self.item = getattr(iam, kind)(metadata=metadata, spec=request.spec)
-        op = NS(id="operation-" + self.label, resource_id=metadata.id, successful=lambda: True)
+        op = NS(id="operation-" + self.label, resource_id=metadata.id, settled=False, failed=False)
+        op.done = lambda: op.settled
+        op.successful = lambda: op.settled and not op.failed
+        op.status = lambda: NS(code=StatusCode.PERMISSION_DENIED if op.failed else StatusCode.OK)
 
         def finish(**_options):
             if self.graph.fail == (self.label, "accepted"):
                 self.graph.fail = None
                 raise TimeoutError("accepted operation waiter interrupted")
+            op.settled = True
 
         op.sync_wait = finish
         self.graph.operations[self.label] = op
@@ -94,15 +104,23 @@ class Service:
 
 @pytest.fixture
 def graph(tmp_path, monkeypatch, cached_managed_key_validation):
-    graph = NS(fail=None, calls=[], requests={}, operations={}, sync_close=lambda: None)
+    graph = NS(
+        fail=None,
+        wrong_id=None,
+        calls=[],
+        lookups=[],
+        requests={},
+        operations={},
+        sync_close=lambda: None,
+    )
     graph.services = {label: Service(graph, label) for label in REQUESTS}
     for label, request in REQUESTS.items():
         kind = request.removeprefix("Create").removesuffix("Request")
         monkeypatch.setattr(
             iam, kind + "ServiceClient", lambda _sdk, label=label: graph.services[label]
         )
-    monkeypatch.setattr(vpngw_sa, "_init_client", lambda *_: (graph, True))
-    monkeypatch.setattr(vpngw_sa, "_cli_access_token", lambda **_: "ephemeral-fixture-token")
+    monkeypatch.setattr(sdk, "build_operator_sdk_client", lambda **_: graph)
+    monkeypatch.setattr(nebius_auth, "_cli_access_token", lambda **_: "ephemeral-fixture-token")
     journal = EnrollmentJournal("project-a", "gateway-a", root=tmp_path / "journal")
 
     def preflight(nodes, *, source_path, **_):
@@ -115,10 +133,6 @@ def graph(tmp_path, monkeypatch, cached_managed_key_validation):
             node_ids=("a", "b"),
             home=tmp_path,
             preflight=preflight,
-            iam_inspector=lambda *args, **kwargs: vpngw_sa.inspect_vm_ha_service_account_identity(
-                *args, **{**kwargs, "client_factory": lambda *_: (graph, True)}
-            ),
-            client_factory=lambda *_: (graph, True),
             enrollment=journal,
         )
 
@@ -128,7 +142,6 @@ def graph(tmp_path, monkeypatch, cached_managed_key_validation):
             node_ids=("a", "b"),
             tenant_id=None,
             region_id=None,
-            client_factory=lambda *_: (graph, True),
             preflight=preflight,
             enrollment=journal,
         )
@@ -161,6 +174,8 @@ def test_each_uncertain_iam_creation_resumes_exact_request_and_receipt(graph, la
     assert result.credentials.authorized_key_id == "authorized-key-created"
     assert len(cloud.operations) == 5
     assert len(cloud.calls) == 5 + (boundary == "reply")
+    expected_lookups = [(label, f"operation-{label}", False)] if boundary == "accepted" else []
+    assert cloud.lookups == expected_lookups
     assert all(row[1:] == cloud.requests[row[0]] for row in cloud.calls)
     assert len({row[2] for row in cloud.calls}) == 5
     assert initial.source_path.stat().st_mode & 0o777 == 0o600
@@ -172,6 +187,41 @@ def test_each_uncertain_iam_creation_resumes_exact_request_and_receipt(graph, la
         execute(inspect())
         assert journal.receipt() == receipt
     assert before == (journal.path.read_bytes(), initial.source_path.read_bytes(), cloud.calls)
+
+
+@pytest.mark.parametrize("outcome", ["failed", "wrong-id"])
+def test_known_iam_operation_with_invalid_outcome_never_submits_again(graph, outcome):
+    cloud, journal, inspect, execute = graph
+    initial = inspect()
+    label = "service-account"
+    with journal:
+        journal.begin(initial.approval_record(), approval="a" * 64, execution_id="b" * 32)
+        cloud.fail = (label, "accepted")
+        with pytest.raises(managed.VMHAManagedCredentialError):
+            execute(initial)
+
+    operation = cloud.operations[label]
+    assert not operation.done()
+    if outcome == "failed":
+        operation.settled = operation.failed = True
+    else:
+        cloud.wrong_id = label
+
+    observed = inspect()
+    with journal, pytest.raises(managed.VMHAManagedCredentialError) as caught:
+        execute(observed)
+    assert [row[0] for row in cloud.calls] == [label]
+    assert cloud.lookups == [(label, operation.id, outcome == "failed")]
+    (record,) = journal.snapshot()["transaction"]["operations"].values()
+    assert record["cloud_operation_id"] == operation.id
+    assert record["submission_count"] == 1
+    if outcome == "failed":
+        assert record["status"] == "failed"
+        assert record["failure"] == {"kind": "operation", "code": "PERMISSION_DENIED"}
+    else:
+        assert isinstance(caught.value.__cause__, OperationIdentityError)
+        assert record["status"] == "accepted"
+    assert not initial.source_path.exists()
 
 
 def test_same_named_resource_without_original_operation_is_not_adopted(graph):
@@ -211,7 +261,6 @@ def test_settlement_reconciles_only_submitted_iam_prefix_without_new_key(graph, 
     with journal:
         managed.settle_managed_vm_ha_enrollment(
             observed, enrollment=journal, tenant_id=None, region_id=None,
-            client_factory=lambda *_: (cloud, True),
         )
     assert set(cloud.requests) == original_labels
     assert {name: op.id for name, op in cloud.operations.items()} == original_ids
@@ -226,7 +275,6 @@ def test_settlement_reconciles_only_submitted_iam_prefix_without_new_key(graph, 
     with journal:
         managed.settle_managed_vm_ha_enrollment(
             inspect(), enrollment=journal, tenant_id=None, region_id=None,
-            client_factory=lambda *_: (cloud, True),
         )
     assert before == (journal.path.read_bytes(), cloud.calls)
     assert b"PRIVATE KEY" not in journal.path.read_bytes()
@@ -583,7 +631,7 @@ def test_created_key_retry_does_not_hide_conflicting_or_unavailable_evidence(
     assert not initial.source_path.exists()
 
 
-def test_created_key_readback_shares_parent_deadline_across_pages(readback_clock):
+def test_created_key_readback_shares_parent_deadline_across_pages(readback_clock, monkeypatch):
     now, _sleeps = readback_clock
     requests = []
     item = NS(metadata=NS(id="original-key"))
@@ -598,8 +646,12 @@ def test_created_key_readback_shares_parent_deadline_across_pages(readback_clock
             )
         )
 
-    with managed.vm_ha_observation_budget(seconds=1.0, clock=lambda: now[0]):
-        assert managed._reread_authorized_key(NS(list_by_account=page), "sa") == (item,)
+    monkeypatch.setattr(iam, "AuthPublicKeyServiceClient", lambda sdk: NS(list_by_account=page))
+    with (
+        NebiusClient(lambda: NS(sync_close=lambda: None)) as client,
+        managed.vm_ha_observation_budget(seconds=1.0, clock=lambda: now[0]),
+    ):
+        assert managed._reread_authorized_key(client, "sa") == (item,)
     assert [row[0] for row in requests] == ["", "second"]
     assert requests[0][1]["timeout"] == pytest.approx(0.8)
     assert requests[1][1]["timeout"] == pytest.approx(0.5)
@@ -629,7 +681,7 @@ def test_late_created_key_readback_cannot_publish_credentials(graph, monkeypatch
 
 
 def test_created_key_readback_does_not_start_request_without_remaining_auth_budget(
-    readback_clock,
+    readback_clock, monkeypatch,
 ):
     now, sleeps = readback_clock
     requests = []
@@ -639,11 +691,13 @@ def test_created_key_readback_does_not_start_request_without_remaining_auth_budg
         now[0] += 0.3
         return NS(wait=lambda: NS(items=[], next_page_token=""))
 
+    monkeypatch.setattr(iam, "AuthPublicKeyServiceClient", lambda sdk: NS(list_by_account=empty))
     with (
+        NebiusClient(lambda: NS(sync_close=lambda: None)) as client,
         managed.vm_ha_observation_budget(seconds=0.65, clock=lambda: now[0]),
         pytest.raises(managed.VMHAManagedCredentialError, match="pending exact readback"),
     ):
-        managed._reread_authorized_key(NS(list_by_account=empty), "sa")
+        managed._reread_authorized_key(client, "sa")
     assert len(requests) == 1 and requests[0]["auth_timeout"] == pytest.approx(0.45)
     assert sleeps == [0.2] and now[0] == pytest.approx(0.5)
 

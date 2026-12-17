@@ -1,0 +1,51 @@
+{
+  "schema": "nebius-vpngw.provisioning.v1",
+  "project_id": "project-a",
+  "gateway_name": "gateway",
+  "revision": 5,
+  "bindings": {},
+  "transaction": {
+    "plan": {
+      "project_id": "project-a",
+      "gateway_name": "gateway",
+      "configuration_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "artifact_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "requests": [
+        {
+          "key": "instance",
+          "type": "CreateInstanceRequest",
+          "protobuf": "ChYSCXByb2plY3QtYRoJZ2F0ZXdheS0wEgA=",
+          "references": [],
+          "guest": "gateway-0"
+        }
+      ],
+      "observed": {},
+      "inventories": [],
+      "bootstraps": {
+        "gateway-0": {
+          "template_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "trust_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        }
+      }
+    },
+    "approval": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "execution_id": "ffffffffffffffffffffffffffffffff",
+    "phase": "pending",
+    "member": 0,
+    "operations": {
+      "517464252e79c3df2c114b19291b86abc654e73bac9af657cacfa845de91e35d": {
+        "label": "instance",
+        "request_sha256": "7cd691cbd98410eb2e196008178a491b5b13aaa1de5edfc1587f03639acab9d0",
+        "status": "accepted",
+        "cloud_operation_id": "accepted-instance",
+        "resource_id": null,
+        "submission_count": 1,
+        "single_attempt": true
+      }
+    },
+    "verified": [],
+    "request_digests": {
+      "instance": "7cd691cbd98410eb2e196008178a491b5b13aaa1de5edfc1587f03639acab9d0"
+    }
+  }
+}

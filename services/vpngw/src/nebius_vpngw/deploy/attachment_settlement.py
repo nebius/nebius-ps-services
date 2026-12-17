@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..apply_approval import digest
+from ..nebius import compute_requests
 from . import security_group_apply as attachments
 from .apply_plan import CommandPlan, Progress
 from .operator_guest import publish, read_file
@@ -21,7 +22,6 @@ SCHEMA = "nebius-vpngw.attachment-settlement.v1"
 
 
 def admit_uncertain(manager, journal, member, record) -> None:
-    from nebius.api.nebius.compute.v1 import SecurityGroup
 
     from .ordinary_route_conversion import readback_matches
     from .replacement_cloud import message_digest, restore_compute_update
@@ -49,13 +49,8 @@ def admit_uncertain(manager, journal, member, record) -> None:
     ):
         return
     before = clone_nebius_sdk_message(requested)
-    interfaces = list(before.spec.network_interfaces)
     prior = {item["name"]: item["explicit_ids"] for item in member["before"]}
-    for interface in interfaces:
-        interface.security_groups = [
-            SecurityGroup(id=identifier) for identifier in prior[interface.name]
-        ]
-    before.spec.network_interfaces = interfaces
+    compute_requests.set_interface_groups(before.spec, prior)
     if (
         current.metadata.resource_version != before.metadata.resource_version
         or not readback_matches(current, before)

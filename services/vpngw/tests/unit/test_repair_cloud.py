@@ -90,7 +90,7 @@ def test_partial_quarantine_cleanup_uses_exact_created_group_receipt(monkeypatch
             if orphan_effect == "retry"
             else None
         ),
-        mutate=lambda label, request, invoke: calls.append((label, request.id)),
+        mutate=lambda label, request: calls.append((label, request.id)),
     )
     quarantine = repair_cloud.Quarantine.__new__(repair_cloud.Quarantine)
     quarantine.name = "node-a"
@@ -184,10 +184,13 @@ def test_resource_settlement_lists_every_page_and_does_not_require_old_success(m
             )
 
         def get(self, request, **_kwargs):
-            return SimpleNamespace(wait=lambda: SimpleNamespace(id=request.id, done=lambda: True))
+            return SimpleNamespace(
+                wait=lambda: SimpleNamespace(id=request.id, resource_id="vm-a", done=lambda: True)
+            )
 
     monkeypatch.setattr(repair_cloud, "wait_vm_ha_operation", lambda value: waited.append(value.id))
-    assert repair_cloud.settle_resource(SimpleNamespace(operation_service=Endpoint), "vm-a") == (
+    operations = repair_cloud.ResourceOperations(SimpleNamespace(operation_service=Endpoint))
+    assert repair_cloud.settle_resource(operations, "vm-a") == (
         "operation-1",
         "operation-2",
     )
@@ -204,7 +207,8 @@ def test_foreign_operation_is_not_adopted_as_repair_history():
             )
 
     with pytest.raises(RuntimeError, match="ambiguous resource identity"):
-        repair_cloud.settle_resource(SimpleNamespace(operation_service=Endpoint), "vm-a")
+        operations = repair_cloud.ResourceOperations(SimpleNamespace(operation_service=Endpoint))
+        repair_cloud.settle_resource(operations, "vm-a")
 
 
 def test_repeated_power_cycles_never_reuse_a_completed_transition():
@@ -237,12 +241,16 @@ def test_resource_settlement_reuses_listed_terminal_status_without_get(monkeypat
 
         def get(self, request, **_kwargs):
             gets.append(request.id)
-            return SimpleNamespace(wait=lambda: SimpleNamespace(id=request.id, done=lambda: True))
+            return SimpleNamespace(
+                wait=lambda: SimpleNamespace(id=request.id, resource_id="vm-a", done=lambda: True)
+            )
 
     monkeypatch.setattr(repair_cloud, "wait_vm_ha_operation", lambda value: waited.append(value.id))
-    assert repair_cloud.settle_resource(
-        SimpleNamespace(operation_service=Endpoint), "vm-a", progress=progress.append
-    ) == ("operation-done", "operation-pending")
+    operations = repair_cloud.ResourceOperations(SimpleNamespace(operation_service=Endpoint))
+    assert repair_cloud.settle_resource(operations, "vm-a", progress=progress.append) == (
+        "operation-done",
+        "operation-pending",
+    )
     assert gets == ["operation-pending"]
     assert waited == ["operation-pending"]
     assert progress and "pending operation 1 of 1" in progress[0]
@@ -257,11 +265,14 @@ def test_resource_settlement_still_blocks_on_unsettled_pending_operation(monkeyp
             )
 
         def get(self, request, **_kwargs):
-            return SimpleNamespace(wait=lambda: SimpleNamespace(id=request.id, done=lambda: False))
+            return SimpleNamespace(
+                wait=lambda: SimpleNamespace(id=request.id, resource_id="vm-a", done=lambda: False)
+            )
 
     monkeypatch.setattr(repair_cloud, "wait_vm_ha_operation", lambda _value: None)
     with pytest.raises(RuntimeError, match="remains unsettled"):
-        repair_cloud.settle_resource(SimpleNamespace(operation_service=Endpoint), "vm-a")
+        operations = repair_cloud.ResourceOperations(SimpleNamespace(operation_service=Endpoint))
+        repair_cloud.settle_resource(operations, "vm-a")
 
 
 def test_stop_order_covers_exact_members_and_accepts_owner_last_order():

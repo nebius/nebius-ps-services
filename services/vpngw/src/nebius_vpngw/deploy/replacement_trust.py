@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..nebius.compute import get_instance
+from ..nebius.errors import NebiusIdentityError
+from ..nebius.vpc import Scope
 from .replacement import Journal
 from .replacement_cloud import Cloud, message_digest
 from .ssh_policy import (
@@ -12,6 +15,7 @@ from .ssh_policy import (
     publish_vm_ha_ssh_trust,
     require_vm_ha_ssh_policy,
 )
+from .vm_ha_cloud import VM_HA_EXACT_READ
 from .vm_ha_identity import recover_product_host_key
 
 
@@ -37,17 +41,15 @@ def resolve(manager: Any, journal: Journal, scope: Any) -> Any:
 def preview(manager: Any, instances: tuple, scope: Any) -> Any:
     observed = {}
     sdk = manager._get_client()
-    from nebius.api.nebius.compute.v1 import GetInstanceRequest, InstanceServiceClient
-
-    from .vm_ha_cloud import vm_ha_request_kwargs
 
     def get(identifier):
-        instance = (
-            InstanceServiceClient(sdk)
-            .get(GetInstanceRequest(id=identifier), **vm_ha_request_kwargs())
-            .wait()
-        )
-        if instance.metadata.id != identifier or instance.metadata.parent_id != manager.project_id:
+        try:
+            instance = get_instance(sdk, instance_id=identifier, policy=VM_HA_EXACT_READ)
+        except NebiusIdentityError:
+            raise RuntimeError(
+                "Replacement host identity belongs to a different deployment"
+            ) from None
+        if not Scope(manager.project_id).owns(instance):
             raise RuntimeError("Replacement host identity belongs to a different deployment")
         return instance
 

@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import Any
 
-from ..nebius_pagination import collect_nebius_pages, nebius_resource_id
 from .replacement_cloud import Cloud, message_digest
-from .vm_ha_cloud import nebius_request_error_code_is, vm_ha_request_kwargs
+from .vm_ha_cloud import VM_HA_EXACT_READ, nebius_request_error_code_is
 
 
 class RepairCloud(Cloud):
@@ -31,46 +29,32 @@ class RepairCloud(Cloud):
         return record["label"], record, ordinal
 
     def _creation_absent(self, request: Any) -> None:
-        from nebius.api.nebius.vpc.v1 import (
-            ListSecurityGroupsRequest,
-            ListSecurityRulesRequest,
-            SecurityGroupServiceClient,
-            SecurityRuleServiceClient,
-        )
-
-        group = type(request).__name__ == "CreateSecurityGroupRequest"
-        service = (
-            SecurityGroupServiceClient(self.sdk) if group else SecurityRuleServiceClient(self.sdk)
-        )
-        request_type = ListSecurityGroupsRequest if group else ListSecurityRulesRequest
-        values: tuple[Any, ...] = collect_nebius_pages(
-            lambda token: service.list(
-                request_type(parent_id=request.metadata.parent_id, page_size=500, page_token=token),
-                **vm_ha_request_kwargs(),
-            ),
-            context="Repair failed quarantine creation",
-            item_identity=nebius_resource_id,
-        )
+        context = "Repair failed quarantine creation"
+        if type(request).__name__ == "CreateSecurityGroupRequest":
+            values = self.services.vpc.list_security_groups(
+                project_id=request.metadata.parent_id,
+                page_size=500,
+                context=context,
+                policy=VM_HA_EXACT_READ,
+            )
+        else:
+            values = self.services.vpc.list_security_rules(
+                group_id=request.metadata.parent_id,
+                page_size=500,
+                context=context,
+                policy=VM_HA_EXACT_READ,
+            )
         if any(value.metadata.name == request.metadata.name for value in values):
             raise RuntimeError(
                 "Failed quarantine creation left an existing resource; retain its receipt for settlement"
             )
 
     def _deleted(self, request: Any) -> bool:
-        from nebius.api.nebius.vpc.v1 import (
-            GetSecurityGroupRequest,
-            GetSecurityRuleRequest,
-            SecurityGroupServiceClient,
-            SecurityRuleServiceClient,
-        )
-
-        group = type(request).__name__ == "DeleteSecurityGroupRequest"
-        service = (
-            SecurityGroupServiceClient(self.sdk) if group else SecurityRuleServiceClient(self.sdk)
-        )
-        request_type = GetSecurityGroupRequest if group else GetSecurityRuleRequest
         try:
-            service.get(request_type(id=request.id), **vm_ha_request_kwargs()).wait()
+            if type(request).__name__ == "DeleteSecurityGroupRequest":
+                self.services.vpc.get_security_group(group_id=request.id, policy=VM_HA_EXACT_READ)
+            else:
+                self.services.vpc.get_security_rule(rule_id=request.id, policy=VM_HA_EXACT_READ)
         except Exception as error:
             if nebius_request_error_code_is(error, "NOT_FOUND"):
                 return True
@@ -81,7 +65,6 @@ class RepairCloud(Cloud):
         self,
         label: str,
         request: Any,
-        submit: Callable[..., Any],
         *,
         allow_terminal_predecessors: bool = True,
     ) -> str:
@@ -104,7 +87,7 @@ class RepairCloud(Cloud):
                     return str(request.id)
             selected = label + "-repair-retry-" + str(ordinal + 1)
         return super().mutate(
-            selected, request, submit, allow_terminal_predecessors=allow_terminal_predecessors
+            selected, request, allow_terminal_predecessors=allow_terminal_predecessors
         )
 
     def completed(self, label: str) -> str | None:

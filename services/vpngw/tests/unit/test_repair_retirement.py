@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from nebius_vpngw.deploy import repair_retirement, vm_ha_lifecycle
+from nebius_vpngw.nebius.identities import CloudOperationIdError
 
 
 @pytest.fixture
@@ -45,6 +46,21 @@ def test_retirement_accepts_opaque_invalid_transaction_shape(owner, transaction)
     assert lifecycle.read_bytes() == original
 
 
+def test_retirement_does_not_interpret_customer_labels_as_receipts():
+    update = {
+        "status": "settled",
+        "request_type": "UpdateInstanceRequest",
+        "request_metadata": {"metadata": {"labels": {"status": "accepted"}}},
+    }
+    assert (
+        list(repair_retirement.accepted({"transaction": {"operations": {"label": update}}})) == []
+    )
+    receipt = {"status": "accepted", "request_type": "StartInstanceRequest"}
+    assert list(repair_retirement.accepted({"operations": {"request_metadata": receipt}})) == [
+        receipt
+    ]
+
+
 def test_invalid_transaction_shape_does_not_hide_nested_accepted_effect(owner):
     value, lifecycle, saves = owner
     original = json.dumps(
@@ -62,6 +78,26 @@ def test_invalid_transaction_shape_does_not_hide_nested_accepted_effect(owner):
     lifecycle.chmod(0o600)
 
     with pytest.raises(RuntimeError, match="no originating service binding"):
+        repair_retirement.retire(value)
+
+    assert value.context == {}
+    assert saves == []
+    assert lifecycle.read_bytes() == original
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [{}, {"cloud_operation_id": None}, {"cloud_operation_id": ""}, {"cloud_operation_id": 7}],
+)
+def test_retirement_rejects_accepted_receipt_without_valid_cloud_identity(owner, fields):
+    value, lifecycle, saves = owner
+    original = json.dumps(
+        {"transaction": {"status": "accepted", "request_type": "StartInstanceRequest", **fields}}
+    ).encode()
+    lifecycle.write_bytes(original)
+    lifecycle.chmod(0o600)
+
+    with pytest.raises(CloudOperationIdError):
         repair_retirement.retire(value)
 
     assert value.context == {}

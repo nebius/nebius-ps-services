@@ -19,6 +19,11 @@ import pytest
 from nebius.aio.service_error import RequestError, RequestStatusExtended
 from nebius.api.nebius.common import v1 as common
 from nebius.api.nebius.vpc import v1 as vpc
+from tests.route_fixtures import (
+    simulated_route_is_redistributed,
+    simulated_route_status,
+    simulated_subnet_status,
+)
 from tests.unit.test_nebius_quotas import REGION, ROUTES, TABLES, TENANT, FakeQuotas
 
 from nebius_vpngw.apply_approval import digest
@@ -37,7 +42,6 @@ from nebius_vpngw.schema import VMHARouteTarget
 
 PROJECT, FOREIGN, NETWORK = "project", "project-other", "network"
 DEFAULT, CLUSTER, ALLOCATION, GATEWAY = "default-table", "cluster", "allocation", "gateway"
-REDISTRIBUTED = vpc.RouteStatus.Type.REDISTRIBUTED
 INVENTORY_CROSSED = "HA table inventory crossed exact project and network authority"
 REVISION = "/shared_allocation/resource_revision"
 
@@ -99,7 +103,7 @@ class World:
                     pools=[vpc.SubnetPool(cidrs=[vpc.SubnetCidr(cidr=cidr)])]
                 ),
             ),
-            status=vpc.SubnetStatus(ipv4_private_pools=[vpc.SubnetStatusPool(cidrs=[cidr])]),
+            status=simulated_subnet_status(cidr),
         )
 
     def effective(self, identifier) -> str:
@@ -146,7 +150,7 @@ class World:
                 destination=vpc.DestinationMatch(cidr=cidr),
                 next_hop=vpc.NextHop(default_egress_gateway=True),
             ),
-            status=vpc.RouteStatus(type=REDISTRIBUTED),
+            status=simulated_route_status("redistributed"),
         )
 
     def platform(self) -> list[str]:
@@ -154,7 +158,7 @@ class World:
             {
                 r.spec.destination.cidr
                 for r in self.routes.values()
-                if r.status.type == REDISTRIBUTED
+                if simulated_route_is_redistributed(r)
             }
         )
 
@@ -164,7 +168,7 @@ class World:
             present = {
                 r.spec.destination.cidr
                 for r in self.routes.values()
-                if r.metadata.parent_id == table and r.status.type == REDISTRIBUTED
+                if r.metadata.parent_id == table and simulated_route_is_redistributed(r)
             }
             for number, cidr in enumerate(self.platform()):
                 if cidr not in present:
@@ -256,6 +260,7 @@ def world(monkeypatch: pytest.MonkeyPatch) -> World:
             w.operations[key] = NS(
                 id="op-" + str(len(w.effects)),
                 resource_id=identifier,
+                done=lambda: True,
                 successful=lambda: True,
                 sync_wait=lambda **_kwargs: None,
             )
@@ -391,7 +396,7 @@ def test_plain_subnets_sharing_a_custom_table_each_get_their_own_copy(world, tmp
     assert len(set(tables.values())) == 2 and "shared" not in tables.values()
     for subnet, table in tables.items():
         assert world.effective(subnet) == table
-        [copy] = [r for r in world.in_table(table) if r.status.type != REDISTRIBUTED]
+        [copy] = [r for r in world.in_table(table) if not simulated_route_is_redistributed(r)]
         assert message_digest(copy.spec) == message_digest(world.routes["customer"].spec)
         assert dict(copy.metadata.labels) == {"customer": "keep"}
     assert world.routes["customer"].metadata.parent_id == "shared"  # source untouched
@@ -419,7 +424,7 @@ def test_a_subnet_added_to_a_table_holding_its_siblings_managed_routes_converts(
         copied = {
             r.spec.destination.cidr: dict(r.metadata.labels)
             for r in world.in_table(target.route_table_id)
-            if r.status.type != REDISTRIBUTED
+            if not simulated_route_is_redistributed(r)
         }
         # Each private table holds the shared managed routes, relabelled for
         # its own target.
@@ -564,11 +569,11 @@ def test_redistributed_routes_are_not_copied_and_attach_waits_for_the_copy(world
     owner.cutover(quiescent=lambda: None)
     owner.commit()
     copy = world.in_table(world.effective("a"))
-    assert sorted(r.spec.destination.cidr for r in copy if r.status.type == REDISTRIBUTED) == [
+    assert sorted(r.spec.destination.cidr for r in copy if simulated_route_is_redistributed(r)) == [
         "10.200.0.0/16",
         "10.201.0.0/16",
     ]
-    assert [message_digest(r.spec) for r in copy if r.status.type != REDISTRIBUTED] == [
+    assert [message_digest(r.spec) for r in copy if not simulated_route_is_redistributed(r)] == [
         message_digest(world.routes["customer"].spec)
     ]
 
@@ -601,7 +606,7 @@ def test_owner_bgp_churn_in_the_source_is_accepted(world, tmp_path, monkeypatch)
     copied = {
         r.spec.destination.cidr: dict(r.metadata.labels)
         for r in world.in_table(target.route_table_id)
-        if r.status.type != REDISTRIBUTED
+        if not simulated_route_is_redistributed(r)
     }
     # The approval-time BGP route is copied, relabelled for the private target;
     # the agent withdraws it and adds the new one there after the rebind.
@@ -1566,7 +1571,7 @@ def test_isolated_plain_observation_is_unchanged(world, journals, monkeypatch):
         "_build_sdk_client": lambda _region: object(),
         "_discover_vm_ha_members": lambda _client, _spec: {},
         "_find_ha_allocation_by_name": lambda _api, _name: None,
-        "_resolve_client_apis": lambda _client: (None, None, None, None),
+        "_optional_cloud": lambda _client: None,
         "_resolve_gateway_network": _gateway_network,
         "_gateway_subnet_settings": lambda _spec: {"name": "vpngw-subnet"},
     }.items():
@@ -1882,7 +1887,7 @@ def test_enforced_plans_retire_from_an_emptied_source_the_same_way(world, tmp_pa
     copied = {
         r.spec.destination.cidr
         for r in world.in_table(world.effective("a"))
-        if r.status.type != REDISTRIBUTED
+        if not simulated_route_is_redistributed(r)
     }
     assert copied == {"172.16.0.0/16", "192.168.1.0/24", "198.18.0.0/24"}
 

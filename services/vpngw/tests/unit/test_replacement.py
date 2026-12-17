@@ -308,8 +308,8 @@ def test_replacement_rejects_group_readable_canonical_state(tmp_path):
 def test_cloud_receipt_survives_timeout_and_settles_without_resubmission(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
-    from nebius.api.nebius.compute import v1 as compute
     from nebius.api.nebius.compute.v1 import StopInstanceRequest
+    from tests.sdk_boundary import serve
 
     from nebius_vpngw.deploy.replacement_cloud import Cloud
 
@@ -325,6 +325,9 @@ def test_cloud_receipt_survives_timeout_and_settles_without_resubmission(tmp_pat
             if failed[0]:
                 raise TimeoutError("accepted but unconfirmed")
 
+        def done(self):
+            return True
+
         def successful(self):
             return True
 
@@ -336,11 +339,7 @@ def test_cloud_receipt_survives_timeout_and_settles_without_resubmission(tmp_pat
         events.append(("lookup", request.id))
         return SimpleNamespace(wait=lambda: Operation())
 
-    monkeypatch.setattr(
-        compute,
-        "InstanceServiceClient",
-        lambda _: SimpleNamespace(operation_service=lambda: SimpleNamespace(get=lookup)),
-    )
+    serve(monkeypatch, submit, operation_get=lookup)
     with workflow.Journal(
         desired.project_id, desired.gateway_name, root=tmp_path / "state"
     ) as journal:
@@ -349,9 +348,7 @@ def test_cloud_receipt_survives_timeout_and_settles_without_resubmission(tmp_pat
         bundle.write_bytes(journal.path.read_bytes())
         bundle.chmod(0o600)
         with pytest.raises(TimeoutError):
-            Cloud(object(), journal).mutate(
-                "stop-old", StopInstanceRequest(id="compute-old"), submit
-            )
+            Cloud(object(), journal).mutate("stop-old", StopInstanceRequest(id="compute-old"))
         assert (
             next(iter(journal.state["transaction"]["operations"].values()))["status"] == "accepted"
         )
@@ -364,20 +361,19 @@ def test_cloud_receipt_survives_timeout_and_settles_without_resubmission(tmp_pat
         assert journal.path.read_bytes() == checkpoint
         cloud = Cloud(object(), journal)
         cloud.settle()
-        assert (
-            cloud.mutate("stop-old", StopInstanceRequest(id="compute-old"), submit) == "compute-old"
-        )
+        assert cloud.mutate("stop-old", StopInstanceRequest(id="compute-old")) == "compute-old"
         with pytest.raises(RuntimeError, match="request changed"):
-            cloud.mutate("stop-old", StopInstanceRequest(id="compute-foreign"), submit)
+            cloud.mutate("stop-old", StopInstanceRequest(id="compute-foreign"))
     assert [event[0] for event in events] == ["submit", "lookup"]
 
 
-def test_candidate_preserves_implicit_default_without_pinning_it(tmp_path, monkeypatch):
+@pytest.mark.parametrize("drift", [False, True])
+def test_candidate_preserves_implicit_default_without_pinning_it(tmp_path, monkeypatch, drift):
+    from contextlib import nullcontext
     from types import SimpleNamespace
 
-    from nebius.api.nebius.compute import v1 as compute
+    from nebius.api.nebius.vpc import v1 as vpc
 
-    from nebius_vpngw.deploy import security_groups
     from nebius_vpngw.deploy.replacement_cloud import Cloud
 
     desired = plan()
@@ -391,14 +387,28 @@ def test_candidate_preserves_implicit_default_without_pinning_it(tmp_path, monke
         }
     ]
     requests = []
-    checked = []
-    monkeypatch.setattr(
-        compute, "InstanceServiceClient", lambda _: SimpleNamespace(create=object())
+    subnet = SimpleNamespace(
+        metadata=SimpleNamespace(id="subnet-captured"),
+        spec=SimpleNamespace(network_id="network-captured"),
     )
+    default = SimpleNamespace(
+        metadata=SimpleNamespace(id="sg-new-default" if drift else "sg-original-default"),
+        spec=SimpleNamespace(network_id="network-captured"),
+        status=SimpleNamespace(default=True, state="READY"),
+    )
+    groups_api = SimpleNamespace(
+        get=lambda request, **kwargs: SimpleNamespace(wait=lambda: default),
+        list_by_network=lambda request, **kwargs: SimpleNamespace(
+            wait=lambda: SimpleNamespace(items=[default], next_page_token="")
+        ),
+    )
+    monkeypatch.setattr(vpc, "SecurityGroupServiceClient", lambda sdk: groups_api)
     monkeypatch.setattr(
-        security_groups,
-        "verify_candidate",
-        lambda _sdk, _instance, expected: checked.append(expected),
+        vpc,
+        "SubnetServiceClient",
+        lambda sdk: SimpleNamespace(
+            get=lambda request, **kwargs: SimpleNamespace(wait=lambda: subnet)
+        ),
     )
     with workflow.Journal(
         desired.project_id, desired.gateway_name, root=tmp_path / "state"
@@ -406,7 +416,7 @@ def test_candidate_preserves_implicit_default_without_pinning_it(tmp_path, monke
         journal.start(desired, workflow.digest(desired.mapping()))
         cloud = Cloud(object(), journal)
 
-        def mutate(label, request, submit):
+        def mutate(label, request):
             requests.append(request)
             return "compute-candidate"
 
@@ -417,23 +427,26 @@ def test_candidate_preserves_implicit_default_without_pinning_it(tmp_path, monke
             lambda _: SimpleNamespace(
                 metadata=SimpleNamespace(labels=cloud.labels("gateway-test-0", "candidate")),
                 spec=SimpleNamespace(
-                    boot_disk=SimpleNamespace(existing_disk=SimpleNamespace(id="disk-candidate"))
+                    boot_disk=SimpleNamespace(existing_disk=SimpleNamespace(id="disk-candidate")),
+                    network_interfaces=requests[-1].spec.network_interfaces,
                 ),
             ),
         )
-        cloud.create_candidate(
-            name="gateway-next",
-            logical="gateway-test-0",
-            disk_id="disk-candidate",
-            public_allocation="allocation-temp",
-            desired={"platform": "cpu-d3", "preset": "4vcpu-16gb"},
-            security_groups=groups,
-            cloud_init="#cloud-config\n",
-        )
+        with (
+            pytest.raises(RuntimeError, match="Security Groups differ") if drift else nullcontext()
+        ):
+            identifier = cloud.create_candidate(
+                name="gateway-next",
+                logical="gateway-test-0",
+                disk_id="disk-candidate",
+                public_allocation="allocation-temp",
+                desired={"platform": "cpu-d3", "preset": "4vcpu-16gb"},
+                security_groups=groups,
+                cloud_init="#cloud-config\n",
+            )
+            assert identifier == "compute-candidate"
     assert len(requests) == 1
     nic = requests[0].spec.network_interfaces[0]
     assert nic.subnet_id == "subnet-captured"
     assert [group.id for group in nic.security_groups] == []
     assert nic.public_ip_address.allocation_id == "allocation-temp"
-    assert checked[0][0].create_ids == ()
-    assert checked[0][0].effective_ids == ("sg-original-default",)

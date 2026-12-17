@@ -2,6 +2,7 @@ from copy import deepcopy
 from types import SimpleNamespace
 
 import pytest
+from tests.sdk_boundary import serve
 
 from nebius_vpngw import repair_guest, repair_state
 from nebius_vpngw.agent.ordinary_route_authority import RouteAuthority
@@ -224,6 +225,7 @@ def test_repair_settles_copied_routes_without_claiming_gateway_ownership(
             wait=lambda: SimpleNamespace(
                 id="operation",
                 resource_id="route",
+                done=lambda: True,
                 successful=lambda: True,
                 sync_wait=lambda **kwargs: None,
             )
@@ -236,7 +238,8 @@ def test_repair_settles_copied_routes_without_claiming_gateway_ownership(
     monkeypatch.setattr(vpc, "RouteServiceClient", lambda _sdk: SimpleNamespace(get=get))
     with journal:
         journal.begin(plan, approval="a" * 64)
-        Cloud(object(), journal).mutate("create", request, create)
+        serve(monkeypatch, create)
+        Cloud(object(), journal).mutate("create", request)
     original = clone_nebius_sdk_message(route)
     result = repair_routes.settle(journal, object())
     # Retrying a settled ledger must preserve the same ownership without

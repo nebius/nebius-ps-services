@@ -340,3 +340,29 @@ def test_preflight_rejects_authenticated_project_mismatch(tmp_path: Path) -> Non
         )
 
     assert sdk.closed
+
+
+def test_preflight_redacts_close_failure_after_identity_read(tmp_path: Path) -> None:
+    path = _private_file(tmp_path / "credential.json", _credential_payload())
+    private_detail = "PRIVATE_PROVIDER_DETAIL"
+
+    class FailingCloseSDK(_SDK):
+        def sync_close(self) -> None:
+            super().sync_close()
+            raise RuntimeError(private_detail)
+
+    sdk = FailingCloseSDK()
+    with pytest.raises(VMHACredentialIdentityError) as captured:
+        preflight_vm_ha_credentials(
+            ("node-a", "node-b"),
+            source_path=path,
+            project_id="project-a",
+            expected_uid=os.getuid(),
+            reader_factory=_reader,
+            sdk_factory=lambda **_kwargs: sdk,
+        )
+
+    assert captured.value.reason == "sdk-close-failed"
+    assert private_detail not in str(captured.value)
+    assert captured.value.__suppress_context__
+    assert sdk.closed

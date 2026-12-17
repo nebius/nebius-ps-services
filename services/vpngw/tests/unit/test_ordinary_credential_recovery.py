@@ -16,6 +16,7 @@ from tests.unit.test_vm_ha_managed_credentials import (
 from nebius_vpngw import ordinary_route_binding as binding
 from nebius_vpngw import vm_ha_managed_credentials as managed
 from nebius_vpngw.deploy.credential_enrollment import EnrollmentJournal
+from nebius_vpngw.nebius.client import NebiusClient
 from nebius_vpngw.vm_ha_credentials import (
     VMHACredentialIdentity,
     VMHACredentialSet,
@@ -77,7 +78,7 @@ def recovery(tmp_path, monkeypatch, cached_managed_key_validation):
     monkeypatch.setattr("nebius.api.nebius.iam.v1.AuthPublicKeyServiceClient", lambda sdk: keys)
 
     def factory(*a):
-        return NS(sync_close=lambda: None), True
+        return NebiusClient(lambda: NS(sync_close=lambda: None))
 
     def preflight(node_ids, *, source_path, project_id, requested_service_account_name, purpose):
         raw = read_vm_ha_credential_source(source_path)

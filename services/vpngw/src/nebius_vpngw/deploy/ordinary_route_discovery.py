@@ -9,7 +9,10 @@ from typing import Any, cast
 
 from ..enforced_routing import compile_policies, resolve_sources
 from ..nebius.errors import NebiusIdentityError, NetworkResolutionError
+from ..nebius.network_requests import subnet_update
+from ..nebius.pagination import NebiusPaginationError
 from ..nebius.policy import ReadPolicy
+from ..nebius.services import CloudServices
 from ..nebius.vpc import (
     CROSS_PROJECT_WORKLOAD_SUBNETS_CAPABILITY,
     Scope,
@@ -25,7 +28,6 @@ from ..nebius.vpc import (
     route_table_isolated,
     verify_workload_tenants,
 )
-from ..nebius_pagination import NebiusPaginationError
 from .ordinary_route_ownership import RouteJournal
 from .ordinary_route_policy import Policy, freeze, prefix
 from .replacement_cloud import message_digest, resource_id, single_nic_status
@@ -39,10 +41,6 @@ from .vm_ha_cloud import (
 )
 
 _LIST_CONTEXT = "Ordinary route resource"
-
-
-def _get(service: Any, request: Any) -> Any:
-    return service.get(request, **vm_ha_request_kwargs()).wait()
 
 
 def bound_subnets(infrastructure: dict) -> frozenset[str]:
@@ -286,7 +284,6 @@ class Discovery:
         enforced mandatory destination also convert, and the persisted
         ``infrastructure`` is the same.
         """
-        from nebius.api.nebius.vpc import v1 as vpc
 
         sdk = self.manager._get_client()
         if sdk is None or not self.manager.project_id:
@@ -546,7 +543,6 @@ class Discovery:
             conversions = list(selected_conversion.values())
         from .ordinary_route_conversion import copy_inventory
         from .ordinary_route_plan import request_record
-        from .vm_ha_cloud import clone_nebius_sdk_message
 
         conversion_requests: dict[str, dict] = {}
         for target in conversions:
@@ -572,12 +568,7 @@ class Discovery:
                     "subnets": {},
                 },
             )
-            conversion["subnets"][target["subnet_id"]] = request_record(
-                vpc.UpdateSubnetRequest(
-                    metadata=clone_nebius_sdk_message(subnet.metadata),
-                    spec=clone_nebius_sdk_message(subnet.spec),
-                )
-            )
+            conversion["subnets"][target["subnet_id"]] = request_record(subnet_update(subnet))
         return {
             "infrastructure": {
                 "project": project,
@@ -622,8 +613,6 @@ class Discovery:
 
     def gateway_owners(self, observation: dict, instances: tuple) -> tuple[dict, dict]:
         """Observe only the supplied configured members, with exact ownership."""
-        from nebius.api.nebius.vpc import v1 as vpc
-
         sdk = self.manager._get_client()
         project = self.manager.project_id
         scope = Scope(project or "")
@@ -652,13 +641,15 @@ class Discovery:
             if subnet is None or not scope.owns(subnet) or subnet.spec.network_id != network_id:
                 raise RuntimeError("Ordinary route gateway NIC crossed the selected VPC")
             allocation_id = str(nic.ip_address.allocation_id)
-            allocation = _get(
-                vpc.AllocationServiceClient(sdk), vpc.GetAllocationRequest(id=allocation_id)
-            )
+            try:
+                allocation = CloudServices.over(sdk).vpc.get_allocation(
+                    allocation_id=allocation_id, policy=VM_HA_EXACT_READ
+                )
+            except NebiusIdentityError as error:
+                raise RuntimeError("Gateway primary allocation ownership is not exact") from error
             owner = allocation_observation(allocation_id, allocation).owner
             if (
-                resource_id(allocation) != allocation_id
-                or allocation.metadata.parent_id != project
+                allocation.metadata.parent_id != project
                 or owner is None
                 or owner.instance_id != compute_id
                 or owner.network_interface_name != nic.name

@@ -202,7 +202,7 @@ def test_missing_explicit_profile_fails_through_standard_auth_owner(tmp_path, mo
     from nebius.aio.cli_config import Config, ConfigError
     from nebius.sdk import SDK
 
-    from nebius_vpngw.nebius_auth import build_operator_sdk_client
+    from nebius_vpngw.nebius.sdk import build_operator_sdk_client
 
     assert SDK  # Load SDK annotations before substituting only its config-file location.
 
