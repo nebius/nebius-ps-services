@@ -114,6 +114,87 @@ def test_complete_bundle_private_and_no_secret_source_or_state_changes(config, t
     assert not list(tmp_path.glob(".vpngw-support-*"))
 
 
+def _large_ruleset_rows(monkeypatch) -> list[dict]:
+    """Guest rows for a gateway whose `nft -j list ruleset` line is past the line limit."""
+    from nebius_vpngw.support_bundle.redaction import LINE_LIMIT
+
+    rules = [
+        {
+            "rule": {
+                "family": "inet",
+                "table": "vpngw",
+                "chain": "forward",
+                "handle": index,
+                "expr": [
+                    {
+                        "match": {
+                            "op": "==",
+                            "left": {"payload": {"protocol": "ip", "field": "saddr"}},
+                            "right": f"10.{index // 256}.{index % 256}.0/24",
+                        }
+                    },
+                    {"accept": None},
+                ],
+            }
+        }
+        for index in range(600)
+    ]
+    rules[0]["rule"]["comment"] = "password=SUPER_PRIVATE_RULE"
+    ruleset = json.dumps({"nftables": rules}, separators=(",", ":")).encode()
+    assert len(ruleset) > LINE_LIMIT
+    policy = b"src 10.0.0.0/8 dst 0.0.0.0/0 " * 3000  # one text line, not JSON
+
+    def command(argv, **_kwargs):
+        if argv[:2] == ["nft", "-j"]:
+            return ruleset + b"\n", "ok", 0
+        if argv[:3] == ["ip", "xfrm", "policy"]:
+            return policy + b"\n", "ok", 0
+        return b"", "ok", 0
+
+    monkeypatch.setattr(probe, "bounded_command", command)
+    monkeypatch.setattr(probe, "read_regular", lambda path: b"{}")
+    monkeypatch.setattr(probe.time, "sleep", lambda seconds: None)
+    return probe.collect_probe({"since": "2026-01-01", "until": "2026-01-02"})
+
+
+def test_a_one_line_json_document_past_the_line_limit_keeps_an_indented_text_view(monkeypatch):
+    from nebius_vpngw.support_bundle.redaction import LINE_LIMIT
+
+    rows = {row["probe"]: row for row in _large_ruleset_rows(monkeypatch)}
+    firewall = rows["network/firewall"]
+    stdout = firewall["text"]["stdout"]
+    assert firewall["outcome"] == "ok"
+    assert stdout["truncated"] is False and stdout["discarded"] == 0
+    lines = stdout["content"].splitlines()
+    assert len(lines) > 1000 and max(map(len, lines)) < LINE_LIMIT
+    assert '"right": "10.2.87.0/24"' in stdout["content"]  # the last rule
+    # Still redacted line by line.
+    assert "SUPER_PRIVATE" not in stdout["content"] and stdout["redactions"] >= 1
+    # Text that is not a JSON document keeps the per-line limit.
+    assert rows["network/xfrm-policy"]["text"]["stdout"]["truncated"] is True
+
+
+def test_a_large_one_line_firewall_ruleset_does_not_make_the_bundle_partial(
+    config, tmp_path, monkeypatch
+):
+    guest = [row for row in _large_ruleset_rows(monkeypatch) if row["probe"] == "network/firewall"]
+
+    def run(request, timeout):
+        rows, outcome = fake_runner(request, timeout)
+        if request["action"] not in {"artifact", "status", "cloud"}:
+            rows = rows + guest
+        return rows, outcome
+
+    path, code = collector.collect(config, output=tmp_path / "firewall.zip", runner=run)
+    assert code == 0
+    with zipfile.ZipFile(path) as archive:
+        manifest = json.loads(archive.read("manifest.json"))
+        text = archive.read("nodes/0/network/firewall.stdout.txt")
+    rows = [p for p in manifest["probes"] if p.get("file") == "nodes/0/network/firewall.stdout.txt"]
+    assert [row["outcome"] for row in rows] == ["ok"] and rows[0]["bytes"] == len(text) > 0
+    assert b"10.2.87.0/24" in text and b"SUPER_PRIVATE" not in text
+
+
 def test_partial_worker_preserves_successful_node_and_records_failure(config, tmp_path):
     def run(request, timeout):
         if request.get("hostname") == "gateway-1":
@@ -647,6 +728,365 @@ def test_cloud_reads_real_sdk_shapes_cidr_targets_routes_groups_and_operations(m
     targets = [item["probe"] for item in rows if item["probe"].startswith("target/")]
     assert targets == ["target/0", "target/1"]
     assert "PRIVATE_PROVIDER_ERROR" not in output
+
+
+def _vpc_object(cls, identifier, *, parent="project-example", spec=None):
+    from google.protobuf.json_format import ParseDict
+
+    value = cls()
+    metadata = {"parent_id": parent}
+    if identifier:
+        metadata["id"] = identifier
+    ParseDict({"metadata": metadata, "spec": spec or {}}, value.__pb2_message__)
+    return value
+
+
+def _vpc_cloud_run(
+    monkeypatch,
+    capsys,
+    *,
+    replies,
+    recorded=None,
+    instance_count=1,
+    nic_subnet="subnet-one",
+    on_connect=lambda: None,
+):
+    """Run ``worker.cloud()`` against fake VPC clients; return its records in order.
+
+    ``replies`` maps ``"subnet"``, ``"route-table"`` and ``"network"`` to a
+    function of ``(request, **kwargs)`` returning an object with ``wait()``.
+    """
+    import nebius.api.nebius.compute.v1 as c
+    import nebius.api.nebius.vpc.v1 as v
+    from google.protobuf.json_format import ParseDict
+
+    from nebius_vpngw import nebius_auth
+    from nebius_vpngw.deploy import security_groups
+
+    instance = c.Instance()
+    ParseDict(
+        {
+            "metadata": {
+                "id": "computeinstance-one",
+                "parent_id": "project-example",
+                "name": "gateway-0",
+            },
+            "spec": {"network_interfaces": [{"name": "eth0", "subnet_id": nic_subnet}]},
+        },
+        instance.__pb2_message__,
+    )
+
+    def connect(**kwargs):
+        on_connect()  # runs after the cloud deadline is set, before any read
+        return SimpleNamespace(sync_close=lambda: None)
+
+    monkeypatch.setattr(nebius_auth, "build_operator_sdk_client", connect)
+    monkeypatch.setattr(
+        c,
+        "InstanceServiceClient",
+        lambda sdk: SimpleNamespace(
+            get_by_name=lambda request, **kwargs: SimpleNamespace(wait=lambda: instance)
+        ),
+    )
+    for kind, client in (
+        ("subnet", "SubnetServiceClient"),
+        ("route-table", "RouteTableServiceClient"),
+        ("network", "NetworkServiceClient"),
+    ):
+        monkeypatch.setattr(v, client, lambda sdk, get=replies[kind]: SimpleNamespace(get=get))
+    monkeypatch.setattr(security_groups, "capture", lambda sdk, item: ())
+    worker.cloud(
+        {
+            "project_id": "project-example",
+            "gateway_group": {"name": "gateway", "instance_count": instance_count},
+        },
+        None,
+        recorded,
+    )
+    return [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+
+
+@pytest.mark.parametrize("kind", ["subnet", "route-table", "network"])
+@pytest.mark.parametrize("mode", ["raises", "foreign-project", "other-id", "no-id"])
+def test_cloud_vpc_single_reads_keep_unavailable_evidence_for_any_bad_read(
+    monkeypatch, capsys, kind, mode
+):
+    """A failed, foreign or inexact VPC read is the same ``unavailable`` record as ever.
+
+    An id or parent mismatch raises ``ValueError("invalid-data")`` inside the
+    ``try`` and the ``except`` emits ``unavailable``, not ``invalid-data``;
+    that is preserved on purpose. The evidence name is
+    ``cloud/<kind>/<len(seen)>``, numbered across every kind read so far.
+    """
+    import nebius.api.nebius.vpc.v1 as v
+
+    classes = {"subnet": v.Subnet, "route-table": v.RouteTable, "network": v.Network}
+    specs = {"subnet": {"network_id": "network-one"}, "route-table": {"network_id": "network-one"}}
+
+    def good(name):
+        return lambda request, **kwargs: SimpleNamespace(
+            wait=lambda: _vpc_object(classes[name], request.id, spec=specs.get(name))
+        )
+
+    def bad(request, **kwargs):
+        if mode == "raises":
+            raise RuntimeError("PRIVATE_PROVIDER_ERROR")
+        identifier = {"other-id": "someone-elses", "no-id": ""}.get(mode, request.id)
+        parent = "project-other" if mode == "foreign-project" else "project-example"
+        return SimpleNamespace(
+            wait=lambda: _vpc_object(classes[kind], identifier, parent=parent, spec=specs.get(kind))
+        )
+
+    replies = {name: (bad if name == kind else good(name)) for name in classes}
+    if kind == "route-table":
+        records = _vpc_cloud_run(
+            monkeypatch,
+            capsys,
+            replies=replies,
+            instance_count=0,
+            recorded={
+                "route_targets": [
+                    {
+                        "workload_subnet_id": "subnet-one",
+                        "route_table_id": "table-one",
+                        "network_id": "network-one",
+                    }
+                ]
+            },
+        )
+        expected = [("cloud/subnet/1", "ok"), ("cloud/route-table/2", "unavailable")]
+    else:
+        records = _vpc_cloud_run(monkeypatch, capsys, replies=replies)
+        # A failed subnet is not followed by a network read.
+        expected = [
+            ("cloud/instance/0", "ok"),
+            ("cloud/subnet/1", "unavailable" if kind == "subnet" else "ok"),
+            *([("cloud/network/2", "unavailable")] if kind == "network" else []),
+            ("cloud/attachments/0", "ok"),
+        ]
+    assert [(row["probe"], row["outcome"]) for row in records] == expected
+    failed = next(row for row in records if row["outcome"] == "unavailable")
+    assert failed["data"] == {}
+    assert "PRIVATE_PROVIDER_ERROR" not in json.dumps(records)
+
+
+def test_cloud_vpc_reads_use_the_workers_per_read_deadline_and_retry_runner(monkeypatch, capsys):
+    """Package reads carry the options ``read()`` would have given the same request.
+
+    The cloud deadline is 27 seconds from the start; ``on_connect`` moves the
+    clock to 20 seconds, so the subnet read has 7 seconds left and each attempt
+    must carry that bounded allowance, exactly what ``read_vm_ha_cloud`` yields
+    for the worker's own ``request_deadline``. A failure inside ``.wait()`` is
+    retried by that runner, so ``.wait()`` runs inside the issued call.
+    """
+    import nebius.api.nebius.vpc.v1 as v
+
+    from nebius_vpngw.deploy import vm_ha_cloud
+
+    clock = [0.0]
+    monkeypatch.setattr(worker.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(vm_ha_cloud.time, "sleep", lambda seconds: None)
+    attempts = []
+
+    def get_subnet(request, **kwargs):
+        attempts.append(kwargs)
+
+        def wait():
+            if len(attempts) == 1:
+                raise ConnectionError("transient")
+            return _vpc_object(v.Subnet, request.id, spec={"network_id": "network-one"})
+
+        return SimpleNamespace(wait=wait)
+
+    def get_network(request, **kwargs):
+        attempts.append(kwargs)
+        return SimpleNamespace(wait=lambda: _vpc_object(v.Network, request.id))
+
+    records = _vpc_cloud_run(
+        monkeypatch,
+        capsys,
+        replies={
+            "subnet": get_subnet,
+            "route-table": lambda request, **kwargs: None,
+            "network": get_network,
+        },
+        on_connect=lambda: clock.__setitem__(0, 20.0),
+    )
+    assert [(row["probe"], row["outcome"]) for row in records] == [
+        ("cloud/instance/0", "ok"),
+        ("cloud/subnet/1", "ok"),
+        ("cloud/network/2", "ok"),
+        ("cloud/attachments/0", "ok"),
+    ]
+    # The reference: what the worker's own read() hands the SDK for a 7s request budget.
+    expected = vm_ha_cloud.read_vm_ha_cloud(lambda kwargs: kwargs, timeout_provider=lambda: 7.0)
+    assert set(expected) == {"timeout", "auth_timeout", "per_retry_timeout", "retries"}
+    assert expected["retries"] == 1 and expected["timeout"] == pytest.approx(6.8, abs=0.01)
+    assert len(attempts) == 3  # subnet twice (retry inside .wait()), then network
+    for options in attempts:
+        assert set(options) == set(expected)
+        assert options["retries"] == expected["retries"]
+        for name in ("timeout", "auth_timeout", "per_retry_timeout"):
+            # Real elapsed time only shrinks the nested observation budget a little.
+            assert 6.0 < options[name] <= expected[name] + 0.01
+
+
+def test_cloud_vpc_reads_do_not_repeat_a_subnet_already_seen(monkeypatch, capsys):
+    """The ``seen`` set still de-duplicates: a subnet named twice is read once."""
+    import nebius.api.nebius.vpc.v1 as v
+
+    reads = []
+
+    def get_subnet(request, **kwargs):
+        reads.append(request.id)
+        return SimpleNamespace(
+            wait=lambda: _vpc_object(v.Subnet, request.id, spec={"network_id": "network-one"})
+        )
+
+    records = _vpc_cloud_run(
+        monkeypatch,
+        capsys,
+        replies={
+            "subnet": get_subnet,
+            "route-table": lambda request, **kwargs: None,
+            "network": lambda request, **kwargs: None,
+        },
+        recorded={
+            "route_targets": [
+                {"workload_subnet_id": "subnet-one", "route_table_id": "", "network_id": "x"}
+            ]
+        },
+    )
+    assert reads == ["subnet-one"]
+    assert [row["probe"] for row in records] == [
+        "cloud/instance/0",
+        "cloud/subnet/1",
+        "cloud/attachments/0",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("case", "expected"),
+    [
+        ("foreign", ("not-applicable", "ok", {})),
+        ("foreign-denied", ("unavailable", "unavailable", {})),
+        ("foreign-tenant", ("unavailable", "unavailable", {})),
+        ("owned", ("ok", "ok", {})),
+        ("owned-unreadable", ("unavailable", "unavailable", {})),
+        ("foreign-unassigned", ("unavailable", "changed", {"route_table_id": "table-one"})),
+        (
+            "owned-moved",
+            (
+                "ok",
+                "changed",
+                {"route_table_id": "table-one", "observed_route_table_id": "table-two"},
+            ),
+        ),
+        ("foreign-other-network", ("unavailable", "invalid-data", {})),
+    ],
+)
+def test_cloud_workload_routes_are_proven_from_the_route_tables_subnet_list(
+    monkeypatch, capsys, case, expected, workload_iam
+):
+    """Route evidence requires tenant proof. Cross-project subnet data stays private."""
+    import nebius.api.nebius.vpc.v1 as v
+    from google.protobuf.json_format import ParseDict
+
+    def wire(cls, data):
+        value = cls()
+        ParseDict(data, value.__pb2_message__)
+        return value
+
+    parents, _ = workload_iam
+    parents.update({"project-example": "tenant-a", "project-other": "tenant-a"})
+    if case == "foreign-tenant":
+        parents["project-other"] = "tenant-b"
+    foreign = case.startswith("foreign")
+    subnet = wire(
+        v.Subnet,
+        {
+            "metadata": {
+                "id": "subnet-one",
+                "parent_id": "project-other" if foreign else "project-example",
+            },
+            "spec": {"network_id": "network-one"},
+            "status": {
+                "route_table": {"id": "table-two" if case == "owned-moved" else "table-one"}
+            },
+        },
+    )
+    assigned = [] if case in {"foreign-unassigned", "owned-moved"} else ["subnet-one"]
+    table = wire(
+        v.RouteTable,
+        {
+            "metadata": {"id": "table-one", "parent_id": "project-example"},
+            "spec": {
+                "network_id": "network-two" if case == "foreign-other-network" else "network-one"
+            },
+            "status": {"assignment": {"subnets": assigned}, "default": False},
+        },
+    )
+    routes = wire(v.ListRoutesResponse, {"items": [{"metadata": {"id": "route-one"}}]})
+    listed = []
+
+    def list_routes(request, **kwargs):
+        listed.append(request.parent_id)
+        return SimpleNamespace(wait=lambda: routes)
+
+    def read_subnet(request, **kwargs):
+        if case == "foreign-denied":
+            raise _request_error("PERMISSION_DENIED")
+        if case == "owned-unreadable":
+            raise _request_error("INTERNAL")
+        return SimpleNamespace(wait=lambda: subnet)
+
+    monkeypatch.setattr(v, "RouteServiceClient", lambda sdk: SimpleNamespace(list=list_routes))
+    records = _vpc_cloud_run(
+        monkeypatch,
+        capsys,
+        replies={
+            "subnet": read_subnet,
+            "route-table": lambda request, **kwargs: SimpleNamespace(wait=lambda: table),
+            "network": lambda request, **kwargs: pytest.fail("no network read"),
+        },
+        instance_count=0,
+        recorded={
+            "route_targets": [
+                {
+                    "workload_subnet_id": "subnet-one",
+                    "route_table_id": "table-one",
+                    "network_id": "network-one",
+                }
+            ]
+        },
+    )
+
+    subnet_outcome, routes_outcome, changed = expected
+    assert [(row["probe"], row["outcome"]) for row in records] == [
+        ("cloud/subnet/1", subnet_outcome),
+        ("cloud/route-table/2", "ok"),
+        ("cloud/workload-routes/0", routes_outcome),
+    ]
+    evidence = records[-1]["data"]
+    if routes_outcome == "ok":
+        assert listed == ["table-one"]
+        assert evidence["items"][0]["metadata"]["id"] == "route-one"
+    else:
+        assert listed == [] and evidence == changed
+    if subnet_outcome != "ok":
+        assert records[0]["data"] == {}
+
+
+def _request_error(code: str) -> Exception:
+    """A typed Nebius SDK ``RequestError`` with status ``code``."""
+    import grpc
+    from nebius.aio.service_error import RequestError, RequestStatusExtended
+
+    return RequestError(
+        RequestStatusExtended(
+            getattr(grpc.StatusCode, code), "PRIVATE_PROVIDER_ERROR", [], "request", "trace", []
+        )
+    )
 
 
 def test_changed_configuration_and_boot_are_reported(config, tmp_path):

@@ -145,3 +145,26 @@ def wait_nebius_operation(
         status_suffix = f" status={status}" if status is not None else ""
         raise RuntimeError(f"{action} failed.{status_suffix}")
     return operation
+
+
+# Statuses that prove the provider refused a request, so it created nothing.
+_REFUSED_STATUS_NAMES = frozenset(
+    {"PERMISSION_DENIED", "UNAUTHENTICATED", "INVALID_ARGUMENT", "NOT_FOUND", "FAILED_PRECONDITION"}
+)
+
+
+def provider_refused_request(exc: BaseException) -> bool:
+    """Return whether ``exc`` (or its cause) is a definite provider refusal.
+
+    Timeouts, cancellations and unavailable errors are not refusals: the request
+    may still have been accepted.
+    """
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        code = getattr(getattr(current, "status", None), "code", None)
+        if getattr(code, "name", "") in _REFUSED_STATUS_NAMES:
+            return True
+        current = current.__cause__ or current.__context__
+    return False

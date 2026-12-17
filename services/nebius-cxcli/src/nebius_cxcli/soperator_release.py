@@ -618,11 +618,36 @@ def soperator_documentation_link_blob(relative: str, target: str) -> bytes:
     the target is a distinct regular root document in the same source tree.
     """
 
-    if relative == target or any(
-        not re.fullmatch(r"[A-Za-z0-9_.-]+\.md", value) for value in (relative, target)
+    if soperator_tooling_link(relative):
+        # Kept as the inert text Git stores for a link. Nothing reads these paths.
+        if not target or target.startswith("/") or "\0" in target or len(target) > 1024:
+            raise ValueError(f"unsupported release tooling link: {relative!r}")
+        return target.encode("utf-8")
+    name = relative.rsplit("/", 1)[-1]
+    if name == target or any(
+        not re.fullmatch(r"[A-Za-z0-9_.-]+\.md", value) for value in (name, target)
     ):
         raise ValueError(f"unsupported release documentation link: {relative!r}")
     return target.encode("utf-8")
+
+
+def soperator_document_link_target(relative: str, target: str) -> str:
+    """Return the tree path a Markdown alias points at: a file in its own folder."""
+
+    folder, separator, _name = relative.rpartition("/")
+    return f"{folder}{separator}{target}"
+
+
+# Directories that hold editor and coding-agent settings of the upstream repository.
+# cxcli never reads them, so a link there cannot reach charts, scripts or runtime files.
+_TOOLING_LINK_ROOTS = frozenset({".claude", ".agents", ".codex", ".cursor"})
+
+
+def soperator_tooling_link(relative: str) -> bool:
+    """Return whether ``relative`` is a link inside a developer-tooling directory."""
+
+    parts = relative.split("/")
+    return len(parts) > 1 and parts[0] in _TOOLING_LINK_ROOTS
 
 
 def verify_soperator_source_git_tree(
@@ -672,7 +697,9 @@ def verify_soperator_source_git_tree(
         if entry.mode == "120000":
             target = content.decode("utf-8")
             soperator_documentation_link_blob(relative, target)
-            target_entry = expected.get(target)
+            if soperator_tooling_link(relative):
+                continue
+            target_entry = expected.get(soperator_document_link_target(relative, target))
             if target_entry is None or target_entry.mode not in {"100644", "100755"}:
                 raise ValueError("release documentation link target must be a regular document")
 

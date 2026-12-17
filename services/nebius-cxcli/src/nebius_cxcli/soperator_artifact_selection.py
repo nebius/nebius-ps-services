@@ -229,13 +229,17 @@ def build_required_snapshot(
             own_key = source_names.get(name) if repository == source.registry else None
             if name in source_names and own_key is None:
                 raise ValueError(f"Source chart {name} has a conflicting repository")
-            key = (
-                own_key
-                or resolver._THIRD_PARTY_KEY_BY_CHART.get(name)
-                or resolver._artifact_key(*identity)
+            # The adapter key belongs to the chart a rendered HelmRelease consumes. A
+            # packaging dependency with another identity (Soperator 5 packages upstream
+            # kruise while the umbrella installs its own build) gets a content key.
+            adapter_key = (
+                None
+                if reason.startswith("dependency:")
+                else resolver._THIRD_PARTY_KEY_BY_CHART.get(name)
             )
+            key = own_key or adapter_key or resolver._artifact_key(*identity)
             if key in third_party:
-                if name in resolver._THIRD_PARTY_KEY_BY_CHART:
+                if adapter_key is not None:
                     raise ValueError(f"ambiguous authorities for adapter chart {name}")
                 key = resolver._artifact_key(*identity)
             metadata = source.charts[own_key] if own_key else None

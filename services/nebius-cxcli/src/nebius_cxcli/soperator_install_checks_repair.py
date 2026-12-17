@@ -159,7 +159,7 @@ def collector_repair_candidate(previous: Mapping[str, bytes]) -> dict[str, bytes
         values, _documents(previous["soperator-nebius-adapter.yaml"])
     )
     existing = yaml.safe_load(targets[0]["patch"])
-    if existing[-len(operations) :] == operations:
+    if not operations or existing[-len(operations) :] == operations:
         return dict(previous)
     if any(
         str(x.get("path", "")).startswith(

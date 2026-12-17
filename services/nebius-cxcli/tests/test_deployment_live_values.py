@@ -98,3 +98,71 @@ def test_projected_values_keep_only_overrides_of_the_installed_release_defaults(
     }
     assert _without_defaults(live, {}) == live
     assert _without_defaults({"empty": {}}, {"empty": {}}) == {}
+
+
+@pytest.mark.parametrize("profile", ["standard", "fast-dev-test"])
+def test_values_read_from_a_4x_cluster_compile_for_soperator_5(profile):
+    """An upgrade compiles the installed cluster's values for the target generation."""
+    from nebius_cxcli.soperator_deployment_profile import WAIVED_CHECKS, WAIVED_CHECKS_V5
+    from soperator_fixtures import sample_snapshot
+
+    old = _values()
+    old["deploymentProfile"] = profile
+    old["soperator-activechecks"] = {
+        "enabled": True,
+        "checks": {"ensure-healthy-nodes": {"runAfterCreation": True}},
+    }
+    upstream, _ = compile_upstream_soperator_values(old, release=_RELEASE)
+    docs, _ = render_soperator_adapter_documents(old, release=_RELEASE)
+    adapter = soperator_adapter_state_from_documents(docs)
+    target = sample_snapshot(release="5.0.0")
+    restored = authored_values(copy.deepcopy(old), upstream, adapter, release=target)
+    checks = restored.get("soperator-activechecks", {}).get("checks", {})
+    # Authored intent survives; switches the 4.x profile generated do not.
+    assert checks.get("ensure-healthy-nodes") == {"runAfterCreation": True}
+    assert not (set(checks) & (set(WAIVED_CHECKS) - {"ensure-healthy-nodes"}))
+    assert "enroot-cleanup" not in checks
+    compiled, _ = compile_upstream_soperator_values(restored, release=target)
+    if profile == "fast-dev-test":
+        assert set(compiled["cxcliDiagnostics"]["waived"]) == set(WAIVED_CHECKS_V5)
+    else:
+        assert "cxcliDiagnostics" not in compiled
+    # The same-generation round trip is unchanged.
+    same = authored_values(copy.deepcopy(old), upstream, adapter, release=_RELEASE)
+    assert compile_upstream_soperator_values(same, release=_RELEASE)[0] == upstream
+
+
+@pytest.mark.parametrize("profile", ["standard", "fast-dev-test"])
+def test_values_read_from_a_soperator_5_cluster_round_trip(profile):
+    """A later deploy on Soperator 5 reads its own translated values back."""
+    from nebius_cxcli.soperator_config_materialization import (
+        _SOPERATOR_NODESET_RUNTIME_MOUNTS,
+        _materialize_soperator_nodeset_runtime_mounts,
+    )
+    from nebius_cxcli.soperator_worker_docker import materialize_worker_docker
+    from soperator_fixtures import sample_snapshot
+
+    target = sample_snapshot(release="5.0.0")
+    saved = _values()
+    saved["deploymentProfile"] = profile
+    _materialize_soperator_nodeset_runtime_mounts(saved)
+    materialize_worker_docker(saved)
+    upstream, _ = compile_upstream_soperator_values(saved, release=target)
+    cluster = upstream["slurmCluster"]["overrideValues"]["clusterName"]
+    live_node = upstream["nodesets"]["overrideValues"]["nodesets"][0]
+    names = [
+        mount.get("volumeSource", {}).get("configMap", {}).get("name")
+        for mount in live_node["slurmd"]["volumes"]["customVolumeMounts"]
+    ]
+    assert f"{cluster}-slurm-scripts" in names
+    docs, _ = render_soperator_adapter_documents(saved, release=target)
+    adapter = soperator_adapter_state_from_documents(docs)
+    restored = authored_values(copy.deepcopy(saved), upstream, adapter, release=target)
+    # The saved, release-independent shape comes back, so materialization accepts it.
+    _materialize_soperator_nodeset_runtime_mounts(restored)
+    materialize_worker_docker(restored)
+    mounts = restored["nodesets"][0]["slurmd"]["volumes"]["customVolumeMounts"]
+    assert mounts[: len(_SOPERATOR_NODESET_RUNTIME_MOUNTS)] == list(
+        _SOPERATOR_NODESET_RUNTIME_MOUNTS
+    )
+    assert compile_upstream_soperator_values(restored, release=target)[0] == upstream

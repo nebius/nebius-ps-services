@@ -381,18 +381,19 @@ def test_fast_accepts_future_release_and_changed_disabled_scripts(frozen_charts)
     _, _, source = frozen_charts
     values = values_for(1)
     values["deploymentProfile"] = "fast-dev-test"
-    snapshot = sample_snapshot(release="9.9.9")
+    # A later release of the same generation; 5.x has its own reviewed inventory.
+    snapshot = sample_snapshot(release="4.9.9")
     compiled, _ = compile_upstream_soperator_values(values, release=snapshot)
     for directory in ("soperator-activechecks", "slurm-cluster"):
         chart = source / "helm" / directory
         metadata = chart / "Chart.yaml"
         doc = yaml.safe_load(metadata.read_text())
-        doc.update(version="9.9.9", appVersion="9.9.9")
+        doc.update(version="4.9.9", appVersion="4.9.9")
         metadata.write_text(yaml.safe_dump(doc))
         defaults = chart / "values.yaml"
         doc = yaml.safe_load(defaults.read_text())
         key = "k8sJob" if directory == "soperator-activechecks" else "slurmd"
-        doc["images"][key] = "registry.example.invalid/native:9.9.9"
+        doc["images"][key] = "registry.example.invalid/native:4.9.9"
         defaults.write_text(yaml.safe_dump(doc))
         script = chart / (
             "scripts/ssh-check.sh"

@@ -202,7 +202,13 @@ def test_initial_binding_plan_uses_existing_route_and_credential_discovery(
         "infrastructure": s.original["infrastructure"],
         "policy": NS(mapping=lambda: s.original["policy"]),
     }
-    monkeypatch.setattr(runtime, "Discovery", lambda *a: NS(observe=lambda: observed))
+    admissions = []
+
+    def discovery(*args, admitted_foreign):
+        admissions.append(admitted_foreign)
+        return NS(observe=lambda: observed)
+
+    monkeypatch.setattr(runtime, "Discovery", discovery)
     credentials = deepcopy(s.desired.route_runtime["credentials"])
     credentials.pop("recovery")
     credentials["action"] = "reuse"
@@ -214,6 +220,9 @@ def test_initial_binding_plan_uses_existing_route_and_credential_discovery(
     assert "credentials" not in scope["intent"]
     assert scope["credentials"] == credentials
     assert enrollment.call_args.args[2] is None
+    # A new runtime binding is the workstation's: every workload subnet of
+    # another project it would select (REQ-048).
+    assert admissions == [None]
 
 
 def test_foreign_writer_blocks_replacement_without_importing_routes(transfer):

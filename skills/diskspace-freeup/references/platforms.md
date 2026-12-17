@@ -24,6 +24,32 @@ Docker endpoints and missing visibility remain report-only for affected data.
 
 ## Plain-artifact helper protocol
 
+Protection has three separate roles. Credentials, configuration, application data,
+browser profiles and runtime resources are protected subtrees/files. Agent homes
+and XDG state roots are protected containers: the root cannot be removed, but exact
+eligible completed artifacts below it retain their existing retirement route.
+All `~/Library` remains excluded from raw artifact deletion, including caches.
+
+The helper preserves default paths as well as selected overrides. It validates
+XDG config/data/state/runtime/cache roots; agent homes; GNUPGHOME, DOCKER_CONFIG,
+DOCKER_CERT_PATH, AZURE_CONFIG_DIR, CLOUDSDK_CONFIG; AWS configuration/credential
+files, GOOGLE_APPLICATION_CREDENTIALS and the platform-delimited KUBECONFIG list.
+Model locations HF_HOME, HF_HUB_CACHE, HF_DATASETS_CACHE and TORCH_HOME stay
+protected. Configured command-line paths and other application-specific locations
+still require caller discovery and repeated `--protect` arguments. Never execute
+configuration or dump credential contents during discovery.
+
+Unset/empty XDG roots use their documented defaults; runtime has no invented
+default. Relative, dot-component, linked or inaccessible protection paths hold
+mutation. Validate defaults too: a linked `.ssh` must not leave its destination
+unprotected. File overrides are validated as files, not opened as directories;
+nonexistent paths remain protected after validation of existing ancestors.
+Overlap checks also compare no-follow filesystem identities: alternate case or
+Unicode spellings cannot bypass protections on insensitive filesystems, while
+distinct paths remain distinct on sensitive filesystems. Mount guards apply the
+same identity check to alternate spellings. Reserved secret/summary names are
+matched conservatively without case distinctions.
+
 These are private helper actions, not public skill flags. They do not determine
 semantic safety. Before preparing a candidate, finish the cleanup-policy checks
 and maintain owner-level quiescence for the whole removal. Include every
@@ -33,7 +59,9 @@ dependencies. Missing owner/dependency evidence means do not call `retire`.
 1. Run `prepare --scope ABSOLUTE_OWNED_PARENT --target ABSOLUTE_CHILD` with
    repeated `--protect ABSOLUTE_PATH` arguments. The scope must be a safe owned
    descendant of the user's home or canonical `/tmp`, not either root itself.
-   Target is one strict descendant directory. This action is read-only.
+   Target is one strict descendant directory. This action is read-only. The
+   schema-v2 snapshot binds the complete normalized protection context; old
+   snapshots or changed protection settings require fresh preparation.
 2. Capture its JSON snapshot in memory or small owner-only private scratch.
    It binds target identity, complete metadata fingerprint, mounts and protected
    paths. It expires after ten minutes. Fingerprints are metadata checks, not
@@ -64,6 +92,28 @@ The helper refuses root execution, system storage, protected-path overlaps,
 embedded Git metadata, summaries, likely secret files, lock files, special files,
 foreign ownership and shared-writable entries. These refusals are not invitations
 to bypass it with another deletion mechanism.
+
+## Native cache path preflight
+
+Use `check-cache-path ABSOLUTE_CACHE --protect ABSOLUTE_DEPENDENCY` with every
+discovered protection before a native package-cache effect. This private action
+is read-only and executes no package manager. Check the actual affected cache
+subtree, not an unrelated parent: npm verification targets `_cacache`, while
+installed `_npx` runtimes remain protected. Never invent a host path for Docker
+objects or apply this filesystem action to their shared backing store.
+
+`path_preconditions_pass` means only that the observed path passed normalization,
+protection-overlap, owner/mode, link, Git and mount checks. It does not inspect
+all contents, prove unused status, establish quiescence or authorize deletion.
+Recheck immediately before the native effect and maintain owner quiescence.
+Cache overlap with agent/state roots or persistent data refuses even when exact
+completed-artifact retirement elsewhere within those containers is permitted.
+Do not reroute a refusal through `prepare`/`retire` or raw deletion.
+
+Ordinary native caches under `~/Library/Caches` may pass this preflight; raw
+artifact deletion under `~/Library` still refuses. System paths, protected
+application containers and unresolved aliases remain held. The helper never
+follows links during deletion or rewrites protection settings to make progress.
 
 ## Verification and limitations
 

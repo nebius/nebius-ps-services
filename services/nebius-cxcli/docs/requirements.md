@@ -138,7 +138,7 @@ Soperator clusters.
   Global exact GPU selectors ignore driverless groups, exact per-group driverless overrides fail, ambiguous group aliases fail, provider inventory order is canonical, and every tuple is revalidated immediately before its individual group mutation. Each desired-positive GPU group requires exactly one non-skipped successful scoped CUDA report. Final completion refreshes and proves Flux sources/graph before runtime validation, then rechecks the graph and exact all-group count/resource-version snapshot afterward; any capacity or identity change retries final readiness. Provider compatibility reports a Nebius drivers preset, not an exact NVIDIA driver build; the bounded CUDA canary proves execution and retains an attempt-unique SHA-256-bound report but does not claim exact host-driver or runtime-CUDA versions. A failed replay cannot overwrite last-known-good report artifacts, and a completed campaign replaces last-known-good final evidence only after successful revalidation.
   When all target GPUs are already allocated to Slurm workers, the bounded CUDA canary must map each selected node to exactly one Ready `slurmd` pod owned by the selected Soperator instance and requesting every advertised node GPU, then produce a non-skipped report only after `nvidia-smi` returns one inventory row per advertised GPU and CUDA Driver API initialization passes there.
   Final source and graph proof resolves the selected target's Flux directory rather than the project-wide Flux root.
-- AC-015: `migrate node-group` is the only guarded platform, hardware preset, CPU/GPU kind, GPU-cluster, reservation, or fabric migration path. It has no `upgrade node-group` alias. For one Terraform-managed source group it creates a permanently named replacement, proves readiness, enters source-worker-scoped Slurm maintenance before dual placement, applies placement through a migration-owned Flux path without invoking Soperator upgrade receipts or supervision, cuts workloads over, retires the source, restores autoscaling and its own maintenance, proves replacement-only provider state and a final Terraform no-op, and records a durable forward-only receipt once cutover starts. Its receipt, report, recovery, config-generation chain, and maintenance journal are independent of `soperator upgrade`.
+- AC-015: `migrate node-group` is the only guarded platform, hardware preset, CPU/GPU kind, GPU-cluster, reservation, or fabric migration path. It has no `upgrade node-group` alias. For one Terraform-managed source group it creates a permanently named replacement, proves readiness, enters source-worker-scoped Slurm maintenance before dual placement, applies placement through a migration-owned Flux path without invoking Soperator upgrade receipts or supervision, cuts workloads over, retires the source, restores autoscaling and its own maintenance, proves replacement-only provider state and a final Terraform no-op, and records a durable forward-only receipt once cutover starts. Its receipt, report, recovery, config-generation chain, and maintenance journal are independent of `soperator upgrade`. Before maintenance begins, `--abandon --approve` gives the migration up: it removes the replacement from configuration and provider state, keeps the source group, and sets the receipt aside so a new migration can start; after that point only forward completion is offered. Node-group migration and node-template upgrade apply an exact saved Terraform plan; next to a WireGuard gateway that plan is admitted only when it leaves every resource of every configured gateway unchanged.
 - AC-016: `upgrade node-template` remains the in-place rolling path for Kubernetes version, node OS, and Nebius-image GPU driver preset on existing node-group identity. `soperator upgrade` composes that ownership boundary for a whole managed Soperator cluster; it never changes hardware or fabric. Admission must classify exactly one infrastructure authority: cxcli-managed targets use Terraform for every MK8s/control-plane/node-template/OS/provider-driver mutation, while onboarded targets use Nebius provider APIs under the same shared admitted deployment campaign. The exact ownership-selected backend and internal provider authority are frozen in the campaign digest. There is no backend override, cross-backend fallback, or backend switch during recovery; both authorities share only the Soperator release/Flux path.
 - AC-017: Long-running upgrade discovery, release verification, compatibility, admission, operation-authority acquisition, maintenance entry, provider, Flux, runtime, and restoration phases emit progress on stderr without changing stdout plans or results. The static plan renders every adjacent Kubernetes transition beginning at the observed source minor, while the provider table labels destination-minor rows as target compatibility. A terminal uses one left status slot whose spinner becomes a green success check, red failure mark, or dim skip mark in place; each completed row and its elapsed time is committed to terminal scrollback, while the live surface contains only the active phase and invocation stop notices use the same stderr console. Non-TTY logs use stable ANSI-free phase records plus at most sixteen deduplicated `INFO` milestones per phase. Expired cluster-Lease takeover reports its bounded prior-writer quiescence proof, and maintenance entry reports partition pause, active-job handling, reservation creation, and barrier convergence without changing their safety gates; repeated barrier passes share one non-TTY milestone key while continuing to update the terminal row. The outer maintenance renderer pauses reentrantly while a Slurm table, live dashboard, or prompt owns the terminal, resumes afterward, and always resets its pause binding. Flux controller manifest, rollout, and migration subprocesses never write successful resource chatter through the live renderer: cxcli captures it and reports bounded apply counts, controller totals, and migration counts grouped by kind. Parsing and progress callbacks are presentation-only; command return codes, authority checks, timeouts, migration order, and API postconditions remain authoritative. Normal campaign output is bounded by node-group count, with exactly one row per group containing the complete frozen per-target compatibility path; exact node evidence remains owner-only. Failures show bounded sanitized diagnostics and interruptions leave no false success state or orphaned live display.
 
@@ -382,8 +382,8 @@ the current controller's metrics and logs.
 - AC-001: Upgrade completion verifies Flux or Helm revisions, SlurmCluster readiness, workloads, PVCs, NFS mounts, active checks, and expected product behavior, with no telemetry phase or observability credential lifecycle.
 - AC-002: `soperator status CONFIG --target TARGET --verify-observability` reuses the exact validated live Kubernetes context; the flag implies the existing live-by-default status behavior and is incompatible with `--no-live`.
 - AC-003: The verifier requires a project-scoped Prometheus sample no older than five minutes and a Loki record bound to the exact current Soperator Pod UID since that Pod started, polling for at most 60 seconds at 10-second intervals.
-- AC-004: The verifier obtains one short-lived token from the operator's existing Nebius CLI profile, tries non-browser authentication first, and may retry through browser SSO only for an explicitly interactive TTY invocation.
-- AC-005: Verification creates no IAM identity, role grant, static key, runtime service-account fallback, Kubernetes Secret, or cluster mutation. `NEBIUS_IAM_TOKEN`, cxcli delegated identities, and project runtime service-account credentials are not accepted as operator-verifier fallback.
+- AC-004: The verifier obtains one short-lived token from the identity cxcli is already running as, on a workstation and in automation alike. It never starts a browser login and never asks the operator to select a profile.
+- AC-005: Verification creates no IAM identity, role grant, static key, Kubernetes Secret, or cluster mutation beyond what the running identity already has.
 - AC-006: Every completed verification attempt writes a separate atomic owner-only receipt containing only release, timestamps, safe counts, typed outcome, credential-source label, and hashed target, workload, endpoint, and query identities. It never changes or supersedes an install, upgrade, destroy, or recovery receipt.
 - AC-007: Authentication, authorization, backend, and missing-evidence failures return nonzero with sanitized `authentication-unavailable`, `authorization-denied`, `backend-unavailable`, or `evidence-missing` status. They never change upgrade completion. Grafana dashboard validation remains a separate broader workflow.
 
@@ -398,7 +398,7 @@ the current controller's metrics and logs.
 #### Validation Method
 
 Query the validated live Kubernetes target and the direct Nebius Prometheus and
-Loki read authorities with the existing operator identity.
+Loki read authorities with the running identity.
 
 #### Test Method
 
@@ -626,10 +626,11 @@ credentials, or persisting secret material.
 - AC-004: Credential delivery records a secret-free destination and operation marker before delivery. Recovery independently classifies the destination as delivered, not delivered, or ambiguous; delivered or ambiguous credentials are retained, and only a monotonic, independently proved not-delivered outcome compensates exact operation-created credentials in reverse order. Destination absence alone is ambiguous because it cannot distinguish never-delivered from delivered-then-removed. Failed compensation or ambiguous delivery blocks another credential creation for that scope; reusable service accounts, groups, memberships, permits, and roles are retained.
 - AC-005: User-facing documentation and relevant help identify the product as SecretStash while explicitly retaining `mysterybox` as the Nebius CLI, API, Terraform, configuration, and manifest service identifier.
 - AC-006: Canonical runtime authentication automatically and idempotently ensures one strictly owned project service account with exactly project `admin`, sufficient for rendered IAM and node service-account attachment, without tenant-scoped permits. Ordinary project commands, including `create`, validate the cached key before IAM reconciliation and reuse a healthy account and key without operator authentication. Confirmed managed group, membership, or project-role drift is reconciled under available operator IAM authority, bound to the cached service-account ID, then verified with canonical runtime credentials before downstream writes; no separate `auth` command is required. When canonical IAM reads return typed permission denial, operator read-only inspection must prove managed drift before repair. Establish the desired role before deleting exact obsolete managed project permits. Foreign scope, membership, identity, or unclassified provider failures fail closed without automatic repair. Deployment preview and CI imports enforce the identity contract read-only. Missing operator authority produces a sanitized actionable failure without credential rotation or duplicate identity creation. SDK token-refresh timeouts, including empty-message Python timeout exceptions, have concise credential-free diagnostics during ordinary commands; bounded retry ownership and terminal failures remain with the SDK and calling operation.
+- AC-007: Cached runtime credentials recover without operator action: a cached key that IAM no longer has is replaced, and a re-created service account receives a new Object Storage key instead of the previous account's. Lifecycle rendering keeps the provider lock file of every Terraform root so an interrupted operation can resume. A Terraform plan that could not establish a connection to the provider API is retried a bounded number of times; answers from the API and every apply are never retried.
 
 #### Negative Criteria
 
-- NC-001: Do not use sequential best-effort writes, rollback over a foreign edit, or store file contents in a transaction journal.
+- NC-001: Do not use sequential best-effort writes, rollback over a foreign edit, or store file contents in a transaction journal. An interrupted generated-directory swap with both output and backups present retains every directory and fails closed; reports, trust files and rendered-looking contents are not proof of completed promotion.
 - NC-002: Do not delete pre-existing or ambiguously owned IAM resources, and do not trigger credential compensation from explicit observability verification or unrelated post-commit failures.
 - NC-003: Do not rename or alias executable `mysterybox` identifiers.
 
@@ -1744,7 +1745,7 @@ Operators choose Nebius-managed telemetry by default or a complete in-cluster st
 - AC-003: Retain distinct OTLP gateway and node-log collector components with clear names. Report effective producer transport and resolved project/region. Preserve supported Nebius metadata/IAM discovery, stable-label scraping and custom destination credential isolation. Prometheus application metrics and instrumented OTLP/gRPC traces are supported; generic OTLP metrics are not implied.
 - AC-004: General PostgreSQL is a Database app with user-owned settings and Secret references. A separately identified Grafana PostgreSQL dependency alone receives Grafana users, authentication and ingress policy. Reject ambiguous old bindings before mutation; retain data and credentials through explicit migration.
 - AC-005: Collector changes use a target-bound resumable prepare/quiesce/activate/verify handover. Never leave competing collectors active for the same signal. New configurations advertise a stable trace ingress; existing owner-specific client endpoints require explicit reconfiguration. Preserve local data and checkpoints on failure.
-- AC-006: Required deployment validation emits bounded current-run metric/log/trace probes through actual collection paths, queries selected backends and the correct Grafana datasources, and binds evidence to project, target, generation and time. Managed Grafana uses an explicitly selected human IAM profile and verified project datasource identity, separate from producer/backend identities. Missing or skipped required proof fails validation without rolling back resources.
+- AC-006: Required deployment validation emits bounded current-run metric/log/trace probes through actual collection paths, queries selected backends and the correct Grafana datasources, and binds evidence to project, target, generation and time. Managed mode is verified by reading the Nebius storage backends directly with the identity cxcli is already running as; no hosted Grafana portal, personal profile or operator question is involved, and Grafana query evidence applies only to in-cluster stores. Removal of the check's own probe workload is retried a bounded number of times and a failed removal reports its reason. Missing or skipped required proof fails validation without rolling back resources.
 - AC-007: Screen, JSON and Markdown report the same per-signal readiness, delivery and Grafana evidence. Report configured, ready, verified and unavailable distinctly; never infer ingestion from workload or datasource health alone. Preflight read access where feasible, bound requests/polling, sanitize errors and clean only owned probe resources.
 
 #### Negative Criteria
@@ -1863,7 +1864,7 @@ updates for an existing gateway without replacing its resources or credentials.
 - AC-001: One guest implementation owns initial and subsequent networking. Default MTU is min(1420, uplink MTU minus 80); explicit integer MTU is 1280..1420 and cannot exceed that limit. Persist the effective MTU in server/client configurations and scoped bidirectional TCP MSS rules without duplication.
 - AC-002: Preserve exact applied bootstrap per owned generation independently of mutable networking assets. Keep VM/disk replacement guards, validate ownership and immutable artifact digests, and keep previews read-only. Reject unsupported frozen-input changes.
 - AC-003: Authenticated in-place reconciliation and same-client refresh preserve keys, peers, addresses and route overrides. Fence concurrent writers; missing keys fail without generation. Retry and rollback preserve authoritative state.
-- AC-004: Automatically verify matching connected clients during deploy; missing or ambiguous prerequisites remain pending. Exercised route, MTU, TLS or authentication failures return nonzero while preserving infrastructure success. Explicit verification requires current private endpoint/CA, intended tunnel, nonanonymous identity, uncompressed complete discovery response larger than 4096 bytes and peer transfer evidence. Never activate VPN or change global kubeconfig implicitly.
+- AC-004: Automatically verify matching connected clients during deploy; missing or ambiguous prerequisites remain pending. When several active tunnels carry the same client address, the tunnel that carries the client's routes is the intended one. Exercised route, MTU, TLS or authentication failures return nonzero while preserving infrastructure success. Explicit verification requires current private endpoint/CA, intended tunnel, nonanonymous identity, uncompressed complete discovery response larger than 4096 bytes and peer transfer evidence. Never activate VPN or change global kubeconfig implicitly.
 - AC-005: Publish separate durable client outcomes without secrets or response bodies. No Kubernetes target adds no Kubernetes dependency. Verify recovery, original kubectl behavior, reconnection and a second deployment with unchanged resource and credential identities.
 
 #### Negative Criteria
@@ -1980,5 +1981,167 @@ Compare selected test inventories and repeated work; report observed timings and
 separate local checks from deployed qualification without claiming unrun tests.
 
 <!-- /REQUIREMENT: REQ-055 -->
+
+<!-- REQUIREMENT: REQ-056 status=active priority=P1 type=reliability -->
+### REQ-056: Fail safely and report truthfully across lifecycle commands
+
+#### User Story
+
+Operators need every lifecycle command to tell an unknown result apart from an
+absent resource, to act only on what they selected, and to report what happened.
+
+#### Acceptance Criteria
+
+- AC-001: A failed or timed-out read is never treated as "absent" or "ready" when
+  that answer leads to a deletion, a release of held work or a passed check.
+- AC-002: An interactive selection changes only the selected component, and a
+  removal that routing would add back is refused with the routing hint.
+- AC-003: A request the provider definitely refused leaves no marker that blocks
+  the same project later; an ambiguous outcome keeps the fail-closed behaviour.
+- AC-004: Before any destroy resubmission, including when an operation was not
+  located, revalidate the approved resource and cluster/PVC scope without
+  expansion. Reuse the original request key for ambiguous submission recovery;
+  poll a recovered operation without resubmitting it. An empty operation list
+  does not prove nonacceptance. Stop when required evidence cannot be read.
+- AC-005: A node group scaled to zero completes a node-template upgrade.
+- AC-006: An interrupted `generated/` swap is recovered on the next render, and
+  bootstrap files that render does not own are kept by every publication path.
+- AC-007: Grafana validation checks only dashboards whose datasource the target
+  has, and deploy can repair a Grafana release that is not Ready.
+- AC-008: Completion messages and reports list only what the command acted on.
+- AC-009: An unfinished deployment resumes its immutable saved generation and
+  frozen backend in a private execution workspace. Discovery survives newer
+  working manifests; source, generated files, runtime state and existing reports
+  remain intact. Ambiguous or corrupt attempts fail before mutation.
+- AC-010: Pre-maintenance node-group abandonment records its exact rollback and
+  deletion authority before mutation, recovers configuration publication across
+  interruption, and applies only an inspected saved plan deleting its owned
+  replacement and exclusively owned unused GPU cluster. Preserve the source and
+  unrelated infrastructure; verify absence and a final no-op before completion.
+  Forward execution refuses an operation whose abandonment has begun.
+- AC-011: In-place rootfs refresh binds admission, physical storage, image,
+  population Job and Pod identities to its operation. Completed population and
+  activation require exact checkpointed evidence; consumers or labels alone
+  never prove completion. Lost acknowledgements reconcile the exact intent;
+  missing bound identities, failures and drift pause without repopulation. Activated native workers require API-group-aware controller readback, exact StatefulSet and NodeSet UIDs, the admitted cluster binding and the target jail claim; foreign or replaced controllers never authorize activation.
+- AC-012: WireGuard client generation resolves its client identity and output
+  directory before enrollment, then protects both the final credential path and
+  temporary publication paths before enrollment and secret writes. Already
+  ignored untracked destinations need no ignore edit; otherwise append narrow
+  anchored rules preserving user rules. Reject tracked destinations even with
+  force, and verify the actual temporary file before writing credentials.
+- AC-013: Unsupported unfinished migration records and refresh attempts missing
+  required ownership or population evidence remain untouched and fail before
+  mutation, without inferred authority or compatibility shims.
+
+#### Negative Criteria
+
+- NC-001: Never print a credential in an error, including one inside a remote URL.
+- NC-002: Never send Grafana admin credentials to a public or proxied endpoint.
+- NC-003: Never accept a plain `http://` chart repository or drop a module version
+  that cannot be used as a Git ref.
+
+#### Validation Method
+
+Focused regressions in `tests/test_code_review_regressions.py`, the unit suite and
+the quality gates, followed by live replay in the dedicated test project.
+
+#### Test Method
+
+Each regression is observed failing before its repair where the defect can be
+reproduced without a cluster; cloud-facing repairs are replayed live.
+
+#### Evaluation Method
+
+Report per finding whether it is fixed, by design, deferred or not reproduced, and
+separately which repairs were replayed live and which are covered by tests only.
+
+<!-- /REQUIREMENT: REQ-056 -->
+
+<!-- REQUIREMENT: REQ-057 status=active priority=P1 type=feature -->
+### REQ-057: Install Soperator 5 and upgrade a 4.x cluster to it
+
+#### User Story
+
+Operators need `soperator create`, `deploy` and `soperator upgrade` to follow the
+contract of the selected official release, so that Soperator 5 can be installed
+and a running 4.x cluster can be moved to it without manual steps.
+
+#### Acceptance Criteria
+
+- AC-001: A Soperator 5 release can be created, rendered and deployed; rendered
+  custom resources match the release's CRD schemas.
+- AC-002: NodeSets are bound to their cluster and use the native Docker setting,
+  and checks, the scripts ConfigMap and the waiter are addressed by their
+  cluster-prefixed names on Soperator 5.
+- AC-003: The fast Dev/Test profile waives exactly the reviewed check list of the
+  release generation and refuses a release that lacks a check it waives.
+- AC-004: An upgrade from 4.x to 5.x accepts the removal of the security profiles
+  operator release and refuses any other removal that was not reviewed.
+- AC-005: The umbrella release is published only after its chart source stores
+  the target artifact.
+- AC-006: Nodes that already run receive the `slurm.nebius.ai/nodeset` label in
+  place; only new node groups carry it in their template.
+- AC-007: Values read back from an installed cluster compile for the target
+  release without the switches, bindings and translated shapes that the
+  installed release generation generated.
+- AC-008: `soperator upgrade` works when the rendered bundle has no initialised
+  Terraform backend.
+- AC-009: Rerunning `soperator upgrade` while an earlier upgrade of the project
+  is unfinished resumes that upgrade from its saved rendered bundle and its
+  original execution options.
+- AC-010: An upgrade that crosses a release generation and switches the jail
+  root filesystem slot completes its final reconcile, and `soperator profiling
+  install` works on the upgraded cluster without a manual render.
+- AC-011: Health-check evidence on Soperator 5 is read from the node-local
+  output directory, with templated scripts compared as the chart renders them.
+- AC-012: A wait in the upgrade's final readiness names what it is waiting for,
+  and an accepted check run that the controller reports as failed stops the
+  upgrade at once.
+- AC-013: Partition state recorded on 4.x is restored on 5.x across the Slurm
+  `Exclusive` field rename.
+- AC-014: An upgrade does not publish a new chart source while an unsuspended
+  live release still consumes it; that release moves to the new chart only in
+  its stage of the staged install.
+- AC-015: Rendering one configuration produces the same Flux file bytes whether
+  it is read from `config.yaml` or from its stored copy.
+- AC-016: A resource that `cxcli` applied for 4.x and that a Soperator 5 chart
+  release has adopted is not reported as left behind by the final verification.
+- AC-017: A provider registry or network outage during `terraform init`, and a
+  resource-version conflict on a guarded patch of a check writer, are retried
+  and do not stop an upgrade.
+- AC-018: One `soperator upgrade` command takes a freshly installed managed
+  4.1.18 cluster to 5.0.0 with no resume and no outside action.
+
+#### Negative Criteria
+
+- NC-001: Never change the node-group template of an existing group only to add
+  a label; that replaces every node of the group.
+- NC-002: Never resume an unfinished installation with changed inputs.
+- NC-003: Never install the Soperator 5 NCCL profile collector on a cluster
+  whose jail is not mounted on the node.
+- NC-004: Never rewrite the authored project configuration during an upgrade to
+  record a jail slot switch; the accepted effective generation records it.
+- NC-005: Never let profiling record a jail state other than the accepted one.
+- NC-006: Never pause passive health checks for maintenance on a release whose
+  check runner has no reservation-scoped skip.
+
+#### Validation Method
+
+Unit tests for each translation and admission rule, a schema check of rendered
+resources against the release CRDs, and live install and upgrade runs on GPU
+nodes in the dedicated test project.
+
+#### Test Method
+
+Cross-generation behaviour is reproduced locally from the verified 4.1.18 and
+5.0.0 source trees before it is replayed live.
+
+#### Evaluation Method
+
+Report per live trial whether it passed cleanly, passed after forward recovery
+or failed, and release the GPU nodes after each trial.
+
+<!-- /REQUIREMENT: REQ-057 -->
 
 <!-- maintain-project-specs:requirements:end -->

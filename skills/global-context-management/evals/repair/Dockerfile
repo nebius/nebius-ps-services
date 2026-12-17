@@ -5,10 +5,10 @@ COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && apt-get update \
-    && apt-get install -y --no-install-recommends rsync \
+    && apt-get install -y --no-install-recommends git \
     && rm -rf /var/lib/apt/lists/* \
     && npm install --global --ignore-scripts --no-audit --no-fund \
-       @openai/codex@0.172.0 @anthropic-ai/claude-code@2.1.325 \
+       @openai/codex@0.174.0 @anthropic-ai/claude-code@2.1.332 \
     && node /usr/local/lib/node_modules/@anthropic-ai/claude-code/install.cjs \
     && codex --version && claude --version \
     && npm cache clean --force \

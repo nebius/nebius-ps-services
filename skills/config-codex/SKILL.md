@@ -240,7 +240,9 @@ remain separate and may report unrelated missing defaults on such a home.
 ## Workflow
 
 1. Identify the target `$CODEX_HOME`; default to `$HOME/.codex`.
-2. Identify the installed skills directory; default to `$HOME/.agents/skills`.
+2. Identify the authenticated `skills@nebius-ps-services` native plugin root.
+   Use `install-plugins` for missing packages or owned-copy migration; do not
+   infer installation from a copied skill directory.
 3. Inspect existing local Codex files with redaction. Do not print secrets. If
    the recovery baseline is being refreshed, use only the structural allowlist
    procedure in `references/config-recovery.md`; never emit a raw or
@@ -268,9 +270,6 @@ remain separate and may report unrelated missing defaults on such a home.
 8. Render or adapt templates from `assets/`:
    - `AGENTS.md.template`
    - `config.toml.template`, the public-safe missing-config recovery baseline
-   - `hooks.json.template`
-   - shared task-state helper template
-   - hook script templates
    - optional hook policy template
    - custom-agent TOML templates
    - task-state template
@@ -287,30 +286,14 @@ remain separate and may report unrelated missing defaults on such a home.
    Normal startup must remain lazy. Compaction and the first complex prompt may
    create only an empty scaffold with `0700` directories and a `0600` file;
    the parent agent owns semantic state updates.
-   For hook scripts, custom-agent assets, and optional policy assets, use
-   replace-if-unmodified behavior:
-   copy missing files, leave matching files unchanged, and stop for review when
-   an existing file differs from both the old and new expected content.
-   For `hooks.json`, verify the required global `SessionStart` and
-   `UserPromptSubmit` entries are present, but preserve additional workflow hook
-   entries such as SDLC `PreToolUse` and `Stop`.
-   The root `install-skills.sh --install-all-hooks` helper can install reviewed
-   hook-only bundles when that is explicitly needed. Use
-   `install-skills.sh --install-hooks config-codex/assets/hooks` only for a
-   single-bundle install. Both paths strip `.template` from installed hook file
-   names, copy missing hook files, leave matching hook files unchanged, record
-   hook file provenance hashes, and back up differing existing hook files before
-   refreshing them from source. Add `--register-hooks` only when the operator
-   explicitly wants the installer to semantically merge the
-   bundle's hook registration into `hooks.json`; add
-   `--refresh-hook-registrations` only when differing registrations for the
-   same event/script and handlers, allowing only `statusMessage` metadata to
-   differ, should be replaced while unrelated entries remain intact. Add
-   `--replace-hooks-json` only when the selected source manifests should
-   replace `hooks.json` after backup. Registration is validated before payload
-   sync.
-   Neither path trusts hooks, patches `config.toml`, replaces `AGENTS.md`, or
-   replaces this full setup workflow.
+   Use replace-if-unmodified behavior for custom-agent and optional policy
+   assets. Install the complete native plugin with `$install-plugins --local`
+   from a checkout. Native manifests own hook registration; do not render copied
+   hook scripts or append duplicate global registrations. Migrate existing copies
+   through the source helper after affected consumers close. Preserve unrelated
+   hooks and private workflow state. Review new/changed hooks through native trust
+   controls and verify activation in a fresh session. Plugin installation does
+   not replace this personal configuration workflow.
 9. Confirm `global-context-management` and `config-codex` are installed,
    discoverable, or explicitly enabled as skill folders. Do not add explicit
    skill entries if discovery already works.

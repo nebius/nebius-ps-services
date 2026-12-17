@@ -40,6 +40,7 @@ def guard_direct_mutation(
     *,
     initialize: bool = False,
     wireguard_retirement: bool = False,
+    wireguard_untouched: bool = False,
 ) -> None:
     from .wireguard_host_identity import CURRENT_WIREGUARD_IDENTITIES, wireguard_rows
 
@@ -47,6 +48,7 @@ def guard_direct_mutation(
     # the bootstrap binding and the post-destroy absence proof, not by host identities.
     if (
         not wireguard_retirement
+        and not wireguard_untouched
         and wireguard_rows(config)
         and CURRENT_WIREGUARD_IDENTITIES.get() is None
     ):

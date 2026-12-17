@@ -1422,6 +1422,11 @@ def run_campaign(
             completed_at=_utc_now(),
             failure_type="",
         )
+        # The final segment may have recorded durable changes; build on what is stored.
+        refreshed = load_campaign_receipt(path)
+        if refreshed is None or refreshed.intent_sha256 != intent.digest:
+            raise RuntimeError("Soperator campaign receipt disappeared during final revalidation")
+        receipt = refreshed
         receipt = replace(
             _replace_segment(receipt, final_index, final_segment),
             supervisor={

@@ -21,7 +21,7 @@ def _repo_slug_from_remote_url(remote_url: str) -> str:
 
     patterns = [
         r"^git@github\.com:(?P<owner>[^/]+)/(?P<repo>[^/]+?)(?:\.git)?$",
-        r"^https://github\.com/(?P<owner>[^/]+)/(?P<repo>[^/]+?)(?:\.git)?$",
+        r"^https://(?:[^@/]+@)?github\.com/(?P<owner>[^/]+)/(?P<repo>[^/]+?)(?:\.git)?$",
         r"^ssh://git@github\.com/(?P<owner>[^/]+)/(?P<repo>[^/]+?)(?:\.git)?$",
     ]
     for pattern in patterns:
@@ -32,8 +32,10 @@ def _repo_slug_from_remote_url(remote_url: str) -> str:
         repo = match.group("repo")
         return f"{owner}/{repo}"
 
+    # A remote can carry a token as URL userinfo; never echo it.
+    shown = re.sub(r"(?<=://)[^@/\s]+@", "", url)
     raise ValueError(
-        f"Unsupported git remote URL '{remote_url}'. "
+        f"Unsupported git remote URL '{shown}'. "
         "Use --github-repo owner/repo or set origin to a GitHub repository URL."
     )
 

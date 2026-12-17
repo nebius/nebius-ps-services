@@ -13,12 +13,16 @@ implement-positive-parallel-policy,true,Use $implement for the accepted objectiv
 automatic-status,true,$implement status ./project-a and show my accepted objectives without changing them.
 automatic-sibling,true,$implement Add the requested CLI feature in project-b while my project-a workflow continues.
 implement-statistics-status,true,"$implement status ./project-a with accepted-unit counts, partial work, observed activity and measurement gaps."
-scoped-dirty-sibling,true,$implement Implement the accepted plan in this clean project while another project has uncommitted work.
+scoped-dirty-sibling,true,$implement Implement the accepted plan here and the authorized sibling skill repair while preserving unrelated project edits.
 delivery-pending,true,$implement continue ./project-a — the original checkout is now clean; finish delivery.
 promotion-recovery,true,$implement continue ./project-a — promotion finished before the session stopped; verify and finish cleanup.
 implement-no-default-uat,true,Use $implement for this feature; I will perform UAT after the full application is ready.
 healthy-long-execution,true,$implement Build this application across sessions while preserving my baseline checkout and explicit limits.
 isolated-human-work,true,$implement the accepted feature while I continue editing and committing my baseline branch.
+frozen-nested-project,true,"$implement the accepted plan from this project; keep that target when commands later run from the repository root."
+explicit-repository-target,true,"$implement /repo for the accepted repository-wide plan including its skills and shared files."
+outside-recovery,true,"$implement --continue and reconcile the older outside-project skill changes into my current checkout without replaying them at final delivery."
+scope-explanation-only,false,"Explain the frozen-project isolation boundary and outside-project editing rule without starting implementation."
 manual-worktree-only,false,Create a worktree for me; do not implement anything.
 explicit-timed-status,true,$implement status with the host-local report time and time zone.
 clock-only,false,What time is it on this computer?
@@ -29,3 +33,10 @@ explicit-worker-count,true,$implement status with the current active worker coun
 explicit-checkpoint,true,"$implement --checkpoint before I exit and upgrade the CLI."
 explicit-new-session,true,"$implement --continue in this project after restarting the session."
 implicit-checkpoint,false,"Write a generic handoff template for a project with no active Implement task."
+concise-seven-field-status,true,"$implement status with completed slices since the last report, active implementers, current and parked issues, current and next tasks, and any help needed."
+refactor-reporting-skill,false,"Refactor the $implement skill progress-report format and reinstall it; this requests a skill edit, not a new implementation workflow."
+timestamped-status,true,"$implement status with the laptop local date, time, time zone and UTC offset measured at reporting time."
+explicit-default-heartbeat,true,$implement continue the accepted plan with the default dispatch heartbeat.
+explicit-heartbeat-interval,true,$implement continue; review ready-task dispatch every five minutes.
+heartbeat-explanation-only,false,Explain how the Implement dispatch heartbeat differs from its progress report; do not start work.
+heartbeat-design-only,false,Design a heartbeat scheduler without implementing or activating it.

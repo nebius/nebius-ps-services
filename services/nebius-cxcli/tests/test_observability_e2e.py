@@ -94,15 +94,15 @@ def test_readback_rejects_stale_and_wrong_target_metrics_and_empty_success():
     assert not e2e.matches("loki", {"status": "success"}, identity, "1" * 32, started)
 
 
-def test_missing_portal_access_overwrites_stale_success_and_creates_no_probe(monkeypatch, tmp_path):
+def test_missing_read_access_overwrites_stale_success_and_creates_no_probe(monkeypatch, tmp_path):
     spec = observability_validation_specs(configure(payload(), "cluster"))[0]
     path = tmp_path / spec["report_file"]
     path.write_text(json.dumps({"passed": True}))
     monkeypatch.setattr(
-        e2e, "readers", lambda *args: (_ for _ in ()).throw(RuntimeError("missing portal access"))
+        e2e, "readers", lambda *args: (_ for _ in ()).throw(RuntimeError("missing read access"))
     )
     monkeypatch.setattr(e2e, "kubectl", lambda *args: pytest.fail("Probe must not be created"))
-    with pytest.raises(RuntimeError, match="missing portal access"):
+    with pytest.raises(RuntimeError, match="missing read access"):
         e2e.run_validation(spec, reports_dir=tmp_path, extra_env={})
     assert json.loads(path.read_text())["passed"] is False
 
@@ -131,30 +131,12 @@ def test_cleanup_uses_uid_precondition(monkeypatch, tmp_path):
     assert calls[-1][1]["preconditions"] == {"uid": "immutable-probe"}
 
 
-def test_managed_identity_uses_human_profile_when_one_is_selected(monkeypatch):
-    calls = []
-    monkeypatch.setenv("NEBIUS_PROFILE", "person")
-    monkeypatch.setattr(
-        "nebius_cxcli.sdk_auth.acquire_operator_access_token",
-        lambda **kwargs: calls.append(kwargs) or "human-token",
-    )
-    monkeypatch.setattr(
-        "nebius_cxcli.sdk_auth.acquire_nebius_access_token",
-        lambda **_kwargs: pytest.fail("the running identity must not replace a human profile"),
-    )
-
-    client = e2e._managed_client()
-
-    assert client.auth.header == "Bearer human-token"
-    assert calls[0]["profile"] == "person" and calls[0]["interactive"] is False
-
-
-@pytest.mark.parametrize("profile", ["", "codex-agent-fixture"])
-def test_managed_identity_falls_back_to_the_running_identity(monkeypatch, profile):
+@pytest.mark.parametrize("profile", ["", "person", "codex-agent-fixture"])
+def test_managed_identity_is_always_the_running_identity(monkeypatch, profile):
     monkeypatch.setenv("NEBIUS_PROFILE", profile)
     monkeypatch.setattr(
         "nebius_cxcli.sdk_auth.acquire_operator_access_token",
-        lambda **_kwargs: pytest.fail("no human profile was selected"),
+        lambda **_kwargs: pytest.fail("the check must not need a person's profile"),
     )
     monkeypatch.setattr(
         "nebius_cxcli.sdk_auth.acquire_nebius_access_token", lambda **_kwargs: "runtime-token"
@@ -163,18 +145,15 @@ def test_managed_identity_falls_back_to_the_running_identity(monkeypatch, profil
     assert e2e._managed_client().auth.header == "Bearer runtime-token"
 
 
-def test_preflight_skips_portal_datasource_lookup_without_human_profile(monkeypatch):
-    monkeypatch.delenv("NEBIUS_PROFILE", raising=False)
-    monkeypatch.setattr(e2e, "_managed_client", lambda: object())
-    monkeypatch.setattr(
-        e2e,
-        "_managed_datasource",
-        lambda *_args: pytest.fail("the portal needs a human profile"),
-    )
+def test_preflight_only_proves_the_read_identity(monkeypatch):
+    calls = []
+    monkeypatch.setattr(e2e, "_managed_client", lambda: calls.append("identity"))
 
     e2e.preflight(
         [{"e2e": {"connections": [{"name": "metrics-remote", "auth": "nebius", "url": "u"}]}}]
     )
+
+    assert calls == ["identity"]
 
 
 def test_preflight_failure_replaces_previous_success(monkeypatch, tmp_path):
@@ -334,18 +313,62 @@ def test_cleanup_failure_is_explained_in_json_and_aggregate(monkeypatch, tmp_pat
     )
     monkeypatch.setattr(e2e, "matches", lambda *args: True)
 
+    deletes: list[int] = []
+
     def kubectl(args, env, body=None):
         if args[0] == "delete":
-            raise RuntimeError("deletion refused")
+            deletes.append(1)
+            raise RuntimeError("Observability Kubernetes delete failed (exit 1)")
         return {"metadata": {"name": "probe", "uid": "owned-uid"}}
 
     monkeypatch.setattr(e2e, "kubectl", kubectl)
+    monkeypatch.setattr(e2e.time, "sleep", lambda _seconds: None)
     with pytest.raises(RuntimeError, match="cleanup failed"):
         e2e.run_validation(spec, reports_dir=tmp_path, extra_env={})
     report = json.loads((tmp_path / spec["report_file"]).read_text())
     assert report["passed"] is False and "cleanup failed" in report["error"]
+    assert len(deletes) == 3
+    assert report["cleanup_failure"] == "Observability Kubernetes delete failed (exit 1)"
+    assert "delete failed (exit 1)" in report["error"]
     combined = build_deploy_validation_report([spec], reports_dir=tmp_path)
     assert "cleanup failed" in combined.results[0].summary
+
+
+def test_cleanup_recovers_from_one_failed_delete(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    spec = observability_validation_specs(configure(payload(), "cluster"))[0]
+    monkeypatch.setattr(
+        e2e,
+        "readers",
+        lambda *args: [
+            (
+                "Backend metrics-local",
+                {"type": "prometheus"},
+                SimpleNamespace(request=lambda *a, **k: {}),
+                "",
+            )
+        ],
+    )
+    monkeypatch.setattr(e2e, "matches", lambda *args: True)
+    deletes: list[int] = []
+
+    def kubectl(args, env, body=None):
+        if args[0] == "delete":
+            deletes.append(1)
+            if len(deletes) == 1:
+                raise RuntimeError("Observability Kubernetes delete failed (exit 1)")
+        return {"metadata": {"name": "probe", "uid": "owned-uid"}}
+
+    monkeypatch.setattr(e2e, "kubectl", kubectl)
+    monkeypatch.setattr(e2e.time, "sleep", lambda _seconds: None)
+
+    e2e.run_validation(spec, reports_dir=tmp_path, extra_env={})
+
+    report = json.loads((tmp_path / spec["report_file"]).read_text())
+    assert len(deletes) == 2
+    assert report["passed"] is True and report["cleanup"] == "passed"
+    assert "cleanup_failure" not in report
 
 
 def test_generic_deploy_preflight_failure_clears_previous_observability_success(
@@ -389,40 +412,20 @@ def _managed_contract() -> dict:
     }
 
 
-def test_readers_verify_only_the_backend_without_human_profile(monkeypatch):
+@pytest.mark.parametrize("profile", ["", "person"])
+def test_readers_verify_managed_delivery_through_the_backend_only(monkeypatch, profile):
     from contextlib import ExitStack
     from types import SimpleNamespace
 
-    monkeypatch.delenv("NEBIUS_PROFILE", raising=False)
+    monkeypatch.setenv("NEBIUS_PROFILE", profile)
     auth = e2e.GrafanaAuth("Bearer runtime-token")
     monkeypatch.setattr(e2e, "_managed_client", lambda: SimpleNamespace(auth=auth))
-    monkeypatch.setattr(
-        e2e, "_managed_datasource", lambda *_args: pytest.fail("the portal needs a human profile")
-    )
 
     with ExitStack() as stack:
         result = e2e.readers(_managed_contract(), stack, {})
 
     assert [item[0] for item in result] == ["Backend metrics-remote"]
     assert result[0][2].auth is auth
-
-
-def test_readers_include_the_portal_path_for_a_human_profile(monkeypatch):
-    from contextlib import ExitStack
-    from types import SimpleNamespace
-
-    monkeypatch.setenv("NEBIUS_PROFILE", "person")
-    managed = SimpleNamespace(auth=e2e.GrafanaAuth("Bearer human-token"))
-    monkeypatch.setattr(e2e, "_managed_client", lambda: managed)
-    monkeypatch.setattr(e2e, "_managed_datasource", lambda client, _connection: (client, "uid-1"))
-
-    with ExitStack() as stack:
-        result = e2e.readers(_managed_contract(), stack, {})
-
-    assert [item[0] for item in result] == [
-        "Backend metrics-remote",
-        "Nebius Grafana metrics-remote",
-    ]
 
 
 def test_loki_delivery_query_sets_an_explicit_end(monkeypatch):
@@ -482,5 +485,5 @@ def test_service_account_report_passes_without_marking_the_validation_skipped(
 
     # The deployment summary fails a required validation whose report has "skipped".
     assert report["passed"] and report["checks"] and "skipped" not in report
-    assert report["portal_paths_not_verified"]
-    assert any(line.startswith("SKIP: Nebius Grafana ") for line in lines)
+    assert "portal_paths_not_verified" not in report
+    assert not any(line.startswith("SKIP") for line in lines)

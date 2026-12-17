@@ -21,6 +21,7 @@ import yaml
 
 from nebius_vpngw import ingress_policy
 from nebius_vpngw.faults import FaultCategory
+from nebius_vpngw.nebius.vpc import CROSS_PROJECT_WORKLOAD_SUBNETS_CAPABILITY
 from nebius_vpngw.schema import VMHARuntimeBinding
 from nebius_vpngw.vm_ha_diagnostics import encode_not_ready, readiness_reasons
 
@@ -6204,6 +6205,7 @@ def main() -> None:
                         "force-reconcile-v1",
                         "vm-ha-authority-bound-force-reconcile-v1",
                         "vm-ha-controller-route-reconcile-v1",
+                        CROSS_PROJECT_WORKLOAD_SUBNETS_CAPABILITY,
                         _VM_HA_MTLS_ROTATION_QUIESCENCE_CAPABILITY,
                         AUTO_HEALING_CAPABILITY,
                         REBOUND_POLICY_CAPABILITY,

@@ -799,6 +799,30 @@ def test_migrate_node_group_fabric_dry_run_prints_repeatable_plan(
     assert "--execute --approve" in result.output
 
 
+def _saved_plan_stub(record: Callable[[], object]) -> Callable[..., None]:
+    """Stand in for terraform_plan: write the saved plan file the caller asked for."""
+
+    def _plan(*_args: object, **kwargs: Any) -> None:
+        Path(kwargs["plan_file"]).write_bytes(b"saved plan")
+        record()
+
+    return _plan
+
+
+def _saved_plan_apply_stub(record: Callable[[], object]) -> Callable[..., None]:
+    """Stand in for the apply: require exactly the plan that was just written."""
+
+    def _apply(*_args: object, **kwargs: Any) -> None:
+        plan_file = Path(kwargs["plan_file"])
+        assert plan_file.read_bytes() == b"saved plan"
+        assert kwargs["expected_plan_sha256"] == cli._sha256_file(plan_file)
+        assert kwargs["initialize"] is False
+        assert kwargs["run_mk8s_preflight"] is False
+        record()
+
+    return _apply
+
+
 def test_migrate_node_group_execute_requires_approval(tmp_path: Path) -> None:
     result = runner.invoke(
         cli.app,
@@ -1991,6 +2015,9 @@ def test_upgrade_node_template_stages_control_plane_then_combined_node_groups(
                 )
             )
 
+        # The product waits through the adaptive variant, which also covers size zero.
+        wait_node_group_node_template_adaptive = wait_node_group_node_template
+
     def _current_state() -> dict[str, str]:
         payload = yaml.safe_load(paths.config_path.read_text(encoding="utf-8"))
         component = payload["infra"]["components"][0]
@@ -2036,12 +2063,12 @@ def test_upgrade_node_template_stages_control_plane_then_combined_node_groups(
     monkeypatch.setattr(
         cli,
         "terraform_plan",
-        lambda *_args, **_kwargs: plan_stages.append(_current_state()),
+        _saved_plan_stub(lambda: plan_stages.append(_current_state())),
     )
     monkeypatch.setattr(
         cli,
         "_run_terraform_apply_with_status",
-        lambda *_args, **_kwargs: apply_stages.append(_current_state()),
+        _saved_plan_apply_stub(lambda: apply_stages.append(_current_state())),
     )
     monkeypatch.setattr(cli, "_manifest_deploy_validations", lambda _manifest: [])
 
@@ -2787,6 +2814,9 @@ def test_upgrade_node_template_node_group_stages_only_selected_group(
                 )
             )
 
+        # The product waits through the adaptive variant, which also covers size zero.
+        wait_node_group_node_template_adaptive = wait_node_group_node_template
+
     def _current_state() -> dict[str, str]:
         payload = yaml.safe_load(paths.config_path.read_text(encoding="utf-8"))
         component = payload["infra"]["components"][0]
@@ -2832,12 +2862,12 @@ def test_upgrade_node_template_node_group_stages_only_selected_group(
     monkeypatch.setattr(
         cli,
         "terraform_plan",
-        lambda *_args, **_kwargs: plan_stages.append(_current_state()),
+        _saved_plan_stub(lambda: plan_stages.append(_current_state())),
     )
     monkeypatch.setattr(
         cli,
         "_run_terraform_apply_with_status",
-        lambda *_args, **_kwargs: apply_stages.append(_current_state()),
+        _saved_plan_apply_stub(lambda: apply_stages.append(_current_state())),
     )
     monkeypatch.setattr(cli, "_manifest_deploy_validations", lambda _manifest: [])
 
@@ -3052,6 +3082,9 @@ def test_upgrade_node_template_resume_waits_and_restores_strategy_after_timeout(
                 )
             )
 
+        # The product waits through the adaptive variant, which also covers size zero.
+        wait_node_group_node_template_adaptive = wait_node_group_node_template
+
     def _current_state() -> dict[str, str]:
         payload = yaml.safe_load(paths.config_path.read_text(encoding="utf-8"))
         group = payload["infra"]["components"][0]["inputs"]["node_groups"]["system"]
@@ -3096,12 +3129,12 @@ def test_upgrade_node_template_resume_waits_and_restores_strategy_after_timeout(
     monkeypatch.setattr(cli, "_manifest_status_watchers", lambda _manifest: [])
     monkeypatch.setattr(cli, "_enabled_status_watcher_specs", lambda _config: [])
     monkeypatch.setattr(
-        cli, "terraform_plan", lambda *_args, **_kwargs: calls.append(("plan", _current_state()))
+        cli, "terraform_plan", _saved_plan_stub(lambda: calls.append(("plan", _current_state())))
     )
     monkeypatch.setattr(
         cli,
         "_run_terraform_apply_with_status",
-        lambda *_args, **_kwargs: calls.append(("apply", _current_state())),
+        _saved_plan_apply_stub(lambda: calls.append(("apply", _current_state()))),
     )
     monkeypatch.setattr(cli, "_manifest_deploy_validations", lambda _manifest: [])
 
@@ -19151,6 +19184,53 @@ def test_runtime_auth_recreate_uses_operator_credentials_not_stale_cached_key(
     assert material.s3_secret_access_key == "s3-secret"
 
 
+def test_runtime_auth_recreate_drops_s3_key_of_a_replaced_service_account(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _clear_runtime_auth_env()
+    monkeypatch.setenv(cli._RUNTIME_AUTH_CACHE_ENV, str(tmp_path))
+    cli._runtime_auth_cache_write(
+        project_id="project-123",
+        client_name="client-a",
+        service_account_id="serviceaccount-deleted",
+        auth_public_key_id="publickey-stale",
+        private_key_pem="STALE-PRIVATE-KEY",
+        s3_access_key_id="s3-access",
+        s3_secret_access_key="s3-secret",
+    )
+    monkeypatch.setenv("NEBIUS_IAM_TOKEN", "operator-token")
+    monkeypatch.setattr(
+        cli,
+        "ensure_ci_service_account_identity",
+        lambda **_kwargs: SimpleNamespace(service_account_id="serviceaccount-new"),
+    )
+    monkeypatch.setattr(
+        cli,
+        "generate_service_account_auth_key_pair",
+        lambda: ("FRESH-PRIVATE-KEY", "FRESH-PUBLIC-KEY"),
+    )
+    monkeypatch.setattr(
+        cli,
+        "service_account_auth_public_key_ids_by_description",
+        lambda **_kwargs: ("publickey-fresh",),
+    )
+    monkeypatch.setattr(cli, "delete_service_account_auth_public_key", lambda **_kwargs: None)
+
+    material, created = cli._create_or_recreate_runtime_auth_profile(
+        project_id="project-123",
+        client_name="client-a",
+        recreate=True,
+        profile=None,
+        endpoint=None,
+        sdk_config_file=None,
+    )
+
+    assert created is True
+    assert material.service_account_id == "serviceaccount-new"
+    assert material.s3_access_key_id is None
+    assert material.s3_secret_access_key is None
+
+
 def test_automatic_runtime_auth_rotation_preserves_cached_s3_credentials(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -20057,6 +20137,35 @@ def test_ensure_runtime_auth_material_recreates_stale_cached_public_key(
     assert os.environ["NEBIUS_SA_ID"] == "sa-fresh"
     assert os.environ["NEBIUS_AUTH_PUBLIC_KEY_ID"] == "key-fresh"
     _clear_runtime_auth_env()
+
+
+@pytest.mark.parametrize(
+    ("key_exists", "expected"),
+    [(False, True), (True, False), (RuntimeError("iam unavailable"), False)],
+)
+def test_runtime_auth_timeout_requires_rotation_only_when_key_is_gone(
+    monkeypatch: pytest.MonkeyPatch,
+    key_exists: bool | Exception,
+    expected: bool,
+) -> None:
+    calls: list[str] = []
+
+    def _exists(**kwargs: object) -> bool:
+        calls.append(str(kwargs["auth_public_key_id"]))
+        if isinstance(key_exists, Exception):
+            raise key_exists
+        return key_exists
+
+    monkeypatch.setattr(cli, "auth_public_key_exists", _exists)
+    timeout = RuntimeError("did not accept auth public key within 60s: token fetch timed out")
+
+    assert cli._runtime_auth_error_requires_rotation(timeout) is False
+    assert calls == []
+    assert (
+        cli._runtime_auth_error_requires_rotation(timeout, auth_public_key_id="key-stale")
+        is expected
+    )
+    assert calls == ["key-stale"]
 
 
 def test_ensure_runtime_auth_material_does_not_duplicate_new_key_on_propagation_timeout(
@@ -20971,3 +21080,48 @@ def test_flux_bootstrap_retry_is_bounded_and_skips_permanent_failures(
     with pytest.raises(RuntimeError, match="flux failed with exit code 1"):
         flux_ops._run_flux_bootstrap(["flux", "bootstrap", "github"], sleep=lambda _s: None)
     assert len(runs) == expected_runs
+
+
+@pytest.mark.parametrize("initialised", [False, True])
+def test_handoff_initialises_an_uninitialised_terraform_root_before_reading_outputs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, initialised: bool
+) -> None:
+    """A republished bundle has no .terraform directory; reading outputs must init first."""
+    config = SimpleNamespace(
+        client_info=SimpleNamespace(
+            client_name="client-a",
+            nebius=SimpleNamespace(project_id="project-456"),
+        )
+    )
+    paths = _fake_paths(tmp_path)
+    paths.infra_dir.mkdir(parents=True, exist_ok=True)
+    if initialised:
+        (paths.infra_dir / ".terraform").mkdir()
+    seen: dict[str, object] = {}
+
+    class _Stop(Exception):
+        pass
+
+    def output(_infra_dir, name, **kwargs):
+        seen.update(name=name, **kwargs)
+        raise _Stop
+
+    monkeypatch.setattr(cli, "terraform_output_raw", output)
+    monkeypatch.setattr(cli, "_terraform_runtime_env", lambda _config: {})
+    with ExitStack() as stack, pytest.raises(_Stop):
+        cli._prepare_cluster_handoff_kube_env(
+            config,
+            paths,
+            stack=stack,
+            target={
+                "component_id": "mk8s",
+                "target_ref": "mk8s",
+                "access": "external",
+                "ownership": "managed",
+                "cluster_id_output_name": "mk8s_cluster_id",
+            },
+            persist_local_kubeconfig=False,
+            set_current_context=False,
+        )
+    assert seen["name"] == "mk8s_cluster_id"
+    assert seen["initialize"] is (not initialised)

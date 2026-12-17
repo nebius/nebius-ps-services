@@ -99,6 +99,8 @@ class SupportRepairTests(unittest.TestCase):
         self.assertEqual((self.run / "objective.json").read_bytes(), objective_before)
         self.assertEqual(subprocess.check_output(["git", "-C", str(product), "rev-parse", "HEAD"]), product_head)
 
+    @unittest.skipUnless((Path(__file__).resolve().parents[2] / "sdlc-classify-failure/scripts/repair_control.py").is_file(),
+                         "Historical repair owner was retired; no active plugin dependency")
     def test_hq_source_repair_keeps_product_custody_and_charged_dispatch(self):
         import workflow_hq as hq
         from workflow_support_revision import _repair_owner
@@ -290,6 +292,8 @@ class SupportRepairTests(unittest.TestCase):
         self.assertEqual(self.git("status", "--porcelain"), "")
         self.assertNotEqual(self.git("rev-parse", "HEAD"), self.base)
 
+    @unittest.skipUnless((Path(__file__).resolve().parents[2] / "sdlc-classify-failure/scripts/repair_control.py").is_file(),
+                         "Historical repair owner was retired; no active plugin dependency")
     def test_supported_installer_packages_sealed_owned_repair_without_activation(self):
         from workflow_support_workspace import allocate
         # Fixture setup supplies a complete independent source repository.
@@ -320,7 +324,7 @@ class SupportRepairTests(unittest.TestCase):
             stream.write("\nskills/worktree/scripts/local_runtime.py\n")
         ignored.write_text("unreviewed = True\n")
         before = (self.run / "runtime/current.json").read_bytes()
-        result = subprocess.run(["bash", str(checkout / "skills/install-skills.sh"), "--build-runtime-bundle",
+        result = subprocess.run([sys.executable, "-B", str(checkout / "skills/worktree/scripts/workflow_runtime_install.py"),
                                  "--run-dir", str(self.run), "--operation", "bundle-repair"],
                                 capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

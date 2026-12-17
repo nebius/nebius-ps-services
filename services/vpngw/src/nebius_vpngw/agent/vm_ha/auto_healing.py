@@ -63,6 +63,10 @@ class AutoHealingPolicyError(RuntimeError):
     """A policy record or transaction is unsafe to use."""
 
 
+class AutoHealingWriterActive(AutoHealingPolicyError):
+    """A readable policy or recovery transaction owns the node; other writers wait."""
+
+
 class AutoHealingPolicyUnavailable(AutoHealingPolicyError):
     """Required local policy evidence cannot currently be read."""
 
@@ -863,13 +867,13 @@ def require_auto_healing_transactions_quiescent(state_dir: Path) -> None:
 
     policy = AutoHealingPolicyStore(state_dir).load()
     if policy is not None and policy.phase is AutoHealingPolicyPhase.PREPARED:
-        raise AutoHealingPolicyError("a standby auto-healing policy transaction is prepared")
+        raise AutoHealingWriterActive("a standby auto-healing policy transaction is prepared")
     recovery = AutoHealingRecoveryStore(state_dir).load()
     if recovery is not None and recovery.phase in {
         AutoHealingRecoveryPhase.ARMED,
         AutoHealingRecoveryPhase.CONSUMED,
     }:
-        raise AutoHealingPolicyError("a standby auto-healing recovery is active")
+        raise AutoHealingWriterActive("a standby auto-healing recovery is active")
 
 
 def encode_policy_request(value: Mapping[str, object]) -> str:

@@ -1248,6 +1248,32 @@ class GatewayGroup(BaseModel):
             "3) errors if multiple custom networks found (specify gateway_group.network_id to resolve)"
         ),
     )
+    additional_workload_project_ids: list[str] = Field(
+        default_factory=list,
+        exclude_if=lambda value: not value,
+        description="Opt in to workload subnets in these projects on the explicit gateway VPC",
+    )
+
+    @field_validator("additional_workload_project_ids", mode="before")
+    @classmethod
+    def validate_workload_projects(cls, value: object) -> list[str]:
+        if not isinstance(value, list) or any(
+            not isinstance(item, str) or not re.fullmatch(r"project-[a-zA-Z0-9-]+", item)
+            for item in value
+        ):
+            raise ValueError("additional_workload_project_ids must be a list of project IDs")
+        if len(set(value)) != len(value):
+            raise ValueError("additional_workload_project_ids must not contain duplicates")
+        return sorted(value)
+
+    @model_validator(mode="after")
+    def require_explicit_workload_network(self) -> GatewayGroup:
+        if self.additional_workload_project_ids and not self.network_id:
+            raise ValueError(
+                "additional_workload_project_ids requires explicit gateway_group.network_id"
+            )
+        return self
+
     subnet: GatewaySubnetConfig = Field(
         default_factory=GatewaySubnetConfig,
         description=(
@@ -1331,6 +1357,8 @@ class VPNGatewayConfig(BaseModel):
     @model_validator(mode="after")
     def validate_connection_names_unique(self) -> VPNGatewayConfig:
         """Ensure connection names are unique."""
+        if self.project_id in self.gateway_group.additional_workload_project_ids:
+            raise ValueError("additional_workload_project_ids must not repeat project_id")
         names = [c.name for c in self.connections]
         duplicates = [n for n in names if names.count(n) > 1]
         if duplicates:

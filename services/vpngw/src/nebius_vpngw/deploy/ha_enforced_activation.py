@@ -10,9 +10,9 @@ if TYPE_CHECKING:
     from .vm_ha_lifecycle import VMHALifecycleJournal
     from .vm_manager import VMManager
 
-from ..schema import VMHARuntimeBinding
+from ..schema import VMHARouteTarget, VMHARuntimeBinding
 from .ha_enforced_rebind import PLAN_KEY, PROOF_KEY, successor
-from .ha_enforced_tables import TableJournal, Transition
+from .ha_enforced_tables import TableJournal, Transition, retire_emptied_sources
 
 
 @dataclass
@@ -21,6 +21,15 @@ class BoundTransition:
     manager: VMManager
     lifecycle: VMHALifecycleJournal
     binding: VMHARuntimeBinding
+
+    def require_copies_populated(self) -> None:
+        """Refuse a not-yet-populated copy before the caller locks or stops a writer.
+
+        ``private-copy-incomplete`` here fences nothing and journals nothing,
+        so a plain rerun resumes. ``cutover`` repeats the check inside the
+        stopped-pair window as the guard.
+        """
+        self.transition.require_copies_populated()
 
     def cutover(
         self, *, ssh, locked, local: dict, operation: str, handoffs: dict | None = None
@@ -65,6 +74,10 @@ class BoundTransition:
             if set(barrier) != {n.node_id for n in self.binding.nodes}:
                 raise RuntimeError("HA route cutover requires both exact stopped writers")
 
+        # Refuse a not-yet-populated copy before installing the binding barrier
+        # (``private-copy-incomplete``, nothing installed or attached); the
+        # check inside ``Transition.cutover`` stays as the guard.
+        self.transition.require_copies_populated()
         # Install the desired plus retained predecessor scopes on both fenced
         # guests before publishing any workload-subnet steering.
         quiescent(install=True)
@@ -178,3 +191,40 @@ def prepare(manager, lifecycle, binding: VMHARuntimeBinding) -> BoundTransition 
         }
     )
     return BoundTransition(transition, manager, lifecycle, candidate)
+
+
+def retire_after_active(manager, state) -> tuple[str, ...]:
+    """Retire vpngw's routes from conversion sources no subnet uses any more.
+
+    Runs only once ``state`` is a durably committed ACTIVE lifecycle: both
+    writers run and no transaction observation of this apply remains to be
+    compared, so the shared allocation's revision may advance (Nebius updates
+    a next-hop allocation as its route references are deleted, as it does when
+    they are created, and the agent's own BGP route changes already do so).
+    Observation-driven and idempotent, so any later apply that reaches ACTIVE
+    repeats it. A failure leaves the committed conversion as it is and is
+    reported as the typed ``source-retirement-incomplete``.
+    """
+    from .vm_ha_lifecycle import VMHALifecycleStatus
+
+    if manager is None or state.status is not VMHALifecycleStatus.ACTIVE:
+        return ()
+    try:
+        saved = TableJournal(state.project_id, state.gateway_name).snapshot()
+        tx = saved["transaction"] if saved else None
+        if tx is None or tx["phase"] != "complete":
+            return ()
+        return retire_emptied_sources(
+            manager._get_client(),
+            saved,
+            cluster=state.cluster_id,
+            allocation=state.allocation_id,
+            bound_tables={
+                VMHARouteTarget.model_validate_json(row).route_table_id
+                for row in state.route_targets
+            },
+        )
+    except Exception as error:
+        from .recovery import RouteConversionBlocked
+
+        raise RouteConversionBlocked("source-retirement-incomplete", executing=True) from error

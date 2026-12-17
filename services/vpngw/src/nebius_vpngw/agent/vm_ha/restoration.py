@@ -85,6 +85,15 @@ class StandbyRestorationError(RuntimeError):
         return self.reason.value
 
 
+class StandbyRestorationActive(StandbyRestorationError):
+    """An exact standby restoration owns the node; other writers must wait.
+
+    Only ``require_standby_restoration_writer_quiescent`` raises it, for a
+    readable record in an active phase. An unreadable or invalid record is
+    still a plain ``StandbyRestorationError``.
+    """
+
+
 class RestorationSource(str, Enum):
     PLANNED_FAILOVER = "planned-failover"
     PLANNED_FAILBACK = "planned-failback"
@@ -1441,7 +1450,7 @@ class StandbyRestorationStore:
 def require_standby_restoration_writer_quiescent(state_dir: Path) -> None:
     record = StandbyRestorationStore(state_dir).load()
     if record is not None and record.phase in _ACTIVE_PHASES:
-        raise StandbyRestorationError("a standby restoration is active")
+        raise StandbyRestorationActive("a standby restoration is active")
 
 
 def restoration_is_active(record: StandbyRestorationAuthorization | None) -> bool:

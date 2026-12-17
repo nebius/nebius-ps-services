@@ -36,7 +36,7 @@ def expected_wait_hook(source_dir: Path) -> Mapping[str, Any]:
         for row in yaml.safe_load_all(rendered.stdout)
         if isinstance(row, Mapping)
         and row.get("kind") == "Job"
-        and row.get("metadata", {}).get("name") == "wait-for-active-checks"
+        and str(row.get("metadata", {}).get("name") or "").endswith("wait-for-active-checks")
     ]
     if len(jobs) != 1:
         raise RuntimeError("catch-up recovery has no verified upstream wait hook")
@@ -76,7 +76,7 @@ class ChecksCatchupRecovery:
     def _failures(self) -> list[Mapping[str, Any]]:
         failures = []
         for rule in self.parent.policy.required:
-            check = self.parent._get("activecheck", rule.name)
+            check = self.parent._check(rule.name)
             status = check.get("status", {}).get("slurmJobsStatus", {})
             if status.get("lastRunStatus") == "Error":
                 if rule.check_type != "slurmJob" or status.get("lastRunId") != "No slurm job":
@@ -134,10 +134,11 @@ class ChecksCatchupRecovery:
                 )
             ):
                 raise RuntimeError("catch-up recovery cannot prove the late failed native CronJob")
+            rule_name = parent.policy.logical_name(check_name)
             verify_native_template(
-                parent.policy.execution_specs[check_name], check, job["spec"]["template"]
+                parent.policy.execution_specs[rule_name], check, job["spec"]["template"]
             )
-            parent._script_identity(check_name)
+            parent._script_identity(rule_name)
             container = job["spec"]["template"]["spec"]["containers"][0]["name"]
             log = self.read_log(name, container)
             if (
@@ -229,7 +230,7 @@ class ChecksCatchupRecovery:
         for failure in record["failures"]:
             job = jobs.get(failure["name"], {})
             meta = job.get("metadata", {})
-            check = self.parent._get("activecheck", failure["check"])
+            check = self.parent._check(failure["check"])
             cron = self.parent._get("cronjob", failure["check"])
             if (
                 meta.get("uid") != failure["uid"]

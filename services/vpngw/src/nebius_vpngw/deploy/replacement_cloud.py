@@ -7,7 +7,7 @@ Requests are replayable only with the same request hash and idempotency key.
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any, Protocol
 
 from .replacement import digest
@@ -61,6 +61,66 @@ def rejection_code(error: BaseException) -> str | None:
         if nebius_request_error_code_is(error, code):
             return code
     return None
+
+
+# A private-table conversion (ordinary or VM-HA) creates tables and routes the
+# cloud may refuse for quota and attaches subnets the identity may not be
+# allowed to update. The cloud rejects each of these before it changes
+# anything, so the rejection is terminal for that submission but safe to retry
+# once the cause is corrected. A table creation's first submission refused
+# ALREADY_EXISTS met another table of that name (names are unique per project):
+# nothing was created, and the rerun succeeds once that table is removed or
+# renamed. (request type, status code) -> typed cause.
+CONVERSION_REJECTIONS = {
+    ("CreateRouteTableRequest", "RESOURCE_EXHAUSTED"): "route-table-quota",
+    ("CreateRouteTableRequest", "ALREADY_EXISTS"): "route-table-name-taken",
+    ("CreateRouteRequest", "RESOURCE_EXHAUSTED"): "route-quota",
+    ("UpdateSubnetRequest", "PERMISSION_DENIED"): "subnet-update-permission",
+}
+# The ``Cloud.terminal_rejections`` a conversion opts in to: PERMISSION_DENIED
+# is already a terminal rejection everywhere, RESOURCE_EXHAUSTED is uncertain
+# elsewhere.
+CONVERSION_TERMINAL = {
+    "CreateRouteTableRequest": frozenset({"RESOURCE_EXHAUSTED"}),
+    "CreateRouteRequest": frozenset({"RESOURCE_EXHAUSTED"}),
+}
+
+
+def typed_conversion_rejection(journal: CloudReceiptJournal, key: str) -> None:
+    """Turn a conversion effect's retryable rejection into its typed cause.
+
+    The effect's first and only submission was rejected for quota, permission or
+    a taken table name (a request-kind rejection): nothing was created or
+    attached, so its receipt ``key`` is dropped (never settled) and the next
+    apply, which resumes the same plan from ``journal``, submits it again. Every
+    effect already settled stays journaled, the private tables created so far
+    stay unused, and subnet routing is unchanged. Anything else, or a rejection
+    that followed an earlier uncertain submission of the same effect, is left as
+    the terminal rejection it is: this returns and the caller re-raises it.
+    """
+    operations = journal.state["transaction"]["operations"]
+    record = operations.get(key)
+    failure = record.get("failure") if record else None
+    cause = (
+        CONVERSION_REJECTIONS.get((record["request_type"], failure["code"]))
+        if record
+        and failure
+        and record["status"] == "rejected"
+        and failure["kind"] == "request"
+        and record.get("submission_count") == 1
+        else None
+    )
+    if cause is None:
+        return
+    del operations[key]
+    journal.save()
+    from .recovery import RouteConversionBlocked
+
+    detail = None
+    if cause == "route-table-name-taken":
+        name = (record.get("request_metadata") or {}).get("metadata", {}).get("name")
+        detail = f"Route table name: {name}." if name else None
+    raise RouteConversionBlocked(cause, detail, executing=True) from None
 
 
 def message_digest(message: Any) -> str:
@@ -142,11 +202,18 @@ class Cloud:
         operation_scope: str | None = None,
         restore_request: Callable[[dict], Any] | None = None,
         admit_request: Callable[[Any], None] | None = None,
+        terminal_rejections: Mapping[str, frozenset[str]] | None = None,
     ) -> None:
         self.sdk, self.journal = sdk, journal
         self.operation_scope = operation_scope
         self.restore_request = restore_request
         self.admit_request = admit_request
+        # Request type name -> status codes that are a terminal rejection for
+        # that request type here, though ``rejection_code`` treats them as
+        # uncertain everywhere else (for example RESOURCE_EXHAUSTED on a
+        # create). An owner opts in for exactly the effects it can retry. They
+        # apply to a request's first submission only, never to a replay.
+        self.terminal_rejections = terminal_rejections or {}
         self.member_index = (
             journal.state["transaction"]["member"] if member_index is None else member_index
         )
@@ -269,7 +336,18 @@ class Cloud:
         try:
             operation = submit(request, **request_options).wait()
         except Exception as error:
-            code = rejection_code(error)
+            # An owner's extra terminal codes apply only to the first submission:
+            # a replay after an uncertain attempt cannot prove the original
+            # request had no effect, so it keeps the classification above.
+            code = rejection_code(error) or next(
+                (
+                    extra
+                    for extra in sorted(self.terminal_rejections.get(type(request).__name__, ()))
+                    if record["submission_count"] == 1
+                    and nebius_request_error_code_is(error, extra)
+                ),
+                None,
+            )
             if code is not None:
                 record.update(status="rejected", failure={"kind": "request", "code": code})
                 self.journal.save()

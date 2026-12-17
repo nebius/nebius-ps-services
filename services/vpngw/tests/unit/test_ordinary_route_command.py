@@ -26,6 +26,7 @@ def composed(request, monkeypatch):
         observe=observe,
         learned=learn,
         force_copy=False,
+        isolate_tables=True,
         routing_admission=lambda: {"gateway": "a" * 64},
     )
     manager = NS(project_id="project", auth_token=None, _get_client=lambda: object())
@@ -172,6 +173,7 @@ def test_apply_retains_runtime_summary_policy_but_manual_choice_is_explicit(
             journal=journal,
             manager=manager,
             force_copy=False,
+            isolate_tables=True,
             observe=lambda: {
                 **read(),
                 "policy": selected,

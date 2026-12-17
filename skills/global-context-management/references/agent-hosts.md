@@ -7,8 +7,8 @@ The executing agent is distinct from the product a skill configures.
 | --- | --- | --- |
 | Explicit skill | `$name` | `/name`, or `/skills:name` in this plugin |
 | Private agent home | `CODEX_HOME`, default `~/.codex` | `CLAUDE_CONFIG_DIR`, default `~/.claude` |
-| Local skill catalog | `~/.agents/skills` | `<agent-home>/skills` |
-| Hook registration | `<agent-home>/hooks.json` | `hooks` in `<agent-home>/settings.json` |
+| Canonical skill catalog | Authenticated native plugin cache | Authenticated native plugin installation |
+| Package hook registration | Native plugin manifest | Native plugin manifest |
 | Native session source | `CODEX_THREAD_ID` | Native hook `session_id`, plus `agent_id` for workers |
 | CLI helper identity | `CODEX_THREAD_ID` | Hook-bound `SKILLS_SESSION_ID` |
 | Configured read-only roles | `repo_mapper`, `test_strategist`, `risk_reviewer` | `repo-mapper`, `test-strategist`, `risk-reviewer` |
@@ -25,13 +25,14 @@ Keep stable protocol names such as `CODEX_NEBIUS_*`, `.codex/project-specs.json`
 branch prefixes and `codex-remediation-budget:v1`; their spelling does not
 select the executing host.
 
-Install the selected workflow's complete dependency closure and reviewed hooks
-using the selected native plugin or `install-skills.sh --agent codex|claude`
-before stateful workflows. The installer supports repeated `--skill NAME`
-selections from the canonical catalog and validates their closure. Skills-only
-`npx skills` copying does not register hooks. Single copied script skills may
-need sibling owners and the shared runtime; missing dependencies fail clearly.
-Source and plugin caches are source artifacts, not private runtime state.
+Install the complete native plugin with `install-plugins` before stateful
+workflows. The package includes sibling skill dependencies and its reviewed
+hooks. Skills-only copying does not establish authenticated workflow ownership.
+A source path or environment variable locates a package but does not authorize
+it: protected helpers verify the selected host's enabled native registration,
+installation metadata and owned paths. Source and plugin caches are source
+artifacts, not private runtime state. Do not duplicate plugin hooks in global
+settings. Reload/trust and observed activation remain separate checks.
 
 Use only tools actually exposed by the current host. Resolve native equivalents
 for read, edit, shell, planning and authorized delegation; never treat a tool

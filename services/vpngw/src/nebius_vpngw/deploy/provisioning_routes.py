@@ -17,6 +17,15 @@ from .provisioning_receipts import completed
 
 def prepare(discovery: Discovery, provisioning: dict) -> dict:
     """Project only reviewed network changes; never discover future destinations."""
+    return select(discovery, provisioning)[0]
+
+
+def select(discovery: Discovery, provisioning: dict) -> tuple[dict, dict]:
+    """``prepare``'s frozen intent and the route plan it was selected from.
+
+    The plan is what the reviewed provisioning will create (its quota need);
+    only the intent is frozen.
+    """
     recipes = requests_from_plan(provisioning)
     observation = discovery.observe_infrastructure()
     infrastructure = observation["infrastructure"]
@@ -79,7 +88,7 @@ def prepare(discovery: Discovery, provisioning: dict) -> dict:
     observation["allocations"] = allocations
     observation["policy"] = policy
     selected, _ = _observe_plan(discovery, observation, defer_bgp=True)
-    return {"provisioning": digest(provisioning), "routes": intent(selected)}
+    return {"provisioning": digest(provisioning), "routes": intent(selected)}, selected
 
 
 def bind(frozen: dict, child: ProvisioningJournal, command: CommandJournal) -> dict:

@@ -14,7 +14,7 @@ from nebius_cxcli.destroy import (
     run_destroy,
     write_destroy_receipt,
 )
-from nebius_cxcli.destroy_cloud import TerminalDestroyOperationError
+from nebius_cxcli.destroy_cloud import DestroyRequestNotAccepted, TerminalDestroyOperationError
 
 
 def execute(current, cloud, saved, **kwargs):
@@ -86,6 +86,49 @@ def test_cloud_drift_does_not_publish_approval_or_delete():
     with pytest.raises(RuntimeError, match="scope changed"):
         execute(receipt(), cloud, saved)
     assert not saved and not cloud.calls
+
+
+@pytest.mark.parametrize("field", ["node_group_ids", "filesystem_ids", "gpu_cluster_ids"])
+def test_unlocated_cluster_request_rechecks_approved_scope(monkeypatch, field):
+    cloud, saved = Cloud(), []
+    cloud.fail_submit = True
+    with pytest.raises(TimeoutError):
+        execute(receipt(), cloud, saved)
+    cloud.fail_submit = False
+    live = copy.deepcopy(saved[-1].approved["inventory"])
+    live[field].append("unapproved-resource")
+    monkeypatch.setattr(cloud, "inventory", lambda *args, **kwargs: live)
+
+    def unlocated(*args):
+        raise DestroyRequestNotAccepted("No matching operation was located")
+
+    monkeypatch.setattr(cloud, "recover_operation", unlocated)
+    with pytest.raises(RuntimeError, match="cannot expand"):
+        execute(saved[-1], cloud, saved)
+    assert len(cloud.calls) == 1
+
+
+def test_unlocated_cluster_request_allows_shrinkage_with_original_key(monkeypatch):
+    cloud, saved = Cloud(), []
+    cloud.fail_submit = True
+    with pytest.raises(TimeoutError):
+        execute(receipt(), cloud, saved)
+    cloud.fail_submit = False
+    live = copy.deepcopy(saved[-1].approved["inventory"])
+    live["node_group_ids"] = []
+    live["worker_ids"] = []
+    live["group_filesystems"] = {}
+    live["group_gpu_clusters"] = {}
+    monkeypatch.setattr(cloud, "inventory", lambda *args, **kwargs: live)
+
+    def unlocated(*args):
+        raise DestroyRequestNotAccepted("No matching operation was located")
+
+    monkeypatch.setattr(cloud, "recover_operation", unlocated)
+    result = execute(saved[-1], cloud, saved)
+    assert result.status == "complete"
+    assert len(cloud.calls) == 2
+    assert cloud.calls[0] == cloud.calls[1]
 
 
 @pytest.mark.parametrize("failure", ["fail_submit", "fail_poll"])

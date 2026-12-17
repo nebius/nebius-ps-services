@@ -11,7 +11,9 @@ from nebius_cxcli.mk8s_node_group_migration import (
     MigrationPhaseResult,
     _from_payload,
     _new_receipt,
+    archive_abandoned_node_group_migration,
     build_node_group_migration_intent,
+    can_abandon_node_group_migration,
     legacy_node_group_checkpoint_path,
     load_node_group_migration_receipt,
     node_group_migration_intent_from_payload,
@@ -532,3 +534,66 @@ def test_migration_retries_interrupted_maintenance_restoration_without_rerunning
     assert completed.maintenance == "restored"
     assert restoration_calls == 2
     assert phase_calls == list(MIGRATION_PHASES)
+
+
+def _interrupt_migration(
+    tmp_path: Path,
+    failing_phase: str,
+    *,
+    created_cluster: str = "workers-b200",
+    error: type[BaseException] = RuntimeError,
+) -> Path:
+    intent = _intent()
+    path = node_group_migration_receipt_path(
+        tmp_path,
+        instance_id=intent.instance_id,
+        source_key=intent.source_key,
+    )
+
+    def _phase(name: str):
+        def _run() -> MigrationPhaseResult:
+            if name == failing_phase:
+                raise error("injected interruption")
+            if name == "replacement-configured":
+                return MigrationPhaseResult(evidence={"createdGpuClusterKey": created_cluster})
+            return MigrationPhaseResult(evidence={"phase": name})
+
+        return _run
+
+    with pytest.raises(error, match="injected interruption"):
+        run_node_group_migration(
+            path=path,
+            intent=intent,
+            phase_executors={name: _phase(name) for name in MIGRATION_PHASES},
+            enter_maintenance=_enter_maintenance,
+            restore_maintenance=_restore_maintenance,
+            assert_fence=lambda: None,
+        )
+    return path
+
+
+@pytest.mark.parametrize(
+    ("failing_phase", "expected"),
+    [
+        ("replacement-configured", True),
+        ("replacement-applied", True),
+        ("replacement-ready", True),
+        ("dual-placement-ready", False),
+        ("cutover-complete", False),
+        ("source-retired", False),
+    ],
+)
+def test_migration_can_be_abandoned_only_before_maintenance_begins(
+    tmp_path: Path, failing_phase: str, expected: bool
+) -> None:
+    receipt = load_node_group_migration_receipt(_interrupt_migration(tmp_path, failing_phase))
+
+    assert receipt is not None
+    assert can_abandon_node_group_migration(receipt) is expected
+
+
+def test_unverified_abandonment_cannot_be_archived(tmp_path: Path) -> None:
+    path = _interrupt_migration(tmp_path, "replacement-applied")
+    with pytest.raises(RuntimeError, match="verified completed"):
+        archive_abandoned_node_group_migration(path)
+    assert path.exists()

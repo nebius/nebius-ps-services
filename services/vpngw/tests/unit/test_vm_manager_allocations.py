@@ -3175,6 +3175,9 @@ def test_vm_ha_observation_requests_use_the_bounded_policy() -> None:
             "_resolve_gateway_network",
             return_value=(object(), "network-1", object(), subnet_service),
         ),
+        # The target listing goes through nebius.vpc.list_subnets_on, which
+        # builds its own SubnetServiceClient from the SDK.
+        patch("nebius.api.nebius.vpc.v1.SubnetServiceClient", return_value=subnet_service),
         patch(
             "nebius_vpngw.deploy.route_manager.RouteManager.resolve_vm_ha_route_targets",
             return_value=(),

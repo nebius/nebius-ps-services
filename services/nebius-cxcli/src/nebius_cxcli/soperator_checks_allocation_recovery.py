@@ -88,7 +88,7 @@ def retire_unpinned_jobs(
         native = copy.deepcopy(pod)
         native["spec"]["containers"][0]["env"] = copy.deepcopy(native_env)
         verify_native_template(
-            runner.policy.execution_specs[rule.name], runner._get("activecheck", rule.name), native
+            runner.policy.execution_specs[rule.name], runner._check(rule.name), native
         )
         raw_id = meta.get("annotations", {}).get("slurm-job-id", "")
         if not re.fullmatch(r"[1-9][0-9]*", raw_id) or (

@@ -49,6 +49,31 @@ from .terminal_styles import print_copy_paste_command
 from .terraform_backend import backend_settings_from_config
 
 
+def destroy_completion_summary(
+    *,
+    status: str,
+    cluster_id: str,
+    inventory: Mapping[str, Any],
+    preserve_pvc_disks: bool,
+    delete_sfs: bool,
+) -> str:
+    """Describe only what this destroy had to act on."""
+
+    def count(key: str) -> int:
+        return len(inventory.get(key) or ())
+
+    parts = [f"cluster {cluster_id}"]
+    if count("gpu_cluster_ids"):
+        parts.append(f"{count('gpu_cluster_ids')} dedicated GPU cluster(s) deleted")
+    if count("pvc_disk_ids"):
+        verb = "preserved" if preserve_pvc_disks else "deleted"
+        parts.append(f"{count('pvc_disk_ids')} PVC disk(s) {verb}")
+    if count("filesystem_ids"):
+        verb = "deleted" if delete_sfs else "preserved"
+        parts.append(f"{count('filesystem_ids')} attached SFS {verb}")
+    return f"MK8s destroy {status}: " + "; ".join(parts) + "."
+
+
 def _terraform_call[T](operation: str, call: Callable[..., T], *args: Any, **kwargs: Any) -> T:
     """Keep arbitrary provider diagnostics out of the destroy terminal/report."""
     try:
@@ -593,10 +618,14 @@ def execute_destroy(
             raise
         progress.success()
         with progress.paused():
-            disposition = "attached SFS deleted" if delete_sfs else "attached SFS preserved"
             cli.console.print(
-                f"MK8s destroy {result.status}: cluster {result.cluster_id}; dedicated GPU clusters deleted; "
-                f"PVC disks {'preserved' if preserve_pvc_disks else 'deleted'}; {disposition}."
+                destroy_completion_summary(
+                    status=result.status,
+                    cluster_id=result.cluster_id,
+                    inventory=receipt.approved.get("inventory", {}),
+                    preserve_pvc_disks=preserve_pvc_disks,
+                    delete_sfs=delete_sfs,
+                )
             )
 
 

@@ -57,6 +57,7 @@ def test_classifies_and_rejects_unsupported_removals_before_writes():
         "retained": [("flux-system", "kept")],
         "added": [("flux-system", "added")],
         "retiring": [("flux-system", OWNED_WRITER)],
+        "released": [],
     }
     with pytest.raises(SoperatorSafetyPauseError, match="unqualified"):
         classify_graph([parent, kept, resource("unreviewed")], desired, parent)

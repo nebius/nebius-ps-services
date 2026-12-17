@@ -4168,3 +4168,39 @@ def test_soperator_gpu_exporter_ownership_is_target_scoped():
     assert not mk8s_gpu.materialize_mk8s_gpu_app_values(payload)
     selection = mk8s_gpu.resolve_mk8s_gpu_app_selection(payload)
     assert not any("dcgmExporter" in issue for issue in selection.issues)
+
+
+def test_cluster_smoke_validation_finds_an_expected_gpu_group_by_its_provider_id(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    spec = {
+        "kind": "mk8s_cluster_smoke",
+        "name": "MK8s node inventory smoke",
+        "expect_gpu_nodes": True,
+        "expected_gpu_node_groups": ["mk8snodegroup-worker"],
+        "expected_gpu_node_group_counts": {"mk8snodegroup-worker": 1},
+        "report_file": "cluster-inventory-report.json",
+    }
+    monkeypatch.setattr(
+        mk8s_gpu,
+        "_node_inventory",
+        lambda **_kwargs: [
+            {
+                "name": "gpu-node-a",
+                "ready": True,
+                "node_group": "worker",
+                "node_group_id": "mk8snodegroup-worker",
+                "instance_type": "gpu-h100-sxm",
+                "gpu_count": 1,
+                "allocatable_resources": {"nvidia.com/gpu": "1"},
+            }
+        ],
+    )
+    monkeypatch.setattr(mk8s_gpu, "_gpu_device_plugin_snapshot", lambda nodes: {})
+
+    mk8s_gpu._run_cluster_smoke_validation(
+        spec=spec, reports_dir=tmp_path, extra_env=None, emit=None
+    )
+    report = json.loads((tmp_path / "cluster-inventory-report.json").read_text(encoding="utf-8"))
+    assert report["passed"] is True

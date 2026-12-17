@@ -52,8 +52,10 @@ not a hook, performs semantic classification and repository writes.
   returns `continue:false`, blocks Stop, or prevents session completion.
 - Missing, stale, malformed, contended, locked, unsafe, or unavailable private
   lifecycle state produces at most a bounded advisory message.
-- Ordinary Implement publishes from its owned isolated lead worktree; existing Agentic SDLC
-  bindings keep their own execution and recovery gates. Their lead agents use this
+- Ordinary Implement publishes selected-project specs from its isolated lead;
+  authorized outside-project specs belong in the current human checkout under
+  Implement's frozen project boundary. Existing Agentic SDLC bindings keep their
+  own execution and recovery gates. Their lead agents use this
   owner contract for canonical spec parsing, paired publication, and receipts;
   those receipts describe project truth but never authorize workflow actions.
 - Project-instruction creation or mutation is a separate explicit workflow. It

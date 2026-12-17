@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from collections.abc import Callable, Iterable, Mapping
 
 from ..apply_approval import digest
+from ..schema import VMHARouteTarget
 from .ha_enforced_rebind import PLAN_KEY
-from .ha_enforced_tables import TableJournal, resolve_request, validate_plan
+from .ha_enforced_tables import TableJournal, owner_bgp_labels, resolve_request, validate_plan
 from .ordinary_route_ownership import allocation_id
 from .replacement_cloud import effect_key, message_digest
 from .vm_ha_lifecycle import (
@@ -20,6 +22,102 @@ from .vm_ha_lifecycle import (
     normalize_vm_ha_observation,
     vm_ha_activation_effect_is_host_only,
 )
+
+REVISION = "/shared_allocation/resource_revision"
+# Row fields that name one route object. A platform route the trusted
+# observation held may come back under another id, in another table (a
+# private copy), at another revision; every other field must match.
+_PLATFORM_IDENTITY = frozenset({"route_id", "route_table_id", "revision", "snapshot_sha256"})
+
+
+def revision_advanced(
+    trusted: Iterable[tuple[str, str]], current: Iterable[tuple[str, str]]
+) -> bool:
+    """Whether every non-route leaf is unchanged but the shared allocation's revision.
+
+    Nebius advances that revision as routes referencing the allocation are
+    created or deleted, the live owner's BGP routes included, so it may stay
+    or grow, never shrink; every other allocation, member and identity leaf
+    compares exactly. Route rows (and route targets) are the caller's to compare.
+    """
+
+    def fixed(leaves):
+        return {
+            k: v
+            for k, v in leaves
+            if k not in {"/routes", "/route_targets", REVISION}
+            and not k.startswith(("/routes/", "/route_targets/"))
+        }
+
+    before, after = dict(trusted), dict(current)
+    if fixed(before.items()) != fixed(after.items()):
+        return False
+    if before.get(REVISION) == after.get(REVISION):
+        return True
+    old, new = json.loads(before.get(REVISION, "null")), json.loads(after.get(REVISION, "null"))
+    return str(old).isdecimal() and str(new).isdecimal() and 0 < int(old) < int(new)
+
+
+def ignorable_rows(
+    plan: dict, records: Mapping[str, dict], allocation: str, trusted: Iterable[Mapping]
+) -> Callable[[Mapping], bool]:
+    """Which observed route rows may come, go or change without blocking the plan.
+
+    ``trusted`` is the trusted observation's route rows and ``records`` the
+    table journal's receipts (only settled ones count). Ignored are:
+
+    - the live owner's BGP-kind routes: authority labels of kind BGP for a
+      plan target's (original) table, this cluster and allocation, with the
+      shared allocation as next hop. Until both writers stop, the owner adds
+      and removes them as advertisements change;
+    - the platform's redistributed routes, recognized from rows alone: an
+      unlabelled row in a source table that ``freeze`` did not snapshot, or
+      in a private copy that is no creation receipt, which equals a platform
+      row of ``trusted`` in every field but its identity (id, table, revision
+      and the id-bound snapshot digest), so its name, destination and next
+      hop included. A new one is not recognizable and stays compared.
+    """
+    owner_bgp: dict[str, list[dict]] = {}
+    for raw_target in plan["targets"]:
+        parsed = VMHARouteTarget.model_validate(raw_target)
+        owner_bgp.setdefault(parsed.route_table_id, []).append(
+            owner_bgp_labels(plan, parsed, allocation)
+        )
+    # Observation rows carry no route type. Freeze snapshots every source
+    # route except redistributed ones, and a private copy holds only receipts
+    # besides them, so an unlabelled row outside both is the platform's.
+    source_tables = {source["table"] for source in plan["sources"].values()}
+    snapshotted = {
+        (source["table"], identifier)
+        for source in plan["sources"].values()
+        for identifier in source["routes"]
+    }
+    settled = [op for op in records.values() if op["status"] == "settled" and op["resource_id"]]
+    receipts = {op["resource_id"] for op in settled if op["request_type"] == "CreateRouteRequest"}
+    private_tables = {
+        op["resource_id"] for op in settled if op["request_type"] == "CreateRouteTableRequest"
+    }
+
+    def platform(row: Mapping) -> bool:
+        table, identifier = row.get("route_table_id"), row.get("route_id")
+        if row.get("authority_labels"):
+            return False
+        if table in source_tables:
+            return (table, identifier) not in snapshotted
+        return table in private_tables and identifier not in receipts
+
+    def identity_free(row: Mapping) -> str:
+        return digest({k: v for k, v in row.items() if k not in _PLATFORM_IDENTITY})
+
+    redistributed = {identity_free(r) for r in trusted if platform(r)}
+
+    def ignored(row: Mapping) -> bool:
+        return (
+            row.get("authority_labels") in owner_bgp.get(str(row.get("route_table_id")), [])
+            and row.get("allocation_id") == allocation
+        ) or (platform(row) and identity_free(row) in redistributed)
+
+    return ignored
 
 
 def admit(state, observation, *, saved: dict | None = None) -> bool:
@@ -34,12 +132,15 @@ def admit(state, observation, *, saved: dict | None = None) -> bool:
         return False
     plan = json.loads(raw)
     validate_plan(plan)
+    # A host-only effect may be pending while every copy is still unattached.
+    # Its observation is unchanged but for the live owner's route churn: the
+    # revision here and the route rows, which are compared below.
     unchanged_prepared_host = bool(
         child["phase"] == "prepared"
         and not any(
             op["request_type"] == "UpdateSubnetRequest" for op in child["operations"].values()
         )
-        and normalize_vm_ha_observation(observation) == tx.observation
+        and revision_advanced(tx.observation, normalize_vm_ha_observation(observation))
         and tx.pending_effect is not None
         and vm_ha_activation_effect_is_host_only(tx.pending_effect)
     )
@@ -82,15 +183,10 @@ def admit(state, observation, *, saved: dict | None = None) -> bool:
         ):
             raise ValueError("HA partial table recovery lacks exact preparation receipts")
 
-    def non_route(leaves):
-        return {
-            k: v
-            for k, v in leaves
-            if k not in {"/routes", "/route_targets"}
-            and not k.startswith(("/routes/", "/route_targets/"))
-        }
-
-    if non_route(normalize_vm_ha_observation(observation)) != non_route(tx.observation):
+    # The owner's BGP route churn advances the shared allocation's revision,
+    # even in a source a settled attachment has already left; any other
+    # non-route change is unrelated drift.
+    if not revision_advanced(tx.observation, normalize_vm_ha_observation(observation)):
         raise ValueError("HA partial table recovery observed unrelated cloud drift")
     original = {t["workload_subnet_id"]: t for t in plan["targets"]}
     # First installation binds the receipt-created private targets for staging,
@@ -177,8 +273,14 @@ def admit(state, observation, *, saved: dict | None = None) -> bool:
     ):
         raise ValueError("HA partial table recovery route readback is incomplete")
 
+    # The live owner's BGP routes and the platform's redistributed routes
+    # never block resume; every other row compares exactly.
+    ignored = ignorable_rows(plan, records, allocation, before["routes"])
+
     def canonical(rows):
-        return Counter(digest({k: v for k, v in r.items() if k != "revision"}) for r in rows)
+        return Counter(
+            digest({k: v for k, v in r.items() if k != "revision"}) for r in rows if not ignored(r)
+        )
 
     if canonical(current_routes) != canonical(expected_routes):
         raise ValueError("HA partial table recovery routes differ from creation receipts")

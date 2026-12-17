@@ -50,6 +50,15 @@ Stopped primary contexts require proven quiescence before lead Git/phase routing
 SQLite is loaded only for an actual retained database read, never as a new-entry
 import prerequisite. An unreadable matched retained context still fails closed.
 
+For source searches mentioning private Implement command names, the invocation
+guard recognizes one fixed system grep form:
+`/usr/bin/grep -n -m 200 -E 'literal-pattern' -- '/absolute/source-file'`.
+The match limit may be 1 through 200. The source must be a canonical regular file
+at most 1 MiB; the system executable must be root-owned and not writable by other
+users. Single-quoted pattern and path are data. Extra options, shell composition,
+wrappers and alternate executables retain the transaction guard. This recognition
+grants no task scope and skips no secret, dangerous-shell or retained-owner checks.
+
 Credential screening recognizes generated tuple assignments only in complete
 native Add-file source, with matched simple targets and runtime expressions.
 It rejects text and byte literals anywhere inside those expressions, including
@@ -148,7 +157,7 @@ Reviewers may also inspect the selected host's global `AGENTS.md` or
 `CLAUDE.md`, and installed `SKILL.md` or immediate `references/*.md` files
 for global-context-management, code-review, align, apply-security and linter.
 Catalog resolution uses the shared native-host helper: Codex's
-`~/.agents/skills` or the selected Claude home's `skills`. These exact files
+the authenticated native plugin installation for the selected host. These exact files
 must be owned, regular, single-link, not writable by other users, and free of
 symlink aliases. Other private files, catalog scripts, broad external
 directories and external globs remain excluded. This adds instruction reads,
@@ -215,8 +224,8 @@ python3 -B -m unittest discover -s worktree/assets/hooks/tests -p 'test_*.py'
 Use the canonical installer from the `skills/` directory:
 
 ```bash
-./install-skills.sh --agent codex --install-hooks worktree/assets/hooks --register-hooks
-./install-skills.sh --agent claude --install-hooks worktree/assets/hooks --register-hooks
+python3 -B install-plugins/scripts/install_plugins.py --local --agent codex
+python3 -B install-plugins/scripts/install_plugins.py --local --agent claude
 ```
 
 Existing unrelated registrations and operator settings remain preserved. Source

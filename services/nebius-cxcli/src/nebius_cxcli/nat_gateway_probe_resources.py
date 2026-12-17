@@ -288,7 +288,8 @@ class ProbeResources:
             self.save()
         for kind in ("disk", "allocation", "instance"):
             entry = self.probe.get("resources", {}).get(kind)
-            if not entry or entry["phase"] not in {"submitted", "deleting"}:
+            # "created" is included so a resource removed outside cxcli can be settled.
+            if not entry or entry["phase"] not in {"submitted", "deleting", "created"}:
                 continue
             operation_id = (
                 entry.get("delete_operation_id")

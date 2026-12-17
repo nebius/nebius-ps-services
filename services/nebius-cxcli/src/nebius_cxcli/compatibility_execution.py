@@ -270,27 +270,60 @@ def admit_compatibility(
     return report
 
 
-def verify_constraint_replay(admitted: Mapping, current: Mapping) -> None:
-    """Provider availability is rechecked; admitted native inputs cannot drift."""
+def _projected_release_identity(row: Mapping) -> tuple[Any, Any]:
+    """Identify a Soperator release row by its artifacts, not by its values."""
+    subject = {
+        key: value
+        for key, value in row["subject"].items()
+        if key not in {"effective_inputs_sha256", "parent_sha256"}
+    }
+    artifacts = [
+        {
+            key: value
+            for key, value in (item.get("artifact") or {}).items()
+            if key != "effective_values_sha256"
+        }
+        for item in row["evidence"]
+    ]
+    return (digest(subject), row["check_id"]), (row["outcome"], artifacts)
+
+
+def verify_constraint_replay(
+    admitted: Mapping, current: Mapping, *, jail_projected: bool = False
+) -> None:
+    """Provider availability is rechecked; admitted native inputs cannot drift.
+
+    A campaign publishes its admitted generation with the jail storage the
+    release left active. That changes the Soperator release's values and nothing
+    else, so those rows are then compared by their chart artifacts.
+    """
     if not admitted.get("admitted") or not current.get("admitted"):
         raise ValueError("Recovery requires complete compatibility admission reports")
 
     def identities(report):
-        return {
-            (row["subject_sha256"], row["check_id"]): row["evidence"]
-            for row in report["rows"]
-            if row["axis"] == "constraints"
-            and row["check_id"]
-            in {
+        found = {}
+        for row in report["rows"]:
+            if row["axis"] != "constraints" or row["check_id"] not in {
                 "resolved_terraform_constraints",
                 "exact_artifact_kube_version",
                 "frozen_soperator_release_contract",
-            }
-        }
+            }:
+                continue
+            if jail_projected and row["subject"].get("owner") == "soperator":
+                key, value = _projected_release_identity(row)
+            else:
+                key, value = (row["subject_sha256"], row["check_id"]), row["evidence"]
+            if key in found:
+                raise ValueError("Ambiguous compatibility subject in a campaign replay")
+            found[key] = value
+        return found
 
-    if admitted["matrix_sha256"] != current["matrix_sha256"] or identities(admitted) != identities(
-        current
-    ):
+    before, after = identities(admitted), identities(current)
+    if admitted["matrix_sha256"] != current["matrix_sha256"] or before != after:
+        changed = sorted(
+            {key[1] for key in before.keys() | after.keys() if before.get(key) != after.get(key)}
+        ) or ["compatibility matrix"]
         raise ValueError(
-            "Frozen native compatibility inputs changed; recovery cannot reinterpret them"
+            "Frozen native compatibility inputs changed; recovery cannot reinterpret them "
+            f"(changed: {', '.join(changed)})"
         )

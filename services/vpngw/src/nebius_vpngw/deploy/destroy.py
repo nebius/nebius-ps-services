@@ -15,6 +15,14 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from nebius_vpngw.config_loader import GatewayGroupSpec
+from nebius_vpngw.nebius.policy import ReadPolicy
+from nebius_vpngw.nebius.vpc import (
+    Scope,
+    get_network,
+    get_route_table,
+    observe_vpc_subnets,
+    verify_workload_tenants,
+)
 from nebius_vpngw.nebius_pagination import (
     collect_nebius_pages,
     nebius_resource_id,
@@ -2136,6 +2144,29 @@ class NebiusDestroyBackend:
                 raise RuntimeError(f"{resource.kind} shape changed for {resource.name}")
         return observed
 
+    def _verify_table_tenants(self, table_id: str) -> None:
+        """Prove which subnets a deletion affects, including on replay."""
+        policy = ReadPolicy(request_kwargs=vm_ha_request_kwargs)
+        table = get_route_table(self.client, route_table_id=table_id, policy=policy)
+        scope = Scope(self.project_id)
+        if not scope.owns(table) or not table.spec.network_id:
+            raise RuntimeError("Destroy route table is outside the gateway project")
+        network_id = table.spec.network_id
+        network = get_network(self.client, network_id=network_id, policy=policy)
+        if not scope.owns(network):
+            raise RuntimeError("Destroy route table network is outside the gateway project")
+        observation = observe_vpc_subnets(self.client, network_id=network_id, policy=policy)
+        consumers = observation.route_table_consumers(
+            table_id, default_route_table_id=network.status.default_route_table_id
+        )
+        if consumers != set(table.status.assignment.subnets):
+            raise RuntimeError("Destroy route table assignments are unsettled")
+        verify_workload_tenants(
+            self.client, self.project_id,
+            (subnet for subnet in observation.subnets if subnet.metadata.id in consumers),
+            policy=policy,
+        )
+
     def _validate_route_identity(self, route: DestroyRoute, observed: object) -> None:
         metadata = getattr(observed, "metadata", None)
         parent_id = str(getattr(metadata, "parent_id", "") or "")
@@ -2209,8 +2240,12 @@ class NebiusDestroyBackend:
         for public in plan.retained_public_allocations:
             if self._strict_resource(public) is None:
                 raise RuntimeError(f"retained public allocation disappeared: {public.name}")
+        observed_tables: set[str] = set()
         for route in plan.routes:
             observed = self._route_by_id(route)
+            if observed is not None and route.route_table_id not in observed_tables:
+                self._verify_table_tenants(route.route_table_id)
+                observed_tables.add(route.route_table_id)
             if (
                 require_revisions
                 and observed is not None
@@ -2280,6 +2315,7 @@ class NebiusDestroyBackend:
             return None
         from nebius.api.nebius.vpc.v1 import DeleteRouteRequest  # type: ignore
 
+        self._verify_table_tenants(route.route_table_id)
         try:
             return self._wait(
                 self.routes.delete(

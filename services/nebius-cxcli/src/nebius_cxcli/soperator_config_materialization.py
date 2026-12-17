@@ -1496,6 +1496,12 @@ def _materialize_soperator_node_group_labels(group: dict[str, Any], *, group_key
     elif placement_name:
         node_labels.setdefault("slurm.nebius.ai/nodeset-name", placement_name)
     if workload:
+        if "slurm.nebius.ai/workload" not in node_labels:
+            # Soperator 5 pins control-plane and worker pods by this role label. Only a
+            # node group that is being defined gets it in its template: changing the
+            # template of an existing group makes Managed Kubernetes replace its nodes,
+            # so nodes that already run are labelled in place before the release.
+            node_labels.setdefault("slurm.nebius.ai/nodeset", workload)
         node_labels.setdefault("slurm.nebius.ai/workload", workload)
     if bool(group.get("jail", False)):
         node_labels.setdefault("slurm.nebius.ai/jail", "true")

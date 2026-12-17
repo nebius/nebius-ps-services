@@ -192,7 +192,7 @@ def proposal(document: str, config: dict[str, Any]) -> tuple[str, list[dict[str,
 
 def validate_policy(api: Any, document: str) -> None:
     raw, _ = api.request("POST", api.tailnet + "/acl/validate", document, raw=True)
-    response = json.loads(raw)
+    response = json.loads(raw) if raw.strip() else {}
     if not isinstance(response, dict) or response.get("message") or response.get("errors"):
         raise RuntimeError(
             "Tailscale rejected the policy proposal; inspect its rules and tests before applying"

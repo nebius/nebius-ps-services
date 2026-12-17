@@ -88,6 +88,17 @@ def _seed(value: dict, name: str, side: str) -> dict:
 
 
 def _prefixes(configs: dict[str, dict]) -> None:
+    if configs["a"]["region_id"] == configs["b"]["region_id"]:
+        vpcs = [configs[side]["gateway_group"].get("network_id") for side in SIDES]
+        if not all(vpcs) or vpcs[0] == vpcs[1]:
+            raise ValueError("Same-region pairs require two explicit distinct VPC networks")
+        if configs["a"]["project_id"] == configs["b"]["project_id"]:
+            subnet_names = [
+                configs[side]["gateway_group"].get("subnet", {}).get("name", "vpngw-subnet")
+                for side in SIDES
+            ]
+            if subnet_names[0] == subnet_names[1]:
+                raise ValueError("Same-project pairs require distinct gateway subnet names")
     networks = {}
     for side, config in configs.items():
         networks[side] = [
@@ -243,8 +254,6 @@ def generation(
     profiles = _profiles({"a": profile_a, "b": profile_b})
     seeds = {side: _seed(seed, name, side) for side, seed in zip(SIDES, (left, right), strict=True)}
     _prefixes(seeds)
-    if seeds["a"]["region_id"] == seeds["b"]["region_id"]:
-        raise ValueError("Paired deployments require distinct regional bindings")
     assignment = assignment or _assign(name, seeds, mode, profiles)
     if assignment["identity"] != digest([name, seeds, mode, profiles]):
         raise ValueError("Pair seed intent changed; use a new output directory")

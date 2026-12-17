@@ -91,7 +91,7 @@ def test_passive_compiler_freezes_enabled_proof_roles_into_policy_identity(tmp_p
     defaults = {name: {"enabled": name in enabled} for name in module.DIAGNOSTICS}
     (chart / "values.yaml").write_text(json.dumps({"slurmScripts": {"builtIn": defaults}}))
     for name in (*module.BASE_SCRIPTS, *enabled):
-        (scripts / name).write_text("native")
+        (scripts / name).write_text("native skip_for_reservation_prefixes")
     for name in enabled:
         (scripts / (name + ".json")).write_text(json.dumps({"name": name, "command": "./" + name}))
     monkeypatch.setattr(module, "REVIEWED_BUNDLES", {module.passive_bundle_digest(chart)})
@@ -108,3 +108,28 @@ def test_passive_compiler_freezes_enabled_proof_roles_into_policy_identity(tmp_p
     passive = copy.deepcopy(passive)
     passive["proofRoles"]["boot_disk_full.sh"] = "supporting-only"
     assert replace(policy, passive=passive).sha256 != digest
+
+
+def test_reviewed_bundle_whose_runner_cannot_skip_a_reservation_is_never_paused(
+    tmp_path, monkeypatch
+):
+    """Soperator 5 dropped the check field the pause writes; its runner would run nothing."""
+    module = soperator_passive_policy
+    chart = tmp_path / "helm/slurm-cluster"
+    scripts = chart / "slurm_scripts"
+    scripts.mkdir(parents=True)
+    defaults = {name: {"enabled": name == "boot_disk_full.sh"} for name in module.DIAGNOSTICS}
+    (chart / "values.yaml").write_text(json.dumps({"slurmScripts": {"builtIn": defaults}}))
+    for name in (*module.BASE_SCRIPTS, "boot_disk_full.sh"):
+        (scripts / name).write_text("native")
+    (scripts / "boot_disk_full.sh.json").write_text(json.dumps({"name": "disk"}))
+    monkeypatch.setattr(module, "REVIEWED_BUNDLES", {module.passive_bundle_digest(chart)})
+    monkeypatch.setattr(
+        module, "_rendered_scheduler", lambda *_args: copy.deepcopy(DESIRED_SCHEDULER)
+    )
+
+    passive = module.compile_passive_policy(tmp_path, {})
+
+    assert passive["supported"] is False
+    assert "reservation-scoped" in passive["reason"]
+    assert passive_phase_overrides(passive, "reserve") == {}

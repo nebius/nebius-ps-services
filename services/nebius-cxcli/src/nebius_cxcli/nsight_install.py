@@ -359,6 +359,7 @@ def install_profiling(
         build_jail_state_receipt,
         jail_values,
         observe_jail_storage,
+        overlay_accepted_target,
     )
     from .generated_manifest import source_config_digest
     from .grafana_runtime import GRAFANA_TARGET_KUBE_CONTEXT_ENV
@@ -452,12 +453,17 @@ def install_profiling(
                 raise RuntimeError(
                     "Profiling refuses pending source or rendered changes; complete them separately first"
                 )
-            if jail_values(current.manifest["runtime_config"], target_ref) != jail_values(
-                effective.manifest["runtime_config"], target_ref
-            ):
-                raise RuntimeError(
-                    "Profiling requires the locally published accepted jail generation"
-                )
+            # The authored bundle stays unchanged when an upgrade switches the jail
+            # root filesystem; the accepted effective generation carries the result.
+            # Profiling then builds on the authored bundle with only this target's
+            # accepted protected files and jail state laid over it, as deploy does.
+            base = current
+            if current.identity != effective.identity:
+                if evidence.get("generation") != current.identity:
+                    raise RuntimeError(
+                        "Profiling requires the locally published accepted jail generation"
+                    )
+                base = overlay_accepted_target(current, effective, target_ref)
             prior_profile = evidence.get("profiling", {})
             already_installed = prior_profile.get(
                 "generation"
@@ -470,7 +476,7 @@ def install_profiling(
                     "nsight-render", "Prepare and render both pinned Nsight viewers"
                 ):
                     generation = prepare_generation(
-                        cli, paths, current, target_ref=target_ref, settings=settings
+                        cli, paths, base, target_ref=target_ref, settings=settings
                     )
             plan = {
                 "kind": "nsight-profiling",
