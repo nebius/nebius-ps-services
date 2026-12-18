@@ -1,5 +1,11 @@
 # Optimize Pytest
 
+## Using this skill
+
+From the project in its task worktree, run `$optimize-pytest` with the slow test
+command. Compare setup, collection and test timings against the same cases after each
+change.
+
 `optimize-pytest` is an implicitly invokable skill for measuring, reviewing,
 and safely improving pytest suite performance in existing Python applications.
 

@@ -1,5 +1,11 @@
 # Scaffold Project
 
+## Using this skill
+
+From the task worktree where the new project belongs, invoke `$scaffold-project` with
+the project path and requirements. Validate the generated entry points and inspect the
+whole initial change.
+
 `scaffold-project` is an implicitly selectable project creation skill. It turns
 an approved architecture into a path-owned scaffold plan, gathers exact files
 from specialist skills, and applies the validated bytes through one guarded

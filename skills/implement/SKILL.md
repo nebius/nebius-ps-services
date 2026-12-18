@@ -45,6 +45,15 @@ agent session; it requires no new runtime, SQLite database, registered engine
 or background scheduler. Missing optional worker capability means the lead
 works directly. Missing required access blocks only the affected work.
 
+## Delivery checkout
+
+A new session records the exact checkout where it starts. When invoked inside
+an independent task worktree, that worktree is the session's human delivery
+checkout. Write explicitly authorized shared-file changes there, outside the
+selected-project worker commits. Deliver selected-project changes there through
+the native milestone owner. On continuation use the recorded destination.
+Discovering a checkpoint from a sibling worktree does not transfer its ownership.
+
 ## Invocation Policy
 
 Explicit invocation is required; keep `allow_implicit_invocation: false`.

@@ -1,5 +1,11 @@
 # System Design Rules
 
+## Using this skill
+
+From the folder containing the architecture or ADR, run `$system-design-rules` with the
+decision under review. Record accepted improvements and the evidence needed to verify
+them.
+
 `system-design-rules` is an implicit design-phase skill for evaluating system
 designs, architecture proposals, ADRs, platform choices, API contracts, data
 models, reliability plans, security posture, observability, cost, and ownership

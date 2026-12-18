@@ -1,5 +1,11 @@
 # Python Project
 
+## Using this skill
+
+From the Python package in the task worktree, run `$python-project` with the packaging,
+dependency or test change needed. Verify the locked environment and the package's normal
+entry point.
+
 `python-project` scaffolds and hardens Python projects with a uv-first,
 lockfile-backed workflow and reusable modern defaults.
 

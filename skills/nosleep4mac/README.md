@@ -1,5 +1,10 @@
 # No Sleep for Mac
 
+## Using this skill
+
+From your macOS user session, run `$nosleep4mac` when you want its AC-power wake
+behavior. Verify the user LaunchAgent's state and the power condition it applies to.
+
 `nosleep4mac` is an explicit-only Codex skill that converges one user
 LaunchAgent running `/usr/bin/caffeinate -s`. The assertion prevents system
 sleep only while macOS considers the laptop connected to AC power. It does not

@@ -1,5 +1,10 @@
 # Retained lead delivery workflow
 
+Start a new session from the project inside its task worktree. That exact Git
+checkout receives accepted delivery and explicitly authorized shared edits.
+An existing session keeps its recorded delivery directory and branch. Use
+`$implement --continue` from its recorded context.
+
 Retained workflow callers use this procedure. Ordinary Implement follows its
 [standalone procedure](implementation-loop.md), including selected-project
 isolation and direct human-checkout edits outside that project.

@@ -1188,6 +1188,9 @@ def _worktree_manifest_path(value: dict[str, Any], path: Path, primary: Path) ->
 
 
 def _managed_worktree_name(primary: Path, worktree: Path) -> str | None:
+    retained = _implement.retained_checkout(_module(), worktree)
+    if retained:
+        return retained
     state_root = primary.parent / f"{primary.name}-worktrees" / ".worktree-skill"
     if not state_root.exists():
         if worktree.is_relative_to(state_root.parent):
@@ -4431,10 +4434,26 @@ def review(arguments: argparse.Namespace) -> dict[str, object]:
         }
 
 
+def checkout_ownership(arguments):
+    """Read-only routing for external Git operations; native transactions keep their grants."""
+    root = _canonical_repo(arguments.repo_root)
+    common = _common_dir(root)
+    locks = _review.lock_directories(_module(), common)
+    if len(locks) > 1:
+        return {"status": "owned", "owner": "private review"}
+    if os.path.lexists(_implement._reservation_path(_module(), root)):
+        return {"status": "owned", "owner": "Implement slice"}
+    owner = _implement.retained_checkout(_module(), root, switching=arguments.switching)
+    return {"status": "owned", "owner": owner} if owner else {"status": "available"}
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="action", required=True)
     _implement.add_parsers(subparsers)
+    checkout_observer = subparsers.add_parser("checkout-ownership")
+    checkout_observer.add_argument("--repo-root", required=True)
+    checkout_observer.add_argument("--switching", action="store_true")
     access_parser = subparsers.add_parser("inspect-pr-access")
     access_parser.add_argument("--repository", required=True)
     access_parser.add_argument("--pr", type=int, required=True)
@@ -4546,6 +4565,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             result = _implement.dispatch(_module(), arguments)
         else:
             result = {
+            "checkout-ownership": checkout_ownership,
             "begin": begin,
             "begin-review": lambda args: _review.begin_review(_module(), args),
             "begin-isolated": lambda args: _review.begin_isolated(_module(), args),

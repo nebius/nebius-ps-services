@@ -1,5 +1,10 @@
 # Jira Report
 
+## Using this skill
+
+From the relevant project context, ask `$jira-report` for a report with the Jira scope
+and reporting dates. Check the linked issues and coverage before circulating the report.
+
 Produce a concise report of one person's Jira involvement using an existing
 authenticated MCP connection. Works across organizations without a fixed Jira
 site, project, server name or account. Coverage depends on the connector's

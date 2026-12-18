@@ -1,5 +1,11 @@
 # Nebius Grafana Query
 
+## Using this skill
+
+In the session connected to the target Grafana instance, invoke `$nebius-grafana-query`
+with the metric, project and time interval. Check the returned series and filters before
+interpreting gaps.
+
 This skill answers read-only Nebius observability questions through an
 already-configured `grafana-nebius` Grafana MCP server. It is implicitly
 invokable, so natural-language metrics, logs, traces, datasource, and

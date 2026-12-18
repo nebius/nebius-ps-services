@@ -1,5 +1,16 @@
 # Commit Push
 
+## Using this skill
+
+1. Open the task worktree on its non-default branch. Review all staged, unstaged,
+   and new files for that task.
+2. Enter `$skills:commit-push` when you want to publish the reviewed branch.
+   Verify the reported remote branch and commit.
+3. Enter `$skills:create-pr` from this worktree when ready for review. The normal
+   create-PR workflow can publish the branch itself, so this explicit push is optional.
+
+[Full workflow from branch to merge](../README.md#develop-a-change)
+
 `commit-push` commits all current local changes across the whole Git
 repository on the active non-default feature branch and pushes that branch to
 `origin`. It is intentionally smaller than `create-pr`: it does not create

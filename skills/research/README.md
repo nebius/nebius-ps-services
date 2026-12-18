@@ -1,5 +1,11 @@
 # Research
 
+## Using this skill
+
+From the relevant project or design context, run `$research` with a specific question
+and constraints. Use the cited primary sources and unresolved evidence when making the
+decision.
+
 `research` is an implicit, read-only skill for senior-engineer technical due
 diligence on one focal subject or disputed claim. It investigates technologies,
 protocols, RFCs, APIs, frameworks, products, architecture patterns, and feature

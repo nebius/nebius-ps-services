@@ -1,5 +1,11 @@
 # Project Agent Instructions
 
+## Using this skill
+
+From the exact project root in the task worktree, invoke `$project-agent-instructions`
+with the rule change you intend. Review the effective project instructions and their
+generated ownership boundaries.
+
 Execution supports Codex and Claude through the selected native host context.
 See `SKILL.md` for invocation, required setup and evidence boundaries.
 Managed-generation Claude discovery uses an existing `CLAUDE.md` import of

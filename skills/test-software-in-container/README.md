@@ -1,5 +1,11 @@
 # Test software in containers
 
+## Using this skill
+
+From the project in the task worktree, run `$test-software-in-container . --list-suites`
+to discover declared coverage. Select the documented test command or suite and retain
+its result for the tested revision.
+
 During implementation, `$skills:implement --test-in-container` explicitly selects
 this skill for disposable package installation and smoke checks or focused
 source-only tests. The same option works after `--continue` or

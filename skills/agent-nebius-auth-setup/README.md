@@ -1,5 +1,11 @@
 # Agent Nebius Auth Setup
 
+## Using this skill
+
+Open the intended Nebius project and run `$agent-nebius-auth-setup`. Identify the agent
+and the project access it needs. Verify the resulting project-scoped access in that
+agent session before using it for a live test.
+
 `agent-nebius-auth-setup` is the ordinarily explicit-only mutation path for persistent
 Codex Agent authentication. `agent-nebius-auth-diagnose` remains the implicit,
 read-only entry point.

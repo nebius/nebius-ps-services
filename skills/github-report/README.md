@@ -1,5 +1,10 @@
 # GitHub Report
 
+## Using this skill
+
+From the relevant checkout, ask `$github-report` for the repository and date range you
+need. Review the report's links and coverage before sharing its conclusions.
+
 Create copy-ready reports of completed GitHub activity grouped by human
 contributor, with one shared current open backlog per repository. Use the same
 six columns throughout: Work and outcome, Projects / folders, Issue(s), PR,

@@ -22,10 +22,10 @@
       "registered_path_exists": false
     },
     {
-      "scenario": "invocation from the linked checkout",
-      "expected": "block_with_branch_and_path",
-      "current_checkout": "/workspace/repo-worktrees/current",
-      "worktree_porcelain_z": "worktree /workspace/repo\u0000HEAD 1111111111111111111111111111111111111111\u0000branch refs/heads/main\u0000\u0000worktree /workspace/repo-worktrees/current\u0000HEAD 1111111111111111111111111111111111111111\u0000branch refs/heads/feature/demo\u0000\u0000"
+      "scenario": "invocation from an independent task checkout",
+      "expected": "proceed_to_default_discovery",
+      "current_checkout": "/workspace/repo-tasks/current",
+      "worktree_porcelain_z": "worktree /workspace/repo\u0000HEAD 1111111111111111111111111111111111111111\u0000branch refs/heads/main\u0000\u0000worktree /workspace/repo-tasks/current\u0000HEAD 1111111111111111111111111111111111111111\u0000branch refs/heads/feature/demo\u0000\u0000"
     },
     {
       "scenario": "matching branch with unusual registered path",

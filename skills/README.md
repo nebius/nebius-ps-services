@@ -18,6 +18,32 @@ budgets, planner obligations and takeover roots survive archival; no new service
 cap increase or dispatch authority is introduced. See the
 [queue history contract](implement/references/ready-queue.md#immutable-history-and-bounded-current-projection).
 
+## Develop a change
+
+1. Choose one change that can be reviewed and shipped together. From its project
+   folder, enter `$skills:create-branch` in Codex. From `services/vpngw`, for
+   example, the generated branch looks like `vpngw-k7m2x9pq`. For an exact
+   branch name, add `--branch fix/nebius-vpngw-343234`.
+2. Open the printed worktree in a new terminal or editor. For a VPN task, start
+   the agent in **`services/vpngw` inside that worktree**. For an accepted plan,
+   enter `$skills:implement` there. Use `$skills:implement --deliver` when
+   ready, then follow its delivery result. Resume existing sessions from their
+   recorded project directory and branch.
+3. Review and test the task. Use `$skills:commit` for pending changes and
+   `$skills:update-branch` to integrate the current remote default into this branch.
+4. From the same task worktree, enter `$skills:create-pr`. Verify its base,
+   head and PR number. One PR covers the complete branch diff.
+5. Enter `$skills:review-pr 123` with that PR number. Resolve required findings
+   and check CI on the current head. Once review passes, enter `$skills:merge-pr 123`.
+6. Read the merge and local checkout results. Start your next task from its
+   project folder. Two independent VPN and cxcli fixes each get a worktree and
+   a PR. A VPN feature that needs a cxcli change and shared tests can ship in one PR.
+
+Move between worktree directories or keep both open in separate terminals.
+Enter the skill commands above in the agent prompt. In the Claude plugin use
+`/skills:create-branch`, for example. Use `$skills:create-branch --no-worktree`
+for an in-place switch in a clean primary checkout.
+
 ## Local software delivery
 
 Use `$skills:implement --deliver [project-folder]` for a
@@ -60,8 +86,8 @@ constraints and recheck missing evidence. No commit or background service is int
 
 Use `$implement [request]` for ordinary brownfield changes. The selected project,
 from an explicit folder or the invocation working directory, stays in isolated
-Git worktrees. Authorized changes outside it go directly into the current human
-checkout, including skills and sibling projects, while preserving concurrent
+Git worktrees. Authorized changes outside it go directly into the checkout
+where the session started, including skills and sibling projects, while preserving concurrent
 edits and staging. Its [coding guidance](implement/references/implementation-loop.md)
 is self-contained. Load engineering guidance only when the task needs it.
 All current skills and CI use retained owners. SDLC skill calls are rejected.
@@ -264,7 +290,7 @@ Plugin invocation uses `/skills:skill-name`; local Claude skills use
 | `github-report` | Implicit allowed | Report contributor activity and shared backlog, or rank merged-PR authors by LOC Modifications; support owner/repository scope, user filters and top K with explicit coverage limits. |
 | `commit` | Implicit allowed | Create one local commit with task-scoped safe retries for the complete repository diff; reports receipt-capture failures, stages with repo-root `git add -A` inside the exact transaction and never pushes. |
 | `commit-push` | Implicit allowed | Commit all current feature-branch changes with safe no-commit retries and push the branch to `origin` without opening a pull request. |
-| `create-branch` | Explicit only | Update origin’s local default safely and switch to a new named or generated branch; preserve previous feature history and local work. |
+| `create-branch` | Explicit only | Create a task worktree from the fetched default. Use `--no-worktree` to switch the primary checkout. |
 | `create-pr` | Explicit only | Create or reuse GitHub pull requests and continue validated repairs across frozen targets with recorded synchronization and explicit task closure. |
 | `merge-pr` | Explicit only | Merge a ready GitHub PR without admin bypass; verify result ancestry, explicit result CI and configured Pages publication. |
 | `publish-helm` | Explicit only | Publish an OCI Helm chart end to end: prepare release changes, PR/merge, tag, wait for workflow, verify the chart, and report the result. |
@@ -273,7 +299,7 @@ Plugin invocation uses `/skills:skill-name`; local Claude skills use
 | `publish-release` | Explicit only | Publish a GitHub Release in one resumable invocation: commit current work, locally review/fix its PR, use protected Actions merge, tag and verify assets. |
 | `github-issues` | Implicit or explicit | Assess/triage product issues; save requested plans or close justified issues within requested effect authority. |
 | `review-pr` | Explicit only | Review a GitHub pull request, fixing safe issues in generic mode. |
-| `update-branch` | Explicit only | Merge origin’s live default into the clean current feature branch without switching or pushing; block linked registrations for this branch, not unrelated worktrees or container folders. |
+| `update-branch` | Explicit only | Merge origin’s live default into the clean feature branch in its registered task checkout. Protect managed lanes and duplicate registrations. |
 | `worktree` | Explicit only | Create full-repository children from the exact clean local feature branch, integrate committed child work through a recoverable validated merge, and remove only with exact local proof. |
 
 ### Project Engineering
@@ -309,7 +335,7 @@ measuring performance.
 | `scaffold-project` | Implicit allowed | Own repository topology, exact technology-to-unit binding, per-path routing, candidate validation, digest integrity, validation, and guarded scaffold apply after architecture approval. |
 | `shell-scripting` | Implicit allowed | Create, refactor, or review Bash automation with strict mode, safe argument parsing, idempotency, and readable CLI output. |
 | `system-design-rules` | Implicit allowed | Evaluate system designs, ADRs, architecture options, APIs, data ownership, reliability, security, observability, scale, cost, and team boundaries with a practical design checklist. |
-| `implement` | Explicit only | Isolate the selected project in lead and worker worktrees; make authorized outside-project edits in the human checkout. Use focused checks, reviewed integration, local milestone delivery, continuation or status by project folder. |
+| `implement` | Explicit only | Isolate the selected project in lead and worker worktrees. Deliver milestones and authorized shared edits to the session’s recorded starting checkout. Resume through the selected project. |
 | `implement-test` | Explicit only | Check standalone Implement source and optional installed parity; clean only an existing historical fixture when explicitly requested. |
 | `terraform` | Implicit allowed | Scaffold, standardize, or improve Terraform repositories and modules with state guidance, validation, security controls, examples, and CI. |
 | `troubleshoot` | Implicit allowed | Trace failures with bounded evidence and causal proof; report blocked state, safe errors, reviewable evidence, actual budget use and concrete operator actions. |
@@ -465,21 +491,19 @@ For GitHub CLI backed flows such as `create-pr`, `merge-pr`, `review-pr`,
 If those prerequisites are missing, the skill should stop and explain the
 blocker instead of guessing.
 
-Skill-bundled scripts may be executed for read-only inspection or validation
-when they do not modify files, services, external systems, credentials, or
-persistent state. Execute scripts that make changes only when the user
-explicitly starts the request with `Run` or `Execute` (or equivalent);
-otherwise read the script or report the command that would be used.
+Before running a bundled script, inspect its effects and confirm the request
+covers them. A request to create a task worktree covers the branch and
+directory creation it requires. Follow each skill's invocation restrictions
+and preserve read-only requests.
 
 ## Skill Details
 
 ### Create a fresh branch
 
-Use `$create-branch` to fetch origin's actual default, update its local branch
-safely and switch to a generated `<repository>-<eight-character-suffix>` branch.
-Use `$create-branch --branch <name>` for an exact name; `--help` is report-only.
-Requires a clean ordinary checkout. The previous feature branch is preserved;
-no commit or push is performed. See [Create Branch](create-branch/README.md).
+Use `$create-branch` for a new independent checkout at origin’s live default.
+Run `$create-branch --branch <name>` for an exact name, or add `--no-worktree`
+to switch in place. Open the task in the reported directory.
+See [Create Branch](create-branch/README.md).
 
 The catalog above is the complete live index. This section gives extra context
 for the broader, commonly reused skills.
@@ -937,10 +961,10 @@ Use `$implement [request]`, `$implement continue [project-folder]` or
 `$implement status [project-folder]`. The lead inspects existing code, selects
 a bounded change, implements directly or delegates independent scope, verifies,
 reviews and integrates selected-project changes into the owned lead worktree.
-Authorized outside-project changes go directly into the human checkout without
-waiting for that project's completion. Preserve concurrent edits and staging;
-use separate worktrees for selected-project workers and disjoint paths for
-outside-project workers.
+Authorized outside-project changes go directly into the session's recorded
+delivery checkout. When starting in a task worktree, open the selected project
+there. Preserve concurrent edits and staging. Use separate worktrees for
+selected-project workers and disjoint paths for outside-project workers.
 See the [entry](implement/SKILL.md)
 and [standalone procedure](implement/references/implementation-loop.md).
 The [embedded testing loop](implement/references/implementation-loop.md#testing-each-behavior)

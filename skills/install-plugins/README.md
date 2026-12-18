@@ -1,5 +1,11 @@
 # Install Plugins
 
+## Using this skill
+
+From a reviewed source checkout, run `$install-plugins --local . --agent codex` for a
+local Codex installation. Verify the installed source identity and check discovery in a
+fresh session when the host requires a reload.
+
 Install, inspect, update or remove native Codex and Claude plugins from local
 or remote marketplaces. The native host owns registrations and installed files.
 

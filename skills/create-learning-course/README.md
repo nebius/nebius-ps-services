@@ -1,5 +1,11 @@
 # Create Learning Course
 
+## Using this skill
+
+From the course project in its task worktree, run `$create-learning-course` with the
+audience, learning objectives and delivery format. Review the lesson sequence and run
+the proposed exercises.
+
 Explicit-only course authoring for any subject, using a consistent light,
 self-contained HTML textbook with a side TOC, definition-first lessons,
 contextual SVG diagrams and practical guides.

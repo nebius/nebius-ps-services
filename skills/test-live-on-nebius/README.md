@@ -1,5 +1,11 @@
 # Test Live on Nebius
 
+## Using this skill
+
+From the product task worktree, explicitly invoke `$test-live-on-nebius` with the
+approved disposable project, scenario and cleanup scope. Verify the product behavior and
+the final resource inventory.
+
 [The shared PR lifecycle](../review-pr/references/pr-lifecycle.md) aligns contribution assessment,
 status labels, failed-test repair, one replacement PR and independent issue
 completion. Plain review and report-only limits remain binding; issue closure

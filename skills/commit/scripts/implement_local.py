@@ -551,6 +551,96 @@ def assert_unreserved(tx, root):
         _fail(tx, "an Implement slice owns this ref; finish its exact transaction first")
 
 
+def retained_checkout(tx, root, *, switching=False):
+    """Identify a registered execution checkout, including gaps between slice commits."""
+    common = tx._common_dir(root)
+    private = tx._transaction_root(common)
+    directory = private / "implement"
+    if not os.path.lexists(directory):
+        return None
+    ref = tx._git_text(root, "symbolic-ref", "--quiet", "HEAD")
+    remaining = MAX_DISCOVERY_ENTRIES
+
+    def entries(folder):
+        nonlocal remaining
+        _allocation_directory(tx, folder)
+        with os.scandir(folder) as stream:
+            for item in stream:
+                remaining -= 1
+                if remaining < 0:
+                    _fail(tx, "Implement checkout inspection exceeds the record limit")
+                yield Path(item.path)
+
+    def read(path):
+        if not tx._safe_private_file(path, private):
+            _fail(tx, "Implement checkout registration is unsafe")
+        return tx._load_json(path, "Implement checkout registration")
+
+    def matches(path, branch, directory, retired):
+        if str(root) != path and ref != branch:
+            return False
+        return not any(
+            lane["path"] == path and lane["ref"] == branch and lane["directory"] == directory
+            for lane in retired
+        )
+
+    def registered_slices(task_path, origin, retired):
+        slices = task_path.with_suffix(".slices")
+        if not os.path.lexists(slices):
+            return False
+        for path in entries(slices):
+            if path.suffix != ".json":
+                continue
+            value = read(path)
+            _validate_record(tx, value)
+            identity = value["identity"]
+            if (identity["common_dir"] == str(common)
+                    and identity["worktree"] != origin
+                    and matches(identity["worktree"], identity["ref"], value["directory"], retired)):
+                return True
+        return False
+
+    for session in entries(directory):
+        if not tx._valid_digest(session.name):
+            _fail(tx, "Unrecognized Implement session record")
+        for path in entries(session):
+            if not tx._valid_digest(path.stem) or path.suffix != ".json":
+                continue
+            task = read(path)
+            identity = task.get("origin")
+            if (
+                task.get("schema") != TASK
+                or not isinstance(identity, dict)
+                or identity.get("common_dir") != str(common)
+                or not isinstance(identity.get("worktree"), str)
+            ):
+                _fail(tx, "Invalid Implement checkout task")
+            owner = _owner_record(tx, root, path, task)
+            if owner["state"] == "CLOSED":
+                continue
+            origin = identity["worktree"]
+            if switching and str(root) == origin:
+                return "Implement delivery checkout"
+            journal = milestone.load(tx, path)
+            retired = [
+                lane for lane in journal["delivery"]["trees"]
+                if journal.get("retirement", {}).get(lane["ref"]) == "done"
+            ] if journal else []
+            binding = path.with_suffix(".baseline.json")
+            if os.path.lexists(binding):
+                value = read(binding)
+                if value.get("task") != owner["task_sha256"]:
+                    _fail(tx, "Implement baseline owner identity changed")
+                if matches(value["path"], value["ref"], value["directory"], retired):
+                    return "Implement baseline"
+            if registered_slices(path, origin, retired):
+                return "Implement execution checkout"
+            for allocation in _allocation_entries(tx, path):
+                if registered_slices(allocation / "task.json", origin, retired):
+                    return "Implement allocation checkout"
+    return None
+
+
 def _assert_root_unclaimed(tx, root):
     path = tx.expected_claim_path(root)
     if path.exists() or path.is_symlink():

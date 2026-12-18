@@ -1,5 +1,11 @@
 # Gitignore
 
+## Using this skill
+
+From the affected project in its task worktree, run `$gitignore` and name the generated
+output you want excluded. Verify representative paths and review the resulting
+repository status.
+
 `gitignore` creates or updates project `.gitignore` files with a reusable
 baseline and detected stack-specific additions.
 

@@ -1,5 +1,11 @@
 # Terraform
 
+## Using this skill
+
+From the Terraform module or environment in the task worktree, invoke `$terraform` with
+the intended infrastructure change. Validate the module and review the selected
+environment's plan before applying it.
+
 `terraform` generates and hardens Terraform modules and infrastructure
 repositories.
 
