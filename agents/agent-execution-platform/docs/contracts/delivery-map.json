@@ -18724,7 +18724,7 @@
         "source": "docs/design.md"
       },
       "FEAT-005": {
-        "definition_sha256": "3c89311e9b14a71dea2bcaf984ebf72ead7c00f6ef90e5bab15ca0e05c3278a3",
+        "definition_sha256": "0cf80bb2cec07d64af20588e76bcb66282cbfc0e09a3d4c344bef6cd77ee5493",
         "first_packages": [],
         "locator": "#feat-005-built-in-specialist-agents-and-independent-model-bindings",
         "original_definition_relation": "no-retained-direct-definition",
@@ -54856,7 +54856,7 @@
         "source": "docs/requirements.md"
       },
       "REQ-005": {
-        "definition_sha256": "7632883f1bf263c68dc90bfbdea5b9c54672b6a83d0f9dae9a30f032f6d1af3b",
+        "definition_sha256": "893390da4dc765c5af3f935d9c03c30af07b6a23763d51d4e3b3a33a2c8b1ad1",
         "first_packages": [],
         "locator": "#req-005-built-in-specialist-agents-and-independent-model-bindings",
         "original_definition_relation": "no-retained-direct-definition",
@@ -121369,7 +121369,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "fcae3b845cea803a518c5382fff5db3e84c3e1920c028d0a6c14c21c0e5c8d85",
+      "sha256": "6e36f7f9e59fadcc294a01f7499cb955e49dc13859ac713d0e730a2df082032f",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -121381,8 +121381,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 4503,
-      "unit_manifest_sha256": "5d39e3416fb180c54c63bad77bf586657d514f8b060f50d9a8173f746f23fa7d"
+      "unit_count": 4505,
+      "unit_manifest_sha256": "2a424e803d7971a10d9a9de2fa7f4c44a04724c5f7ef5ef4667428bf41bcbf34"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -125685,13 +125685,13 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "e1332e4de74a96e22f070810f100877d3e16593e91692ef4b4d586c3c4396061",
+      "sha256": "5fb0578f021fa2f29a54b0f10d72d50dc9d6c26b3c8ea95dafa7addde3fb418f",
       "slices": [
         "SLICE-021",
         "SLICE-172"
       ],
       "unit_count": 22,
-      "unit_manifest_sha256": "c9959c5d0e995e0bff195b15de9ee7cc77fbc16f4431c63c5fa4ae1f52131e38"
+      "unit_manifest_sha256": "0377e4046373953168a190b5da0999451766e05301c79f5e43e2f28560caedf3"
     },
     "docs/development/support-tickets-ui.md": {
       "authority": "mixed",
@@ -127047,7 +127047,7 @@
       ],
       "role": "canonical-requirements",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "f7c40a548e6cafbf66137917324eb89e16833873da2c9fd7883b670b9fbc0242",
+      "sha256": "67046a79e25b1ea5720f33084f07081c8c7dfa6af32c26f5a9660175bb49703e",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -127059,8 +127059,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 777,
-      "unit_manifest_sha256": "9ce747f156008f7861e69eb79e7299db5848b2ee17e34f3c555219524e36366b"
+      "unit_count": 778,
+      "unit_manifest_sha256": "bd02d6910b99ee3c470e3cf9c6d38fafb07893afad2397ed98bce321f872a001"
     }
   },
   "summary": {
@@ -127078,7 +127078,7 @@
       "requirements": 46
     },
     "documents": 676,
-    "frozen_structural_units": 758872,
+    "frozen_structural_units": 758875,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,
@@ -408992,7 +408992,7 @@
           "gap": "unit-8ead3dd1f6f218e5",
           "gates": [],
           "packages": [],
-          "rationale": "Documented implemented component: Core specialist catalog/result contracts and independent model-binding selection. `ai_support.specialist_contracts.SpecialistContracts` loads the packaged catalog and validates the five core templates and nine versioned profiles. This is the documented component behavior, not a fresh execution or whole-criterion pass.",
+          "rationale": "Documented implemented component: Core specialist catalog/result contracts and independent model-binding selection. `ai_support.agents.specialist_contracts.SpecialistContracts` loads the packaged catalog and validates the five core templates and nine versioned profiles. This is the documented component behavior, not a fresh execution or whole-criterion pass.",
           "requirements": [
             "REQ-005",
             "REQ-027",
@@ -409408,7 +409408,7 @@
           "selector": "#callback-free-json-input-restoration/block-4"
         }
       ],
-      "source_sha256": "e1332e4de74a96e22f070810f100877d3e16593e91692ef4b4d586c3c4396061"
+      "source_sha256": "5fb0578f021fa2f29a54b0f10d72d50dc9d6c26b3c8ea95dafa7addde3fb418f"
     },
     "docs/development/tenant-budget-content.md": {
       "routes": [

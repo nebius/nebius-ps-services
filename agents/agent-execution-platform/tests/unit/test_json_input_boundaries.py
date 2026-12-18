@@ -9,7 +9,7 @@ import pytest
 
 from ai_support import prompt_cache_contracts as cache
 from ai_support import public_web_admission as web
-from ai_support import specialist_contracts as specialist
+from ai_support.agents import specialist_contracts as specialist
 from ai_support.contracts import canonical_json
 
 

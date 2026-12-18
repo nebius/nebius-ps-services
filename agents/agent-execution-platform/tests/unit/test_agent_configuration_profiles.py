@@ -159,7 +159,8 @@ def test_distributed_exact_bounds_and_lowered_limits_preserve_input(inputs, case
     ],
     ids=lambda case: case["name"],
 )
-def test_current_policy_cases_reach_original_configuration_consumer(inputs, case):
+def test_current_policy_cases_reach_original_configuration_consumer(inputs, case, monkeypatch):
+    monkeypatch.syspath_prepend(Path(__file__).resolve().parents[2] / "tools/design-validation/src")
     from aep_design_validation.predicates.resource_validation import policy_errors
 
     from ai_support.contracts import ContractRegistry

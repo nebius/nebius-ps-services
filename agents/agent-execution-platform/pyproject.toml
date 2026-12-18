@@ -104,7 +104,6 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 ignore = ["B008", "E501"]
 
 [tool.pytest.ini_options]
-pythonpath = ["tools/design-validation/src"]
 addopts = [
   "-ra", "--strict-config", "--strict-markers", "--import-mode=importlib",
   "--disable-socket", "--allow-unix-socket", "-m", "not slow and not e2e and not external",

@@ -2079,6 +2079,7 @@ separately frozen local integration/runtime lane passes all 82 stages. That sour
 predates credential staging and its UI; local checks do not establish
 external-provider or production readiness.
 
+Import the current specialist validator from `ai_support.agents.specialist_contracts`.
 The specialist contract foundation includes a packaged template catalog,
 strict backend binding evaluation and generated frontend validators. Its fresh
 frozen 1,209-file candidate passes all 453 original result identities over 286

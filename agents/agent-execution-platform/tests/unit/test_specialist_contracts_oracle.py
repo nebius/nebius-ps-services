@@ -147,8 +147,8 @@ def binding_fixture():
 def product():
     # Missing implementation is a runtime RED after collection, never a
     # collection skip or a substituted reference implementation.
-    module = importlib.import_module("ai_support.specialist_contracts")
-    assert Path(module.__file__).resolve() == PROJECT / "src/ai_support/specialist_contracts.py"
+    module = importlib.import_module("ai_support.agents.specialist_contracts")
+    assert Path(module.__file__).resolve() == PROJECT / "src/ai_support/agents/specialist_contracts.py"
     return module
 
 

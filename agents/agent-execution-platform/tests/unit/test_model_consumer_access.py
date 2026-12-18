@@ -15,11 +15,11 @@ from ai_support.agents.model_consumer_access import (
     ModelConsumerAuthority,
     admit_activation_model_consumer,
 )
+from ai_support.agents.specialist_contracts import SpecialistContracts
 from ai_support.contracts import ContractRegistry, canonical_json, strict_json
 from ai_support.model_configurations import consumer_access_sql
 from ai_support.model_configurations.consumer_access_records import decode_envelope, decode_snapshot
 from ai_support.model_configurations.consumer_access_sql import functions
-from ai_support.specialist_contracts import SpecialistContracts
 
 CURRENT_SCHEMA_SHA256 = "97569db33cfbc8cefc1d783484de1c188b598aaff3e35c9c26fc9b29b1ac9b6b"
 GENERATOR_BINDING = {

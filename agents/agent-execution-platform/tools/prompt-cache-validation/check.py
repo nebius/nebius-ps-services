@@ -908,7 +908,7 @@ CURRENT_POSTIMAGES = {
     "frontend/src/lib/contract-identity.test.tsx": "5ca58309a52940fe1a56a90401397e3b89ba78d331a1eee6d731118842533efd",
     "frontend/src/lib/session.body.test.ts": "a65fd451e08688f9ceac6801951c79f1ef3d5779537b771e5836afaa4670bdde",
     "frontend/src/test/foundation.test.ts": "15de936557f4572e79c33e8c9e33210706e6566855eeb4a14a705c5ad8875976",
-    "pyproject.toml": "19d6e27b40a27c0ae8b54f950dfb5c48250c99ec41f26a574f5b4a3235fdf1f9",
+    "pyproject.toml": "415bb3aac81dcfcab9aa4125619ead9c5f5891a656498e7e9d58ca7ff1af70fc",
     "src/ai_support/contracts.py": "cc5286856d6f1cc5f87304bc3256261828434344d91c54ac4d82805c683b6958",
     "src/ai_support/data/schemas/domain.schema.json": "97569db33cfbc8cefc1d783484de1c188b598aaff3e35c9c26fc9b29b1ac9b6b",
     "tests/integration/test_prompt_cache_contract_parity.py": "54d82642ee8ab6e0168db527850b5323f79c14d136e8898aa7aaad8762cebbf8",

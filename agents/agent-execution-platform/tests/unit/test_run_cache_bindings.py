@@ -10,6 +10,11 @@ import pytest
 from tests.unit.test_prompt_cache_policy import choose, digest, rebind, trial
 from tests.unit.test_specialist_binding_types import scenario
 
+from ai_support.agents.specialist_contracts import (
+    BindingContext,
+    SpecialistContracts,
+    TrustedBindingSlot,
+)
 from ai_support.contracts import canonical_json, strict_json
 from ai_support.prompt_cache_policy import resolve_project_cache
 from ai_support.run_cache_bindings import (
@@ -17,7 +22,6 @@ from ai_support.run_cache_bindings import (
     check_run_caches,
     recheck_prepared_cache,
 )
-from ai_support.specialist_contracts import BindingContext, SpecialistContracts, TrustedBindingSlot
 
 PLATFORM = json.loads(
     (Path(__file__).parents[2] / "docs/contracts/fixtures/platform.json").read_bytes()

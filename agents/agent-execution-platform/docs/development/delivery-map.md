@@ -7,7 +7,7 @@ The [recovered projection](../planning/recovered-program.json) retains original 
 
 ## Coverage and proof boundaries
 
-- Documents: **676**, with **758,872** frozen structural units.
+- Documents: **676**, with **758,875** frozen structural units.
 - Derived documents bound by the enclosing validation result: **3**.
 - Original slices: **190**; recovered definitions: **180**; unavailable definitions: **10**.
 - Component evidence: **84** native contributions plus **1** separately unallocated delivered commit.
@@ -927,7 +927,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/task-permissions.json](../contracts/task-permissions.json) | current | mapped-at-unit-scope | 56 |
 | [contracts/tenancy.json](../contracts/tenancy.json) | current | mapped-at-unit-scope | 98 |
 | [contracts/ui/README.md](../contracts/ui/README.md) | historical | historical | 61 |
-| [design.md](../design.md) | mixed | mapped-at-document-scope | 4503 |
+| [design.md](../design.md) | mixed | mapped-at-document-scope | 4505 |
 | [development/admission-predicates.md](../development/admission-predicates.md) | mixed | mapped-at-document-scope | 45 |
 | [development/agent-activation-invocations.md](../development/agent-activation-invocations.md) | current | mapped-at-document-scope | 68 |
 | [development/agent-authoring-options.md](../development/agent-authoring-options.md) | mixed | mapped-at-unit-scope | 22 |
@@ -1125,7 +1125,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source-inventory.json](../reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source-inventory.json) | historical | historical | 853 |
 | [reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv](../reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv) | historical | historical | 4199 |
 | [reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/validation.md](../reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/validation.md) | historical | historical | 8 |
-| [requirements.md](../requirements.md) | current | mapped-at-document-scope | 777 |
+| [requirements.md](../requirements.md) | current | mapped-at-document-scope | 778 |
 
 ## Explicit supersessions
 

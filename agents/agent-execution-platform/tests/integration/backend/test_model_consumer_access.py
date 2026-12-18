@@ -118,8 +118,8 @@ def test_catalog_encoders_and_runtime_helper_denial(database):
             }
         ]
         from ai_support.agents.service import validate_draft
+        from ai_support.agents.specialist_contracts import SpecialistContracts
         from ai_support.contracts import ContractRegistry
-        from ai_support.specialist_contracts import SpecialistContracts
 
         ContractRegistry().validate("AgentSettings", oversized)
         with pytest.raises(HTTPException) as error:

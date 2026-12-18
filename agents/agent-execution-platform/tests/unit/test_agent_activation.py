@@ -17,9 +17,9 @@ from tests.unit.test_agent_drafts import settings
 from tests.unit.test_agent_validation import candidate, request, session
 
 from ai_support.agents import service
+from ai_support.agents.specialist_contracts import SpecialistContracts
 from ai_support.contracts import ContractRegistry
 from ai_support.domain import CurrentAuthorityError, Domain
-from ai_support.specialist_contracts import SpecialistContracts
 
 
 @pytest.fixture

@@ -215,6 +215,10 @@ Offer bounded specialists with independently selected model bindings and typed a
   settings/cache originals. Detached process captures, synthetic capability
   diagnostics and unavailable/null evidence cannot substitute for those originals.
 
+- AC-005-5: Current specialist input validation rejects foreign Python values
+  before invoking their methods. Published migrations retain the exact source
+  bytes and import paths used to compute their historical identities.
+
 #### Negative Criteria
 
 - NC-005: Optional helper settings and Judge cannot remove mandatory independent verification or grant recursive delegation.

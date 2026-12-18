@@ -71,7 +71,7 @@ from ai_support.federation_drafts.disablement_migration import migrate_federatio
 assert callable(FederationDisablement) and callable(migrate_federation_disablement)
 from ai_support.agents.service import install_routes as install_agent_routes
 from ai_support.agents.migration import migrate_agents
-from ai_support.specialist_contracts import SpecialistContracts
+from ai_support.agents.specialist_contracts import SpecialistContracts
 catalog = SpecialistContracts()
 profiles = catalog.profiles()
 assert callable(install_routes) and len(profiles) == 9

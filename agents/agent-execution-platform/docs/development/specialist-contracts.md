@@ -7,7 +7,7 @@ observations, not an authorization grant.
 
 ## Backend and frontend interfaces
 
-`ai_support.specialist_contracts.SpecialistContracts` loads the packaged catalog
+`ai_support.agents.specialist_contracts.SpecialistContracts` loads the packaged catalog
 and validates the five core templates and nine versioned profiles. `profile`
 requires the exact profile identifier, revision and digest. `profiles` returns
 detached catalog records. `validate_input` and `validate_result` select each

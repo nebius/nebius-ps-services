@@ -10,8 +10,8 @@ from ai_support.agents.activation_bindings import (
     read_activation_binding_context,
 )
 from ai_support.agents.invocation_records import sha
+from ai_support.agents.specialist_contracts import SpecialistContracts
 from ai_support.contracts import ContractRegistry, canonical_json
-from ai_support.specialist_contracts import SpecialistContracts
 
 
 @pytest.mark.parametrize("value", [None, {}, {"authorized": True}, object()])

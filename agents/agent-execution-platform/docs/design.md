@@ -2342,6 +2342,11 @@ Retain the current selected architecture and deterministic authority owner for
 builtin-specialist-agents; use one canonical interface path and the current
 precedence corrections.
 
+The documented runtime import is `ai_support.agents.specialist_contracts`.
+Current API, configuration and installed consumers use its validation. Keep
+`ai_support.specialist_contracts` and its migration-pinned caller byte-for-byte
+identical to their historical sources. Both read the packaged template catalog.
+
 #### Alternatives Considered
 
 An unstructured source copy would preserve stale/private bindings; a new
@@ -2419,6 +2424,11 @@ The TypeScript comparison requires all 1,218 original declarations, including
 the 38 most recent additions together by name and declaration digest.
 
 #### Verification Evidence
+
+The migration and current validator repair passes 1,075 Linux unit cases,
+including four exact-byte migration checks and the historical login checks.
+A clean wheel installation loaded all nine current profiles and the pinned duty
+policy and reproduced the historical specialist module digest.
 
 Initial test qualification preserved 202 obligations and 286 vectors. After
 repairing the two-lock generator setup, source environment bindings and additive

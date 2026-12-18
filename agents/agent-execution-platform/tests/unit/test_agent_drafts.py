@@ -16,9 +16,9 @@ from fastapi import HTTPException
 from starlette.requests import Request
 
 from ai_support.agents import service
+from ai_support.agents.specialist_contracts import SpecialistContracts
 from ai_support.contracts import ContractRegistry, canonical_json
 from ai_support.domain import Domain
-from ai_support.specialist_contracts import SpecialistContracts
 
 MAX_REVISION = 2**53 - 1
 ROOT = Path(__file__).resolve().parents[2]

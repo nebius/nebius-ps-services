@@ -7,13 +7,13 @@ from fastapi import HTTPException
 from tests.unit import test_agent_drafts
 from tests.unit import test_specialist_contracts_oracle as oracle
 
-from ai_support.contracts import canonical_json
-from ai_support.specialist_contracts import (
+from ai_support.agents.specialist_contracts import (
     BindingContext,
     SpecialistContractError,
     SpecialistContracts,
     TrustedBindingSlot,
 )
+from ai_support.contracts import canonical_json
 
 admission = test_agent_drafts.admission
 

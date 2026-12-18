@@ -23,9 +23,9 @@ from tests.unit import test_configuration_assembly as signed_fixture
 
 from ai_support import api
 from ai_support.agents import service, validation
+from ai_support.agents.specialist_contracts import SpecialistContracts
 from ai_support.contracts import ContractRegistry, canonical_json
 from ai_support.domain import CurrentAuthorityError, Domain
-from ai_support.specialist_contracts import SpecialistContracts
 
 ROOT = Path(__file__).resolve().parents[2]
 

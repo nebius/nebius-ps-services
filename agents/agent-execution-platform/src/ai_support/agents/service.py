@@ -14,11 +14,11 @@ from starlette.concurrency import run_in_threadpool
 
 from ai_support.agents.invocation_records import InvocationError, command
 from ai_support.agents.invocations import InvocationRoutes
+from ai_support.agents.specialist_contracts import SpecialistContractError, SpecialistContracts
 from ai_support.agents.validation import DRAFT_INTEGER_FIELDS, check_configuration
 from ai_support.contracts import canonical_json
 from ai_support.domain import CurrentAuthorityError, fail, identifier
 from ai_support.pagination import Page
-from ai_support.specialist_contracts import SpecialistContractError, SpecialistContracts
 
 # Leave room for page framing and the bounded continuation token.
 PAGE_BYTES = 1024 * 1024 - 2048

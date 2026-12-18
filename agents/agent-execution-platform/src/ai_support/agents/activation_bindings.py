@@ -12,8 +12,8 @@ from ai_support.agents.duty_policy import load_duty_policy
 from ai_support.agents.invocation_records import InvocationError, require, sha, timestamp
 from ai_support.agents.invocations import CurrentAgentInvocationAuthority, read_current_invocation
 from ai_support.agents.service import validate_draft
+from ai_support.agents.specialist_contracts import SpecialistContracts
 from ai_support.contracts import ContractRegistry, canonical_json, strict_json
-from ai_support.specialist_contracts import SpecialistContracts
 
 _ISSUER = object()
 _ROLES = ("root", "reviewer", "verifier")

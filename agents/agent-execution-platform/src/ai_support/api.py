@@ -36,6 +36,7 @@ from ai_support.agents.duty_assignment_routes import (
 from ai_support.agents.duty_policy import load_duty_policy
 from ai_support.agents.duty_policy_routes import install_routes as install_duty_policy_routes
 from ai_support.agents.service import install_routes as install_agent_routes
+from ai_support.agents.specialist_contracts import SpecialistContracts
 from ai_support.agents.tool_setup import install_routes as install_agent_tool_setup_routes
 from ai_support.agents.validation import load_validation_candidate
 from ai_support.artifact_destinations.service import (
@@ -99,7 +100,6 @@ from ai_support.pagination import Page
 from ai_support.project_lifecycle import suspend_project
 from ai_support.repositories.service import install_routes as install_repository_routes
 from ai_support.security import IssuerHTTP, digest
-from ai_support.specialist_contracts import SpecialistContracts
 from ai_support.task_permissions.service import TaskPermissions
 
 BODY_TIMEOUT_SECONDS = 10

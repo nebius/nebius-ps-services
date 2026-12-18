@@ -12,10 +12,10 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from ai_support.agents.specialist_contracts import BindingContext, SpecialistContracts
 from ai_support.contracts import ContractRegistry, canonical_json, strict_json
 from ai_support.model_settings import model_settings_errors
 from ai_support.prompt_cache_policy import resolve_project_cache
-from ai_support.specialist_contracts import BindingContext, SpecialistContracts
 
 _REGISTRY = ContractRegistry()
 _DIGEST = re.compile("[a-f0-9]{64}")

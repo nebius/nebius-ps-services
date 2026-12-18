@@ -29,10 +29,10 @@ from tests.integration.backend.test_agent_invocations import (
 
 from ai_support.agents import activation_bindings as bindings
 from ai_support.agents.activation_bindings import read_activation_binding_context
+from ai_support.agents.specialist_contracts import SpecialistContracts
 from ai_support.contracts import canonical_json
 from ai_support.domain import COOKIE
 from ai_support.security import digest
-from ai_support.specialist_contracts import SpecialistContracts
 
 pytestmark = pytest.mark.local_network
 

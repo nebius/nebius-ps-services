@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Move the current specialist validator to `ai_support.agents.specialist_contracts`
+  and restore the exact source used by historical database migrations. Scope
+  the design-validator import to its two backend policy comparison tests.
+
 - Preserve four-digit years in Case Jira UTC timestamps on Linux. Run the
   resource-policy comparison against the design validator in backend tests.
 

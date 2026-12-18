@@ -887,7 +887,8 @@ POLICY_CASES = [
 
 
 @pytest.mark.parametrize("case", POLICY_CASES, ids=lambda case: case["name"])
-def test_independent_oracle_acceptance_and_exact_derived_arithmetic(schema_bytes, case):
+def test_independent_oracle_acceptance_and_exact_derived_arithmetic(schema_bytes, case, monkeypatch):
+    monkeypatch.syspath_prepend(Path(__file__).resolve().parents[2] / "tools/design-validation/src")
     from aep_design_validation.predicates.resource_validation import policy_errors
 
     state = {"policy": copy.deepcopy(RESOURCE_FIXTURES["policy"])}

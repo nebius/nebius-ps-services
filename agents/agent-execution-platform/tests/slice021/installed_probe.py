@@ -58,8 +58,8 @@ def support_composition_controls(identifier, call, registry):
 def main():
     payload = json.loads(Path(sys.argv[1]).read_bytes())
     import ai_support
+    import ai_support.agents.specialist_contracts as owner
     import ai_support.contracts as contracts
-    import ai_support.specialist_contracts as owner
 
     prefix = Path(sys.prefix).resolve()
     assert Path.cwd().resolve().is_relative_to(Path(payload["fixture_root"]).resolve())

@@ -8,10 +8,10 @@ import secrets
 from fastapi import Request
 from starlette.responses import JSONResponse
 
+from ai_support.agents.specialist_contracts import SpecialistContracts
 from ai_support.contracts import canonical_json
 from ai_support.domain import fail
 from ai_support.pagination import Page
-from ai_support.specialist_contracts import SpecialistContracts
 
 
 def install_routes(app, domain, registry, catalog: SpecialistContracts):
