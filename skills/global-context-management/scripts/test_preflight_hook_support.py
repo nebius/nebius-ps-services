@@ -58,20 +58,31 @@ class HookSupportPreflightTests(unittest.TestCase):
             )
             (hooks / "global_context_state.py").write_text("# retained dependency\n")
             support = Path(__file__).resolve().parent
-            before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
-            with self.assertRaisesRegex(ValueError, "Incomplete retained hook support: implement_heartbeat_state.py"):
-                check(support, root / "home", [])
-            self.assertEqual(before, {p: p.read_bytes() for p in root.rglob("*") if p.is_file()})
             bundle = root / "bundle"
             bundle.mkdir()
-            dependency = bundle / "implement_heartbeat_state.py"
-            dependency.write_text("raise AssertionError('preflight must not execute payloads')\n")
+            dependencies = [bundle / name for name in (
+                "implement_ready_queue.py", "implement_heartbeat_state.py"
+            )]
+            for dependency in dependencies:
+                dependency.write_text("# selected heartbeat dependency\n")
+            for dependency in dependencies:
+                with self.subTest(missing=dependency.name):
+                    original = dependency.read_bytes()
+                    dependency.unlink()
+                    before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+                    with self.assertRaisesRegex(ValueError, f"Incomplete retained hook support: {dependency.stem}\\.py"):
+                        check(support, root / "home", [bundle])
+                    self.assertEqual(before, {p: p.read_bytes() for p in root.rglob("*") if p.is_file()})
+                    dependency.write_bytes(original)
             before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
             check(support, root / "home", [bundle])
             self.assertEqual(before, {p: p.read_bytes() for p in root.rglob("*") if p.is_file()})
-            dependency.chmod(0o666)
-            with self.assertRaisesRegex(ValueError, "Incomplete retained hook support"):
-                check(support, root / "home", [bundle])
+            for dependency in dependencies:
+                with self.subTest(unsafe=dependency.name):
+                    dependency.chmod(0o666)
+                    with self.assertRaisesRegex(ValueError, "Incomplete retained hook support"):
+                        check(support, root / "home", [bundle])
+                    dependency.chmod(0o644)
 
     def test_selected_templates_supply_dependencies_and_replace_old_consumers(self):
         with tempfile.TemporaryDirectory(prefix="hook-closure-") as temporary:

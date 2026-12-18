@@ -1161,8 +1161,8 @@ def merge_with_peer_configs(local_cfg: dict, peer_files: list[Path]) -> Resolved
             if inst_tunnels_raw:
                 # Inject the actual external IP into each tunnel's local_public_ip if not already set
                 inst_tunnels = []
-                for t in inst_tunnels_raw:
-                    t_copy = dict(t)  # Make a copy to avoid modifying shared tunnel dict
+                for tunnel in inst_tunnels_raw:
+                    t_copy = dict(tunnel)  # Make a copy to avoid modifying shared tunnel dict
                     lip = t_copy.get("local_public_ip")
                     if lip in (None, ""):
                         local_idx = t_copy.get("local_public_ip_index")

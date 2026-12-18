@@ -513,7 +513,7 @@ it("binds the operation to canonical quoted Location and immutable status conten
     validateConnectionDisconnectOperation(
       operation,
       202,
-      operationPath.replace("%27", "'"),
+      operationPath.replaceAll("%27", "'"),
       record(),
     ),
   ).toThrow();

@@ -145,7 +145,7 @@ it("requires the canonical same-origin receipt identity", () => {
     path + "/more",
     path + "#part",
     path.replace("tenant-one", "foreign"),
-    path.replace("%F0", "%f0"),
+    path.replaceAll("%F0", "%f0"),
   ])
     expect(() => lifecycleReceiptIdentity(scope, value)).toThrow();
   expect(() =>

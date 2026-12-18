@@ -944,7 +944,7 @@ it.each(["", "/tool-setup"])(
     ).toBeNull();
     expect(
       toolSetupSelectionPath(
-        path.replace("agent-one", "%2e%2e"),
+        path.replaceAll("agent-one", "%2e%2e"),
         f.session,
         f.scope.project,
       ),
