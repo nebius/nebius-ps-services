@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Preserve the first disconnect review opened on a saved reservation and show
+  the outcome of model validation started as soon as its control becomes available.
+
 - Move the current specialist validator to `ai_support.agents.specialist_contracts`
   and restore the exact source used by historical database migrations. Scope
   the design-validator import to its two backend policy comparison tests.

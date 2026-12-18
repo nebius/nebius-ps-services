@@ -9,6 +9,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ModelConfigurationDrafts } from "./ModelConfigurationDrafts";
+import { ModelConfigurationOperations } from "./ModelConfigurationOperations";
+import { FirstCommitAction } from "./test/first-commit-action";
 import type { SessionView } from "./lib/contracts";
 import type { ModelConfiguration } from "./lib/model-configurations";
 import { createSessionClient } from "./lib/session";
@@ -473,6 +475,34 @@ it("does not extend the original validation retry window on a failed retry", asy
   retry();
   expect(app.writes).toHaveLength(2);
   expect(app.client.hasUnconfirmedCreate("model-configuration")).toBe(true);
+});
+
+it("reports an unconfirmed response to validation started on the first committed control", async () => {
+  const session = modelSession();
+  const cache = new QueryClient();
+  caches.push(cache);
+  let writes = 0;
+  const client = createSessionClient(cache, async (_input, init) => {
+    if (init?.method !== "POST") return reply(session);
+    writes++;
+    return reply({}, 200);
+  });
+  clients.push(client);
+  await client.bootstrap(session.project_permissions!.application_project_id);
+  render(
+    <FirstCommitAction button="Validate saved model configuration">
+      <ModelConfigurationOperations
+        candidate={modelRecord()}
+        session={session}
+        client={client}
+        blocked={false}
+        onConfirmed={vi.fn(async () => undefined)}
+      />
+    </FirstCommitAction>,
+  );
+  await screen.findByText(/Validation remains unconfirmed/);
+  expect(client.hasUnconfirmedCreate("model-configuration")).toBe(true);
+  expect(writes).toBe(1);
 });
 
 it.each(["wrong-kind", "foreign-scope", "bad-location", "bad-status"])(

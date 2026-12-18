@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { SessionView } from "./lib/contracts";
 import {
   connectionDisconnectCommand,
@@ -73,7 +73,8 @@ export function ConnectionDisconnect({
   }
   const canReview =
     authorized && valid && !blocked && !unknown && !busy && !paused;
-  useEffect(() => {
+  // Bind the displayed reservation before its enabled controls can receive input.
+  useLayoutEffect(() => {
     ++generation.current;
     ++retryGeneration.current;
     setReview(null);

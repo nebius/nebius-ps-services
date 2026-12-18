@@ -9,6 +9,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ConnectionReservations } from "./ConnectionReservations";
+import { ConnectionDisconnect } from "./ConnectionDisconnect";
+import { FirstCommitAction } from "./test/first-commit-action";
 import { createSessionClient } from "./lib/session";
 import type { Reservation } from "./lib/credential-connections";
 import {
@@ -205,6 +207,30 @@ const confirm = () =>
       name: "Confirm connection reservation disconnect",
     }),
   );
+
+it("keeps a review opened on the first committed reservation control", async () => {
+  const session = reservationSession();
+  const cache = new QueryClient();
+  caches.push(cache);
+  const client = createSessionClient(cache, async () => reply(session));
+  clients.push(client);
+  await client.bootstrap(scope.project);
+  const action = "Review connection reservation disconnect";
+  render(
+    <FirstCommitAction button={action}>
+      <ConnectionDisconnect
+        candidate={record()}
+        session={session}
+        client={client}
+        blocked={false}
+        onConfirmed={vi.fn(async () => undefined)}
+      />
+    </FirstCommitAction>,
+  );
+  expect(screen.getByRole("region", { name: action })).toHaveTextContent(
+    "Authorization generation: 1",
+  );
+});
 
 it("reviews saved generations, confirms disconnection, and reads bound status without resend", async () => {
   const app = await setup();

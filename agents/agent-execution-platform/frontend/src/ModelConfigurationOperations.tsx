@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { SessionView } from "./lib/contracts";
 import {
   modelConfigurationCommand,
@@ -80,14 +80,15 @@ export function ModelConfigurationOperations({
   }
   const canStart = authorized && !blocked && !unknown && !busy && !paused;
   const canReview = canStart && available("disable");
-  useEffect(() => {
+  useLayoutEffect(() => {
     setReview(null);
     setPaused(false);
   }, [candidate]);
   // The parent keys this component by configuration within the session.
   // A head refresh invalidates review, but the original operation still
   // belongs to its saved revision and can return a terminal receipt.
-  useEffect(() => {
+  // The first enabled action must already belong to this session generation.
+  useLayoutEffect(() => {
     ++generation.current;
     ++retryGeneration.current;
     setBusy(false);

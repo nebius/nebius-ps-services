@@ -2033,6 +2033,9 @@ passes 249 frontend tests, type checks, lint and build. A frozen local browser
 journey also passes identity creation, reservation, reads and reload, with
 independent SQL and all 18 cleanup checks. Provider verification and activation
 remain separate.
+The administration UI accepts a disconnect review or model validation as soon
+as the corresponding control becomes available. An unexpected validation
+response keeps the operation visibly unconfirmed.
 A reviewed local disconnect now closes never-enrolled reservations with an immutable
 operation receipt and authorization-generation fence. Current reads show the
 closed projection, new native-profile attachments are refused, and the UI shares
