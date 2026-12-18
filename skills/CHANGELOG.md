@@ -4,6 +4,10 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Fast-forward the clean default checkout after an ordinary PR merge, including
+  a separate linked worktree. Run `$skills:update-branch` from that checkout
+  for an on-demand refresh. Both workflows preserve local-ahead or divergent history.
+
 - Create independent task worktrees by default with `$create-branch`. Use
   `--no-worktree` for an in-place switch. Update and publish from the selected
   task checkout and resume existing Implement sessions at their recorded destinations.

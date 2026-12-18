@@ -8792,12 +8792,12 @@ after retaining this sanitized evidence summary.
 
 <!-- /FEATURE: FEAT-039 -->
 
-<!-- FEATURE: FEAT-040 reqs=REQ-041 status=ready delivery=implemented priority=P1 version=3 -->
+<!-- FEATURE: FEAT-040 reqs=REQ-041 status=ready delivery=implemented priority=P1 version=4 -->
 ### FEAT-040: Lightweight update-branch workflow
 
 #### Requirements Covered
 
-- REQ-041: Update the current feature branch from the remote default.
+- REQ-041: Update the current checkout from the remote default.
 
 #### Context Evidence
 
@@ -8807,6 +8807,11 @@ the native Commit owner identify reserved integration, review and Implement
 resources. Each owner supplies its own read-only eligibility evidence.
 
 #### Design Details
+
+Dispatch by the exact checked-out ref. On the remote default require equality or
+forward ancestry to the pinned commit. Use a fast-forward-only merge in its
+checkout and verify the resulting ref, clean index and working tree. A feature
+branch retains normal merge and conflict resolution.
 
 Resolve the invoking checkout, exact branch and Git common directory. Require
 one healthy registration for that checkout and ref. A different registration of
@@ -8905,6 +8910,11 @@ worktree scenarios across three contained fixtures. No runtime helper, dependenc
 public flag, metadata policy, owner API or hook change was introduced.
 
 #### Verification Evidence
+
+Real Git worktrees using a remote default named trunk exercised a clean
+fast-forward, equal commits, ahead and divergent local history, local dirt and
+a divergent feature merge. The default reached exactly the verified commit.
+Core, Codex and Claude catalog validation found no failures.
 
 An offline Git fixture created a task from a dirty primary checkout, advanced
 its local test remote, and merged the new default into the divergent task.
@@ -9216,7 +9226,7 @@ acceptance rather than inferred from deterministic tests.
 
 <!-- /FEATURE: FEAT-041 -->
 
-<!-- FEATURE: FEAT-042 reqs=REQ-043 status=ready delivery=implemented priority=P1 version=15 -->
+<!-- FEATURE: FEAT-042 reqs=REQ-043 status=ready delivery=implemented priority=P1 version=16 -->
 ### FEAT-042: Reviewed ordinary PR and publication completion
 
 #### Requirements Covered
@@ -9228,6 +9238,12 @@ acceptance rather than inferred from deterministic tests.
 The existing reviewed broker already requires operator dispatch, exact review evidence and protected merge. PR #223 exposed a duplicated setup-uv release hash in cxcli workflow tests and a latent Required CI self-gate: matrix-expanded orchestration check names miss name-only exclusions. The accepted revision separates default PR creation from explicit merge intent and repairs both causal owners.
 
 #### Design Details
+
+After verified ordinary merge, resolve the default ref within the same Git
+common directory. Journal the worktree and Git directory identity and both
+commit IDs before advancing an independently checked-out default. Revalidate
+identity, ownership, cleanliness and ancestry on replay. Keep unoccupied ref
+updates guarded by their expected predecessor. Surface local skips separately.
 
 Revision 15 adds a description check to create-pr before publication and on
 each repair. Reuse the reviewed base and head, accepted task, project boundaries,
@@ -9425,6 +9441,13 @@ Implemented candidate diagnostic visibility in the deployed completion workflow 
 Revision 5 implements PR-only create-pr defaults, complete nested code-review before publication, early one-time combined review-and-merge delegation and mandatory parent-owned review-pr for every unmerged PR. Updated instructions, metadata, evaluations, direct release/image/Helm callers and documentation preserve receipts, grants, deadlines, publication checkpoints and SDLC isolation. Removed the redundant create-pr preparation flag and check-name exclusions. CI now resolves orchestration producer provenance; cxcli workflow tests enforce structural immutable action pinning without a golden release hash. Refreshed all eight affected installed skill payloads while preserving their owners. No commit, deployment, PR update or live merge was performed.
 
 #### Verification Evidence
+
+Disposable ordinary merge transactions and a private-review handoff verified
+a checked-out sibling default advanced its index and working files, and the
+caller retained its expected branch. Recovery verified the previously journaled
+checkout identity after interruption. Dirty, locked, hidden-index and ignored
+collision fixtures retained local work. The independent publication suite and
+retained Implement and Worktree regression suites passed.
 
 Revision 15 local checks passed for composition and readback (8 tests),
 issue resolution (20), commit contracts (7), and access and ordinary

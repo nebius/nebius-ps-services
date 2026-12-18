@@ -6,9 +6,11 @@
    passed and required findings were addressed.
 2. Enter `$skills:merge-pr 123`, substituting the actual PR number. Wait for
    the protected workflow and read its verified merge commit and destination.
-3. Read the local checkout and ref results. A separate checkout holding
-   `main` keeps ownership of that branch. To update it, open that checkout,
-   confirm it is clean and on `main`, and fast-forward it from `origin/main`.
+3. Read the local refresh result. Ordinary completion fast-forwards a clean,
+   eligible default checkout, including a separate registered worktree. It
+   reports its updated commit, already-current state or specific skip reason.
+   To retry after resolving a skip, open the default checkout and run
+   `$skills:update-branch`.
    Start the next independent task with `$skills:create-branch` from its project folder.
 
 [Full workflow from branch to merge](https://github.com/nebius/nebius-ps-services/blob/main/skills/README.md#develop-a-change)

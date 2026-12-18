@@ -637,7 +637,7 @@ class WorktreeManagerTest(unittest.TestCase):
         skills_root = Path(__file__).resolve().parents[2]
         interop = skills_root / "worktree/scripts/workflow_interop.py"
         observers = {
-            skills_root / "commit/scripts/commit_transaction.py": {"candidate-ownership", "delivery-checkout"},
+            skills_root / "commit/scripts/commit_transaction.py": {"candidate-ownership", "delivery-checkout", "publication-guard"},
             skills_root / "create-branch/scripts/create_branch.py": {"publication-guard"},
         }
         callers = {

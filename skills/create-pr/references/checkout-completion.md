@@ -56,6 +56,11 @@ execution for original closure, concurrent edits and guarded cleanup.
   back. Creation from default without a merge leaves its new feature checked
   out; parent visits to existing targets switch back without integrating. Review itself
   uses private execution and never switches the caller.
+  For a default ref checked out elsewhere in this repository, ordinary completion
+  verifies its unique worktree, checks workflow ownership and local edits, and
+  performs a fast-forward in the checkout that holds the branch. Recovery verifies
+  the recorded checkout identity and exact predecessor and result. Report the
+  specific local skip independently of a verified remote merge.
   Publication policy preserves its declared prepared checkout and local refs.
 - `finish --outcome completed`: close only after local completion and the
   selected workflow boundary has a terminal outcome. A conclusive CI/Pages

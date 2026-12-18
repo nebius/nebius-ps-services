@@ -2,17 +2,21 @@
 
 ## Using this skill
 
-1. Open the task worktree on its feature branch. Review and commit pending
+1. Open the checkout you want to update. For a feature branch, review and commit pending
    changes with `$skills:commit` before updating.
 2. Enter `$skills:update-branch`. It checks checkout ownership, discovers the
-   remote default branch, and merges the verified commit into the task branch.
-3. Read the update result. Resolve any reported conflict, rerun the affected
-   checks, then use `$skills:create-pr` from this worktree.
+   remote default branch, and updates the branch you have checked out. On `main`
+   it fast-forwards only. On a feature branch it integrates the verified commit.
+3. On the default branch, read the resulting commit or the reason it stopped.
+   On a feature branch, resolve any reported conflict, rerun affected checks
+   and use `$skills:create-pr` from that worktree.
 
 [Full workflow from branch to merge](https://github.com/nebius/nebius-ps-services/blob/main/skills/README.md#develop-a-change)
 
-`update-branch` merges the latest `origin` default branch into your current local
-feature branch, preserving its commits and keeping you on the same branch.
+Run `$skills:update-branch` from a clean default checkout to catch up after a
+merge or a skipped automatic refresh. Equal commits report already current.
+Local-ahead and divergent defaults require attention. On a feature branch,
+the skill integrates origin’s latest default while preserving feature commits.
 It fast-forwards when possible and otherwise creates a merge commit.
 
 ```text
@@ -24,14 +28,15 @@ Use `/update-branch` in Claude Code or `/skills:update-branch` in the Claude
 plugin. Invocation is explicit-only; help performs no repository operations.
 There are no positional arguments or additional public flags.
 
-Run from the clean feature checkout you want to update. The primary checkout
+Run from the clean checkout you want to update. The primary checkout
 and independent task worktrees are supported. The skill verifies the selected
 branch and its unique Git registration and checks native workflow ownership.
 It reports the conflicting branch or checkout when that ownership is ambiguous.
 
-If local changes block the update, review, stage, and commit your work, then rerun
-`$update-branch` once the working directory is clean. Resolve dirty submodule work
-inside the submodule first. The skill does not stage or commit that work for you.
+If local edits block a feature update, review and commit them in the task
+worktree. If they are in the default checkout, preserve them on the intended
+task branch before retrying from a clean default. Resolve dirty submodules
+in their own checkout.
 
 Clear conflicts are resolved and checked before completing the merge. Ambiguous
 choices are returned to you with the merge left pending. Hooks, signing and
