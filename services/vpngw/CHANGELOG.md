@@ -11,6 +11,8 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+## [nebius-vpngw-v0.9.0] - 2026-12-18
+
 - Require Nebius Python SDK 0.3.101 or later in the 0.3 series so installed
   gateways and local tests can read VPC subnet pools and redistributed route types.
 - Summarize gateway features, customer responsibilities, and support limits
