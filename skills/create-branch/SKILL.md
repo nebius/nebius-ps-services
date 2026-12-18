@@ -1,6 +1,6 @@
 ---
 name: create-branch
-description: "Use only when the user explicitly asks to create a fresh branch with create-branch to start a new local branch from origin's freshly fetched default. Update the local default safely, generate or accept a name, and switch; not for updating the current feature branch or publishing."
+description: "Use only when the user explicitly asks to create a fresh branch with create-branch to start a new local branch from origin's freshly fetched default. Create a linked task worktree by default; --no-worktree switches the clean primary checkout; not for updating the current feature branch or publishing."
 disable-model-invocation: true
 ---
 
@@ -22,86 +22,55 @@ authorization.
 
 ## Usage
 
-- `$create-branch`: update the local default and switch to a new generated branch.
-- `$create-branch --branch <name>`: use the exact requested new branch name.
-- `$create-branch -h` or `$create-branch --help`: show help only.
+- `$create-branch` creates a generated branch in an independent linked worktree.
+- `--branch <name>` chooses the literal new branch name in either mode.
+- `--no-worktree` creates the branch in the clean primary checkout and switches to it.
+- `-h, --help` shows usage without effects.
 
-Use `/create-branch` in Claude Code or `/skills:create-branch` in its plugin.
-Explicit invocation authorizes the described local Git effects. Preserve host
-mode, permissions, project instructions and existing workflow ownership; do not
-request another routine confirmation for those same effects.
-
-## Scope
-
-Run from any directory in an ordinary primary checkout with a named, committed
-branch. Requires Python 3.10+, Git with `switch` and NUL-delimited worktree
-inspection, and existing read access to `origin`. Use only that remote.
-
-Start independent work from the current remote default, whether the current
-branch is main or a feature branch and whether its commits were merged. Use
-`update-branch` instead when the user wants to integrate the default into the
-current feature branch. Commit, push, PR, release and managed-worktree flows
-retain their own owners.
+Use `$skills:create-branch` in the Codex plugin or `/skills:create-branch` in the Claude plugin. Explicit
+invocation authorizes local branch creation. Choose the goal of the branch
+before starting it. A single task can span projects and shared files.
 
 ## Workflow
 
-1. Read applicable repository instructions and honor authoritative restrictions
-   supplied by an active workflow or an explicit Git-write lock. Do not invent
-   a commit/publication grant, inspect private owner schemas, or infer active
-   ownership from stale metadata/folder presence. If an applicable owner forbids
-   switching, stop and report that owner before calling the helper.
-2. Invoke `scripts/create_branch.py` using Python from the user's intended
-   checkout directory. Pass `--branch` only when supplied; pass its value as one
-   literal argument, never interpolated shell code. Locate the helper relative
-   to this skill, not relative to the repository being operated on.
-3. The helper requires a clean index/worktree, including untracked files and
-   dirty submodules. Assume-unchanged and skip-worktree index flags stop the
-   operation because they can hide local work; never clear them automatically.
-   It rejects pending Git operations, detached/unborn HEAD,
-   linked-checkout invocation and linked registrations for affected branches.
-   Unrelated or detached registrations do not block, including stale ones.
-4. The helper discovers origin's live default and branch names, fetches only the
-   default and freezes its commit. It validates the requested name or uses the
-   repository slug plus eight randomly sampled lowercase letters/digits. It
-   checks local/remote ref namespaces and case-only collisions, trying at most
-   ten generated candidates. Existing explicit names fail without reuse.
-5. It switches safely to the local default and advances it only by fast-forward,
-   or creates the missing default from the fetched commit with origin tracking.
-   Ahead/diverged local defaults stop. It then creates and switches to the new
-   branch at the exact frozen commit, without upstream tracking.
-6. Check the helper's exit status and structured result. Success requires the
-   new checkout and local default at the fetched commit, clean status, no new
-   upstream and preserved previous feature history. Report the short result.
-   Do not run project tests, install tools, query GitHub APIs or publish anything
-   during routine skill execution.
+1. Start in the selected repository, from its primary checkout or an
+   independently owned linked task checkout, on a named committed branch. Read
+   applicable instructions and respect explicit Git locks and active owners.
+2. Run `scripts/create_branch.py` relative to this skill from the intended
+   directory. Pass the requested name as one literal argument and forward
+   `--no-worktree` only when explicitly selected. The helper checks current
+   checkout ownership through the installed workflow owners.
+3. Pin origin's advertised default commit and fetch only its default branch.
+   Stop on observed commit drift. The isolated mode preserves the caller’s `FETCH_HEAD`.
+   Validate a supplied name literally. Otherwise use the original invocation
+   directory to find the enclosing project folder (canonical spec pair, then
+   project manifest). At the root or outside a recognized project, use the origin
+   repository slug. Append eight random lowercase letters/digits. Check local and advertised
+   remote names, including namespace and case collisions. The new branch has
+   no upstream. A network failure stops before checkout creation.
+4. In the default mode, create the branch at the fetched SHA in a new
+   directory below `<primary-checkout-name>-tasks` beside the primary
+   checkout. The invoking checkout may have staged, unstaged or untracked work.
+   Its local default may lag origin. Verify the new checkout's registration,
+   branch, commit, upstream and clean status. Report the absolute directory
+   and tell the user to start the task's terminal or agent there.
+5. With `--no-worktree`, require the ordinary clean primary checkout.
+   Check untracked files, submodules, index flags that hide work, pending
+   operations and affected linked registrations. Fast-forward the local default
+   or create it with origin tracking. Stop on ahead/divergent history. Switch
+   to the named or generated feature at the exact fetched commit.
 
-## Failure Handling
+## Failure handling and output
 
-A blocked result reports its phase and observed checkout. A failing Git command
-or hook may already have switched the checkout or advanced a ref. Preserve those
-observed effects and all work; do not claim an unchanged checkout, blindly retry,
-remove locks, reset, auto-stash, auto-commit or delete a created branch. Diagnose
-only the reported boundary and continue only after the state is understood.
+Report the branch, frozen base, checkout path, local-default disposition and
+clean status on success. Report the failed phase, observed checkout and any
+retained path or branch on failure. Do not fall back to switching in place,
+reuse an existing path, delete a partial checkout, stash, stage or retry
+blindly. Reconcile observed effects before trying again. Normal hooks and
+signing remain active. Each successful bare invocation creates a separate task.
 
-For dirty-work blocks, tell the user to review and commit their work, verify the
-checkout is clean, then rerun. Do not stage or commit it automatically. Ignored
-files are retained; collisions abort instead of overwriting them. Normal hooks
-and signing policy remain active. Network failures never select stale refs.
-
-One Git writer is an operational assumption. Fresh checks detect observed
-concurrent activity but are not an exclusion lock. Remote-name uniqueness and
-freshness describe the advertised/fetched snapshot, not a remote reservation or
-protection against later pushes. Each successful bare invocation creates another
-branch; an explicit existing name fails.
-
-## Output
-
-Report the new checked-out branch, source default, fetched/result commit and
-whether the local default was created, advanced or already current. Confirm
-previous feature preservation and clean status. On failure, report the phase,
-observed branch/commit, retained effects and concrete next step. Omit raw Git
-logs and remote URLs, which can contain credentials. Local-only completion does
-not establish installed discovery or native trigger quality.
+Use `$update-branch` to integrate the current remote default into existing work.
+Commits, PRs, managed worktrees and publication retain their own workflows.
 
 ## Learning Loop
 

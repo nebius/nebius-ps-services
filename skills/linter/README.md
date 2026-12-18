@@ -1,5 +1,10 @@
 # Linter
 
+## Using this skill
+
+From the changed project in the task worktree, run `$linter`. Review the edits and the
+outcome of the configured lint commands before staging the task.
+
 `linter` runs a fix-first linting workflow for shell scripts, Markdown, and
 Python files.
 

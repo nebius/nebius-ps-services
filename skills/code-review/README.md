@@ -1,5 +1,10 @@
 # Code Review
 
+## Using this skill
+
+From the task worktree, run `$code-review` and identify the diff or base branch. Address
+required findings and repeat the affected checks before opening the PR.
+
 `code-review` is a neutral, evidence-based review skill for the current local
 branch, local diff, changed files, modules, repository areas, or provided
 patches. It focuses on bugs, regressions, test gaps, reliability risks,

@@ -1,5 +1,11 @@
 # Implement Test
 
+## Using this skill
+
+From the Implement development checkout, run `$implement-test` to check the
+source contract. Read each reported stage. Installed parity and observations
+from an actual native session each have their own evidence.
+
 `implement-test` checks the standalone Implement instructions without a workflow
 engine. Invoke `$implement-test` (or the native Claude form) for source checks;
 use `$implement-test --destroy` only to clean an existing historical fixture.

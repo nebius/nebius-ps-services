@@ -1,5 +1,11 @@
 # Helm Chart
 
+## Using this skill
+
+From the chart directory in the task worktree, run `$helmchart` with the chart behavior
+and supported values. Render and lint the chart before using the separate publishing
+workflow.
+
 `helmchart` reviews, hardens, refactors, creates, lints, and standardizes Helm
 charts.
 

@@ -1,5 +1,11 @@
 # GitHub Issues
 
+## Using this skill
+
+From the relevant product checkout, ask `$github-issues` to assess the selected issue
+numbers. Use the investigation and suggested disposition to decide which changes belong
+in a task branch.
+
 Research and classify one product's GitHub issues, save shared remediation plans,
 or close issues with verified justification. Selection is independent from the
 action. Default review publishes concise findings and scoped labels without

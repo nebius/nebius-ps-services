@@ -38,6 +38,10 @@ branch, run code-review before publication and review-pr until safe repairs pass
 Stop at the reviewed PR by default. Explicit user intent to merge routes through
 merge-pr.
 
+Start in the task worktree. Review the full base-to-head diff, including earlier
+commits and shared files. Report all affected projects. Ask about unrelated
+changes before publication or a branch split.
+
 ## When To Use
 
 - Opening a PR from local changes or local commits.

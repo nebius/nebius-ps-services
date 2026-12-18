@@ -1,5 +1,11 @@
 # Maintain Project Specs
 
+## Using this skill
+
+In the selected project checkout, invoke `$maintain-project-specs` when accepted
+requirements or verified delivery change. Review the canonical requirements and design
+together and confirm the paired validation result.
+
 Ordinary PR review supplies exact affected project roots and accepted baseline,
 intent and validated delivery evidence to the root spec owner. Reconciliation
 follows safe code repairs unless a contract-changing remedy needs an accepted

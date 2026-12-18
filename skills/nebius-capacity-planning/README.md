@@ -1,5 +1,11 @@
 # Nebius Capacity Planning
 
+## Using this skill
+
+From the project or workload design, run `$nebius-capacity-planning` with the regional
+demand and availability targets. Use the assessment to identify capacity assumptions
+that require confirmation.
+
 Design-first Nebius compute, storage and network sizing, including Kubernetes
 resource allocations, operational headroom, optional quota comparison, explicitly authorized increase requests and
 verifiable costs.

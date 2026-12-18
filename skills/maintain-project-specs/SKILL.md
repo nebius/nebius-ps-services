@@ -53,8 +53,9 @@ not a hook, performs semantic classification and repository writes.
 - Missing, stale, malformed, contended, locked, unsafe, or unavailable private
   lifecycle state produces at most a bounded advisory message.
 - Ordinary Implement publishes selected-project specs from its isolated lead;
-  authorized outside-project specs belong in the current human checkout under
-  Implement's frozen project boundary. Existing Agentic SDLC bindings keep their
+  authorized outside-project specs belong in the session’s recorded delivery
+  checkout, including an independent task worktree, under Implement’s frozen
+  project boundary. Existing Agentic SDLC bindings keep their
   own execution and recovery gates. Their lead agents use this
   owner contract for canonical spec parsing, paired publication, and receipts;
   those receipts describe project truth but never authorize workflow actions.

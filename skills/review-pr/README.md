@@ -1,5 +1,16 @@
 # Review PR
 
+## Using this skill
+
+1. Use the PR number or URL returned by `$skills:create-pr`. Check its base and
+   head so the review covers the branch you intend to ship.
+2. Enter `$skills:review-pr 123`, substituting the actual number. Review the
+   full diff, including changes in other project folders that belong to the task.
+3. Read the findings and CI results. If a repair changes the branch, verify
+   the new head. Once review passes, continue with `$skills:merge-pr 123`.
+
+[Full workflow from branch to merge](https://github.com/nebius/nebius-ps-services/blob/main/skills/README.md#develop-a-change)
+
 [The shared PR lifecycle](references/pr-lifecycle.md) aligns contribution assessment,
 status labels, failed-test repair, one replacement PR and independent issue
 completion. Plain review and report-only limits remain binding; issue closure

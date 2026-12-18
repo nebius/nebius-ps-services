@@ -1,5 +1,11 @@
 # Attach Ubuntu
 
+## Using this skill
+
+On macOS, open the project checkout you want to mount and run `$attach-ubuntu`. Confirm
+the workspace shown in the disposable Ubuntu environment, run your development commands
+there and use the documented cleanup when finished.
+
 `attach-ubuntu` creates or reuses a disposable Ubuntu container for the current
 project on macOS. It helps test Linux behavior while keeping the host machine
 clean.

@@ -1,5 +1,11 @@
 # Publish Image
 
+## Using this skill
+
+From the reviewed image project, invoke `$publish-image` with the release version and
+registry destination. Verify the published digest and platform coverage before
+deployment.
+
 `publish-image` publishes container images end to end from the current project
 folder. It can still set up release assets, but its primary job is to execute a
 release and return a completion report.

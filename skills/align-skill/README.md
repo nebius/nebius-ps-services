@@ -1,5 +1,11 @@
 # Align Skill
 
+## Using this skill
+
+From the worktree containing the skill source, run `$align-skill` and name the changed
+skills. Check that instructions, examples, evaluations and native registration agree
+before installing the reviewed plugin.
+
 `align-skill` reviews and hardens existing or newly scaffolded Agent Skill folders for
 Agent Skills, Codex, Claude Code, and npx installation while preserving behavior. Use it when a skill needs structure, metadata, references,
 assets, scripts, trigger behavior, vendor-doc grounding, safety guardrails, fast

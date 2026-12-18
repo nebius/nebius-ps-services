@@ -1,5 +1,17 @@
 # Create PR
 
+## Using this skill
+
+1. Open the worktree for the independently mergeable task. Verify its branch,
+   latest tests and full difference from the intended base.
+2. Enter `$skills:create-pr`. Earlier commits and related cross-project edits on
+   the branch are part of its PR. An unrelated task in a different worktree
+   gets its own PR from that branch.
+3. Read back the PR number, base and head. Continue with `$skills:review-pr`
+   and that PR number if review is still pending.
+
+[Full workflow from branch to merge](https://github.com/nebius/nebius-ps-services/blob/main/skills/README.md#develop-a-change)
+
 Ordinary publication uses the transaction owner's
 [bound PR intake and publication](references/pr-publication.md). Existing PRs
 bind separate base/head repository identities and refs. Fork repairs use unique

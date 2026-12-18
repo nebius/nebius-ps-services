@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
 import unittest
 from unittest import mock
 import uuid
@@ -194,6 +195,59 @@ class NumericLaneTests(unittest.TestCase):
         self.assertEqual(git(self.case.root, "rev-parse", "HEAD"), self.case.handoff_head)
 
 
+class LinkedTaskCheckoutTests(unittest.TestCase):
+    def test_checkpoint_and_delivery_bind_the_original_independent_worktree(self):
+        case = MilestoneTests()
+        fixture.ImplementLocalTests.setUp(case)
+        self.addCleanup(case.tearDown)
+        original = case.root
+        original_head = git(original, "rev-parse", "HEAD")
+        (original / "other/code.txt").write_text("unrelated staged work\n")
+        git(original, "add", "other/code.txt")
+        original_index = git(original, "write-tree")
+
+        case.root = case.base / "independent"
+        git(original, "worktree", "add", "-qb", "feature/independent", str(case.root))
+        case.prepare_milestone()
+        shared = case.root / "shared.txt"
+        shared.write_text("authorized shared edit\n")
+
+        def inspect(path, *, switching=False):
+            return tx.checkout_ownership(SimpleNamespace(repo_root=str(path), switching=switching))
+
+        self.assertEqual(inspect(case.root)["status"], "available")
+        self.assertEqual(inspect(case.root, switching=True)["owner"], "Implement delivery checkout")
+        self.assertEqual(inspect(original)["status"], "available")
+        self.assertEqual(inspect(case.baseline)["owner"], "Implement baseline")
+        self.assertEqual(inspect(case.worker)["owner"], "Implement execution checkout")
+
+        summary = case.base / "ordinary-checkpoint.md"
+        summary.write_text("Continue the selected project in its recorded worktree.")
+        summary.chmod(0o600)
+        checkpoint.save(case.home, case.root / "task", "independent-task", summary,
+                        "absent", "verified", "codex", case.session)
+        self.assertEqual(checkpoint.discover(case.home, original / "task")[0]["task_id"],
+                         "independent-task")
+        self.assertEqual(case.call("discover", project_scope="task")["status"], "found")
+        self.assertEqual(case.call("discover", origin_root=original, project_scope="task")["status"],
+                         "none")
+        owner = case.call("status")["owner_sha256"]
+        case.call("resume", intent_sha256=case.receipt, expected_owner_sha256=owner,
+                  expected_origin_ref=git(case.root, "symbolic-ref", "HEAD"),
+                  expected_origin_head=case.handoff_head, quiescence_verified=True)
+        case.options["expected_owner_sha256"] = case.call("status")["owner_sha256"]
+        case.delivery_key = case.deliver()["milestone_sha256"]
+        self.assertEqual((case.root / "task/code.txt").read_text(), "tested\n")
+        self.assertEqual(shared.read_text(), "authorized shared edit\n")
+        self.assertEqual(git(case.root, "status", "--porcelain", "--", "shared.txt"), "?? shared.txt")
+        self.assertEqual(git(original, "rev-parse", "HEAD"), original_head)
+        self.assertEqual(git(original, "write-tree"), original_index)
+        self.assertFalse((original / "shared.txt").exists())
+        case.retire()
+        git(case.root, "worktree", "add", "-qb", "feature/baseline", str(case.baseline))
+        self.assertEqual(inspect(case.baseline)["status"], "available")
+
+
 class MilestoneTests(unittest.TestCase):
     tearDown = fixture.ImplementLocalTests.tearDown
     begin = fixture.ImplementLocalTests.begin
@@ -204,6 +258,9 @@ class MilestoneTests(unittest.TestCase):
 
     def setUp(self):
         fixture.ImplementLocalTests.setUp(self)
+        self.prepare_milestone()
+
+    def prepare_milestone(self):
         self.integration_base = self.handoff_head
         git(self.root, "update-ref", "refs/remotes/origin/main", self.integration_base)
         git(self.root, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
@@ -232,7 +289,7 @@ class MilestoneTests(unittest.TestCase):
         self.owner = self.call("status")["owner_sha256"]
         self.options = dict(expected_owner_sha256=self.owner, quiescence_verified=True, intent_sha256=self.receipt)
         self.delivery = dict(
-            expected_origin_ref="refs/heads/feature/human",
+            expected_origin_ref=git(self.root, "symbolic-ref", "HEAD"),
             expected_origin_head=self.handoff_head,
             accepted_commit=self.tip,
             reviewed_tree=git(self.worker, "rev-parse", "HEAD^{tree}"),

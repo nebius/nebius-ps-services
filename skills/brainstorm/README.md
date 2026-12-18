@@ -1,5 +1,10 @@
 # Brainstorm
 
+## Using this skill
+
+From the project or design folder, run `$brainstorm` with the decision you need to make.
+Compare the alternatives and carry the selected approach into `$design`.
+
 `brainstorm` is an implicit, chat-only skill for exploring ideas before
 implementation. It gathers only source-ranked context that is relevant to the
 topic, question, or problem statement, challenges assumptions, and keeps facts,

@@ -4,6 +4,14 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Create independent task worktrees by default with `$create-branch`. Use
+  `--no-worktree` for an in-place switch. Update and publish from the selected
+  task checkout and resume existing Implement sessions at their recorded destinations.
+  Automatic branch names use the enclosing project folder, with the origin
+  repository name as the fallback. Isolated creation preserves the caller’s `FETCH_HEAD` and verifies the fetched
+  commit against the advertised default before creating the branch. The branch
+  update workflow checks the same identity before merging the remote default.
+
 - Bound plugin coordinator output while the process is running. Include all
   Implement test modules in workflow CI.
 

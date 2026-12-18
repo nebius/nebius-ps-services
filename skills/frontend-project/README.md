@@ -1,5 +1,11 @@
 # Frontend Project
 
+## Using this skill
+
+From the frontend project in the task worktree, run `$frontend-project` with the
+intended user flow. Validate the resulting interface with the project's build, browser
+and accessibility checks.
+
 `frontend-project` creates and standardizes React, TypeScript, and Vite
 applications. It uses deterministic repo-owned templates rather than invoking
 a network generator. Coordinated mode has an executable offline producer that

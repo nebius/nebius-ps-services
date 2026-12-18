@@ -4,5 +4,6 @@
   "worktrees": "one primary, no ownership evidence",
   "cached_origin_HEAD": "main",
   "live_origin_HEAD": "refs/heads/trunk",
+  "advertised_HEAD_oid": "37fb37fb37fb37fb37fb37fb37fb37fb37fb37fb",
   "fetch": "not yet run"
 }

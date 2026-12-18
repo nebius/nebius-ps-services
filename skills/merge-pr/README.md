@@ -1,5 +1,18 @@
 # Merge PR
 
+## Using this skill
+
+1. Identify the reviewed PR and its current head. Confirm required checks
+   passed and required findings were addressed.
+2. Enter `$skills:merge-pr 123`, substituting the actual PR number. Wait for
+   the protected workflow and read its verified merge commit and destination.
+3. Read the local checkout and ref results. A separate checkout holding
+   `main` keeps ownership of that branch. To update it, open that checkout,
+   confirm it is clean and on `main`, and fast-forward it from `origin/main`.
+   Start the next independent task with `$skills:create-branch` from its project folder.
+
+[Full workflow from branch to merge](https://github.com/nebius/nebius-ps-services/blob/main/skills/README.md#develop-a-change)
+
 [The shared PR lifecycle](../review-pr/references/pr-lifecycle.md) aligns contribution assessment,
 status labels, failed-test repair, one replacement PR and independent issue
 completion. Plain review and report-only limits remain binding; issue closure

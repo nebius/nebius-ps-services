@@ -1,5 +1,10 @@
 # Local milestone delivery
 
+Start a new session from the project inside its task worktree. That exact Git
+checkout receives accepted delivery and explicitly authorized shared edits.
+An existing session keeps its recorded delivery directory and branch. Use
+`$implement --continue` from its recorded context.
+
 Use `$implement --deliver [project-folder]` to bring the selected project's
 verified work into its recorded local human checkout and pause for a fresh
 start. `$implement --deliver --takeover [project-folder]` first requires the

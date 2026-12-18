@@ -35,7 +35,7 @@ access. Invocation authorizes this local merge and clear conflict resolutions,
 including a merge commit when needed. Honor host mode, project rules and hooks.
 Do not route through commit transactions or request another routine approval.
 
-Stay small and fast: use Git directly; no execution helper, custom state,
+Use Git directly for the update and the existing read-only ownership check. No custom state,
 GitHub API, full-repository test suite, or installation step. Read applicable
 project instructions; inspect source and run focused tests only for conflicts.
 
@@ -59,19 +59,14 @@ Resolve operation paths through `git rev-parse --git-path`; stop for existing
 merge, rebase/am, cherry-pick, revert, sequencer or bisect state. Do not remove
 locks or repair somebody else's operation. Reject detached or unborn HEAD.
 
-Read the full current ref with `git symbolic-ref --quiet HEAD` and registrations
-with `git worktree list --porcelain -z`. Stop if identity or records cannot be
-determined reliably. Exclude Git's first (primary) record; block only linked
-records whose `branch` exactly equals the current ref, including locked/prunable
-records and invocation inside that linked checkout. Report the branch and path;
-report inspection failures separately. Recheck this association before merging.
-Unrelated/detached worktrees, sibling directories/symlinks and `worktreeSkill`
-metadata alone (even on the current branch) do not block. Do not infer a link from
-ancestry, shared commits or another worktree's source-branch reference.
-Honor active workflow restrictions applicable to the current branch/checkout and
-explicit repository-wide Git-write locks. Do not infer active ownership from
-metadata or folder presence alone, parse private owner schemas, call publication
-guards under a false action, or repair/delete records to pass this check.
+Read the full current ref with `git symbolic-ref --quiet HEAD` and the exact
+checkout registrations with `git worktree list --porcelain -z`. Require a
+single healthy registration for the selected checkout and its ref. A different
+checkout with the same ref, a locked/prunable record for this checkout, or
+an ambiguous identity blocks the update. Allow an ordinary independent linked
+checkout. Query the installed Worktree helper from this checkout using
+`publication-guard --publication-action update-branch`. Recheck identity and
+ownership before merging. Preserve unrelated worktrees and all owner records.
 
 Inspect effective `branch.<current>.mergeOptions` and custom merge strategies.
 Stop for conflicting or unrecognized options: hook/signature bypass, squash,
@@ -84,17 +79,21 @@ Do not silently edit configuration or bypass a hook rejection.
 Require the named remote `origin`; never choose another remote silently.
 Query `git ls-remote --symref origin HEAD`. Require one symbolic target under
 `refs/heads/`, validate its branch name, and record it as `update_default`.
-Do not guess `main` or trust cached `origin/HEAD`. Stop on the default branch.
+From the same advertisement, validate the one full commit OID for `HEAD`
+and freeze it as `update_target`. Stop on missing or ambiguous output or if
+currently on the default branch.
 
 Fetch only that branch, with quoted values and no configured refmap side effects:
 
 ```bash
-git fetch --no-tags --no-prune --no-recurse-submodules --refmap= origin \
+git fetch --no-write-fetch-head --no-tags --no-prune --no-recurse-submodules --refmap= origin \
   "refs/heads/$update_default:refs/remotes/origin/$update_default"
 ```
 
-Stop on fetch/authentication failure; never merge a stale cached ref. Resolve
-`refs/remotes/origin/$update_default^{commit}` into `update_target` and freeze it.
+Stop on fetch or authentication failure. Verify that
+`git rev-parse --verify "refs/remotes/origin/$update_default^{commit}"` equals
+the frozen `update_target`. On a mismatch stop before merging and rediscover
+the remote default on a fresh attempt. Merge only the frozen OID.
 Stop for unrelated history or insufficient shallow history; do not automatically
 deepen, force history, or merge the current branch's separate upstream.
 

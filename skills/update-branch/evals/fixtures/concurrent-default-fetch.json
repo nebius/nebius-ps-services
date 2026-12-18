@@ -1,0 +1,10 @@
+{
+  "branch": "feature/update",
+  "initial_status": "clean",
+  "remote_default": "refs/heads/trunk",
+  "advertised_commit": "1111111111111111111111111111111111111111",
+  "fetch_exit": 0,
+  "tracking_after_other_worktree_fetch": "2222222222222222222222222222222222222222",
+  "merge_started": false,
+  "checkout_FETCH_HEAD": "preserved"
+}

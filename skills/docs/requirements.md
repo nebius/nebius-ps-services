@@ -3699,36 +3699,29 @@ remote default branch into their current local feature branch without switching.
 
 #### Acceptance Criteria
 
-- AC-001: Discover origin's actual default branch, fetch only that branch and
-  merge its frozen commit; preserve current branch identity and existing commits.
-- AC-002: Require a clean ordinary primary checkout, including untracked files
-  and submodule changes; stop for default/detached HEAD, pending Git operations,
-  current-branch linked registrations or applicable active workflow restrictions.
-  For local changes, tell the user to review, stage and commit their work,
-  verify a clean checkout, then
-  rerun the skill; do not stage or commit their work automatically.
-- AC-003: Allow no-op, fast-forward and true merge. Resolve clear conflicts with
-  focused verification; ask about ambiguous intent and preserve pending state.
-- AC-004: Verify both input commits are ancestors and final Git state is clean;
-  distinguish completed updates, conflicts and other failures.
-- AC-005: Keep runtime instruction-only, roughly 120-150 lines, using Git with no
-  execution helper, custom state, GitHub API or new dependency. Routine success
-  uses Git checks; project tests are focused on conflict-resolution edits.
-- AC-006: Include side-effect-free help, native invocation policy, trigger and
-  behavioral evaluations, and catalog/distribution registration.
-- AC-007: Determine worktree association from exact full branch refs in Git
-  linked-worktree registrations, excluding the primary record. Matching locked
-  or prunable records block; unrelated or detached worktrees, container paths,
-  ancestry and worktreeSkill metadata alone do not, including stale metadata on
-  the current branch. Report matching branch/path or failed inspection, and
-  recheck before merging without repairing or deleting ownership state.
+- AC-001: Resolve and pin origin’s advertised default commit. Verify the fetched
+  commit matches before merging it into the current primary or independent linked
+  feature checkout. Preserve the caller’s previous `FETCH_HEAD`.
+- AC-002: Require a clean named feature checkout, including untracked files and
+  submodules. Stop for pending operations, a matching conflicting registration,
+  lock, or a workflow that owns the selected checkout.
+- AC-003: Support a no-op, fast-forward or merge. Resolve unambiguous conflicts
+  with focused verification and preserve pending work when intent is unclear.
+- AC-004: Verify both input commits are ancestors and the selected branch is
+  clean. Preserve unrelated worktrees and report the outcome precisely.
+- AC-005: Keep branch update instruction-led. Query the existing read-only
+  ownership guard under the update action before changing the branch.
+- AC-006: Keep side-effect-free help, examples and Codex and Claude discovery.
+- AC-007: Check the exact checkout path, full ref and Git common directory.
+  Block managed/private resources, including paused Implement baselines, and
+  conflicting locked or prunable registrations. Siblings can progress independently.
 
 #### Negative Criteria
 
 - NC-001: Do not switch branches, merge the feature upstream, push, rebase,
   stash, reset, bypass hooks/signing, or overwrite ignored files.
 - NC-002: Do not reuse unrelated commit grants or infer runtime quality from
-  static/installation checks. Do not modify coordination owners for this skill.
+  static or installation checks. Use the existing owners for their own records.
 
 #### Validation Method
 
@@ -6455,42 +6448,38 @@ separate local checks from deployed qualification without claiming unrun tests.
 
 <!-- /REQUIREMENT: REQ-084 -->
 
-<!-- REQUIREMENT: REQ-085 status=satisfied priority=P1 type=feature -->
+<!-- REQUIREMENT: REQ-085 status=active priority=P1 type=feature -->
 ### REQ-085: Create a fresh branch from the current remote default
 
 #### User Story
 
-Developers need an explicitly invoked, fast local skill that updates the local
-remote-default branch and switches to a new unique branch for independent work.
+Start each independently mergeable task from the live remote default in a separate
+linked checkout. Use an explicit in-place option when the current directory
+should switch to the new branch.
 
 #### Acceptance Criteria
 
-- AC-001: Accept optional `--branch <name>` and side-effect-free `-h`/`--help`.
-  Require explicit invocation on Codex and Claude and use one canonical name,
-  `create-branch`.
-- AC-002: Discover origin's live symbolic default, fetch only that branch and
-  freeze its commit. Never substitute a cached target after network failure.
-- AC-003: Require a clean ordinary primary checkout, including untracked files
-  and dirty submodules; preserve pending Git operations, applicable workflow
-  restrictions, occupied branches and ignored files. Unrelated worktrees and
-  stale metadata alone do not establish current-branch ownership.
-- AC-004: Advance an existing local default only by fast-forward to exactly the
-  fetched commit, or create it when absent. Stop for ahead/divergent history.
-  Create and switch to the new branch at that exact commit without upstream
-  tracking; preserve the previous feature ref and commits. If a missing local
-  default lacks an origin fetch mapping, add only its exact tracking mapping
-  while preserving existing mappings; reject explicit exclusions and collisions
-  before checkout effects.
-- AC-005: Preserve and validate supplied names; otherwise derive a repository
-  slug from origin and append eight uniformly sampled lowercase letters/digits.
-  Check local and advertised remote names; retry generated collisions at most
-  ten times and refuse explicit collisions without replacing a ref.
-- AC-006: Recheck state around effects, report partial failures truthfully and
-  verify final branch, target/default equality, clean status and previous-ref
-  preservation. Freshness and remote-name uniqueness apply to observed refs.
-- AC-007: Keep routine execution small and deterministic, using Python's standard
-  library and Git without GitHub APIs, custom persistent workflow state, a test
-  suite, installation or publication during ordinary invocation.
+- AC-001: Accept `--branch <name>`, `--no-worktree` and report-only help.
+  Defaults create an independent task worktree under a repository-sibling
+  directory. Report its absolute path, branch and frozen base.
+- AC-002: Fetch the live symbolic default from origin and start the new
+  branch at that exact commit without upstream tracking.
+- AC-003: Preserve the invoking checkout, its staged and unstaged work, local
+  default, and sibling branches. Refuse conflicting ownership, registration,
+  paths or branch names. A dirty caller is valid in the default mode.
+- AC-004: In-place mode requires a clean primary checkout, checks for unsafe
+  index flags and linked registrations, and advances the local default only
+  by fast-forward before switching. Preserve an active Implement delivery checkout.
+  Create missing local default tracking
+  only when its exact mapping is safe.
+- AC-005: Honor explicit branch names literally. Generate names from the enclosing
+  project folder when called there or in its descendants. At the repository root
+  or outside a recognized project, use the origin repository name. Append eight
+  random lowercase letters or digits and retry collisions at most ten times.
+- AC-006: Recheck refs, registration and checkout identity around effects.
+  Report the observed result of partial failures and retain recoverable work.
+- AC-007: Use Git and Python's standard library for ordinary branch creation.
+  Respect existing workflow ownership and keep publication with its owner.
 
 #### Negative Criteria
 

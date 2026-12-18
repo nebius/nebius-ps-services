@@ -1,5 +1,16 @@
 # Worktree
 
+## Using this skill
+
+1. For an independent task that will have its own PR, start in its project
+   folder with `$skills:create-branch` and open the printed worktree.
+2. For a managed child whose work you intend to integrate locally, start
+   `$skills:worktree add` in the receiving checkout. Work in its returned path.
+3. When that child is ready, use `$skills:worktree integrate` with its name.
+   Continue publication from the receiving task branch.
+
+[Full workflow from branch to merge](https://github.com/nebius/nebius-ps-services/blob/main/skills/README.md#develop-a-change)
+
 Worktree manages explicitly requested full-repository linked Git worktrees.
 Creation, integration and removal retain their exact branch, ownership,
 permission, sensitive-content and cleanup checks.

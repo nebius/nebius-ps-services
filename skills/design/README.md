@@ -1,5 +1,11 @@
 # Design
 
+## Using this skill
+
+Open the project in its task worktree and run `$design` with the accepted requirements
+and constraints. Review the decisions and acceptance checks before starting
+implementation.
+
 `design` is an implicit, non-SDLC skill for software and standalone portable HTML
 design before implementation. It reads requirements, inspects existing code or greenfield
 context, routes topic, requirement, and technology due diligence through

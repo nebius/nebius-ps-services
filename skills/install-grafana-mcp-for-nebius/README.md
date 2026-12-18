@@ -1,5 +1,11 @@
 # Install Grafana MCP for Nebius
 
+## Using this skill
+
+From the environment that will run the MCP, invoke `$install-grafana-mcp-for-nebius`
+with the intended human profile and Grafana target. Verify the configured connection and
+run an authorized read query.
+
 This skill guides Codex through installing the official Grafana MCP server,
 wiring it into Codex, and connecting it to Nebius-managed Grafana at
 `https://grafana.nebius.dev/` as one pinned human Nebius CLI user so Codex can

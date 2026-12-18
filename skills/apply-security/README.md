@@ -1,5 +1,11 @@
 # Apply Security
 
+## Using this skill
+
+In the task worktree, run `$apply-security` and identify the changed entry points and
+data they handle. Review the resulting findings, apply approved repairs, and repeat the
+relevant checks.
+
 `apply-security` is the reusable security review and remediation skill for
 codebases that mix infrastructure, deployment, CI/CD, shell, and application
 code. It is built for conservative security engineering: find real risk, rank

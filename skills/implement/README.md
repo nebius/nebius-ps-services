@@ -1,5 +1,20 @@
 # Implement
 
+## Using this skill
+
+1. Open the selected project inside its task worktree. For VPN, use
+   `<printed-worktree>/services/vpngw`. Enter `$skills:implement` with the accepted plan.
+2. When a milestone is ready, enter `$skills:implement --deliver` and review the
+   delivered changes. The task worktree receives the project and any explicitly
+   authorized shared edits.
+3. Resume from the recorded project and branch. In the owning conversation use
+   `$skills:implement --continue`. In a new conversation, use
+   `$skills:implement --continue --takeover` when you intend to transfer ownership.
+4. Review and test the result. Use `$skills:commit` for any pending changes,
+   then `$skills:update-branch` before creating the PR.
+
+[Full workflow from branch to merge](https://github.com/nebius/nebius-ps-services/blob/main/skills/README.md#develop-a-change)
+
 Implement is an explicit coding skill for the active Codex or Claude session.
 One lead implements the accepted request or plan with the selected project in a
 clean persistent owned baseline and ephemeral candidate/worker worktrees, with

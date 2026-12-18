@@ -8801,70 +8801,46 @@ after retaining this sanitized evidence summary.
 
 #### Context Evidence
 
-The existing instruction-only skill rejects any sibling worktree container,
-additional worktree or worktreeSkill metadata, even without a current-branch link.
-This blocks ordinary primary checkouts. Existing commit transactions accept
-commit, commit-push and create-pr; synchronization belongs to create-pr grants.
-Worktree publication guards do not expose branch-update eligibility. Reuse Git
-merge directly while honoring installed guards; never invent owner authority.
+The previous branch update blocked a feature checked out in an independent
+linked worktree. Git identifies which checkout owns each ref. Worktree and
+the native Commit owner identify reserved integration, review and Implement
+resources. Each owner supplies its own read-only eligibility evidence.
 
 #### Design Details
 
-Explicit-only instruction skill with bare invocation and -h/--help. Resolve the
-Git root, branch and HEAD; require clean status with explicit untracked/submodule
-visibility. Reject unfinished Git operations and default/detached branches.
-Resolve the exact full current branch ref with git symbolic-ref --quiet HEAD.
-Parse git worktree list --porcelain -z as NUL-delimited records; exclude the first
-primary record and block only linked records with an exact branch-ref match,
-including locked/prunable registrations and invocation within a linked checkout.
-Report the matching branch/path; failed identity or registration inspection stops.
-
-Unrelated/detached worktrees, sibling containers or symlinks, ancestry and
-worktreeSkill metadata alone do not establish an association, including stale
-current-branch metadata. Preserve active restrictions applicable to the current
-branch/checkout and explicit repository-wide Git-write locks; do not infer active
-ownership from metadata or another branch alone. Never parse private owner schemas,
-repair registrations or call publication guards under a false action.
-Assume one Git writer and recheck eligibility immediately before mutation.
-For dirty-checkout blocks, tell the user to review, stage and commit their work,
-verify the checkout is clean, then rerun update-branch. This is recovery advice,
-not authority to stage or commit local work; dirty submodule work must first be
-resolved in the submodule repository.
-
-Use origin and query live symbolic HEAD, never a guessed main or cached origin/HEAD.
-Fetch the exact branch through an explicit remote-tracking refspec with an empty
-refmap, no pruning/tags/submodule recursion; freeze the commit. Merge with normal
-fast-forward behavior, no editor/autostash/ignored overwrite/rerere auto-staging.
-Reject conflicting effective merge options, preserve hooks and signing, and never
-retry a failed merge blindly. Native Git owns pending merge state.
-
-Resolve only clear conflicts, review reused resolutions, run focused checks,
-verify all changed files belong to this merge before root git add -A, then finish
-the existing merge. Ask about ambiguous choices without aborting or discarding
-work. Report success only after unchanged branch identity, both input ancestors,
-clean status and no pending operation are independently checked.
+Resolve the invoking checkout, exact branch and Git common directory. Require
+one healthy registration for that checkout and ref. A different registration of
+the same ref, a locked checkout, or an active owner restriction blocks the update.
+Ask the Worktree and native execution owners about the selected checkout before
+fetch and merge. Recheck the selected identity before effects. Use origin's live
+symbolic HEAD and its advertised commit. Fetch only the default branch with
+`--no-write-fetch-head` and compare the resulting tracking commit to the advertised
+commit. Stop on a mismatch. Use the frozen commit for the merge. Preserve
+hooks and signing. Report conflicts and leave ambiguous resolutions for the user.
+Verify both input ancestors and a clean selected checkout at completion. A real-Git
+fixture in an offline Linux container interleaved a tracking-ref update, verified
+the first attempt stopped before merge, then merged the pinned commit on a fresh
+fetch and confirmed both ancestors, the caller's `FETCH_HEAD`, and the dirty
+primary checkout’s index and files.
 
 #### Selected Option
 
-One short instruction file using existing Git primitives; no controller, custom
-runtime state, new dependencies or sibling-owner changes. Git performs deterministic
-history operations; the existing host agent judges conflict intent. No new AI
-subsystem or stack selection is needed.
+Keep the update skill instruction-led. Git handles history and registration.
+Consult the existing Worktree guard before a change to an independently
+registered feature checkout. The agent reviews conflicts against project intent.
 
 #### Alternatives Considered
 
-Bare fetch/merge lacks target, local-work and completion checks. Fast-forward-only
-cannot handle divergent feature history. Rebase rewrites commits. A worktree
-eligibility API adds scope and is deferred in favor of native Git registration.
-Keeping only the folder check removed still rejects unrelated worktrees; trusting
-metadata alone retains stale-marker false positives. Git registration is the
-selected authority, with independent active workflow guards preserved.
+A directory-name rule misclassifies ordinary worktrees. Git registration alone
+cannot distinguish a private execution lane from a task checkout. Combine
+registration with the existing workflow owners. Preserve merge-based updates
+for divergent branches.
 
 #### Implementation Boundaries
 
-New update-branch skill/metadata/README/evals; native plugin lists, catalog and
-changelog. No installed-home change, real branch update, shared helper or hook edit.
-Preserve unrelated working changes, including the concurrent merge-pr work.
+The update skill owns its instructions and scenarios. Worktree owns the
+read-only eligibility check and asks Commit about native execution records.
+Existing owners retain their grants and control all mutations.
 
 #### Test-First Success Criteria
 
@@ -8872,8 +8848,8 @@ Preserve unrelated working changes, including the concurrent merge-pr work.
 - TDD-002: Dirty/ignored files and hook/config failures never produce false success.
 - TDD-003: Conflicts require semantic review; unresolved or ambiguous work stays pending.
 - TDD-004: Unrelated containers/worktrees and stale metadata pass association checks;
-  exact current-branch linked records, failed inspection or a new matching
-  registration before merge stop with specific evidence.
+  a healthy independent linked checkout passes. Duplicate registrations, a retained
+  execution owner or failed inspection block the update.
 
 #### Validation Plan
 
@@ -8912,6 +8888,10 @@ checks pass, review findings are resolved and missing native evidence is explici
 
 #### Implementation Evidence
 
+The workflow accepts one healthy independent checkout registered for the feature
+branch. It queries the existing Worktree guard before the update and rechecks
+before merging. Matching ownership and duplicate registrations remain blocking.
+
 The 155-line instruction-only skill now matches the exact full current branch
 ref against Git linked-worktree registrations, excluding only the primary record.
 It preserves matching locked/prunable registrations and applicable active guards,
@@ -8925,6 +8905,11 @@ worktree scenarios across three contained fixtures. No runtime helper, dependenc
 public flag, metadata policy, owner API or hook change was introduced.
 
 #### Verification Evidence
+
+An offline Git fixture created a task from a dirty primary checkout, advanced
+its local test remote, and merged the new default into the divergent task.
+Both inputs were verified ancestors, the task was clean, and the primary
+branch, index, staged, unstaged and untracked files were preserved.
 
 STATIC_PASS: repository Codex/Claude and portable core validators, canonical
 trigger/output case loading and contained payload checks, scoped Markdown and
@@ -18174,7 +18159,7 @@ GitHub deployment and registry behavior remain unverified.
 
 <!-- /FEATURE: FEAT-083 -->
 
-<!-- FEATURE: FEAT-084 reqs=REQ-085 status=ready delivery=verified priority=P1 version=2 -->
+<!-- FEATURE: FEAT-084 reqs=REQ-085 status=ready delivery=implemented priority=P1 version=3 -->
 ### FEAT-084: Small deterministic create-branch workflow
 
 #### Requirements Covered
@@ -18191,40 +18176,31 @@ installation can refresh shared runtime and binds source provenance.
 
 #### Design Details
 
-A lean explicit-only skill invokes a self-contained standard-library Python
-helper. The helper resolves the Git root, primary worktree, attached branch,
-status, operation markers and exact linked registrations. Path records retain
-meaningful whitespace. Assume-unchanged and skip-worktree entries are rejected
-without clearing user flags because they can hide local changes. It rejects applicable
-conflicts without interpreting private workflow stores. One Git writer is an
-operational assumption; fresh state checks detect observed competing changes.
+By default, create a fresh branch and linked Git worktree below a sibling
+directory of the primary checkout. Derive the directory from the validated
+branch name without interpreting it as a path. Print the new checkout path.
+The caller may be dirty or a linked task checkout. Use Git's registration and
+the owning workflows to reject private or ambiguous resources. Preserve
+the source checkout, its index and local default. Check path and ref collisions
+without adopting an existing directory. Report retained partial effects.
 
-Query origin's live HEAD and branch names, then fetch only the default with an
-explicit refspec, empty refmap and no tags, pruning or submodule recursion.
-Freeze the fetched commit. Validate a supplied literal branch name or generate
-an origin-derived safe slug plus eight secrets-sampled lowercase alphanumeric
-characters. Check ref namespace collisions locally and on the advertised remote;
-retry generated names at most ten times before any checkout effect.
+For `--no-worktree`, use the existing clean-primary-checkout flow, including
+index flag checks, forward-only local default tracking and a safe branch switch.
+Both modes pin the advertised default commit, verify the fetched commit and
+report the actual checkout and branch. An isolated fetch preserves the caller’s
+`FETCH_HEAD`. For generated names, resolve the original invocation directory
+inside its Git worktree. Prefer an enclosing project with a canonical requirements
+and design pair, then an enclosing project manifest. Use the project folder slug
+or, at the repository root or without a recognized project, the origin repository
+slug. Append eight random lowercase letters or digits. An explicit name bypasses
+project discovery. A branch name describes the work and does not limit its diff.
 
-Preflight local-default ancestry and occupancy before switching. Switch safely
-to the existing default and fast-forward only, or create the missing default at
-the frozen commit with origin tracking. Require exact equality. Create/switch
-transactionally to the selected new branch with tracking disabled. Preserve
-hooks, signing settings and ignored files; reject conflicting merge settings.
-Recheck after each effect. Nonzero commands, changed state or failed postconditions
-report actual partial state and never initiate blind cleanup or retry.
-
-Success reports previous/new branch, default and fetched/result commit, plus
-cleanliness and previous-feature preservation. Each successful bare invocation
-creates a new branch; explicit existing names fail. Network snapshots cannot
-reserve remote names or prevent later pushes. No persistent controller or
-publication ownership is introduced.
-
-For a missing local default, inspect origin fetch mappings before checkout
-effects. Add only an absent exact default tracking mapping using Git remote
-set-branches --add, preserving existing mappings. Explicit default exclusions
-or a conflicting destination mapping stop before changing checkout state.
-The new feature branch remains untracked.
+One task may span several projects and shared files. Commit previews cover its
+complete selected checkout and PRs cover the complete base-to-head diff. Each
+skill README documents its invocation, working directory, result and next step.
+New Implement sessions record their invoking checkout for milestone delivery
+and authorized shared edits. Resuming an existing session keeps its original
+destination, regardless of where its checkpoint was discovered.
 
 #### Selected Option
 
@@ -18240,16 +18216,21 @@ checks. Reusing create-pr adds unrelated state and authority. All are rejected.
 
 #### Implementation Boundaries
 
-New skill, helper/tests/evals and native metadata; skills catalog/plugin entries,
-README, changelog and this canonical pair. No shared owner, hook or service
-behavior change. Actual checkout testing and installation require explicit task
-scope; ordinary skill invocation performs neither installation nor tests.
+Create Branch owns naming, Git operations and result reporting. Worktree
+classifies the checkout and consults the native Commit owner about retained
+review and Implement lanes. In-place switching also checks whether an active
+Implement session records that checkout as its delivery destination. Each
+workflow owns its private records. The skill catalog and individual user guides
+document directory selection and the handoff between skills.
 
 #### Test-First Success Criteria
 
-Disposable histories verify exact starting/final refs, unchanged prior feature,
-absence of new commits/upstream/push and correct current-directory scope. Failure
-cases preserve local work and distinguish no-effect from partial-effect states.
+Disposable Git histories verify exact starting refs and tagged outcomes for
+both modes. Two simultaneous tasks preserve the primary checkout's staged,
+unstaged and untracked files. Native Implement resumes at its recorded task
+checkout and delivers selected-project work while preserving authorized shared
+edits. Private execution lanes and the active in-place delivery destination
+remain protected.
 
 #### Validation Plan
 
@@ -18272,12 +18253,10 @@ observed in an authenticated isolated surface; never copy credentials.
 
 #### Rollout And Rollback
 
-Develop/reconcile/test in an independent candidate checkout. Run the verified
-candidate on the explicitly selected clean real checkout, independently verify
-its transition, then materialize reviewed changes uncommitted on the new branch.
-Publish final specs through the selected-project owner and install from canonical
-source to retain provenance. Do not install a temporary candidate into real home.
-Retain partial Git effects on failure and report recovery; do not reset work.
+Validate fixtures and native catalog definitions in an independent checkout.
+Publish and review the skills change separately from the product release.
+Install from the verified merged source after checking active consumers.
+Retain partial Git effects on failure and report the observed paths and refs.
 
 #### Done Definition
 
@@ -18286,6 +18265,11 @@ proof are reported independently. Unavailable native evidence stays explicit.
 
 #### Implementation Evidence
 
+The default helper creates and verifies an independent worktree at the fetched
+default. In-place mode checks the existing delivery owner before switching.
+All 61 skill directories have user workflows. The following earlier evidence
+describes the original in-place implementation.
+
 Implemented the explicit-only skill, self-contained Python/Git helper and focused
 executable tests with canonical trigger cases and both native plugin entries.
 Catalog, README and Unreleased documentation describe the same public interface,
@@ -18293,6 +18277,18 @@ preservation rules and partial-failure boundary. Selected canonical-source Codex
 installation preserves source provenance and identical source/installed bytes.
 
 #### Verification Evidence
+
+The revised branch helper passed 48 real-Git cases on macOS and on Linux with
+Git 2.39.5 and 2.47.3. New cases cover project and repository prefixes, linked
+invocation, explicit names, concurrent fetches, a retained `FETCH_HEAD` and a
+249-character project folder. The catalog workflow and ten related skill
+READMEs have ordered instructions, copyable plugin prompts and explicit handoffs. Its independent
+Implement fixture exercised checkpoint, resume, delivery, retirement and
+reuse while preserving the original index and files. The native Implement
+transaction suite ran 119 tests with three platform skips. The Worktree suite
+passed 64 tests. Core, Codex and Claude catalog validation accepted all 61
+skills. A disposable installed-closure test exercised the packaged native
+owner. Fresh-session activation is verified separately at installation.
 
 All 38 disposable local-Git tests passed, including three reproduced negative
 controls: two hidden-index-flag false-clean cases and whitespace truncation that

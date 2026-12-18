@@ -1,5 +1,16 @@
 # Update Branch
 
+## Using this skill
+
+1. Open the task worktree on its feature branch. Review and commit pending
+   changes with `$skills:commit` before updating.
+2. Enter `$skills:update-branch`. It checks checkout ownership, discovers the
+   remote default branch, and merges the verified commit into the task branch.
+3. Read the update result. Resolve any reported conflict, rerun the affected
+   checks, then use `$skills:create-pr` from this worktree.
+
+[Full workflow from branch to merge](https://github.com/nebius/nebius-ps-services/blob/main/skills/README.md#develop-a-change)
+
 `update-branch` merges the latest `origin` default branch into your current local
 feature branch, preserving its commits and keeping you on the same branch.
 It fast-forwards when possible and otherwise creates a merge commit.
@@ -13,20 +24,10 @@ Use `/update-branch` in Claude Code or `/skills:update-branch` in the Claude
 plugin. Invocation is explicit-only; help performs no repository operations.
 There are no positional arguments or additional public flags.
 
-The skill requires a clean ordinary primary checkout and existing `origin`
-access. It stops on local edits, detached/default branches, unfinished Git
-operations or a linked-worktree registration for the current branch. Git's
-primary record is excluded; matching locked or prunable registrations still
-block, as does running inside a linked checkout. The blocker names the branch
-and registered path; failed inspection is reported separately.
-Unrelated/detached worktrees, sibling container directories or symlinks, ancestry
-and `worktreeSkill` metadata alone do not block, including stale current-branch
-metadata. Active workflow restrictions on the current branch/checkout and explicit
-repository-wide Git-write locks remain binding. The skill never repairs or
-deletes ownership records, and rechecks the association before merging.
-It discovers the live default branch instead of assuming `main`, fetches only
-that branch and merges the fetched commit. It does not synchronize the feature
-branch's own upstream, switch branches, rebase, stash or push.
+Run from the clean feature checkout you want to update. The primary checkout
+and independent task worktrees are supported. The skill verifies the selected
+branch and its unique Git registration and checks native workflow ownership.
+It reports the conflicting branch or checkout when that ownership is ambiguous.
 
 If local changes block the update, review, stage, and commit your work, then rerun
 `$update-branch` once the working directory is clean. Resolve dirty submodule work
@@ -39,8 +40,10 @@ separate a completed update from a pending or failed operation.
 
 The runtime is instruction-only: [SKILL.md](SKILL.md) owns the workflow,
 [agents/openai.yaml](agents/openai.yaml) owns Codex metadata, and `evals/` holds
-development checks. No helper, custom state or GitHub API is required. Normal
-updates use Git checks; conflict-resolution edits receive focused project tests.
+development checks. The installed Worktree owner checks checkout eligibility.
+Git fetches the advertised default while preserving the caller’s `FETCH_HEAD`.
+If the fetched commit differs from the advertised one, rerun the skill.
+Conflict-resolution edits receive focused project tests.
 The workflow assumes one Git writer and stops if it observes competing changes.
 
 ## Validation

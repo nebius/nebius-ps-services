@@ -1,5 +1,10 @@
 # Config Codex
 
+## Using this skill
+
+From the intended Codex environment, run `$config-codex` with a specific configuration
+change. Use the returned checks to verify the native setting or hook in the target home.
+
 The native global template includes a compact always-on skill and hook repair
 rule. It routes confirmed encountered defects, including small tasks and
 non-blocking defects, to global-context-management's source-first procedure.
