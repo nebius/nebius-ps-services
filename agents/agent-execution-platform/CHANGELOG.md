@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Preserve four-digit years in Case Jira UTC timestamps on Linux. Run the
+  resource-policy comparison against the design validator in backend tests.
+
 - Include the declared access catalogs, migration data, schemas and support
   instructions in the backend image wheel.
 

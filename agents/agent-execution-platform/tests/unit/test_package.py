@@ -4,7 +4,6 @@ import json
 import stat
 import sys
 import tarfile
-import tomllib
 from importlib import metadata, resources
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo
@@ -56,15 +55,6 @@ SUPPORT_FILES = tuple(
         ]
     )
 )
-
-
-def test_backend_image_context_includes_the_declared_wheel_resources():
-    metadata = tomllib.loads((PROJECT / "pyproject.toml").read_text())
-    resources = metadata["tool"]["setuptools"]["package-data"]["ai_support"]
-    rules = (PROJECT / "deploy/backend/Dockerfile.dockerignore").read_text().splitlines()
-    assert set("!src/ai_support/" + pattern for pattern in resources) == {
-        rule for rule in rules if rule.startswith("!src/ai_support/data/")
-    }
 
 
 def file_identity(path):

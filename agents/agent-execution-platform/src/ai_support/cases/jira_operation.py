@@ -332,7 +332,7 @@ def prepare_case_jira(
         "payload_manifest_id": payload_identity(operation_id),
         "payload_digest": sha(payload.canonical_bytes),
         "authority": authority,
-        "expires_at": expiry.strftime("%Y-%m-%dT%H:%M:%S.%fZ"),
+        "expires_at": expiry.isoformat(timespec="microseconds").removesuffix("+00:00") + "Z",
     }
     return CaseJiraCandidate.from_mapping(
         {"binding": binding, "binding_digest": digest(binding), "payload": payload.record}

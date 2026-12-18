@@ -73,7 +73,7 @@ def instant(value):
     require(type(value) is str and _TIME.fullmatch(value) is not None)
     try:
         parsed = datetime.fromisoformat(value)
-        require(parsed.tzinfo is UTC and parsed.strftime("%Y-%m-%dT%H:%M:%S.%fZ") == value)
+        require(parsed.tzinfo is UTC)
         return parsed
     except ValueError:
         raise CaseJiraError("Case Jira input unavailable") from None

@@ -1969,6 +1969,8 @@ lockfiles. `make check-offline` checks portable components, both installed Pytho
 artifacts, frontend and design tooling. It excludes local-network/Docker trials;
 `make check` retains those integration checks and needs qualified local fixture
 images. Dependency setup and artifact build isolation may use package indexes.
+Backend resource-policy tests import the design validator from its source tree.
+The hosted portable suite has a 75-minute limit.
 After reviewing dependency updates, reconcile the affected fingerprints in
 `tools/prompt-cache-validation/check.py` and run
 `tests/unit/test_prompt_cache_driver_inputs.py`. Updated inputs require fresh
