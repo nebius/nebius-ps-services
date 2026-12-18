@@ -393,6 +393,9 @@ jobs:
           set -euo pipefail
           python -B global-context-management/scripts/check-plugin-manifests.py --catalogs
           python -B install-plugins/scripts/test_install_plugins.py
+          python -B install-plugins/scripts/test_plugin_activation.py
+          python -B install-plugins/scripts/test_plugin_pause.py
+          python -B install-plugins/scripts/test_operator_reports.py
           python -B install-plugins/scripts/test_plugin_payload.py
           python -B install-plugins/scripts/test_plugin_hooks.py
           python -B install-plugins/scripts/test_plugin_hook_socket.py
@@ -414,6 +417,8 @@ jobs:
           python -B align-skill/scripts/test-npx-compatibility.py
           python -B align-skill/scripts/test-plugin-packaging.py
           python -B align-skill/scripts/test-skill-evals.py
+          python -B -m unittest discover -s code-review/scripts -p 'test_*.py'
+          ruff check --no-cache code-review
           python -B align-skill/scripts/validate-skill-structure.py --policy repository --agent codex --require-evals .
           python -B align-skill/scripts/validate-skill-structure.py --policy repository --agent claude --require-evals .
           ruff check --no-cache install-plugins/scripts global-context-management/scripts/agent_runtime.py \
@@ -506,12 +511,15 @@ jobs:
           set -euo pipefail
           python -B commit/scripts/test-commit-contract.py
           python -B commit/scripts/test-commit-transaction.py
+          python -B -m unittest discover -s commit/scripts -p 'test_implement*.py'
           python -B commit/scripts/test_pr_publication.py
+          python -B create-pr/scripts/test_pr_description.py
+          python -B worktree/scripts/test_workflow_issue_resolution.py
           python -B commit/scripts/test_transaction_retirement.py
           python -B commit/scripts/test_commit_push_current.py
           python -B -m unittest discover -s publish-release/scripts -p 'test_release_*.py'
           python -B -m unittest discover -s withdraw-release/scripts -p 'test_*.py'
-          python -B implement/scripts/test_implement_contract.py
+          python -B -m unittest discover -s implement/scripts -p 'test_*.py'
           python -B implement-test/scripts/test_verify_implement.py
           python -B implement-test/scripts/test_implement_test_contract.py
           python -B project-agent-instructions/scripts/test_project_agent_instructions.py

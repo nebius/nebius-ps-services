@@ -45,8 +45,14 @@ state and the canonical relative Location where required. A competing operation
 hint does not identify the original submission. Missing, denied, malformed or
 foreign responses never authorize resending the secret.
 
+Credential staging requires HTTP 202. Status, current connection detail and
+explicit reconciliation require HTTP 200. A different success status leaves
+the outcome unconfirmed. Use **Check credential submission** to recover it.
+
 Explicit reconciliation first reads the current connection and uses its current
-revision/digest in `ModelConnectionCommand`. The returned operation still belongs
+revision/digest in `ModelConnectionCommand`. Verify its canonical settings digest
+and the same credential connection identity before sending. A current detail
+failure sends no reconciliation command. The returned operation still belongs
 to the original submitted revision. Its status is not copied onto the connection
 or used to change active revision, promoted generation or provider qualification.
 The panel offers no probe, activation or automatic provider call.
@@ -59,7 +65,24 @@ Full page reload loses session-memory correlation and does not discover an
 unknown submission. The server's retained-custody checks remain authoritative.
 Operator cleanup and reload discovery are outside this slice.
 
+## Metadata disablement and retained custody
+
+Project connection disablement uses model authority and retains earlier credential
+outcome metadata. Disabled heads reject fresh staging; original status and
+reconciliation remain available with current credential authority. An uncertain
+metadata command blocks staging and reconciliation, including after an awaited
+detail read, while original status remains readable. The unsent input is cleared
+when metadata writes, authority or the connection state make staging unavailable.
+See [connection disablement](model-connection-disablement.md) for accepted,
+dispatched, staged and uncertain custody outcomes; none implies provider cleanup.
+
 ## Verification boundary
+
+An offline Playwright trial exercised the production build at 320, 390, 1024
+and 1440 pixels with intercepted responses. It verified a single masked fixture
+submission, original-key lookup after unexpected HTTP 200, rejection of a
+substituted catalog generation and recovery via an exact status read. It
+sent no external request and used no real credential or custody service.
 
 Focused adapter and component tests cover scope/permission separation, exact
 Unicode material, pre-normalization paste/drop rejection, safe operation and

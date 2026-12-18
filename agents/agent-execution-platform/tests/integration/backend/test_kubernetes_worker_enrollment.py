@@ -14,16 +14,18 @@ import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from tests.unit.test_configuration_review_reader import certificate_material
+from tests.unit.test_current_worker_credential_contract import prepared
 from tests.unit.test_kubernetes_ownership import protected
 from tests.unit.test_kubernetes_worker_enrollment import mount_spec
 from tests.unit.test_kubernetes_worker_ownership import api_objects, expectations, response_object
-from tests.unit.test_worker_credential_contract import csr, issue, issuer, pem, prepared
+from tests.unit.test_worker_credential_contract import csr, issue, issuer, pem
 from websockets.asyncio.server import serve
 from websockets.exceptions import ConnectionClosed
 
 from ai_support.contracts import canonical_json
+from ai_support.deployment_control import current_worker_credential_contract as contract
 from ai_support.deployment_control import kubernetes_worker_enrollment as enrollment
-from ai_support.deployment_control import worker_credential_contract as contract
+from ai_support.deployment_control.current_worker_purposes import INITIAL_CREATE, PURPOSES
 from ai_support.login_credentials import KubernetesRuntime
 
 pytestmark = pytest.mark.local_network
@@ -32,9 +34,14 @@ pytestmark = pytest.mark.local_network
 class ControlledAPI:
     """Single owned TLS listener, fixed objects and bounded exec responder."""
 
-    def __init__(self, directory, behavior="success"):
+    def __init__(self, directory, behavior="success", purpose=INITIAL_CREATE):
         self.directory, self.behavior = directory, behavior
         self.expected = expectations(datetime.now(UTC))
+        self.expected.update(
+            service_role=purpose.service_role,
+            audience=purpose.audience,
+            operation=purpose.operation,
+        )
         self.objects = api_objects(self.expected)
         for name in ("deployment", "replica_set", "pod"):
             spec = self.objects[name]["spec"]
@@ -228,7 +235,10 @@ def prepare(api):
 
 
 @pytest.mark.parametrize("operation", ["prepare", "install"])
-def test_real_tls_v5_fixed_command_and_before_after_observations(tmp_path, monkeypatch, operation):
+@pytest.mark.parametrize("purpose", PURPOSES, ids=lambda purpose: purpose.operation)
+def test_real_tls_v5_fixed_command_and_before_after_observations(
+    tmp_path, monkeypatch, operation, purpose
+):
     # Both the HTTPS owner reader and WSS exec must ignore ambient proxy settings.
     monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:1")
     monkeypatch.setenv("WSS_PROXY", "http://127.0.0.1:1")
@@ -236,7 +246,7 @@ def test_real_tls_v5_fixed_command_and_before_after_observations(tmp_path, monke
     monkeypatch.setenv("NO_PROXY", "")
 
     async def scenario():
-        api = ControlledAPI(tmp_path, operation if operation == "install" else "success")
+        api = ControlledAPI(tmp_path, operation if operation == "install" else "success", purpose)
         async with api.running():
             if operation == "prepare":
                 result = await prepare(api)
@@ -254,6 +264,7 @@ def test_real_tls_v5_fixed_command_and_before_after_observations(tmp_path, monke
             assert len(api.requests) == 17 and api.requests[8][0].endswith("/exec")
             assert all(authorized for _, authorized in api.requests)
             assert len(api.exec_requests) == 1 and api.stdin[-1] == bytes([255, 0])
+            assert api.exec_requests[0].purpose is purpose
         assert api.closed and not api.token_file.exists() and not api.key_file.exists()
 
     asyncio.run(scenario())

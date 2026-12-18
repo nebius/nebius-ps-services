@@ -9,10 +9,11 @@ Only packaged schemas are read. Inputs are unchanged on admission and denial.
 from __future__ import annotations
 
 import hashlib
-import re
-from datetime import datetime
+from typing import Any
 
 from ai_support.contracts import ContractRegistry, canonical_json
+from ai_support.domain_budgets.inputs import validated as validate_budget_request
+from ai_support.wire_time import instant_key
 
 _REGISTRY = ContractRegistry()
 _DIRECT = frozenset({"search", "extract", "map", "crawl"})
@@ -42,11 +43,6 @@ _PRICE_FIELDS = {
     "direct_credit_ceilings",
     "research_credit_ceilings",
 }
-_TIMESTAMP = re.compile(
-    r"[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt]"
-    r"(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]+)?"
-    r"(?:[Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])"
-)
 
 
 def _json(value):
@@ -64,7 +60,12 @@ def _json(value):
             pending.extend((child, depth + 1) for child in item.values())
         elif type(item) is list:
             pending.extend((child, depth + 1) for child in item)
-        elif item is not None and type(item) not in (str, bool, int):
+        elif (
+            item is not None
+            and type(item) is not str
+            and type(item) is not bool
+            and type(item) is not int
+        ):
             raise ValueError("Admission requires exact JSON scalar types")
     canonical_json(value)
 
@@ -85,10 +86,10 @@ def _strings(value, allowed=None):
     return result
 
 
-def _timestamp(value):
-    if type(value) is not str or _TIMESTAMP.fullmatch(value) is None:
+def _timestamp(value: object) -> tuple[int, str]:
+    if type(value) is not str:
         raise ValueError("An explicit timestamp with offset is required")
-    return datetime.fromisoformat(value.upper())
+    return instant_key(value)
 
 
 def _catalog(rows, definition, identity):
@@ -329,3 +330,96 @@ def admit(
     ):
         admitted.remove("research")
     return _decision(selected, admitted, bindings, required)
+
+
+def _direct_policy(
+    admission: dict[str, Any], tool: str, tool_id: str, policy_sha256: str
+) -> dict[str, Any]:
+    """Compare one passive binding against the full current intersection."""
+    if (
+        type(admission) is not dict
+        or type(tool) is not str
+        or tool not in _DIRECT
+        or type(tool_id) is not str
+        or type(policy_sha256) is not str
+    ):
+        raise ValueError("Invalid direct tool binding")
+    decision = admit(**admission)
+    if (
+        decision["tool_bindings"].get(tool) != tool_id
+        or admission["current"]["policy_sha256"] != policy_sha256
+    ):
+        raise ValueError("Direct tool binding is no longer current")
+    return admission["integration"]["public_web_policy"]
+
+
+def _priced_attempt(
+    *,
+    policy: dict[str, Any],
+    now: str,
+    reservation: dict[str, Any],
+    credits: int,
+    duration: int,
+    task_calls: int,
+    tenant_in_flight: int,
+    provider_in_flight: int,
+) -> dict[str, Any]:
+    """Apply the common web tool limits before handing off to the budget owner."""
+    if (
+        type(reservation) is not dict
+        or "amounts" in reservation
+        or type(task_calls) is not int
+        or not 0 <= task_calls < policy["max_calls_per_task"]
+        or any(
+            type(count) is not int or not 0 <= count < policy["max_concurrency"]
+            for count in (tenant_in_flight, provider_in_flight)
+        )
+    ):
+        raise ValueError
+    price = policy["pricing"]
+    amounts = {
+        "tokens": 0,
+        "model_calls": 0,
+        "tool_calls": 1,
+        "cost_microunits": credits * price["max_credit_price_microunits"],
+    }
+    request = validate_budget_request({**reservation, "amounts": amounts})
+    deadline = _timestamp(request["deadline"])
+    start = _timestamp(now)
+    latest = (start[0] + min(duration, policy["deadline_seconds"]), start[1])
+    if not start < deadline <= min(latest, _timestamp(price["valid_until"])):
+        raise ValueError
+    return request
+
+
+def prepare_passive_read(
+    *,
+    admission: dict[str, Any],
+    tool: str,
+    tool_id: str,
+    policy_sha256: str,
+    reservation: dict[str, Any],
+    task_calls: int,
+    tenant_in_flight: int,
+    provider_in_flight: int,
+) -> dict[str, Any]:
+    """Price one attempt using the maximum qualified arguments, without reserving.
+
+    The transaction owner supplies the authenticated request identity, envelope
+    and counters, including previous attempts and unresolved usage. It must
+    serialize and recheck them when acquiring the actual hold.
+    """
+    try:
+        policy = _direct_policy(admission, tool, tool_id, policy_sha256)
+        return _priced_attempt(
+            policy=policy,
+            now=admission["now"],
+            reservation=reservation,
+            credits=policy["pricing"]["direct_credit_ceilings"][tool],
+            duration=policy["deadline_seconds"],
+            task_calls=task_calls,
+            tenant_in_flight=tenant_in_flight,
+            provider_in_flight=provider_in_flight,
+        )
+    except (ValueError, KeyError, TypeError, OverflowError, RecursionError):
+        raise ValueError("Invalid passive read reservation") from None

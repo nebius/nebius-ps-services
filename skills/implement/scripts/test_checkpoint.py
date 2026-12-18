@@ -63,6 +63,20 @@ class CheckpointTests(unittest.TestCase):
             "observed-session-id",
         )
 
+    def test_milestone_requires_source_and_verified_quiescence(self):
+        args = (self.home, self.project, "task", self.summary, "absent")
+        key = "b" * 64
+        for state, session, digest in (("running", "lead", key), ("verified", None, key),
+                                       ("verified", "lead", "not-a-digest")):
+            with self.assertRaises(ValueError):
+                checkpoint.save(*args, state, "codex", session, digest)
+        saved = checkpoint.save(*args, "verified", "codex", "lead", key)
+        record, = checkpoint.discover(self.home, self.project)
+        self.assertEqual(record["milestone_sha256"], key)
+        ordinary = checkpoint.save(*args[:-1], saved["sha256"], "verified", "codex", "lead")
+        self.assertNotEqual(ordinary["sha256"], saved["sha256"])
+        self.assertNotIn("milestone_sha256", checkpoint.discover(self.home, self.project)[0])
+
     def test_baseline_and_linked_worktree_discover_same_task(self):
         saved = self.save()
         linked = self.root / "linked"

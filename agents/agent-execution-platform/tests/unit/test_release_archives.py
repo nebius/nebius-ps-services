@@ -294,20 +294,27 @@ def test_minimum_first_party_presence_requires_no_fixtures_or_resource_filenames
     )
 
 
-def test_shipped_foundation_paths_satisfy_selected_convention(unit_inputs):
-    source = (
-        Path(__file__).resolve().parents[2]
-        / "deployment/src/aep_deployment/data/charts/aep-foundation"
-    )
+def test_shipped_product_chart_paths_satisfy_selected_convention(unit_inputs):
+    source = Path(__file__).resolve().parents[2] / "deployment/src/aep_deployment/data/charts/aep"
     members = [
-        ("aep-foundation/" + str(path.relative_to(source)), path.read_bytes())
+        ("aep/" + str(path.relative_to(source)), path.read_bytes())
         for path in sorted(source.rglob("*"))
         if path.is_file()
     ]
-    actual_files = {name.removeprefix("aep-foundation/") for name, _ in members}
+    actual_files = {name.removeprefix("aep/") for name, _ in members}
     assert set(FIRST_PARTY_FILES) <= actual_files
-    assert len(actual_files) == 9 and not any(name.startswith("tests/") for name in actual_files)
+    assert len(actual_files) == 8 and not any(name.startswith("tests/") for name in actual_files)
     manifest, chart = payload_fixtures.artifact(unit_inputs, "chart:aep-foundation")
+    # The generic archive fixture keeps its original artifact identity; the
+    # selected current payload and OCI chart name are the actual product chart.
+    chart["name"] = "aep"
+    chart["repository"] = chart["repository"].rsplit("/", 1)[0] + "/aep"
+    packaging = strict_json(unit_inputs["packaging_catalog_bytes"])
+    next(row for row in packaging["artifacts"] if row["id"] == chart["catalog_id"])["name"] = "aep"
+    unit_inputs["packaging_catalog_bytes"] = canonical_json(packaging)
+    manifest["packaging_catalog_digest"] = payload_fixtures.digest(
+        unit_inputs["packaging_catalog_bytes"]
+    )
     chart["version"] = yaml.safe_load((source / "Chart.yaml").read_bytes())["version"]
     body = payload_fixtures.body(unit_inputs, {"digest": "sha256:" + chart["digest"]})
     body["config"] = payload_fixtures.put(

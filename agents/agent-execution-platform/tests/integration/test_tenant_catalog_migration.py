@@ -9,6 +9,7 @@ import pytest
 from psycopg import sql
 from psycopg.types.json import Jsonb
 from tests.integration import test_tenant_group_membership as membership
+from tests.integration.migration_support import migration_function, migration_module
 
 pytestmark = pytest.mark.local_network
 database = membership.database
@@ -183,10 +184,70 @@ def test_populated_migration_is_atomic_repeatable_and_preserves_membership_histo
     monkeypatch, fault
 ):
     owner = importlib.import_module("ai_support.db.migrate")
-    original = owner.migrate_tenant_catalog
+    original = migration_function("migrate_tenant_catalog")
     with monkeypatch.context() as patch:
-        patch.setattr(owner, "migrate_tenant_catalog", lambda *_args: None)
-        patch.setattr(owner, "migrate_tenant_assignments", lambda *_args: None)
+        patch.setattr(
+            migration_module("migrate_tenant_catalog"),
+            "migrate_tenant_catalog",
+            lambda *_args: None,
+        )
+        patch.setattr(
+            migration_module("migrate_tenant_assignments"),
+            "migrate_tenant_assignments",
+            lambda *_args: None,
+        )
+        patch.setattr(
+            migration_module("migrate_user_sessions"), "migrate_user_sessions", lambda *_args: None
+        )
+        patch.setattr(
+            migration_module("migrate_federation_disablement"),
+            "migrate_federation_disablement",
+            lambda *_args: None,
+        )
+        patch.setattr(
+            migration_module("migrate_custom_roles"), "migrate_custom_roles", lambda *_args: None
+        )
+        patch.setattr(
+            migration_module("migrate_model_disablement"),
+            "migrate_model_disablement",
+            lambda *_args: None,
+        )
+        patch.setattr(
+            migration_module("migrate_native_profile_disablement"),
+            "migrate_native_profile_disablement",
+            lambda *_args: None,
+        )
+        patch.setattr(
+            migration_module("migrate_connection_disconnection"),
+            "migrate_connection_disconnection",
+            lambda *_args: None,
+        )
+        patch.setattr(
+            migration_module("migrate_model_connection_disablement"),
+            "migrate_model_connection_disablement",
+            lambda *_args: None,
+        )
+        # M48 cannot run while its M44 predecessor is omitted by this fixture.
+        patch.setattr(
+            migration_module("migrate_retained_workspace_lifecycle"),
+            "migrate_retained_workspace_lifecycle",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_workspace_lifecycle"),
+            "migrate_workspace_lifecycle",
+            lambda *_args: None,
+        )
+        patch.setattr(
+            migration_module("migrate_case_cancellation"),
+            "migrate_case_cancellation",
+            lambda *_args: None,
+        )
+        patch.setattr(
+            migration_module("migrate_extension_uploads"),
+            "migrate_extension_uploads",
+            lambda *_args: None,
+        )
         with membership.fixture.foundation.DatabaseFixture() as database:
             populate_history(database)
             before = histories(database)
@@ -217,7 +278,7 @@ def test_populated_migration_is_atomic_repeatable_and_preserves_membership_histo
 
             if fault:
                 patch.setattr(
-                    owner,
+                    migration_module("migrate_tenant_catalog"),
                     "migrate_tenant_catalog",
                     lambda db, ledger, runtime: original(FaultConnection(db), ledger, runtime),
                 )
@@ -234,7 +295,9 @@ def test_populated_migration_is_atomic_repeatable_and_preserves_membership_histo
                     assert db.execute(
                         "SELECT to_regprocedure('aep.tenant_outbox_matches_audit()')"
                     ).fetchone() == (None,)
-            patch.setattr(owner, "migrate_tenant_catalog", original)
+            patch.setattr(
+                migration_module("migrate_tenant_catalog"), "migrate_tenant_catalog", original
+            )
             owner.migrate(database.migration_urls, database.bindings)
             owner.migrate(database.migration_urls, database.bindings)
             assert histories(database) == before
@@ -249,10 +312,70 @@ def test_populated_migration_is_atomic_repeatable_and_preserves_membership_histo
 @pytest.mark.parametrize("corruption", ["payload", "metadata_overlap"])
 def test_migration_rejects_hidden_historical_divergence_without_rewriting(monkeypatch, corruption):
     owner = importlib.import_module("ai_support.db.migrate")
-    original = owner.migrate_tenant_catalog
+    original = migration_function("migrate_tenant_catalog")
     with monkeypatch.context() as patch:
-        patch.setattr(owner, "migrate_tenant_catalog", lambda *_args: None)
-        patch.setattr(owner, "migrate_tenant_assignments", lambda *_args: None)
+        patch.setattr(
+            migration_module("migrate_tenant_catalog"),
+            "migrate_tenant_catalog",
+            lambda *_args: None,
+        )
+        patch.setattr(
+            migration_module("migrate_tenant_assignments"),
+            "migrate_tenant_assignments",
+            lambda *_args: None,
+        )
+        patch.setattr(
+            migration_module("migrate_user_sessions"), "migrate_user_sessions", lambda *_args: None
+        )
+        patch.setattr(
+            migration_module("migrate_federation_disablement"),
+            "migrate_federation_disablement",
+            lambda *_args: None,
+        )
+        patch.setattr(
+            migration_module("migrate_custom_roles"), "migrate_custom_roles", lambda *_args: None
+        )
+        patch.setattr(
+            migration_module("migrate_model_disablement"),
+            "migrate_model_disablement",
+            lambda *_args: None,
+        )
+        patch.setattr(
+            migration_module("migrate_native_profile_disablement"),
+            "migrate_native_profile_disablement",
+            lambda *_args: None,
+        )
+        patch.setattr(
+            migration_module("migrate_connection_disconnection"),
+            "migrate_connection_disconnection",
+            lambda *_args: None,
+        )
+        patch.setattr(
+            migration_module("migrate_model_connection_disablement"),
+            "migrate_model_connection_disablement",
+            lambda *_args: None,
+        )
+        # M48 cannot run while its M44 predecessor is omitted by this fixture.
+        patch.setattr(
+            migration_module("migrate_retained_workspace_lifecycle"),
+            "migrate_retained_workspace_lifecycle",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_workspace_lifecycle"),
+            "migrate_workspace_lifecycle",
+            lambda *_args: None,
+        )
+        patch.setattr(
+            migration_module("migrate_case_cancellation"),
+            "migrate_case_cancellation",
+            lambda *_args: None,
+        )
+        patch.setattr(
+            migration_module("migrate_extension_uploads"),
+            "migrate_extension_uploads",
+            lambda *_args: None,
+        )
         with membership.fixture.foundation.DatabaseFixture() as database:
             tenants = populate_history(database)
             with database.connect() as db:
@@ -268,7 +391,9 @@ def test_migration_rejects_hidden_historical_divergence_without_rewriting(monkey
                         (tenants[-1],),
                     )
             before, flags = histories(database), catalog_flags(database)
-            patch.setattr(owner, "migrate_tenant_catalog", original)
+            patch.setattr(
+                migration_module("migrate_tenant_catalog"), "migrate_tenant_catalog", original
+            )
             with pytest.raises(ValueError, match="Inconsistent tenant journal history"):
                 owner.migrate(database.migration_urls, database.bindings)
             assert histories(database) == before and catalog_flags(database) == flags

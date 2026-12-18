@@ -129,3 +129,19 @@ Positive C10 execution, actual TLS behavior, concurrent duplicate handoff,
 cancellation and final publication require their separately declared
 combined native trials. Unit fixtures and collected tests are not successful
 qualification evidence.
+
+## Original-owner capability records
+
+The capability-record reader now retains the actual completed verification owner,
+original connection and binding, live context and transaction identity. It checks
+the retained report, one-send claim, accounting, scope and current authority, and
+rechecks expiry and custody before returning detached diagnostic material.
+Missing required originals refuse extraction. Caller objects or diagnostic
+digests do not substitute for original ownership.
+
+The current synthetic transport class records execution-only evidence as
+unavailable, with null fields, fixed blockers and an empty options list. It
+cannot publish reasoning, token-limit or cache capabilities. Independent review
+found zero findings; 346 retained component tests and the combined 1,304-case
+unit run pass. No genuine native extraction, executing gateway, provider probe,
+schema change, runtime wiring or successful activation is claimed.

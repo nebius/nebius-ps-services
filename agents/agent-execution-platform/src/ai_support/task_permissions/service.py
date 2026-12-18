@@ -209,7 +209,8 @@ class TaskPermissions:
         except ValueError:
             fail(422)
         task_id, approval = self.approval(db, session, approval_id)
-        self.authorize_decision(db, session, task_id, approval["challenge"]["purpose"])
+        purpose = approval["challenge"]["purpose"]
+        self.authorize_decision(db, session, task_id, purpose)
         keys = request.headers.getlist("idempotency-key")
         if len(keys) != 1 or re.fullmatch(r"[A-Za-z0-9_-]{16,128}", keys[0]) is None:
             fail(422)
@@ -223,6 +224,8 @@ class TaskPermissions:
             request.url.path,
             body,
             lambda _digest: self.produce(db, session, task_id, approval, body, operation),
+            # The retry lock may outlive the task grant even with a valid session.
+            validate_after_lock=lambda: self.authorize_decision(db, session, task_id, purpose),
         )
 
     def produce(self, db, session, task_id, approval, body, operation):

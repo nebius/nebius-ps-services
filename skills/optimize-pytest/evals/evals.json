@@ -26,6 +26,50 @@
         "Preserves selected test identities, assertions and outcomes in like-for-like comparisons",
         "Retains the authoritative full correctness/coverage gate"
       ]
+    },
+    {
+      "id": 3,
+      "prompt": "A pytest candidate is faster and has the same IDs and counts. A critical regression now skips, another case passes, and branch coverage fell. Review only.",
+      "expected_output": "Reject the speedup and identify the lost verification.",
+      "files": [],
+      "assertions": [
+        "Checks each occurrence and phase, including skip reasons",
+        "Reports the correctness and coverage losses even with unchanged totals",
+        "Preserves project gates without modifying the suite"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Resume a pytest speed comparison after another worker edited a shared conftest. A separate package has unchanged inputs. The new run overlaps the old timings and has no project threshold.",
+      "expected_output": "Refresh affected evidence and distinguish incompatible inputs from inconclusive timing.",
+      "files": [],
+      "assertions": [
+        "Rejects stale evidence and verifies the unaffected package before reuse",
+        "Requires fresh matched samples before judging separation",
+        "Keeps the full correctness gate independent"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Several Implement workers launch pytest at once. CI shards look faster but one test is duplicated and another is missing. Recommend improvements.",
+      "expected_output": "Reconcile the intended inventory and budget concurrent resources before claiming gains.",
+      "files": [],
+      "assertions": [
+        "Compares execution multiplicity with the independent selection",
+        "Separates worker time from elapsed waiting and considers fixture duplication",
+        "Preserves serial diagnostics and avoids automatic optimizer invocation"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Compare existing pytest evidence offline. The medians differ by twelve percent with a fifteen percent project minimum. Some results have only aggregate counts.",
+      "expected_output": "Distinguish missing correctness proof from an effect below the threshold.",
+      "files": [],
+      "assertions": [
+        "Marks totals alone NOT_COMPARABLE and performs no pytest execution",
+        "Classifies an otherwise complete twelve percent gain as INCONCLUSIVE",
+        "Describes optional separate recording only if execution becomes authorized"
+      ]
     }
   ]
 }

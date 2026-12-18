@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Exact local W-01-C16 / PC-01 contract conformance.
+"""Reviewed-current local W-01-C16 / PC-01 contract composition.
 
 Modes server, client, components, all freeze tracked plus safe untracked source.
 All work runs in that private snapshot with frozen dependency locks. Diagnostics
 retain only fixed identifiers, safe source frames, classifications and hashes.
 Synthetic profile observations prove a predicate, not authenticated authority,
 provider qualification, native dispatch, accounting, or production readiness.
+Original frozen inputs remain a separate historical verifier; current execution
+requires the exact reviewed postimages and does not replay historical acceptance.
 """
 
 from __future__ import annotations
@@ -839,6 +841,7 @@ CLIENT_REQUIRED = {
     "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts::PC20 deterministic client generation PC20-CLIENT-GEN-MISSING frontend/src/lib/generated/runtime.schema.json": 1,
     "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts::PC20 deterministic client generation PC20-CLIENT-GEN-SOURCE docs/contracts/openapi.json": 1,
     "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts::PC20 deterministic client generation PC20-CLIENT-GEN-SOURCE docs/contracts/schemas/domain.schema.json": 1,
+    "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts::PC20 deterministic client generation PC20-CLIENT-GEN-SOURCE docs/contracts/human-access.json": 1,
     "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts::PC20 deterministic client generation PC20-CLIENT-GEN-STALE frontend/src/lib/generated/api.ts": 1,
     "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts::PC20 deterministic client generation PC20-CLIENT-GEN-STALE frontend/src/lib/generated/identity.json": 1,
     "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts::PC20 deterministic client generation PC20-CLIENT-GEN-STALE frontend/src/lib/generated/runtime.schema.json": 1,
@@ -882,7 +885,7 @@ FROZEN_INPUTS = {
     "frontend/tsconfig.node.json": "f5b292bacec7cc7984d3da14ea86f085ab693dc0ae25cddd43c9e9a02fc3def3",
     "frontend/vite.config.ts": "eca485c281977125366d4800553256e419f364984e615f75a2d2bae54f7857fd",
     "frontend/vitest.config.ts": "c54a43905f7b0d6f7163f82bb9da18b46a34c10fd35eb4efdf96c092d9d6c5eb",
-    "pyproject.toml": "05307006b7e77112d08ac55ce1f9a7352086a8aef55ad2fe391d802b7ddb7de9",
+    "pyproject.toml": "461ad5289491045fe32e7f3559ecf82ed4c0c161e5393a4b2d86dae8429605ba",
     "src/ai_support/contracts.py": "f9bf26f5e450d79051619dd8c65d22bbc67036eca1530efb1c4039bb01d8f2ee",
     "src/ai_support/data/schemas/domain.schema.json": "82fd5dbcea7115a1a70fb6fe623a90c3b772d35b6ede4dbd1cb1c4e4572e8e00",
     "tests/conftest.py": "e1168f14749a90edb7eea365cd43bf69a9c03e3a6da83ab868ccb510aa940c42",
@@ -894,8 +897,31 @@ FROZEN_INPUTS = {
     "tests/unit/test_prompt_cache_contracts_oracle.py": "a36614ee3fb314bf7da71508bf51a39d00360610de7d7d5861a3a48bcecefd19",
     "tests/unit/test_prompt_cache_profile_oracle.py": "6dc1f3049c30a37b04f1a5b9a807c941c49c30cba6b019ee6de455ff948efbc9",
     "tools/foundation-validation/check.py": "969a9f4bee237cc5004bc37c139acd835976ba3bf0d979030f0bdfd54e97f696",
-    "uv.lock": "b8fa0e06ec7e54c757fd3f95e17f9ce542b2562583b0735512703954771a1d37",
+    "uv.lock": "15f1b2fc989cf1bb56e370bf84da9b019ebc79c28576b80172cf9dd19dea007c",
 }
+# Explicit reviewed changes to the retained original input inventory. The
+# current path accepts only these postimages, never either predecessor/current.
+CURRENT_POSTIMAGES = {
+    "docs/contracts/openapi.json": "1e3dafe518e4f03378074c2722e1ac17bda7ced799bc74e1e02464e215361633",
+    "docs/contracts/schemas/domain.schema.json": "97569db33cfbc8cefc1d783484de1c188b598aaff3e35c9c26fc9b29b1ac9b6b",
+    "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts": "8ad9e85bb6e94e4a20003afd7354ff25ec535deff23e479f83853c9d9cbbba34",
+    "frontend/src/lib/contract-identity.test.tsx": "5ca58309a52940fe1a56a90401397e3b89ba78d331a1eee6d731118842533efd",
+    "frontend/src/lib/session.body.test.ts": "a65fd451e08688f9ceac6801951c79f1ef3d5779537b771e5836afaa4670bdde",
+    "frontend/src/test/foundation.test.ts": "15de936557f4572e79c33e8c9e33210706e6566855eeb4a14a705c5ad8875976",
+    "pyproject.toml": "415bb3aac81dcfcab9aa4125619ead9c5f5891a656498e7e9d58ca7ff1af70fc",
+    "src/ai_support/contracts.py": "cc5286856d6f1cc5f87304bc3256261828434344d91c54ac4d82805c683b6958",
+    "src/ai_support/data/schemas/domain.schema.json": "97569db33cfbc8cefc1d783484de1c188b598aaff3e35c9c26fc9b29b1ac9b6b",
+    "tests/integration/test_prompt_cache_contract_parity.py": "54d82642ee8ab6e0168db527850b5323f79c14d136e8898aa7aaad8762cebbf8",
+    "tests/unit/test_foundation_contract.py": "caa8bef4e31b406957b96ffc559f3accedec7063e3f53bd512b4d1b99e5312da",
+    "tests/unit/test_package.py": "88a6270a62c0663496355bd0b9921e8a6e153e428e625746647d000d766e6684",
+    "tests/unit/test_release_manifest.py": "0931d980c84e76f251b0d73857f7863455fc7a37b2c1647fee8e64500bcd99a0",
+    "uv.lock": "f168fb1cd188db2b9e2a6f003d5da505a6af740cc3bd44076c062ccfe68a3231",
+}
+CURRENT_ADDITIONAL_INPUTS = {
+    "docs/contracts/human-access.json": "1c5c59895d27ce20992c69de4edb159ea44dd4f5ccb7c828247177a62f3a193b",
+}
+INPUT_PROFILE = "reviewed-current-composition"
+
 ENCLOSING_FIELDS = [
     ("ModelProfile", "cache_capabilities", "PromptCacheCapabilities"),
     ("ModelProfile", "service_cache_policy", "PromptCachePolicy"),
@@ -1099,6 +1125,7 @@ class Diagnostics:
         self.ordinal += 1
         row = {
             "schema": "aep/prompt-cache-validation-stage-v1",
+            "input_profile": INPUT_PROFILE,
             "snapshot": self.identity,
             "ordinal": self.ordinal,
             "stage": stage,
@@ -1522,6 +1549,8 @@ def pytest_report(mode):
         str(PROJECT.parent / "tmp/pytest-") + mode,
         "-p",
         "no:cacheprovider",
+        "--assert=plain",
+        "--tb=line",
         *selected,
     ]
     with (
@@ -1619,7 +1648,7 @@ def snapshot(mode, diagnostics):
 
     try:
         native_environment = native_test_environment() if mode == "all" else {}
-        immutable_inputs(PROJECT)
+        composition_inputs(PROJECT)
         reader = load_module(
             PROJECT / "tools/foundation-validation/check.py", "cache_source_reader"
         )
@@ -1756,9 +1785,21 @@ def fingerprint(info):
 
 
 def immutable_inputs(root):
+    """Verify the unchanged original inventory, not current composition."""
     for relative, expected in FROZEN_INPUTS.items():
         if digest(stable_file(root / relative)) != expected:
             raise StageFailure("frozen-inputs", "frozen-input-drift")
+
+
+def composition_inputs(root):
+    if not CURRENT_POSTIMAGES.keys() <= FROZEN_INPUTS.keys() or set(CURRENT_ADDITIONAL_INPUTS) != {
+        "docs/contracts/human-access.json"
+    }:
+        raise StageFailure("composition-inputs", "unreviewed-composition-input")
+    expected = {**FROZEN_INPUTS, **CURRENT_POSTIMAGES, **CURRENT_ADDITIONAL_INPUTS}
+    for relative, pin in expected.items():
+        if digest(stable_file(root / relative)) != pin:
+            raise StageFailure("composition-inputs", "composition-input-drift")
 
 
 def tracked_snapshot_state(root, manifest):
@@ -1817,6 +1858,51 @@ def normalize_distribution_name(name):
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
+def python_source_locks(lock):
+    """Bind the two known dynamic-version projects to this frozen source tree."""
+    import tomllib
+
+    sources = {
+        "agent-execution-platform": {"editable": "."},
+        "aep-deployment": {"directory": "deployment"},
+    }
+    rows = [
+        row
+        for row in lock["package"]
+        if "version" not in row or normalize_distribution_name(row["name"]) in sources
+    ]
+    if (
+        len(rows) != len(sources)
+        or {normalize_distribution_name(row["name"]) for row in rows} != sources.keys()
+    ):
+        raise ValueError("Unexpected local source inventory")
+    for row in rows:
+        if "version" in row or row["source"] != sources[normalize_distribution_name(row["name"])]:
+            raise ValueError("Unexpected local source lock")
+    directory = PROJECT / "deployment"
+    project = tomllib.loads(stable_file(directory / "pyproject.toml").decode())["project"]
+    if (
+        normalize_distribution_name(project["name"]) != "aep-deployment"
+        or project.get("dynamic") != ["version"]
+        or "version" in project
+    ):
+        raise ValueError("Unexpected local source project")
+    return directory
+
+
+def verify_python_source_distribution(item, directory):
+    origin = json.loads(item.read_text("direct_url.json"))
+    if (
+        not isinstance(origin, dict)
+        or set(origin) != {"url", "dir_info"}
+        or origin["url"] != directory.as_uri()
+        or not isinstance(origin["dir_info"], dict)
+        or not origin["dir_info"].keys() <= {"editable"}
+        or origin["dir_info"].get("editable", False) is not False
+    ):
+        raise ValueError("Unbound local source distribution")
+
+
 def inventory_failure(error):
     if not isinstance(error, InventoryFailure):
         error = InventoryFailure("dependency-inventory-failed", "inventory-dispatch", error)
@@ -1842,12 +1928,14 @@ def child_report(kind):
             category, locus = "inventory-lock-invalid", "python-lock-read"
             lock = tomllib.loads((PROJECT / "uv.lock").read_text())
             locus = "python-lock-records"
+            local_directory = python_source_locks(lock)
             expected = {
                 (normalize_distribution_name(row["name"]), row["version"])
                 for row in lock["package"]
                 if "version" in row
             }
             records = []
+            local_count = 0
             category, locus = "inventory-metadata-invalid", "python-distribution-enumeration"
             distributions = iter(importlib.metadata.distributions())
             while True:
@@ -1859,6 +1947,13 @@ def child_report(kind):
                 locus = "python-distribution-metadata"
                 name = normalize_distribution_name(item.metadata["Name"])
                 version = item.version
+                if name == "aep-deployment":
+                    local_count += 1
+                    if local_count != 1:
+                        raise ValueError("Duplicate local source distribution")
+                    verify_python_source_distribution(item, local_directory)
+                    records.append((name, version))
+                    continue
                 category, locus = (
                     "inventory-unlocked-distribution",
                     "python-distribution-comparison",
@@ -1867,7 +1962,7 @@ def child_report(kind):
                     raise ValueError("Unfrozen installed package")
                 records.append((name, version))
             category, locus = "inventory-mandatory-missing", "python-mandatory-packages"
-            if not {"agent-execution-platform", "pytest", "ruff", "mypy"} <= {
+            if local_count != 1 or not {"agent-execution-platform", "pytest", "ruff", "mypy"} <= {
                 row[0] for row in records
             }:
                 raise ValueError("Missing mandatory runtime package")
@@ -2050,7 +2145,7 @@ def run_client(root, diagnostics, work):
 
 
 def document_closure(root):
-    immutable_inputs(root)
+    composition_inputs(root)
     schema = json.loads(stable_file(root / "docs/contracts/schemas/domain.schema.json"))
     definitions = schema["$defs"]
     for owner, field, expected in ENCLOSING_FIELDS:
@@ -2124,7 +2219,7 @@ def document_closure(root):
 
 
 def validate(root, mode, manifest, diagnostics, work, native_environment):
-    immutable_inputs(root)
+    composition_inputs(root)
     metadata = tracked_snapshot_state(root, manifest)
     driver = root / "tools/prompt-cache-validation/check.py"
     needs_python = mode in {"server", "components", "all"}
@@ -2338,6 +2433,7 @@ def main():
         json.dumps(
             {
                 "status": "passed" if status == 0 else "failed",
+                "input_profile": INPUT_PROFILE,
                 "mode": sys.argv[1],
                 "snapshot": diagnostics.identity,
                 "first_failure": diagnostics.first_failure,

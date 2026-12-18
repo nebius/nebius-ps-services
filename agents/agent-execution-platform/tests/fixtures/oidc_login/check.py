@@ -64,7 +64,14 @@ CURRENT_POSTIMAGES = {
             "mode": 420,
             "sha256": "02757b5b874f4b3c95fe64799b9b90a372bfe26f52907634695a73324a3b1cf7",
         },
-        "sha256": "7bd79a429f12ba06593d56f6bd5e3359ae766d06c7e797553fb9d20a87e80cfe",
+        "sha256": "edaf12743045a8965dc85a29d2c0c618b9b127e69ecd1ceb157997af72b24d5e",
+    },
+    "tests/integration/backend/test_login_identity.py": {
+        "original": {
+            "mode": 420,
+            "sha256": "aeb3e19d7f55cbda2eaf8e99434e34f79782a65ba9d8c04b04a1d126f2dd98cb",
+        },
+        "sha256": "77a1751f3f7ab918f2ca1a646582ad0793b8f3fc3cdce71b30b4b522407dcffc",
     },
     "tools/foundation-validation/check.py": {
         "original": {
@@ -78,35 +85,14 @@ CURRENT_POSTIMAGES = {
             "mode": 420,
             "sha256": "dd48e74ba211bb4b935b62dbe13bf6ea0b8e7751e540205fbb8bf9694731f7a5",
         },
-        "sha256": "f7416579e47afbfac0713ed2a5bf93039b2dbe334286dc8b1cead7cbe65cd15d",
+        "sha256": "70b9db7ad5ccf5bda6e046ed1377de5b469ad3aea34328f7f502a49b45aa147d",
     },
     "tests/integration/test_domain_storage_oracle.py": {
         "original": {
             "mode": 420,
             "sha256": "e7f244a861c6304a122526294ef51293c5cd44eae4d6c42202d0f05712391205",
         },
-        "sha256": "c1521bf219568f8a5de27a3477319ddaf181c0f2b9b64d64ba0b5b35fc079e0b",
-    },
-    "tests/fixtures/oidc_login/full_runtime.py": {
-        "original": {
-            "mode": 420,
-            "sha256": "7423cfab6f54c5c7cf406dcdf8ca51586eec7bde28ba77986aa6a849e0b99130",
-        },
-        "sha256": "3fcfded031b7c5ff3caec4704e9de0e0c17ac10c1b283ed83a3c73d3a386fc4e",
-    },
-    "tests/fixtures/oidc_profile.py": {
-        "original": {
-            "mode": 420,
-            "sha256": "3ab9342098908e68b99ed2e02fc7ba5be4d3ffb0c6331d4686506c907ff16771",
-        },
-        "sha256": "c86ae3781f7ac92c57be0b488273496d255a5e66e1fd6558169361a3c6866d89",
-    },
-    "tests/integration/backend/test_issuer_limits.py": {
-        "original": {
-            "mode": 420,
-            "sha256": "4a581671b023151e0987001405595aaa648ab0d3643c64e25478dc2cd87a727a",
-        },
-        "sha256": "6b70e2332d50119f71b2116cbeaf9d1ec0f23370279a5b40d96ec854b16e35e5",
+        "sha256": "b47218fecb6eab678e5f077b77efedc6f945708f97f787c2c144061cf69d0014",
     },
     "tests/integration/test_foundation_oracle.py": {
         "original": {
@@ -114,6 +100,27 @@ CURRENT_POSTIMAGES = {
             "sha256": "04eca19bf03af2313483128023449a2aa1f0e8be0fe2f14885adbfb572262c0f",
         },
         "sha256": "bbb11618afec4a89aef0aec3f78941f763aeabe7050ffc1dd74ccf89d39b2f34",
+    },
+    "tests/fixtures/oidc_login/full_runtime.py": {
+        "original": {
+            "mode": 420,
+            "sha256": "7423cfab6f54c5c7cf406dcdf8ca51586eec7bde28ba77986aa6a849e0b99130",
+        },
+        "sha256": "59c17a78d3099df0b00b283c7462573482b287775523f8b4101c7a1d81efc3ad",
+    },
+    "tests/fixtures/oidc_profile.py": {
+        "original": {
+            "mode": 420,
+            "sha256": "3ab9342098908e68b99ed2e02fc7ba5be4d3ffb0c6331d4686506c907ff16771",
+        },
+        "sha256": "5fc8c9c0a361caaa2ab1dc82150b1e2f24d3080ea27983954c4067f0599a16ee",
+    },
+    "tests/integration/backend/test_issuer_limits.py": {
+        "original": {
+            "mode": 420,
+            "sha256": "4a581671b023151e0987001405595aaa648ab0d3643c64e25478dc2cd87a727a",
+        },
+        "sha256": "6b70e2332d50119f71b2116cbeaf9d1ec0f23370279a5b40d96ec854b16e35e5",
     },
 }
 _BASE_SOURCE_SHA256 = BOOTSTRAP_DRIVERS["tools/oidc-profile-validation/check.py"]["sha256"]

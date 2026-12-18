@@ -1,4 +1,5 @@
 id,should_trigger,prompt
+repair-independent-consumer,true,"Repair a confirmed repository skill defect during this authorized task, assess whether active pinned-source work is affected, install safely and continue."
 context-positive-01,true,Use global context management for this complex multi-file implementation.
 context-positive-02,true,Keep durable task state and bounded read-only exploration during this long debugging task.
 context-positive-03,true,Coordinate concise context validation and final risk review for this migration.

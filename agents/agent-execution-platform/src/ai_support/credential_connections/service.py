@@ -1,7 +1,6 @@
 """Immutable connection proposals; no enrollment, custody or provider operations."""
 
 import hashlib
-import re
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from urllib.parse import quote
@@ -12,6 +11,10 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import QueryParams
 
 from ai_support.contracts import canonical_json
+from ai_support.credential_connections.configuration_validation import (
+    _validate_connection_text,
+    _validate_smtp_configuration,
+)
 from ai_support.domain import fail, identifier
 from ai_support.integration_identities.service import require, text_value
 from ai_support.pagination import Page
@@ -21,35 +24,13 @@ OPERATION = "tenant_create_connection"
 
 
 def validate_configuration(value):
-    text_value(value)
-    if value["target"]["kind"] == "model_provider":
-        fail(422)
-    smtp = value["smtp_profile"]
-    if smtp is not None:
-        expected = {
-            "smtp_password": "password",
-            "smtp_app_password": "app_password",
-            "smtp_expiring_token": "expiring_token",
-            "service_oauth": "oauth",
-            "delegated_oauth": "oauth",
-        }
-        if smtp["authentication"]["kind"] != expected.get(value["auth_profile"]):
+    try:
+        _validate_connection_text(value)
+        if value["target"]["kind"] == "model_provider":
             fail(422)
-        if smtp["authentication"]["kind"] == "expiring_token":
-            timestamp = smtp["authentication"]["expires_at"]
-            if (
-                re.fullmatch(
-                    r"[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-5][0-9]"
-                    r"(?:\.[0-9]+)?(?:[Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])",
-                    timestamp,
-                )
-                is None
-            ):
-                fail(422)
-            try:
-                datetime.fromisoformat(timestamp.upper())
-            except ValueError:
-                fail(422)
+        _validate_smtp_configuration(value)
+    except ValueError:
+        fail(422)
 
 
 class ConnectionReservations:
@@ -70,15 +51,25 @@ class ConnectionReservations:
             fail(404)
         return {key: row[0][key] for key in ("identity_id", "generation", "intent_digest")}
 
+    @staticmethod
+    def select():
+        return (
+            "SELECT c.page_key,CASE WHEN f.operation_id IS NULL THEN c.record ELSE "
+            "c.record || jsonb_build_object('state','disconnected','authorization_generation',f.authorization_generation,"
+            "'blocking_codes','[\"connection_disconnected\"]'::jsonb) END "
+            "FROM aep.credential_connections c LEFT JOIN aep.connection_disconnections f "
+            "USING(tenant_id,application_project_id,connection_id) "
+            "WHERE c.tenant_id=%s AND c.application_project_id=%s "
+        )
+
     def get(self, identity):
         row = self.db.execute(
-            "SELECT record FROM aep.credential_connections WHERE tenant_id=%s "
-            "AND application_project_id=%s AND connection_id=%s",
+            self.select() + "AND c.connection_id=%s",
             (self.tenant, self.project, identity),
         ).fetchone()
         if row is None:
             fail(404)
-        return row[0]
+        return row[1]
 
     def listing(self, page, environment):
         rows: list[tuple[bytes, dict[str, object]]] = []
@@ -86,9 +77,8 @@ class ConnectionReservations:
         with self.db.cursor(name="connection_reservation_page") as result:
             result.itersize = 1
             result.execute(
-                "SELECT page_key,record FROM aep.credential_connections WHERE tenant_id=%s "
-                "AND application_project_id=%s AND environment_id=%s AND page_key>%s "
-                "ORDER BY page_key LIMIT %s",
+                self.select()
+                + "AND c.environment_id=%s AND c.page_key>%s ORDER BY c.page_key LIMIT %s",
                 (self.tenant, self.project, environment, page.after, page.limit + 1),
             )
             for key, record in result:
@@ -189,12 +179,9 @@ def install_routes(app, domain, *, body, query, output, admitted_response, origi
             key = domain.mutation(request, session, "project.integrations.manage", origin)
             if value["auth_profile"] != "none":
                 require(session, "project.credentials.manage")
-            if len(request.headers.getlist("idempotency-key")) != 1 or not re.fullmatch(
-                r"[A-Za-z0-9_-]{16,128}", key
-            ):
-                fail(422)
             service = ConnectionReservations(db, domain, session)
-            binding = service.identity_binding(value)
+            # Only a new reservation needs to resolve its proposed identity.
+            # A changed request under a retained key conflicts before that read.
             result = domain.admitted(
                 db,
                 session,
@@ -202,7 +189,7 @@ def install_routes(app, domain, *, body, query, output, admitted_response, origi
                 OPERATION,
                 request.url.path,
                 value,
-                lambda _: service.create(value, binding),
+                lambda _: service.create(value, service.identity_binding(value)),
             )
         return admitted_response(result)
 
@@ -254,3 +241,42 @@ def install_routes(app, domain, *, body, query, output, admitted_response, origi
             return output(
                 "CredentialConnection", ConnectionReservations(db, domain, session).get(id)
             )
+
+    @app.post(base + "/{id}/disconnect", operation_id="tenant_disconnect_connection")
+    async def disconnect(request: Request, tenant_id: str, id: str):
+        from ai_support.credential_connections.disconnection import (
+            OPERATION as DISCONNECT,
+        )
+        from ai_support.credential_connections.disconnection import (
+            authorize_operation,
+            current_authority,
+            disconnect_reservation,
+        )
+        from ai_support.native_profiles.service import validate_identity, validate_revision
+
+        query(request)
+        validate_identity(id)
+        value = await body(request, "ConnectionCommand")
+        for expected in value.values():
+            validate_revision(expected)
+
+        def command():
+            with domain.session(
+                request, tenant=tenant_id, resource=("credential_connection", id), content=True
+            ) as (db, session, _):
+                key = domain.mutation(request, session, "project.credentials.manage", origin)
+                service = ConnectionReservations(db, domain, session)
+                result = domain.admitted(
+                    db,
+                    session,
+                    key,
+                    DISCONNECT,
+                    request.url.path,
+                    value,
+                    lambda _: disconnect_reservation(service, request, id, value),
+                    validate_after_lock=lambda: current_authority(service, request),
+                )
+                authorize_operation(service, request, result[1])
+            return admitted_response(result)
+
+        return await run_in_threadpool(command)

@@ -110,6 +110,9 @@ repromoting or erasing earlier evidence. Workers never write this receipt.
 
 ## Authorized publication
 
+Only an authorized issue-plan handoff enters this workflow. An ordinary
+issue link supplies context and never authorizes comments or closing edits.
+
 Use the referenced run/plan and exact delivered commit to find the private
 handoff; never choose the newest run or guess from branch names. Explicit
 identification and renewed assessment are required if it is unavailable in a
@@ -163,12 +166,22 @@ never promise automatic closure without qualification. The owned section is
 bounded by `skills:issue-resolution:start/end` HTML comments; preserve all other
 bytes. Markers are editing boundaries, never authorization or proof.
 
-Before a new head is pushed, remove the previous owned closing section using
-`replace_block(body, "")` and independently verify that PR update. If removal
-fails, do not publish the new head under stale closure references. After fresh
-checks, comments and observation, regenerate the section and verify exact body
-readback. Preserve prior comments as evidence for their named revision; publish
-one concise correction when their material conclusions are superseded.
+After an authorized write, verify the full body independently. Keep the exact
+generated issue block privately, from start through end marker inclusive,
+bound to this PR in the current task or trusted continuation. For a refresh,
+pass that verified text via `--previous-block-file <private-file>`. Never
+derive proof from the latest body. The caller checks PR identity and provenance.
+If the block is missing, edited or ambiguous, preserve the live body and report
+the conflict privately. An identical proposal requires no write and establishes
+no ownership. Preserve all bytes outside a verified edit.
+
+Before pushing a new head, remove stale owned closers with
+`replace_block(body, "", previous_block=verified_block)` and independently
+verify that PR update. Without proof or confirmed removal, do not push under
+stale closers. After confirmed removal, retire that block. After fresh checks,
+comments and observation, render a new section and verify exact body readback.
+Preserve prior comments as evidence for their named revision. Publish one
+concise correction when their material conclusions are superseded.
 
 Audit all other closing keywords in the PR body and commits, plus manually
 linked closing issues. They can also trigger native closure. Never silently

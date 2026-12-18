@@ -12,6 +12,7 @@ import signal
 import ssl
 import sys
 import tempfile
+import threading
 import time
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
@@ -58,6 +59,123 @@ class StorageObservation:
     raw: bytes | None = None
     version_id: str | None = None
     etag: str | None = None
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class CurrentKeyObservation:
+    state: str
+    reason: str
+    local_quiescent: bool
+    raw: bytes | None = None
+    version_id: str | None = None
+    etag: str | None = None
+
+    def __post_init__(self):
+        require(type(self.state) is str and type(self.reason) is str)
+        require(type(self.local_quiescent) is bool)
+        reasons = {
+            "object_response": {"object"},
+            "no_such_key_response": {"no_such_key"},
+            "unknown": {"unknown", "cancelled", "deadline", "cleanup"},
+        }
+        require(self.state in reasons and self.reason in reasons[self.state])
+        require(self.local_quiescent == (self.reason != "cleanup"))
+        if self.state == "object_response":
+            require(type(self.raw) is bytes and 0 < len(self.raw) <= RECORD_BYTES)
+            version(self.version_id)
+            opaque(self.etag)
+        else:
+            require(self.raw is None and self.version_id is None and self.etag is None)
+
+
+def _current_headers(response, status):
+    require(type(response) is dict)
+    metadata = response.get("ResponseMetadata")
+    require(type(metadata) is dict)
+    code = metadata.get("HTTPStatusCode")
+    require(type(code) is int and code == status)
+    supplied = metadata.get("HTTPHeaders", {})
+    require(type(supplied) is dict)
+    headers = {}
+    size = 0
+    for name, value in supplied.items():
+        require(type(name) is str and type(value) is str)
+        require(re.fullmatch(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+", name) is not None)
+        require(all(32 <= ord(c) <= 126 for c in value))
+        name = name.lower()
+        require(name not in headers)
+        size += len(name) + len(value)
+        require(size <= 64 * 1024)
+        headers[name] = value
+    if "transfer-encoding" in headers:
+        # Only a single chunked coding is supported. Transfer compression and
+        # coding chains are outside this bounded observation protocol.
+        require(headers["transfer-encoding"].lower() == "chunked")
+    if "content-length" in headers:
+        length = headers["content-length"]
+        require(re.fullmatch(r"0|[1-9][0-9]{0,5}", length) is not None)
+        require(int(length) <= 64 * 1024 and "transfer-encoding" not in headers)
+    require(headers.get("content-encoding") in (None, "identity"))
+    require("x-amz-delete-marker" not in headers and "DeleteMarker" not in response)
+    return headers
+
+
+def _current_object(response):
+    # Even malformed metadata must not strand a returned StreamingBody.
+    require(type(response) is dict)
+    body = response.get("Body")
+    try:
+        headers = _current_headers(response, 200)
+        size = response.get("ContentLength")
+        require(type(size) is int and 0 < size <= RECORD_BYTES)
+        require(response.get("ContentEncoding") in (None, "identity"))
+        version_id, etag = version(response.get("VersionId")), opaque(response.get("ETag"))
+        for name, expected in (
+            ("content-length", str(size)),
+            ("content-encoding", response.get("ContentEncoding")),
+            ("x-amz-version-id", version_id),
+            ("etag", etag),
+        ):
+            require(name not in headers or headers[name] == expected)
+        raw = body.read(RECORD_BYTES + 1)
+        require(type(raw) is bytes and len(raw) == size and body.read(1) == b"")
+        return {
+            "state": "object_response",
+            "reason": "object",
+            "raw": base64.b64encode(raw).decode("ascii"),
+            "version_id": version_id,
+            "etag": etag,
+        }
+    finally:
+        if body is not None:
+            body.close()
+
+
+def _current_read(sdk, object_key):
+    from botocore.exceptions import ClientError  # type: ignore[import-untyped]
+
+    response = sdk.call("get_bucket_versioning")
+    _current_headers(response, 200)
+    require(type(response.get("Status")) is str and response["Status"] == "Enabled")
+    try:
+        response = sdk.call("get_object", Key=object_key)
+    except ClientError as error:
+        response = error.response
+        headers = _current_headers(response, 404)
+        detail = response.get("Error")
+        require(type(detail) is dict and type(detail.get("Code")) is str)
+        require(detail["Code"] == "NoSuchKey")
+        require("Key" not in detail or (type(detail["Key"]) is str and detail["Key"] == object_key))
+        require("VersionId" not in response and "VersionId" not in detail)
+        require("DeleteMarker" not in detail and "x-amz-version-id" not in headers)
+        return {
+            "state": "no_such_key_response",
+            "reason": "no_such_key",
+            "raw": None,
+            "version_id": None,
+            "etag": None,
+        }
+    return _current_object(response)
 
 
 class JournalStorage:
@@ -130,6 +248,55 @@ class JournalStorage:
     def versioning(self, expires):
         return self._run("versioning", expires)
 
+    def current_key(self, object_key, expires, *, cancel_event):
+        require(type(cancel_event) is threading.Event)
+        key(object_key, self.binding.namespace)
+        end = deadline(expires)
+        require(not self._children._unreaped)
+        with tempfile.TemporaryFile() as ca:
+            ca.write(self._ca)
+            ca.flush()
+            ca.seek(0)
+            observed = self._children.run(
+                "ai_support.local_operators.journal_storage",
+                {
+                    "operation": "current_key",
+                    "binding": asdict(replace(self.binding, ca_bundle=None)),
+                    "deadline": expires.isoformat(),
+                    "ca_fd": ca.fileno(),
+                    "ca_sha256": self._ca_sha256,
+                    "key": object_key,
+                },
+                end,
+                (ca.fileno(),),
+                cancel_event=cancel_event,
+            )
+        if not observed.local_quiescent:
+            return CurrentKeyObservation("unknown", "cleanup", False)
+        if cancel_event.is_set():
+            return CurrentKeyObservation("unknown", "cancelled", True)
+        if time.monotonic() >= end:
+            return CurrentKeyObservation("unknown", "deadline", True)
+        try:
+            require(observed.output is not None)
+            value = strict_json(observed.output, max_bytes=32 * 1024)
+            require(
+                type(value) is dict
+                and set(value) == {"state", "reason", "raw", "version_id", "etag"}
+            )
+            require(value["reason"] in {"object", "no_such_key", "unknown"})
+            encoded = value.pop("raw")
+            require(encoded is None or type(encoded) is str)
+            raw = base64.b64decode(encoded, validate=True) if encoded is not None else None
+            result = CurrentKeyObservation(local_quiescent=True, raw=raw, **value)
+        except (ValueError, TypeError, KeyError):
+            result = CurrentKeyObservation("unknown", "unknown", True)
+        if cancel_event.is_set():
+            return CurrentKeyObservation("unknown", "cancelled", True)
+        if time.monotonic() >= end:
+            return CurrentKeyObservation("unknown", "deadline", True)
+        return result
+
     def get(self, object_key, expires, *, version_id=None):
         key(object_key, self.binding.namespace)
         if version_id is not None:
@@ -163,6 +330,7 @@ def _child():
     extra = {
         "versioning": set(),
         "get": {"key", "version_id"},
+        "current_key": {"key"},
         "put": {"key", "raw", "etag", "create"},
     }
     require(type(request) is dict and request.get("operation") in extra)
@@ -175,14 +343,21 @@ def _child():
     require(type(fd) is int and fd > 2)
     ca = os.pread(fd, 1_048_577, 0)
     require(0 < len(ca) <= 1_048_576 and hashlib.sha256(ca).hexdigest() == request["ca_sha256"])
-    # The inherited descriptor is private and its exact contents were checked.
-    binding = replace(binding, ca_bundle="/dev/fd/" + str(fd))
     result = {"state": "unknown", "raw": None, "version_id": None, "etag": None}
+    if request["operation"] == "current_key":
+        result["reason"] = "unknown"
     sdk = None
     try:
         sdk = S3IO(binding, end)
+        # Transfer the exact verified bytes into the SDK's process-local trust
+        # store; successive TLS connections must not reopen a consumed fd path.
+        sdk._bind_anonymous_ca(ca)
         operation = request["operation"]
-        if operation == "versioning":
+        if operation == "current_key":
+            current = _current_read(sdk, key(request["key"], binding.namespace))
+            _remaining(end)
+            result = current
+        elif operation == "versioning":
             response = sdk.call("get_bucket_versioning")
             require(response.get("ResponseMetadata", {}).get("HTTPStatusCode") == 200)
             require(response.get("Status") == "Enabled")
@@ -230,11 +405,20 @@ def _child():
             result["version_id"] = version(response.get("VersionId"))
             result["etag"] = opaque(response.get("ETag"))
         _remaining(end)
-        result["state"] = "verified"
+        if operation != "current_key":
+            result["state"] = "verified"
     except Exception as error:
         from botocore.exceptions import ClientError  # type: ignore[import-untyped]
 
-        if isinstance(error, ClientError) and error.response.get("ResponseMetadata", {}).get(
+        if request["operation"] == "current_key":
+            result = {
+                "state": "unknown",
+                "reason": "unknown",
+                "raw": None,
+                "version_id": None,
+                "etag": None,
+            }
+        elif isinstance(error, ClientError) and error.response.get("ResponseMetadata", {}).get(
             "HTTPStatusCode"
         ) in (409, 412):
             result["state"] = "conflict"

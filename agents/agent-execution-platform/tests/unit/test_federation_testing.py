@@ -232,6 +232,7 @@ def start_admission(tenant="tenant", provider="provider", endpoint=None):
             stored.append(
                 (parameters[5], parameters[6], parameters[7].obj, parameters[8], parameters[9])
             )
+            return SimpleNamespace(fetchone=lambda: (stored[-1][2],))
         return SimpleNamespace(fetchone=lambda: (None,))
 
     db = SimpleNamespace(execute=execute)

@@ -24,8 +24,8 @@ from ai_support.cloud_workspaces.upload_types import (
     MAX_UPLOAD_BYTES,
     PROFILE_DIGEST,
     ScanIntent,
-    VerifiedSpool,
 )
+from ai_support.upload_spool import VerifiedSpool
 
 pytestmark = [pytest.mark.external, pytest.mark.integration]
 

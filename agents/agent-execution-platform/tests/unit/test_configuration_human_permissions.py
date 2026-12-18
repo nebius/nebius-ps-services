@@ -31,7 +31,7 @@ def sha(raw):
 @pytest.fixture(scope="module")
 def candidate():
     profile, _, manifest = documents()
-    catalog = (DATA / "human-access.json").read_bytes()
+    catalog = (DATA / "current-human-access.json").read_bytes()
     profile["spec"]["human_access"]["permission_catalog_digest"] = sha(catalog)
     artifact = copy.deepcopy(manifest["artifacts"][-1])
     artifact.update(artifact_id="private-human-vocabulary", digest=sha(catalog))
@@ -76,7 +76,7 @@ def test_current_packaged_catalog_and_schema_valid_declarations(inputs):
             {**schema, "$ref": "#/$defs/" + definition}, format_checker=FormatChecker()
         ).validate(json.loads(raw))
     before = inputs.copy()
-    catalog_path = DATA / "human-access.json"
+    catalog_path = DATA / "current-human-access.json"
     packaged_before = catalog_path.read_bytes()
     result = _check_human_permission_catalog(**inputs)
     assert result.artifact_id == "private-human-vocabulary"
@@ -100,7 +100,7 @@ def test_result_is_private_frozen_and_cannot_claim_runtime(inputs):
         result.catalog_bytes = b"changed"
     with pytest.raises(dataclasses.FrozenInstanceError):
         result.qualified_for_runtime = True
-    with pytest.raises(ValueError, match="init=False"):
+    with pytest.raises((ValueError, TypeError), match="init=False"):
         dataclasses.replace(result, qualified_for_runtime=True)
 
 

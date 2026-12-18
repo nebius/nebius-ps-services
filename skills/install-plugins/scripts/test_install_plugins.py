@@ -103,6 +103,138 @@ class FakeNative:
                 "hook_trust": "trusted" if count else "not_required"}
 
 
+class ApplicationStateTests(unittest.TestCase):
+    """An untrusted checkout cannot opt itself into application execution."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name).resolve()
+        self.native = FakeNative(self.base)
+        self.root = marketplace(self.base / "trusted project", "codex")
+        self.target = self.root / "one"
+        self.policy = self.native.home / "plugins/install-plugins/applications/one@fixture-market.json"
+        self.config = self.native.home / "config.toml"
+        self.declaration = {"schema": 1, "server": "fixture"}
+        write(self.policy, {**self.declaration, "plugin": "one@fixture-market"})
+        write(self.target / "plugin-state.json", self.declaration)
+        write(self.config, '[projects.' + json.dumps(str(self.root)) + ']\ntrust_level="trusted"\n')
+        self.script = self.target / "scripts/plugin_state.py"
+        self.trace = self.base / "trace"
+        write(self.script, f"""
+import json, sys, os
+from pathlib import Path
+phase = sys.argv[1]
+installed = 'cache' in Path(__file__).parts
+assert installed == (phase == 'apply')
+assert 'UNRELATED_SECRET' not in os.environ
+with open({str(self.trace)!r}, 'a') as f: f.write(phase + '\\n')
+print(json.dumps(dict(status='required' if phase=='preflight' else 'upgraded',previous=1,expected=2)))
+""")
+        self.native.env["UNRELATED_SECRET"] = "never-forward"
+
+    def invoke(self, *args):
+        parsed = installer.parser().parse_args(args or ["--local", str(self.root)])
+        return installer.run(parsed, self.native)["results"][0]
+
+    def test_local_install_unchanged_update_check_and_remove(self):
+        for args, expected in (((), "installed"), ((), "unchanged")):
+            report = self.invoke(*args)
+            self.assertEqual(report["status"], expected)
+            self.assertEqual(report["application_state"], {"status": "upgraded", "previous": 1, "expected": 2})
+        self.native.rows = self.native.rows[:1]
+        self.assertEqual(self.invoke("--update", "one@fixture-market")["application_state"]["status"], "upgraded")
+        self.invoke("--check", "one@fixture-market")
+        self.invoke("--remove", "one@fixture-market")
+        self.assertEqual(self.trace.read_text(), "preflight\napply\n" * 3)
+
+    def test_no_inherited_project_trust_or_manifest_commands(self):
+        write(self.config, '[projects.' + json.dumps(str(self.base)) + ']\ntrust_level="trusted"\n')
+        self.assertEqual(self.invoke()["application_state"]["status"], "not_authorized")
+        write(self.config, '[projects.' + json.dumps(str(self.root)) + ']\ntrust_level="trusted"\n')
+        self.policy.unlink()
+        self.assertEqual(self.invoke()["application_state"]["status"], "not_authorized")
+        write(self.policy, {**self.declaration, "plugin": "one@fixture-market"})
+        write(self.target / "plugin-state.json", {**self.declaration, "command": "unapproved"})
+        self.assertEqual(self.invoke()["status"], "failed")
+        self.assertFalse(self.trace.exists())
+
+    def test_remote_selection_cannot_inherit_local_permission(self):
+        self.native.root = self.root
+        result = self.invoke("--remote", "org/demo", "--all")
+        self.assertNotIn("application_state", result)
+        self.assertFalse(self.trace.exists())
+
+    def test_busy_preflight_preserves_previous_install_and_siblings(self):
+        write(self.script, """import sys
+print('{"status":"busy"}')
+sys.exit(1)
+""")
+        result = self.invoke()
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["code"], "APPLICATION_BUSY")
+        self.assertNotIn(("install", "one@fixture-market"), self.native.effects)
+        self.assertIn(("install", "two@fixture-market"), self.native.effects)
+
+    def test_incomplete_apply_retains_package_and_suppresses_child_output(self):
+        write(self.script, """import sys
+print('{"status":"required","previous":1,"expected":2}' if sys.argv[1]=='preflight' else 'private-marker')
+""")
+        result = self.invoke()
+        self.assertEqual(result["status"], "installed")
+        self.assertEqual(result["application_state"]["status"], "incomplete")
+        self.assertNotIn("private-marker", str(result))
+
+    def test_trust_is_exact_and_declaration_is_required(self):
+        write(self.config, '[projects.' + json.dumps(str(self.root)) + ']\ntrust_level="untrusted"\n')
+        self.assertEqual(self.invoke()["application_state"]["status"], "not_authorized")
+        write(self.config, '[projects.' + json.dumps(str(self.root)) + ']\ntrust_level="trusted"\n')
+        (self.target / "plugin-state.json").unlink()
+        self.assertNotIn("application_state", self.invoke())
+        self.assertFalse(self.trace.exists())
+
+    def test_scope_denial_precedes_application_execution(self):
+        self.invoke()
+        self.trace.unlink()
+        with self.assertRaisesRegex(InstallError, "other plugins"):
+            self.invoke("--update", "one@fixture-market")
+        self.assertFalse(self.trace.exists())
+
+    def test_ambiguous_application_metadata_cannot_authorize_execution(self):
+        for path in (self.policy, self.target / "plugin-state.json"):
+            with self.subTest(path=path):
+                original = path.read_text()
+                write(path, '{"server":"other",' + original[1:])
+                self.assertEqual(self.invoke()["code"], "APPLICATION_TRUST")
+                self.assertFalse(self.trace.exists())
+                write(path, original)
+
+    def test_conflicting_status_in_reply_blocks_replacement(self):
+        write(self.script, """print('{"status":"busy","status":"required","previous":1,"expected":2}')""")
+        self.assertEqual(self.invoke()["code"], "APPLICATION_UNVERIFIED")
+        self.assertNotIn(("install", "one@fixture-market"), self.native.effects)
+
+    def test_wrong_identity_and_oversized_reply_fail_closed(self):
+        write(self.policy, {**self.declaration, "plugin": "ONE@fixture-market"})
+        self.assertEqual(self.invoke()["code"], "APPLICATION_TRUST")
+        self.assertFalse(self.trace.exists())
+        write(self.policy, {**self.declaration, "plugin": "one@fixture-market"})
+        write(self.script, "print('private-marker' * 2500)")
+        result = self.invoke()
+        self.assertEqual(result["code"], "APPLICATION_UNVERIFIED")
+        self.assertNotIn("private-marker", str(result))
+
+    def test_postinstall_requires_fresh_trust_and_verified_bytes(self):
+        original = self.native.install
+        def change(plugin_id, **kwargs):
+            path = original(plugin_id, **kwargs)
+            self.config.unlink(missing_ok=True)
+            return path
+        self.native.install = change
+        self.assertEqual(self.invoke()["application_state"]["status"], "incomplete")
+        self.assertEqual(self.trace.read_text(), "preflight\n")
+
+
 class LifecycleTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="native-plugin-test-")
@@ -200,6 +332,31 @@ class LifecycleTests(unittest.TestCase):
         with patch.object(Migration, "quiet", side_effect=AssertionError("Clean home checked quiescence")):
             output = installer.run(self.args("--local", str(root)), native)
         self.assertEqual(output["results"][0]["status"], "installed")
+
+    def test_native_refresh_preserves_independent_frozen_inputs(self):
+        native = FakeNative(self.base)
+        root = marketplace(self.base / "source", "codex", names=("one",))
+        args = self.args("--local", str(root), "--agent", "codex")
+        installer.run(args, native)
+        pinned = (
+            write(root / "shared-source/helper.py", "source_revision = 1\n"),
+            write(self.base / "trial/private-env/package.py", "private_revision = 1\n"),
+            write(self.base / "trial/frozen-plan.json", {"criterion": "unchanged"}),
+        )
+        before = {path: (path.read_bytes(), path.stat().st_mode) for path in pinned}
+        write(root / "one/chosen/new.txt", "reviewed plugin correction")
+        native.effects.clear()
+        with (
+            patch.dict(os.environ, {"CODEX_THREAD_ID": "active-native-fixture"}),
+            patch.object(Migration, "quiet", side_effect=AssertionError("Unrelated work forced quiescence")),
+        ):
+            output = installer.run(args, native)
+        self.assertEqual(output["results"][0]["status"], "installed")
+        target = Path(native.rows[0]["installPath"]) / "chosen/new.txt"
+        self.assertEqual(target.read_text(), "reviewed plugin correction")
+        self.assertEqual({path: (path.read_bytes(), path.stat().st_mode) for path in pinned}, before)
+        self.assertIn(("install", "one@fixture-market"), native.effects)
+        self.assertFalse(any(effect[0] in {"remove", "hooks"} for effect in native.effects))
 
     def test_quiescence_reports_bounded_sanitized_matches_and_keeps_parent(self):
         copied_path = self.base / "copied/install-plugins"
@@ -419,6 +576,48 @@ class LifecycleTests(unittest.TestCase):
             with self.subTest(source=source), self.assertRaises(InstallError):
                 installer.local_package(self.base, {"name": "one", "source": source})
 
+    def test_local_skips_remote_entries_before_registration_and_consent(self):
+        for agent in ("codex", "claude"):
+            root = marketplace(self.base / agent / "source", agent)
+            native = FakeNative(self.base / agent, agent)
+            args = self.args("--local", str(root), "--trust-and-enable-hooks")
+            path = root / (".agents/plugins/marketplace.json" if agent == "codex"
+                           else ".claude-plugin/marketplace.json")
+            data = json.loads(path.read_text())
+            remote = {"source": "github", "repo": "unpublished/location"}
+            data["plugins"][1]["source"] = remote
+            write(path, data)
+            installer.continuation_basis(args, native, root)
+            report = installer.run(args, native)
+            self.assertEqual([row["status"] for row in report["results"]], ["installed", "skipped_remote"])
+            self.assertNotIn("unpublished", str(report))
+            self.assertNotIn(("install", "two@fixture-market"), native.effects)
+            self.assertNotIn(("hooks", "two@fixture-market"), native.effects)
+            self.assertIn("Skipped remote", installer.operator_summary(report))
+            data["plugins"][0]["source"] = remote
+            write(path, data)
+            native.effects.clear()
+            self.assertEqual([r["status"] for r in installer.run(args, native)["results"]],
+                             ["skipped_remote"] * 2)
+            self.assertFalse(native.effects)
+
+    def test_registration_cannot_swap_local_entry_for_remote(self):
+        native = FakeNative(self.base)
+        root = marketplace(self.base / "source", "codex", names=("one",))
+        path = root / ".agents/plugins/marketplace.json"
+        add = native.add_marketplace
+
+        def change(source):
+            data = json.loads(path.read_text())
+            data["plugins"][0]["source"] = {"source": "git", "url": "https://example.com/plugin"}
+            write(path, data)
+            return add(source)
+
+        with patch.object(native, "add_marketplace", change):
+            result = installer.run(self.args("--local", str(root)), native)
+        self.assertEqual(result["results"][0]["code"], "SOURCE_CHANGED")
+        self.assertFalse(native.rows)
+
     def test_local_installs_all_and_is_idempotent_both_hosts(self):
         for agent in ("codex", "claude"):
             with self.subTest(agent=agent):
@@ -433,6 +632,13 @@ class LifecycleTests(unittest.TestCase):
                 result = installer.run(self.args("--local", str(root), "--agent", agent), native)
                 self.assertEqual([r["status"] for r in result["results"]], ["installed", "unchanged"])
                 self.assertEqual((Path(native.rows[-1]["installPath"]) / "chosen/new.txt").read_text(), "dirty source bytes")
+                (root / "one/chosen/new.txt").unlink()
+                write(root / "one/chosen/SKILL.md", "edited local skill")
+                result = installer.run(self.args("--local", str(root), "--agent", agent), native)
+                self.assertEqual(result["results"][0]["status"], "installed")
+                chosen = Path(native.rows[-1]["installPath"]) / "chosen"
+                self.assertFalse((chosen / "new.txt").exists())
+                self.assertEqual((chosen / "SKILL.md").read_text(), "edited local skill")
 
     def test_default_local_uses_caller_git_root_and_executing_host(self):
         for agent in ("codex", "claude"):
@@ -575,6 +781,53 @@ class LifecycleTests(unittest.TestCase):
             installer.run(self.args("--remove", "one@fixture-market"), native)
         self.assertTrue((outside / "one@fixture-market.json").is_file())
         self.assertEqual([r["id"] for r in native.rows], ["one@fixture-market"])
+
+    def test_invalid_explicit_values_cannot_select_another_operation(self):
+        for argv in (["--local", ""], ["--remote", ""], ["--update", ""], ["--remove", ""],
+                     ["--ref", ""], ["--remote", "./repo", "--all"], ["--remote", "../repo", "--all"],
+                     ["--remote=-bad/repo", "--all"], ["--remote", "owner/..", "--all"],
+                     ["--remote", "org/repo", "--all", "--ref", "refs//heads/main"]):
+            with self.subTest(argv=argv), self.assertRaises(InstallError):
+                installer.validate(self.args(*argv))
+
+    def test_unchanged_local_update_preserves_hook_work(self):
+        for agent in ("codex", "claude"):
+            with self.subTest(agent=agent):
+                native = FakeNative(self.base / agent, agent)
+                root = marketplace(self.base / agent / "repo", agent, names=("one",))
+                installer.run(self.args("--local", str(root), "--agent", agent), native)
+                if agent == "claude":
+                    native.sources[0]["source"] = "directory"
+                opts = self.args("--update", "one@fixture-market", "--agent", agent, "--trust-and-enable-hooks")
+                report = installer.run(opts, native)["results"][0]
+                self.assertEqual(report["status"], "unchanged")
+                self.assertIn(("hooks", "one@fixture-market"), native.effects)
+
+    def test_local_update_respects_unavailable_catalog_entry(self):
+        native = FakeNative(self.base)
+        root = marketplace(self.base / "source", "codex", names=("one",))
+        installer.run(self.args("--local", str(root)), native)
+        path = root / ".agents/plugins/marketplace.json"
+        catalog = json.loads(path.read_bytes())
+        catalog["plugins"][0]["policy"] = {"installation": "NOT_AVAILABLE"}
+        write(path, catalog)
+        native.effects.clear()
+        with self.assertRaises(InstallError) as err:
+            installer.run(self.args("--update", "one@fixture-market"), native)
+        self.assertEqual(err.exception.code, "PLUGIN_UNAVAILABLE")
+        self.assertFalse(native.effects)
+
+    def test_malformed_pending_recovery_returns_safe_structured_error(self):
+        native = FakeNative(self.base)
+        journal = native.home / "plugins/install-plugins/backups/unfinished/journal.json"
+        for malformed in ("[]", json.dumps(dict(version=1, agent="codex", home=str(native.home),
+                                               plugin="skills@nebius-ps-services", status="prepared"))):
+            with self.subTest(size=len(malformed)):
+                write(journal, malformed)
+                with self.assertRaises(InstallError) as error:
+                    recover_pending(native)
+                self.assertEqual(error.exception.code, "RECOVERY_REQUIRED")
+                self.assertEqual(journal.read_text(), malformed)
 
     def test_update_scope_is_explicit(self):
         native = FakeNative(self.base)
@@ -911,6 +1164,19 @@ class ForceTests(unittest.TestCase):
                     installer.run(self.args(), self.native)
                 stop.assert_not_called()
                 self.assertEqual(self.native.effects, [])
+
+    def test_empty_selection_cannot_stop_sessions(self):
+        write(self.root / ".agents/plugins/marketplace.json", {"name": "empty", "plugins": []})
+        with patch.object(installer, "force_shutdown") as stop, self.assertRaises(InstallError):
+            installer.run(self.args(), self.native)
+        stop.assert_not_called()
+
+    def test_bad_journal_status_refuses_shutdown_with_structured_error(self):
+        write(self.native.home / "plugins/install-plugins/backups/unfinished/journal.json", {"status": []})
+        with patch.object(installer, "force_shutdown") as stop, self.assertRaises(InstallError) as error:
+            installer.run(self.args(), self.native)
+        self.assertEqual(error.exception.code, "RECOVERY_REQUIRED")
+        stop.assert_not_called()
 
     def test_pending_recovery_precedes_shutdown(self):
         write(self.native.home / "plugins/install-plugins/backups/unfinished/journal.json", {"status": "moving"})

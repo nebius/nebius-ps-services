@@ -35,8 +35,8 @@ from ai_support.cloud_workspaces.upload_types import (
     SCAN_MEMORY_BYTES,
     ScanHandle,
     ScanIntent,
-    VerifiedSpool,
 )
+from ai_support.upload_spool import VerifiedSpool
 
 IMAGE = "sha256:" + "a" * 64
 RUNTIME = "b" * 64

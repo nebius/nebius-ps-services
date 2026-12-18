@@ -20,6 +20,15 @@ uses `input_kind=case_create` with null approval fields and a byte-bound payload
 digest. Migration 27 owns these additions; it changes neither migrations 25/26
 nor local-operator audit policy.
 
+New tickets also require a notification original in the same transaction.
+Its schema contribution is still unnumbered. If that insert encounters an
+absent table, the API returns 503 `dependency_unavailable` and rolls back
+the entire intake. It exposes no receipt location or retry expiry. The
+[upgrade checks](../../tests/integration/backend/test_case_upgrade.py)
+inspect both ordinary migration 66 and 71 with the same prior project and
+verify that repeated requests leave no ticket, command, handoff or retry row.
+They do not establish successful intake on either schema.
+
 `GET /v1/commands/{id}` dispatches stored `create`, `message` and `approval` kinds to their
 respective original-authority owners. Case receipts and exact retries require the
 original actor's current `chat.use` and content/source/audience rights plus the
@@ -30,6 +39,38 @@ project-group output audience. The creator bypasses membership only. Project-wid
 `case.read` alone does not expose unrelated Cases. Authenticated opaque event
 cursors bind the actual reader, Case, project, committed projection and authority;
 this increment does not implement event streaming.
+
+The later [detail-reader extension](case-projection-reads.md) consumes committed
+M30/M33 application projections. It retains projection zero for absent progress
+or negative initialization, uses the latest committed projection for applied
+history, and never advances from a pending or rejected message alone. Current
+access checks and command admission retain their existing owners.
+
+## Slack direct-message selection
+
+For an authenticated new direct message, the private
+[selection component](../../src/ai_support/cases/slack_selection.py) expects
+the protected inbox identity and digest, original issue time and current
+channel link. It reads the tenant's identity lease and samples the database
+clock after waiting. The link must have been verified by issuance and must
+still be active. A five-minute window excludes its exact end. The handle
+contains 32 random bytes and conveys no authority by itself.
+
+An authorized read projects only the handle, revision, state, selected
+project and expiry. The pending view leaves the project empty regardless
+of browser state. A choice requires an explicit project and integer revision.
+Resolve current content access for that exact project. The component checks
+`chat.use`, visibility and the linked user. It builds a proposed successor
+without writing. After an exact idempotency lookup, replay must reauthorize
+and reproduce the entire committed successor before returning its view.
+
+The [local identity test](../../tests/integration/backend/test_slack_selection_identity.py)
+uses two signed browser logins and a real SQL lease across migrations 66
+and 71. The event and channel link are synthetic. The test creates no ticket.
+The [channel contract](../contracts/behavior/channels-and-public-api.md#slack-dm-project-selection)
+still requires signed input, durable inbox and link ownership, session and CSRF
+checks, source policy and an atomic write covering selection, normalized
+admission and outbox. These checks enable no HTTP endpoint or Slack delivery.
 
 ## Ordinary message admission
 

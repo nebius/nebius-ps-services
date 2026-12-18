@@ -63,7 +63,7 @@ bodies; unknown properties are rejected.
 | GET | `/role-assignments` | List project-scoped assignments on project-owned groups. |
 | POST | `/role-assignments` | Assign `role_id` to `group_id` with an explicit matching project `scope`. |
 | POST | `/role-assignments/{id}/revoke` | Revoke an owned assignment with `expected_revision`, subject to the last-administrator guard. |
-| GET | `/roles` | List built-in roles assignable at project scope. |
+| GET | `/roles` | List builtin and current-tenant custom roles assignable at project scope. |
 | GET | `/member-candidates` | Search a minimal eligible same-tenant user projection using `query` and optional `limit`. |
 
 Group creation/rename and role assignment creation return their records. Group
@@ -96,7 +96,7 @@ Group ownership and role-assignment scope are distinct. These project routes can
 mutate only groups owned by the selected project and assignments on those groups
 for that same project. Tenant-owned groups and foreign-project groups cannot be
 modified through them. Assignment creation requires an exact project scope and
-a project-assignable built-in role; it cannot assign a tenant role or move a
+a project-assignable builtin or current-tenant custom role; it cannot assign a tenant role or move a
 group into another scope. Foreign resource identifiers do not transfer ownership
 when substituted into a URL.
 

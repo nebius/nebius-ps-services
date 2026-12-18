@@ -1412,7 +1412,7 @@ Local baseline tests verify original evidence, replaced asset rejection and exac
 <!-- /FEATURE: FEAT-020 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-021 reqs=REQ-021 status=ready delivery=implemented priority=P0 version=4 -->
+<!-- FEATURE: FEAT-021 reqs=REQ-021 status=ready delivery=implemented priority=P0 version=5 -->
 ### FEAT-021: Unified PR lifecycle and verified issue completion
 
 #### Requirements Covered
@@ -1438,8 +1438,8 @@ obligations, preserve successful merge truth and cannot resume candidate executi
 Live applicability and sanitized failure evidence bind the candidate and scenario.
 Diagnose before repair; design proven contract-changing remedies; preserve failed
 trials and quiesce/clean before fresh testing. A waiver never overrides a known
-failure or contamination. Unavailable testing can yield manual-merge only when
-review/CI have no known correctness blockers.
+failure or contamination. Unavailable mandatory testing blocks readiness unless the existing
+policy supplies a valid waiver for missing evidence.
 
 Large conflicts use one attributed replacement PR with an independently reviewed
 full-diff feature ledger, separate feature commits and one verified complete
@@ -1455,6 +1455,23 @@ watermarks, criterion evidence and closure authority. Native closure is preferre
 explicit fallback requires fresh resolution proof and verified rationale. Later
 human reopening or objection stops closure. Cross-repository access is never
 assumed and the merge broker receives no extra issue permissions.
+
+Use the shared review-pr assessment and contributor template. Separate stated
+intent, accepted constraints and inference. Compare the baseline, proposal and
+viable alternatives under identical criteria before read-only code review.
+Check real callers, base/candidate attribution and integration separately from
+project results. Ask one decisive question and continue independent checks.
+Keep optional live testing optional and withhold unsupported passing evidence.
+Freeze both revisions and material decisions, recheck before publication and
+verify each effect. Reconcile blocked reasons independently. Reserve manual
+merge for completed mandatory gates awaiting maintainer action.
+
+Use the existing isolated Codex launcher and trusted skill bundle. Supply
+paginated untrusted data separately from policy and accepted base contracts.
+Validate findings, advice, research gaps and typed outcomes at the controller
+boundary. Retain revision-bound reporting for delayed completion without
+expanding token scopes, network access or merge authority. Use nonpublishing
+observation for strict reports.
 
 #### Selected Option
 
@@ -1505,6 +1522,12 @@ qualification are reported separately, with remaining access limitations explici
 
 #### Implementation Evidence
 
+The trusted skill bundle includes the current issue adviser and review
+specialists. Review context separates closing scope, discussion, related
+references, threads and observed runs. Typed review results bind findings and
+advice to candidate, context and execution. Immediate and deferred publication
+share verified status updates, catalog gaps and protected summary handling.
+
 Controller contracts/stages now bind applicability, causal diagnosis, feature
 inventory/live coverage and independent issue decisions. Adoption publishes one
 replacement with verified feature/aggregate trees, inherited ceilings and budgets,
@@ -1519,6 +1542,13 @@ lost successful issue-close responses settle through observation without another
 close request. Execution expiry alone does not revive or erase these obligations.
 
 #### Verification Evidence
+
+The engineering review suite exercised the actual bundle, missing research,
+advisory output, typed caller recovery, stale context and execution, human
+edits, delayed completion and partial label effects. Local controller tests,
+Ruff, Markdown checks and disposable installed-wheel smoke passed. Playwright
+checked the guide at phone and desktop widths. Hosted inference, GitHub
+effects, live acceptance and production activation remain unqualified.
 
 Local full controller suite: 247 tests passed, including loss/replay, status,
 issue scope/reopening/merged-tree, fork adoption, manual renewal, failed-live waiver,

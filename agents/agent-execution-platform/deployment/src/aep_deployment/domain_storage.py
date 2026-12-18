@@ -21,6 +21,11 @@ NAMESPACE = re.compile(r"[a-z0-9][a-z0-9-]*(?:/[a-z0-9][a-z0-9-]*)*\Z")
 ROLE_FIELDS = ("owner_role", "runtime_role", "migration_role")
 
 
+def acquire_provisioning_lock(connection):
+    """Serialize all dedicated-cluster provisioning in the existing lock domain."""
+    connection.execute("SELECT pg_advisory_lock(hashtextextended('aep.domain.provision',0))")
+
+
 def validate_binding(binding):
     schema = json.loads((Path(__file__).parent / "data/domain.schema.json").read_text())
     try:
@@ -93,7 +98,7 @@ def provision_domain_databases(admin_url, bindings, credential_files):
         raise ValueError("Distinct nonempty credentials required")
     roles = [row[field] for row in bindings.values() for field in ROLE_FIELDS]
     with psycopg.connect(admin_url, autocommit=True) as admin:
-        admin.execute("SELECT pg_advisory_lock(hashtextextended('aep.domain.provision',0))")
+        acquire_provisioning_lock(admin)
         current = admin.execute(
             "SELECT current_user,current_database(),rolsuper FROM pg_roles WHERE rolname=current_user"
         ).fetchone()

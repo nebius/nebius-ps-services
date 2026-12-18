@@ -365,7 +365,7 @@ class CheckLocalIdempotencyTest(unittest.TestCase):
         )
         self.assertEqual(
             config.get("agents", {}).get("max_concurrent_threads_per_session"),
-            16,
+            30,
         )
         self.assertNotIn("max_threads", config.get("agents", {}))
         self.assertNotIn("max_depth", config.get("agents", {}))
@@ -1373,7 +1373,7 @@ class CheckLocalIdempotencyTest(unittest.TestCase):
         config_path = self.codex_home / "config.toml"
         config_path.write_text(
             config_path.read_text(encoding="utf-8").replace(
-                "max_concurrent_threads_per_session = 16",
+                "max_concurrent_threads_per_session = 30",
                 "max_concurrent_threads_per_session = 4",
             ),
             encoding="utf-8",
@@ -1382,7 +1382,7 @@ class CheckLocalIdempotencyTest(unittest.TestCase):
         result = self.run_check()
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn(
-            "agents.max_concurrent_threads_per_session is not 16",
+            "agents.max_concurrent_threads_per_session is not 30",
             result.stdout,
         )
 
@@ -1390,8 +1390,8 @@ class CheckLocalIdempotencyTest(unittest.TestCase):
         config_path = self.codex_home / "config.toml"
         config_path.write_text(
             config_path.read_text(encoding="utf-8").replace(
-                "max_concurrent_threads_per_session = 16",
-                "max_concurrent_threads_per_session = 16.0",
+                "max_concurrent_threads_per_session = 30",
+                "max_concurrent_threads_per_session = 30.0",
             ),
             encoding="utf-8",
         )
@@ -1399,7 +1399,7 @@ class CheckLocalIdempotencyTest(unittest.TestCase):
         result = self.run_check()
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn(
-            "agents.max_concurrent_threads_per_session is not 16",
+            "agents.max_concurrent_threads_per_session is not 30",
             result.stdout,
         )
 
@@ -1407,10 +1407,10 @@ class CheckLocalIdempotencyTest(unittest.TestCase):
         config_path = self.codex_home / "config.toml"
         config_path.write_text(
             config_path.read_text(encoding="utf-8").replace(
-                "max_concurrent_threads_per_session = 16",
+                "max_concurrent_threads_per_session = 30",
                 "\n".join(
                     [
-                        "max_concurrent_threads_per_session = 16",
+                        "max_concurrent_threads_per_session = 30",
                         "max_threads = 16",
                         "max_depth = 1",
                     ]

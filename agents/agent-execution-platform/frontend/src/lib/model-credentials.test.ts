@@ -16,7 +16,8 @@ const connection: ModelConnectionContracts["ModelConnection"] = {
   owner_scope: "project",
   application_project_id: "project-one",
   revision: 7,
-  candidate_digest: "a".repeat(64),
+  candidate_digest:
+    "b993dd4a8a6e15fa0a299c69a2c4b0520e9318a9fe798289e2fc5d835c05de58",
   settings: {
     name: "Saved model",
     environment_id: "environment-one",

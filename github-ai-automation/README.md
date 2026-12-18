@@ -59,7 +59,7 @@ flowchart LR
   qualify; no-benefit closure requires two independent complete assessments,
   current rationale and discussion, and no conflicting human review. Objective
   incorporation/duplicate proofs remain available. Uncertainty stays open.
-- Forks receive a `source:fork` label and one updated comment with an origin
+- Forks use the existing `source:fork` label and one verified comment with an origin
   notice. Fork merging defaults off. Enabling it never permits fork branch writes.
 - Rename source and destination both count for protected paths, CI and releases.
   Tightened mode/flag restrictions also block previously prepared effects.
@@ -80,8 +80,11 @@ flowchart LR
    changes. Independent review/alignment and trusted focused checks must pass
    before publication. The hosted token cannot update fork branches. Substantial
    conflicts may use one attributed replacement PR under inherited adoption authority.
-4. Run `review-pr`/`code-review`, compatibility assessment, and `align` with
-   independent validation receipts. Required release fragments are added before
+4. Follow the [shared review](../skills/review-pr/references/contribution-assessment.md).
+   Establish intent, compare supported approaches and review the implementation
+   with read-only `code-review`. Research significant decisions using trusted
+   evidence inside isolation. Missing authoritative evidence holds the decision.
+   Check compatibility, project specifications and `align` with independent receipts. Required release fragments are added before
    qualification. Every published repair starts review of the new candidate.
 5. Run exact-candidate CI, assess live applicability, then run a qualified live
    scenario or eligible existing waiver. Failed/intervened trials require diagnosis,
@@ -259,7 +262,17 @@ python3 skills/merge-pr/scripts/automation_client.py request 123 --operation pro
 ```
 
 The Actions UI also accepts a PR number in **GitHub AI automation**. A review-only
-request has no repair, closure or merge intent. Newly opened PRs enroll once;
+request can publish a comment and labels. It cannot repair, close or merge.
+For strict report-only work, inspect available evidence locally without
+dispatching either operation. Return a draft. The isolated shadow qualification
+also has no GitHub write or production continuation authority.
+
+Use the [lifecycle table](docs/pr-lifecycle.md) for status and blocker reasons.
+Outstanding objections prevent automatic repair of review findings and block
+readiness. The summary still reports independently confirmed corrections.
+If the revision or discussion changes during publication, the controller
+withholds stale feedback and withdraws verified manual readiness.
+Provision missing catalog labels separately. Newly opened PRs enroll once;
 subsequent events can resume only their still-active request.
 
 `$create-pr --waive-live-test "Public-safe reason"` creates a draft, records the

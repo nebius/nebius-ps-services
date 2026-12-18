@@ -1,6 +1,6 @@
 import pytest
 from pydantic import ValidationError
-from tests.support import REQUEST_ID, MemoryStore, stage_evidence
+from tests.support import REQUEST_ID, MemoryStore, engineering, stage_evidence
 
 from github_ai_automation.contracts import (
     Blocked,
@@ -50,6 +50,7 @@ def inputs(candidate):
             model="test/model",
         ),
         review=Review(
+            assessment=engineering(),
             verdict="pass",
             findings=[],
             reviewed_paths=["src/a.py"],

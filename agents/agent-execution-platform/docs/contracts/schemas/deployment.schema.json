@@ -72,7 +72,9 @@
           "kind": {
             "enum": [
               "release",
-              "job",
+              "component",
+              "connector",
+              "operation",
               "binding",
               "tool",
               "credential",
@@ -111,6 +113,59 @@
             "minItems": 1,
             "maxItems": 500,
             "uniqueItems": true
+          },
+          "release_profile": {
+            "enum": [
+              "central",
+              "connector",
+              "lifecycle",
+              "upstream",
+              null
+            ]
+          },
+          "shared_namespace_refs": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 5,
+            "items": {
+              "enum": [
+                "control",
+                "integrations",
+                "data",
+                "temporal",
+                "observability"
+              ]
+            }
+          },
+          "shared_resource_gvks": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "api_group",
+                "version",
+                "kind"
+              ],
+              "properties": {
+                "api_group": {
+                  "type": "string",
+                  "maxLength": 253
+                },
+                "version": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 63
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                }
+              }
+            }
           }
         },
         "required": [
@@ -125,7 +180,10 @@
           "owner",
           "uninstall",
           "multiplicity",
-          "postconditions"
+          "postconditions",
+          "release_profile",
+          "shared_namespace_refs",
+          "shared_resource_gvks"
         ],
         "additionalProperties": false
       },

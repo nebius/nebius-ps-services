@@ -11,17 +11,18 @@ import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from tests.unit.test_configuration_review_reader import certificate_material
+from tests.unit.test_current_worker_credential_contract import prepared
 from tests.unit.test_kubernetes_ownership import protected
 from tests.unit.test_kubernetes_worker_ownership import Harness, expectations
-from tests.unit.test_worker_credential_contract import csr, issue, issuer, pem, prepared
+from tests.unit.test_worker_credential_contract import csr, issue, issuer, pem
 from websockets.client import ClientProtocol
 from websockets.exceptions import ConnectionClosedOK
 from websockets.uri import parse_uri
 
 from ai_support.contracts import canonical_json
+from ai_support.deployment_control import current_worker_credential_contract as contract
 from ai_support.deployment_control import kubernetes_worker_enrollment as enrollment
-from ai_support.deployment_control import worker_credential_contract as contract
-from ai_support.deployment_control.worker_inputs import parse_worker_inputs
+from ai_support.deployment_control.current_worker_inputs import parse_worker_inputs
 from ai_support.login_credentials import KubernetesRuntime
 
 

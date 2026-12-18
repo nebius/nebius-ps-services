@@ -23,7 +23,9 @@ authorization.
 ## Invocation Policy
 
 Explicit invocation is required; `allow_implicit_invocation: false` is authoritative.
-An implementation request or a supplied environment does not invoke this skill.
+The user's `--test-in-container` option on Implement explicitly selects this
+skill for its declared local checks. An ordinary implementation request or
+a supplied environment does not invoke this skill.
 Selection supplies guidance, not additional authority. Requests to run these tests cover inspected
 test glue and disposable local containers. Planning stays read-only. Reuse
 existing authorization without requiring repeated execution phrases.

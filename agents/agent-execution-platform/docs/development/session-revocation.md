@@ -5,6 +5,11 @@ until they commit or roll back. A command waiting on an idempotency key or mutab
 draft head must not commit after another transaction has acknowledged revocation
 of that session. The same ordering applies when returning an existing receipt.
 
+The [browser idle owner](browser-session-idle.md) records activity in a short
+transaction before this application transaction. It releases the activity-row
+lock before any command/resource wait. Authority observations and transaction
+exit check idle expiry without recording further activity.
+
 `Domain.current_session` first locks the session row with `FOR SHARE`, then
 validates current authority in a separate query. `Domain.session` retains that
 lock for the transaction. Other ordinary requests
@@ -33,7 +38,7 @@ the shared tenant guard, preserving authenticated session-bootstrap
 responsiveness during a draft-head wait. A `FOR KEY SHARE` session lock is not
 sufficient: it permits a non-key update such as setting `revoked`.
 
-The preliminary authentication checks acquire only a shared session lock in
+The preliminary OIDC authentication checks acquire only a shared session lock in
 their short read-only transactions. They acquire no later tenant or command
 locks and release the session lock before provider I/O. Sensitive authentication transactions acquire the tenant guard, predecessor
 session, provider and principal in that order. Session, provider and principal

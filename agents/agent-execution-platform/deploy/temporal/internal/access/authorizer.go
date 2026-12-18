@@ -75,6 +75,9 @@ func (g *Gate) Authorize(ctx context.Context, _ *authorization.Claims, target *a
 			return deny("namespace_denied")
 		}
 	}
+	if (m == "PollWorkflowTaskQueue" || m == "PollActivityTaskQueue") && !workerPollMatches(r, b) {
+		return deny("worker_poll_invalid")
+	}
 	if completed, ok := target.Request.(*workflowservice.RespondWorkflowTaskCompletedRequest); ok {
 		for _, command := range completed.Commands {
 			if !commandNamespace(command, b.Namespace) {

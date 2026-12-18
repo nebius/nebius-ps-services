@@ -68,10 +68,18 @@ export function WorkspaceSpecifications({
   scope,
   source,
   canRead,
-  canCreate,
-  canAccept,
+  canCreate: authorizedCreate,
+  canAccept: authorizedAccept,
   refreshMetadata,
 }: Props) {
+  const lifecycle = useSyncExternalStore(
+    client.subscribeWorkspaceLifecycle,
+    () =>
+      !!client.workspaceLifecycle(scope.workspace) ||
+      client.hasWorkspaceLifecycle(),
+  );
+  const canCreate = authorizedCreate && !lifecycle;
+  const canAccept = authorizedAccept && !lifecycle;
   const [draft, setDraft] = useState<Draft | null>(null);
   const [requirements, setRequirements] = useState("");
   const [design, setDesign] = useState("");
@@ -259,6 +267,7 @@ export function WorkspaceSpecifications({
   }
   async function submit(request: Pending, retry: boolean) {
     if (
+      client.workspaceLifecycle(scope.workspace) !== null ||
       !(request.kind === "accept" ? canAccept : canCreate) ||
       (request.kind !== "create" && !canRead) ||
       unavailable ||
@@ -649,7 +658,8 @@ export function WorkspaceSpecifications({
       if (
         version !== epoch.current ||
         controller.signal.aborted ||
-        client.hasUnconfirmedCreate("workspace-specification")
+        client.hasUnconfirmedCreate("workspace-specification") ||
+        client.workspaceLifecycle(scope.workspace) !== null
       )
         return;
       request = {
@@ -708,6 +718,12 @@ export function WorkspaceSpecifications({
   }
   return (
     <section aria-label="Specification drafts">
+      {lifecycle && (
+        <p>
+          Specification changes are paused while workspace suspension is
+          unresolved or this workspace is suspended.
+        </p>
+      )}
       <h4>Specification drafts</h4>
       <p>
         Propose requirements and design from saved files. Acceptance IDs are

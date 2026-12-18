@@ -23,7 +23,10 @@ tenant/project context denies access; tenant-only governance context does not
 grant model access.
 
 `tenant_transaction` applies transaction-local tenant, principal and optional
-project context. A nested transaction cannot change that authority. The local
+project context. Each supplied identifier must be a nonempty string without
+NUL characters. Only `None` selects tenant scope. The transaction rejects
+invalid inputs before opening a database transaction or savepoint.
+A nested transaction cannot change that authority. The local
 oracle exercises rollback, retry in a fresh scoped transaction and subsequent
 reuse through the transaction pool, including concurrent work in two tenants.
 It checks that prior tenant/project settings do not survive reuse. See the
@@ -43,6 +46,12 @@ content permissions. The local governance trial retains metadata access while
 model listing, reads and revisions return `403`; independent database observations
 confirm that denied revisions leave model records unchanged. Model access needs
 an explicit project permission. Fixture grants do not prove an administration API.
+
+Omit `application_project_id` from `GET /v1/session` for a tenant session.
+If supplied, the selector must contain 1 to 512 ASCII letters, digits,
+underscores or hyphens. An empty or malformed selector returns `400 invalid_input`.
+A valid unknown project still returns `404 not_found` for an authenticated
+caller. Neither case changes the selected scope.
 
 ## Supported routes in this boundary
 
@@ -81,7 +90,7 @@ python3 agents/agent-execution-platform/tools/tenancy-validation/check.py all
 The [driver](../../tools/tenancy-validation/check.py) snapshots the exact candidate
 into a private checkout, installs frozen dependency locks and retains the full
 foundation and domain-storage checks, including backend, frontend and deployment
-checks. It requires all seven tests in the
+checks. It requires all eight tests in the
 [TEN-01 oracle](../../tests/integration/test_tenancy_oracle.py) to pass; skipped or
 missing required tests cannot supply a passing result. The fixture profile is
 pinned and checks runtime versions and image architecture; this command is not
@@ -97,9 +106,16 @@ The TEN-01 trials cover:
 - Missing project context, concurrent rollback/retry, nested authority rejection
   and connection reuse without retained tenant/project settings.
 - Composite foreign keys rejecting a project owned by another tenant.
+- Rejection of malformed session selectors and preservation of tenant scope
+  when the caller explicitly omits the project.
 - Authenticated collections, stored-owner resource routes, rejected foreign or
   forged project requests and an independently observed own-tenant creation.
 - Governance metadata access without model-content access or mutation effects.
+
+The positive SQL write control changes draft-head blocker metadata and verifies
+its readback and rollback, including absence of the inserted head and revision.
+Direct disablement without its immutable fence remains a separate denial control;
+tenant ownership alone does not authorize a lifecycle transition.
 
 Synthetic records, identities and role assignments are pre-trial fixtures.
 Product migrations, RLS, transaction handling and the observed HTTP operations

@@ -10,16 +10,16 @@ from .contracts import Blocked, Candidate, LifecycleAuthority, digest
 from .stages import public_text
 from .state import acquire
 
+REASONS = {"needs-information", "needs-changes"}
 LABELS = {
-    "under-review": "Contribution assessment and review are in progress",
-    "testing": "The reviewed candidate is undergoing validation",
-    "being-fixed": "Authorized repair or feature adoption is in progress",
-    "manual-merge": "Reviewed without known correctness blockers; maintainer merge needed",
-    "blocked": "A named correctness, authority, cleanup or execution gate remains",
-    "needs-information": "A material decision or evidence gap needs clarification",
-    "closed": "Closure without merging has been verified",
-    "merged": "GitHub confirms this pull request was merged",
-}
+    "under-review",
+    "testing",
+    "being-fixed",
+    "manual-merge",
+    "blocked",
+    "closed",
+    "merged",
+} | REASONS
 
 
 def disposition(code):
@@ -29,8 +29,6 @@ def disposition(code):
         return "closed"
     if code in {"QUALIFIED_MERGE_DISABLED", "MANUAL_MERGE"}:
         return "manual-merge"
-    if code in {"REVIEW_COMPLETE", "CONTRIBUTION_UNCONFIRMED", "LIVE_APPLICABILITY_UNCERTAIN"}:
-        return "needs-information"
     if code in {"WAITING_FOR_CI", "CI_REQUIRED", "ASSESSMENT_READY", "MERGE_ELIGIBLE"}:
         return "testing"
     if code in {
@@ -47,65 +45,180 @@ def disposition(code):
     return "blocked"
 
 
-def label(api, number, status, *, guard=lambda: None):
-    """Add before removing stale statuses; never replace unrelated labels."""
-    if status not in LABELS:
+def reasons(code):
+    result = set()
+    if code in {
+        "REVIEW_CORRECTION_REQUIRED",
+        "REVIEW_CORRECTION_AND_CLARIFICATION",
+        "CONTRIBUTOR_BASE_UPDATE_REQUIRED",
+        "CONTRIBUTOR_RELEASE_FRAGMENT_REQUIRED",
+    }:
+        result.add("needs-changes")
+    if code in {
+        "REVIEW_CLARIFICATION_REQUIRED",
+        "REVIEW_CORRECTION_AND_CLARIFICATION",
+        "CONTRIBUTION_UNCONFIRMED",
+        "LIVE_APPLICABILITY_UNCERTAIN",
+        "ACCEPTED_CONTRACT_DECISION_REQUIRED",
+        "RESEARCH_EVIDENCE_UNAVAILABLE",
+    }:
+        result.add("needs-information")
+    return result
+
+
+def label(api, number, status, *, secondary=frozenset(), fork=False, guard=lambda: None):
+    """Reconcile our labels only. Catalog gaps and partial writes remain visible."""
+    if (
+        status not in LABELS - REASONS
+        or not secondary <= REASONS
+        or (secondary and status != "blocked")
+    ):
         raise Blocked("DISPOSITION_INVALID")
-    path = "labels/" + quote(status, safe="")
-    if not api.request(path, absent=True):
-        try:
-            guard()
-            api.request(
-                "labels",
-                method="POST",
-                body={"name": status, "color": "5319e7", "description": LABELS[status]},
-            )
-        except Blocked:
-            if not api.request(path, absent=True):
-                raise
-    names = {row["name"] for row in api.pages(f"issues/{number}/labels")}
-    if status not in names:
-        try:
-            guard()
-            api.request(f"issues/{number}/labels", method="POST", body={"labels": [status]})
-        except Blocked:
-            if status not in {row["name"] for row in api.pages(f"issues/{number}/labels")}:
-                raise
-    for stale in sorted((names & LABELS.keys()) - {status}):
+    endpoint = f"issues/{number}/labels"
+
+    def read():
+        return {row["name"] for row in api.pages(endpoint)}
+
+    desired = {status, *secondary}
+    if fork:
+        desired.add("source:fork")
+    initial = read()
+    missing = {
+        name
+        for name in desired - initial
+        if not api.request("labels/" + quote(name, safe=""), absent=True)
+    }
+    available = desired - missing
+    if status in missing:
+        available -= REASONS
+    for name in [status, *sorted(available - {status})]:
+        if name in initial or name not in available:
+            continue
         guard()
-        api.request(f"issues/{number}/labels/" + quote(stale, safe=""), method="DELETE")
-    observed = {row["name"] for row in api.pages(f"issues/{number}/labels")}
-    if observed & LABELS.keys() != {status}:
-        raise Blocked("DISPOSITION_NOT_VERIFIED")
+        try:
+            api.request(endpoint, method="POST", body={"labels": [name]})
+        except Blocked:
+            # A lost response is not a reason to submit the same effect twice.
+            if name not in read():
+                break
+        if name not in read():
+            break
+    observed = read()
+    if status in observed or status in missing:
+        for stale in sorted((initial & LABELS) - available):
+            guard()
+            try:
+                api.request(endpoint + "/" + quote(stale, safe=""), method="DELETE")
+            except Blocked:
+                if stale in read():
+                    break
+    observed = read()
+    return {
+        "observed": sorted(observed & (LABELS | desired)),
+        "missing": sorted(missing),
+        # Withheld reasons are not failed writes. A stale reason that could
+        # not be removed still needs reconciliation, even without its primary.
+        "unverified": sorted((available - observed) | ((observed & LABELS) - available)),
+    }
 
 
-def publish(api, candidate, code, detail="", *, expected_state="open", guard=lambda: None):
+def read_pr(api, candidate):
     pr = api.request(f"pulls/{candidate.pr_number}")
     if pr["id"] != candidate.pr_id or pr["base"]["repo"]["id"] != candidate.repository_id:
         raise Blocked("DISPOSITION_IDENTITY_CHANGED")
-    if pr["state"] != expected_state or (
-        expected_state == "open" and pr["head"]["sha"] != candidate.head_sha
-    ):
-        raise Blocked("PR_SNAPSHOT_CHANGED")
-    status = "merged" if pr.get("merged") else disposition(code)
-    if status in {"merged", "closed"} and pr["state"] != "closed":
-        raise Blocked("DISPOSITION_STATE_MISMATCH")
-    guard()
-    label(api, candidate.pr_number, status, guard=guard)
+    return pr
+
+
+def withdraw_manual_merge(api, candidate, pr, guard):
+    """Withdraw only a previously verified readiness label under current authority."""
+    if pr["state"] != "open":
+        return
+    endpoint = f"issues/{candidate.pr_number}/labels"
+
+    def present():
+        return any(row["name"] == "manual-merge" for row in api.pages(endpoint))
+
+    if present():
+        guard()
+        if read_pr(api, candidate) != pr:
+            raise Blocked("PR_SNAPSHOT_CHANGED")
+        api.request(endpoint + "/manual-merge", method="DELETE")
+        if present():
+            raise Blocked("DISPOSITION_NOT_VERIFIED")
+
+
+def publish(
+    api,
+    candidate,
+    code,
+    detail="",
+    *,
+    expected_state="open",
+    guard=lambda: None,
+    decisions_sha256=None,
+):
+    from .review_context import refresh
+
+    def verify():
+        guard()
+        pr = read_pr(api, candidate)
+        if pr["state"] != expected_state or pr["head"]["sha"] != candidate.head_sha:
+            raise Blocked("PR_SNAPSHOT_CHANGED")
+        if expected_state == "open" and (
+            pr.get("draft") or pr["base"]["sha"] != candidate.base_sha
+        ):
+            raise Blocked("PR_SNAPSHOT_CHANGED")
+        if (code == "MERGED") != bool(pr.get("merged")) or (
+            (disposition(code) in {"merged", "closed"}) != (expected_state == "closed")
+        ):
+            raise Blocked("DISPOSITION_STATE_MISMATCH")
+        return pr
+
+    pr = verify()
+    if expected_state == "open":
+        refresh(api, candidate, pr, decisions_sha256)
+    status = disposition(code)
+    result = label(
+        api, candidate.pr_number, status, secondary=reasons(code), fork=candidate.fork, guard=verify
+    )
     if status == "manual-merge":
         detail = "Accepted for manual merge. " + (
-            detail or "Review passed; automatic merging is not authorized or available."
+            detail or "Mandatory checks passed. Maintainer action is required."
         )
-    guard()
-    api.comment(candidate.pr_number, code, detail=public_text(detail))
-    after = api.request(f"pulls/{candidate.pr_number}")
-    if (after["id"], after["state"], after["head"]["sha"], bool(after.get("merged"))) != (
-        pr["id"],
-        pr["state"],
-        pr["head"]["sha"],
-        bool(pr.get("merged")),
+    notices = []
+    for field, title in (
+        ("missing", "Missing catalog labels"),
+        ("unverified", "Unverified label changes"),
     ):
-        raise Blocked("PR_SNAPSHOT_CHANGED")
+        if result[field]:
+            notices.append(title + ": " + ", ".join(result[field]))
+    if notices:
+        detail = "\n".join(
+            [
+                *notices,
+                "Observed workflow labels: " + (", ".join(result["observed"]) or "none"),
+                detail,
+            ]
+        )
+
+    def before_comment():
+        current = verify()
+        if expected_state == "open":
+            refresh(api, candidate, current, decisions_sha256)
+        verify()
+
+    try:
+        api.comment(candidate.pr_number, code, detail=public_text(detail), guard=before_comment)
+        verify()
+    except Blocked as exc:
+        if (
+            exc.code in {"REVIEW_DECISIONS_CHANGED", "PR_SNAPSHOT_CHANGED"}
+            and status == "manual-merge"
+            and status in result["observed"]
+        ):
+            withdraw_manual_merge(api, candidate, read_pr(api, candidate), guard)
+        raise
+    return result
 
 
 def record_completion(store, lease, candidate, operation, outcome):
@@ -126,6 +239,7 @@ def record_completion(store, lease, candidate, operation, outcome):
                     **prior,
                     "previous_outcome": prior["outcome"],
                     "outcome": outcome,
+                    "detail": "",
                     "status": "pending",
                 },
                 revision,
@@ -149,11 +263,13 @@ def record_completion(store, lease, candidate, operation, outcome):
             "capabilities": operation["capabilities"],
             "rollout_generation": operation["rollout_generation"],
             "detail": operation.get("detail", ""),
+            "review_decisions_sha256": operation.get("review_decisions_sha256"),
             "status": "pending",
             "created_at": int(time.time()),
             "issues": operation.get("issue_evidence"),
             "adoption": operation.get("adoption_parent"),
             "observations": {},
+            "initial_labels": operation.get("label_observation") or {},
         },
         revision,
     )
@@ -191,18 +307,12 @@ def reconcile(api, store, key, *, env=os.environ):
         pr = api.request(f"pulls/{candidate.pr_number}")
         if pr["id"] != candidate.pr_id or pr["base"]["repo"]["id"] != candidate.repository_id:
             raise Blocked("COMPLETION_IDENTITY_CHANGED")
-        if value["status"] == "waiting_terminal" and pr["state"] == "open":
-            return value
         terminal = value["outcome"] in {
             "MERGED",
             "CLOSED",
             "EXTERNALLY_CLOSED",
             "ADOPTION_COMPLETE",
         }
-        if (terminal and pr["state"] != "closed") or pr["head"]["sha"] != candidate.head_sha:
-            value.update(status="superseded", reason="PR_SNAPSHOT_CHANGED")
-            store.put(key, value, revision)
-            return value
         operation, _ = store.read(candidate.key + "/operation")
         if operation and operation["id"] != value["request_id"]:
             raise Blocked("COMPLETION_SUPERSEDED")
@@ -232,6 +342,19 @@ def reconcile(api, store, key, *, env=os.environ):
                 )
             lease.assert_owned()
 
+        def supersede(reason):
+            if observed_manual_merge(value):
+                withdraw_manual_merge(api, candidate, pr, lambda: authorize("label"))
+            value.update(status="superseded", reason=reason)
+            lease.assert_owned()
+            store.put(key, value, revision)
+            return value
+
+        changed = stale_reason(api, value, candidate, pr)
+        if (terminal and pr["state"] != "closed") or changed:
+            return supersede(changed or "PR_SNAPSHOT_CHANGED")
+        if value["status"] == "waiting_terminal" and pr["state"] == "open":
+            return value
         code = (
             "MERGED"
             if pr.get("merged")
@@ -239,15 +362,26 @@ def reconcile(api, store, key, *, env=os.environ):
             if pr["state"] == "closed"
             else value["outcome"]
         )
-        publish(
-            api,
-            candidate,
-            code,
-            value["detail"],
-            expected_state=pr["state"],
-            guard=lambda: authorize("label", "comment"),
+        try:
+            observation = publish(
+                api,
+                candidate,
+                code,
+                value["detail"] if code == value["outcome"] else "",
+                decisions_sha256=value.get("review_decisions_sha256"),
+                expected_state=pr["state"],
+                guard=lambda: authorize("label", "comment"),
+            )
+        except Blocked as exc:
+            # Pending publication already checks the frozen discussion. A
+            # changed decision requires fresh assessment, not another retry.
+            if exc.code != "REVIEW_DECISIONS_CHANGED":
+                raise
+            return supersede(exc.code)
+        value["observations"]["labels"] = observation
+        value["observations"]["label"] = (
+            disposition(code) if disposition(code) in observation["observed"] else None
         )
-        value["observations"]["label"] = disposition(code)
         if value["issues"] and value["operation"] == "process":
             if env.get("AI_AUTOMATION_PR_REVIEW") not in {"repair", "merge"}:
                 raise Blocked("COMPLETION_ISSUE_AUTHORITY_RESTRICTED")
@@ -267,6 +401,8 @@ def reconcile(api, store, key, *, env=os.environ):
         value.update(
             status="needs_reassessment"
             if unresolved_completion
+            else "pending"
+            if observation["unverified"]
             else "complete"
             if pr["state"] == "closed"
             else "waiting_terminal",
@@ -278,6 +414,33 @@ def reconcile(api, store, key, *, env=os.environ):
     finally:
         heartbeat.__exit__(None, None, None)
         lease.release()
+
+
+def observed_manual_merge(value):
+    # A verified label may already be visible while other effects are pending.
+    return value["observations"].get("label") == "manual-merge" or "manual-merge" in value.get(
+        "initial_labels", {}
+    ).get("observed", [])
+
+
+def stale_reason(api, value, candidate, pr):
+    # A merge can advance the base. Terminal truth is read directly from GitHub.
+    if pr["head"]["sha"] != candidate.head_sha:
+        return "PR_SNAPSHOT_CHANGED"
+    if pr["state"] != "open":
+        return None
+    if pr["base"]["sha"] != candidate.base_sha or pr.get("draft"):
+        return "PR_SNAPSHOT_CHANGED"
+    if value["status"] == "waiting_terminal" and observed_manual_merge(value):
+        from .review_context import refresh
+
+        try:
+            refresh(api, candidate, pr, value.get("review_decisions_sha256"))
+        except Blocked as exc:
+            if exc.code != "REVIEW_DECISIONS_CHANGED":
+                raise
+            return exc.code
+    return None
 
 
 def reconcile_all(api, store, *, dispatch=False):
@@ -293,11 +456,15 @@ def reconcile_all(api, store, *, dispatch=False):
             or value["status"] not in {"pending", "waiting_terminal"}
         ):
             continue
-        if (
-            value["status"] == "waiting_terminal"
-            and api.request(f"pulls/{value['candidate']['pr_number']}")["state"] == "open"
-        ):
-            continue
+        if value["status"] == "waiting_terminal":
+            candidate = Candidate.model_validate(value["candidate"])
+            pr = api.request(f"pulls/{candidate.pr_number}")
+            try:
+                if pr["state"] == "open" and not stale_reason(api, value, candidate, pr):
+                    continue
+            except Blocked:
+                # Leave this record pending without starving independent completions.
+                continue
         if dispatch:
             api.dispatch("github-ai-continuation.yml", {"completion": key})
         else:

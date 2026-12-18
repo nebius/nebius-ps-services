@@ -107,6 +107,28 @@ class ProjectSpecHookTestCase(unittest.TestCase):
             {},
         )
 
+    def test_observation_matches_canonical_two_mib_limit(self) -> None:
+        self.write_markers()
+        path = self.project / "docs/design.md"
+        marker = lifecycle.DESIGN_MARKER.encode()
+        for size in (1024 * 1024 + 1, 2 * 1024 * 1024):
+            path.write_bytes(marker + b" " * (size - len(marker)))
+            self.assertEqual(lifecycle._observe(self.project)[0], "CONTRACT_CURRENT")
+        path.write_bytes(marker + b" " * (2 * 1024 * 1024 + 1 - len(marker)))
+        self.assertIn("exceeds the 2 MiB", lifecycle._observe(self.project)[1])
+
+    def test_observation_distinguishes_decode_unsafe_missing_and_io(self) -> None:
+        self.write_markers()
+        path = self.project / "docs/design.md"
+        path.write_bytes(b"\xff")
+        self.assertIn("not decodable", lifecycle._observe(self.project)[1])
+        path.chmod(0o666)
+        self.assertIn("unsafe", lifecycle._observe(self.project)[1])
+        path.unlink()
+        self.assertIn("missing", lifecycle._observe(self.project)[1])
+        with mock.patch.object(lifecycle, "_read_owned_bytes", side_effect=OSError):
+            self.assertIn("I/O failure", lifecycle._observe(self.project)[1])
+
     def test_observation_rejects_symlinked_canonical_document(self) -> None:
         docs = self.project / "docs"
         docs.mkdir()
@@ -129,7 +151,7 @@ class ProjectSpecHookTestCase(unittest.TestCase):
         docs = self.project / "docs"
         docs.mkdir()
         (docs / "requirements.md").write_text(
-            lifecycle.REQUIREMENTS_MARKER + "x" * (1024 * 1024), encoding="utf-8"
+            lifecycle.REQUIREMENTS_MARKER + "x" * (2 * 1024 * 1024), encoding="utf-8"
         )
         (docs / "design.md").write_text(
             lifecycle.DESIGN_MARKER, encoding="utf-8"

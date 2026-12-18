@@ -131,6 +131,7 @@ def records(
             "max_children": 0,
             "max_parallel_children": 0,
             "max_model_steps": 1,
+            "max_model_calls": 100,
         },
         "cleanup_plan_digest": digest({"cleanup": token}),
         "recovery_plan_digest": digest({"recovery": token}),

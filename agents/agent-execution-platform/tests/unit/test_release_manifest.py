@@ -221,3 +221,92 @@ def test_native_timeout_reaps_owned_child_and_cleans_snapshot(native_inputs, mon
     with pytest.raises(ChildProcessError):
         os.waitpid(owned[0], os.WNOHANG)
     assert list(tmp_path.iterdir()) == []
+
+
+def test_pending_cleanup_preserves_exact_exception_owner_and_root(inputs, monkeypatch, tmp_path):
+    """Exercise actual retention with inert process/cleanup boundaries, not native crypto."""
+    import shutil
+
+    event = threading.Event()
+    scratch = tmp_path / "pending-fixture"
+    scratch.mkdir()
+    roots, pending, cleanup_calls = [], [], []
+    original_verify = _protected_key.verify_blob
+
+    class Process:
+        pid = 161803
+
+        def wait(self, timeout):
+            return 0  # An exited leader does not establish group absence.
+
+    process = Process()
+
+    def popen(*args, **kwargs):
+        roots.append(kwargs["cwd"])
+        return process
+
+    def uncertain_cleanup(owner):
+        cleanup_calls.append(owner)
+        return False, False
+
+    def retain_exception(**kwargs):
+        try:
+            return original_verify(**kwargs)
+        except _protected_key._CleanupPending as error:
+            pending.append(error)
+            raise
+
+    monkeypatch.setattr(_protected_key.tempfile, "tempdir", str(scratch))
+    monkeypatch.setattr(_protected_key, "_snapshot_tool", lambda *a, **k: "f" * 64)
+    monkeypatch.setattr(_protected_key.subprocess, "Popen", popen)
+    monkeypatch.setattr(_protected_key, "_close_process", uncertain_cleanup)
+    monkeypatch.setattr(_protected_key, "verify_blob", retain_exception)
+    try:
+        with pytest.raises(RuntimeError) as observed:
+            verify_release_manifest(**inputs, cancel_event=event)
+        assert len(pending) == len(roots) == 1
+        assert observed.value is pending[0]
+        assert type(observed.value) is _protected_key._CleanupPending
+        assert observed.value.process is process
+        assert observed.value.directory is roots[0]
+        assert cleanup_calls == [process] and not event.is_set()
+        root = roots[0]
+        assert root.is_dir() and root.stat().st_mode & 0o777 == 0o700
+        retained = json.loads((root / "owner.json").read_text())
+        assert retained["pid"] == retained["pgid"] == process.pid
+        assert retained["directory"] == str(root)
+        assert retained["directory_inode"] == root.stat().st_ino
+        assert retained["directory_device"] == root.stat().st_dev
+        assert retained["pid_only_recovery_allowed"] is False
+        assert (root / "manifest.json").read_bytes() == inputs["raw_manifest"]
+        assert (root / "bundle.json").read_bytes() == inputs["bundle_bytes"]
+        assert str(observed.value) == "verifier_unavailable"
+    finally:
+        # Only inert fixture files exist; no process was launched. Product
+        # retention is asserted above before this independent test cleanup.
+        for root in roots:
+            assert root.parent == scratch
+            shutil.rmtree(root)
+    assert list(scratch.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    "error,diagnostic",
+    [
+        (ValueError("signature"), "release_signature"),
+        (RuntimeError("private verifier detail"), "release_verifier_unavailable"),
+    ],
+)
+def test_ordinary_verifier_failures_keep_fixed_facade_diagnostics(
+    inputs, monkeypatch, error, diagnostic
+):
+    def fail(**kwargs):
+        raise error
+
+    monkeypatch.setattr(_protected_key, "verify_blob", fail)
+    with pytest.raises(type(error), match="^" + diagnostic + "$") as observed:
+        verify_release_manifest(**inputs, cancel_event=threading.Event())
+    assert type(observed.value) is type(error)
+    assert observed.value is not error
+    assert observed.value.__cause__ is None and observed.value.__suppress_context__
+    assert not hasattr(observed.value, "process") and not hasattr(observed.value, "directory")

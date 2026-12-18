@@ -217,4 +217,8 @@ def test_public_api_does_not_import_or_mount_lifecycle_identity():
         and isinstance(node.args[0], ast.Constant)
         and isinstance(node.args[0].value, str)
     ]
-    assert not any("lifecycle" in path or "activate" in path for path in paths)
+    project_lifecycle = "/v1/tenants/{tenant_id}/projects/{application_project_id}/lifecycle"
+    # Tenant-project suspension does not expose protected deployment identity.
+    assert not any(
+        "activate" in path or ("lifecycle" in path and path != project_lifecycle) for path in paths
+    )

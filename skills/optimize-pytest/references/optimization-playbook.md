@@ -41,6 +41,19 @@ For every recommendation, record:
 - implementation scope
 - proof required before acceptance
 
+For a long-running implementation, group actual invocations by selection and
+runner class over one representative window. Multiply runs per window by
+median elapsed seconds saved per run. Label estimated frequencies explicitly.
+Count a shared fixture only when it runs and avoid adding nested phase totals
+to the same wall time. A frequent focused check can save more time than a
+rare full suite.
+
+Report aggregate worker time separately from elapsed waiting time. For
+overlapping jobs, measure the interval until the required feedback arrives.
+Do not sum overlapping savings or claim end-to-end productivity gains from
+a single faster test. Check whether a repeated run is still required after
+an input change before proposing to remove it.
+
 ## Autouse Fixtures
 
 Inspect every `autouse=True` fixture, starting with the highest-level

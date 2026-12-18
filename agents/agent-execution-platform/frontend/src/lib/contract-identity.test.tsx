@@ -30,6 +30,8 @@ function view(release = "before") {
       api_schema_digest: "a".repeat(64),
       runtime_event_schema_digest: "b".repeat(64),
       ui_contract_digest: "c".repeat(64),
+      mandatory_duty_policy_sha256:
+        "89b525464d0debead9152a400810bd639c2d41717aa887cf3870fef41b0c0a7e",
     },
   };
 }

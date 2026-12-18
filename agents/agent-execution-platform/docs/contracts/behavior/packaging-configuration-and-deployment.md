@@ -50,6 +50,7 @@ Normative behavioral contract. Field definitions are owned by [domain schemas](.
   - [Initial frontend authorization surface](#initial-frontend-authorization-surface)
   - [Implementation and qualification boundary](#implementation-and-qualification-boundary)
 - [Deployment ownership observation — 2026-12-04](#deployment-ownership-observation--2026-12-04)
+- [Fixed Knowledge and Memory installation custody](#fixed-knowledge-and-memory-installation-custody)
 
 ## Ownership and publication matrix
 
@@ -236,8 +237,9 @@ The [capability administration contract](capability-registration-and-configurati
 ## Declarative configuration contract
 
 Required `DeploymentProfile.spec.agent_budget_profiles` supplies strict
-`AgentBudgetProfile` records with unique IDs and parallel-child limits no higher
-than total children. Required `spec.distributed_execution` supplies
+`AgentBudgetProfile` records with unique IDs, required exact max_model_calls from
+1 through 10000 and parallel-child limits no higher than total children. Model-call
+ceilings remain independent of model steps and tool calls. Required `spec.distributed_execution` supplies
 `DistributedExecutionPolicy`: release-bounded lifetime graph ceilings and positive
 project <= tenant <= global pending-Run limits. `spec.resource_management` remains
 the required resource policy. Compile these together with agent/template bindings;
@@ -354,14 +356,15 @@ The [typed packaging catalog](../packaging.json), validated by its [schema](../s
 
 Temporal's current built-in JWT claim mapping and coarse reader/writer/admin authorization do not express the selected mTLS role separation. A write role includes both ordinary workflow operations and recovery operations. The custom assembly maps verified certificate chains and exact SANs to approved workload identities, namespaces and explicit full-RPC allowlists. Unknown methods, unknown certificates, missing roles and namespace mismatches deny by default. Relay, Activity/workflow workers, observers, release operators and recovery operators receive distinct permissions. Internal server/bootstrap/health/streaming calls have explicit qualified identities and rules; they must not accidentally inherit an external admin path. Every server upgrade reviews the upstream RPC/permission diff and reruns positive internal-operation and negative role tests. Retain upstream UI/admin-tools/schema tooling and Helm chart with the custom server image override. Exact selected-release extension APIs and build support remain gates. [Temporal authorizer](https://github.com/temporalio/temporal/blob/main/common/authorization/default_authorizer.go), [claim mapper](https://github.com/temporalio/temporal/blob/main/common/authorization/default_jwt_claim_mapper.go), [server options](https://docs.temporal.io/references/server-options).
 
-| First-party chart | Owned resources and release instances |
+| Product chart profile | Owned resources and release instances |
 | --- | --- |
-| `aep-foundation` | Static shared-service namespaces, quotas and namespace-wide default-deny NetworkPolicies. No workload service accounts, workload RBAC or allow policies. |
-| `aep-core` | Frontend, API, Slack ingress, relay, knowledge, session controller and model gateway; separate Deployments/identities. |
-| `aep-integrations` | Separately permissioned effect writers/notifier, governed adapters, trusted GitHub workload, optional decoder and site gateway. |
-| `aep-workers` | Workflow/Activity workers; one release per retained immutable build, separate identities and queues. C-20 creates separately leased C-21 runtime Pods from the runtime-content template, outside the workers release. Global admission spans retained builds. |
-| `aep-lifecycle-jobs` | Explicit migration, bootstrap, configuration import, verification and controlled recovery Jobs. Each operation has its own identity and completion ledger. |
-| `aep-site-connector` | One connector release per enabled Kubernetes site. |
+| `aep` central | First-party service Deployments, every candidate/retained worker build, quotas and default-deny policies in the five declared static namespaces. Logical lifecycle and readiness steps remain distinct. |
+| `aep` connector | One closed connector-only release per enabled Kubernetes site. |
+| `aep` lifecycle | One immutable finite operation/attempt Job release for migration, bootstrap, import, verification, activation or recovery. No business scheduler or polling Deployment. |
+
+Upstream operators and service charts remain separately owned releases. Retained
+Namespaces, Lease and protected receipts belong to installation lifecycle custody.
+C-20 creates separately leased C-21 runtime Pods outside all chart profiles.
 
 The foundation compiler's required `DeploymentProfile.spec.namespace_quotas`
 contains explicit aggregate allocations for `control`, `integrations`, `data`,
@@ -685,17 +688,15 @@ Proposed tool operations are validate, plan, install, upgrade, status, verify an
 
 The first apply may create only the approved deployment-control namespace and coordination resource through an idempotent create-if-absent bootstrap; an object owned by another deployment is a collision. It then acquires one lease/lock per deployment before any component mutation, records the target cluster identity and desired release/configuration digests, and uses bounded per-phase waits. Before application PostgreSQL exists, retain nonsecret phase receipts in a protected deployment-control namespace; later mirror deployment history into the application audit registry without changing resource ownership. Receipts are hints: after interruption, compare actual resources, release identity, migration ledger and authoritative postconditions before resuming. Reject a different target or unresolved concurrent writer.
 
-For the selected first foundation-apply profile, that deployment-control namespace
-is the existing `DeploymentProfile.spec.namespace_bindings.control`. The installer
-owns its Namespace, Lease and nonsecret receipt objects. The foundation chart
-owns only the other four static Namespaces plus quotas/default-deny policies in
-all five namespaces; its release namespace stays control. Existing complete
-release/plan validation and protected target/owner checks remain mandatory.
-The earlier offline fifteen-object chart proof is historical. Its single
-fourteen-object successor now passes focused source and ordinary installed-wheel
-render checks; actual bootstrap/application and cluster enforcement remain open.
-No additional namespace binding, lifecycle unit, force-adoption option or dual
-rendering path is introduced.
+The deployment-control namespace remains the existing
+`DeploymentProfile.spec.namespace_bindings.control`. Minimal delivery bootstrap
+precedes finite installation reservation. Retained lifecycle custody owns all five
+static Namespaces, the stable Lease and protected receipts; the central chart
+owns only their quotas/policies and selected service placements. Ordinary Helm
+cleanup cannot remove installation custody. Source/manifest/plan validation and
+protected target/owner checks remain mandatory. Earlier standalone chart proofs
+are predecessor evidence; complete bootstrap/application and cluster enforcement
+remain unqualified.
 
 On lock loss, stop starting mutations and reconcile already submitted operations. A Kubernetes Lease is coordination, not a fence for an already in-flight database job or Helm process; prove earlier writers/jobs are quiescent and use database locks/idempotent operation IDs before taking over. A failed phase stops dependent work. Do not promise transactionality across Helm releases or automatically uninstall databases to compensate for a later failure.
 
@@ -1134,3 +1135,36 @@ Sources: [object UIDs](https://kubernetes.io/docs/concepts/overview/working-with
 [Job duplicate execution](https://kubernetes.io/docs/concepts/workloads/controllers/job/),
 [current GET semantics](https://kubernetes.io/docs/reference/using-api/api-concepts/#semantics-for-get-and-list),
 [Lease fields](https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/lease-v1/).
+
+## Fixed Knowledge and Memory installation custody
+
+The selected domain chooses a fixed source profile, never permission or a caller
+runner. Separately protected domain database/schema authorities join the genuine
+original installation and journal, signed profile/binding, exact schema artifact
+and selected ordinary wheel. Knowledge and Memory manifests retain unchanged
+M1/M2 and postconditions 1. Their ordinary packaged inventories and signed schema
+catalog entries depend on the exact `wheel:aep-python` instance.
+
+The composed application profile requires migration 66 and postconditions 16.
+M66 registers the accepted empty mandatory-duty assignment schema and adds its
+fixed catalog verification.
+M65 creates empty Case-worker bindings after M64 duty-policy storage and M63
+defaults. Current catalog verification includes exact Case, assignment, policy and defaults
+predicates without creating enrollment or authored originals. Dispatch verifies
+the actual contiguous ledger prefix, executes only missing units, and verifies
+the fixed current catalog on completion and replay without replaying historical
+DDL. Full installation verification retains the additional immutable checksum,
+origin and seal checks. All M1–M64 metadata and source closures remain unchanged.
+
+Fresh absent-schema creation commits immutable checksums and schema provenance
+with an empty domain-original relation. A separate witnessed database transition
+inserts the complete original plus original journal locator. Neither phase
+invents application platform tables, enrollment or allocation-purpose authority.
+Domain-separated witnesses preserve one dispatch and observation-only recovery;
+complete fixed catalog and exact canonical-byte readback are required.
+
+Available protected authority pairs, reservation and journal operations must be
+distinct and internally joined. No authoritative inventory of other workspaces
+is available at this interface, so global cross-workspace operation uniqueness
+remains a design/proof gap. Ambiguity fails closed. See the
+[implementation and evidence boundaries](../../development/domain-installation-custody.md).

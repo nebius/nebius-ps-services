@@ -1407,6 +1407,360 @@
         }
       },
       "valid": true
+    },
+    {
+      "name": "repository-review-valid",
+      "definition": "NativeResourceReviewDeclaration",
+      "value": {
+        "binding": {
+          "tenant_id": "tenant-fixture",
+          "application_project_id": "project-fixture",
+          "environment_id": "test",
+          "resource_kind": "repository_binding",
+          "resource_id": "repository-fixture",
+          "revision": 1,
+          "configuration_digest": "7155d12e9be887fcad44a858e8c72c4eefc21cdd46ab3e128db2b3ca87cf7beb"
+        },
+        "configuration": {
+          "connection_id": "declared-git",
+          "provider_api_connection_id": null,
+          "repository_resource_id": "declared-repository",
+          "allowed_refs": [
+            "refs/heads/main"
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "repository-review-wrong-kind",
+      "definition": "NativeResourceReviewDeclaration",
+      "value": {
+        "binding": {
+          "tenant_id": "tenant-fixture",
+          "application_project_id": "project-fixture",
+          "environment_id": "test",
+          "resource_kind": "native_integration_profile",
+          "resource_id": "repository-fixture",
+          "revision": 1,
+          "configuration_digest": "7155d12e9be887fcad44a858e8c72c4eefc21cdd46ab3e128db2b3ca87cf7beb"
+        },
+        "configuration": {
+          "connection_id": "declared-git",
+          "provider_api_connection_id": null,
+          "repository_resource_id": "declared-repository",
+          "allowed_refs": [
+            "refs/heads/main"
+          ]
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "repository-review-embedded-environment",
+      "definition": "NativeResourceReviewDeclaration",
+      "value": {
+        "binding": {
+          "tenant_id": "tenant-fixture",
+          "application_project_id": "project-fixture",
+          "environment_id": "test",
+          "resource_kind": "repository_binding",
+          "resource_id": "repository-fixture",
+          "revision": 1,
+          "configuration_digest": "7155d12e9be887fcad44a858e8c72c4eefc21cdd46ab3e128db2b3ca87cf7beb"
+        },
+        "configuration": {
+          "connection_id": "declared-git",
+          "provider_api_connection_id": null,
+          "repository_resource_id": "declared-repository",
+          "allowed_refs": [
+            "refs/heads/main"
+          ],
+          "environment_id": "test"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "repository-review-extra",
+      "definition": "NativeResourceReviewDeclaration",
+      "value": {
+        "binding": {
+          "tenant_id": "tenant-fixture",
+          "application_project_id": "project-fixture",
+          "environment_id": "test",
+          "resource_kind": "repository_binding",
+          "resource_id": "repository-fixture",
+          "revision": 1,
+          "configuration_digest": "7155d12e9be887fcad44a858e8c72c4eefc21cdd46ab3e128db2b3ca87cf7beb"
+        },
+        "configuration": {
+          "connection_id": "declared-git",
+          "provider_api_connection_id": null,
+          "repository_resource_id": "declared-repository",
+          "allowed_refs": [
+            "refs/heads/main"
+          ]
+        },
+        "approved": true
+      },
+      "valid": false
+    },
+    {
+      "name": "repository-review-unsafe-revision",
+      "definition": "NativeResourceReviewDeclaration",
+      "value": {
+        "binding": {
+          "tenant_id": "tenant-fixture",
+          "application_project_id": "project-fixture",
+          "environment_id": "test",
+          "resource_kind": "repository_binding",
+          "resource_id": "repository-fixture",
+          "revision": 9007199254740992,
+          "configuration_digest": "7155d12e9be887fcad44a858e8c72c4eefc21cdd46ab3e128db2b3ca87cf7beb"
+        },
+        "configuration": {
+          "connection_id": "declared-git",
+          "provider_api_connection_id": null,
+          "repository_resource_id": "declared-repository",
+          "allowed_refs": [
+            "refs/heads/main"
+          ]
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "repository-review-artifact-kind",
+      "definition": "NativeResourceReviewDeclaration",
+      "value": {
+        "binding": {
+          "tenant_id": "tenant-fixture",
+          "application_project_id": "project-fixture",
+          "environment_id": "test",
+          "resource_kind": "artifact_destination",
+          "resource_id": "repository-fixture",
+          "revision": 1,
+          "configuration_digest": "7155d12e9be887fcad44a858e8c72c4eefc21cdd46ab3e128db2b3ca87cf7beb"
+        },
+        "configuration": {
+          "connection_id": "declared-git",
+          "provider_api_connection_id": null,
+          "repository_resource_id": "declared-repository",
+          "allowed_refs": [
+            "refs/heads/main"
+          ]
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "artifact-review-oci-image",
+      "definition": "NativeResourceReviewDeclaration",
+      "value": {
+        "binding": {
+          "tenant_id": "tenant-fixture",
+          "application_project_id": "project-fixture",
+          "environment_id": "test",
+          "resource_kind": "artifact_destination",
+          "resource_id": "destination-fixture",
+          "revision": 1,
+          "configuration_digest": "2d256b6f6064cac02a0979821bb3127220bc4b24229d6136f822714e27b017e2"
+        },
+        "configuration": {
+          "connection_id": "declared-registry",
+          "repository_resource_id": "declared-namespace",
+          "artifact_kind": "oci_image",
+          "visibility": "public",
+          "conflict_control": "server_immutable"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "artifact-review-oci-chart",
+      "definition": "NativeResourceReviewDeclaration",
+      "value": {
+        "binding": {
+          "tenant_id": "tenant-fixture",
+          "application_project_id": "project-fixture",
+          "environment_id": "test",
+          "resource_kind": "artifact_destination",
+          "resource_id": "destination-fixture",
+          "revision": 1,
+          "configuration_digest": "7de9d11f2e9f9386e40a122196da3517546cf32916decb4bf45e4e7dc1a56187"
+        },
+        "configuration": {
+          "connection_id": "declared-registry",
+          "repository_resource_id": "declared-namespace",
+          "artifact_kind": "oci_chart",
+          "visibility": "public",
+          "conflict_control": "server_immutable"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "artifact-review-helm-chart",
+      "definition": "NativeResourceReviewDeclaration",
+      "value": {
+        "binding": {
+          "tenant_id": "tenant-fixture",
+          "application_project_id": "project-fixture",
+          "environment_id": "test",
+          "resource_kind": "artifact_destination",
+          "resource_id": "destination-fixture",
+          "revision": 1,
+          "configuration_digest": "08cec16b9abb3e3e54a22651214d3fd79d2718f2f59e5362ebdf98bca490537c"
+        },
+        "configuration": {
+          "connection_id": "declared-registry",
+          "repository_resource_id": "declared-namespace",
+          "artifact_kind": "helm_chart",
+          "visibility": "public",
+          "conflict_control": "server_immutable"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "artifact-review-release-asset",
+      "definition": "NativeResourceReviewDeclaration",
+      "value": {
+        "binding": {
+          "tenant_id": "tenant-fixture",
+          "application_project_id": "project-fixture",
+          "environment_id": "test",
+          "resource_kind": "artifact_destination",
+          "resource_id": "destination-fixture",
+          "revision": 1,
+          "configuration_digest": "0ebfbd79571c8c623e9c21a8dad1470dfb3b6ab6dda1d83290a570e6d6367e09"
+        },
+        "configuration": {
+          "connection_id": "declared-registry",
+          "repository_resource_id": "declared-namespace",
+          "artifact_kind": "release_asset",
+          "visibility": "public",
+          "conflict_control": "server_immutable"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "artifact-review-wrong-kind",
+      "definition": "NativeResourceReviewDeclaration",
+      "value": {
+        "binding": {
+          "tenant_id": "tenant-fixture",
+          "application_project_id": "project-fixture",
+          "environment_id": "test",
+          "resource_kind": "repository_binding",
+          "resource_id": "destination-fixture",
+          "revision": 1,
+          "configuration_digest": "2d256b6f6064cac02a0979821bb3127220bc4b24229d6136f822714e27b017e2"
+        },
+        "configuration": {
+          "connection_id": "declared-registry",
+          "repository_resource_id": "declared-namespace",
+          "artifact_kind": "oci_image",
+          "visibility": "public",
+          "conflict_control": "server_immutable"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "artifact-review-embedded-environment",
+      "definition": "NativeResourceReviewDeclaration",
+      "value": {
+        "binding": {
+          "tenant_id": "tenant-fixture",
+          "application_project_id": "project-fixture",
+          "environment_id": "test",
+          "resource_kind": "artifact_destination",
+          "resource_id": "destination-fixture",
+          "revision": 1,
+          "configuration_digest": "2d256b6f6064cac02a0979821bb3127220bc4b24229d6136f822714e27b017e2"
+        },
+        "configuration": {
+          "connection_id": "declared-registry",
+          "repository_resource_id": "declared-namespace",
+          "artifact_kind": "oci_image",
+          "visibility": "public",
+          "conflict_control": "server_immutable",
+          "environment_id": "test"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "artifact-review-forged-evidence",
+      "definition": "NativeResourceReviewDeclaration",
+      "value": {
+        "binding": {
+          "tenant_id": "tenant-fixture",
+          "application_project_id": "project-fixture",
+          "environment_id": "test",
+          "resource_kind": "artifact_destination",
+          "resource_id": "destination-fixture",
+          "revision": 1,
+          "configuration_digest": "2d256b6f6064cac02a0979821bb3127220bc4b24229d6136f822714e27b017e2"
+        },
+        "configuration": {
+          "connection_id": "declared-registry",
+          "repository_resource_id": "declared-namespace",
+          "artifact_kind": "oci_image",
+          "visibility": "public",
+          "conflict_control": "server_immutable",
+          "conflict_evidence_ref": "forged"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "artifact-review-unsafe-revision",
+      "definition": "NativeResourceReviewDeclaration",
+      "value": {
+        "binding": {
+          "tenant_id": "tenant-fixture",
+          "application_project_id": "project-fixture",
+          "environment_id": "test",
+          "resource_kind": "artifact_destination",
+          "resource_id": "destination-fixture",
+          "revision": 9007199254740992,
+          "configuration_digest": "2d256b6f6064cac02a0979821bb3127220bc4b24229d6136f822714e27b017e2"
+        },
+        "configuration": {
+          "connection_id": "declared-registry",
+          "repository_resource_id": "declared-namespace",
+          "artifact_kind": "oci_image",
+          "visibility": "public",
+          "conflict_control": "server_immutable"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "artifact-review-missing-intent",
+      "definition": "NativeResourceReviewDeclaration",
+      "value": {
+        "binding": {
+          "tenant_id": "tenant-fixture",
+          "application_project_id": "project-fixture",
+          "environment_id": "test",
+          "resource_kind": "artifact_destination",
+          "resource_id": "destination-fixture",
+          "revision": 1,
+          "configuration_digest": "2d256b6f6064cac02a0979821bb3127220bc4b24229d6136f822714e27b017e2"
+        },
+        "configuration": {
+          "connection_id": "declared-registry",
+          "repository_resource_id": "declared-namespace",
+          "artifact_kind": "oci_image",
+          "conflict_control": "server_immutable"
+        }
+      },
+      "valid": false
     }
   ],
   "connection": {

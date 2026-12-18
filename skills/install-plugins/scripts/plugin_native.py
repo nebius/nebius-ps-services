@@ -81,18 +81,22 @@ def selector(value):
 
 def remote_source(value, ref=None):
     if re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", value):
+        if value.startswith((".", "-")) or value.split("/")[1] in {".", ".."}:
+            raise InstallError("INVALID_SOURCE", "Use a GitHub owner/repo or a remote Git URL")
         result = value
     elif value.startswith("git@") and re.fullmatch(r"git@[A-Za-z0-9.-]+:[A-Za-z0-9_./-]+", value):
         result = value
     else:
         parsed = urlsplit(value)
-        if (parsed.scheme not in {"https", "ssh"} or not parsed.hostname
-                or parsed.password or parsed.query or parsed.fragment
-                or parsed.scheme == "https" and parsed.username):
+        if (parsed.scheme not in {"https", "ssh"} or not parsed.hostname or not parsed.path.strip("/")
+                or parsed.password is not None or parsed.query or parsed.fragment
+                or re.search(r"[\s\x00-\x1f\x7f]", value)
+                or parsed.scheme == "https" and parsed.username is not None):
             raise InstallError("INVALID_SOURCE", "Use a credential-free HTTPS/SSH Git URL or owner/repo")
         result = value
-    if ref is not None and (not ref or ref.startswith("-") or re.search(r"[\s~^:?*\[\\]", ref)
-                            or ".." in ref or "@{" in ref):
+    if ref is not None and (not ref or ref.startswith("-") or re.search(r"[\s~^:?*\[\\\x00-\x1f\x7f]", ref)
+                            or ".." in ref or "@{" in ref or ref.endswith(".") or ref == "@"
+                            or any(not part or part.startswith(".") or part.endswith(".lock") for part in ref.split("/"))):
         raise InstallError("INVALID_REF", "Invalid Git ref")
     return result
 

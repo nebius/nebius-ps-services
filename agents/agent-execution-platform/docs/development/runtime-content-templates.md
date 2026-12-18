@@ -60,7 +60,17 @@ a standalone Kubernetes resource. It intentionally supplies no namespace, Pod
 name or service-account name. **C-20 must bind the exact ready project execution
 binding and dedicated coordinator service account before creating a Pod; omission
 must never select Kubernetes' default service account.** Current task, epoch,
-lease and capabilities also remain controller obligations.
+lease and capabilities also remain controller obligations. The separate
+[placement check](../../src/ai_support/project_execution.py) compares the
+current owner records, service identity, network policy and quota evidence
+before returning coordinates. A matching name cannot replace the original
+namespace UID. Before binding, supply the unchanged canonical document,
+its independently approved digest and the original release manifest bytes
+to the application [content check](../../src/ai_support/coordinator_content.py).
+It checks placement, the launch image, the deployed runtime profile and the
+full template. The controller must preserve the reviewed content through
+binding, enforce admission and verify credential and metadata isolation
+on the running workload.
 
 No shipped C-21 image currently implements the declared agent-coordinator
 entrypoint. Authenticated provenance, image command/non-root USER/group and

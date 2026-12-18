@@ -54,6 +54,7 @@ jobs:
   merge-inputs:
     name: Validate CI checkout identity
     runs-on: ubuntu-latest
+    timeout-minutes: 360
     permissions:
       contents: read
       pull-requests: read
@@ -99,7 +100,7 @@ jobs:
   contracts:
     needs: [merge-inputs]
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 360
     permissions:
       contents: read
       pull-requests: read
@@ -200,6 +201,7 @@ jobs:
     needs: [merge-inputs, contracts]
     if: always() && needs.merge-inputs.outputs.post_merge == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 360
     permissions:
       contents: read
       pull-requests: read

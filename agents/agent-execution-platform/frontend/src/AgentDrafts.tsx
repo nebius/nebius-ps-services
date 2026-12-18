@@ -1,7 +1,21 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { AgentPromptCaching, useAgentCacheModel } from "./PromptCaching";
+import {
+  checkSelection,
+  readCacheModel,
+  sameChoice,
+} from "./lib/prompt-cache-selection";
+import { AgentDraftSteps } from "./AgentDraftSteps";
+import { DraftAccessReview } from "./DraftAccessReview";
 import { AgentDraftCapabilities } from "./AgentDraftCapabilities";
+import { AgentToolSetupAction } from "./AgentToolSetupAction";
+import { opaqueIdentity } from "./lib/session-outcomes";
 import type { SessionView } from "./lib/contracts";
-import { isRetryWindowOpen, RequestError } from "./lib/session";
+import {
+  boundedRetryWindow,
+  isRetryWindowOpen,
+  RequestError,
+} from "./lib/session";
 import type { createSessionClient, RetryWindow } from "./lib/session";
 import { validateSpecialistContract } from "./lib/specialist-contracts";
 import type { SpecialistContracts } from "./lib/specialist-contracts";
@@ -10,6 +24,7 @@ import {
   savedDraftSettings,
   validateAuthoringOptions,
 } from "./lib/agent-authoring";
+import { authoringContent, authoringDigest } from "./lib/authoring-digest";
 import type {
   AuthoringOptions,
   SavedDraftCapabilities,
@@ -45,13 +60,12 @@ type PendingCheck = {
   resolve: () => void;
 };
 
-function settingsContent(value: Settings): string {
-  return JSON.stringify(value, (_key, item: unknown) =>
-    item && typeof item === "object" && !Array.isArray(item)
-      ? Object.fromEntries(
-          Object.entries(item).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
-        )
-      : item,
+function isDisabled(record: Agent): boolean {
+  return (
+    record.state === "disabled" &&
+    record.active_revision === null &&
+    record.blocking_codes.length === 1 &&
+    record.blocking_codes[0] === "agent_disabled"
   );
 }
 
@@ -60,11 +74,8 @@ function matchesDisabled(record: Agent, expected: Agent): boolean {
     record.revision === expected.revision &&
     record.candidate_digest === expected.candidate_digest &&
     record.created_at === expected.created_at &&
-    record.state === "disabled" &&
-    record.active_revision === null &&
-    record.blocking_codes.length === 1 &&
-    record.blocking_codes[0] === "agent_disabled" &&
-    settingsContent(record.settings) === settingsContent(expected.settings)
+    isDisabled(record) &&
+    authoringContent(record.settings) === authoringContent(expected.settings)
   );
 }
 
@@ -72,10 +83,12 @@ export function AgentDrafts({
   client,
   session,
   refreshAccess,
+  requestedAgentId,
 }: {
   client: ReturnType<typeof createSessionClient>;
   session: SessionView;
   refreshAccess: () => Promise<void>;
+  requestedAgentId?: string;
 }) {
   const permissions = session.project_permissions;
   const canRead =
@@ -92,6 +105,7 @@ export function AgentDrafts({
     permissions?.authorization_revision,
     canRead,
     canManage,
+    permissions?.permissions.includes("project.models.read"),
   ]);
   const base = `/v1/tenants/${encodeURIComponent(session.tenant_id ?? "")}/projects/${encodeURIComponent(permissions?.application_project_id ?? "")}/agents`;
   const version = useRef(0);
@@ -114,7 +128,12 @@ export function AgentDrafts({
   const [step, setStep] = useState<"purpose" | "capabilities" | "review">(
     "purpose",
   );
-  const [pending, setPending] = useState<PendingSave | null>(null);
+  const [pending, setPending] = useState<
+    (PendingSave & { operation: symbol }) | null
+  >(null);
+  const unresolved = useSyncExternalStore(client.subscribeAgentEdits, () =>
+    agent ? client.agentEdit(session, agent.agent_definition_id) : null,
+  );
   const [pendingCheck, setPendingCheck] = useState<PendingCheck | null>(null);
   const [checkBlocked, setCheckBlocked] = useState(() =>
     client.hasUnconfirmedCreate("agent-validation"),
@@ -124,13 +143,31 @@ export function AgentDrafts({
   const [unavailable, setUnavailable] = useState(false);
   const [message, setMessage] = useState("");
 
+  const cache = useAgentCacheModel(
+    client,
+    session,
+    agent,
+    canRead && loadedScope === scope && !unavailable && step !== "purpose",
+  );
+  const selection = settings?.model_selection;
+  const cacheChanged = Boolean(
+    selection &&
+    !sameChoice(
+      selection.caching,
+      agent?.settings.model_selection?.caching ?? null,
+    ),
+  );
+
   function checked(value: unknown, identity?: string): Agent {
     const record = validateSpecialistContract("AgentDefinition", value);
     if (
       record.tenant_id !== session.tenant_id ||
       record.application_project_id !== permissions?.application_project_id ||
-      record.agent_definition_id === "." ||
-      record.agent_definition_id === ".." ||
+      !opaqueIdentity(record.agent_definition_id) ||
+      !Number.isSafeInteger(record.revision) ||
+      (record.active_revision !== null &&
+        (!Number.isSafeInteger(record.active_revision) ||
+          record.active_revision > record.revision)) ||
       (identity !== undefined && record.agent_definition_id !== identity)
     )
       throw new Error("Wrong agent scope");
@@ -187,7 +224,8 @@ export function AgentDrafts({
       if (cursor) query.set("cursor", cursor);
       void client
         .query(["agent-drafts", cursor], `${base}?${query}`)
-        .then(({ value }) => {
+        .then(({ value, status }) => {
+          if (status !== 200) throw new Error("Unexpected draft list status");
           const result = validateSpecialistContract(
             "AgentDefinitionPage",
             value,
@@ -200,7 +238,10 @@ export function AgentDrafts({
               (result.items.length === 0 || result.next_cursor === cursor))
           )
             throw new Error("Invalid agent page");
-          if (version.current === admitted) setPage(result);
+          if (version.current === admitted) {
+            setPage(result);
+            if (requestedAgentId) void open(requestedAgentId, true);
+          }
         })
         .catch(() => {
           if (version.current === admitted)
@@ -216,7 +257,16 @@ export function AgentDrafts({
       window.removeEventListener("pagehide", invalidateRetry);
       window.removeEventListener("pageshow", invalidateRetry);
     };
-  }, [client, session, scope, cursor, base, canRead, refresh]);
+  }, [
+    client,
+    session,
+    scope,
+    cursor,
+    base,
+    canRead,
+    refresh,
+    requestedAgentId,
+  ]);
 
   useEffect(() => {
     const update = () =>
@@ -225,10 +275,12 @@ export function AgentDrafts({
     return client.subscribeCreates(update);
   }, [client, session]);
 
+  // Both steps consume the same declared options. Advancing to Review
+  // must not invalidate an in-flight read for this editor and project.
+  const needsOptions = step === "capabilities" || step === "review";
   useEffect(() => {
     const admitted = ++optionsVersion.current;
-    if (step !== "capabilities" || !canRead || !canManage || unavailable)
-      return;
+    if (!needsOptions || !canRead || !canManage || unavailable) return;
     setOptions(null);
     setOptionsFailed(false);
     void client
@@ -236,7 +288,9 @@ export function AgentDrafts({
         ["agent-authoring-options"],
         `${base.slice(0, -"/agents".length)}/agent-authoring-options`,
       )
-      .then(({ value }) => {
+      .then(({ value, status }) => {
+        if (status !== 200)
+          throw new Error("Unexpected authoring options status");
         const checked = validateAuthoringOptions(value, {
           tenant: session.tenant_id!,
           project: permissions!.application_project_id!,
@@ -257,13 +311,18 @@ export function AgentDrafts({
     base,
     canRead,
     canManage,
-    step,
+    needsOptions,
     unavailable,
     optionsRefresh,
   ]);
 
-  async function open(identity: string) {
+  async function open(identity: string, resumeTools = false) {
     if (working.current || !canRead || unavailable) return;
+    if (!opaqueIdentity(identity)) {
+      setMessage("This agent reference is unavailable.");
+      return;
+    }
+    const prior = client.agentEdit(session, identity);
     const sameAgent = agent?.agent_definition_id === identity;
     const knownRevision = Math.max(
       sameAgent ? agent.revision : 0,
@@ -282,16 +341,16 @@ export function AgentDrafts({
       optionsVersion.current += 1;
     }
     try {
-      const record = checked(
-        (
-          await client.query(
-            ["agent-draft", identity],
-            `${base}/${encodeURIComponent(identity)}`,
-          )
-        ).value,
-        identity,
+      const response = await client.query(
+        ["agent-draft", identity],
+        `${base}/${encodeURIComponent(identity)}`,
       );
+      if (response.status !== 200)
+        throw new Error("Unexpected draft detail status");
+      const record = checked(response.value, identity);
       if (admitted !== version.current) return;
+      if (client.agentEdit(session, identity) !== prior)
+        throw new Error("Draft command changed during the read");
       if (record.revision < knownRevision)
         throw new Error("Older agent projection");
       if (pendingCheck) {
@@ -300,9 +359,28 @@ export function AgentDrafts({
         );
         return;
       }
+      const advanced = prior && record.revision > prior.revision;
+      if (
+        advanced &&
+        authoringDigest(record.settings) !== record.candidate_digest
+      )
+        throw new Error("Unverified successor settings");
       const observedDisabled =
-        pending?.kind === "disable" &&
-        matchesDisabled(record, pending.expected);
+        pending?.kind === "disable"
+          ? matchesDisabled(record, pending.expected)
+          : prior?.kind === "disable" &&
+            record.revision === prior.revision &&
+            isDisabled(record);
+      if (
+        prior &&
+        !pending &&
+        (record.revision < prior.revision ||
+          (record.revision === prior.revision &&
+            (record.candidate_digest !== prior.candidateDigest ||
+              record.created_at !== prior.createdAt ||
+              authoringDigest(record.settings) !== prior.candidateDigest)))
+      )
+        throw new Error("Earlier draft identity changed");
       if (
         pending &&
         record.revision <= pending.body.expected_revision &&
@@ -315,13 +393,16 @@ export function AgentDrafts({
         );
         return;
       }
+      if (prior && (observedDisabled || advanced)) {
+        if (!client.resolveAgentEdit(prior.operation)) return;
+      }
       setAgent(record);
       setSettings(structuredClone(record.settings));
       setCapabilities(savedDraftCapabilities(record.settings));
       setPending(null);
       setCheckNeedsRefresh(false);
-      setStep("purpose");
-      if (pending)
+      setStep(resumeTools ? "capabilities" : "purpose");
+      if (prior && (observedDisabled || advanced))
         setMessage(
           observedDisabled
             ? "The current saved agent is disabled. Review it before making further changes."
@@ -366,6 +447,21 @@ export function AgentDrafts({
         ].some((value) => value.includes("\x00"))
       )
         throw new Error("Invalid purpose");
+      if (next === "review" && cacheChanged && selection) {
+        try {
+          if (!cache.model) throw new Error("Unavailable model");
+          checkSelection(
+            cache.model,
+            selection.configuration_id,
+            selection.caching,
+          );
+        } catch {
+          setMessage(
+            "Check the current model or discard the caching change before review.",
+          );
+          return;
+        }
+      }
       if (next === "review")
         setSettings(
           savedDraftSettings(settings, agent.settings, capabilities, options),
@@ -381,7 +477,7 @@ export function AgentDrafts({
     }
   }
 
-  async function submit(request: PendingSave) {
+  async function submit(request: PendingSave, retry?: symbol) {
     if (
       !agent ||
       !canManage ||
@@ -392,21 +488,46 @@ export function AgentDrafts({
       checkNeedsRefresh
     )
       return;
+    let operation: symbol;
+    try {
+      if (retry) {
+        if (
+          client.agentEdit(session, agent.agent_definition_id)?.operation !==
+            retry ||
+          !isRetryWindowOpen(request.retryWindow)
+        )
+          return;
+        operation = retry;
+      } else {
+        operation = client.beginAgentEdit(session, agent.agent_definition_id, {
+          kind: request.kind,
+          revision: agent.revision,
+          candidateDigest: agent.candidate_digest,
+          createdAt: agent.created_at,
+        }).operation;
+      }
+    } catch {
+      setMessage(
+        "Check the current saved revision before submitting a draft command.",
+      );
+      return;
+    }
     const admitted = version.current;
     const retryEpoch = retryGeneration.current;
     working.current = true;
     setBusy(true);
-    setPending(request);
+    setPending({ ...request, operation });
     setMessage("");
-    let retryWindow = request.retryWindow;
+    let advertised: RetryWindow | null = null;
     try {
       const result = await client.mutate(
         request.path,
         request.body,
         request.key,
       );
-      retryWindow =
-        retryEpoch === retryGeneration.current ? result.retryWindow : null;
+      advertised = result.retryWindow;
+      if (result.status !== 200)
+        throw new Error("Unexpected draft command status");
       const record = checked(result.value, agent.agent_definition_id);
       if (request.kind === "disable") {
         if (!matchesDisabled(record, request.expected))
@@ -414,11 +535,16 @@ export function AgentDrafts({
       } else if (
         record.revision !== request.body.expected_revision + 1 ||
         record.state !== "draft" ||
-        settingsContent(record.settings) !==
-          settingsContent(request.body.settings)
+        record.active_revision !== agent.active_revision ||
+        record.blocking_codes.length !== 1 ||
+        record.blocking_codes[0] !== "configuration_not_checked" ||
+        record.candidate_digest !== authoringDigest(request.body.settings) ||
+        authoringContent(record.settings) !==
+          authoringContent(request.body.settings)
       )
         throw new Error("Save response differs");
-      if (version.current !== admitted) return;
+      if (version.current !== admitted || !client.resolveAgentEdit(operation))
+        return;
       setAgent(record);
       setSettings(structuredClone(record.settings));
       setCapabilities(savedDraftCapabilities(record.settings));
@@ -442,11 +568,13 @@ export function AgentDrafts({
           : `Draft revision ${record.revision} saved. No work started.`,
       );
     } catch (error) {
-      if (version.current !== admitted) return;
-      if (
+      const rejected =
+        !retry &&
         error instanceof RequestError &&
-        (error.status === 422 || error.status === 413)
-      ) {
+        (error.status === 422 || error.status === 413);
+      if (rejected) client.resolveAgentEdit(operation);
+      if (version.current !== admitted) return;
+      if (rejected) {
         setPending(null);
         setStep("purpose");
         setMessage(
@@ -456,17 +584,16 @@ export function AgentDrafts({
         );
         return;
       }
-      if (error instanceof RequestError) {
-        if (error.status !== null && error.status >= 400 && error.status < 500)
-          retryWindow = null;
-        else if (
-          error.retryWindow !== null &&
-          retryEpoch === retryGeneration.current
-        )
-          retryWindow = error.retryWindow;
-      }
-      if (retryEpoch !== retryGeneration.current) retryWindow = null;
-      setPending({ ...request, retryWindow });
+      if (error instanceof RequestError)
+        advertised =
+          error.status !== null && error.status >= 400 && error.status < 500
+            ? null
+            : error.retryWindow;
+      const retryWindow =
+        retryEpoch === retryGeneration.current
+          ? boundedRetryWindow(request.retryWindow, advertised)
+          : null;
+      setPending({ ...request, operation, retryWindow });
       setMessage(
         error instanceof RequestError && error.status === 409
           ? "This revision conflicts with the saved draft. Check the latest revision and review it before editing."
@@ -482,8 +609,12 @@ export function AgentDrafts({
     }
   }
 
-  function save() {
+  async function save() {
     if (
+      working.current ||
+      !canRead ||
+      !canManage ||
+      step !== "review" ||
       !agent ||
       !settings ||
       !capabilities ||
@@ -510,6 +641,40 @@ export function AgentDrafts({
         },
       };
       validateSpecialistContract("AgentDefinitionRevision", request.body);
+      // Before a new write, compare the current server projection with the
+      // exact model shown in review. An uncertain retry keeps its original body.
+      if (cacheChanged && selection) {
+        const admitted = version.current;
+        working.current = true;
+        setBusy(true);
+        try {
+          if (!cache.model || !cache.access)
+            throw new Error("Unavailable model");
+          const live = await readCacheModel(
+            client,
+            { tenant: agent.tenant_id, project: agent.application_project_id },
+            selection.configuration_id,
+          );
+          if (admitted !== version.current) return;
+          if (authoringContent(live) !== authoringContent(cache.model))
+            throw new Error("Model changed");
+          checkSelection(live, selection.configuration_id, selection.caching);
+        } catch {
+          if (admitted === version.current) {
+            cache.invalidate();
+            setStep("capabilities");
+            setMessage(
+              "The model changed or could not be checked. Review prompt caching again before saving.",
+            );
+          }
+          return;
+        } finally {
+          if (admitted === version.current) {
+            working.current = false;
+            setBusy(false);
+          }
+        }
+      }
       void submit(request);
     } catch {
       setStep("capabilities");
@@ -553,7 +718,7 @@ export function AgentDrafts({
       );
       return;
     }
-    void submit(pending);
+    void submit(pending, pending.operation);
   }
 
   async function submitCheck(request: PendingCheck) {
@@ -572,15 +737,14 @@ export function AgentDrafts({
     setBusy(true);
     setPendingCheck(request);
     setMessage("");
-    let retryWindow = request.retryWindow;
+    let advertised: RetryWindow | null = null;
     try {
       const result = await client.mutate(
         request.path,
         request.body,
         request.key,
       );
-      retryWindow =
-        retryEpoch === retryGeneration.current ? result.retryWindow : null;
+      advertised = result.retryWindow;
       const record = checkedAgentResult(
         result.status,
         result.value,
@@ -620,16 +784,15 @@ export function AgentDrafts({
         );
         return;
       }
-      if (error instanceof RequestError) {
-        if (error.status !== null && error.status >= 400 && error.status < 500)
-          retryWindow = null;
-        else if (
-          error.retryWindow !== null &&
-          retryEpoch === retryGeneration.current
-        )
-          retryWindow = error.retryWindow;
-      }
-      if (retryEpoch !== retryGeneration.current) retryWindow = null;
+      if (error instanceof RequestError)
+        advertised =
+          error.status !== null && error.status >= 400 && error.status < 500
+            ? null
+            : error.retryWindow;
+      const retryWindow =
+        retryEpoch === retryGeneration.current
+          ? boundedRetryWindow(request.retryWindow, advertised)
+          : null;
       setPendingCheck({ ...request, uncertain: true, retryWindow });
       setMessage(
         "This configuration check could not be confirmed. Its outcome remains unknown; do not submit a new check.",
@@ -649,6 +812,7 @@ export function AgentDrafts({
       !canRead ||
       unavailable ||
       working.current ||
+      unresolved ||
       pending ||
       pendingCheck ||
       checkBlocked ||
@@ -691,12 +855,16 @@ export function AgentDrafts({
     agent &&
     settings &&
     capabilities &&
-    (settingsContent(settings) !== settingsContent(agent.settings) ||
+    (authoringContent(settings) !== authoringContent(agent.settings) ||
       JSON.stringify(capabilities) !==
         JSON.stringify(savedDraftCapabilities(agent.settings))),
   );
   const editingBlocked =
-    busy || Boolean(pending) || Boolean(pendingCheck) || checkNeedsRefresh;
+    busy ||
+    Boolean(unresolved) ||
+    Boolean(pending) ||
+    Boolean(pendingCheck) ||
+    checkNeedsRefresh;
 
   const resourceOption = options?.resource_profiles.find(
     (item) => item.profile_id === capabilities?.resource,
@@ -891,16 +1059,14 @@ export function AgentDrafts({
                     )}
                 </section>
               )}
-              {pending && (
+              {unresolved && (
                 <p>
-                  {pending.kind === "disable" ? "Disable" : "Save"} outcome
+                  {unresolved.kind === "disable" ? "Disable" : "Save"} outcome
                   unconfirmed. Editing is paused until the saved revision is
                   reconciled.
                 </p>
               )}
-              <p aria-label="Draft authoring steps">
-                Purpose → Capabilities → Review
-              </p>
+              <AgentDraftSteps step={step} label="Draft authoring steps" />
               {step === "purpose" ? (
                 <form
                   onSubmit={(event) => {
@@ -1020,9 +1186,10 @@ export function AgentDrafts({
                     <h5>Capabilities</h5>
                     <p>
                       Resource and budget references and requested usage limits
-                      and independent Safeguards requests can be revised here.
-                      Other selections remain as saved. Requested settings do
-                      not establish effective access or a checked configuration.
+                      and independent Safeguards requests can be revised here. A
+                      saved model can offer caching choices. Requested settings
+                      do not establish effective access or a checked
+                      configuration.
                     </p>
                     <dl>
                       <dt>Model</dt>
@@ -1030,6 +1197,40 @@ export function AgentDrafts({
                         {settings.model_selection
                           ? "A model is selected"
                           : "No model selected"}
+                        {selection && cache.access && (
+                          <AgentPromptCaching
+                            model={cache.model}
+                            reload={cache.reload}
+                            value={selection.caching}
+                            review={step === "review" || !canManage}
+                            disabled={editingBlocked}
+                            change={(caching) =>
+                              setSettings({
+                                ...settings,
+                                model_selection: { ...selection, caching },
+                              })
+                            }
+                          />
+                        )}
+                        {cacheChanged &&
+                          canManage &&
+                          step === "capabilities" && (
+                            <button
+                              type="button"
+                              disabled={editingBlocked}
+                              onClick={() => {
+                                setSettings({
+                                  ...settings,
+                                  model_selection: structuredClone(
+                                    agent.settings.model_selection,
+                                  ),
+                                });
+                                setMessage("");
+                              }}
+                            >
+                              Discard caching change
+                            </button>
+                          )}
                       </dd>
                       <dt>Tools &amp; knowledge</dt>
                       <dd>
@@ -1045,6 +1246,28 @@ export function AgentDrafts({
                       </dd>
                     </dl>
                     {step === "capabilities" && (
+                      <AgentToolSetupAction
+                        key={JSON.stringify([
+                          scope,
+                          agent.agent_definition_id,
+                          agent.revision,
+                        ])}
+                        client={client}
+                        session={session}
+                        agent={agent}
+                        disabled={
+                          editingBlocked ||
+                          unsaved ||
+                          checkBlocked ||
+                          !canManage
+                        }
+                        lockEditor={(locked) => {
+                          working.current = locked;
+                          setBusy(locked);
+                        }}
+                      />
+                    )}
+                    {step === "capabilities" && (
                       <AgentDraftCapabilities
                         settings={settings}
                         onChange={setSettings}
@@ -1052,18 +1275,13 @@ export function AgentDrafts({
                       />
                     )}
                     {step === "review" && (
-                      <p>
-                        Requested access ceilings: web{" "}
-                        {settings.safeguards.public_web}; files{" "}
-                        {settings.safeguards.workspace_files}; code{" "}
-                        {settings.safeguards.code_execution}; external changes{" "}
-                        {settings.safeguards.external_effects}; memory{" "}
-                        {settings.safeguards.memory}; background{" "}
-                        {settings.safeguards.background_eligible
-                          ? "requested"
-                          : "off"}
-                        . Requests grant no access and start no work.
-                      </p>
+                      <DraftAccessReview
+                        settings={settings}
+                        budget={budgetOption}
+                        loadingBudget={!options && !optionsFailed && canManage}
+                        revision={agent.revision}
+                        changed={unsaved}
+                      />
                     )}
                     {capabilities &&
                       (step === "capabilities" ? (
@@ -1269,7 +1487,11 @@ export function AgentDrafts({
                     Back to purpose
                   </button>
                   {step === "capabilities" ? (
-                    <button type="button" onClick={() => advance("review")}>
+                    <button
+                      type="button"
+                      disabled={editingBlocked}
+                      onClick={() => advance("review")}
+                    >
                       Review draft
                     </button>
                   ) : (

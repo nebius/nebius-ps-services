@@ -1,12 +1,68 @@
 """Migration 36: protected gateway designation, boot and immutable load receipts."""
 
+from contextlib import contextmanager
+
 from psycopg import sql
+from psycopg.pq import TransactionStatus
+
+
+@contextmanager
+def _global_model_validation(connection):
+    """Migration owner only, under the caller's atomic transaction/table lock.
+
+    Native initial FK validation under FORCE RLS can omit hidden predecessors.
+    The protected owner validates all rows while ordinary runtime policies stay
+    enabled. Restore FORCE before success; an aborted transaction must roll back.
+    No scoped actor, runtime role or caller-selected table enters this boundary.
+    """
+    if connection.info.transaction_status != TransactionStatus.INTRANS:
+        raise ValueError("Gateway migration requires an explicit transaction")
+    row = connection.execute(
+        "SELECT relowner=(SELECT oid FROM pg_roles WHERE rolname=current_user),"
+        "relrowsecurity,relforcerowsecurity FROM pg_class "
+        "WHERE oid='aep.project_model_configurations'::regclass"
+    ).fetchone()
+    if row != (True, True, True):
+        raise ValueError("Gateway migration requires its protected table owner")
+    connection.execute("ALTER TABLE aep.project_model_configurations NO FORCE ROW LEVEL SECURITY")
+    try:
+        yield
+    finally:
+        if connection.info.transaction_status == TransactionStatus.INTRANS:
+            connection.execute(
+                "ALTER TABLE aep.project_model_configurations FORCE ROW LEVEL SECURITY"
+            )
+
+
+def _validate_existing(connection):
+    # Replaying an already recorded M36 must also reject an orphan admitted by
+    # older initial validation; never manufacture an association or active head.
+    with _global_model_validation(connection):
+        invalid = connection.execute("""
+            SELECT EXISTS (
+              SELECT 1 FROM aep.project_model_configurations m
+              LEFT JOIN aep.model_gateway_load_heads g
+                ON (g.tenant_id,g.application_project_id,g.configuration_id,
+                    g.environment_id,g.configuration_revision) =
+                   (m.tenant_id,m.application_project_id,m.configuration_id,
+                    m.environment_id,m.active_revision)
+              WHERE m.active_revision IS NOT NULL AND g.active_load_id IS NULL
+            )
+        """).fetchone()[0]
+        if invalid:
+            connection.execute("""
+                DO $$ BEGIN RAISE EXCEPTION USING ERRCODE='23503',
+                  MESSAGE='Original active model lacks a gateway association'; END $$
+            """)
 
 
 def migrate_model_gateway(connection, ledger, runtime):
+    if connection.info.transaction_status != TransactionStatus.INTRANS:
+        raise ValueError("Gateway migration requires an explicit transaction")
     if connection.execute(
         sql.SQL("SELECT version FROM {} WHERE version=36").format(ledger)
     ).fetchone():
+        _validate_existing(connection)
         return
     for prerequisite in (15, 34, 35):
         if not connection.execute(
@@ -97,10 +153,10 @@ def migrate_model_gateway(connection, ledger, runtime):
                     "EXECUTE FUNCTION aep.guard_lifecycle_receipt()"
                 ).format(table)
             )
-    # Foreign-key integrity checks cover all rows even with FORCE RLS. Never
-    # discover or adopt historical active heads by a tenant-filtered SELECT.
-    # The reverse FK fails migration if any old active head lacks an association.
-    connection.execute("""
+    # Initial validation uses the migration owner's global row view. Ongoing
+    # deferred FK enforcement still protects ordinary runtime transactions.
+    with _global_model_validation(connection):
+        connection.execute("""
         ALTER TABLE aep.project_model_configurations
         ADD CONSTRAINT project_model_active_revision_key UNIQUE
             (tenant_id,application_project_id,configuration_id,environment_id,active_revision);
@@ -116,5 +172,5 @@ def migrate_model_gateway(connection, ledger, runtime):
         REFERENCES aep.model_gateway_load_heads
             (tenant_id,application_project_id,configuration_id,environment_id,configuration_revision)
         DEFERRABLE INITIALLY DEFERRED
-    """)
+        """)
     connection.execute(sql.SQL("INSERT INTO {}(version) VALUES (36)").format(ledger))

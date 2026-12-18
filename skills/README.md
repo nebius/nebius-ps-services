@@ -4,12 +4,59 @@ Reusable engineering procedures for Codex and Claude Code. Install the complete
 catalog as the Nebius Platform Services native plugin; no cloud service or background daemon is
 required for local software delivery.
 
+Use `$implement --continue --takeover` in a new session after an in-place
+restart. The receiver verifies the released checkout and preserves later commits
+on the same branch. See [handoff checks](implement/references/checkpoint-handoff.md#restart-and-human-commits).
+
+Use `$implement --continue` to [release paused work](implement/references/ready-queue.md#release-paused-work)
+and resume implementation. The lead clears resolved holds and pursues independent
+work while remaining prerequisites are addressed.
+
+Implement retains long-running queue history in private immutable segments
+while its existing owner keeps a bounded current projection. Revisions, retry
+budgets, planner obligations and takeover roots survive archival; no new service,
+cap increase or dispatch authority is introduced. See the
+[queue history contract](implement/references/ready-queue.md#immutable-history-and-bounded-current-projection).
+
 ## Local software delivery
 
+Use `$skills:implement --deliver [project-folder]` for a
+[local milestone](implement/references/milestone-delivery.md). It finishes
+started work, verifies integration on the recorded feature branch, retires
+only verified task worktrees and pauses the remaining plan. Add `--takeover`
+after `--deliver` to acquire a different active session's task cooperatively.
+Resume after verified release with `--continue` in the same session or
+`--continue --takeover` in a new one. A new feature branch after a squash
+needs evidence of the delivered content. Publication remains separate.
+Before the first milestone, a previously reconciled feature branch requires
+the task's recorded merge of both histories and an independent clean baseline.
+Delivery verifies older macOS worktree registrations against their original
+grants and records the current directory identity for cleanup.
+
+Unfinished drafts receive [reviewed handoff plans](implement/references/milestone-delivery.md#review-unfinished-contributions).
+The lead verifies recovery before cleanup. Held proposals can accompany
+verified delivery with concrete unblock steps. Continuation checks affected
+inputs and reuses current plans.
+
+Implement [investigates blocked work](implement/references/implementation-loop.md#resolve-blocked-work)
+before parking it. It repairs in-scope prerequisites and verifies the original
+behavior before resuming dependent work.
+Necessary dependency downloads remain in scope across takeover. A previous
+offline test does not impose an offline requirement on later work.
+
+Use `$skills:implement --test-in-container` or add `--test-in-container` after
+`--continue` or `--continue --takeover` for [disposable package or source
+checks](implement/references/implementation-loop.md#optional-container-testing).
+The option explicitly selects `test-software-in-container` and keeps live
+deployment separate.
+
 Before exiting an active Implement task, use `$implement --checkpoint` and wait
-for its safe-to-exit report. A new session resumes with `$implement --continue`
-from the same project; private handoffs retain native session identity, isolated
-worktrees, evidence and limits. No commit or background service is introduced.
+for its safe-to-exit report. In the same native session use `$implement --continue`.
+A different session uses `$implement --continue --takeover` from the same project;
+private handoffs retain native session identity, isolated
+worktrees, evidence and limits. [Checkpoint pauses](implement/references/checkpoint-handoff.md#scope-of-handoff-restrictions)
+expire for the verified owner on explicit resumption. Preserve applicable
+constraints and recheck missing evidence. No commit or background service is introduced.
 
 Use `$implement [request]` for ordinary brownfield changes. The selected project,
 from an explicit folder or the invocation working directory, stays in isolated
@@ -17,17 +64,37 @@ Git worktrees. Authorized changes outside it go directly into the current human
 checkout, including skills and sibling projects, while preserving concurrent
 edits and staging. Its [coding guidance](implement/references/implementation-loop.md)
 is self-contained. Load engineering guidance only when the task needs it.
-All current skills and CI use retained owners. SDLC skill calls are rejected;
-shared Stop hooks do not resume archived work.
+All current skills and CI use retained owners. SDLC skill calls are rejected.
+Worktree's [shared hooks](worktree/README.md#shared-hooks-after-sdlc-retirement)
+still protect commit records and active work without resuming archived runs.
+They recognize the exact current-branch query and
+[bounded Implement source searches](worktree/assets/hooks/README.md#read-only-inspection)
+alongside other reads. Run actual transactions separately through their owner.
 
 The `sdlc-*` workflow is deprecated and removed from this catalog; complete
 source folders are retained in an external backup. Historical contracts are
 kept for reference, not as supported invocation instructions.
 
-Eight active task workers is a ceiling, not a required count. Dependencies,
-conflicting ownership and host resources determine useful parallelism. The lead
-owns serial integration into its worktree, promptly reuses available workers for
-useful ready tasks within the open slice, and reports actual activity, completed checks and blockers.
+Implement's Codex queue targets ten genuinely ready queued coding tasks, including
+prepared serial work. It admits up to four planning workers and sixteen
+implementation workers, including reviewers: twenty managed workers plus one
+lead, configured total twenty-one. Fresh native capacity and host resources may
+impose lower limits; these are ceilings, not reserved shares. Scan beyond the
+current slice and do or queue a concrete preparation/unblocking action for a real
+shortfall instead of inventing tasks. A lightweight
+Python standard-library module stores task references and attempts under the same
+progress/dispatch heartbeat owner. The native lead supplies a fresh complete
+roster and native open-handle inventory, then reserves before spawning or
+reactivating a worker. Missing or stale native capacity blocks new claims; a
+quiescent open handle still consumes a native slot. The queue does not
+intercept all native calls. Independent preparation may overlap accepted slices
+on frozen inputs, while integration and acceptance stay serial. See the
+[ready-queue procedure](implement/references/ready-queue.md).
+The lead can explicitly retire an obsolete settled coding or review proposal
+with pinned decision evidence. Retirement preserves its original result,
+attempts and budgets; it grants no acceptance or dependency credit. Genuine
+revalidation uses a real new attempt, and planning keeps its existing decision
+workflow.
 Selected-project writing workers use separate worktrees. Outside-project workers
 receive disjoint human-checkout paths; overlapping edits are serialized. Long
 checks freeze only their validation candidate. Selected-project delivery retains
@@ -36,31 +103,68 @@ No SQLite installation, background scheduler, cloud fleet or user configuration
 is required. `continue` and `status` use the private lead checkpoint; they do not
 restart a retired runner. Each accepted combined slice is locally committed
 through the existing scoped commit owner, promoted to a clean persistent owned
-baseline, then its ephemeral worktrees/branches are safely retired before the
-next slice. Final human delivery and retirement of the task baseline remain
-separate. Unknown data or consumers hold cleanup; other-project work survives.
+baseline, then that slice's ephemeral worktrees/branches are safely retired.
+Prepared work is reconciled against the current accepted base before integration;
+unrelated isolated preparation need not stop. Final human delivery and retirement
+of the task baseline remain separate. Unknown data or consumers hold cleanup; other-project work survives.
 
 Implement progress starts with a fresh laptop/workstation date, local time, time
 zone and UTC offset; unavailable clock data is explicit, and a remote clock is
-never mislabeled as the laptop clock. It then uses seven concise fields: **Done**, **Number of active workers**,
-**Issues at the moment that is being resolved**, **Issues have been parked for your review later**,
-**Current Task**, **Next Task**, and **Any help from you needed**. Done includes
-cumulative accepted slices and progress since the last report; partial work stays
-explicit. Count active implementers, including the lead, and exclude read-only
-helpers. Report at substantial milestones, on request and about every 30 minutes
-of active work. Omit routine proof inventories and soft-limit figures;
-add no tracker or runtime.
+never mislabeled as the laptop clock. Eight concise fields follow in order.
+**Work this interval**, **Done**, **Number of active workers**,
+**Current issues**, **Parked issues**, **Current Task**, **Next Task**, and
+**Any help from you needed**. Lead with confirmed coding starts and accepted
+coding results since the previous report, even after workers finish. Separate
+planning, retries and review. Label missing evidence unknown. Done starts with
+the accepted plan's named completion unit, current status counts and known
+unfinished versus unassessed work. Include progress since the last report and the
+current stage's next unmet condition. Unassessed does not mean no implementation;
+partial components and historical rollups do not establish complete acceptance.
+A percentage requires a current, fully assessed finite scope and measures units,
+not effort or time. Field three shows planning active/charged/4, implementation
+active/charged/16 including reviewers, lead 1 and total active/charged/21, plus
+the effective native total ceiling and observed open-slot usage. Charged includes
+unresolved reservations; active counts reflect current work. Label stale counts
+unknown. A native total ceiling of seventeen admits at most sixteen workers
+jointly, irrespective of unused pool headroom. Show queue depth only for explicit
+queue diagnostics. Report a preparation gap only when available workers are
+demonstrably waiting for eligible work to be prepared. Include the constraint
+and next action. Listed task IDs carry `[parallel]`
+or `[serial]`; planning and review helpers never fill the coding buffer.
+Queue status also exposes bounded history-storage usage and cleanup headroom.
+The existing owner deduplicates repeated cycle rows while preserving every
+logical receipt and enforcing separate encoded and decoded byte limits.
+The decoded limit is 32 MiB; the 4 MiB encoded limit, task and receipt caps,
+and cleanup reserves remain independent bounds on continuation.
+Storage pressure prevents dispatch while genuine readiness remains visible;
+the lead preserves all history and reports the specific hold.
+Report at substantial milestones and on request. Periodic reports use the combined
+Codex heartbeat below, defaulting to 30 minutes; without supported delivery, use
+ordinary execution opportunities about every 30 minutes. Omit routine proof
+inventories and unrelated resource thresholds; add no reporting tracker, runtime or mandatory
+audit. Queue readiness remains separate from
+accepted product completion. See Implement's [progress rules](implement/references/implementation-loop.md#lightweight-progress).
 
 Preserve dirty files, staging, branch changes, candidates, acceptance and consumed
 budgets. A one-off handoff first stops the old owner, then records retained
 evidence and outstanding work. Historical databases and journals remain evidence,
 not an automatic fallback. Scoped local slice commits use accepted Implement
 authority; remote publication remains separately authorized.
+An already frozen history merge and its separately allocated necessary repair
+can remain within one open logical slice. The preparatory history commit does
+not count as accepted progress or authorize promotion; final candidate checks
+and the existing delivery/cleanup barrier still apply.
+
+A stale ordinary registration may preserve its exact contribution with a
+normal-hook preparatory commit, followed by a distinct current-base integration
+allocation. Keep the old registration immutable and qualify the combined result
+before product acceptance. See the [stale-contribution procedure](implement/references/worktree-cleanup.md#stale-registered-contribution-followed-by-current-base-integration).
 
 Reuse standing user permission for same-repository skill fixes and behavior
 changes, local acceptance commits and scoped reinstallation without repeated
-confirmation. All repository edits stay in isolated worktrees; finite commit
-ownership, explicit limits and other action scopes remain enforced.
+confirmation. Selected-project edits stay isolated; authorized outside-project
+edits belong in the human checkout. Finite commit ownership, explicit limits and other
+action scopes remain enforced.
 
 The session reporting hook is report-only on supported events, with bounded safe text,
 staleness checks and sixty-second per-session deduplication. It never reconnects
@@ -68,17 +172,20 @@ a workflow, dispatches work or sends desktop popups. An idle native session has
 no guaranteed message or autonomous wake. The lead continues active work and
 checkpoints interruptions honestly.
 
-Separately, explicit Implement start/continue on Codex arms a native dispatch
-heartbeat at ten minutes by default; a natural-language request may select an
-integer from 1–60 minutes. At an active safe boundary it prompts the lead to
-review live capacity, prerequisites and resource admission, dispatch ready work
-or explain why none fits, then acknowledge the current token. The hook never
+Explicit Implement start/continue on Codex arms one combined progress and dispatch
+heartbeat at thirty minutes by default; a natural-language request may select an
+integer from 1–60 minutes for both obligations. At an active safe boundary it prompts the lead to
+review live capacity, prerequisites and resource admission, refill coding tasks
+and dispatch eligible work or explain why none fits, issue one eight-field progress report from the same
+observations, then acknowledge the current token. The hook never
 launches workers or wakes an idle conversation. Pause, cancel, checkpoint,
 completion and native interruption disarm it; compaction preserves its owner.
-Claude heartbeat support is unavailable. See the
+Claude heartbeat and queue support are unavailable; ordinary lead work remains
+available without native queue-enforcement claims. See the
 [private lead procedure](implement/references/dispatch-heartbeat.md) for native
-trust, start/review/stop and proof boundaries. Full progress reports keep their
-existing cadence and seven fields.
+trust, start/review/stop and proof boundaries. Keep no competing reporting clock;
+discard consumed tokens and reconcile uncertain report/dispatch effects before
+retrying. Ordinary coordination-point dispatch continues between reminders.
 
 See [Implement](implement/README.md) and
 [historical runner contracts](docs/history/local-runner-contracts.md).
@@ -129,7 +236,7 @@ Plugin invocation uses `/skills:skill-name`; local Claude skills use
 | `align-skill` | Implicit allowed | Align existing or scaffolded Codex or Agent Skill folders with lean progressive disclosure, precise trigger boundaries, safety review, target-specific evals, and tiered evidence. |
 | `brainstorm` | Implicit allowed | Explore ideas in chat with relevant source-ranked project, repo, skill, internal, vendor, bounded research for unresolved source conflicts, and advisory design-skill context before implementation. |
 | `code-review` | Implicit allowed | Neutral findings-first review of local code; direct `$code-review` runs fix safe scoped findings and validate them with focused repository-native proof, while implicit and nested runs remain report-only. |
-| `create-document` | Implicit allowed | Create documents, reports, resumes, portfolios and presentations in PDF, portable HTML, DOCX, PPTX and Markdown, with automatic preferences, exact page counts and render verification. |
+| `create-document` | Implicit allowed | Create documents, performance feedback reports, resumes, portfolios and presentations in PDF, portable HTML, DOCX, PPTX and Markdown, with exact page counts and render verification. |
 | `create-learning-course` | Explicit only | Create complete, public-safe HTML textbooks with definition-first lessons, a light side-TOC layout, contextual diagrams and practical guides. |
 | `global-context-management` | Implicit allowed | Keep complex tasks focused with durable state, concise context, authorized read-only helpers, validation and risk review. Repair encountered repository-owned skill, hook or helper defects at source, install and continue authorized work, including small tasks. |
 | `research` | Implicit allowed | Senior-engineer due diligence on one focal subject or disputed claim, with relevant internal context first, vendor verification, alternatives, and bounded findings for an owning decision. |
@@ -202,7 +309,7 @@ measuring performance.
 | `scaffold-project` | Implicit allowed | Own repository topology, exact technology-to-unit binding, per-path routing, candidate validation, digest integrity, validation, and guarded scaffold apply after architecture approval. |
 | `shell-scripting` | Implicit allowed | Create, refactor, or review Bash automation with strict mode, safe argument parsing, idempotency, and readable CLI output. |
 | `system-design-rules` | Implicit allowed | Evaluate system designs, ADRs, architecture options, APIs, data ownership, reliability, security, observability, scale, cost, and team boundaries with a practical design checklist. |
-| `implement` | Explicit only | Isolate the selected project in lead and worker worktrees; make authorized outside-project edits in the human checkout. Use focused checks, reviewed integration, and continue or status by project folder; not remote publication. |
+| `implement` | Explicit only | Isolate the selected project in lead and worker worktrees; make authorized outside-project edits in the human checkout. Use focused checks, reviewed integration, local milestone delivery, continuation or status by project folder. |
 | `implement-test` | Explicit only | Check standalone Implement source and optional installed parity; clean only an existing historical fixture when explicitly requested. |
 | `terraform` | Implicit allowed | Scaffold, standardize, or improve Terraform repositories and modules with state guidance, validation, security controls, examples, and CI. |
 | `troubleshoot` | Implicit allowed | Trace failures with bounded evidence and causal proof; report blocked state, safe errors, reviewable evidence, actual budget use and concrete operator actions. |
@@ -446,7 +553,55 @@ $create-document Present these projects as a portfolio --style portfolio --forma
 $create-document --help
 ```
 
-Omitted preferences let the agent choose from the brief, audience and content;
+For a [performance feedback report](create-document/references/performance-feedback-report.md),
+the default sources are Jira, Confluence and the current GitHub repository.
+Run the skill from anywhere inside the checkout. It uses `origin` or, if
+absent, a single unambiguous GitHub target. Use `--repo` to replace that
+selection or `--sources jira,confluence` to skip GitHub. Outside a supported
+checkout, GitHub requires `--repo`.
+
+Live Jira collection uses the catalog's `jira-report`
+skill. For your own report, omit `--user`. The skill looks up the authenticated
+account on each selected service without asking for your email or account ID.
+If it cannot verify the identity, it explains the access gap and stops.
+Use `--user` to select a different person with your existing access.
+The report searches that person's direct Jira activity and recorded roles.
+It dates each ticket by their latest verified involvement in the period.
+Current membership or another person's update alone cannot qualify a ticket.
+Credit on tickets outside the scoped searches may be missed.
+
+The default result is a brief, editable DOCX in `~/Documents/` covering
+your last three calendar months. Below the full name and period, one box
+shows selected merges by repository and role, distinct Jira tickets with
+verified involvement and original Confluence pages created. Empty sources
+are omitted. Each section opens with a boxed executive summary that uses
+the verified first name naturally. GitHub highlights each project separately,
+then lists important PRs newest first across repositories. Each PR bullet
+shows the date, repository, linked number and **Author** or **Contributor**,
+followed by the outcome on a new line. Jira summarizes the
+problems handled in one box. Confluence summarizes the page topics in one box.
+The report uses an inline title, consistent headings and thin section dividers.
+It needs the Office rendering prerequisites
+below. Replace example repositories and people with your own.
+
+```text
+$create-document Create my performance feedback report
+$create-document Summarize my contributions --style performance-feedback-report --repo example/platform,example/tools --since "6 weeks ago"
+$create-document Create a performance feedback report --user "Morgan Example" --since 2026-01-01 --sources jira,confluence --format docx,pdf --output ./review
+```
+
+The skill verifies access to each selected source and checks the site for each
+Atlassian service before collection. It links significant merged work, all
+qualifying Jira tickets and original Confluence pages. Empty categories are
+omitted. The report checks identifiers and links exactly as supplied. Missing
+access, conflicting item IDs, unresolved attribution, incomplete coverage or
+failed reviews hold delivery.
+
+For every style, `--no-cover-page` is the default. Request a cover in prose
+or add `--cover-page` for an unnumbered opening included in the total.
+Visible numbering starts at 1 afterward. See [cover layouts](create-document/references/covers.md).
+
+For other profiles, remaining omitted preferences let the agent choose from the brief, audience and content;
 HTML alone does not imply a presentation. Resume and portfolio are document
 styles supporting PDF, HTML, DOCX and Markdown; PPTX remains presentation-only.
 `--num-of-pages N` requires exactly N pages, including covers and references.
@@ -739,6 +894,12 @@ Skills CI runs focused helper and pytest-adapter regressions plus Ruff.
 
 `code-review` performs a neutral, evidence-based review of the current local
 branch, local diff, changed files, module, repository area, or provided patch.
+The [review workflow](code-review/README.md#how-review-works) starts with
+accepted intent, traces unchanged callers and downstream projects and checks
+the actual interface. Each validation result names its tested version.
+A checkout correction cannot clear a staged regression. The reviewer checks
+counterevidence, compares alternatives and uses read-only research for
+significant technical decisions within existing permissions.
 Use it when the user wants findings-first feedback on bugs, regressions, test
 gaps, reliability risks, security-adjacent issues, maintainability,
 abstraction quality, modularity, type boundaries, file-size growth, spaghetti
@@ -782,6 +943,10 @@ use separate worktrees for selected-project workers and disjoint paths for
 outside-project workers.
 See the [entry](implement/SKILL.md)
 and [standalone procedure](implement/references/implementation-loop.md).
+The [embedded testing loop](implement/references/implementation-loop.md#testing-each-behavior)
+selects affected tests before coding, checks regressions and applies coverage
+floors to comparable measurements. The lead verifies combined work. Pytest
+performance analysis remains an independent, on-demand task.
 Existing requirements and acceptance remain authoritative; an ordinary brownfield
 fix needs no manufactured lifecycle program or new runtime.
 
@@ -952,6 +1117,12 @@ instead of bypassing hidden project effects, and never pulls, rebases, merges,
 force-pushes, or opens a PR.
 
 ### `create-pr`
+
+The [description check](create-pr/references/pr-description.md) uses the task,
+project documentation, reviewed diff and test results to explain each change
+and its purpose. It covers every affected project, reports validation gaps,
+preserves author text and verifies the final title and body. See the
+[examples](create-pr/references/pr-examples.md).
 
 An authorized unmanaged PR task can call the shared `commit` transaction for
 successive reviewed repairs until checks finish, without renewed commit prompts.
@@ -1263,6 +1434,11 @@ separates startup, collection, setup, call, and teardown costs, then ranks
 cumulative contributors across fixtures, imports, parametrization, plugins,
 coverage, reporting, and test boundaries.
 
+Use the [optional comparison helpers](optimize-pytest/references/comparison.md)
+to check per-test outcomes, coverage and equivalent timing samples. Supply
+existing evidence or record missing results in a separate serial diagnostic.
+Routine Implement and Align checks remain independent.
+
 The skill keeps review and diagnosis report-only, permits focused changes only
 for explicit optimization requests, and evidence-gates xdist, testmon,
 duration-balanced sharding, persistent artifacts, dependency changes, and
@@ -1390,6 +1566,12 @@ callers retain their outer owner; no standalone effects flow into that adviser.
 See [usage and boundaries](github-issues/README.md).
 
 ### `review-pr`
+
+The [shared assessment](review-pr/references/contribution-assessment.md)
+separates intent, solution trade-offs and implementation evidence. Research
+significant decisions and preserve equally suitable designs. Use one verified
+[contributor summary](review-pr/assets/review-template.md) with separate
+advice, validation and blockers. Strict report-only excludes hosted dispatch.
 
 Use `$review-pr --pr 42` for an explicit single target (number, URL or branch).
 `--pr` requires a value and overrides valid `--label` and `--pr-batch` options
@@ -1569,7 +1751,7 @@ hooks remain available after SDLC retirement.
 | `UserPromptSubmit` for all prompts | `maintain-project-specs` [`project_specs_lifecycle.py`](maintain-project-specs/assets/hooks/project_specs_lifecycle.py) | For direct root-user turns, stages only prompt/session/turn digests plus unclassified intent metadata and injects statement-level classification guidance. It skips workers, generated/Stop/system/compaction turns, and secret-bearing input; raw prompt text is never persisted. Root agents own semantic classification and paired spec publication. |
 | `SessionStart`, `UserPromptSubmit`, and `PreToolUse` | `worktree` [`session_start_local_workflow.py`](worktree/assets/hooks/session_start_local_workflow.py) | Reports bounded shared workflow status at real host events. It does not launch, reconnect or resume work. Retained Implement contexts still use this hook. |
 | `PreToolUse` matching `^Bash$` | `agent-nebius-auth-setup` [`pre_tool_use_nebius_auth.py`](agent-nebius-auth-setup/assets/hooks/pre_tool_use_nebius_auth.py) | Activates only for Nebius-sensitive Bash commands. It resolves the explicit task project or sanitized default profile, validates the canonical owned mode-`0600` credential, rejects token or environment disclosure and conflicting auth state, and rewrites an allowed command with renewable project/profile/credential context. Unrelated Bash commands pass unchanged; relevant unsafe or internally failing cases are denied. |
-| `PreToolUse` matching `Bash\|apply_patch\|Edit\|Write\|mcp__.*` | `worktree` [`pre_tool_use_sdlc_policy.py`](worktree/assets/hooks/pre_tool_use_sdlc_policy.py) | Preserves policy for retained local Implement and historical workflow contexts. It blocks dangerous shell patterns, secret-bearing payloads, unauthorized Git, GitHub, merge, and MCP actions, can warn about spec-phase drift, and records private hook history. No active run passes immediately; corrupt active state or internal failure denies the tool call. |
+| `PreToolUse` matching `Bash\|apply_patch\|Edit\|Write\|mcp__.*\|Skill` | `worktree` [`pre_tool_use_sdlc_policy.py`](worktree/assets/hooks/pre_tool_use_sdlc_policy.py) | Checks commit records, Implement helper calls and retired skill requests even with no active run. Retained workflows add their own write, secret, Git, publication and MCP checks. Invalid state or an internal error denies the call. |
 | `PreToolUse` matching `*` | `troubleshoot` [`remediation_attempt_guard.py`](troubleshoot/assets/hooks/remediation_attempt_guard.py) | Validates the parent-authored remediation marker and its authorization handshake. A normally missing or resolved marker passes. Pending, invalid, exhausted, or terminally locked state blocks tool use except for one exact `apply_patch` targeting the advertised `current.md`: update when it exists or add only when absent. Delete, delete/add replacement, shell rewrites, and other tools remain denied. Ordinary report-quality and sensitive-detection dispositions never deny later tools; incompatible report state remains a trusted-state boundary requiring a fresh session. |
 | `Stop` for all stops | shared [`stop_lifecycle_arbiter.py`](maintain-project-specs/assets/hooks/stop_lifecycle_arbiter.py), carried byte-identically by `maintain-project-specs`, `worktree`, and `troubleshoot` | Runs troubleshooting and retained workflow Stop evaluators sequentially within one bounded budget. Project lifecycle has no Stop delegate and cannot request continuation or terminate a session. Independent workflow-owned terminal decisions retain precedence. |
 
@@ -1611,6 +1793,10 @@ skill folders stay in place. This bundle currently declares no MCP servers.
 Future MCP definitions belong in the native manifest/configuration, with secrets
 kept in the host's protected runtime storage.
 
+Trusted application coordinators can join a single local Codex install
+through the [private handover contract](install-plugins/references/native-lifecycle.md#application-handover).
+Routine installation grants no worker control.
+
 Use the `install-plugins` skill for lifecycle operations. These are agent skill
 invocations, not a shell executable named `install-plugins`:
 
@@ -1618,6 +1804,7 @@ invocations, not a shell executable named `install-plugins`:
 $install-plugins --local
 $install-plugins --local /path/to/nebius-ps-services
 $install-plugins --local --trust-and-enable-hooks
+$install-plugins --local --agent codex --pause-mcp
 $install-plugins --remote nebius/nebius-ps-services --plugin skills
 $install-plugins --remote owner/marketplace --all --ref main
 $install-plugins --update skills@nebius-ps-services
@@ -1627,7 +1814,12 @@ $install-plugins --remove skills@nebius-ps-services
 
 Local mode discovers the Git root from the current directory (including
 `skills/`) and installs every installable marketplace entry from the current
-working tree. The caller's repository is independent of the installed skill's
+working tree, including uncommitted edits. Remote entries are listed and
+skipped. Approved Codex applications can verify running builds and tool
+definitions even on an unchanged install. Confirmed drift triggers one
+shared refresh and a recheck. Follow the
+[MCP results](install-plugins/README.md#verify-the-running-mcp-after-a-local-install)
+for any session restart. The caller's repository is independent of the installed skill's
 location. `--local` selects the source; the helper installs at user scope, not
 only for the current project. Remote mode requires repeated `--plugin NAME` selections or
 explicit `--all`; `--ref` selects the remote revision. Add `--agent claude` or
@@ -1636,10 +1828,27 @@ Claude's packaged skill invocation is `/skills:install-plugins`.
 
 Add `--trust-and-enable-hooks` to install/update to authorize selected installed
 hook trust and enablement without a second confirmation, including unchanged
-packages. Omission preserves native review. Managed policy and global disabling
+packages. Changing one skill can invalidate approval of all hooks in its plugin.
+Include the flag on the authorized reinstall so Codex refreshes discovery before
+approval. Check the next hook event in the affected session after reload.
+Omission preserves native review. Managed policy and global disabling
 remain effective. Hook failures retain successful installation and return nonzero;
 Claude effective hook policy remains unverified by this adapter. See the
 [hook activation contract](install-plugins/references/hook-activation.md).
+
+For approved local upgrades blocked by a bundled MCP server, use
+[`--pause-mcp`](install-plugins/README.md#upgrade-a-busy-application-while-keeping-codex-running)
+with or without `--local`. Participating applications coordinate backup,
+upgrade and service restoration, including a graceful stop of the verified
+idle server if needed. Codex stays running. The MCP
+refresh may reach all loaded conversations. This opt-in never implies force.
+
+Active tasks do not automatically delay installation. The installer skill's
+[consumer assessment](install-plugins/references/native-lifecycle.md#active-consumer-assessment)
+checks actual replacement/reload effects against pinned inputs and later reads.
+Use its direct PID-only lookup for Codex heartbeat consumers. Searching for the
+protected filename in inline Python can trigger the execution guard.
+Independent work may continue; real migration quiescence and ownership gates remain.
 
 ### First installation
 
@@ -1846,12 +2055,21 @@ Versioned Claude local packages may require a scoped native uninstall with
 `--keep-data` and reinstall to refresh unchanged versions; the helper performs
 this and checks source parity. A failed refresh may require reinstalling that
 plugin. Codex uses a native cache copy. Claude can read local relative-source packages
-directly from their checkout. Re-run local installation after source changes;
-start a new session or use the host's supported reload. The helper reports
+directly from their checkout. Re-run local installation after source changes
+and follow the reported component checks. The helper reports
 installation, declared hooks/MCPs, dependencies, trust, authentication and
 observed activation separately. New/changed Codex hooks still require native
 review through `/hooks` or the desktop controls. Installing MCP configuration
 does not complete sign-in or install external executables automatically.
+
+Structured installer JSON remains on stdout; concise completion summaries go to
+stderr and explicitly distinguish package success from unverified runtime
+activation. Incomplete requested hook setup preserves the package and returns
+nonzero. For [approved local application upgrades](install-plugins/README.md#local-application-state),
+the installer checks explicit Codex checkout trust and delegates state handling
+to the application. A blocked preflight prevents package replacement. State
+verification, package delivery and runtime activation have separate results.
+Resolve blocked, skipped or incomplete state checks before reloading the host.
 
 The Codex Implement heartbeat retains native asynchronous scheduling, streaming
 output and its 3660-second timeout through a direct exec launcher. Interrupt,
@@ -1886,6 +2104,7 @@ Use the native plugin for the full catalog.
 ```bash
 python3 -B global-context-management/scripts/check-plugin-manifests.py --catalogs
 python3 -B install-plugins/scripts/test_install_plugins.py
+python3 -B install-plugins/scripts/test_plugin_pause.py
 python3 -B config-codex/scripts/test-plugin-hooks.py
 python3 -B global-context-management/scripts/test-agent-installation.py
 python3 -B worktree/scripts/test_lead_workflow_install.py
@@ -1961,3 +2180,16 @@ continue from the private checkpoint and actual job state. Explicit
 Preserve old candidates and evidence during quiescent handoff. A mode change
 never completes unfinished work or resets budgets. Old engine contracts and
 verification remain historical only.
+
+### Planning and implementation cycle evidence
+
+Implement maintains one accepted backlog, one bounded queue and one thirty-minute
+heartbeat. Planner batches and lead decisions enter the existing receipt journal;
+cycle closure carries unresolved actions and stable acceptance-unit deltas.
+Compact orchestration acknowledgments avoid repeating those ledgers in tool
+output; canonical receipts retain the complete evidence and claims retain their
+actual reservation and dispatch decision.
+Useful work launches before the ten-ready target is reached. Managed admission
+remains 4 planning / 16 implementation / 1 lead, independently of the Codex
+30-spawned-thread configuration and lower observed runtime capacity.
+The eighteen hook registrations retain the event ownership documented above.

@@ -16,6 +16,7 @@ from psycopg import ServerCursor
 from psycopg.errors import InsufficientPrivilege
 from psycopg.types.json import Jsonb
 from starlette.requests import Request
+from tests.integration.migration_support import migration_function, migration_module
 
 from ai_support.contracts import ContractRegistry, canonical_json
 from ai_support.db.transaction import tenant_transaction
@@ -224,6 +225,63 @@ def test_revision_requires_both_permissions_before_replay(protocol, owner):
     assert post(protocol, path, value, headers).json() == revised.json()
     revoke(protocol, credential_role)
     assert post(protocol, path, value, headers).status_code == 403
+
+
+@pytest.mark.parametrize("owner", ["tenant", "project"])
+@pytest.mark.parametrize("replay", [False, True])
+def test_integral_float_revision_rejects_before_write_or_receipt(protocol, owner, replay):
+    if owner == "project":
+        created_project = post(
+            protocol, f"/v1/tenants/{protocol.tenant}/projects", {"display_name": "Revision types"}
+        )
+        assert created_project.status_code == 202
+        project = created_project.json()["application_project_id"]
+        grant(protocol, "model-administrator", project)
+        grant(protocol, "credential-administrator", project)
+        protocol.session = protocol.client.get(
+            "/v1/session", params={"application_project_id": project}
+        ).json()
+        base = f"/v1/tenants/{protocol.tenant}/projects/{project}/model-connections"
+        model_role = "model-administrator"
+    else:
+        base, model_role = protocol.base, "tenant-model-administrator"
+    created = post(protocol, base, {"settings": settings()})
+    assert created.status_code == 201
+    location = created.headers["location"]
+    value = {"expected_revision": 1, "settings": settings("Second")}
+    headers = protocol.headers(protocol.session)
+    if replay:
+        saved = post(protocol, location + "/revisions", value, headers)
+        assert saved.status_code == 200 and saved.json()["revision"] == 2
+
+    def observed():
+        return (
+            protocol.client.get(location).json(),
+            *(
+                protocol.database.observe(
+                    "SELECT count(*) FROM aep." + table + " WHERE tenant_id=%s",
+                    (protocol.tenant,),
+                )
+                for table in ("model_connection_revisions", "idempotency_requests")
+            ),
+        )
+
+    before = observed()
+    invalid = {**value, "expected_revision": 1.0}
+    rejected = post(protocol, location + "/revisions", invalid, headers)
+    assert rejected.status_code == 422
+    assert observed() == before
+    # Rejected input never consumes a key; valid integer writes and exact retries
+    # retain their established behavior at the same HTTP/database boundary.
+    valid = post(protocol, location + "/revisions", value, headers)
+    assert valid.status_code == 200 and valid.json()["revision"] == 2
+    if replay:
+        assert valid.json() == saved.json()
+    repeated = post(protocol, location + "/revisions", value, headers)
+    assert repeated.status_code == 200 and repeated.json() == valid.json()
+    revoke(protocol, model_role)
+    denied = post(protocol, location + "/revisions", invalid, headers)
+    assert denied.status_code == 403
 
 
 def test_concurrent_revision_cas_retains_immutable_active_predecessor(protocol):
@@ -471,41 +529,200 @@ def test_list_fetches_only_one_row_of_lookahead(protocol):
 
 def test_migration_preserves_existing_rows_and_fails_atomically_without_history(monkeypatch):
     migration = importlib.import_module("ai_support.db.migrate")
-    original = migration.migrate_models
-    original_configurations = migration.migrate_model_configurations
-    original_credentials = migration.migrate_model_credentials
-    original_identity = migration.migrate_deployment_identity
-    original_evidence = migration.migrate_configuration_evidence
-    original_messages = migration.migrate_case_messages
-    original_message_application = migration.migrate_case_message_application
-    original_publication = migration.migrate_configuration_publication
-    original_qualifications = migration.migrate_model_qualifications
-    original_gateway = migration.migrate_model_gateway
-    monkeypatch.setattr(migration, "migrate_models", lambda *_: None)
-    monkeypatch.setattr(migration, "migrate_model_configurations", lambda *_: None)
-    monkeypatch.setattr(migration, "migrate_model_credentials", lambda *_: None)
+    original = migration_function("migrate_models")
+    original_configurations = migration_function("migrate_model_configurations")
+    original_credentials = migration_function("migrate_model_credentials")
+    original_identity = migration_function("migrate_deployment_identity")
+    original_evidence = migration_function("migrate_configuration_evidence")
+    original_messages = migration_function("migrate_case_messages")
+    original_message_application = migration_function("migrate_case_message_application")
+    original_publication = migration_function("migrate_configuration_publication")
+    original_qualifications = migration_function("migrate_model_qualifications")
+    original_gateway = migration_function("migrate_model_gateway")
+    original_user_sessions = migration_function("migrate_user_sessions")
+    original_disablement = migration_function("migrate_federation_disablement")
+    original_custom_roles = migration_function("migrate_custom_roles")
+    original_model_disablement = migration_function("migrate_model_disablement")
+    original_native_disablement = migration_function("migrate_native_profile_disablement")
+    original_connection_disconnection = migration_function("migrate_connection_disconnection")
+    original_catalog_checks = migration_function("migrate_model_catalog_checks")
+    original_database = migration_function("migrate_original_database")
+    monkeypatch.setattr(migration_module("migrate_models"), "migrate_models", lambda *_: None)
+    monkeypatch.setattr(
+        migration_module("migrate_model_configurations"),
+        "migrate_model_configurations",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_model_credentials"), "migrate_model_credentials", lambda *_: None
+    )
     # Migrations 15 and 31 through 36 require the deliberately absent predecessor chain.
-    # Omit them only during fixture setup; the actual upgrade runs all owners.
-    monkeypatch.setattr(migration, "migrate_deployment_identity", lambda *_: None)
-    monkeypatch.setattr(migration, "migrate_configuration_evidence", lambda *_: None)
-    monkeypatch.setattr(migration, "migrate_case_messages", lambda *_: None)
-    monkeypatch.setattr(migration, "migrate_case_message_application", lambda *_: None)
-    monkeypatch.setattr(migration, "migrate_configuration_publication", lambda *_: None)
-    monkeypatch.setattr(migration, "migrate_model_qualifications", lambda *_: None)
-    monkeypatch.setattr(migration, "migrate_model_gateway", lambda *_: None)
+    # Omit them during fixture setup. M43 stays excluded: this historical M7
+    # conversion deliberately imports active project rows that M43 must reject.
+    monkeypatch.setattr(
+        migration_module("migrate_deployment_identity"),
+        "migrate_deployment_identity",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_configuration_evidence"),
+        "migrate_configuration_evidence",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_case_messages"), "migrate_case_messages", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_case_message_application"),
+        "migrate_case_message_application",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_configuration_publication"),
+        "migrate_configuration_publication",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_model_qualifications"),
+        "migrate_model_qualifications",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_model_gateway"), "migrate_model_gateway", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_user_sessions"), "migrate_user_sessions", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_federation_disablement"),
+        "migrate_federation_disablement",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_custom_roles"), "migrate_custom_roles", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_model_disablement"), "migrate_model_disablement", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_native_profile_disablement"),
+        "migrate_native_profile_disablement",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_connection_disconnection"),
+        "migrate_connection_disconnection",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_model_connection_disablement"),
+        "migrate_model_connection_disablement",
+        lambda *_: None,
+    )
+    # M48 cannot run while its M44 predecessor is omitted by this fixture.
+    monkeypatch.setattr(
+        migration_module("migrate_retained_workspace_lifecycle"),
+        "migrate_retained_workspace_lifecycle",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_workspace_lifecycle"),
+        "migrate_workspace_lifecycle",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_case_cancellation"), "migrate_case_cancellation", lambda *_: None
+    )
+    # M52 references the omitted model revisions; M53 requires M52.
+    monkeypatch.setattr(
+        migration_module("migrate_model_catalog_checks"),
+        "migrate_model_catalog_checks",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_original_database"), "migrate_original_database", lambda *_: None
+    )
     with fixture.DatabaseFixture() as database, fixture.ProtocolFixture(database) as protocol:
-        monkeypatch.setattr(migration, "migrate_models", original)
-        monkeypatch.setattr(migration, "migrate_model_configurations", original_configurations)
-        monkeypatch.setattr(migration, "migrate_model_credentials", original_credentials)
-        monkeypatch.setattr(migration, "migrate_deployment_identity", original_identity)
-        monkeypatch.setattr(migration, "migrate_configuration_evidence", original_evidence)
-        monkeypatch.setattr(migration, "migrate_case_messages", original_messages)
+        monkeypatch.setattr(migration_module("migrate_models"), "migrate_models", original)
         monkeypatch.setattr(
-            migration, "migrate_case_message_application", original_message_application
+            migration_module("migrate_model_configurations"),
+            "migrate_model_configurations",
+            original_configurations,
         )
-        monkeypatch.setattr(migration, "migrate_configuration_publication", original_publication)
-        monkeypatch.setattr(migration, "migrate_model_qualifications", original_qualifications)
-        monkeypatch.setattr(migration, "migrate_model_gateway", original_gateway)
+        monkeypatch.setattr(
+            migration_module("migrate_model_credentials"),
+            "migrate_model_credentials",
+            original_credentials,
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_deployment_identity"),
+            "migrate_deployment_identity",
+            original_identity,
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_configuration_evidence"),
+            "migrate_configuration_evidence",
+            original_evidence,
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_case_messages"), "migrate_case_messages", original_messages
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_case_message_application"),
+            "migrate_case_message_application",
+            original_message_application,
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_configuration_publication"),
+            "migrate_configuration_publication",
+            original_publication,
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_model_qualifications"),
+            "migrate_model_qualifications",
+            original_qualifications,
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_model_gateway"), "migrate_model_gateway", original_gateway
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_user_sessions"),
+            "migrate_user_sessions",
+            original_user_sessions,
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_federation_disablement"),
+            "migrate_federation_disablement",
+            original_disablement,
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_custom_roles"), "migrate_custom_roles", original_custom_roles
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_model_disablement"),
+            "migrate_model_disablement",
+            original_model_disablement,
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_native_profile_disablement"),
+            "migrate_native_profile_disablement",
+            original_native_disablement,
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_connection_disconnection"),
+            "migrate_connection_disconnection",
+            original_connection_disconnection,
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_model_catalog_checks"),
+            "migrate_model_catalog_checks",
+            original_catalog_checks,
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_original_database"),
+            "migrate_original_database",
+            original_database,
+        )
         assert protocol.login()[0].status_code == 303
         protocol.session = protocol.client.get("/v1/session").json()
         created = post(

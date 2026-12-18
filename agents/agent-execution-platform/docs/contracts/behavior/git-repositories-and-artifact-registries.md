@@ -16,8 +16,9 @@ This contract extends [connections](administration-and-connections.md),
 records vendor evidence. [Native profiles](../native-integrations.json),
 [schemas](../schemas/domain.schema.json), [API](../openapi.json),
 [protocols](../protocols.json), and [acceptance](../acceptance.json) are normative.
-Application delivery is not-started; provider, builder and runtime qualification
-is not-run. Synthetic fixtures and previews do not activate any capability.
+Repository draft registration and exact historical review are implemented as
+components. Provider, builder and runtime qualification remains not-run. Synthetic
+fixtures and previews do not activate any capability.
 
 ## Contents
 
@@ -156,6 +157,43 @@ candidate digest. Activation resolves its exact reviewed native entry and record
 provider compatibility and cannot substitute for that review. New revision, credential
 generation or review-policy change invalidates the applicable proof. There is no
 new human-approval service or caller-written approval receipt.
+
+The native-profile compiler writes `DeploymentProfile.spec.native_resource_reviews`
+as closed `NativeResourceReviewDeclaration` entries containing the exact binding
+and complete nonsecret Create configuration. Its digest covers canonical
+configuration bytes, excluding identity/lifecycle overlays. Entries have a stable
+tenant/project/environment/kind/ID order and unique identities; compilation replaces
+only the selected project/environment scope. An empty selection removes that
+scope, preserving unrelated declarations. The collection is bounded to 100 entries
+and the complete payload to 1 MiB with the existing strict JSON limits. Repository
+bindings use the same compiler and review-evidence membership owner, with their
+four-field Create configuration and server-derived immutable environment scope.
+Artifact destinations use the same owner with their exact five-field Create
+configuration and immutable stored environment. The closed discriminator rejects
+configuration from another kind. Draft visibility and conflict-control values are
+intent; all three destination evidence references remain null. OCI image/chart
+drafts require a reserved undisconnected oci_registry connection; classic Helm
+requires helm_repository and release assets require provider_api. The connection
+must belong to the authenticated project. Resource metadata remains unresolved;
+this admission neither joins a local RepositoryBinding nor qualifies providers.
+Verification, activation and publication remain separate unavailable operations.
+The internal reader checks both current management grants, reads exact immutable
+revisions and rechecks session authority before returning an unsigned candidate.
+Historical revisions remain reviewable after a head change, draft disablement or
+connection disconnection;
+this makes no current applicability claim. Existing original-input signature
+verification retains the declarations without adding publication or activation.
+
+The private current-base compiler obtains deployment, environment and database
+identity from original installation custody. It locks the desired head, checks
+the expected generation and retained import/recovery scope, then reads exact
+three-kind draft history under both current project management grants. It checks
+authority after waits and through transaction exit. The complete unsigned payload
+stays within the trusted operator workflow, preserving unrelated project and
+deployment content. The returned head, generation, import digest and source commit
+identify an observation; later publication requires a fresh current review and CAS.
+No HTTP disclosure, credential enrollment, provider qualification or activation
+follows from compilation. See the [current native review guide](../../development/current-native-review.md).
 
 RepositoryBinding fixes tenant/project/environment, transport connection, canonical
 repository resource, allowed refs, optional independently authorized provider-API

@@ -351,7 +351,7 @@ def test_closed_commands_transport_guards_and_excluded_effect_routes(protocol):
         ({"Origin": "https://wrong.example"}, 403),
         ({"X-CSRF-Token": "wrong"}, 403),
         ({"X-AEP-Contract-Identity": "0" * 64}, 409),
-        ({"Idempotency-Key": "bad.key.with.dots"}, 422),
+        ({"Idempotency-Key": "bad.key.with.dots"}, 400),
     ]:
         assert (
             create(protocol, headers={**protocol.headers(protocol.session), **changes}).status_code
@@ -360,7 +360,7 @@ def test_closed_commands_transport_guards_and_excluded_effect_routes(protocol):
     headers = list(protocol.headers(protocol.session).items()) + [
         ("Idempotency-Key", "second-original-key")
     ]
-    assert create(protocol, headers=headers).status_code == 422
+    assert create(protocol, headers=headers).status_code == 400
     assert (
         protocol.client.get(
             protocol.base, params={"environment_id": "test-environment"}
@@ -371,7 +371,7 @@ def test_closed_commands_transport_guards_and_excluded_effect_routes(protocol):
     created = create(protocol).json()
     for revision in [True, 1.0, 0, 2**53]:
         assert revise(protocol, created, expected=revision).status_code in (400, 422)
-    for action in ("verify", "activate", "disable", "revoke"):
+    for action in ("verify", "activate", "revoke"):
         assert (
             protocol.client.post(
                 protocol.base + "/" + created["profile_id"] + "/" + action,

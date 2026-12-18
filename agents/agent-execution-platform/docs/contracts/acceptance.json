@@ -3875,7 +3875,7 @@
     {
       "id": "DW-03",
       "scenario": "Conflicting claims, stale bases and hostile Git artifacts",
-      "passing_evidence": "Independent and combined checks reject malicious/unclaimed paths; writers quiesce; single owner promotes exact expected head.",
+      "passing_evidence": "Independent and combined checks reject malicious/unclaimed paths; writers quiesce; single owner promotes exact expected head. Bind every result to its exact immutable manifest, checkout, task Binding and attempt; reject stale recovery generations, wrong scope, unsupported paths and inspect changes.",
       "status": "not-run",
       "owner": "integration",
       "contract": "behavior/distributed-agent-runs.md",
@@ -3884,7 +3884,7 @@
     {
       "id": "DW-04",
       "scenario": "Multi-repository partial integration and cancellation",
-      "passing_evidence": "Per-repository manifest reports accepted/failed/unknown independently; cleanup capacity held until proof.",
+      "passing_evidence": "Per-repository manifest reports accepted/failed/unknown independently; cleanup capacity held until proof. Mixed inspect/propose Runs preserve entry-specific rights and immutable manifest joins; cancellation never releases unknown checkout custody.",
       "status": "not-run",
       "owner": "integration",
       "contract": "behavior/distributed-agent-runs.md",
@@ -4118,7 +4118,7 @@
     {
       "id": "GRA-01",
       "scenario": "Typed native service contracts",
-      "passing_evidence": "Strict native/MCP/model target discrimination, API owner checks and scope joins reject obsolete fields, incompatible auth and client-supplied activation/result evidence.",
+      "passing_evidence": "Strict native/MCP/model target discrimination, API owner checks and scope joins reject obsolete fields, incompatible auth and client-supplied activation/result evidence. Repository selection contracts reject empty, duplicate or more than sixteen repositories, malformed refs/IDs, unsafe revisions and inconsistent modes/object formats; mirrors and generated projections agree.",
       "status": "not-run",
       "owner": "api",
       "contract": "behavior/git-repositories-and-artifact-registries.md",
@@ -4244,7 +4244,7 @@
     {
       "id": "GRA-15",
       "scenario": "Project UI and separated permissions",
-      "passing_evidence": "Browser/API journeys register/verify connections, start builds and inspect publications with current independent integration/credential/read/build/write/merge/release grants. Preview success grants no real authority.",
+      "passing_evidence": "Browser/API journeys register/verify connections, start builds and inspect publications with current independent integration/credential/read/build/write/merge/release grants. Preview success grants no real authority. Explicit repository preview and Run selection show observed commit/target expectations; moved refs conflict before new admission, while authorized exact replay returns the original manifest.",
       "status": "not-run",
       "owner": "web",
       "contract": "behavior/git-repositories-and-artifact-registries.md",

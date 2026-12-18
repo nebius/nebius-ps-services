@@ -13,6 +13,8 @@ from ai_support.login_credentials import _service_account_token
 
 from .inputs import FACTOR_BYTES, LocalOperatorError, require, text
 
+_CUSTODY_IO_TIMEOUT = "aep.custody_io_timeout"
+
 
 class CustodyUnknown(LocalOperatorError):
     """No usable exact-object observation; this never permits another create."""
@@ -84,13 +86,14 @@ class LocalCustody:
                     "metadata": {"namespace": config.namespace, "name": name},
                     "data": {key: base64.b64encode(create).decode("ascii")},
                 }
-            async with asyncio.timeout(3):
+            async with asyncio.timeout(3) as budget:
                 token = _service_account_token(config.token_file)
                 async with resolver._client.stream(
                     "GET" if create is None else "POST",
                     url,
                     json=document,
                     headers={"Authorization": "Bearer " + token, "Accept-Encoding": "identity"},
+                    extensions={_CUSTODY_IO_TIMEOUT: budget},
                 ) as response:
                     require(response.status_code == (200 if create is None else 201))
                     require(response.headers.get("content-encoding", "identity") == "identity")
@@ -108,6 +111,7 @@ class LocalCustody:
                         and set(value["data"]) == {key}
                         and value["metadata"]["namespace"] == config.namespace
                         and value["metadata"]["name"] == name
+                        and value["metadata"].get("deletionTimestamp") is None
                     )
                     uid = text(value["metadata"]["uid"])
                     require(expected_uid is None or uid == expected_uid)

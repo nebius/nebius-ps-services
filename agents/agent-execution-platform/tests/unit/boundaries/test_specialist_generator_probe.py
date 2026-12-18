@@ -23,6 +23,7 @@ def probe(monkeypatch):
 def candidate(probe, tmp_path):
     for relative in (
         "docs/contracts/schemas/domain.schema.json",
+        "src/ai_support/data/schemas/domain.schema.json",
         "frontend/src/lib/generated/runtime.schema.json",
     ):
         path = tmp_path / relative
@@ -36,6 +37,40 @@ def rewrite(root, relative, mutation):
     value = json.loads(path.read_bytes())
     mutation(value["$defs"])
     path.write_text(json.dumps(value))
+
+
+@pytest.mark.parametrize(
+    ("path", "reason"),
+    [
+        ("frontend/src/lib/generated/runtime.schema.json", "Browser Run projection changed"),
+        ("src/ai_support/data/schemas/domain.schema.json", "Server Run projection changed"),
+    ],
+)
+def test_run_projection_is_exact_on_both_sides(probe, candidate, path, reason):
+    def change(definitions):
+        definitions["TaskView"]["required"].remove("effective_extension_versions")
+
+    rewrite(candidate, path, change)
+    with pytest.raises(AssertionError, match=reason):
+        probe.closure(candidate, candidate)
+
+
+def test_server_pins_cannot_be_imported_by_the_browser(probe, candidate):
+    def change(definitions):
+        definitions["ProjectModelDraftSourcePins"] = {"type": "object"}
+
+    rewrite(candidate, "frontend/src/lib/generated/runtime.schema.json", change)
+    with pytest.raises(AssertionError):
+        probe.closure(candidate, candidate)
+
+
+def test_private_control_drift_is_still_checked_at_its_owner(probe, candidate):
+    def change(definitions):
+        definitions["ProjectModelDraftSourcePins"]["additionalProperties"] = True
+
+    rewrite(candidate, "src/ai_support/data/schemas/domain.schema.json", change)
+    with pytest.raises(AssertionError, match="Server projection changed"):
+        probe.closure(candidate, candidate)
 
 
 def test_reviewed_extensions_preserve_original_closures_and_prior_api_probe(
@@ -55,6 +90,10 @@ def test_reviewed_extensions_preserve_original_closures_and_prior_api_probe(
     assert kwargs["label"] == "prior-api-members"
 
 
+def test_current_generated_members_preserve_reviewed_predecessors(probe, tmp_path):
+    probe.closure(probe.PROJECT, tmp_path)
+
+
 @pytest.mark.parametrize(
     "mutation",
     [
@@ -64,6 +103,9 @@ def test_reviewed_extensions_preserve_original_closures_and_prior_api_probe(
         "missing_activation",
         "missing_workspace",
         "missing_authoring",
+        "missing_repository_checkout",
+        "missing_case_control",
+        "missing_cancellation_receipt",
         "old_definition",
     ],
 )
@@ -83,6 +125,9 @@ def test_runtime_additions_do_not_weaken_original_or_new_closure_checks(
                 "missing_activation": "FederationActivate",
                 "missing_workspace": "CloudWorkspace",
                 "missing_authoring": "AgentAuthoringOptions",
+                "missing_repository_checkout": "RepositoryCheckout",
+                "missing_case_control": "CaseControl",
+                "missing_cancellation_receipt": "CancellationReceipt",
             }[mutation]
             del definitions[name]
 
@@ -115,9 +160,26 @@ def test_new_unreviewed_transitive_definition_is_not_implicitly_admitted(
     assert calls == []
 
 
-@pytest.mark.parametrize("name", ["WorkspaceMembership", "WorkspaceCapabilitySelection"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "WorkspaceMembership",
+        "WorkspaceCapabilitySelection",
+        "AccessProjectLifecycleCommand",
+        "AccessRoleCreate",
+        "AccessRoleUpdate",
+        "ProjectModelConfigurationCommand",
+        "ProjectModelOperation",
+        "NativeResourceCommand",
+        "AdminOperation",
+        "SmtpConnectionTestReceipt",
+        "ConnectionCommand",
+        "WorkspaceLifecycleCommand",
+        "WorkOperation",
+    ],
+)
 @pytest.mark.parametrize("mutation", ["missing", "altered"])
-def test_workspace_access_roots_require_exact_canonical_definitions(
+def test_reviewed_access_and_control_roots_require_exact_canonical_definitions(
     probe, candidate, monkeypatch, name, mutation
 ):
     def change(definitions):
@@ -237,6 +299,7 @@ def test_private_approval_reference_is_not_admitted_by_public_model_extension(
     "name",
     [
         "UploadAdmissionCreate",
+        "ExtensionUploadReceipt",
         "UploadAdmission",
         "UploadComplete",
         "WorkspaceRevisionCreate",
@@ -363,6 +426,103 @@ def test_support_ticket_closure_is_independent_of_generated_definitions(
             definitions["Case"]["properties"]["unreviewed"] = {"$ref": "#/$defs/UndeclaredFixture"}
         else:
             definitions["Case"]["properties"]["events_cursor"] = {"type": "string"}
+
+    for relative in (
+        "docs/contracts/schemas/domain.schema.json",
+        "frontend/src/lib/generated/runtime.schema.json",
+    ):
+        rewrite(candidate, relative, change)
+    calls = []
+    monkeypatch.setattr(probe, "command", lambda *args, **kwargs: calls.append(args))
+    with pytest.raises(AssertionError):
+        probe.closure(candidate, candidate)
+    assert calls == []
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "AgentToolInstallationReference",
+        "AgentToolSetupContext",
+        "AgentToolSetupRecord",
+        "AgentToolSetupWrite",
+        "CapabilityMetadata",
+        "ExtensionAccess",
+        "ExtensionInstallRequest",
+        "ExtensionInstallation",
+        "ExtensionInstallationPage",
+        "ExtensionLifecycleCommand",
+        "ExtensionPackage",
+        "ExtensionQualificationEvidence",
+        "ExtensionRevisionCommand",
+        "ExtensionScopeView",
+        "ExtensionSource",
+        "FoundationInstallRequest",
+        "HookManifest",
+        "MCPServerDefinition",
+        "ModelCatalogObservation",
+        "ProjectModelCatalogCheck",
+        "SkillDefinition",
+        "SkillFile",
+    ],
+)
+@pytest.mark.parametrize("mutation", ["missing", "changed"])
+def test_current_extension_definitions_remain_exact(probe, candidate, monkeypatch, name, mutation):
+    def change(definitions):
+        if mutation == "missing":
+            del definitions[name]
+        else:
+            definitions[name]["description"] = "Unreviewed fixture change"
+
+    rewrite(candidate, "frontend/src/lib/generated/runtime.schema.json", change)
+    calls = []
+    monkeypatch.setattr(probe, "command", lambda *args, **kwargs: calls.append(args))
+    with pytest.raises((AssertionError, KeyError)):
+        probe.closure(candidate, candidate)
+    assert calls == []
+
+
+@pytest.mark.parametrize("family", ["tool", "catalog", "extension"])
+@pytest.mark.parametrize("mutation", ["additional_reference", "missing_reference"])
+def test_current_extension_closures_are_independent(
+    probe, candidate, monkeypatch, family, mutation
+):
+    locations = {
+        "tool": ("AgentToolSetupContext", ("properties", "installation", "anyOf", 0)),
+        "catalog": ("ModelConnectionOperation", ("properties", "catalog_observation", "anyOf", 0)),
+        "extension": ("SkillDefinition", ("properties", "files", "items")),
+    }
+    name, path = locations[family]
+
+    def change(definitions):
+        target = definitions[name]
+        for key in path[:-1]:
+            target = target[key]
+        if mutation == "additional_reference":
+            definitions["UndeclaredFixture"] = {"type": "object"}
+            definitions[name]["properties"]["unreviewed"] = {"$ref": "#/$defs/UndeclaredFixture"}
+        else:
+            target[path[-1]] = {"type": "string"}
+
+    for relative in (
+        "docs/contracts/schemas/domain.schema.json",
+        "frontend/src/lib/generated/runtime.schema.json",
+    ):
+        rewrite(candidate, relative, change)
+    calls = []
+    monkeypatch.setattr(probe, "command", lambda *args, **kwargs: calls.append(args))
+    with pytest.raises(AssertionError):
+        probe.closure(candidate, candidate)
+    assert calls == []
+
+
+def test_extension_evidence_schema_cannot_grant_runtime_qualification(
+    probe, candidate, monkeypatch
+):
+    def change(definitions):
+        definitions["ExtensionQualificationEvidence"]["properties"]["qualified_for_runtime"] = {
+            "const": True
+        }
 
     for relative in (
         "docs/contracts/schemas/domain.schema.json",

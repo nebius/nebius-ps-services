@@ -79,6 +79,13 @@ Parallel-safety checks:
 - account for repeated collection, imports, and per-worker application startup
 - avoid oversubscribing CPU, memory, storage, container, and CI job limits
 
+Have the lead budget all active test processes on the same host, including
+coding workers launching their own pytest sessions. Include per-worker
+fixture memory, database connections, containers and other shared limits.
+Honor host headroom rules. When capacity is uncertain, keep the serial
+reference and stagger heavy runs. Record effective allocations and contention
+for each trial. Changing worker count is a separate scaling experiment.
+
 For a genuinely immutable artifact that must be created once across local
 workers, xdist documents a file-lock pattern. Use it only after validating the
 shared temporary root, atomic artifact creation, failure recovery, and cleanup.
@@ -184,6 +191,11 @@ correctly. Verify current pytest-cov subprocess behavior, especially across
 major plugin versions, before relying on coverage of spawned processes.
 
 Keep affected-test selection and the authoritative coverage gate distinct.
+Preserve the project's coverage policy and any applicable Implement floors.
+Use the existing owner for thresholds. Match tooling, eligible scope, exclusions
+and line, statement or branch definitions. Recheck uncovered critical decisions,
+assertions and reset behavior independently. A missing mandatory report blocks
+acceptance. Never average percentages across shards.
 
 ## CI Sharding
 
@@ -211,6 +223,13 @@ an explicit CI adoption, treat the chosen duration file as a governed input:
 - choose a splitting algorithm compatible with ordering/randomization policy
 - avoid multiplying xdist workers beyond each CI job's CPU allocation
 
+Freeze the intended selection before splitting. Require every planned group
+and compare the combined per-ID execution counts against that inventory.
+Explicit repetitions must match their intended multiplicity. Reject a lost
+test even if another ran twice. Keep each occurrence bound to its shard for
+[outcome comparisons](comparison.md). Never infer the inventory from the
+completed shards themselves.
+
 Pytest-split's default duration-based chunks preserve more ordering but are
 incompatible with random-order plugins unless all shards share a compatible
 seed. Its `least_duration` algorithm can balance more evenly while preserving
@@ -236,6 +255,11 @@ Store bounded CI evidence and track:
 Set thresholds from historical data on the same runner class. Start with
 warnings and owner-visible trends. Enforce only after accounting for variance,
 runner changes, dependency changes, and intended test growth.
+
+Keep the original matched selection as a control when the suite grows.
+Report the cost of added tests separately. Investigate a slower control by
+phase, worker duplication, queueing and the slowest required shard. If the
+control cannot be reproduced, start a new baseline and label the discontinuity.
 
 Performance evidence must not include secrets, private endpoints, customer
 data, full environment dumps, or unbounded logs.

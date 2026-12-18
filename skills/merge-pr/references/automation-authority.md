@@ -19,7 +19,9 @@ python3 <merge-pr>/scripts/automation_client.py --repo OWNER/REPO waiver PR --re
 python3 <merge-pr>/scripts/automation_client.py --repo OWNER/REPO release PROJECT --pr PR --completion-run RUN
 ```
 
-Review-only requests use `review`. An authorized complete lifecycle uses
+Hosted `review` can publish labels and comments. Use it only when authorized.
+Strict report-only requests use read-only evidence and return a draft without
+dispatching either operation. An authorized complete lifecycle uses
 `process`; repository policy controls bounded repairs, evidence-backed closure and
 merge. Preserve report-only and active SDLC boundaries. Skill invocation and
 request acceptance are not evidence of completion. Observe the controller and

@@ -7,6 +7,8 @@ const names = [
   "CloudWorkspace",
   "CloudWorkspaceCreate",
   "CloudWorkspacePage",
+  "WorkspaceLifecycleCommand",
+  "WorkOperation",
 ] as const;
 export type WorkspaceContracts = Pick<
   components["schemas"],
@@ -18,6 +20,56 @@ export type WorkspaceScope = {
   principal: string;
 };
 export type CloudWorkspace = WorkspaceContracts["CloudWorkspace"];
+export function workspaceSuspendCommand(workspace: CloudWorkspace) {
+  if (
+    workspace.state !== "active" ||
+    workspace.lifecycle_revision !== 0 ||
+    workspace.visibility !== "private"
+  )
+    throw new Error(
+      "Only active private workspaces can request initial suspension",
+    );
+  return validate("WorkspaceLifecycleCommand", {
+    action: "suspend",
+    expected_head_revision_id: workspace.head_revision_id,
+    expected_lifecycle_revision: workspace.lifecycle_revision,
+    active_work_disposition: "reject_if_active",
+  });
+}
+export function workOperationPath(scope: WorkspaceScope, identity: string) {
+  if (!workspaceIdentity(identity)) throw new Error("Invalid work operation");
+  workspacePath(scope);
+  const encode = (value: string) =>
+    encodeURIComponent(value).replace(
+      /[!'()*]/g,
+      (character) => "%" + character.charCodeAt(0).toString(16).toUpperCase(),
+    );
+  return `/v1/tenants/${encode(scope.tenant)}/projects/${encode(scope.project)}/work-operations/${encode(identity)}`;
+}
+export function validateWorkspaceSuspended(
+  value: unknown,
+  scope: WorkspaceScope,
+  workspace: CloudWorkspace,
+  location?: string | null,
+) {
+  const operation = validate("WorkOperation", value);
+  if (
+    operation.tenant_id !== scope.tenant ||
+    operation.application_project_id !== scope.project ||
+    operation.originating_principal_id !== scope.principal ||
+    operation.target_id !== workspace.cloud_workspace_id ||
+    operation.kind !== "workspace_lifecycle" ||
+    operation.originating_operation_id !== "change_workspace_lifecycle" ||
+    operation.state !== "succeeded" ||
+    operation.result_artifact_id !== null ||
+    operation.reason_code !== null ||
+    operation.created_at !== operation.updated_at ||
+    (location !== undefined &&
+      location !== workOperationPath(scope, operation.operation_id))
+  )
+    throw new Error("Workspace suspension receipt differs");
+  return operation;
+}
 const ajv = new Ajv2020({
   strict: false,
   strictNumbers: true,

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import re
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
@@ -23,7 +24,12 @@ from ai_support.cloud_workspaces.upload_types import (
     MAX_RETAINED_REVISIONS,
     MAX_UPLOAD_BYTES,
     MEDIA_TYPES,
+    PROFILE_DIGEST,
+    ScanIntent,
+    ScanObservation,
+    VerifiedCustody,
     WriteIntent,
+    valid_provider_version,
 )
 from ai_support.contracts import canonical_json, strict_json
 from ai_support.domain import fail, identifier
@@ -127,8 +133,7 @@ class UploadStore:
             fail(404)
         return dict(zip(UPLOAD_COLUMNS.split(","), row, strict=True))
 
-    @staticmethod
-    def admission(row):
+    def admission(self, row):
         value = copy.deepcopy(row["record"])
         # GET projects expiry without changing the durable state or custody.
         if not row["committed"] and row["expires_at"] <= datetime.now(UTC):
@@ -138,6 +143,8 @@ class UploadStore:
                 ready_artifact=None,
                 blocking_codes=["upload_expired"],
             )
+        elif value["state"] == "ready":
+            self.checked_artifact(row)
         return value
 
     def live(self, row):
@@ -170,6 +177,30 @@ class UploadStore:
             (self.scope[0], self.scope[1], event["event_id"], Jsonb({**event, **metadata})),
         )
 
+    def _write_intent(
+        self, value, upload_id, artifact_id, storage_binding_id, object_id, operation_id
+    ):
+        intent_fields = {
+            "storage_binding_id": storage_binding_id,
+            "object_id": object_id,
+            "operation_id": operation_id,
+            "expected_sha256": value["sha256"],
+            "expected_bytes": value["bytes"],
+            "media_type": value["media_type"],
+        }
+        return WriteIntent(
+            **intent_fields,
+            intent_digest=digest(
+                {
+                    "scope": self.scope,
+                    "principal": self.person,
+                    "upload_id": upload_id,
+                    "artifact_id": artifact_id,
+                    **intent_fields,
+                }
+            ),
+        )
+
     def admit(self, value, *, quota_limit, storage_binding_id):
         validate_admission(value)
         quota = self.quota(quota_limit)
@@ -183,25 +214,8 @@ class UploadStore:
             fail(409)
         upload_id, artifact_id, object_version = identifier(), identifier(), identifier()
         now = datetime.now(UTC)
-        intent_fields = {
-            "storage_binding_id": storage_binding_id,
-            "object_id": identifier(),
-            "operation_id": identifier(),
-            "expected_sha256": value["sha256"],
-            "expected_bytes": value["bytes"],
-            "media_type": value["media_type"],
-        }
-        intent = WriteIntent(
-            **intent_fields,
-            intent_digest=digest(
-                {
-                    "scope": self.scope,
-                    "principal": self.person,
-                    "upload_id": upload_id,
-                    "artifact_id": artifact_id,
-                    **intent_fields,
-                }
-            ),
+        intent = self._write_intent(
+            value, upload_id, artifact_id, storage_binding_id, identifier(), identifier()
         )
         record = {
             "tenant_id": self.scope[0],
@@ -280,7 +294,42 @@ class UploadStore:
 
     def checked_artifact(self, row):
         """Readiness never substitutes for exact server-owned custody equality."""
-        declared, held = row["record"]["admitted_request"], row["custody"]
+        try:
+            return self._validate_original(row)
+        except (KeyError, TypeError, ValueError, OverflowError, AttributeError):
+            fail(409)
+
+    def _validate_original(self, row):
+        record, held, intent = row["record"], row["custody"], row["intent"]
+        declared = record["admitted_request"]
+        original = self._write_intent(
+            declared,
+            row["upload_id"],
+            row["artifact_id"],
+            intent["storage_binding_id"],
+            intent["object_id"],
+            intent["operation_id"],
+        )
+        if (
+            (record["tenant_id"], record["application_project_id"], record["cloud_workspace_id"])
+            != self.scope
+            or row["principal_id"] != self.person
+            or record["initiating_principal_id"] != self.person
+            or record["upload_id"] != row["upload_id"]
+            or record["staging_artifact_id"] != row["artifact_id"]
+            or record["state"] != "ready"
+            or record["blocking_codes"] != []
+            or not isinstance(row["file_id"], str)
+            or not row["file_id"]
+            or type(declared["bytes"]) is not int
+            or type(row["expected_bytes"]) is not int
+            or row["expected_bytes"] != declared["bytes"]
+            or type(intent["expected_bytes"]) is not int
+            or intent != asdict(original)
+            or row["put_state"] != "verified"
+            or row["gc_state"] != "retained"
+        ):
+            fail(409)
         expected = {
             "artifact_id": row["artifact_id"],
             "tenant_id": self.scope[0],
@@ -292,24 +341,77 @@ class UploadStore:
             "classification": CLASSIFICATION,
             "lineage_id": "original-upload-" + row["upload_id"],
         }
+        verified = VerifiedCustody.from_record(held)
         if (
-            row["record"]["ready_artifact"] != expected
+            type(record["ready_artifact"]["bytes"]) is not int
+            or record["ready_artifact"] != expected
             or row["record"]["file_id"] != row["file_id"]
             or row["record"]["admitted_request_digest"] != digest(declared)
-            or held is None
-            or held["sha256"] != declared["sha256"]
-            or type(held["bytes"]) is not int
-            or held["bytes"] != declared["bytes"]
-            or held["media_type"] != declared["media_type"]
-            or held["intent_digest"] != row["intent"]["intent_digest"]
-            or held["operation_id"] != row["intent"]["operation_id"]
-            or held["version"]["storage_binding_id"] != row["intent"]["storage_binding_id"]
-            or held["version"]["object_id"] != row["intent"]["object_id"]
-            or held["version"]["provider_version_id"] in (None, "", "null")
+            or verified.sha256 != original.expected_sha256
+            or type(verified.bytes) is not int
+            or verified.bytes != original.expected_bytes
+            or verified.media_type != original.media_type
+            or verified.intent_digest != original.intent_digest
+            or verified.operation_id != original.operation_id
+            or verified.version.storage_binding_id != original.storage_binding_id
+            or verified.version.object_id != original.object_id
+            or not valid_provider_version(verified.version.provider_version_id)
         ):
             fail(409)
+        self._validate_accepted_scan(row, held)
         self.domain.registry.validate("Artifact", expected)
         return expected
+
+    def _validate_accepted_scan(self, row, held):
+        """Rejoin the retained verdict to these exact bytes and object version."""
+        scan = ScanIntent.from_record(row["scan_intent"])
+        observed = ScanObservation(**row["scan_observation"])
+        handle = row["scan_handle"]
+        source = digest({"scope": self.scope, "upload_id": row["upload_id"], "custody": held})
+        if (
+            row["scan_state"] != "cleaned"
+            or row["scan_quiescent"] is not True
+            or not all(
+                isinstance(v, str) and v
+                for v in (
+                    scan.scan_id,
+                    scan.engine_binding_id,
+                    observed.engine_identity,
+                    observed.runtime_identity,
+                )
+            )
+            or not re.fullmatch(r"sha256:[0-9a-f]{64}", scan.image_digest)
+            or scan.deadline > row["expires_at"]
+            or scan.custody_identity != digest(held)
+            or scan.input_binding_digest != source
+            or scan.expected_sha256 != held["sha256"]
+            or type(scan.expected_bytes) is not int
+            or scan.expected_bytes != held["bytes"]
+            or scan.media_type != held["media_type"]
+            or scan.policy_digest != PROFILE_DIGEST
+            or scan.scanner_profile_digest != PROFILE_DIGEST
+            or observed.scan_id != scan.scan_id
+            or observed.input_binding_digest != source
+            or observed.policy_digest != scan.policy_digest
+            or observed.scanner_profile_digest != scan.scanner_profile_digest
+            or observed.phase != "exited"
+            or observed.verdict != "accepted"
+            or observed.blocking_code is not None
+            or observed.quiescent is not True
+            or observed.actual_sha256 != held["sha256"]
+            or type(observed.actual_bytes) is not int
+            or observed.actual_bytes != held["bytes"]
+            or (
+                handle is not None
+                and handle
+                != {
+                    "scan_id": scan.scan_id,
+                    "runtime_identity": observed.runtime_identity,
+                    "engine_identity": observed.engine_identity,
+                }
+            )
+        ):
+            fail(409)
 
     def publish(self, value, *, quota_limit):
         head = self.workspace(lock=True)

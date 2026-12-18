@@ -16,9 +16,12 @@ ARG AEP_VERSION
 RUN test "$TARGETPLATFORM" = linux/amd64 && test -n "$AEP_VERSION"
 
 COPY pyproject.toml uv.lock ./
-# Build tools come from the same lock, in a disposable environment.
+# Locked validation also needs the local peer's static dependency metadata.
+COPY deployment/pyproject.toml ./deployment/pyproject.toml
+# Build tools come from the same lock; the optional deployment peer is not a build tool.
 RUN UV_PROJECT_ENVIRONMENT=/opt/aep/build-venv uv sync --locked \
-    --only-group dev --no-install-project --no-build --python /usr/local/bin/python3.12
+    --only-group dev --no-install-project --no-install-package aep-deployment \
+    --no-build --python /usr/local/bin/python3.12
 COPY README.md MANIFEST.in LICENSE ./
 COPY src/ ./src/
 # The ordinary setuptools owner invokes src/_aep_build.py; no second resolver.
@@ -42,7 +45,7 @@ WORKDIR /opt/aep
 COPY --from=build /opt/aep/venv /opt/aep/venv
 USER 65532:65532
 STOPSIGNAL SIGTERM
-# Liveness/readiness belong to the worker chart's fixed exec probes.
+# Liveness/readiness belong to the product chart's fixed worker exec probes.
 HEALTHCHECK NONE
 ENTRYPOINT ["/opt/aep/venv/bin/python", "-I", "-B", "-m", "ai_support.case_worker"]
 CMD ["run"]

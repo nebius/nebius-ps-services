@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { NativeProfileDisable } from "./NativeProfileDisable";
 import { opaqueIdentity } from "./lib/session-outcomes";
 import type { SessionView } from "./lib/contracts";
 import {
@@ -37,7 +38,7 @@ type Pending = {
   body: NativeProfileBody;
   key: string;
   retryWindow: RetryWindow | null;
-  resolveCreate?: () => void;
+  resolveCommand?: () => void;
   rejectedRevision?: boolean;
 };
 const labels = [
@@ -126,6 +127,8 @@ function NativeProfilePanel({
   const version = useRef(0),
     retryGeneration = useRef(0),
     working = useRef(false);
+  const readEpoch = useRef(crypto.randomUUID());
+  const disabled = useRef(new Set<string>());
   const revisions = useRef(
     new Map<string, { revision: number; digest: string }>(),
   );
@@ -137,6 +140,8 @@ function NativeProfilePanel({
   function fresh(record: NativeProfile, minimum = 0) {
     const known = revisions.current.get(record.profile_id);
     if (
+      (disabled.current.has(record.profile_id) &&
+        record.state !== "disabled") ||
       record.revision < Math.max(minimum, known?.revision ?? 0) ||
       (record.revision === known?.revision &&
         record.configuration_digest !== known.digest)
@@ -146,6 +151,7 @@ function NativeProfilePanel({
       );
   }
   function remember(record: NativeProfile) {
+    if (record.state === "disabled") disabled.current.add(record.profile_id);
     revisions.current.set(record.profile_id, {
       revision: record.revision,
       digest: record.configuration_digest,
@@ -155,8 +161,12 @@ function NativeProfilePanel({
     const params = new URLSearchParams({ limit: "50" });
     if (after !== null) params.set("cursor", after);
     return validateNativeProfilePage(
-      (await client.query(["native-profiles", after], `${base}?${params}`))
-        .value,
+      (
+        await client.query(
+          ["native-profiles", readEpoch.current, after],
+          `${base}?${params}`,
+        )
+      ).value,
       scope,
       after,
     );
@@ -182,7 +192,7 @@ function NativeProfilePanel({
     const result = validateNativeProfile(
       (
         await client.query(
-          ["native-profile", identity],
+          ["native-profile", readEpoch.current, identity],
           nativeProfilePath(scope, identity),
         )
       ).value,
@@ -227,6 +237,7 @@ function NativeProfilePanel({
       setUnavailable(true);
       setMessage("");
       revisions.current.clear();
+      disabled.current.clear();
       visited.current.clear();
     });
     const invalidate = () => {
@@ -295,7 +306,7 @@ function NativeProfilePanel({
         installPage(result, after);
         if (uncertain)
           setMessage(
-            "The create outcome remains unconfirmed. Matching list rows cannot confirm that request.",
+            "The native profile change remains unconfirmed. Matching list rows cannot confirm that request.",
           );
       }
     } catch {
@@ -319,6 +330,13 @@ function NativeProfilePanel({
         setBusy(false);
       }
     }
+  }
+  async function refreshDisabled(candidate: NativeProfile) {
+    version.current += 1;
+    working.current = false;
+    readEpoch.current = crypto.randomUUID();
+    installCurrent({ ...candidate, state: "disabled" });
+    await load(null, candidate.profile_id);
   }
   function start() {
     if (
@@ -344,7 +362,8 @@ function NativeProfilePanel({
       pending ||
       needsRefresh ||
       working.current ||
-      (!current && uncertain)
+      uncertain ||
+      current?.state === "disabled"
     )
       return;
     try {
@@ -362,18 +381,19 @@ function NativeProfilePanel({
       !canManage ||
       unavailable ||
       working.current ||
-      (retry && !isRetryWindowOpen(request.retryWindow))
+      (retry && !isRetryWindowOpen(request.retryWindow)) ||
+      (!retry && client.hasUnconfirmedCreate("native-profile"))
     )
       return;
-    if (request.identity === null && !retry) {
+    if (!retry) {
       try {
         request = {
           ...request,
-          resolveCreate: client.beginCreate("native-profile"),
+          resolveCommand: client.beginCreate("native-profile"),
         };
       } catch {
         setMessage(
-          "An earlier create is still unconfirmed. New profiles remain paused.",
+          "An earlier native profile command is still unconfirmed. New commands remain paused.",
         );
         return;
       }
@@ -392,7 +412,9 @@ function NativeProfilePanel({
         request.key,
       );
       retryWindow =
-        retryEpoch === retryGeneration.current ? response.retryWindow : null;
+        retryEpoch === retryGeneration.current
+          ? (request.retryWindow ?? response.retryWindow)
+          : null;
       const saved = validateNativeProfileSaved(
         response.value,
         response.status,
@@ -401,7 +423,7 @@ function NativeProfilePanel({
         request.identity ?? undefined,
       );
       // Resolve only this operation, even if its editor has left the scope.
-      request.resolveCreate?.();
+      request.resolveCommand?.();
       if (version.current !== admitted) return;
       setPending(null);
       setSavedResult(saved);
@@ -436,8 +458,8 @@ function NativeProfilePanel({
         !retry &&
         (error instanceof ContractMismatchError ||
           (error instanceof RequestError &&
-            [401, 403, 413, 422].includes(error.status ?? 0)));
-      if (initialDenial) request.resolveCreate?.();
+            [400, 401, 403, 404, 409, 413, 422].includes(error.status ?? 0)));
+      if (initialDenial) request.resolveCommand?.();
       if (version.current !== admitted) return;
       if (
         error instanceof RequestError &&
@@ -458,7 +480,7 @@ function NativeProfilePanel({
           error.retryWindow !== null &&
           retryEpoch === retryGeneration.current
         )
-          retryWindow = error.retryWindow;
+          retryWindow = request.retryWindow ?? error.retryWindow;
       }
       if (retryEpoch !== retryGeneration.current) retryWindow = null;
       const rejectedRevision =
@@ -486,7 +508,9 @@ function NativeProfilePanel({
       pending ||
       needsRefresh ||
       !canManage ||
-      working.current
+      working.current ||
+      uncertain ||
+      current?.state === "disabled"
     )
       return;
     try {
@@ -526,7 +550,8 @@ function NativeProfilePanel({
     !canManage ||
     Boolean(pending) ||
     Boolean(needsRefresh) ||
-    (!current && uncertain);
+    uncertain ||
+    current?.state === "disabled";
   const refreshIdentity =
     needsRefresh?.identity ?? pending?.identity ?? current?.profile_id;
   return (
@@ -684,6 +709,19 @@ function NativeProfilePanel({
               <p>Environment: {current.environment_id}</p>
               <p>Configuration digest: {current.configuration_digest}</p>
               <p>Qualification and configuration review: Not checked.</p>
+              <NativeProfileDisable
+                key={current.profile_id + ":" + current.revision}
+                candidate={current}
+                session={session}
+                client={client}
+                blocked={
+                  busy ||
+                  unavailable ||
+                  Boolean(pending) ||
+                  Boolean(needsRefresh)
+                }
+                onConfirmed={refreshDisabled}
+              />
             </article>
           )}
           {fields && (

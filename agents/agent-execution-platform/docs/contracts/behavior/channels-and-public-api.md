@@ -10,6 +10,7 @@ Normative behavioral contract. Field definitions are owned by [domain schemas](.
 - [API architecture and transport](#api-architecture-and-transport)
   - [Validation, errors and resource bounds](#validation-errors-and-resource-bounds)
   - [Retry identity and asynchronous outcomes](#retry-identity-and-asynchronous-outcomes)
+  - [Selected internal runtime request admission](#selected-internal-runtime-request-admission)
   - [Browser authentication lifecycle](#browser-authentication-lifecycle)
 - [Slack entry point](#slack-entry-point)
 - [Slack admission](#slack-admission)
@@ -36,6 +37,7 @@ Normative behavioral contract. Field definitions are owned by [domain schemas](.
 - [Distributed Run and extension alignment](#distributed-run-and-extension-alignment)
 - [Hierarchical IAM and model configuration API](#hierarchical-iam-and-model-configuration-api)
 - [Web workspace integration — edition 1.35](#web-workspace-integration--edition-135)
+- [Case-local notification original and inbox](#case-local-notification-original-and-inbox)
 
 ## API architecture and transport
 
@@ -98,6 +100,83 @@ before calling AEP, deduplicate that semantic identity there, and reconcile lost
 replies without a new key or a direct database/scheduler bypass. Current human
 lease, Case/source grants, service scope, budgets and cancellation fences remain
 mandatory; a certificate never replaces execution authority.
+
+### Selected internal runtime request admission
+
+RuntimeRequestAdmission initially supports only create_access_project for
+POST /v1/tenants/{tenant_id}/projects with the existing closed AccessProjectCreate
+body. Validate bounded actual request bytes, method, path and content type before
+SQL. Preserve browser activity through its existing separately committed owner.
+The new component supplies no public ingress or generic receipt-writing authority.
+
+Start a fresh transaction on the original enrollment owner's connection. Enter
+foundation custody before source discovery. Acquire the tenant authorization row
+directly FOR UPDATE before session/provider/principal locks and before later
+lifecycle, enrollment and source locks; do not acquire SHARE and later upgrade it.
+Authenticate current tenant.projects.create, session, Origin, CSRF and contract
+identity. Continue the established lifecycle/enrollment order, lock all thirty source
+relations, authenticate installation/platform originals and require genuine enrollment.
+
+Capture the complete physical census. Acquire the existing idempotency lock for
+tenant_id, principal_id, operation, target and retry_key, and revalidate current
+authority after waits. Resolve an existing receipt before allocating a new project
+identity or applying new-creation predicates. Invoke Domain.create_project only when
+the receipt is absent.
+
+For first admission, authenticate the new project, accepted provisioning receipt,
+administrator group and membership, two bootstrap assignments and creation
+audit/outbox. Also require the exact access_membership_revisions row for the new
+tenant/project/group/requester with revision 1.
+
+While holding the tenant write lock, capture its authorization revision before
+creation and require the resulting value to equal that value plus one, exactly once.
+The creation audit metadata must bind
+previous_tenant_authorization_revision and tenant_authorization_revision to those
+actual before/after values. Its project authorization metadata must bind bootstrap
+0 to 1 and its affected_user_ids must identify the requester. The corresponding
+outbox must carry the same event and metadata. Reject missing, wrong-scope or
+mismatched membership-revision, tenant-fence, audit or outbox evidence.
+
+The only allowed physical change within the thirty-source census is insertion of
+the matching idempotency_requests row. Project, provisioning, group, membership,
+membership-revision, assignment, tenant-fence and access audit/outbox records remain
+outside this charged census. Their mandatory authentication does not claim their
+bytes are charged. Account source metadata separately through its existing owner;
+preserve complete physical delta equality, positive byte charging, the 4,096-row
+and 64-MiB limits and reserved closing capacity.
+
+Commit all creation effects, the original HTTP receipt and one terminal source
+admission/head together. The provisioning receipt remains accepted. Failure,
+cancellation, expiry, failed revalidation or capacity refusal rolls back the command
+effects, receipt and source metadata, with execution joined before custody release.
+
+For exact replay, reauthorize the retained receipt and verify its historical source
+admission and invariant creation references. Validate the retained creation audit
+and its before/after correspondence; do not compare that historical tenant revision
+with today's value or require current membership, project or provisioning state to
+equal its initial state. Legitimate membership removal or later tenant revision
+advances do not themselves invalidate authorized historical replay. Replay performs
+no new project/bootstrap, receipt or source-accounting writes and incurs no new
+charge. Preserve original status/body/Location, changed-digest 409 and expired
+same-digest 410 behavior. Replay never restores a removed grant.
+
+The internal packet preserves M71 guards and does not authorize ordinary runtime
+receipt writes. Public routing requires separately selected protected ingress,
+verified SQL visibility for every creation effect, genuine enrollment and native
+qualification. Configuration-verification purpose and ASA observation confer no
+generic runtime ingress authority.
+
+The integrated source component distinguishes first-admission checks from
+historical replay. Replay authenticates retained creation audit/outbox evidence
+without comparing its historical permissions with today's catalog; current
+authorization remains a separate mandatory check. Every original JSON revision,
+including outbox revisions, requires an exact integer.
+
+Retained component evidence contains 377 distinct passing controls: 330 unit
+and 47 PostgreSQL cases. The SQL fixtures use synthetic prerequisites and Human
+projections. Genuine original-owner atomic persistence, current-authority races,
+actual commit cancellation, public ingress and installed qualification remain
+unproven. See the runtime request source component delivery record in the design.
 
 ### Browser authentication lifecycle
 
@@ -394,3 +473,87 @@ to exact proposal/preview digests and current preview membership. This is a
 narrow pending-review download, not ambient resource access; source/lineage and
 bounded chunk authorization remain mandatory. After eligibility ends, this
 route denies access; ordinary artifact access still requires its own rights.
+
+## Case-local notification original and inbox
+
+Select a genuine retrievable Case-local inbox using the original captured output
+audience. Callers and models cannot supply destination, policy or audience. The existing
+authenticated Cases.produce transaction creates one immutable canonical original, at
+most 16 KiB, after intake insertion and before final current registration, source and
+deadline rechecks. Bind tenant, project, Case, generation, workflow, initial command and
+canonical input digest, registration, release, recovery, source and audience, plus fixed
+destination/policy/template identities and digests. Reference the retained audience
+bytes rather than copying or widening them.
+
+The selected case-terminal-inbox-v1 policy requires final-outcome notification, no
+coalescing, and expiry exactly twenty-four hours after the terminal Event commit
+timestamp. The fixed content-free template is "Case {case_id} ended unresolved." with
+initial_create_rejected or initial_create_expired reasons. Future terminal sealing
+atomically commits projection, Event, notification intent, independent
+NotificationWorkflow start outbox, closed marker and a separate seal receipt. Replay
+preserves immutable identities and expiry. Delivery requires an independently
+authenticated Activity committing the inbox item and delivery receipt: an outbox or
+workflow start is not delivery, and durable availability is not human acknowledgment or
+external delivery.
+
+Future GET /v1/cases/{case_id}/notifications requires current case.read, Cases.access,
+current source/audience entitlement and membership in the originally captured audience.
+Ownership cannot expand it. Bind the cursor to scope; default page size is twenty,
+maximum one hundred, with a 64-KiB response and private/no-store caching. Retain inbox
+history with Case history; notification expiry does not delete it. An independent
+service identity and workflow registration are required; the seal peer or a canceled
+task lease is insufficient.
+
+The first terminal profile is generation-one rejected or expired initial creation with a
+drained accepted stream, actual intake/command/input and negative final receipt.
+Preserve the original negative projection version and counters at zero, with no applied
+initial projection/Event. A later unresolved terminal receipt never replaces that
+negative original. All Case commands must have null Run bindings and no extra workflow
+binding. Project-wide zero-work checks cover task_permission_heads,
+task_permission_records, task_permission_authorities, approvals, task_graph_contexts and
+task_graph_revisions under fixed bounded census locks held through commit, with Case
+fence before workflow binding. Both writer arrival orders require proof.
+
+Ordinary principal-filtered FORCE RLS cannot establish project-wide absence. Terminal
+sealing remains unavailable until a protected project-complete census owner and its
+exact catalog are independently selected and qualified; another principal's graph rows
+must cause refusal. The six unregistered task-context relations are explicitly absent in
+this first catalog. Protected admission guards and the exact registered workflow build
+must establish that no unaccounted Run or child producer exists. Unknown producers,
+incomplete visibility, ambiguous associations, lock failure or catalog drift refuse;
+source inspection is not a live census.
+
+The separate protected terminal-census source component is integrated with 54
+distinct retained controls: 50 native component, two native reference and two unit.
+Its declared private wrapper proves scoped SQL mechanics, not the future genuine
+seal entry, installed composition, producer admission or terminal delivery.
+Ordinary registration and complete workflow qualification remain separate. See the
+[component boundary](../../design.md#protected-case-terminal-census-component-delivery).
+
+The first nine-path implementation is original production only:
+notification_original_records.py, notification_original_sql.py,
+notification_original_schema.py and notification_original_migration.py in cases, the
+existing cases/service.py, one fixture, two unit modules and one backend integration
+module. The authenticated Cases.produce owner invokes it. Deferred correspondence
+enforces consistency and is not an issuer. Expose only unnumbered
+migrate_case_notification_original(connection, runtime) and
+verify_case_notification_original contributions. Root owns ordinary integration and
+explicit storage-growth accounting; the fixed thirty-table source fingerprint is not
+silently enlarged. No endpoint, notifier, terminal writer, ordinary allocation, backfill
+or poller is included.
+
+Require source-present/absent Case-create controls, immutable associations, wrong scope
+and malformed records, post-wait authority/deadline changes, exact replay,
+direct-sidecar refusal, deferred incomplete tuples, full rollback, independent catalog
+verification and cleanup. External Slack/Jira delivery, successful initial creation,
+cancellation, later generations, nonzero children, genuine enrollment and complete
+workflows remain separately unqualified.
+
+The original-only source/schema contribution is integrated with 272 passing
+destination unit controls and eleven retained native catalog controls. Ten HTTP
+controls stopped before Cases.produce at the ordinary M71 runtime idempotency-request
+admission refusal, SQLSTATE 42501. Actual original production, replay, deferred
+completeness and behavioral rollback remain unqualified. The contribution is
+unnumbered; nested-savepoint production fails closed. No endpoint, terminal seal or
+inbox delivery is qualified by this evidence. See the
+[component boundary](../../design.md#case-notification-original-component-delivery).

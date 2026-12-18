@@ -164,7 +164,19 @@ esac
 PLAN_LOADER = """
 import json, sys, time
 m = sys.modules["_vpngw_runtime_migration"]
-m.PACKAGE_WORK_WAIT, m.PACKAGE_WORK_POLL = 0.6, 0.05
+
+# Advance the polling delays without shortening the deadline for real dpkg
+# subprocesses. Diagnostic tracing and process startup still use elapsed time.
+class PollClock:
+    skipped = 0.0
+
+    def monotonic(self):
+        return time.monotonic() + self.skipped
+
+    def sleep(self, seconds):
+        self.skipped += seconds
+
+m.time = PollClock()
 m.POLICY = m.Path(sys.argv[1]) / "absent-policy"
 try:
     plan = m.plan_current(deadline=time.monotonic() + 600)

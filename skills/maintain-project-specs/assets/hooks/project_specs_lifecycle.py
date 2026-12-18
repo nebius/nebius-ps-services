@@ -149,11 +149,15 @@ SECRET_RE = re.compile(
     r"\s*[:=]\s*['\"]?[^\s'\"`]{8,}))"
 )
 MAX_PROMPT_BYTES = 1024 * 1024
-MAX_SPEC_BYTES = 1024 * 1024
+MAX_SPEC_BYTES = 2 * 1024 * 1024
 
 
 class HookError(RuntimeError):
     """A private observation failed; this never blocks the submitted prompt."""
+
+
+class OversizedFile(HookError):
+    """A regular owned file exceeds its reader's bounded byte allowance."""
 
 
 def _digest(value: bytes) -> str:
@@ -214,7 +218,6 @@ def _read_owned_bytes(
         stat.S_ISLNK(metadata.st_mode)
         or not stat.S_ISREG(metadata.st_mode)
         or metadata.st_nlink != 1
-        or metadata.st_size > max_bytes
         or metadata.st_mode & 0o022
         or (hasattr(os, "getuid") and metadata.st_uid != os.getuid())
         or (
@@ -223,6 +226,8 @@ def _read_owned_bytes(
         )
     ):
         raise HookError("private or policy file is unsafe")
+    if metadata.st_size > max_bytes:
+        raise OversizedFile("file exceeds its byte limit")
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
     descriptor = os.open(path, flags)
     try:
@@ -237,7 +242,7 @@ def _read_owned_bytes(
                 break
             total += len(chunk)
             if total > max_bytes:
-                raise HookError("private or policy file is too large")
+                raise OversizedFile("file exceeds its byte limit")
             chunks.append(chunk)
         after = os.fstat(descriptor)
     finally:
@@ -486,8 +491,14 @@ def _observe(project: Path) -> tuple[str, str]:
         )
     except FileNotFoundError:
         return "CONTRACT_PENDING", "Canonical requirements or design is missing."
-    except (HookError, OSError, UnicodeError):
-        return "CONTRACT_INVALID", "Canonical requirements or design is unreadable."
+    except OversizedFile:
+        return "CONTRACT_INVALID", "Canonical requirements or design exceeds the 2 MiB document limit."
+    except HookError:
+        return "CONTRACT_INVALID", "Canonical requirements or design is unsafe or changed during observation."
+    except UnicodeError:
+        return "CONTRACT_INVALID", "Canonical requirements or design is not decodable as UTF-8."
+    except OSError:
+        return "CONTRACT_INVALID", "Canonical requirements or design could not be read because of an I/O failure."
     combined = requirements_text + "\n" + design_text
     if LEGACY_MARKER.search(combined):
         return "CONTRACT_MIGRATION_REQUIRED", "Canonical documents still use schema v1."

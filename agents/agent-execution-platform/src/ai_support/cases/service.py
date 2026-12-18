@@ -2,22 +2,35 @@
 
 from __future__ import annotations
 
-import copy
 import re
 from dataclasses import asdict
 
 from fastapi import Request
 from psycopg import sql
+from psycopg.errors import UndefinedTable
 from psycopg.types.json import Jsonb
 from starlette.concurrency import run_in_threadpool
 
 from ai_support.cases.authority import CaseAuthority, instant, require, sha
+from ai_support.cases.cancellation import CaseCancellation
 from ai_support.cases.contracts import (
     TASK_QUEUE,
     WORKFLOW_TYPE,
     InitiatingAuthority,
     case_deadlines,
 )
+from ai_support.cases.conversation import (
+    RESPONSE_BYTES,
+    read_conversation_page,
+    visible_original,
+)
+from ai_support.cases.conversation_cursor import (
+    conversation_scope,
+    issue_conversation_cursor,
+    parse_conversation_cursor,
+)
+from ai_support.cases.notification_original_records import original_record
+from ai_support.cases.projections import read_projection
 from ai_support.contracts import canonical_json, strict_json
 from ai_support.domain import CurrentProjectAuthority, fail, identifier
 from ai_support.security import seal
@@ -106,7 +119,10 @@ class Cases:
             fail(404)
         command, payload, kind = row
         self.domain.registry.validate("Command", command)
-        require((kind, command["kind"]) in {("case_create", "create"), ("case_message", "message")})
+        require(
+            (kind, command["kind"])
+            in {("case_create", "create"), ("case_message", "message"), ("case_cancel", "cancel")}
+        )
         require(command["tenant_id"] == scope[0] and command["application_project_id"] == scope[1])
         require(command["command_id"] == command_id == command["payload_ref"])
         require(command["payload_digest"] == sha(payload))
@@ -118,8 +134,13 @@ class Cases:
             self.domain.registry.validate("CaseCreate", payload["request"])
             require(payload["request"]["application_project_id"] == scope[1])
         else:
-            require(payload["source_operation"] == MESSAGE_OPERATION and command["sequence"] > 1)
-            self.domain.registry.validate("CaseMessage", payload["request"])
+            operation, schema = (
+                ("cancel_case", "CaseControl")
+                if kind == "case_cancel"
+                else (MESSAGE_OPERATION, "CaseMessage")
+            )
+            require(payload["source_operation"] == operation and command["sequence"] > 1)
+            self.domain.registry.validate(schema, payload["request"])
             require(payload["request"]["generation"] == command["generation"])
             require(
                 payload["request"]["expected_objective_revision"]
@@ -130,13 +151,15 @@ class Cases:
         return command, payload
 
     def authorize_receipt(self, db, session, command_id):
-        self.permission(session, "chat.use")
         command, payload = self.command(db, session, command_id)
+        self.permission(session, "task.cancel" if command["kind"] == "cancel" else "chat.use")
         if command["principal_id"] != session["principal_id"]:
             fail(404)
         if command["kind"] == "message":
             self.permission(session, "case.contribute")
             self.access(db, session, command["case_id"])
+        if command["kind"] == "cancel":
+            CaseCancellation(self).authorize(db, session, command["case_id"])
         authority = self.authority(db, session)
         authority.historical_source(payload)
         return command, payload
@@ -206,11 +229,66 @@ class Cases:
     def get(self, db, session, case_id):
         self.permission(session, "case.read")
         try:
-            stored, _, payload = self.access(db, session, case_id)
-            result = copy.deepcopy(stored)
+            stored, command, payload = self.access(db, session, case_id)
+            result = read_projection(db, self.domain.registry, session, stored, command)
             result["events_cursor"] = self.cursor(session, case_id, result["projection_version"])
             self.domain.registry.validate("Case", result)
             self.authority(db, session).historical_source(payload)
+            return result
+        except (ValueError, KeyError, TypeError, OverflowError):
+            fail(404)
+
+    def messages(self, db, session, request, case_id):
+        self.permission(session, "case.read")
+        scope = conversation_scope(session, case_id, self.domain.recovery.recovery_generation)
+        limit, cursor = parse_conversation_cursor(request, self.domain.secret, scope)
+        try:
+            _, command, _ = self.access(db, session, case_id)
+            snapshot, originals, scanned, _ = read_conversation_page(
+                db,
+                self.domain.registry,
+                session,
+                case_id=case_id,
+                initial_command=command,
+                cursor=cursor,
+                limit=limit,
+            )
+            selected = []
+            after = cursor[2] if cursor else 0
+            size = 1024  # Envelope and maximum authenticated continuation.
+            authority = self.authority(db, session)
+            for item, payload in originals:
+                if visible_original(authority, payload):
+                    encoded = len(canonical_json(item)) + 1
+                    if len(selected) == limit or size + encoded > RESPONSE_BYTES:
+                        break
+                    selected.append((item, payload))
+                    size += encoded
+                after = item["sequence"]
+            else:
+                after = scanned
+            # Current source/audience checks are repeated after all SQL work.
+            # The contributor's original session is historical, not a read lease.
+            _, fresh_command, _ = self.access(db, session, case_id)
+            require(fresh_command == command)
+            checked = []
+            for item, payload in selected:
+                context = visible_original(authority, payload)
+                if context is not None:
+                    checked.append((item, context.expires_at))
+            # An earlier source may expire while later originals are checked.
+            # Read one final database clock, then apply every retained lease.
+            now = authority.now()
+            items = [item for item, expiry in checked if expiry is None or now < expiry]
+            result = {
+                "items": items,
+                "projection_version": snapshot[0],
+                "next_cursor": issue_conversation_cursor(self.domain.secret, scope, snapshot, after)
+                if after < snapshot[1]
+                else None,
+            }
+            self.domain.registry.validate("ConversationPage", result)
+            require(len(canonical_json(result)) <= RESPONSE_BYTES)
             return result
         except (ValueError, KeyError, TypeError, OverflowError):
             fail(404)
@@ -392,7 +470,7 @@ class Cases:
                 sequence = position
                 yield record
 
-    def capacity(self, db, session, binding_id, registration, proposed=None):
+    def capacity(self, db, session, binding_id, registration, proposed=None, *, control=False):
         count = 1 if proposed is not None else 0
         size = len(canonical_json(proposed)) if proposed is not None else 0
         for command, kind, payload, stored, receipt in self.capacity_rows(db, session, binding_id):
@@ -421,14 +499,15 @@ class Cases:
                 command["payload_ref"] == command["command_id"]
                 and command["payload_digest"] == sha(payload)
             )
-            require(kind in {"approval", "case_create", "case_message"})
+            require(kind in {"approval", "case_create", "case_message", "case_cancel"})
             if kind != "approval" or stored is not None:
                 require(stored is not None and bytes(stored) == raw)
             count += 1
             size += len(raw)
-        if (
-            count > registration.max_pending_commands - registration.reserved_control_commands
-            or size > registration.max_pending_command_bytes - registration.reserved_control_bytes
+        if count > registration.max_pending_commands - (
+            0 if control else registration.reserved_control_commands
+        ) or size > registration.max_pending_command_bytes - (
+            0 if control else registration.reserved_control_bytes
         ):
             fail(429)
 
@@ -650,6 +729,9 @@ class Cases:
             "admission_open": True,
             "recovery_generation": authority.recovery,
             "generation_deadline": deadlines.generation_deadline.isoformat(),
+            "cancel_requested": False,
+            "cancellation_generation": 0,
+            "effect_admission_generation": 0,
         }
         db.execute(
             "INSERT INTO aep.case_fences(tenant_id,application_project_id,case_id,record) VALUES(%s,%s,%s,%s)",
@@ -750,6 +832,19 @@ class Cases:
             {"case_id": case_id, "command_id": command_id, "workflow_binding_id": binding_id},
             {"command_id": command_id, "workflow_binding_id": binding_id},
         )
+        try:
+            self.insert_record(
+                db,
+                "case_notification_originals",
+                "case_id",
+                case_id,
+                session,
+                original_record(command, payload, stream, authority.recovery),
+                {"generation": 1, "command_id": command_id, "workflow_binding_id": binding_id},
+            )
+        except UndefinedTable:
+            # The original is mandatory. Exit the transaction without publishing a receipt.
+            fail(503)
         require(authority.current() == current)
         require(authority.current_source(current, value.get("source_binding_id"))[1] == context)
         require(authority.now() < command_deadline)
@@ -798,10 +893,34 @@ def install_routes(app, domain, settings, *, body, query, output, admitted_respo
         value = await body(request, "CaseMessage")
         return await run_in_threadpool(message_transaction, request, id, value)
 
+    @app.get("/v1/cases/{id}/messages", operation_id="list_case_messages")
+    def list_case_messages(request: Request, id: str):
+        with domain.session(request, resource=("case", id), content=True) as (db, session, _):
+            return output("ConversationPage", cases.messages(db, session, request, id))
+
     @app.get("/v1/cases/{id}", operation_id="get_case")
     def get_case(request: Request, id: str):
         query(request)
         with domain.session(request, resource=("case", id), content=True) as (db, session, _):
             return output("Case", cases.get(db, session, id))
+
+    def cancel_transaction(request, case_id, value):
+        with domain.session_context(request, resource=("case", case_id), content=True) as context:
+            result = CaseCancellation(cases).admit(
+                context.db,
+                context.view,
+                request,
+                case_id,
+                value,
+                origin,
+                current_authority=context.authority,
+            )
+        return admitted_response(result)
+
+    @app.post("/v1/cases/{id}/cancel", operation_id="cancel_case")
+    async def cancel_case(request: Request, id: str):
+        query(request)
+        value = await body(request, "CaseControl")
+        return await run_in_threadpool(cancel_transaction, request, id, value)
 
     return cases

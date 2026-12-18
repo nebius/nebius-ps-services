@@ -33,6 +33,8 @@ and GitHub steps.
 - Waits for available GitHub PR checks to reach a terminal state before
   reporting a PR as ready.
 - Opens or reuses GitHub pull requests.
+- Explains the purpose, problem, project changes, expected outcome and
+  observed checks or gaps. Verifies the resulting title and body on GitHub.
 - Preserves explicit user-supplied PR titles and bodies.
 - Retained historical SDLC bindings block mutation and publication. Inspect
   ownership and report the blocker without invoking archived skills or changing
@@ -74,13 +76,13 @@ Commit current feature-branch work or reuse requested commits
 Base refresh, merge update, or conflict handling
   |
   v
-Run focused validation, then nested code-review of the complete final diff
+Run focused validation, nested code-review and the description check
   |
   v
 Push branch
   |
   v
-Open or reuse GitHub PR
+Open or reuse GitHub PR and verify the published text
   |
   v
 Local review-pr -> safe repairs/review -> reviewed PR (default)
@@ -91,7 +93,9 @@ Explicit merge intent only -> merge-pr -> actual merge and result CI
 
 ## Workflow
 
-1. Inspect repository status, remotes, current branch, and base branch.
+1. Inspect status, remotes and branches. Stop on managed or retained historical
+   ownership before mutation. Identify open PRs by both repositories and refs
+   before binding each target at intake.
 2. If already on a non-default branch and no branch was named, reuse that
    branch. For dirty work, run safe formatting, whitespace, lint, build, and
    test checks first, wait for local tests to finish, then stage with repo-root
@@ -102,10 +106,10 @@ Explicit merge intent only -> merge-pr -> actual merge and result CI
 5. Rerun focused validation after formatting fixes, merge, or conflict
    repair, and repair safe branch-owned failures.
 6. Freeze the final base/head and run nested read-only code-review of the complete
-   diff and affected callers before pushing with an explicit refspec. Safe repairs
-   require fresh validation and review.
-7. Open or reuse the PR with the requested title and body.
-8. Stop if retained historical ownership prevents ordinary publication.
+   diff and affected callers. Safe repairs require fresh validation and review.
+7. Check the description, verify removal of any stale owned closing references
+   and reconfirm PR identity before the transaction owner pushes.
+8. Open or reuse the PR and read back its exact title, body and revision.
 9. Keep repairing available branch-caused check failures when safe, or mark a
    real blocker. If GitHub checks are still pending, report the PR as pending
    instead of ready.
@@ -114,6 +118,24 @@ Explicit merge intent only -> merge-pr -> actual merge and result CI
     merge intent delegates to merge-pr and observes actual merge and result CI.
     Historical bindings remain blocked.
 11. Return PR/review identity, selected completion outcome and any blocker.
+
+## Writing and updating descriptions
+
+Give the skill the task and any relevant issue links. It reuses evidence from
+the project, branch, tests and review before asking about any material ambiguity.
+A short fix can take a few sentences. A connected change explains what each
+project contributes and how the integration was checked. See the
+[writing rules](references/pr-description.md), [template](assets/pr-template.md)
+and [examples](references/pr-examples.md).
+
+Generated prose is bounded by invisible comments. During this task and its
+trusted continuations, the offline helper compares the last verified generated
+region with the live text before refreshing it. Human additions outside the
+region survive. Edits inside it, missing proof or ambiguous ownership leave the
+text intact. The skill reports gaps privately. An issue link alone authorizes
+no comments or closing edits. The separate issue workflow also preserves
+edits inside its markers and stops a repair push if stale closing lines remain.
+The bundled template does not change GitHub's manual PR form.
 
 ## Core Concepts
 

@@ -28,6 +28,8 @@ COMMIT = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?\Z")
 IDENTITY = {"host", "repository", "number"}
 START = "<!-- skills:issue-resolution:start -->"
 END = "<!-- skills:issue-resolution:end -->"
+DESCRIPTION_START = "<!-- skills:create-pr:start -->"
+DESCRIPTION_END = "<!-- skills:create-pr:end -->"
 
 
 def require(condition, message):
@@ -224,14 +226,29 @@ def closing_block(receipt, *, head, host, base, default_branch, observations):
     return "\n".join([START, *candidates, END]) if candidates else ""
 
 
-def replace_block(body, block):
+def replace_block(body, block, *, previous_block=None):
+    """The caller binds the last verified generated block to this PR before editing."""
     require(isinstance(body, str), "PR body required")
     require(body.count(START) == body.count(END) and body.count(START) <= 1, "ambiguous owned PR section")
+    start = end = len(body)
     if START in body:
-        start, end = body.index(START), body.index(END)
+        start, end = body.index(START), body.index(END) + len(END)
         require(start < end, "invalid owned PR section")
-        return body[:start] + block + body[end + len(END):]
-    return body + ("\n\n" if body else "") + block if block else body
+        current = body[start:end]
+        require(current == previous_block or (previous_block is None and current == block),
+                "issue section changed or missing verified prior content")
+    else:
+        require(previous_block is None, "previously verified issue section missing")
+        if not block:
+            return body
+        if body:
+            block = "\n\n" + block
+    if DESCRIPTION_START in body or DESCRIPTION_END in body:
+        require(body.count(DESCRIPTION_START) == body.count(DESCRIPTION_END) == 1,
+                "ambiguous description section")
+        left, right = body.index(DESCRIPTION_START), body.index(DESCRIPTION_END) + len(DESCRIPTION_END)
+        require(left < right and (right <= start or end <= left), "overlapping PR sections")
+    return body[:start] + block + body[end:]
 
 
 def main():
@@ -244,6 +261,8 @@ def main():
     parser.add_argument("--default-branch", required=True)
     parser.add_argument("--observations", type=Path, required=True)
     parser.add_argument("--body-file", type=Path, required=True)
+    parser.add_argument("--previous-block-file", type=Path,
+                        help="Exact last verified issue block for this PR, required to change or remove it")
     args = parser.parse_args()
     try:
         receipt = read_handoff(args.run_dir)
@@ -261,7 +280,12 @@ def main():
         observations = read(args.observations)
         block = closing_block(receipt, head=args.head, host=args.host, base=args.base,
                               default_branch=args.default_branch, observations=observations)
-        print(json.dumps({"body": replace_block(args.body_file.read_text(), block),
+        previous = None
+        if args.previous_block_file is not None:
+            require(not args.previous_block_file.samefile(args.body_file), "independent issue proof required")
+            previous = args.previous_block_file.read_bytes().decode("utf-8")
+        body = replace_block(args.body_file.read_bytes().decode("utf-8"), block, previous_block=previous)
+        print(json.dumps({"body": body,
                           "handoff_sha256": digest(receipt), "head": args.head,
                           "closure": ("configured-unverified" if any(row["auto_close"] == "unknown" for row in observations["issues"])
                                       else "configured") if block else "pending"}))

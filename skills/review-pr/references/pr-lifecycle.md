@@ -69,21 +69,33 @@ Plan Mode, report-only and active SDLC retain their existing limits.
 
 Freeze repository/PR numeric identity, originating source repository and branch,
 head/base/tree, rationale, issue scope, request authority, deadline and repair
-budget. Keep the caller checkout untouched. Label every selected writable PR
-with exactly one of this workflow's status labels; add the new status before
-removing stale statuses and preserve unrelated labels. Read back the result.
-Unavailable writes remain an explicit pending result.
+budget. Keep the caller checkout untouched. For authorized status writes, choose
+one primary status and only the justified secondary reasons below. Selection
+alone never supplies classification. Check the catalog, add the available
+desired labels before removing stale workflow labels and verify readback.
+Preserve unrelated dependency, automation, classification and grouping labels.
+Report missing labels and partial writes explicitly. If the primary is absent,
+clear misleading old statuses without claiming a substitute. Never create,
+rename or delete catalog labels during review. Reserve `reviewed` for issues.
 
-| State | Evidence and action |
+| Primary | Evidence and action |
 | --- | --- |
-| `under-review` | Assess a concrete benefit, accepted scope, validity and safety before repair or costly testing. |
-| `needs-information` | Value, intent or evidence is uncertain; keep open and name the missing information. |
-| `testing` | Review/alignment passed; candidate CI or applicable live validation is running. |
-| `being-fixed` | An authorized bounded repair or feature adoption is underway. |
-| `manual-merge` | Review passed without known correctness blockers, but automatic merge authority or a required gate is unavailable; comment **Accepted for manual merge.** State remaining maintainer validation. |
-| `blocked` | Known defect, failed/intervened trial, conflict, cleanup, authority or execution gate remains. State the next action. |
-| `closed` | GitHub confirms closure without merge. Explain the rejected contribution or verified replacement coverage. |
-| `merged` | GitHub confirms the exact PR merged. Record issue outcomes separately. |
+| `under-review` | Assessing the current revision. Restart after revision changes. |
+| `testing` | Technical assessment passed and required validation is pending. |
+| `being-fixed` | Authorized repair or adoption is underway. |
+| `blocked` | A confirmed condition prevents readiness. Name the next action. |
+| `manual-merge` | Assessment and mandatory checks passed. Maintainer action remains. |
+| `closed` | GitHub confirms closure without merge. |
+| `merged` | GitHub confirms merge. Record issue outcomes separately. |
+
+Only with `blocked`, add `needs-information` for a material question or evidence
+gap and `needs-changes` for a concrete contributor correction. Both may apply
+independently. An external failure alone merits neither reason. Never attribute
+unproven infrastructure failure to a contributor. Blockers take precedence
+over pending tests. Review completion alone cannot establish manual readiness.
+For verified manual readiness state **Accepted for manual merge.** Refresh on
+new evidence, decisions or revision changes. Use authorized
+[add and remove operations](https://docs.github.com/en/rest/issues/labels).
 
 Do not judge an author's legitimacy or motives. A small change can be valuable.
 Missing rationale, fork/bot authorship or red CI alone never prove no benefit.

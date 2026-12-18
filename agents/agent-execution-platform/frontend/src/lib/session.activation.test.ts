@@ -36,15 +36,15 @@ afterEach(() => {
 
 it("requires a current principal and tenant before creating an activation marker", () => {
   const { client, fetcher } = setup();
-  expect(() => client.beginCreate("federation-activation")).toThrow();
-  expect(client.hasUnconfirmedCreate("federation-activation")).toBe(false);
+  expect(() => client.beginCreate("federation-write")).toThrow();
+  expect(client.hasUnconfirmedCreate("federation-write")).toBe(false);
   expect(fetcher).not.toHaveBeenCalled();
 });
 
 it("keeps activation uncertainty tenant-scoped across project selection and refresh", async () => {
   const { client, replace } = setup();
   await client.bootstrap();
-  client.beginCreate("federation-activation");
+  client.beginCreate("federation-write");
   for (const project of ["project-one", "project-two", null]) {
     replace({
       ...federationSession(),
@@ -57,8 +57,8 @@ it("keeps activation uncertainty tenant-scoped across project selection and refr
         : null,
     });
     await client.bootstrap(project);
-    expect(client.hasUnconfirmedCreate("federation-activation")).toBe(true);
-    expect(() => client.beginCreate("federation-activation")).toThrow();
+    expect(client.hasUnconfirmedCreate("federation-write")).toBe(true);
+    expect(() => client.beginCreate("federation-write")).toThrow();
   }
 });
 
@@ -67,25 +67,25 @@ it.each(["principal", "tenant"])(
   async (scope) => {
     const { client, replace } = setup();
     await client.bootstrap();
-    client.beginCreate("federation-activation");
+    client.beginCreate("federation-write");
     replace({
       ...federationSession(),
       [scope === "principal" ? "principal_id" : "tenant_id"]: "another-scope",
     });
     await client.bootstrap();
-    expect(client.hasUnconfirmedCreate("federation-activation")).toBe(false);
-    const resolveOther = client.beginCreate("federation-activation");
+    expect(client.hasUnconfirmedCreate("federation-write")).toBe(false);
+    const resolveOther = client.beginCreate("federation-write");
     resolveOther();
     replace(federationSession());
     await client.bootstrap();
-    expect(client.hasUnconfirmedCreate("federation-activation")).toBe(true);
+    expect(client.hasUnconfirmedCreate("federation-write")).toBe(true);
   },
 );
 
 it("clears access synchronously without network requests or erasing other outcomes", async () => {
   const { client, queries, fetcher } = setup();
   await client.bootstrap();
-  const resolve = client.beginCreate("federation-activation");
+  const resolve = client.beginCreate("federation-write");
   client.beginCreate("federation-test");
   client.beginCreate("tenant-access");
   client.beginCreate("tenant-model");
@@ -116,7 +116,7 @@ it("clears access synchronously without network requests or erasing other outcom
   expect(teardown).toHaveBeenCalledTimes(1);
   await client.bootstrap();
   for (const kind of [
-    "federation-activation",
+    "federation-write",
     "federation-test",
     "tenant-access",
     "tenant-model",
@@ -130,21 +130,21 @@ it("clears access synchronously without network requests or erasing other outcom
     }),
   ).toEqual(model);
   resolve();
-  expect(client.hasUnconfirmedCreate("federation-activation")).toBe(false);
+  expect(client.hasUnconfirmedCreate("federation-write")).toBe(false);
   expect(client.hasUnconfirmedCreate("federation-test")).toBe(true);
 });
 
 it("settles only the correlated activation before local access invalidation", async () => {
   const { client } = setup();
   await client.bootstrap();
-  const oldResolve = client.beginCreate("federation-activation");
+  const oldResolve = client.beginCreate("federation-write");
   oldResolve();
   client.clearAccess();
   await client.bootstrap();
-  expect(client.hasUnconfirmedCreate("federation-activation")).toBe(false);
-  client.beginCreate("federation-activation");
+  expect(client.hasUnconfirmedCreate("federation-write")).toBe(false);
+  client.beginCreate("federation-write");
   oldResolve();
-  expect(client.hasUnconfirmedCreate("federation-activation")).toBe(true);
+  expect(client.hasUnconfirmedCreate("federation-write")).toBe(true);
 });
 
 it.each([401, 403])(
@@ -152,7 +152,7 @@ it.each([401, 403])(
   async (status) => {
     const { client, fetcher } = setup();
     await client.bootstrap();
-    client.beginCreate("federation-activation");
+    client.beginCreate("federation-write");
     const order: string[] = [];
     client.registerTeardown(() => order.push("teardown"));
     fetcher.mockResolvedValueOnce(json({}, status));
@@ -166,7 +166,7 @@ it.each([401, 403])(
     expect(error).toMatchObject({ status, retryWindow: null });
     expect(order).toEqual(["teardown", "catch"]);
     await client.bootstrap();
-    expect(client.hasUnconfirmedCreate("federation-activation")).toBe(true);
+    expect(client.hasUnconfirmedCreate("federation-write")).toBe(true);
   },
 );
 
@@ -175,7 +175,7 @@ it.each([401, 403])(
   async (status) => {
     const { client, fetcher } = setup();
     await client.bootstrap();
-    client.beginCreate("federation-activation");
+    client.beginCreate("federation-write");
     const observed: (number | string | undefined)[] = [];
     client.registerTeardown((reason) => observed.push(reason));
     fetcher.mockResolvedValueOnce(json({}, status));
@@ -188,7 +188,7 @@ it.each([401, 403])(
     expect(error).toBeInstanceOf(Error);
     expect(observed).toEqual([status, "catch"]);
     await client.bootstrap();
-    expect(client.hasUnconfirmedCreate("federation-activation")).toBe(true);
+    expect(client.hasUnconfirmedCreate("federation-write")).toBe(true);
   },
 );
 
@@ -276,10 +276,10 @@ it.each(["logout", "dispose"])(
   async (kind) => {
     const { client } = setup();
     await client.bootstrap();
-    client.beginCreate("federation-activation");
+    client.beginCreate("federation-write");
     if (kind === "logout") await client.logout();
     else client.dispose();
     await client.bootstrap();
-    expect(client.hasUnconfirmedCreate("federation-activation")).toBe(false);
+    expect(client.hasUnconfirmedCreate("federation-write")).toBe(false);
   },
 );

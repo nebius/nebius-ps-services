@@ -1,22 +1,25 @@
 import { QueryClient } from "@tanstack/react-query";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import platform from "../../docs/contracts/fixtures/platform.json";
+import { modelBase, modelRecord } from "./test/model-configuration-fixtures";
 import { AgentDrafts } from "./AgentDrafts";
 import { createSessionClient } from "./lib/session";
 import { validateSpecialistContract } from "./lib/specialist-contracts";
 import type { SpecialistContracts } from "./lib/specialist-contracts";
 import {
-  authoringContent,
   savedDraftCapabilities,
   savedDraftSettings,
 } from "./lib/agent-authoring";
+import { authoringContent } from "./lib/authoring-digest";
 import type { AuthoringOptions } from "./lib/agent-authoring";
 import { agentCheckBlockers } from "./lib/agent-validation";
 import { sha256 } from "@noble/hashes/sha2.js";
@@ -60,7 +63,12 @@ function draft(): Agent {
     created_at: "2026-01-01T00:00:00Z",
   };
 }
-function view(read = true, manage = true, project = "project-one") {
+function view(
+  read = true,
+  manage = true,
+  project = "project-one",
+  models = false,
+) {
   return {
     principal_display_name: "Draft author",
     tenant_display_name: "Draft tenant",
@@ -84,6 +92,7 @@ function view(read = true, manage = true, project = "project-one") {
         "project.view",
         ...(read ? ["project.agents.read"] : []),
         ...(manage ? ["project.agents.manage"] : []),
+        ...(models ? ["project.models.read"] : []),
       ],
     },
     contract_identity: {
@@ -91,6 +100,8 @@ function view(read = true, manage = true, project = "project-one") {
       api_schema_digest: "a".repeat(64),
       runtime_event_schema_digest: "b".repeat(64),
       ui_contract_digest: "c".repeat(64),
+      mandatory_duty_policy_sha256:
+        "89b525464d0debead9152a400810bd639c2d41717aa887cf3870fef41b0c0a7e",
     },
   };
 }
@@ -133,6 +144,7 @@ function choices(): AuthoringOptions {
         max_children: 0,
         max_parallel_children: 0,
         max_model_steps: 1,
+        max_model_calls: 1,
         max_duration_ms: 1,
       },
     ],
@@ -144,11 +156,27 @@ function choices(): AuthoringOptions {
     ),
   };
 }
+function revisionReceipt(
+  body: SpecialistContracts["AgentDefinitionRevision"],
+  initial = draft(),
+): Agent {
+  return {
+    ...initial,
+    revision: body.expected_revision + 1,
+    settings: body.settings,
+    state: "draft",
+    blocking_codes: ["configuration_not_checked"],
+    candidate_digest: bytesToHex(
+      sha256(new TextEncoder().encode(authoringContent(body.settings))),
+    ),
+  };
+}
 async function setup(
   options: {
     agent?: Agent;
     read?: boolean;
     manage?: boolean;
+    model?: () => Promise<Response>;
     page?: (url: URL) => Promise<Response>;
     get?: () => Promise<Response>;
     authoring?: () => Promise<Response>;
@@ -184,12 +212,15 @@ async function setup(
   const fetcher: typeof fetch = async (input, init) => {
     const url = new URL(String(input), "https://example.invalid");
     calls.push(url.pathname + url.search);
+    if (url.pathname === "/auth/logout" && init?.method === "POST")
+      return new Response(null, { status: 204 });
     if (url.pathname === "/v1/session")
       return json(
         view(
           options.read,
           options.manage,
           url.searchParams.get("application_project_id") ?? "project-one",
+          Boolean(options.model),
         ),
       );
     if (init?.method === "POST") {
@@ -238,16 +269,10 @@ async function setup(
       });
       return options.mutate
         ? options.mutate(body, writes.length)
-        : json(
-            {
-              ...initial,
-              revision: body.expected_revision + 1,
-              settings: body.settings,
-            },
-            200,
-            expiry,
-          );
+        : json(revisionReceipt(body, initial), 200, expiry);
     }
+    if (url.pathname === modelBase + "/configuration-one" && options.model)
+      return options.model();
     if (url.pathname === optionsPath)
       return options.authoring ? options.authoring() : json(choices());
     if (url.pathname === base)
@@ -304,6 +329,508 @@ function save() {
 function checkConfiguration() {
   fireEvent.click(screen.getByRole("button", { name: "Check configuration" }));
 }
+
+it("leaves focus on saved draft controls while background choices arrive and on invalid navigation", async () => {
+  let resolveOptions!: (response: Response) => void;
+  const result = await setup({
+    authoring: () =>
+      new Promise<Response>((resolve) => {
+        resolveOptions = resolve;
+      }),
+  });
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Review capabilities" }));
+  const back = screen.getByRole("button", { name: "Back to purpose" });
+  back.focus();
+  await act(async () => {
+    resolveOptions(json(choices()));
+  });
+  expect(back).toHaveFocus();
+  fireEvent.click(back);
+  const name = screen.getByRole("textbox", { name: "Agent name" });
+  fireEvent.change(name, { target: { value: "   " } });
+  const next = screen.getByRole("button", { name: "Review capabilities" });
+  next.focus();
+  fireEvent.click(next);
+  expect(next).toHaveFocus();
+  expect(
+    screen.getByRole("heading", { name: "Purpose (step 1 of 3)" }),
+  ).toBeVisible();
+  expect(result.writes).toHaveLength(0);
+  expect(result.checks).toHaveLength(0);
+});
+
+it.each(["mounted", "reopened"])(
+  "rejects newer content that does not match its digest in a %s editor",
+  async (kind) => {
+    let latest = draft();
+    latest.candidate_digest = bytesToHex(
+      sha256(new TextEncoder().encode(authoringContent(latest.settings))),
+    );
+    const initial = latest;
+    const f = await setup({
+      agent: initial,
+      get: async () => json(latest),
+      mutate: async () => json({}, 503, expiry),
+    });
+    await open();
+    review();
+    save();
+    await screen.findByText(/This save could not be confirmed/);
+    if (kind === "reopened") {
+      f.unmount();
+      render(
+        <AgentDrafts
+          client={f.client}
+          session={f.session}
+          refreshAccess={f.refreshAccess}
+        />,
+      );
+      await open();
+    }
+    const next = revisionReceipt(f.writes[0].body, initial);
+    latest = { ...next, settings: { ...next.settings, name: "Substituted" } };
+    fireEvent.click(
+      screen.getByRole("button", { name: "Check latest revision" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Check latest revision" }),
+      ).toBeEnabled(),
+    );
+    expect(screen.queryByDisplayValue("Substituted")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Disable agent" }),
+    ).toBeDisabled();
+    latest = next;
+    fireEvent.click(
+      screen.getByRole("button", { name: "Check latest revision" }),
+    );
+    await screen.findByText(/A newer revision is available/);
+    expect(screen.getByRole("textbox", { name: "Agent name" })).toBeEnabled();
+    expect(f.writes).toHaveLength(1);
+  },
+);
+
+it("reserves only revision metadata for one agent and refuses stale capabilities", async () => {
+  const f = await setup();
+  f.unmount();
+  const command = {
+    kind: "save" as const,
+    revision: 1,
+    candidateDigest: f.initial.candidate_digest,
+    createdAt: f.initial.created_at,
+    body: f.initial.settings,
+  };
+  const first = f.client.beginAgentEdit(f.session, "agent-one", command);
+  expect(Object.isFrozen(first)).toBe(true);
+  expect(Object.keys(first).sort()).toEqual([
+    "candidateDigest",
+    "createdAt",
+    "kind",
+    "operation",
+    "revision",
+  ]);
+  expect(f.client.agentEdit(f.session, "agent-two")).toBeNull();
+  expect(() =>
+    f.client.beginAgentEdit(f.session, "agent-one", command),
+  ).toThrow();
+  const other = await f.client.bootstrap("project-two");
+  expect(f.client.agentEdit(other, "agent-one")).toBeNull();
+  expect(() =>
+    f.client.beginAgentEdit(f.session, "agent-two", command),
+  ).toThrow();
+  const restored = await f.client.bootstrap("project-one");
+  expect(f.client.agentEdit(restored, "agent-one")).toBe(first);
+  expect(f.client.resolveAgentEdit(first.operation)).toBe(true);
+  const second = f.client.beginAgentEdit(restored, "agent-one", {
+    ...command,
+    kind: "disable",
+  });
+  expect(f.client.resolveAgentEdit(first.operation)).toBe(false);
+  expect(f.client.agentEdit(restored, "agent-one")).toBe(second);
+});
+
+it.each(["save", "disable"])(
+  "keeps uncertain %s through remount and access refresh until a definitive read",
+  async (kind) => {
+    let latest = draft();
+    latest.candidate_digest = bytesToHex(
+      sha256(new TextEncoder().encode(authoringContent(latest.settings))),
+    );
+    const original = latest;
+    const f = await setup({
+      agent: original,
+      get: async () => json(latest),
+      mutate: async () => json({}, 503, expiry),
+      disable: async () => json({}, 503, expiry),
+    });
+    await open();
+    if (kind === "disable")
+      fireEvent.click(screen.getByRole("button", { name: "Disable agent" }));
+    else {
+      review();
+      save();
+    }
+    await screen.findByText(
+      new RegExp("This " + kind + " could not be confirmed"),
+    );
+    f.unmount();
+    const session = await f.client.bootstrap("project-one");
+    render(
+      <AgentDrafts
+        client={f.client}
+        session={session}
+        refreshAccess={f.refreshAccess}
+      />,
+    );
+    await open();
+    expect(screen.getByRole("textbox", { name: "Agent name" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Check configuration" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Disable agent" }),
+    ).toBeDisabled();
+    expect(
+      screen.queryByRole("button", { name: "Retry this " + kind }),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Check latest revision" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Check latest revision" }),
+      ).toBeEnabled(),
+    );
+    expect(screen.getByRole("textbox", { name: "Agent name" })).toBeDisabled();
+    latest =
+      kind === "disable"
+        ? disabled(original)
+        : revisionReceipt(f.writes[0].body, original);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Check latest revision" }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("textbox", { name: "Agent name" })).toBeEnabled(),
+    );
+    expect(f.writes.length + f.disableWrites.length).toBe(1);
+    expect(f.checks).toHaveLength(0);
+  },
+);
+
+it("keeps the original disable unresolved when newer-looking reads are nonfinal or substitute settings", async () => {
+  const initial = draft();
+  initial.candidate_digest = bytesToHex(
+    sha256(new TextEncoder().encode(authoringContent(initial.settings))),
+  );
+  let latest = initial,
+    status = 200;
+  const f = await setup({
+    agent: initial,
+    get: async () => json(latest, status),
+    disable: async () => json({}, 503, expiry),
+  });
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Disable agent" }));
+  await screen.findByText(/This disable could not be confirmed/);
+  f.unmount();
+  render(
+    <AgentDrafts
+      client={f.client}
+      session={f.session}
+      refreshAccess={f.refreshAccess}
+    />,
+  );
+  await open();
+  const read = async () => {
+    fireEvent.click(
+      screen.getByRole("button", { name: "Check latest revision" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Check latest revision" }),
+      ).toBeEnabled(),
+    );
+  };
+  latest = disabled(initial);
+  status = 202;
+  await read();
+  expect(screen.getByRole("textbox", { name: "Agent name" })).toBeDisabled();
+  status = 200;
+  latest = {
+    ...disabled(initial),
+    settings: { ...initial.settings, instructions: "Substituted" },
+  };
+  await read();
+  expect(screen.getByRole("textbox", { name: "Agent name" })).toBeDisabled();
+  expect(screen.queryByDisplayValue("Substituted")).toBeNull();
+  latest = disabled(initial);
+  await read();
+  expect(screen.getByRole("textbox", { name: "Agent name" })).toBeEnabled();
+  expect(f.disableWrites).toHaveLength(1);
+});
+
+it.each(["status", "digest", "blockers", "active", "dropped predecessor"])(
+  "rejects a revision receipt with changed %s",
+  async (kind) => {
+    const original = {
+      ...draft(),
+      active_revision: kind === "dropped predecessor" ? 1 : null,
+    };
+    const f = await setup({
+      agent: original,
+      mutate: async (body) => {
+        const next = revisionReceipt(body, original);
+        if (kind === "digest") next.candidate_digest = "b".repeat(64);
+        if (kind === "blockers") next.blocking_codes = [];
+        if (kind === "active") next.active_revision = next.revision;
+        if (kind === "dropped predecessor") next.active_revision = null;
+        return json(next, kind === "status" ? 202 : 200, expiry);
+      },
+    });
+    await open();
+    review();
+    save();
+    await waitFor(() => expect(f.writes).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByText("Saving…")).toBeNull());
+    expect(screen.queryByText(/Draft revision 2 saved/)).toBeNull();
+    expect(screen.getByText(/This save could not be confirmed/)).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Save draft revision" }),
+    ).toBeDisabled();
+  },
+);
+
+it("does not settle a disable on a 202 with a plausible response", async () => {
+  const f = await setup({
+    disable: async () => json(disabled(draft()), 202, expiry),
+  });
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Disable agent" }));
+  await waitFor(() => expect(f.disableWrites).toHaveLength(1));
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Check latest revision" }),
+    ).toBeEnabled(),
+  );
+  expect(screen.queryByText(/Agent disabled. Saved revisions/)).toBeNull();
+  expect(screen.getByText(/disable could not be confirmed/)).toBeVisible();
+});
+
+it.each(["page", "detail", "choices"])(
+  "rejects nonfinal %s reads before rendering their content",
+  async (kind) => {
+    const f = await setup({
+      page: async () =>
+        json(
+          { items: [draft()], next_cursor: null },
+          kind === "page" ? 202 : 200,
+        ),
+      get: async () => json(draft(), kind === "detail" ? 202 : 200),
+      authoring: async () => json(choices(), 202),
+    });
+    if (kind === "page") {
+      await screen.findByText(/Saved drafts are unavailable/);
+      expect(screen.queryByText(/Saved helper/)).toBeNull();
+    } else if (kind === "detail") {
+      fireEvent.click(
+        await screen.findByRole("button", {
+          name: "Saved helper · revision 1",
+        }),
+      );
+      await screen.findByText(/latest draft could not be loaded/);
+      expect(screen.queryByRole("textbox", { name: "Agent name" })).toBeNull();
+    } else {
+      await open();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Review capabilities" }),
+      );
+      await screen.findByText(/Authoring choices are unavailable/);
+      expect(
+        screen.queryByRole("option", { name: "runtime-declared" }),
+      ).toBeNull();
+    }
+    expect(f.writes).toHaveLength(0);
+  },
+);
+
+it.each(["save", "disable"])(
+  "keeps a previous %s unresolved when a retry is rejected",
+  async (kind) => {
+    const attempt = async (_: unknown, call: number) =>
+      json({}, call === 1 ? 503 : 422, expiry);
+    const f = await setup({ mutate: attempt, disable: attempt });
+    await open();
+    if (kind === "save") {
+      review();
+      save();
+    } else
+      fireEvent.click(screen.getByRole("button", { name: "Disable agent" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Retry this " + kind }),
+    );
+    const writes = kind === "save" ? f.writes : f.disableWrites;
+    await waitFor(() => expect(writes).toHaveLength(2));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Check latest revision" }),
+      ).toBeEnabled(),
+    );
+    expect(
+      screen.getByRole("button", { name: "Disable agent" }),
+    ).toBeDisabled();
+    expect(
+      screen.queryByRole("button", { name: "Retry this " + kind }),
+    ).toBeNull();
+    expect(writes[1]).toEqual(writes[0]);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Check latest revision" }),
+    );
+    expect(
+      await screen.findByText(new RegExp("does not yet confirm this " + kind)),
+    ).toBeVisible();
+    expect(writes).toHaveLength(2);
+  },
+);
+
+it.each(["save", "disable", "configuration check"])(
+  "keeps the original %s retry deadline",
+  async (kind) => {
+    const attempt = async (_: unknown, call: number) =>
+      json(
+        {},
+        503,
+        call === 1
+          ? new Date(Date.parse(serverDate) + 30000).toISOString()
+          : expiry,
+      );
+    const f = await setup({
+      mutate: attempt,
+      disable: attempt,
+      check: attempt,
+    });
+    await open();
+    if (kind === "save") {
+      review();
+      save();
+    } else if (kind === "disable")
+      fireEvent.click(screen.getByRole("button", { name: "Disable agent" }));
+    else checkConfiguration();
+    const writes =
+      kind === "save"
+        ? f.writes
+        : kind === "disable"
+          ? f.disableWrites
+          : f.checks;
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Retry this " + kind }),
+    );
+    await waitFor(() => expect(writes).toHaveLength(2));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Check latest revision" }),
+      ).toBeEnabled(),
+    );
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60000);
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Retry this " + kind }),
+      );
+    });
+    expect(writes).toHaveLength(2);
+    expect(writes[0]).toEqual(writes[1]);
+  },
+);
+
+it("finishes the pending budget comparison when review opens before choices arrive", async () => {
+  const agent = draft();
+  agent.settings.resource_profile_id = "runtime-declared";
+  agent.settings.budget_profile_id = "budget-declared";
+  let finish!: (value: Response) => void;
+  const pending = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  const result = await setup({ agent, authoring: () => pending });
+  await open();
+  review();
+  const panel = screen.getByRole("region", { name: "Access and readiness" });
+  expect(panel).toHaveTextContent("Loading the declared budget");
+  expect(panel).not.toHaveTextContent("No matching budget");
+  expect(
+    screen.getByRole("heading", { name: "Review (step 3 of 3)" }),
+  ).toHaveFocus();
+  await act(async () => {
+    finish(json(choices()));
+    await pending;
+  });
+  expect(
+    await within(panel).findByRole("list", {
+      name: "Requests above declared limits",
+    }),
+  ).toHaveTextContent("20 requested, 1 declared");
+  expect(
+    screen.getByRole("heading", { name: "Review (step 3 of 3)" }),
+  ).toHaveFocus();
+  expect(result.calls.filter((path) => path === optionsPath)).toHaveLength(1);
+  expect(result.writes).toEqual([]);
+});
+
+it("reports both helper ceilings without changing the saved request", async () => {
+  const agent = draft();
+  Object.assign(agent.settings.safeguards, {
+    optional_helpers: true,
+    max_helpers: 3,
+    max_parallel_helpers: 2,
+    max_depth: 1,
+  });
+  const result = await setup({ agent });
+  await capabilityEditor();
+  changeCapabilities();
+  fireEvent.click(screen.getByRole("button", { name: "Review draft" }));
+  const differences = screen.getByRole("list", {
+    name: "Requests above declared limits",
+  });
+  expect(differences).toHaveTextContent("Helpers · 3 requested, 0 declared");
+  expect(differences).toHaveTextContent(
+    "Parallel helpers · 2 requested, 0 declared",
+  );
+  expect(result.writes).toHaveLength(0);
+});
+
+it("moves keyboard focus through saved draft steps without saving or losing edits", async () => {
+  const result = await setup();
+  await open();
+  fireEvent.change(screen.getByRole("textbox", { name: "Agent name" }), {
+    target: { value: "Keyboard revision" },
+  });
+  const next = screen.getByRole("button", { name: "Review capabilities" });
+  next.focus();
+  fireEvent.click(next);
+  expect(
+    screen.getByRole("heading", { name: "Capabilities (step 2 of 3)" }),
+  ).toHaveFocus();
+  const reviewButton = screen.getByRole("button", { name: "Review draft" });
+  reviewButton.focus();
+  fireEvent.click(reviewButton);
+  expect(
+    screen.getByRole("heading", { name: "Review (step 3 of 3)" }),
+  ).toHaveFocus();
+  expect(
+    screen
+      .getByRole("list", { name: "Draft authoring steps" })
+      .querySelector('[aria-current="step"]'),
+  ).toHaveTextContent("Review");
+  fireEvent.click(screen.getByRole("button", { name: "Back to purpose" }));
+  expect(
+    screen.getByRole("heading", { name: "Purpose (step 1 of 3)" }),
+  ).toHaveFocus();
+  expect(screen.getByRole("textbox", { name: "Agent name" })).toHaveValue(
+    "Keyboard revision",
+  );
+  expect(result.writes).toHaveLength(0);
+  expect(result.checks).toHaveLength(0);
+});
 
 it("checks only the exact saved candidate and preserves settings and active predecessor", async () => {
   const initial = { ...draft(), revision: 3, active_revision: 2 };
@@ -819,11 +1346,7 @@ it("preserves one payload and key for an explicit retry after malformed success"
     mutate: async (body, call) =>
       call === 1
         ? json({ invalid: true }, 200, expiry)
-        : json(
-            { ...draft(), revision: 2, settings: body.settings },
-            200,
-            expiry,
-          ),
+        : json(revisionReceipt(body), 200, expiry),
   });
   await open();
   review();
@@ -890,11 +1413,10 @@ it("requires a newer authoritative revision after conflict before another edit",
   expect(
     screen.getByRole("button", { name: "Save draft revision" }),
   ).toBeDisabled();
-  latest = {
-    ...draft(),
-    revision: 2,
+  latest = revisionReceipt({
+    expected_revision: 1,
     settings: { ...draft().settings, name: "Another author's revision" },
-  };
+  });
   fireEvent.click(
     screen.getByRole("button", { name: "Check latest revision" }),
   );
@@ -1164,6 +1686,18 @@ it("revises exactly five requested capability fields without clamping to declare
   expect(screen.getByText("Declared budget ceilings")).toBeVisible();
   expect(screen.getByText("max duration ms")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Review draft" }));
+  const differences = screen.getByRole("list", {
+    name: "Requests above declared limits",
+  });
+  expect(differences).toHaveTextContent(
+    "Model calls · 29 requested, 1 declared",
+  );
+  expect(differences).toHaveTextContent(
+    "Cost in USD microunits · 41 requested, 0 declared",
+  );
+  expect(differences).toHaveTextContent(
+    "Duration in milliseconds · 83000 requested, 1 declared",
+  );
   expect(
     screen.getByText(
       /Requested limits: 29 model calls, 41 USD microunits, 83 seconds/,
@@ -1278,11 +1812,7 @@ it("retains edited capabilities and one CAS request for an uncertain exact retry
     mutate: async (body, call) =>
       call === 1
         ? json({ invalid: true }, 200, expiry)
-        : json(
-            { ...draft(), revision: 2, settings: body.settings },
-            200,
-            expiry,
-          ),
+        : json(revisionReceipt(body), 200, expiry),
   });
   await capabilityEditor();
   changeCapabilities();
@@ -1609,4 +2139,314 @@ it("discards a late disable response after changing projects", async () => {
   expect(
     screen.queryByRole("button", { name: "Retry this disable" }),
   ).not.toBeInTheDocument();
+});
+
+function withModel() {
+  const agent = draft();
+  agent.settings.model_selection = {
+    configuration_id: "configuration-one",
+    settings: {
+      reasoning_effort: null,
+      temperature: null,
+      max_output_tokens: null,
+    },
+    settings_capability_digest: null,
+    caching: null,
+  };
+  return agent;
+}
+
+function activeModel() {
+  const record = modelRecord(3);
+  record.state = "active";
+  record.active_revision = 3;
+  record.blocking_codes = [];
+  record.cache_options = {
+    state: "ready",
+    capability_digest: "c".repeat(64),
+    policy_digest: "d".repeat(64),
+    default_option_id: "cache-auto-private",
+    blocking_code: null,
+    options: [
+      {
+        option_id: "cache-auto-private",
+        label: "provider text is private",
+        mode: "automatic",
+        wire_mode: "openai_implicit",
+        ttl: "30m",
+        billing_basis: "token",
+      },
+      {
+        option_id: "cache-off-private",
+        label: "internal off label",
+        mode: "disabled",
+        wire_mode: "openai_bypass",
+        ttl: "none",
+        billing_basis: "token",
+      },
+    ],
+  };
+  return record;
+}
+
+async function editCaching() {
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Review capabilities" }));
+  return screen.findByRole("combobox", { name: "Prompt caching" });
+}
+
+it("reviews a scoped model default and submits an exact explicit choice only after a fresh read", async () => {
+  const agent = withModel();
+  const app = await setup({ agent, model: async () => json(activeModel()) });
+  const control = await editCaching();
+  expect(control).toHaveDisplayValue(
+    "Use model default — Automatic (30 minutes)",
+  );
+  expect(control).toHaveAccessibleDescription(/reuse/i);
+  expect(document.body.innerHTML).not.toMatch(
+    /cache-auto-private|cache-off-private|openai_implicit|provider text is private|cccccccccccccccc/,
+  );
+  fireEvent.change(control, {
+    target: {
+      value: within(control).getByRole<HTMLOptionElement>("option", {
+        name: "Off",
+      }).value,
+    },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Review draft" }));
+  expect(screen.getByText("Prompt caching: Off")).toBeVisible();
+  expect(screen.getByText(/configuration-one · revision 3/)).toBeVisible();
+  expect(app.writes).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Save draft revision" }));
+  await screen.findByText(/Draft revision 2 saved/);
+  expect(
+    app.calls.filter((x) => x === modelBase + "/configuration-one"),
+  ).toHaveLength(2);
+  expect(app.writes).toHaveLength(1);
+  expect(app.writes[0]!.body.settings.model_selection).toEqual({
+    ...agent.settings.model_selection,
+    caching: {
+      option_id: "cache-off-private",
+      capability_digest: "c".repeat(64),
+      policy_digest: "d".repeat(64),
+    },
+  });
+  expect(localStorage.length + sessionStorage.length).toBe(0);
+});
+
+it("does not query or disclose a model without model read access", async () => {
+  const app = await setup({ agent: withModel() });
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Review capabilities" }));
+  await screen.findByRole("region", { name: "Saved capability requests" });
+  expect(app.calls.filter((x) => x.startsWith(modelBase))).toHaveLength(0);
+  expect(screen.queryByRole("combobox", { name: "Prompt caching" })).toBeNull();
+  expect(screen.queryByText(/configuration-one/)).toBeNull();
+});
+
+it.each(["foreign", "stale", "inactive", "malformed", "revoked", "failure"])(
+  "keeps a changed choice out of the save after %s model detail",
+  async (reason) => {
+    let calls = 0;
+    const app = await setup({
+      agent: withModel(),
+      model: async () => {
+        const record = activeModel();
+        if (++calls > 1) {
+          if (reason === "foreign") record.application_project_id = "other";
+          if (reason === "stale")
+            record.cache_options.policy_digest = "e".repeat(64);
+          if (reason === "inactive") record.active_revision = 2;
+          if (reason === "malformed") record.cache_options.options.reverse();
+          if (reason === "revoked") record.state = "revoked";
+          if (reason === "failure") return json({}, 503);
+        }
+        return json(record);
+      },
+    });
+    const control = await editCaching();
+    fireEvent.change(control, {
+      target: {
+        value: within(control).getByRole<HTMLOptionElement>("option", {
+          name: "Off",
+        }).value,
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Review draft" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Save draft revision" }),
+    );
+    await screen.findByText(/Review prompt caching again/);
+    expect(app.writes).toEqual([]);
+    expect(calls).toBe(2);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Discard caching change" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Review draft" }));
+    expect(
+      screen.getByRole("button", { name: "Save draft revision" }),
+    ).toBeEnabled();
+    expect(app.writes).toEqual([]);
+    expect(calls).toBe(2);
+  },
+);
+
+it.each([
+  "automatic",
+  "unsupported",
+  "denied",
+  "unknown",
+  "invalid-default",
+  "duplicate",
+  "ambiguous",
+  "invalid-ttl",
+  "foreign",
+  "inactive",
+])("presents %s without a misleading editable control", async (reason) => {
+  const record = activeModel();
+  const view = record.cache_options;
+  let expected = /Prompt caching: Unavailable/;
+  if (reason === "automatic") {
+    view.options.length = 1;
+    Object.assign(view.options[0], {
+      ttl: "provider_managed",
+      wire_mode: "provider_default",
+    });
+    expected = /Prompt caching: Automatic — managed by provider/;
+  }
+  if (reason === "unsupported") {
+    Object.assign(view, {
+      state: "not_applicable",
+      policy_digest: null,
+      default_option_id: null,
+      options: [],
+    });
+    expected = /Prompt caching: Not applicable/;
+  }
+  if (reason === "denied" || reason === "unknown") {
+    record.cache_options = modelRecord().cache_options;
+    if (reason === "denied") {
+      record.cache_options.blocking_code = "cache_policy_denied";
+      expected = /Project policy does not permit/;
+    } else expected = /Ask a model administrator/;
+  }
+  if (reason === "invalid-default") view.default_option_id = "not-offered";
+  if (reason === "duplicate")
+    view.options[1]!.option_id = view.options[0]!.option_id;
+  if (reason === "ambiguous")
+    view.options[1] = { ...view.options[0]!, option_id: "another" };
+  if (reason === "invalid-ttl") view.options[1]!.ttl = "12h";
+  if (reason === "foreign") record.tenant_id = "another";
+  if (reason === "inactive") record.active_revision = null;
+  const app = await setup({
+    agent: withModel(),
+    model: async () => json(record),
+  });
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Review capabilities" }));
+  expect(await screen.findByText(expected)).toBeVisible();
+  expect(screen.queryByRole("combobox", { name: "Prompt caching" })).toBeNull();
+  expect(app.writes).toEqual([]);
+});
+
+it("requires an explicit decision to replace a stale pinned choice with inheritance", async () => {
+  const agent = withModel();
+  agent.settings.model_selection!.caching = {
+    option_id: "cache-auto-private",
+    capability_digest: "c".repeat(64),
+    policy_digest: "f".repeat(64),
+  };
+  const app = await setup({ agent, model: async () => json(activeModel()) });
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Review capabilities" }));
+  expect(await screen.findByText(/choice is out of date/)).toBeVisible();
+  expect(app.writes).toEqual([]);
+  expect(screen.queryByRole("combobox", { name: "Prompt caching" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /Use current default/ }));
+  expect(
+    screen.getByRole("combobox", { name: "Prompt caching" }),
+  ).toHaveDisplayValue(/Use model default/);
+  fireEvent.click(screen.getByRole("button", { name: "Review draft" }));
+  expect(screen.getByText(/Prompt caching: Use model default/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Save draft revision" }));
+  await screen.findByText(/Draft revision 2 saved/);
+  expect(app.writes[0]!.body.settings.model_selection).toEqual({
+    ...agent.settings.model_selection,
+    caching: null,
+  });
+});
+
+it("drops a late model confirmation when access is invalidated during save", async () => {
+  let complete: (() => void) | undefined;
+  let count = 0;
+  const app = await setup({
+    agent: withModel(),
+    model: async () => {
+      if (++count === 1) return json(activeModel());
+      return new Promise<Response>((resolve) => {
+        complete = () => resolve(json(activeModel()));
+      });
+    },
+  });
+  const control = await editCaching();
+  fireEvent.change(control, {
+    target: {
+      value: within(control).getByRole<HTMLOptionElement>("option", {
+        name: "Off",
+      }).value,
+    },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Review draft" }));
+  const save = screen.getByRole("button", { name: "Save draft revision" });
+  fireEvent.click(save);
+  await waitFor(() => expect(complete).toBeDefined());
+  expect(save).toBeDisabled();
+  await act(async () => app.client.logout());
+  await act(async () => complete!());
+  expect(app.writes).toEqual([]);
+  expect(screen.queryByText(/configuration-one/)).toBeNull();
+});
+
+it("reviews edited access, destination limits and test status without starting work", async () => {
+  const initial = draft();
+  initial.settings.safeguards.code_execution = "isolated";
+  initial.settings.safeguards.code_egress = "allowlisted";
+  initial.settings.safeguards.code_destination_ids = ["destination-one"];
+  const result = await setup({ agent: initial });
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Review capabilities" }));
+  fireEvent.change(screen.getByLabelText("Public-web research request"), {
+    target: { value: "governed" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Review draft" }));
+  const review = screen.getByRole("region", { name: "Access and readiness" });
+  expect(review).toHaveTextContent("Governed web");
+  expect(review).toHaveTextContent("1 allowlisted destination");
+  expect(review).toHaveTextContent("Effective access is unconfirmed");
+  expect(review).toHaveTextContent("Unsaved changes are untested");
+  expect(review).toHaveTextContent("Test agent");
+  expect(review).toHaveTextContent("Start work");
+  expect(result.writes).toHaveLength(0);
+  expect(result.checks).toHaveLength(0);
+});
+it("does not infer test results for an unchanged revision from an active predecessor", async () => {
+  const result = await setup({
+    agent: { ...draft(), revision: 3, active_revision: 2 },
+  });
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Saved helper · revision 3" }),
+  );
+  await screen.findByRole("textbox", { name: "Agent name" });
+  fireEvent.click(screen.getByRole("button", { name: "Review capabilities" }));
+  fireEvent.click(screen.getByRole("button", { name: "Review draft" }));
+  const review = screen.getByRole("region", { name: "Access and readiness" });
+  expect(review).toHaveTextContent("Test status for revision 3 is unavailable");
+  expect(
+    await within(review).findByText(
+      "No matching budget is available for comparison.",
+    ),
+  ).toBeVisible();
+  expect(review).toHaveTextContent("No code network access");
+  expect(result.writes).toHaveLength(0);
+  expect(result.checks).toHaveLength(0);
 });

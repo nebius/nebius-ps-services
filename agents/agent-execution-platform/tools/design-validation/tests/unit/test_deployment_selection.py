@@ -65,13 +65,39 @@ def add_target(documents, value, server, *, enable=True):
     if enable:
         workload = server + "-mcp"
         value["plan"]["enabled_workload_ids"].append(workload)
-        value["plan"]["instances"].append(
-            next(row for row in template["plan"]["instances"] if row["unit_id"] == workload)
+        value["plan"]["steps"].append(
+            next(row for row in template["plan"]["steps"] if row["unit_id"] == workload)
         )
+        value["plan"]["releases"].append(
+            next(
+                row
+                for row in template["plan"]["releases"]
+                if row["release_instance_id"] == workload
+            )
+        )
+        value["selection"]["release_owners"][workload] = template["selection"]["release_owners"][
+            workload
+        ]
         units = {row["id"]: row for row in documents["catalog"]["units"]}
-        for instance in value["plan"]["instances"]:
+        for instance in value["plan"]["steps"]:
             if workload in units[instance["unit_id"]]["optional_needs"]:
                 instance["needs"].append(workload)
+                release = next(
+                    (
+                        row
+                        for row in value["plan"]["releases"]
+                        if row["release_instance_id"] == instance["release_instance_id"]
+                    ),
+                    None,
+                )
+                if release and release["profile"] != "central":
+                    dependency = dict(
+                        kind="postcondition",
+                        step_id=workload,
+                        postcondition_id=units[workload]["postconditions"][0],
+                    )
+                    if dependency not in release["delivery_needs"]:
+                        release["delivery_needs"].append(dependency)
     return integration, binding
 
 
@@ -174,3 +200,123 @@ def test_design_validation_uses_the_installed_complete_plan_owner_directly():
     assert design_predicates.graph_errors is plan_owner.graph_errors
     assert design_predicates.upgrade_errors is plan_owner.upgrade_errors
     assert design_predicates.resource_key is plan_owner.resource_key
+    assert (
+        design_predicates.protected_control_deployment_errors
+        is plan_owner.protected_control_deployment_errors
+    )
+
+
+def test_packaging_and_deployment_use_captured_control_predicates():
+    from aep_design_validation.predicates import packaging_validation
+
+    assert (
+        packaging_validation.protected_control_packaging_errors
+        is plan_owner.protected_control_packaging_errors
+    )
+
+
+@pytest.mark.parametrize("mode", ["external", "self_hosted", "optional"])
+def test_complete_synthetic_control_plan_preserves_ordinary_lifecycle(documents, mode):
+    value = context(documents, mode)
+    assert codes(documents, value) == []
+    steps = {row["unit_id"]: row for row in value["plan"]["steps"]}
+    assert steps["protected-control"]["needs"] == ["configuration-import"]
+    assert steps["protected-control"]["phase"] == 9
+    assert steps["configuration-import"]["phase"] == 7
+    assert steps["configuration-import"]["workload_ids"] == ["lifecycle"]
+    assert steps["activation"]["needs"] == ["verification"]
+
+
+@pytest.mark.parametrize(
+    "case", ["phase", "owner", "image", "chart", "missing-import", "activation-cycle"]
+)
+def test_complete_plan_refuses_wrong_control_joins(documents, case):
+    value = context(documents)
+    step = next(row for row in value["plan"]["steps"] if row["unit_id"] == "protected-control")
+    release = next(
+        row
+        for row in value["plan"]["releases"]
+        if row["release_instance_id"] == step["release_instance_id"]
+    )
+    if case == "phase":
+        step["phase"] = 8
+    elif case == "owner":
+        release["owner_id"] = "another-owner"
+    elif case == "image":
+        release["artifact_bindings"]["image:aep-backend"] = "image:aep-installer"
+    elif case == "chart":
+        release["chart_id"] = "chart:redis"
+    elif case == "missing-import":
+        step["needs"] = []
+    else:
+        step["needs"] = ["activation"]
+        next(row for row in value["plan"]["steps"] if row["unit_id"] == "activation")[
+            "needs"
+        ].append(step["step_id"])
+    assert codes(documents, value)
+
+
+@pytest.mark.parametrize("suite", ["packaging", "deployment"])
+def test_registered_catalog_and_plan_fixture_suites(suite):
+    from aep_design_validation.predicates.packaging_validation import validate_packaging
+
+    def load(name):
+        return json.loads((CONTRACTS / name).read_bytes())
+
+    failures = []
+
+    def check(ok, message):
+        if not ok:
+            failures.append(message)
+
+    domain = load("schemas/domain.schema.json")
+    if suite == "packaging":
+        validate_packaging(
+            CONTRACTS,
+            domain,
+            load("components.json")["components"],
+            {row["id"] for row in load("acceptance.json")["tests"]},
+            check,
+        )
+    else:
+        design_predicates.validate_deployment(CONTRACTS, domain, check)
+    assert failures == []
+
+
+def test_control_mutations_are_explicitly_registered():
+    root = CONTRACTS.parents[1]
+    registry = json.loads(
+        (
+            root / "tools/design-validation/src/aep_design_validation/fixture-registry.json"
+        ).read_bytes()
+    )
+    for name, families in (("packaging", ("cases",)), ("deployment", ("cases", "catalog_cases"))):
+        path = "docs/contracts/fixtures/" + name + ".json"
+        document = json.loads((root / path).read_bytes())
+        for family in families:
+            names = [row["name"] for row in document[family]]
+            assert names == registry["files"][path]["/" + family]["case_ids"]
+            assert len(names) == len(set(names))
+            assert any(name.startswith("protected-control") for name in names)
+
+
+def test_upstream_recipe_cannot_claim_product_chart(documents):
+    catalog, packaging = copy.deepcopy(documents["catalog"]), copy.deepcopy(documents["packaging"])
+    unit = next(row for row in catalog["units"] if row["id"] == "core")
+    unit.update(kind="release", release_profile="upstream")
+    assert "DEP_CHART_OWNER" in design_predicates.catalog_errors(catalog, packaging)
+
+
+@pytest.mark.parametrize("case", ["unpaired", "unsupported", "duplicate"])
+def test_catalog_shared_placement_grants_are_closed(documents, case):
+    catalog = copy.deepcopy(documents["catalog"])
+    unit = next(row for row in catalog["units"] if row["id"] == "foundation")
+    if case == "unpaired":
+        unit["shared_namespace_refs"] = []
+    elif case == "unsupported":
+        unit["shared_resource_gvks"][0]["kind"] = "Secret"
+    else:
+        unit["shared_resource_gvks"].append(copy.deepcopy(unit["shared_resource_gvks"][0]))
+    assert "DEP_RESOURCE_SHARING" in design_predicates.catalog_errors(
+        catalog, documents["packaging"]
+    )

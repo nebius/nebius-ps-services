@@ -24,6 +24,44 @@ class OptionsTests(unittest.TestCase):
             style="presentation", format="pptx", aspect_ratio="4:3"
         )
 
+    def test_cover_switches(self):
+        self.assertIsNone(normalize({})["cover_page"])
+        single = resolve(
+            {"no_cover_page": True},
+            self.root,
+            selections=dict(self.document, cover_page=True, num_of_pages=1),
+        )
+        self.assertFalse(single["cover_page"])
+        self.assertEqual(single["num_of_pages"], 1)
+        for style in (
+            "doc",
+            "report",
+            "portfolio",
+            "resume",
+            "presentation",
+            "performance-feedback-report",
+        ):
+            host = self.presentation if style == "presentation" else self.document
+            for flags, expected in (
+                ({}, False),
+                ({"no_cover_page": True}, False),
+                ({"cover_page": True}, True),
+            ):
+                result = resolve(
+                    dict(style=style, **flags),
+                    self.root,
+                    selections=dict(host, cover_page=not expected),
+                )
+                self.assertIs(result["cover_page"], expected)
+        for flags in (
+            dict(cover_page=True, no_cover_page=True),
+            dict(cover_page=1),
+            dict(no_cover_page="yes"),
+            dict(cover_page=True, num_of_pages=1),
+        ):
+            with self.assertRaises(ValueError):
+                normalize(flags)
+
     def options(self, **values):
         return resolve(values, self.root, selections=self.document)
 

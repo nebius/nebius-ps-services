@@ -220,7 +220,7 @@ it("self-activation clears protected parent views, resolves the marker and offer
   await act(async () => {
     await client.bootstrap();
   });
-  expect(client.hasUnconfirmedCreate("federation-activation")).toBe(false);
+  expect(client.hasUnconfirmedCreate("federation-write")).toBe(false);
 });
 it.each([401, 403])(
   "actual POST %s clears parent views but retains uncertain activation",
@@ -236,7 +236,7 @@ it.each([401, 403])(
     await act(async () => {
       await client.bootstrap();
     });
-    expect(client.hasUnconfirmedCreate("federation-activation")).toBe(true);
+    expect(client.hasUnconfirmedCreate("federation-write")).toBe(true);
     expect(t.calls.filter((c) => c.method !== "GET")).toHaveLength(1);
   },
 );
@@ -254,7 +254,7 @@ it.each([401, 403])(
     await act(async () => {
       await client.bootstrap();
     });
-    expect(client.hasUnconfirmedCreate("federation-activation")).toBe(false);
+    expect(client.hasUnconfirmedCreate("federation-write")).toBe(false);
   },
 );
 it.each([401, 403])(
@@ -271,7 +271,7 @@ it.each([401, 403])(
     await act(async () => {
       await client.bootstrap();
     });
-    expect(client.hasUnconfirmedCreate("federation-activation")).toBe(false);
+    expect(client.hasUnconfirmedCreate("federation-write")).toBe(false);
   },
 );
 it("ordinary GET failure does not clear the parent or manufacture access loss", async () => {
@@ -338,5 +338,5 @@ it("a late response cannot clear refreshed parent access or resume the original 
   expect(
     screen.queryByRole("link", { name: "Sign in with this provider" }),
   ).not.toBeInTheDocument();
-  expect(client.hasUnconfirmedCreate("federation-activation")).toBe(true);
+  expect(client.hasUnconfirmedCreate("federation-write")).toBe(true);
 });

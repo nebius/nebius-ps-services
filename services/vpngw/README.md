@@ -1,14 +1,46 @@
 # Nebius VPN Gateway
 
-Site-to-site IPsec/BGP VPN gateway for Nebius AI Cloud. Supports GCP HA VPN, AWS Site-to-Site VPN, Azure VPN Gateway, Cisco IOS, and custom peers.
+Nebius VPN Gateway runs on virtual machines (VMs) in your Nebius AI Cloud
+project. It supports GCP HA VPN, AWS Site-to-Site VPN, Azure VPN Gateway,
+Cisco IOS, and custom peers.
 
-This project is an open source, self-service, VM-based Nebius VPN gateway. It is not a managed Nebius VPN service.
+## Nebius VPN Gateway: Key Features and Advantages
+
+- **Open-source and production-grade** — The gateway software is free to use
+  under the [Apache License 2.0](LICENSE) and provides enterprise-grade
+  site-to-site IPsec VPNs for Nebius AI Cloud.
+
+- **Self-service model** — You deploy, configure, and manage the gateway.
+  It is not a managed Nebius VPN service. Solutions Architects may assist at
+  their discretion. For deployment or operational issues, Nebius Support
+  offers help by ticket only, with no direct customer calls. **Neither the
+  gateway nor its support comes with a service-level agreement (SLA).**
+
+- **Flexible connectivity** — Connect Nebius AI Cloud to other public clouds,
+  on-premises networks, or another Nebius region. To [connect two Nebius
+  regions](#paired-regional-deployments), use `pair create-config` to generate
+  matching configurations, then `pair apply` to provision and configure both
+  gateways automatically.
+
+- **Network throughput** — Under ideal conditions, such as when both endpoints
+  are in the same region, the VPN Gateway can achieve throughput of up to
+  **1.7 Gbps**.
+
+- **Flexible routing** — Choose [static routing](#static-routing-configuration)
+  or [BGP](#bgp-configuration). We recommend BGP for growing networks or
+  networks where routes change frequently.
+
+- **Automated deployment and configuration** — The CLI wizard guides you
+  through setup, and `apply` provisions and configures the gateway. Choosing
+  subnets, routes, and tunnel settings requires networking expertise, so we
+  recommend that a network engineer deploy and manage the gateway.
 
 SSH uses key authentication. Manage SSH source restrictions through customer-owned
 Nebius Security Groups attached to the gateway VMs. See [SSH access](#ssh-access).
 
 ## Table of Contents
 
+- [Nebius VPN Gateway: Key Features and Advantages](#nebius-vpn-gateway-key-features-and-advantages)
 - [Quick Start Guide](#quick-start-guide)
 - [Security Notice](#security-notice)
 - [Migrating one gateway VM to VM-HA](#migrating-one-gateway-vm-to-vm-ha)
@@ -2679,6 +2711,9 @@ exec $SHELL
   ```
 
 ### Developers (editable install)
+
+The CLI and agent require Nebius Python SDK 0.3.101 or later in the 0.3 series
+for VPC subnet pool and route status types. The development lock selects 0.3.101.
 
 Runtime dependencies require `cryptography>=50.0.0,<51.0.0` to include the
 CVE-2026-69247 fix. The development lock selects 50.0.1. Updating a checkout

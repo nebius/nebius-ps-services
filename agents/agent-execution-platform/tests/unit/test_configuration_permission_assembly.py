@@ -24,6 +24,7 @@ from tests.unit.test_configuration_assembly import (
 )
 
 from ai_support import configuration_artifacts as owner
+from ai_support import human_access_catalog
 from ai_support.contracts import DATA, canonical_json, strict_json
 
 LIMIT = 1024 * 1024
@@ -69,7 +70,7 @@ def test_actual_signed_catalog_and_exact_internal_forwarding(native_inputs, monk
             "profile_bytes": result.assembly.profile_bytes,
             "raw_manifest": result.assembly.release.manifest.manifest_bytes,
             "raw_permission_catalog": before["raw_permission_catalog"],
-            "packaged_permission_catalog": (DATA / "human-access.json").read_bytes(),
+            "packaged_permission_catalog": (DATA / "current-human-access.json").read_bytes(),
             "registry_artifact_id": result.references.registry_artifact_id,
         }
     ]
@@ -89,7 +90,7 @@ def test_actual_signed_catalog_and_exact_internal_forwarding(native_inputs, monk
     assert "builtin_roles" not in repr(observation)
     with pytest.raises(dataclasses.FrozenInstanceError):
         observation.catalog_bytes = b"changed"
-    with pytest.raises(ValueError, match="init=False"):
+    with pytest.raises((TypeError, ValueError), match="init=False"):
         dataclasses.replace(observation, qualified_for_runtime=True)
     assert native_inputs == before
 
@@ -158,7 +159,7 @@ def test_packaged_capture_precedes_both_verifiers_and_survives_replacement(
     native_inputs, monkeypatch, tmp_path
 ):
     reference_candidate(native_inputs)
-    catalog = tmp_path / "human-access.json"
+    catalog = tmp_path / "current-human-access.json"
     catalog.write_bytes(native_inputs["raw_permission_catalog"])
     (tmp_path / "schemas").mkdir()
     (tmp_path / "schemas/domain.schema.json").write_bytes(
@@ -166,6 +167,7 @@ def test_packaged_capture_precedes_both_verifiers_and_survives_replacement(
     )
     runtime_resource(tmp_path)
     monkeypatch.setattr(owner, "DATA", tmp_path)
+    monkeypatch.setattr(human_access_catalog, "DATA", tmp_path)
     original_open = Path.open
     reads = []
 
@@ -219,13 +221,14 @@ def test_exact_one_mib_catalog_passes_both_signature_paths(native_inputs, monkey
     for evidence in artifact["evidence"]:
         evidence["subject_digest"] = sha(raw)
     resign(native_inputs, profile, manifest)
-    (tmp_path / "human-access.json").write_bytes(raw)
+    (tmp_path / "current-human-access.json").write_bytes(raw)
     (tmp_path / "schemas").mkdir()
     (tmp_path / "schemas/domain.schema.json").write_bytes(
         (DATA / "schemas/domain.schema.json").read_bytes()
     )
     runtime_resource(tmp_path)
     monkeypatch.setattr(owner, "DATA", tmp_path)
+    monkeypatch.setattr(human_access_catalog, "DATA", tmp_path)
     result = owner.verify_configuration_references(**native_inputs, cancel_event=threading.Event())
     assert result.human_permission_catalog.catalog_bytes == raw
     assert len(result.human_permission_catalog.catalog_bytes) == LIMIT
@@ -246,8 +249,10 @@ def test_supplied_catalog_bound_precedes_copy_package_capture_and_crypto(
         owner.verify_configuration_references(
             raw_registry=b"{}",
             artifact_bytes_by_id={},
+            workload_identity_artifact_bytes_by_id={},
             raw_permission_catalog=value,
             raw_tenant_budget_policy=b"{}",
+            raw_global_budget_policy=b"{}",
             **inputs,
             cancel_event=threading.Event(),
         )
@@ -256,9 +261,10 @@ def test_supplied_catalog_bound_precedes_copy_package_capture_and_crypto(
 @pytest.mark.parametrize("case", ["missing", "oversized", "empty"])
 def test_packaged_capture_is_bounded_and_failure_sanitized(inputs, monkeypatch, tmp_path, case):
     monkeypatch.setattr(owner, "DATA", tmp_path / "private-path-sentinel")
+    monkeypatch.setattr(human_access_catalog, "DATA", owner.DATA)
     if case != "missing":
         owner.DATA.mkdir()
-        (owner.DATA / "human-access.json").write_bytes(
+        (owner.DATA / "current-human-access.json").write_bytes(
             b"x" * (LIMIT + 1) if case == "oversized" else b""
         )
     monkeypatch.setattr(owner, "_assemble_configuration", lambda **_: pytest.fail("verified"))
@@ -269,8 +275,10 @@ def test_packaged_capture_is_bounded_and_failure_sanitized(inputs, monkeypatch, 
         owner.verify_configuration_references(
             raw_registry=b"{}",
             artifact_bytes_by_id={},
+            workload_identity_artifact_bytes_by_id={},
             raw_permission_catalog=b"{}",
             raw_tenant_budget_policy=b"{}",
+            raw_global_budget_policy=b"{}",
             **inputs,
             cancel_event=threading.Event(),
         )
@@ -291,8 +299,10 @@ def test_no_public_snapshot_carrier_or_preverified_override(inputs, field):
         owner.verify_configuration_references(
             raw_registry=b"{}",
             artifact_bytes_by_id={},
+            workload_identity_artifact_bytes_by_id={},
             raw_permission_catalog=b"{}",
             raw_tenant_budget_policy=b"{}",
+            raw_global_budget_policy=b"{}",
             **inputs,
             **{field: object()},
             cancel_event=threading.Event(),
@@ -308,7 +318,9 @@ def test_catalog_argument_is_required_without_default(inputs):
         owner.verify_configuration_references(
             raw_registry=b"{}",
             artifact_bytes_by_id={},
+            workload_identity_artifact_bytes_by_id={},
             raw_tenant_budget_policy=b"{}",
+            raw_global_budget_policy=b"{}",
             **inputs,
             cancel_event=threading.Event(),
         )

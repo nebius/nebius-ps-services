@@ -1,8 +1,9 @@
 # Repository workspaces and parallel engineering
 
-Selected design amendment, 2026-12-05. Application delivery and runtime
-qualification remain pending. This refines REQ/FEAT-010, 012, 036 and 038; it
-does not claim that the current Run API accepts repository selections.
+Selected design amendment, 2026-12-05. The W-01 typed contract prerequisite is
+implemented; application delivery and runtime qualification remain pending.
+This refines REQ/FEAT-010, 012, 036 and 038. Schema validation accepts explicit
+repository input; no live Run admission or repository capability is enabled.
 
 ## Decision and ownership
 
@@ -64,17 +65,16 @@ the Run's source rights.
 ## Selected API amendment and delivery gate
 
 Current `/repositories` lifecycle operations and `RepositoryBinding` remain the
-registration contract. Current `RunCreate` is closed and has no repository input;
-the following amendment is selected for implementation, not an available wire
-contract. Before exposing this journey, materialize it together in the canonical
-domain schema, both packaged schema mirrors, OpenAPI projections, protocols,
-fixtures and generated frontend types. Existing clients must not send these
-fields until the capability is implemented and qualified. No permissive unknown
+registration contract. The following amendment is now materialized in the closed
+domain schema, both packaged mirrors, OpenAPI projections, protocols, fixtures
+and generated frontend types. Runtime registration, preview and admission are
+still unavailable. Clients must not expose this journey until those owners and
+the execution capability are implemented and qualified. No permissive unknown
 field handling or alternate prompt-based path is allowed.
 
 | Contract amendment | Selected semantics |
 | --- | --- |
-| `POST /repositories/{repository_id}/resolve` | Future read-only project-scoped preview. Request: `expected_revision`, `base_ref`, and optional `target_ref`. Response: observed repository revision, object format, base commit/tree and optional target commit. Require current source/read rights; allocate no Run, checkout or budget reservation. |
+| `POST /repositories/{repository_id}/resolve` | Read-only project-scoped preview contract; runtime unavailable. Request: `expected_revision`, `base_ref`, and optional `target_ref`. Response: observed repository revision, object format, base commit/tree and optional target commit. Require current source/read rights; allocate no Run, checkout or budget reservation. |
 | `RunCreate.repositories` | Optional array of 1–16 `RunRepositorySelection` objects. Omission means no repositories; empty arrays and duplicate repository IDs are rejected. Sixteen is an initial product ceiling, not a vendor limit. |
 | `RunRepositorySelection` | Required repository ID and positive safe-integer revision, exact full `base_ref`, `expected_base_commit`, and `mode` (`inspect` or `propose_changes`). Reuse existing ID and Git object-ID constraints; apply the explicit ref rules below. |
 | Selection target | `propose_changes` additionally requires exact existing `target_ref` and `expected_target_commit`; `inspect` forbids both. Newly created external branches are separate publication effects, never implicit admission effects. |

@@ -8749,7 +8749,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -9009,7 +9009,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -9288,7 +9288,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -10364,7 +10364,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -10735,7 +10735,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -12055,7 +12055,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -12213,7 +12213,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -12431,7 +12431,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -12590,7 +12590,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -14725,7 +14725,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -14883,7 +14883,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -15041,7 +15041,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -15439,7 +15439,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -15723,7 +15723,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -16012,7 +16012,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -16187,7 +16187,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -16355,7 +16355,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -16523,7 +16523,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -16820,7 +16820,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -16988,7 +16988,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -17156,7 +17156,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -17433,7 +17433,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -17720,7 +17720,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -18099,7 +18099,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -18276,7 +18276,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -18453,7 +18453,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -18802,7 +18802,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -21896,7 +21896,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -22180,7 +22180,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -22483,7 +22483,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -24419,7 +24419,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -24590,7 +24590,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -24870,7 +24870,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -25151,7 +25151,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -25482,7 +25482,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -25651,7 +25651,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -25820,7 +25820,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -26089,7 +26089,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -26246,7 +26246,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -28359,7 +28359,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -28962,7 +28962,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -29137,7 +29137,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -29446,7 +29446,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -29628,7 +29628,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -29929,7 +29929,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -30109,7 +30109,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -30289,7 +30289,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -30610,7 +30610,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -31463,7 +31463,7 @@
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
               },
               "Idempotency-Key-Expires-At": {
-                "description": "Absolute expiry of this admitted request\u2019s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
+                "description": "Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit.",
                 "schema": {
                   "type": "string",
                   "format": "date-time"
@@ -33196,7 +33196,7 @@
     "/v1/tenants/{tenant_id}/foundation/{id}/test": {
       "post": {
         "operationId": "test_tenant_extension",
-        "summary": "test tenant extension",
+        "summary": "Qualify tenant instruction-only extension content",
         "security": [
           {
             "session": []
@@ -33302,7 +33302,7 @@
             "$ref": "#/components/responses/Problem503"
           },
           "202": {
-            "description": "Committed resource; subsequent work progresses durably. Current authorization required.",
+            "description": "Original committed testing revision; read the installation for its current result. Current authorization is required for every retry.",
             "content": {
               "application/json": {
                 "schema": {
@@ -33384,7 +33384,8 @@
           "tenant.tools.manage"
         ],
         "x-access-match": "all",
-        "x-status-operation": "get_tenant_extension"
+        "x-status-operation": "get_tenant_extension",
+        "description": "Require the exact current validated candidate, manifest digest and server policy revision. Admit one original-worker testing claim with a maximum 300-second deadline. Independently re-read the retained ZIP without transformation; successful qualification appends ready_to_activate with one scoped evidence ID and the raw ZIP digest. No activation or execution occurs. Same-key retries return the original historical 202 testing receipt without new inspection or deadline extension."
       }
     },
     "/v1/tenants/{tenant_id}/foundation/{id}/activate": {
@@ -35182,7 +35183,7 @@
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/{id}/test": {
       "post": {
         "operationId": "test_project_extension",
-        "summary": "test project extension",
+        "summary": "Qualify project instruction-only extension content",
         "security": [
           {
             "session": []
@@ -35299,7 +35300,7 @@
             "$ref": "#/components/responses/Problem503"
           },
           "202": {
-            "description": "Committed resource; subsequent work progresses durably. Current authorization required.",
+            "description": "Original committed testing revision; read the installation for its current result. Current authorization is required for every retry.",
             "content": {
               "application/json": {
                 "schema": {
@@ -35382,7 +35383,8 @@
           "project.tools.install"
         ],
         "x-access-match": "all",
-        "x-status-operation": "get_project_extension"
+        "x-status-operation": "get_project_extension",
+        "description": "Require the exact current validated candidate, manifest digest and server policy revision. Admit one original-worker testing claim with a maximum 300-second deadline. Independently re-read the retained ZIP without transformation; successful qualification appends ready_to_activate with one scoped evidence ID and the raw ZIP digest. No activation or execution occurs. Same-key retries return the original historical 202 testing receipt without new inspection or deadline extension."
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/{id}/activate": {
@@ -40262,7 +40264,7 @@
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/agents/{id}/activate": {
       "post": {
         "operationId": "activate_project_agent",
-        "summary": "activate project agent",
+        "summary": "admit agent activation invocation",
         "security": [
           {
             "session": []
@@ -40375,12 +40377,12 @@
           "503": {
             "$ref": "#/components/responses/Problem503"
           },
-          "200": {
-            "description": "Authorized metadata or durable operation receipt; no credential values.",
+          "202": {
+            "description": "Immutable pending activation invocation receipt. Active state and revision remain unchanged.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "schemas/domain.schema.json#/$defs/AgentDefinition"
+                  "$ref": "schemas/domain.schema.json#/$defs/AgentInvocationReceipt"
                 }
               }
             },
@@ -40446,10 +40448,12 @@
         ],
         "x-access-scope": "project",
         "x-access-permissions": [
-          "project.agents.manage"
+          "project.agents.manage",
+          "project.agents.read"
         ],
         "x-access-match": "all",
-        "x-product-owner": "aep"
+        "x-product-owner": "aep",
+        "x-status-operation": "get_agent_activation_invocation"
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/agents/{id}/disable": {
@@ -40639,7 +40643,8 @@
         ],
         "x-access-scope": "project",
         "x-access-permissions": [
-          "project.agents.manage"
+          "project.agents.manage",
+          "project.agents.read"
         ],
         "x-access-match": "all",
         "x-product-owner": "aep"
@@ -40655,25 +40660,6 @@
           }
         ],
         "parameters": [
-          {
-            "name": "limit",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100,
-              "default": 50
-            }
-          },
-          {
-            "name": "cursor",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 512
-            }
-          },
           {
             "name": "tenant_id",
             "in": "path",
@@ -45928,7 +45914,7 @@
             "description": "Private listener; never mounted or forwarded by public ingress"
           }
         ],
-        "description": "Authenticate source/incarnation and assigned scope before recording. Runner guards may attest only their current runtime container; workspace reports are advisory. Node/ancestor/volume authority requires a qualified observer binding. Derive receive time/freshness server-side; identical batch/sequence and digest returns the durable receipt, changed digest conflicts. This route cannot grant capacity or release reservations.",
+        "description": "Authenticate source/incarnation and assigned scope before recording. Runner guards may attest only their current runtime container; workspace reports are advisory. Node/ancestor/volume authority requires a qualified observer binding. Derive receive time/freshness server-side; identical batch/sequence and digest returns the durable receipt, changed digest conflicts. This route cannot grant capacity or release reservations. Require the current closed envelope including metric_coverage and condition_coverage; empty arrays provide point ingestion only. Proofs join original observation identity, current registered scope/method and qualified source-clock correlation. Preserve complete original proof bytes and first-receive pins on exact replay; changed proof content under an existing identity conflicts. Current service authorization and registration revocation checks precede replay. The unchanged response attests ingestion only, never continuous safety or recovery eligibility.",
         "x-project-binding": "C-20 resolves registered runtime samples to their stored project and current resource generation. Operator-owned node/ancestor/volume samples require a platform observer scope; they cannot select a project or read tenant data. Only derived same-project task decisions enter task context.",
         "x-protocol": "RESOURCE-CONTROL",
         "requestBody": {
@@ -64125,6 +64111,1667 @@
         "x-access-match": "all",
         "description": "Read the compact immutable assessment with current specification read and private workspace/source rights; database-only and at most 128 KiB. Absence does not prove an uncertain final POST failed.",
         "x-authorization-protocol": "AGENT-AUTHORING"
+      }
+    },
+    "/v1/tenants/{tenant_id}/projects/{application_project_id}/repositories/{repository_id}/resolve": {
+      "post": {
+        "operationId": "resolve_repository",
+        "summary": "Preview exact repository refs without allocating a Run or workspace",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "name": "application_project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "name": "repository_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "X-AEP-Contract-Identity",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "SHA-256 of canonical ContractIdentity returned by session bootstrap. Preserve current authentication, authorization and required Origin/CSRF checks. Missing or malformed required identity returns HTTP 422 invalid_input; a well-formed but mismatched release/API/event/UI identity returns HTTP 409 contract_mismatch before mutation effects. Offer reload and fresh session bootstrap without automatic mutation replay. Idempotent receipt lookup still requires current authorization."
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem405"
+          },
+          "406": {
+            "$ref": "#/components/responses/Problem406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          },
+          "200": {
+            "description": "Observed repository revision and immutable object identities; no admission grant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/domain.schema.json#/$defs/RepositoryResolveResponse"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              }
+            }
+          }
+        },
+        "x-authorization": "Current project.repositories.read and source rights on the stored tenant/project/environment, repository, resource and qualified connection; check allowed refs and reauthorize after bounded provider IO. No state mutation or reservation.",
+        "x-surface": "public",
+        "x-owner": "api",
+        "x-allowed-callers": [
+          "browser"
+        ],
+        "servers": [
+          {
+            "url": "https://aep.example.com"
+          }
+        ],
+        "x-access-scope": "project",
+        "x-access-permissions": [
+          "project.repositories.read"
+        ],
+        "x-access-match": "all",
+        "x-authorization-protocol": "NATIVE-DELIVERY",
+        "x-project-binding": "Path tenant/project must equal every stored resource and Run owner; never infer from provider identity.",
+        "description": "Read-only bounded provider observation. Require current source/read rights before and after IO; expected revision must match. No Run, checkout, budget reservation, receipt or execution grant is created. Repository execution remains unavailable until its runtime owners are qualified.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schemas/domain.schema.json#/$defs/RepositoryResolveRequest"
+              }
+            }
+          }
+        },
+        "x-read-only": true
+      }
+    },
+    "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/{id}/credentials/catalog-checks": {
+      "post": {
+        "operationId": "check_project_model_catalog",
+        "summary": "Observe the catalog with the exact staged model credential",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "description": "Sole transport retry identity, scoped to authenticated tenant/principal, operationId and canonical target path. Preserve for retry; body client_request_id is not accepted."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "application_project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "X-AEP-Contract-Identity",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "SHA-256 of canonical ContractIdentity returned by session bootstrap. Preserve current authentication, authorization and required Origin/CSRF checks. Missing or malformed required identity returns HTTP 422 invalid_input; a well-formed but mismatched release/API/event/UI identity returns HTTP 409 contract_mismatch before mutation effects. Offer reload and fresh session bootstrap without automatic mutation replay. Idempotent receipt lookup still requires current authorization."
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem405"
+          },
+          "406": {
+            "$ref": "#/components/responses/Problem406"
+          },
+          "409": {
+            "description": "conflict; stale_version; closed_generation; reconciliation_required; contract_mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/domain.schema.json#/$defs/Error"
+                    },
+                    {
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "enum": [
+                            "conflict",
+                            "stale_version",
+                            "closed_generation",
+                            "reconciliation_required",
+                            "contract_mismatch"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              },
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                "description": "Exact existing operation metadata when a retained sender prevents a new check. No automatic resend or new provider request is authorized."
+              }
+            }
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Problem415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          },
+          "202": {
+            "description": "Accepted catalog-check operation. Admission sends no credential upstream; only the designated gateway may claim and execute the bounded operation. Successful observation does not verify credential access, identity, qualification or promotion.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/domain.schema.json#/$defs/ModelConnectionOperation"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              },
+              "Idempotency-Key-Expires-At": {
+                "schema": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "description": "Last instant for automatic same-key retries; retain original admission deadline and receipt beyond this per retention policy."
+              },
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                "description": "Canonical relative same-owner model-connection operation URL, bound to this exact operation ID. Safe metadata action, never a redirect or permission to replay a secret. Validate tenant/project scope before navigation."
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                "description": "Minimum suggested status-poll delay in seconds; polling never reissues the command."
+              }
+            },
+            "links": {
+              "status": {
+                "operationId": "get_project_model_connection_operation",
+                "parameters": {
+                  "id": "$response.body#/operation_id"
+                }
+              }
+            }
+          }
+        },
+        "x-authorization": "Current project authority and stored ownership; MODEL-CONNECTION, AGENT-DEFINITION and AEP-RUN enforce references, grants, revisions and revocation. Metadata never grants content access. Support-linked resources also require current case authority.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schemas/domain.schema.json#/$defs/ProjectModelCatalogCheck"
+              }
+            }
+          }
+        },
+        "x-idempotency": "API-IDEMPOTENCY",
+        "x-surface": "public",
+        "x-owner": "api",
+        "x-allowed-callers": [
+          "browser"
+        ],
+        "servers": [
+          {
+            "url": "https://aep.example.com"
+          }
+        ],
+        "x-access-scope": "project",
+        "x-access-permissions": [
+          "project.models.manage",
+          "project.credentials.manage"
+        ],
+        "x-access-match": "all",
+        "x-status-operation": "get_project_model_connection_operation",
+        "description": "Explicit project catalog observation using exactly one immutable staged credential operation. The owner derives and pins its generation and Secret UID; the browser supplies no Secret location, key, URL, header or provider-project override. Both current project.models.manage and project.credentials.manage are required. This is not an inference probe or credential verification."
+      }
+    },
+    "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/{id}/credentials/catalog-checks/{operation_key}": {
+      "get": {
+        "operationId": "get_project_model_catalog_operation",
+        "summary": "Recover a catalog check by its original operation key",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "application_project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "operation_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "description": "Original secret-ingress Idempotency-Key, scoped to the authenticated initiating principal and exact owner/connection. Safe opaque correlation, never credential material."
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem405"
+          },
+          "406": {
+            "$ref": "#/components/responses/Problem406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          },
+          "200": {
+            "description": "Authorized metadata or durable operation receipt; no credential values.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/domain.schema.json#/$defs/ModelConnectionOperation"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              },
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                "description": "Canonical relative same-owner model-connection operation URL, bound to this exact operation ID. Safe metadata action, never a redirect or permission to replay a secret. Validate tenant/project scope before navigation."
+              }
+            }
+          }
+        },
+        "x-authorization": "Current initiating principal, both project.models.manage and project.credentials.manage, exact tenant/project and stored connection ownership; original key lookup never widens authority.",
+        "x-surface": "public",
+        "x-owner": "api",
+        "x-allowed-callers": [
+          "browser"
+        ],
+        "servers": [
+          {
+            "url": "https://aep.example.com"
+          }
+        ],
+        "x-access-scope": "project",
+        "x-access-permissions": [
+          "project.models.manage",
+          "project.credentials.manage"
+        ],
+        "x-access-match": "all",
+        "description": "Database-only lookup for the original principal and connection. Requires both current model and credential management permissions. Returns the existing operation without credential access or provider requests."
+      }
+    },
+    "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/scope": {
+      "get": {
+        "operationId": "get_project_extension_scope",
+        "summary": "Read current extension scope revision",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "name": "application_project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem405"
+          },
+          "406": {
+            "$ref": "#/components/responses/Problem406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          },
+          "200": {
+            "description": "Authorized bounded projection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/domain.schema.json#/$defs/ExtensionScopeView"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              }
+            }
+          }
+        },
+        "x-authorization": "Current scope metadata only; no installation, artifact, manifest or execution visibility. Current read, install or management permission is required.",
+        "x-surface": "public",
+        "x-owner": "api",
+        "x-allowed-callers": [
+          "browser"
+        ],
+        "servers": [
+          {
+            "url": "https://aep.example.com"
+          }
+        ],
+        "x-access-scope": "project",
+        "x-access-permissions": [
+          "project.tools.read",
+          "project.tools.install",
+          "project.tools.manage"
+        ],
+        "x-access-match": "any"
+      }
+    },
+    "/v1/tenants/{tenant_id}/foundation/scope": {
+      "get": {
+        "operationId": "get_tenant_extension_scope",
+        "summary": "Read current extension scope revision",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem405"
+          },
+          "406": {
+            "$ref": "#/components/responses/Problem406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          },
+          "200": {
+            "description": "Authorized bounded projection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/domain.schema.json#/$defs/ExtensionScopeView"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              }
+            }
+          }
+        },
+        "x-authorization": "Current scope metadata only; no installation, artifact, manifest or execution visibility. Current read, install or management permission is required.",
+        "x-surface": "public",
+        "x-owner": "api",
+        "x-allowed-callers": [
+          "browser"
+        ],
+        "servers": [
+          {
+            "url": "https://aep.example.com"
+          }
+        ],
+        "x-access-scope": "tenant",
+        "x-access-permissions": [
+          "tenant.tools.manage"
+        ],
+        "x-access-match": "all"
+      }
+    },
+    "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/{id}/evidence/{evidence_id}": {
+      "get": {
+        "operationId": "get_project_extension_qualification_evidence",
+        "summary": "Get project instruction-only extension qualification evidence",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "name": "application_project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "name": "evidence_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem405"
+          },
+          "406": {
+            "$ref": "#/components/responses/Problem406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          },
+          "200": {
+            "description": "Authorized historical instruction-only qualification metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/domain.schema.json#/$defs/ExtensionQualificationEvidence"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              }
+            }
+          }
+        },
+        "x-authorization": "RUN / EXTENSION-INSTALL: current scoped permission, tenant/project binding and revision. Installation grants no credential or effect authority. Object and artifact visibility is checked on every read and retry.",
+        "x-surface": "public",
+        "x-owner": "api",
+        "x-allowed-callers": [
+          "browser"
+        ],
+        "servers": [
+          {
+            "url": "https://aep.example.com"
+          }
+        ],
+        "x-access-scope": "project",
+        "x-access-permissions": [
+          "project.tools.read"
+        ],
+        "x-access-match": "all",
+        "description": "Read bounded historical evidence for this exact installation under current scoped authorization. No query parameters. Evidence grants no activation, runtime or current-retention authority and exposes no storage location, provider version, content or private inventory."
+      }
+    },
+    "/v1/tenants/{tenant_id}/foundation/{id}/evidence/{evidence_id}": {
+      "get": {
+        "operationId": "get_tenant_extension_qualification_evidence",
+        "summary": "Get tenant instruction-only extension qualification evidence",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "name": "evidence_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem405"
+          },
+          "406": {
+            "$ref": "#/components/responses/Problem406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          },
+          "200": {
+            "description": "Authorized historical instruction-only qualification metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/domain.schema.json#/$defs/ExtensionQualificationEvidence"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              }
+            }
+          }
+        },
+        "x-authorization": "RUN / EXTENSION-INSTALL: current scoped permission, tenant/project binding and revision. Installation grants no credential or effect authority. Object and artifact visibility is checked on every read and retry.",
+        "x-surface": "public",
+        "x-owner": "api",
+        "x-allowed-callers": [
+          "browser"
+        ],
+        "servers": [
+          {
+            "url": "https://aep.example.com"
+          }
+        ],
+        "x-access-scope": "tenant",
+        "x-access-permissions": [
+          "tenant.tools.manage"
+        ],
+        "x-access-match": "all",
+        "description": "Read bounded historical evidence for this exact installation under current scoped authorization. No query parameters. Evidence grants no activation, runtime or current-retention authority and exposes no storage location, provider version, content or private inventory."
+      }
+    },
+    "/v1/tenants/{tenant_id}/projects/{application_project_id}/agent-administration/mandatory-duty-policy": {
+      "get": {
+        "operationId": "get_mandatory_duty_policy",
+        "summary": "Read mandatory duty policy",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "application_project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem405"
+          },
+          "406": {
+            "$ref": "#/components/responses/Problem406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          },
+          "200": {
+            "description": "Authorized metadata or durable operation receipt; no credential values.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/domain.schema.json#/$defs/MandatoryDutyPolicyView"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              }
+            }
+          }
+        },
+        "x-authorization": "Current tenant/project session authority. Publication requires tenant.agent.manage and project.agents.read; reads require project.agents.read. Policy correspondence is not signed release approval or execution authority.",
+        "x-surface": "public",
+        "x-owner": "api",
+        "x-allowed-callers": [
+          "browser"
+        ],
+        "servers": [
+          {
+            "url": "https://aep.example.com"
+          }
+        ],
+        "x-access-scope": "project",
+        "x-access-permissions": [
+          "project.agents.read"
+        ],
+        "x-access-match": "all",
+        "x-product-owner": "aep"
+      },
+      "post": {
+        "operationId": "write_mandatory_duty_policy",
+        "summary": "Publish or withdraw mandatory duty policy",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "description": "Sole transport retry identity, scoped to authenticated tenant/principal, operationId and canonical target path. Preserve for retry; body client_request_id is not accepted."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "application_project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "X-AEP-Contract-Identity",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "SHA-256 of canonical ContractIdentity returned by session bootstrap. Preserve current authentication, authorization and required Origin/CSRF checks. Missing or malformed required identity returns HTTP 422 invalid_input; a well-formed but mismatched release/API/event/UI/mandatory-duty-policy identity returns HTTP 409 contract_mismatch before mutation effects. Offer reload and fresh session bootstrap without automatic mutation replay. Idempotent receipt lookup still requires current authorization."
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem405"
+          },
+          "406": {
+            "$ref": "#/components/responses/Problem406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Problem415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          },
+          "200": {
+            "description": "Authorized metadata or durable operation receipt; no credential values.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/domain.schema.json#/$defs/PolicyPublicationReceipt"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              },
+              "Idempotency-Key-Expires-At": {
+                "schema": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "description": "Last instant for automatic same-key retries; retain original admission deadline and receipt beyond this per retention policy."
+              },
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                "description": "Same-surface status URL for x-status-operation; resolve only against configured origin, never a caller-supplied host."
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                "description": "Minimum suggested status-poll delay in seconds; polling never reissues the command."
+              }
+            }
+          }
+        },
+        "x-authorization": "Current tenant/project session authority. Publication requires tenant.agent.manage and project.agents.read; reads require project.agents.read. Policy correspondence is not signed release approval or execution authority.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schemas/domain.schema.json#/$defs/MandatoryDutyPolicyCommand"
+              }
+            }
+          }
+        },
+        "x-idempotency": "API-IDEMPOTENCY",
+        "x-surface": "public",
+        "x-owner": "api",
+        "x-allowed-callers": [
+          "browser"
+        ],
+        "servers": [
+          {
+            "url": "https://aep.example.com"
+          }
+        ],
+        "x-access-scope": "project",
+        "x-access-permissions": [
+          "tenant.agent.manage",
+          "project.agents.read"
+        ],
+        "x-access-match": "all",
+        "x-product-owner": "aep",
+        "x-request-body-max-bytes": 16384
+      }
+    },
+    "/v1/tenants/{tenant_id}/projects/{application_project_id}/agents/{agent_definition_id}/mandatory-duty-assignments": {
+      "post": {
+        "operationId": "write_mandatory_duty_assignment",
+        "summary": "Publish authored mandatory-duty assignment",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "description": "Sole transport retry identity, scoped to authenticated tenant/principal, operationId and canonical target path. Preserve for retry; body client_request_id is not accepted."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "application_project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "agent_definition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "X-AEP-Contract-Identity",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "SHA-256 of canonical ContractIdentity returned by session bootstrap. Preserve current authentication, authorization and required Origin/CSRF checks. Missing or malformed required identity returns HTTP 422 invalid_input; a well-formed but mismatched release/API/event/UI/mandatory-duty-policy identity returns HTTP 409 contract_mismatch before mutation effects. Offer reload and fresh session bootstrap without automatic mutation replay. Idempotent receipt lookup still requires current authorization."
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem405"
+          },
+          "406": {
+            "$ref": "#/components/responses/Problem406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Problem415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          },
+          "200": {
+            "description": "Authorized metadata or durable operation receipt; no credential values.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/domain.schema.json#/$defs/MandatoryDutyAssignmentReceipt"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              },
+              "Idempotency-Key-Expires-At": {
+                "schema": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "description": "Last instant for automatic same-key retries; retain original admission deadline and receipt beyond this per retention policy."
+              },
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                "description": "Same-surface status URL for x-status-operation; resolve only against configured origin, never a caller-supplied host."
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                "description": "Minimum suggested status-poll delay in seconds; polling never reissues the command."
+              }
+            }
+          }
+        },
+        "x-authorization": "Current tenant.agent.manage AND project.agents.read; stored definition authors and current policy establish authored intent only. No activation, model resolution or execution grant.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schemas/domain.schema.json#/$defs/MandatoryDutyAssignmentCommand"
+              }
+            }
+          }
+        },
+        "x-idempotency": "API-IDEMPOTENCY",
+        "x-surface": "public",
+        "x-owner": "api",
+        "x-allowed-callers": [
+          "browser"
+        ],
+        "servers": [
+          {
+            "url": "https://aep.example.com"
+          }
+        ],
+        "x-access-scope": "project",
+        "x-access-permissions": [
+          "tenant.agent.manage",
+          "project.agents.read"
+        ],
+        "x-access-match": "all",
+        "x-product-owner": "aep",
+        "x-request-body-max-bytes": 16384
+      }
+    },
+    "/v1/tenants/{tenant_id}/projects/{application_project_id}/agents/{id}/activation-invocations/{invocation_id}": {
+      "get": {
+        "operationId": "get_agent_activation_invocation",
+        "summary": "read agent activation invocation receipt and head",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "application_project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "invocation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^[^\\u0000\\ud800-\\udfff]+$"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem405"
+          },
+          "406": {
+            "$ref": "#/components/responses/Problem406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          },
+          "200": {
+            "description": "Immutable receipt and public current head. No resolution or expiry write.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/domain.schema.json#/$defs/AgentInvocationView"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              }
+            }
+          }
+        },
+        "x-authorization": "Current project authority and stored ownership; MODEL-CONNECTION, AGENT-DEFINITION and AEP-RUN enforce references, grants, revisions and revocation. Metadata never grants content access. Support-linked resources also require current case authority.",
+        "x-surface": "public",
+        "x-owner": "api",
+        "x-allowed-callers": [
+          "browser"
+        ],
+        "servers": [
+          {
+            "url": "https://aep.example.com"
+          }
+        ],
+        "x-access-scope": "project",
+        "x-access-permissions": [
+          "project.agents.read"
+        ],
+        "x-access-match": "all",
+        "x-product-owner": "aep"
       }
     }
   },

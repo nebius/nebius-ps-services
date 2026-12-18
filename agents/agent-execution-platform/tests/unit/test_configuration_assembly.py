@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
+from tests.fixtures.retained_release_catalogs import catalog_bytes
 
 from ai_support import configuration_artifacts as owner
 from ai_support.contracts import DATA, canonical_json, strict_json
@@ -128,9 +129,14 @@ def inputs(tmp_path, monkeypatch):
     (package / "schemas/domain.schema.json").write_bytes(
         (DATA / "schemas/domain.schema.json").read_bytes()
     )
-    (package / "human-access.json").write_bytes((DATA / "human-access.json").read_bytes())
+    (package / "current-human-access.json").write_bytes(
+        (DATA / "current-human-access.json").read_bytes()
+    )
     runtime_resource(package)
     monkeypatch.setattr(owner, "DATA", package)
+    from ai_support import human_access_catalog
+
+    monkeypatch.setattr(human_access_catalog, "DATA", package)
     domain = json.loads((ROOT / "docs/contracts/fixtures/domain.json").read_text())
     payload = next(
         row["value"] for row in domain["fixtures"] if row["name"] == "DeploymentProfile-valid"
@@ -139,8 +145,8 @@ def inputs(tmp_path, monkeypatch):
         del payload["spec"][name]
     arguments = {
         "cosign_executable": tmp_path / "missing",
-        "packaging_catalog_bytes": (ROOT / "docs/contracts/packaging.json").read_bytes(),
-        "deployment_catalog_bytes": (ROOT / "docs/contracts/deployment.json").read_bytes(),
+        # Current configuration/schema composition with the retained release generation.
+        **catalog_bytes(),
     }
     configuration(arguments, payload)
     release(arguments, (DATA / "schemas/domain.schema.json").read_bytes())
@@ -392,6 +398,68 @@ def test_signed_payload_must_pass_shared_resource_budget_semantics(native_inputs
         owner.verify_and_assemble_configuration(**native_inputs, cancel_event=threading.Event())
 
 
+@pytest.mark.parametrize(
+    "case",
+    [
+        row
+        for row in json.loads((ROOT / "docs/contracts/fixtures/resources.json").read_text())[
+            "cases"
+        ]
+        if row["name"]
+        in {
+            "explicit-below-100MiB",
+            "exact-response-reserve",
+            "one-byte-response-deficit",
+            "fractional-clipped-stop-equality",
+            "fractional-small-boundaries",
+            "rounded-boundary-collapse",
+            "safe-integer-intermediates",
+        }
+    ],
+    ids=lambda case: case["name"],
+)
+def test_signed_current_resource_arithmetic_preserves_original_assembly(
+    native_inputs, monkeypatch, case
+):
+    """Fresh genuine signatures; no semantic or authentication replacement."""
+    payload = strict_json(native_inputs["raw_payload"])
+    policy = next(change["value"] for change in case["mutations"] if change["path"] == ["policy"])
+    payload["spec"]["resource_management"] = copy.deepcopy(policy)
+    configuration(native_inputs, payload)
+    original = owner._schemas
+    captures = []
+
+    def capture():
+        snapshot = original()
+        captures.append(sha(snapshot[2]))
+        return snapshot
+
+    monkeypatch.setattr(owner, "_schemas", capture)
+    before = copy.deepcopy(native_inputs)
+    if case["expected_codes"]:
+        with pytest.raises(ValueError, match="^configuration_assembly_profile$"):
+            owner.verify_and_assemble_configuration(**native_inputs, cancel_event=threading.Event())
+        assert len(captures) == 1
+    else:
+        result = owner.verify_and_assemble_configuration(
+            **native_inputs, cancel_event=threading.Event()
+        )
+        assert strict_json(result.profile_bytes)["spec"]["resource_management"] == policy
+        assert captures == [result.schema_sha256]
+        assert result.qualified_for_runtime is False
+    assert native_inputs == before
+
+
+@pytest.mark.parametrize("selected", [True, False])
+def test_signed_selected_and_unselected_recovery_reference_refuses(native_inputs, selected):
+    payload = strict_json(native_inputs["raw_payload"])
+    profiles = payload["spec"]["resource_management"]["workload_profiles"]
+    profiles[0 if selected else 1]["recovery"]["metric_rules"][0]["signal_slot"] = "foreign"
+    configuration(native_inputs, payload)
+    with pytest.raises(ValueError, match="^configuration_assembly_profile$"):
+        owner.verify_and_assemble_configuration(**native_inputs, cancel_event=threading.Event())
+
+
 @pytest.mark.parametrize("field", ["max_pending_runs_per_tenant", "max_pending_runs_global"])
 def test_signed_distributed_policy_rejects_inverted_scope_order(native_inputs, field):
     payload = strict_json(native_inputs["raw_payload"])
@@ -587,7 +655,7 @@ def test_emitted_source_bytes_feed_actual_native_signatures_and_assembly(native_
     assert result.qualified_for_runtime is compiled.qualified_for_runtime is False
 
 
-def reference_candidate(arguments, case="success"):
+def reference_candidate(arguments, case="success", *, workload_identity=False):
     """Compile the actual source bytes and independently sign both trust chains."""
     import yaml
     from tests.unit.test_configuration_model_artifacts import install_contents
@@ -600,7 +668,8 @@ def reference_candidate(arguments, case="success"):
     carrier = fixture_manifest["artifacts"][-1]
     manifest["artifacts"].append(carrier)
     arguments["artifact_bytes_by_id"] = install_contents(registry, manifest)
-    catalog = (DATA / "human-access.json").read_bytes()
+    arguments["workload_identity_artifact_bytes_by_id"] = {}
+    catalog = (DATA / "current-human-access.json").read_bytes()
     profile["spec"]["human_access"]["permission_catalog_digest"] = sha(catalog)
     permission_artifact = copy.deepcopy(carrier)
     permission_artifact.update(
@@ -616,13 +685,29 @@ def reference_candidate(arguments, case="success"):
     budget["deployment_id"] = profile["metadata"]["name"]
     budget_raw = canonical_json(budget)
     profile["spec"]["project_execution"]["tenant_budget_policy_digest"] = sha(budget_raw)
-    budget_artifact = copy.deepcopy(carrier)
-    budget_artifact.update(artifact_id="tenant-budget", version="0.0.96", digest=sha(budget_raw))
-    for evidence in budget_artifact["evidence"]:
-        evidence["subject_digest"] = budget_artifact["digest"]
-    manifest["artifacts"].append(budget_artifact)
     arguments["raw_tenant_budget_policy"] = budget_raw
-    if case == "wire_missing":
+    from tests.fixtures.global_budget import global_budget_policy
+
+    global_raw = canonical_json(global_budget_policy(budget))
+    profile["spec"]["project_execution"]["global_budget_policy_digest"] = sha(global_raw)
+    arguments["raw_global_budget_policy"] = global_raw
+    if workload_identity:
+        from tests.fixtures.workload_identity_declarations import install_identity
+
+        arguments["workload_identity_artifact_bytes_by_id"] = install_identity(
+            profile, registry, manifest
+        )
+    if case in {"model_binding_missing", "model_binding_alias", "model_binding_prior_wire"}:
+        model = profile["spec"]["model_profiles"][-1]
+        model["role_ids"] = []
+        model["binding_id"] = (
+            "SYNTHETIC-EXAMPLE" if case == "model_binding_alias" else "missing-model-service"
+        )
+        if case == "model_binding_prior_wire":
+            profile["spec"]["model_profiles"][0]["wire_contract_id"] = "not-present"
+    elif case == "model_service_duplicate":
+        profile["spec"]["services"].append(copy.deepcopy(profile["spec"]["services"][0]))
+    elif case == "wire_missing":
         profile["spec"]["model_profiles"][0]["wire_contract_id"] = "not-present"
     elif case in {"protocol", "provider_revision"}:
         profile["spec"]["model_profiles"][0][case] = "messages" if case == "protocol" else "changed"
@@ -712,6 +797,10 @@ def reference_candidate(arguments, case="success"):
         ("ambiguous_carrier", "carrier"),
         ("inner_digest", "digest"),
         ("profile_digest", "digest"),
+        ("model_binding_missing", "model_binding"),
+        ("model_binding_alias", "model_binding"),
+        ("model_binding_prior_wire", "wire"),
+        ("model_service_duplicate", "duplicate"),
     ],
 )
 def test_compiled_and_resigned_reference_graphs(native_inputs, case, expected):
@@ -737,6 +826,12 @@ def test_compiled_and_resigned_reference_graphs(native_inputs, case, expected):
         assert references.manifest_sha256 == assembly.release.manifest.manifest_sha256
         assert references.registry_sha256 == sha(native_inputs["raw_registry"])
         assert references.registry_artifact_id == "registry-v2"
+        profile = strict_json(assembly.profile_bytes)
+        assert references.model_service_references == tuple(
+            sorted(
+                (row["profile_id"], row["binding_id"]) for row in profile["spec"]["model_profiles"]
+            )
+        )
         assert len(references.artifact_references) == 6
         assert result.qualified_for_runtime is references.qualified_for_runtime is False
         assert assembly.release.artifact_payloads_verified is False
@@ -875,7 +970,11 @@ def test_compiled_resigned_model_artifact_contents(native_inputs, monkeypatch, c
 
 
 @pytest.mark.parametrize("which", ["configuration", "release"])
-def test_reference_facade_still_requires_both_original_signatures(native_inputs, which):
+def test_reference_facade_still_requires_both_original_signatures(
+    native_inputs, monkeypatch, which
+):
+    from ai_support import configuration_references as references_owner
+
     reference_candidate(native_inputs)
     field = which + "_bundle_bytes"
     forged = strict_json(native_inputs[field])
@@ -885,6 +984,11 @@ def test_reference_facade_still_requires_both_original_signatures(native_inputs,
     native_inputs[field] = canonical_json(forged)
     if which == "release":
         native_inputs["release_signature"]["bundle_digest"] = sha(native_inputs[field])
+    monkeypatch.setattr(
+        references_owner,
+        "_model_service_references",
+        lambda *_: pytest.fail("service join before authentication"),
+    )
     with pytest.raises(ValueError, match="^(configuration|release)_signature$"):
         owner.verify_configuration_references(**native_inputs, cancel_event=threading.Event())
 
@@ -903,8 +1007,10 @@ def test_reference_facade_has_no_schema_or_verification_override(inputs, field):
     inputs.update(
         raw_registry=b"{}",
         artifact_bytes_by_id={},
+        workload_identity_artifact_bytes_by_id={},
         raw_permission_catalog=b"{}",
         raw_tenant_budget_policy=b"{}",
+        raw_global_budget_policy=b"{}",
         **{field: object()},
     )
     with pytest.raises(TypeError, match="unexpected keyword"):
@@ -918,8 +1024,10 @@ def test_reference_byte_limit_precedes_existing_verification(inputs, monkeypatch
         owner.verify_configuration_references(
             raw_registry=value,
             artifact_bytes_by_id={},
+            workload_identity_artifact_bytes_by_id={},
             raw_permission_catalog=b"{}",
             raw_tenant_budget_policy=b"{}",
+            raw_global_budget_policy=b"{}",
             **inputs,
             cancel_event=threading.Event(),
         )
@@ -938,7 +1046,12 @@ def test_reference_registry_uses_the_same_single_captured_schema(
     path.write_bytes(raw)
     runtime_resource(tmp_path)
     monkeypatch.setattr(owner, "DATA", tmp_path)
-    (tmp_path / "human-access.json").write_bytes((DATA / "human-access.json").read_bytes())
+    (tmp_path / "current-human-access.json").write_bytes(
+        (DATA / "current-human-access.json").read_bytes()
+    )
+    from ai_support import human_access_catalog
+
+    monkeypatch.setattr(human_access_catalog, "DATA", tmp_path)
     release(native_inputs, raw)
     reference_candidate(native_inputs)
     original = owner._schemas
@@ -1127,8 +1240,10 @@ def test_artifact_access_invalid_reference_schema_before_verification(
         owner.verify_configuration_references(
             raw_registry=b"{}",
             artifact_bytes_by_id={},
+            workload_identity_artifact_bytes_by_id={},
             raw_permission_catalog=b"{}",
             raw_tenant_budget_policy=b"{}",
+            raw_global_budget_policy=b"{}",
             **inputs,
             cancel_event=threading.Event(),
         )

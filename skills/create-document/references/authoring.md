@@ -10,6 +10,7 @@ there is no required universal document model or hosted generation service.
 | --- | --- |
 | doc | Purpose, organized explanation or procedure, examples, references. Adapt to memo, manual, proposal or other requested subtype. |
 | report | Scope/period, findings, evidence, implications and methodology. State units, definitions, missing data and estimates. |
+| performance-feedback-report | Full name and period, one box of included totals, then personal executive summaries and linked evidence. Only GitHub uses project summaries and PR roles. Follow [the profile](performance-feedback-report.md) and hold all exports on any source or review gap. |
 | presentation | A narrative sequence with one primary message per slide, readable supporting evidence and a conclusion appropriate to the audience. |
 | resume | Role-relevant qualifications, experience, education, skills and supported achievements; use resume.md. |
 | portfolio | Selected case studies connecting role, process, deliverables and supported outcomes; use portfolio.md. |
@@ -62,6 +63,8 @@ confidential source URLs or content to unintended recipients.
   against the shared outline. Pagination may differ unless an exact count is
   requested for each paginated export. Missing facts are not acceptable.
   Check native Office editability independently of screenshots.
+- For performance reports also review every claim, attribution, link and sentence.
+  Verify each selected source is complete and recheck corrected outputs before delivery.
 - Only deliver requested final files and necessary assets. Report each failed
   or unverified route. Clean exact owned staging/renders after inspection;
   retain failed evidence only with a reason and cleanup owner/deadline.

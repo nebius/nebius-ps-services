@@ -5,10 +5,12 @@ import json
 from re import fullmatch
 from urllib.parse import urlsplit
 
+from aep_deployment.plan import protected_control_packaging_errors
+
 
 def catalog_errors(catalog, components, acceptance_ids):
     """Validate closed catalog references and ownership after structural validation."""
-    errors = []
+    errors = protected_control_packaging_errors(catalog)
     artifacts = {a["id"]: a for a in catalog["artifacts"]}
     profiles = {p["id"] for p in catalog["runtime_profiles"]}
     workloads = {w["id"]: w for w in catalog["workloads"]}
@@ -24,6 +26,13 @@ def catalog_errors(catalog, components, acceptance_ids):
     if len(scopes) != len(set(scopes)):
         errors.append("PKG_RESOURCE_OWNER")
     for record in catalog["resource_ownership"]:
+        if record["lifecycle_owner"] == "installation-lifecycle":
+            if (
+                record["chart_id"] is not None
+                or record["scope"] != "installation-namespaces-bootstrap-coordination-recovery"
+            ):
+                errors.append("PKG_RESOURCE_OWNER")
+            continue
         if record["lifecycle_owner"] == "project-lifecycle":
             if (
                 record["chart_id"] is not None
@@ -55,10 +64,10 @@ def catalog_errors(catalog, components, acceptance_ids):
         or knowledge_reader.get("owner") != "knowledge"
         or knowledge_reader.get("kind") != "Deployment"
         or knowledge_reader.get("condition") != "baseline"
-        or knowledge_reader.get("chart_id") != "chart:aep-core"
+        or knowledge_reader.get("chart_id") != "chart:aep"
         or knowledge_reader.get("runtime_profile") != "service"
         or knowledge_reader.get("entrypoint") != "knowledge-mcp --profile retrieval"
-        or knowledge_reader.get("artifact_ids") != ["image:aep-backend", "chart:aep-core"]
+        or knowledge_reader.get("artifact_ids") != ["image:aep-backend", "chart:aep"]
     ):
         errors.append("PKG_KNOWLEDGE_READER_BOUNDARY")
     coordinator, workspace = workloads.get("runner", {}), workloads.get("sandbox", {})

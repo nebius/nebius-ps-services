@@ -7,8 +7,9 @@ SKILLS = Path(__file__).resolve().parents[2]
 REQUIRED = (
     "implement/references/implementation-loop.md",
     "implement/references/worktree-cleanup.md",
+    "implement/scripts/delivery_drafts.py",
     "commit/scripts/commit_transaction.py",
-    "commit/scripts/implement_local.py",
+    "commit/scripts/implement_local.py", "commit/scripts/implement_milestone.py",
     "global-context-management/references/agent-hosts.md",
     "global-context-management/scripts/host_memory.py",
     "global-context-management/scripts/host_load.py",

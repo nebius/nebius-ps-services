@@ -62,6 +62,113 @@ class LocalPythonHeredocTests(unittest.TestCase):
             "scoped file tools", self.reason(self.command(body), role="worker")
         )
 
+    def test_python_comparison_limits_are_not_shell_write_targets(self):
+        bodies = (
+            "if unpacked>1024**3 or member.size>256*1024**2:\n"
+            "    raise RuntimeError('read volume cap reached')\n",
+            "label = 'é'; assert value >= (256 * 1024**2)\n",
+            "assert 0 < value <= limit and value > minimum\n",
+            "assert (value >> 2) > limit\n",
+            "value >>= 2\n",
+            "def measure() -> int:\n    return 0\n",
+            "assert 'é'>'a'\n",
+        )
+        for body in bodies:
+            for quote in ("'", '"'):
+                for role in ("root", "worker"):
+                    with (
+                        self.subTest(body=body, quote=quote, role=role),
+                        mock.patch.object(policy, "write_target_reason") as guard,
+                    ):
+                        self.assertEqual(
+                            self.evaluate(self.command(body, quote=quote), role=role), {}
+                        )
+                        guard.assert_not_called()
+
+    def test_python_comparisons_retain_actual_shell_tail_targets(self):
+        body = "assert size > 256*1024**2\n"
+        for redirection in (">", ">>", "2>"):
+            with (
+                self.subTest(redirection=redirection),
+                mock.patch.object(
+                    policy, "write_target_reason", return_value="retained target denial"
+                ) as guard,
+            ):
+                self.assertEqual(
+                    self.reason(self.command(body, tail="printf done " + redirection + " ./output.txt\n")),
+                    "retained target denial",
+                )
+                guard.assert_called_once()
+                self.assertEqual(
+                    guard.call_args.args[1], [(HOOK.parent / "output.txt").resolve()]
+                )
+        self.assertIn(
+            "Dynamic shell write targets",
+            self.reason(self.command(body, tail='printf done > "$TARGET"\n')),
+        )
+
+    def test_python_operator_projection_keeps_literal_values(self):
+        body = "assert size>limit\nvalues = ['>', '>=', '>>', '>>=', '->']\n"
+        words, literal_positions = policy.local_shell_words(self.command(body))
+        for value in (">", ">=", ">>", ">>=", "->"):
+            self.assertEqual(words.count(value), 1)
+            self.assertIn(words.index(value), literal_positions)
+
+    def test_python_literal_punctuation_does_not_become_shell_syntax(self):
+        bodies = (
+            "if line.startswith('>'):\n    print(line[1:])\n",
+            "values = ['>', '>>', '>&', ';', '&&', '||', '|', '\\n']\n",
+        )
+        for body in bodies:
+            for role in ("root", "worker"):
+                with (
+                    self.subTest(body=body, role=role),
+                    mock.patch.object(policy, "write_target_reason") as guard,
+                ):
+                    self.assertEqual(self.evaluate(self.command(body), role=role), {})
+                    guard.assert_not_called()
+
+    def test_python_literal_punctuation_preserves_real_tail_write_guard(self):
+        body = "if line.startswith('>'):\n    print(line[1:])\n"
+        with mock.patch.object(
+            policy, "write_target_reason", return_value="retained target denial"
+        ) as guard:
+            self.assertEqual(
+                self.reason(self.command(body, tail="printf done > ./output.txt\n")),
+                "retained target denial",
+            )
+            guard.assert_called_once()
+            self.assertEqual(
+                guard.call_args.args[1], [(HOOK.parent / "output.txt").resolve()]
+            )
+        self.assertIn(
+            "Dynamic shell write targets",
+            self.reason(self.command(body, tail='printf done > "$TARGET"\n')),
+        )
+
+    def test_python_comparisons_retain_writer_and_execution_guards(self):
+        comparison = "assert size > 256*1024**2\n"
+        for writer in (
+            "from pathlib import Path\nPath('./output').write_text('data')\n",
+            "from pathlib import Path\nPath('./output').write_bytes(b'')\n",
+            "open('./output', 'w')\n",
+        ):
+            with self.subTest(writer=writer):
+                self.assertIn(
+                    "scoped file tools", self.reason(self.command(comparison + writer), role="worker")
+                )
+        for executable in (
+            "subprocess.run(['git', 'push'])\n",
+            "subprocess.run(['gh', 'pr', 'create'])\n",
+            "class R:\n def __gt__(self, value): return subprocess.run(['git', 'push'])\n"
+            "assert R() > 256*1024**2\n",
+        ):
+            for role in ("root", "worker"):
+                with self.subTest(executable=executable, role=role):
+                    self.assertIsNotNone(self.reason(
+                        self.command("import subprocess\n" + comparison + executable), role=role
+                    ))
+
     def test_atomic_git_or_publication_command_cannot_hide_in_a_literal(self):
         for value in ("git push", "gh pr create", r"g\x69t push", r"g\x68 pr create"):
             with self.subTest(value=value):
@@ -82,7 +189,9 @@ class LocalPythonHeredocTests(unittest.TestCase):
                 with self.subTest(body=body, role=role):
                     self.assertEqual(
                         self.reason(self.command(body), role=role),
-                        "Ambiguous inline Git reference; use a direct literal inspection command.",
+                        "Ambiguous inline Git reference; use a direct literal inspection command. "
+                        "For executable discovery use /usr/bin/which git, then a separate "
+                        "git --exec-path query; capture each tool result.",
                     )
 
     def test_comparison_syntax_does_not_authorize_dynamic_execution(self):
@@ -127,7 +236,7 @@ class LocalPythonHeredocTests(unittest.TestCase):
 
     def test_literal_values_survive_lexing_including_escaped_arguments(self):
         body = "args = ['g\\x69t', 'push', './scope']\ntext = '''owner's\nnote'''\n"
-        tokens = policy.local_shell_words(self.command(body))
+        tokens, _ = policy.local_shell_words(self.command(body))
         for value in ("git", "push", "./scope", "owner's\nnote"):
             self.assertEqual(tokens.count(value), 1)
 
@@ -140,7 +249,7 @@ class LocalPythonHeredocTests(unittest.TestCase):
                 with mock.patch.object(policy, "write_target_reason") as guard:
                     self.assertEqual(self.evaluate(command), {})
                     guard.assert_not_called()
-                words = policy.local_shell_words(command)
+                words, _ = policy.local_shell_words(command)
                 self.assertEqual(words.count(""), 1)
                 self.assertIn("./sample", words)
                 self.assertTrue(all(isinstance(word, str) for word in words))

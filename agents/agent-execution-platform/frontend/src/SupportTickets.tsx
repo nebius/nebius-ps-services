@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useOutletContext, useParams } from "react-router";
 import type { WorkspaceContext } from "./ProductLanding";
 import type { SessionView } from "./lib/contracts";
+import { CaseCancellation } from "./CaseCancellation";
 import { isRetryWindowOpen, RequestError } from "./lib/session";
 import type { RetryWindow } from "./lib/session";
 import {
@@ -397,6 +398,13 @@ function TicketWorkspace({
                   not included in this projection.
                 </p>
               </article>
+              <CaseCancellation
+                key={JSON.stringify([ticket.case_id, ticket.generation])}
+                client={client}
+                session={session}
+                scope={scope}
+                ticket={ticket}
+              />
               <TicketMessages
                 context={context}
                 session={session}
@@ -432,6 +440,15 @@ function TicketMessages({
   const permissions = session.project_permissions?.permissions ?? [];
   const canContribute =
     permissions.includes("chat.use") && permissions.includes("case.contribute");
+  const cancellation = useSyncExternalStore(
+    client.subscribeCaseCancellation,
+    () => client.caseCancellation(ticket.case_id, ticket.generation),
+  );
+  const cancellationFenced =
+    cancellation !== null ||
+    ticket.cancellation !== undefined ||
+    ticket.phase === "canceling" ||
+    ticket.phase === "canceled";
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState<PendingMessage | null>(null);
   const [receipt, setReceipt] = useState<TicketMessageReceipt | null>(null);
@@ -470,7 +487,14 @@ function TicketMessages({
   }, [client, session]);
 
   async function send(retry: boolean) {
-    if (!canContribute || !authorized.current || working.current) return;
+    if (
+      !canContribute ||
+      !authorized.current ||
+      working.current ||
+      cancellationFenced ||
+      client.caseCancellation(ticket.case_id, ticket.generation) !== null
+    )
+      return;
     let intent = pending;
     if (retry) {
       if (!intent || !isRetryWindowOpen(intent.window)) {
@@ -590,6 +614,11 @@ function TicketMessages({
       {!canContribute && (
         <p>Ticket messages require chat.use and case.contribute.</p>
       )}
+      {cancellationFenced && (
+        <p role="status">
+          Ticket message submissions are blocked by cancellation.
+        </p>
+      )}
       {notice && <p role="status">{notice}</p>}
       {unknown && (
         <p role="status">
@@ -609,11 +638,14 @@ function TicketMessages({
             <textarea
               value={message}
               maxLength={32000}
-              disabled={busy || unknown}
+              disabled={busy || unknown || cancellationFenced}
               onChange={(event) => setMessage(event.target.value)}
             />
           </label>
-          <button type="submit" disabled={busy || unknown || !message}>
+          <button
+            type="submit"
+            disabled={busy || unknown || cancellationFenced || !message}
+          >
             Send ticket message
           </button>
         </form>
@@ -621,7 +653,9 @@ function TicketMessages({
       {pending && available && canContribute && (
         <button
           type="button"
-          disabled={busy || !isRetryWindowOpen(pending.window)}
+          disabled={
+            busy || cancellationFenced || !isRetryWindowOpen(pending.window)
+          }
           onClick={() => void send(true)}
         >
           Retry original message request

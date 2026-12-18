@@ -207,18 +207,36 @@ def test_tenancy_two_by_two_sql_read_write_denials(database, pooled, records):
                 positive = (own[0], own[1], "positive-" + own[2])
                 insert_model_revision(connection, positive)
                 insert_model_head(connection, positive)
-                assert (
+                # Disabling requires its product-owned fence even in own scope.
+                with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
                     connection.execute(
                         "UPDATE aep.model_connections SET state='disabled' WHERE connection_id=%s",
                         (positive[2],),
+                    )
+                assert (
+                    connection.execute(
+                        "UPDATE aep.model_connections SET blocking_codes=%s WHERE connection_id=%s",
+                        (Jsonb(["provider_not_qualified"]), positive[2]),
                     ).rowcount
                     == 1
                 )
+                assert connection.execute(
+                    "SELECT state,blocking_codes FROM aep.model_connections WHERE connection_id=%s",
+                    (positive[2],),
+                ).fetchall() == [("draft", ["provider_not_qualified"])]
                 with pytest.raises(psycopg.errors.InsufficientPrivilege), connection.transaction():
                     connection.execute(
                         "DELETE FROM aep.model_connections WHERE connection_id=%s", (positive[2],)
                     )
                 raise RollbackControl()
+            for table in ("model_connections", "model_connection_revisions"):
+                assert (
+                    connection.execute(
+                        f"SELECT connection_id FROM aep.{table} WHERE connection_id=%s",
+                        (positive[2],),
+                    ).fetchall()
+                    == []
+                )
     assert snapshot(database, records) == before
 
 
@@ -235,6 +253,16 @@ def test_tenancy_missing_context_denies_project_operations(database, pooled, rec
         with pytest.raises(psycopg.errors.InsufficientPrivilege), connection.transaction():
             insert_model_revision(connection, (records[0][0], records[0][1], "missing-context"))
         with tenant_transaction(connection, tenant_id=records[0][0], principal_id="governance"):
+            with (
+                pytest.raises(ValueError, match="Invalid transaction identity"),
+                tenant_transaction(
+                    connection,
+                    tenant_id=records[0][0],
+                    principal_id="governance",
+                    application_project_id=False,
+                ),
+            ):
+                pytest.fail("Malformed nested project became tenant authority")
             assert (
                 connection.execute("SELECT connection_id FROM aep.model_connections").fetchall()
                 == []
@@ -392,6 +420,28 @@ def protocol_world(database, *, governance=False):
                 )
         # All fixture custody and permission setup ends before yielding the trial.
         yield worlds
+
+
+def test_tenancy_session_rejects_malformed_project_and_keeps_governance_explicit(database):
+    with foundation.ProtocolFixture(database) as protocol:
+        protocol_checks.authenticate(protocol)
+        before = protocol_checks.mutation_snapshot(protocol)
+        for project in ("", " ", "a/b", "a\x00b", "a" * 513):
+            response = protocol.client.get(
+                "/v1/session", params={"application_project_id": project}
+            )
+            assert response.status_code == 400
+            assert response.json()["code"] == "invalid_input"
+        # Valid but unknown IDs still reach the normal non-disclosing ownership check.
+        for project in ("a", "a-_" + "z" * 509):
+            response = protocol.client.get(
+                "/v1/session", params={"application_project_id": project}
+            )
+            assert response.status_code == 404
+        unscoped = protocol.client.get("/v1/session")
+        assert unscoped.status_code == 200 and unscoped.json()["project_permissions"] is None
+        assert "tenant.projects.create" in unscoped.json()["governance_permissions"]
+        assert protocol_checks.mutation_snapshot(protocol) == before
 
 
 def test_tenancy_api_collections_and_stored_owner_routes(database):

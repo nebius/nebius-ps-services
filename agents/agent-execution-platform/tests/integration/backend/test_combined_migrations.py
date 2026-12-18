@@ -56,11 +56,13 @@ OBSERVED_TABLES = (
     "idempotency_requests",
 )
 IDLE_APPLICATION_TABLES = (
+    "workspace_suspensions",
     "case_application_heads",
     "case_transitions",
     "case_projections",
     "case_events",
     "configuration_evidence",
+    "project_model_connection_disablements",
 )
 
 
@@ -151,6 +153,11 @@ def test_combined_migrations_preserve_identity_and_proposal_across_role_epochs(
     )
     epochs = refreshed_authority(protocol)
     ledger_before = ledgers(protocol.database)
+    assert [row[0] for row in ledger_before["application"]] == list(range(1, 63))
+    assert all(
+        62 not in {version for version, _ in ledger_before[domain]}
+        for domain in ("knowledge", "memory")
+    )
     assert [v for v, _ in ledger_before["application"] if v in (17, 18, 19)] == [17, 18, 19]
     assert all(
         not {17, 18, 19}.intersection(v for v, _ in ledger_before[domain])
@@ -174,9 +181,28 @@ def test_combined_migrations_preserve_identity_and_proposal_across_role_epochs(
     assert all(
         33 not in {v for v, _ in ledger_before[domain]} for domain in ("knowledge", "memory")
     )
-    assert [v for v, _ in ledger_before["application"] if v in (34, 35, 36)] == [34, 35, 36]
+    assert [
+        v
+        for v, _ in ledger_before["application"]
+        if v in (34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45)
+    ] == [
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+    ]
     assert all(
-        not {34, 35, 36}.intersection(v for v, _ in ledger_before[domain])
+        not {34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45}.intersection(
+            v for v, _ in ledger_before[domain]
+        )
         for domain in ("knowledge", "memory")
     )
     application_idle = idle_application_counts(protocol.database)

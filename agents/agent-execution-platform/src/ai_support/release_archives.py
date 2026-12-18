@@ -7,6 +7,7 @@ import math
 import os
 import tarfile
 import threading
+import time
 import zlib
 from dataclasses import dataclass
 from pathlib import Path
@@ -93,15 +94,23 @@ def _json_bytes(value: object, *, cancel_event: threading.Event) -> bytes:
     return encoded
 
 
-def _chart_metadata(data: bytes, *, cancel_event: threading.Event) -> tuple[dict, bytes]:
+def _check_chart_work(cancel_event: threading.Event, deadline: float | None) -> None:
     _protected_key.check_cancelled(cancel_event)
+    if deadline is not None and time.monotonic() >= deadline:
+        raise ValueError("chart_dependency_deadline")
+
+
+def _chart_metadata(
+    data: bytes, *, cancel_event: threading.Event, deadline: float | None = None
+) -> tuple[dict, bytes]:
+    _check_chart_work(cancel_event, deadline)
     if len(data) > _MAX_YAML_BYTES:
         raise ValueError("chart_metadata_limit")
     try:
         text = data.decode("utf-8", errors="strict")
         depth = documents = 0
         for count, event in enumerate(yaml.parse(text, Loader=_ChartLoader), start=1):
-            _protected_key.check_cancelled(cancel_event)
+            _check_chart_work(cancel_event, deadline)
             if count > _MAX_YAML_EVENTS:
                 raise ValueError("chart_metadata_limit")
             if isinstance(event, yaml.AliasEvent) or getattr(event, "anchor", None) is not None:
@@ -119,16 +128,18 @@ def _chart_metadata(data: bytes, *, cancel_event: threading.Event) -> tuple[dict
                     raise ValueError("chart_metadata_limit")
             elif isinstance(event, (yaml.MappingEndEvent, yaml.SequenceEndEvent)):
                 depth -= 1
+        _check_chart_work(cancel_event, deadline)
         value = yaml.load(text, Loader=_ChartLoader)
+        _check_chart_work(cancel_event, deadline)
         if documents != 1 or type(value) is not dict:
             raise ValueError("chart_metadata")
         encoded = _json_bytes(value, cancel_event=cancel_event)
-        _protected_key.check_cancelled(cancel_event)
+        _check_chart_work(cancel_event, deadline)
         return value, encoded
     except (yaml.YAMLError, UnicodeError, TypeError, OverflowError, RecursionError, KeyError):
         raise ValueError("chart_metadata") from None
     except ValueError as error:
-        if str(error) in {"chart_metadata", "chart_metadata_limit"}:
+        if str(error) in {"chart_metadata", "chart_metadata_limit", "chart_dependency_deadline"}:
             raise
         raise ValueError("chart_metadata") from None
 
@@ -162,28 +173,39 @@ class VerifiedReleaseArchives:
     qualified_for_runtime: bool = False
 
 
-def _inspect_chart(
-    data: bytes, artifact: dict, budget: Budget, *, cancel_event: threading.Event
-) -> InspectedChartArchive:
+def _inspect_chart_files(
+    data: bytes,
+    artifact: dict,
+    budget: Budget,
+    *,
+    cancel_event: threading.Event,
+    deadline: float | None = None,
+    depth_offset: int = 0,
+) -> tuple[InspectedChartArchive, tuple[tuple[str, bytes], ...], int]:
+    # A deadline selects packaged dependency closure. The observation-only
+    # entry keeps None and deliberately leaves all dependency content opaque.
     # The gzip framing is intentionally stricter than the general scanner:
     # exactly one complete stream, with no appended streams or raw remainder.
-    _protected_key.check_cancelled(cancel_event)
+    _check_chart_work(cancel_event, deadline)
     if not data.startswith(b"\x1f\x8b"):
         raise ValueError("chart_compression")
     decoder = zlib.decompressobj(wbits=31)
     expanded = decoder.decompress(data, budget.remaining + 1)
+    _check_chart_work(cancel_event, deadline)
     budget.take(len(expanded), "archive")
     if not decoder.eof or decoder.unused_data or decoder.unconsumed_tail:
         raise ValueError("chart_compression")
     files, directories = {}, set()
+    maximum_depth = 0
     root = artifact["name"]
     # Eagerly consume every member and the final padding check before parsing
     # metadata; a valid first Chart.yaml cannot hide a malformed tail.
-    for entry, name, content, place in tar_members(expanded, budget, 0, "archive"):
-        _protected_key.check_cancelled(cancel_event)
+    for entry, name, content, place in tar_members(expanded, budget, depth_offset, "archive"):
+        _check_chart_work(cancel_event, deadline)
         name.encode("utf-8", errors="strict")
         parts = name.split("/")
-        require(len(parts) <= budget.limits["max_depth"], "LIMIT", place)
+        maximum_depth = max(maximum_depth, len(parts))
+        require(len(parts) + depth_offset <= budget.limits["max_depth"], "LIMIT", place)
         if parts[0] != root or (len(parts) == 1 and not entry.isdir()):
             raise ValueError("chart_root")
         if (
@@ -192,18 +214,45 @@ def _inspect_chart(
         ):
             raise ValueError("chart_member")
         if entry.isdir():
+            if deadline is not None and len(parts) > 2 and parts[1] == "charts":
+                raise ValueError("chart_dependency_format")
             directories.add(name)
         else:
             files[name] = content
     for name in set(files) | directories:
-        _protected_key.check_cancelled(cancel_event)
+        _check_chart_work(cancel_event, deadline)
         parts = name.split("/")
         if any("/".join(parts[:index]) in files for index in range(1, len(parts))):
             raise ValueError("chart_path")
     chart_yaml = files.get(root + "/Chart.yaml")
     if chart_yaml is None:
         raise ValueError("chart_metadata_missing")
-    metadata, encoded = _chart_metadata(chart_yaml, cancel_event=cancel_event)
+    metadata, encoded = _chart_metadata(chart_yaml, cancel_event=cancel_event, deadline=deadline)
+    relative_files = tuple(sorted((name[len(root) + 1 :], data) for name, data in files.items()))
+    _validate_chart_identity(metadata, dict(relative_files), artifact)
+    dependencies = (
+        _json_bytes(metadata["dependencies"], cancel_event=cancel_event)
+        if "dependencies" in metadata
+        else None
+    )
+    _check_chart_work(cancel_event, deadline)
+    inspection = InspectedChartArchive(
+        artifact["artifact_id"],
+        artifact["archive_digest"],
+        root,
+        artifact["version"],
+        artifact["origin"],
+        encoded,
+        tuple(sorted(name[len(root) + 1 :] for name in files)),
+        dependencies,
+        root + "/Chart.lock" in files,
+    )
+
+    return inspection, relative_files, maximum_depth
+
+
+def _validate_chart_identity(metadata: dict, files: dict, artifact: dict) -> None:
+    """Repeat the original per-artifact policy even when archive bytes are cached."""
     if any(
         type(metadata.get(key)) is not str or metadata[key] != artifact[key]
         for key in ("name", "version")
@@ -223,26 +272,15 @@ def _inspect_chart(
     # has already been fully consumed; directories cannot satisfy regular files.
     # Presence says nothing about schema closure, helper semantics or test proof.
     if artifact["origin"] == "first_party" and any(
-        root + "/" + name not in files for name in _FIRST_PARTY_FILES
+        name not in files for name in _FIRST_PARTY_FILES
     ):
         raise ValueError("chart_first_party_files")
-    dependencies = (
-        _json_bytes(metadata["dependencies"], cancel_event=cancel_event)
-        if "dependencies" in metadata
-        else None
-    )
-    _protected_key.check_cancelled(cancel_event)
-    return InspectedChartArchive(
-        artifact["artifact_id"],
-        artifact["archive_digest"],
-        root,
-        artifact["version"],
-        artifact["origin"],
-        encoded,
-        tuple(sorted(name[len(root) + 1 :] for name in files)),
-        dependencies,
-        root + "/Chart.lock" in files,
-    )
+
+
+def _inspect_chart(
+    data: bytes, artifact: dict, budget: Budget, *, cancel_event: threading.Event
+) -> InspectedChartArchive:
+    return _inspect_chart_files(data, artifact, budget, cancel_event=cancel_event)[0]
 
 
 def verify_release_archives(

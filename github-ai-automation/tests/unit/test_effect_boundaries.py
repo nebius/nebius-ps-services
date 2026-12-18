@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 import pytest
-from tests.support import REQUEST_ID, MemoryStore, admitted
+from tests.support import REQUEST_ID, MemoryStore, accepted_execution, admitted
 
 from github_ai_automation import closure, events, repairs, requests, sandbox
 from github_ai_automation.contracts import Blocked, Candidate, digest
@@ -198,7 +198,17 @@ def test_fork_notice_and_label_are_updated_idempotently(candidate, monkeypatch):
     class API(GitHub):
         def __init__(self):
             self.comments, self.labels = [], []
-            self.created = False
+            self.created = True
+
+        def graphql(self, query, variables):
+            return {
+                "node": {
+                    "body": self.comments[0]["body"],
+                    "author": {"login": "bot"},
+                    "lastEditedAt": None,
+                    "editor": None,
+                }
+            }
 
         def pages(self, path):
             return self.comments if path.endswith("comments") else self.labels
@@ -220,6 +230,7 @@ def test_fork_notice_and_label_are_updated_idempotently(candidate, monkeypatch):
                 self.comments.append(
                     {
                         "id": 1,
+                        "node_id": "bot-comment",
                         "user": {"login": "github-actions[bot]", "id": 41898282},
                         "body": body["body"],
                     }
@@ -291,6 +302,8 @@ def test_accepted_base_sync_remains_pending_until_observed(
         },
     )
     monkeypatch.setattr(events, "read_policy", lambda _: {"max_fix_attempts": 2})
+    discussion = {"review": {"decision": None, "threads": []}}
+    monkeypatch.setattr("github_ai_automation.review_context.decisions", lambda *_: discussion)
     store = MemoryStore()
     monkeypatch.setattr(
         "github_ai_automation.lifecycle.publish",
@@ -299,6 +312,7 @@ def test_accepted_base_sync_remains_pending_until_observed(
         ),
     )
     original = admitted(store, candidate)
+    accepted_execution(store, candidate, 10, discussion)
 
     class API:
         code = "BASE_SYNC_REQUIRED"
@@ -329,6 +343,8 @@ def test_accepted_base_sync_remains_pending_until_observed(
             pass
 
         def request(self, path, *, method="GET", body=None):
+            if path == "actions/runs/10/attempts/1":
+                return {"status": "completed"}
             if method == "PUT":
                 assert path == "pulls/2/update-branch"
                 assert body == {"expected_head_sha": candidate.head_sha}
@@ -350,6 +366,9 @@ def test_accepted_base_sync_remains_pending_until_observed(
 
     # The controller's immediate retry can arrive before GitHub finishes the update.
     api.code = "PR_EFFECT_RECONCILIATION_REQUIRED"
+    accepted_execution(store, candidate, 11, discussion)
+    with pytest.raises(Blocked, match="CONTINUATION_EXECUTION_CHANGED"):
+        events.continue_run(api, store, tmp_path, 10)
     events.continue_run(api, store, tmp_path, 11)
     record = requests.active(store, candidate, REQUEST_ID)
     assert record["deadline"] == original["deadline"] and record["attempts"] == 1
@@ -387,6 +406,9 @@ def test_terminal_report_rechecks_candidate_after_comment(candidate, monkeypatch
         ),
     )
     original = admitted(store, candidate)
+    key = candidate.key + "/operation"
+    op, version = store.read(key)
+    store.put(key, {**op, "evaluation_code": "REVIEW_COMPLETE"}, version)
     lease = acquire(store, candidate.key + "/lock")
 
     class API:

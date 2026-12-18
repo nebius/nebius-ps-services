@@ -32,6 +32,7 @@ from ai_support.model_configurations.qualification import (
     execution_remaining,
 )
 from ai_support.model_policy import _validate_policy, _validate_request_policy, _walk_json
+from ai_support.model_usage import check_model_usage
 
 REQUEST_LIMIT = 65536
 RESPONSE_LIMIT = 1048576
@@ -446,24 +447,11 @@ def validate_probe_plan(plan):
 
 
 def _complete_usage(value, *, max_tokens, max_output_tokens, max_cost):
-    ContractRegistry().validate("ModelUsage", value)
+    value, _ = check_model_usage(value)
     if value["availability"] != "complete" or value["billing_basis"] != "token":
         raise ValueError("Qualification usage unavailable")
-    for name in (
-        "total_input_tokens",
-        "uncached_input_tokens",
-        "cache_read_input_tokens",
-        "cache_write_input_tokens",
-        "output_tokens",
-        "billed_cost_microunits",
-    ):
-        _integer(value[name], 0)
     if (
-        value["total_input_tokens"]
-        != value["uncached_input_tokens"]
-        + value["cache_read_input_tokens"]
-        + value["cache_write_input_tokens"]
-        or value["cache_write_input_tokens"] != 0
+        value["cache_write_input_tokens"] != 0
         or value["cache_write_breakdown"] != []
         or value["total_input_tokens"] + value["output_tokens"] > max_tokens
         or value["output_tokens"] > max_output_tokens

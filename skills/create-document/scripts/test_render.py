@@ -268,6 +268,30 @@ class RenderTests(unittest.TestCase):
             ),
             ("Sources", ["Synthetic fixture; no real customer or product data."]),
         ]
+        for style in ("doc", "resume", "report", "portfolio"):
+            covered = module.document(
+                self.root / f"{style}-cover.docx",
+                "Release review",
+                sections,
+                style=style,
+                page_size="A4",
+                orientation="portrait",
+                cover_page=True,
+                subtitle="Annual results",
+            )
+            first, body = covered.sections
+            self.assertGreater(first.top_margin, body.top_margin)
+            self.assertEqual(body.top_margin, body.bottom_margin)
+        slides = module.presentation(
+            self.root / "cover.pptx",
+            "Release review",
+            sections,
+            aspect_ratio="16:9",
+            cover_page=True,
+            subtitle="Annual results",
+        ).slides
+        self.assertEqual(len(slides), 3)
+        self.assertEqual(slides[0].shapes.title.text, "Release review")
         docx = self.root / "native.docx"
         settings = dict(style="report", page_size="A4", orientation="portrait")
         doc = module.document(docx, "Release review", sections, **settings)
@@ -277,6 +301,13 @@ class RenderTests(unittest.TestCase):
         deck = module.presentation(
             pptx, "Release review", sections, aspect_ratio="16:9"
         )
+        opening = deck.slides[0].shapes[0].text
+        self.assertIn("Release review", opening)
+        self.assertIn("Findings", opening)
+        matching = module.presentation(
+            self.root / "same-title.pptx", "Findings", sections, aspect_ratio="4:3"
+        )
+        self.assertEqual(matching.slides[0].shapes[0].text, "Findings")
         chart = CategoryChartData()
         chart.categories = ["A", "B"]
         chart.add_series("Synthetic completed checks", (3, 5))
@@ -334,6 +365,49 @@ class RenderTests(unittest.TestCase):
         doc.save(source)
         export(source, self.root / "office-render.pdf")
         self.assertEqual(inspect_pdf(self.root / "office-render.pdf")["pages"], 1)
+
+    @requires_browser
+    def test_printed_cover_separates_body(self):
+        import pypdfium2
+
+        for name in ("document", "resume", "portfolio"):
+            with self.subTest(seed=name):
+                source = self.root / f"{name}-covered.html"
+                seed = (SKILL / "assets" / f"{name}.html").read_text()
+                source.write_text(
+                    seed.replace("<header>", '<header class="cover">', 1).replace(
+                        "</header>", "</header><p>Body begins</p>", 1
+                    )
+                )
+                pdf = source.with_suffix(".pdf")
+                export(source, pdf)
+                with pypdfium2.PdfDocument(pdf) as pages:
+                    self.assertNotIn(
+                        "Body begins", pages[0].get_textpage().get_text_bounded()
+                    )
+                    self.assertIn(
+                        "Body begins", pages[1].get_textpage().get_text_bounded()
+                    )
+
+    @requires_browser
+    def test_cover_navigation(self):
+        source = self.root / "covered.html"
+        seed = (SKILL / "assets/presentation.html").read_text()
+        source.write_text(
+            seed.replace("<h1>Presentation title</h1>", "<h2>Overview</h2>").replace(
+                '<section class="slide" id="overview">',
+                '<section class="slide cover" id="cover"><h1>Annual review</h1></section>'
+                '<section class="slide" id="overview">',
+            )
+        )
+        with local_page(source) as (page, problems, _):
+            self.assertEqual(page.locator("#position").inner_text(), "Cover")
+            page.click("#next")
+            self.assertEqual(page.locator("#position").inner_text(), "1 / 3")
+            require_clean(problems)
+        pdf = source.with_suffix(".pdf")
+        export(source, pdf)
+        inspect_pdf(pdf, expected_pages=4)
 
 
 if __name__ == "__main__":

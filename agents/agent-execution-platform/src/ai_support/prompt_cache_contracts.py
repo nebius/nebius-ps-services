@@ -59,21 +59,21 @@ def _json_record(value: object) -> dict[str, Any]:
 
     def visit(item: object, ancestors: set[int]) -> None:
         kind = type(item)
-        if item is None or kind in (str, bool, int):
+        if item is None or kind is str or kind is bool or kind is int:
             return
         if kind is float:
             if not math.isfinite(cast(float, item)):
                 raise ValueError("Nonfinite JSON value")
             return
-        if kind not in (dict, list) or id(item) in ancestors:
+        if (kind is not dict and kind is not list) or id(item) in ancestors:
             raise ValueError("Unsupported JSON value")
         nested = ancestors | {id(item)}
-        if isinstance(item, dict):
+        if kind is dict:
             if any(type(key) is not str for key in item):
                 raise ValueError("JSON object keys must be strings")
             for child in item.values():
                 visit(child, nested)
-        elif isinstance(item, list):
+        elif kind is list:
             for child in item:
                 visit(child, nested)
 

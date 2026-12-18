@@ -140,8 +140,13 @@ and `commit-push` permit one actual commit plus safe no-commit retries. Retained
 
 ## Required Reads
 
-For issue-linked delivery, read `../worktree/references/issue-resolution.md`.
-Require recorded user closure intent and current per-issue acceptance evidence.
+Before publication or a repair push, read [PR descriptions](references/pr-description.md)
+and the [command reference](references/command-reference.md). Use the bundled
+[template](assets/pr-template.md) for generated prose and consult
+[examples](references/pr-examples.md) when choosing the level of detail.
+For issue-plan delivery, read `../worktree/references/issue-resolution.md`.
+Require recorded closure intent and current per-issue acceptance evidence for
+closing references. Ordinary related links carry no closure intent.
 
 Read current repository instructions, the affected checks, and
 `references/commit-continuation.md` before any PR commit. Read
@@ -152,13 +157,16 @@ review-pr or merge-pr.
 ## Writes
 
 May repair authorized branch-owned files, create exact local commit claims,
-push the selected branch and update its PR. Keep private grants outside Git.
+push the selected branch and update its PR. Keep grants, drafts and verified
+readbacks private, outside Git. Remove task-owned drafts after use.
 
 ## Idempotency
 
 Reuse the same branch, PR and active continuation grant. Review each fresh tree;
 repeated execution of one claim returns its existing commit. Close the grant
 when the PR task completes or is abandoned; a closed receipt cannot reopen it.
+Skip identical descriptions. Reconcile uncertain writes by reading the bound PR
+before retrying. Never infer authorship from headings or markers alone.
 
 ## Failure Handling
 
@@ -167,6 +175,12 @@ cause. Preserve uncertain commits for explicit review. Scope or ownership drift
 blocks continuation; never reset claims, fabricate receipts or bypass hooks.
 
 ## Completion Criteria
+
+Verify the published title and body on the final reviewed PR revision. An
+unfamiliar engineer must understand the objective, problem, proposed change,
+expected outcome and validation evidence or gaps from the generated text alone.
+For multiple projects, explain each contribution and why they belong together.
+Preserve author text and report gaps privately under the description contract.
 
 Ordinary default completion ends at the reviewed pushed PR head, passing local
 validation and terminal checks, with review-pr's current-head/base attestation
@@ -211,6 +225,9 @@ or bypass any other check. Explicit revocation uses the same waiver owner.
 2. Freeze task scope, then handle the current feature branch.
    - For an unmanaged task, read `references/commit-continuation.md`. Resolve
      all targets, base, dependencies and a new scratch validation ref if needed.
+     Before `begin`, look up open PRs by both repository identities and refs,
+     including current-branch fallback. Bind existing PRs at intake under
+     [PR publication](references/pr-publication.md). Stop on ambiguous matches.
      Call the canonical helper's private `begin` with the original receipt before
      any branch switch or HEAD movement, including a clean start.
    - Keep the original task key for all attempts and every selected branch.
@@ -307,7 +324,7 @@ or bypass any other check. Explicit revocation uses the same waiver owner.
    complete. Do not stop at opening a PR link when the branch has fixable local
    test, lint, build, or CI failures. Validate and commit the repair, then repeat
    the final candidate review before pushing.
-9. Publish each branch.
+9. Review each branch and its description before publication.
    For ordinary work, after final base synchronization and validation, freeze
    the exact base/head and invoke nested read-only code-review on the **complete
    proposed PR diff**, including affected callers and tests. The parent owns
@@ -317,25 +334,26 @@ or bypass any other check. Explicit revocation uses the same waiver owner.
    reuse only the unchanged exact head/base, never stale prior-session evidence.
    This also applies to private preparation handoffs without calling review-pr
    or merge-pr recursively.
+   Apply the [description check](references/pr-description.md) per target,
+   including drafts and repairs. Reuse task and project evidence and the full
+   reviewed diff. Correct gaps yourself. Ask only when a material ambiguity
+   survives investigation. Recheck PR bindings or absence immediately before
+   push. On drift, reconcile through the owner before any further publication.
+   Remove and verify stale owned issue closers before
+   pushing a changed head under the shared issue-resolution contract.
    Ordinary publication uses the owner's private `publish-target` operation;
    follow [PR publication](references/pr-publication.md), including bound fork
    intake and independent readback. Upstream tracking is not required.
 10. Avoid duplicate PRs.
    Reuse the bound base-repository/PR number and exact head-repository/ref
-   identity for existing PRs. For new work, search that full identity before
-   creation; branch names alone are not unique across forks.
-11. Open each PR with the right readiness state.
-   Treat any explicit user-provided PR title as authoritative. Use it verbatim
-   unless the user explicitly asks for refinement. Do not substitute a generic
-   title such as "Preparation" and do not derive the PR title from a branch
-   prefix such as `prep/<topic>`.
-
-    - If the user provides both title and body, use both.
-    - If the user provides only a title, use that title and generate or fill the
-      body as needed.
-    - If the user provides neither, prefer a concise generated title/body or
-      `gh pr create --fill` when the commit history is clean enough to support
-      it.
+   identity for existing PRs. Recheck that full identity immediately before
+   creation. Reconcile new matches through the owner instead of duplicating.
+11. Open or update each PR with the right readiness state.
+   Preserve supplied titles and descriptions verbatim unless refinement is
+   requested. Generate missing content for new PRs. Use a private `--body-file`,
+   never commit autofill. Refresh only verified generated prose on reuse.
+   Check current identity and text immediately before edits. Independently
+   read back title, body and revision after creation, reuse and every update.
 
    Prefer a draft PR when the branch is intentionally incomplete, validation
    has not run yet, or a non-fixable blocker remains. If GitHub checks fail
@@ -354,7 +372,12 @@ or bypass any other check. Explicit revocation uses the same waiver owner.
    observed check state.
    Remove or expire `permissions/pr-authorization.json` after publishing and
    PR creation/reuse completes.
-12. Finalize issue-plan delivery under the shared contract after current-head readiness.
+12. Only for an authorized issue-plan handoff, finalize issue comments and
+    eligible closing references under the shared contract after current-head
+    readiness. A related link alone never authorizes an issue write.
+    Refresh generated validation after checks or repairs. Verify the final
+    composed body, including any separately owned issue section, before
+    returning or handing off for merge. Reassess if the head or base moves.
     For ordinary work, execute `references/ordinary-completion.md`: local
     review-pr, safe fixes through the preparation handoff, fresh validation and
     review, then stop at the reviewed PR unless explicit merge intent authorizes
@@ -369,7 +392,7 @@ or bypass any other check. Explicit revocation uses the same waiver owner.
     - base branch name
     - PR number and URL for each PR
     - whether conflicts were found and how they were resolved
-    - validation performed
+    - validation performed, description action, readback result and gaps
     - actual completion order or pending dependencies
     - final checkout and each local branch update or preserved-history skip
     - merge outcome, exact-result CI/Pages and any blockers separately
@@ -452,8 +475,8 @@ URLs, customer data, raw logs, or one-off local state.
   update the PR branch, and return the URL together with the now-current
   validation state.
 - If a failure cannot be fixed safely in the current turn, leave or convert the
-  PR to draft, document the blocker in the PR body, and make the blocker lead
-  the final answer instead of treating PR creation as successful.
+  PR to draft and lead the final answer with the blocker. Document it publicly
+  only in verified generated prose when safe. Preserve human descriptions.
 
 ## Output Contract
 
@@ -464,7 +487,8 @@ When using this skill:
 3. Validate the ordered multi-branch merge path when more than one branch is
    requested.
 4. Push each branch if needed.
-5. Create or reuse the GitHub PR for each branch.
+5. Create or reuse the GitHub PR for each branch and report verified description
+   status, preserved author text and any outstanding evidence gaps.
 6. Return PR numbers/URLs, review/head/base evidence, merge result or explicit
    preparation-only outcome, result CI, and any conflict-resolution commits.
 7. Call out any blockers, such as detached `HEAD`, missing `gh` auth, unknown

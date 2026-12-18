@@ -34,7 +34,10 @@ def qualified(tmp_path):
         copy(tmp_path, FIXTURE / relative)
     for relative in ("pyproject.toml", "uv.lock"):
         copy(tmp_path, relative)
-    return tmp_path, load(fixture / "identity.py", "current_historical_qualification")
+    module = load(fixture / "identity.py", "current_historical_qualification")
+    # Synthetic guard-branch testing, not historical interpreter qualification.
+    module.sys = SimpleNamespace(version_info=(3, 12, 0))
+    return tmp_path, module
 
 
 def test_exact_current_inputs_keep_original_manifest(qualified):
@@ -160,9 +163,12 @@ def test_original_inventory_cannot_be_regenerated_or_extended(inventory, change)
 
 SHARED_CURRENT_CALLERS = (
     "tools/foundation-validation/check.py",
+    "tests/integration/backend/test_login_identity.py",
     "tests/fixtures/foundation.py",
     "tests/integration/test_domain_storage_oracle.py",
     "tests/integration/test_foundation_oracle.py",
+    "tests/fixtures/oidc_login/full_runtime.py",
+    "tests/fixtures/oidc_profile.py",
 )
 
 
@@ -220,7 +226,14 @@ def test_reviewed_bootstrap_executes_only_bound_current_reader(inventory):
 
 
 @pytest.mark.parametrize(
-    "relative", ["tools/foundation-validation/check.py", "tests/fixtures/foundation.py"]
+    "relative",
+    [
+        "tools/foundation-validation/check.py",
+        "tests/fixtures/foundation.py",
+        "tests/fixtures/oidc_login/full_runtime.py",
+        "tests/fixtures/oidc_profile.py",
+        "tests/integration/backend/test_login_identity.py",
+    ],
 )
 def test_postimage_still_requires_its_original_row(inventory, monkeypatch, relative):
     root, sut, _ = inventory
@@ -238,11 +251,11 @@ def test_current_composition_accepts_only_reviewed_source_pair(qualified):
     root, sut = qualified
     assert sut.CURRENT_SOURCE_COMPOSITION == {
         "pyproject.toml": {
-            "sha256": "05307006b7e77112d08ac55ce1f9a7352086a8aef55ad2fe391d802b7ddb7de9",
+            "sha256": "415bb3aac81dcfcab9aa4125619ead9c5f5891a656498e7e9d58ca7ff1af70fc",
             "mode": 0o644,
         },
         "uv.lock": {
-            "sha256": "b8fa0e06ec7e54c757fd3f95e17f9ce542b2562583b0735512703954771a1d37",
+            "sha256": "f168fb1cd188db2b9e2a6f003d5da505a6af740cc3bd44076c062ccfe68a3231",
             "mode": 0o644,
         },
     }
@@ -251,6 +264,34 @@ def test_current_composition_accepts_only_reviewed_source_pair(qualified):
         "uv.lock": "206fd07ce3a0025cebee20af7d2cbb347b4b9ce66f6d32492d06cd66e75fc970",
     }
     assert sut.qualified_historical_environment() == root / FIXTURE / "historical_v1_3"
+
+
+@pytest.mark.parametrize("domain", ["application", "knowledge", "memory"])
+@pytest.mark.parametrize("drift", ["missing", "gap", "duplicate", "future", "timestamp", "bool"])
+def test_current_login_ledger_rejects_drift(domain, drift):
+    oracle = load(
+        PROJECT / "tests/integration/backend/test_login_identity.py", "current_login_ledger"
+    )
+    rows = {
+        name: [(version, 1) for version in range(1, target + 1)]
+        for name, target in (("application", 71), ("knowledge", 3), ("memory", 3))
+    }
+    oracle.assert_current_ledgers(rows)
+    entries = rows[domain]
+    if drift == "missing":
+        del rows[domain]
+    elif drift == "gap":
+        del entries[1]
+    elif drift == "duplicate":
+        entries.append(entries[-1])
+    elif drift == "future":
+        entries.append((len(entries) + 1, 1))
+    elif drift == "timestamp":
+        entries[0] = (1, None)
+    elif drift == "bool":
+        entries[0] = (True, 1)
+    with pytest.raises(AssertionError):
+        oracle.assert_current_ledgers(rows)
 
 
 @pytest.mark.parametrize(

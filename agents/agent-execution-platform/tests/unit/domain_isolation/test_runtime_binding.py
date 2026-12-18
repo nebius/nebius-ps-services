@@ -9,6 +9,31 @@ import pytest
 from ai_support.db.binding import validate_binding
 from ai_support.db.migrate import migrate
 from ai_support.db.pool import DomainPool
+from ai_support.db.transaction import tenant_transaction
+
+
+class StringLike(str):
+    """Authority inputs must not run caller-defined truth or equality checks."""
+
+    def __bool__(self):
+        pytest.fail("Authority coerced a string subclass")
+
+
+@pytest.mark.parametrize("key", ["tenant_id", "principal_id", "application_project_id"])
+@pytest.mark.parametrize("invalid", ["", False, 0, [], {}, b"x", "x\x00", StringLike("x")])
+def test_invalid_authority_rejected_before_transaction(key, invalid):
+    class NoDatabase:
+        def transaction(self):
+            pytest.fail("Invalid authority reached the database")
+
+    arguments = {
+        "tenant_id": "tenant",
+        "principal_id": "actor",
+        "application_project_id": "project",
+    }
+    arguments[key] = invalid
+    with pytest.raises(ValueError), tenant_transaction(NoDatabase(), **arguments):
+        pytest.fail("Invalid identity entered the transaction")
 
 
 def bindings():

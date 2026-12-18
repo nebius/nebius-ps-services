@@ -17,6 +17,7 @@ CONTRACTS = Path(__file__).resolve().parents[2] / "docs" / "contracts"
 DIMENSIONS = (
     "tokens",
     "tool_calls",
+    "model_calls",
     "cost_microunits",
     "execution_cpu_millicores",
     "execution_memory_bytes",

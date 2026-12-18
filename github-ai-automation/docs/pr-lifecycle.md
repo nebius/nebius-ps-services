@@ -15,13 +15,52 @@ observable limits. All deployment defaults remain disabled.
 | Existing continuation | Model-free patch, adoption, labels and issue effects using its existing permissions. |
 | Existing merge broker | Protected merge only; issue write permissions are unchanged. |
 
-The label family is `under-review`, `testing`, `being-fixed`, `manual-merge`,
-`blocked`, `needs-information`, `closed`, `merged`. Labels describe evidence and
-never authorize effects. A review-only hosted request has no qualification or
-merge capability; its completed review reports missing lifecycle evidence rather
-than asserting manual readiness. Manual-ready candidates receive **Accepted for
-manual merge.** with the remaining gate. Known failed/intervened trials and
-correctness defects remain blocked.
+## Evidence and public outcomes
+
+The [shared assessment](../../skills/review-pr/references/contribution-assessment.md)
+and [summary template](../../skills/review-pr/assets/review-template.md)
+apply to all agents. The existing Codex launcher uses a trusted bundle including
+`research`, `system-design-rules` and `github-issues`. Research significant
+decisions from supplied authoritative evidence only. Missing essential sources
+yield an inconclusive assessment. No additional network or token scope applies.
+
+`review_context.py` collects PR and issue discussion, thread decisions and
+head-specific Actions runs. It resolves repository-local issue references only
+and reports unavailable related links. Only verified closing links enter issue
+completion. Bounded pagination or input overflow fails closed. CI observations
+inform review. Independent candidate receipts still gate qualification.
+
+| Evidence | Primary status | Additional reasons |
+| --- | --- | --- |
+| Active assessment | `under-review` | None |
+| Assessment passed and required validation pending | `testing` | None |
+| Authorized repair or adoption | `being-fixed` | None |
+| Concrete correction | `blocked` | `needs-changes` |
+| Material question or missing research | `blocked` | `needs-information` |
+| Independent correction and question | `blocked` | Both reasons |
+| External failure or incomplete qualification | `blocked` | No inferred contributor fault |
+| All mandatory gates satisfied and maintainer action required | `manual-merge` | None |
+| Confirmed GitHub outcome | `merged` or `closed` | None |
+
+Hosted `review` publishes feedback but cannot qualify or merge. Never dispatch
+it for strict no-effects requests. Advisory recommendations never block.
+Read back additions before clearing stale statuses and verify the final set.
+Keep unrelated labels, including `reviewed`, outside this reconciliation.
+Report missing catalog entries and partial effects separately. No catalog
+administration runs during review. Recheck both revisions and discussion before
+publication. Keep the bot summary's existing format and verify its author and
+last editor before updating it. Check uncertain writes before retrying.
+Related issue discussions share a 100-page limit and a 700,000-byte evidence
+budget. A limit reached before collection finishes blocks the review. Passing evidence remains separate from feedback.
+
+If `blocked` is missing, withhold its reasons and clear stale workflow labels.
+Report the catalog gap once. Retry only unverified changes to available labels.
+Keep confirmed corrections visible when a human objection prevents a repair.
+If the head, base, draft state or discussion changes before the summary is
+posted or reused, withhold stale feedback. Recheck authority and the open PR
+before withdrawing a verified `manual-merge` label, including during partial
+publication. A later merge or closure replaces the pending disposition and
+its instructions.
 
 Failed live evidence stays bound to source/scenario/execution. A bounded retry
 invokes troubleshoot; proven product defects may produce independently reviewed

@@ -91,6 +91,7 @@ def _record(name, value):
             for field in (
                 "max_tokens",
                 "max_tool_calls",
+                "max_model_calls",
                 "max_cost_microunits",
                 "max_children",
                 "max_parallel_children",

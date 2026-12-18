@@ -48,17 +48,17 @@ HISTORICAL_QUALIFICATION = {
     },
 }
 
-# Reviewed package-source composition after the SDK extra and build-derived lock
-# resource changes. Existing dependency records and producer bytes are retained.
+# Current packaging also includes both domain migration inventories, the
+# current access catalog and the duty policy. The dependency lock is unchanged.
 # These are the sole current source inputs, not a new native qualification or an
 # alternative to the historical qualification recorded above.
 CURRENT_SOURCE_COMPOSITION = {
     "pyproject.toml": {
-        "sha256": "05307006b7e77112d08ac55ce1f9a7352086a8aef55ad2fe391d802b7ddb7de9",
+        "sha256": "415bb3aac81dcfcab9aa4125619ead9c5f5891a656498e7e9d58ca7ff1af70fc",
         "mode": 0o644,
     },
     "uv.lock": {
-        "sha256": "b8fa0e06ec7e54c757fd3f95e17f9ce542b2562583b0735512703954771a1d37",
+        "sha256": "f168fb1cd188db2b9e2a6f003d5da505a6af740cc3bd44076c062ccfe68a3231",
         "mode": 0o644,
     },
 }

@@ -34,6 +34,13 @@ figure { margin:1rem 0; }
   h1,h2 { font-size:32pt; }
 }
 @media (prefers-reduced-motion:reduce) { * { scroll-behavior:auto; } }
+.cover { padding-block:clamp(3rem,16vh,12rem); overflow-wrap:anywhere; }
+.cover h1 { font-size:clamp(2rem,6vw,4rem); color:var(--accent); margin:0 0 .5em; }
+.cover p { max-width:48ch; }
+@media print {
+  .cover { padding-block:15vh 0; break-after:page; }
+  .cover h1 { font-size:38pt; }
+}
 </style>
 </head>
 <body>
@@ -63,7 +70,9 @@ figure { margin:1rem 0; }
     slides.forEach((slide, i) => slide.classList.toggle('active', i === current));
     previous.disabled = current === 0;
     next.disabled = current === slides.length - 1;
-    document.getElementById('position').textContent = `${current + 1} / ${slides.length}`;
+    const offset = slides[0].classList.contains('cover') ? 1 : 0;
+    document.getElementById('position').textContent = current < offset
+      ? 'Cover' : `${current + 1 - offset} / ${slides.length - offset}`;
   }
   function fromFragment() {
     let id;

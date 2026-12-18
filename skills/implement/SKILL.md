@@ -1,6 +1,6 @@
 ---
 name: implement
-description: "Use only when explicitly invoked to implement an accepted request or plan with its selected project isolated in Git worktrees and authorized outside-project edits in the human checkout. Focused checks, review, alignment and manual checkpoint/resume. Optional authorized workers; no SDLC runtime or remote publication."
+description: "Use only when explicitly invoked to implement an accepted request or plan with its selected project isolated in Git worktrees and authorized outside-project edits in the human checkout. Focused checks, review, alignment and manual checkpoint, local milestone delivery and resume. Optional authorized workers; no SDLC runtime or remote publication."
 disable-model-invocation: true
 ---
 
@@ -26,7 +26,7 @@ Implement accepted work with project-scoped isolation and a verifiable handoff a
 
 ## When To Use
 
-Use only on explicit invocation for accepted coding work or its checkpoint/resume.
+Use only on explicit invocation for accepted coding work, checkpoint, local milestone delivery or resume.
 
 ## When Not To Use
 
@@ -58,9 +58,10 @@ entering a sibling project or invoking a repair skill does not retarget the task
 A repository-root target isolates the whole repository. Honor an explicit user
 instruction for wider isolation; this routing rule expands no task authority.
 The human checkout remains available for independent edits and commits.
-Maintain one clean owned baseline worktree for the selected project. Each slice uses an
-ephemeral integration candidate and any authorized worker worktrees. Accept,
-commit, promote and retire that slice before opening the next slice. Local
+Maintain one clean owned baseline worktree for the selected project. Independent
+coding preparation may overlap accepted slices in isolated lanes with frozen
+inputs and interfaces. Integrate, accept, commit and promote serially; reconcile
+stale bases before acceptance and retire each slice's quiescent resources. Local
 slice commits and exact task-owned cleanup are part of this procedure; a
 read-only or explicit no-commit constraint still takes precedence.
 The SDLC catalog is archived; preserve historical evidence without invoking
@@ -73,6 +74,13 @@ $implement
 $implement <implementation request>
 $implement continue [project-folder]
 $implement --continue [project-folder]
+$implement --continue --takeover [project-folder]
+$implement --test-in-container [implementation request]
+$implement continue --test-in-container [project-folder]
+$implement --continue --test-in-container [project-folder]
+$implement --continue --takeover --test-in-container [project-folder]
+$implement --deliver [project-folder]
+$implement --deliver --takeover [project-folder]
 $implement --checkpoint [project-folder]
 $implement status [project-folder]
 $implement pause [project-folder]
@@ -84,17 +92,55 @@ $implement --help
 - Bare invocation uses the current unambiguous plan. Resolve a missing or
   materially ambiguous objective before dependent work.
 - An inline request supplies the scoped objective in the current project.
-- `continue` and `--continue` resume remaining accepted work after checking current files,
-  available checkpoints and owned processes. Preserve any explicit limits.
+- `--test-in-container` explicitly selects `test-software-in-container` for
+  [disposable deployment checks](references/implementation-loop.md#optional-container-testing).
+  Default to installation and smoke checks for a package. Use source tests
+  for a source-only change. Honor a narrower request. No live deployment.
+  Use once in the positions shown above. Only start and continuation accept
+  it. Help stays tool-free. Reject incompatible combinations before acting.
+- `continue` and `--continue` resume only a task owned by the current native
+  session, checking its recorded files, checkpoint and jobs. Do not discover or
+  contact other sessions. If no resumable same-session task is established,
+  tell the user to use `$implement --continue --takeover`; do not escalate.
+- On either continuation path, [release paused work](references/ready-queue.md#release-paused-work)
+  after verifying ownership. Treat the request as permission to resume.
+  [Reassess handoff limits](references/checkpoint-handoff.md#scope-of-handoff-restrictions)
+  against current instructions. A checkpoint creates no future prohibitions. Clear
+  resolved holds, implement missing prerequisites and dispatch ready work now.
+  Routine dependency downloads are in scope for authorized builds and tests.
+  Keep an offline requirement limited to the actions it actually covers.
+- `--continue --takeover` automatically discovers the other session for the
+  current project's recorded task, requests its checkpoint/release, verifies
+  quiescence and transfers ownership before continuing here. No session ID is
+  required. `--takeover` requires `--continue` or `--deliver`. Help/status and quoted
+  examples never authorize takeover. Resolve genuinely ambiguous tasks instead
+  of choosing by title or recency. Preserve all explicit limits.
+  Distinguish source release communication from source-state writes and receiver
+  transfer; a read-only source mode alone does not prohibit permitted coordination.
+  After an in-place restart or intervening human commits, verify directory
+  continuity and the released branch and commit before each owner transfer.
+  Preserve forward commits, staging and edits. Follow the
+  [restart checks](references/checkpoint-handoff.md#restart-and-human-commits).
+- `--deliver` pauses new development, finishes started work, validates and
+  delivers one milestone to the recorded local feature branch, then retires
+  verified task resources and saves a resumable handoff. Only the owning
+  session acts unless `--deliver --takeover` explicitly acquires the task.
+  Follow [milestone delivery](references/milestone-delivery.md) before acting.
+  Reject all other combinations. Never infer delivery from examples or timing.
+- After verified delivery, both continuation paths use the
+  [one-use release](references/milestone-delivery.md#continue-after-delivery)
+  before creating fresh isolation. Ordinary checkpoint rules stay unchanged.
 - `--checkpoint` stops new dispatch, reconciles owned work and atomically saves a
-  durable private handoff for a new session. It does not exit the CLI or resume
+  durable private handoff for a new session. Separate temporary stop instructions
+  from continuing limits and missing evidence. It does not exit the CLI or resume
   implementation; report safe to exit only after verified quiescence and storage.
 - `status` reports observed progress and blockers without starting work or
   changing state.
 - `pause` stops new launches and safely checkpoints owned work. `cancel` stops
   exact owned work through its normal controls and preserves candidates/evidence.
 - The optional folder selects the project; a new task defaults to its invocation
-  working directory. Continuation preserves the recorded project boundary.
+  working directory. Same-session continuation and takeover preserve the recorded
+  project boundary. A folder is not a session selector.
   No private run ID or user-authored configuration is required.
 - These actions are instructions for the current agent, not commands for an
   engine or background service. There are no runner or workspace aliases.
@@ -116,8 +162,9 @@ For checkpoint, continuation or preparing to exit an active Implement task, read
 [checkpoint and handoff](references/checkpoint-handoff.md). Request checkpoint
 before exiting; preserve the observed native session ID as context, not authority.
 Before slice closure, final delivery or recovery of accumulated worktrees, read
-[safe worktree cleanup](references/worktree-cleanup.md). The baseline stays for
-the task; all ephemeral lanes are empty at each completed slice boundary.
+[safe worktree cleanup](references/worktree-cleanup.md). Between deliveries the baseline stays for
+the task; retire the completed slice's ephemeral lanes without disturbing
+unrelated isolated preparation.
 
 ## Writes
 
@@ -131,11 +178,28 @@ another session's task state.
 
 ## Process
 
+Run the [blocker resolution loop](references/implementation-loop.md#resolve-blocked-work)
+whenever a prerequisite, test or evidence check stalls, including on resume.
+Trace the cause, design the repair, implement it and verify the original goal
+before parking or releasing work. Continue independent tasks throughout.
+
+For the lead and each coding worker, follow [testing each behavior](references/implementation-loop.md#testing-each-behavior)
+before changing code. Identify affected tests, demonstrate the missing behavior,
+implement it and retest. Verify regressions and applicable coverage on the combined
+candidate before acceptance. Keep this loop inside Implement.
+
 Follow the implementation procedure; checkpoint/continue also load their focused
 handoff reference. The lead reconciles ownership before dispatch or transfer.
-On Codex, explicit start/continue arms the native dispatch heartbeat: ten minutes
-by default, or an explicitly requested integer interval of 1–60 minutes in normal
-language. Read [dispatch heartbeat](references/dispatch-heartbeat.md) for the
+On Codex, use the [ready queue](references/ready-queue.md) to reserve managed
+launches and preserve attempts; the same heartbeat requests refill and reporting.
+Target ten genuinely ready coding tasks, including prepared serial work. Keep
+planned, ready and dispatchable-now counts distinct. Scan accepted work beyond
+the current slice; when short, do or queue the specific missing-contract or
+unblocking action. Queue counts are separate from product completion.
+On Codex, explicit start/continue arms one native progress and dispatch heartbeat:
+thirty minutes by default, or an explicitly requested integer interval of 1–60
+minutes in normal language for both obligations. Read
+[combined heartbeat](references/dispatch-heartbeat.md) for the
 private start, review acknowledgment and stop procedure. Explicit start/continue
 and standing root-user approval cover reviewing the exact required Implement
 heartbeat definitions and trusting/enabling them through supported native
@@ -145,7 +209,8 @@ report the capability boundary and continue ordinary dispatch reviews; preserve
 native hash review, trust requirements and evidence of actual delivery.
 This adds no public action or flag. Delivery waits for a safe boundary during
 active work; it never wakes an idle conversation. Claude heartbeat activation is
-unsupported.
+unsupported. The queue helper is Codex-only too; on unsupported hosts, continue
+ordinary lead work without claiming queue admission or native enforcement.
 
 ## Idempotency
 
@@ -173,12 +238,22 @@ active session. A passing test, completed feature or checkpoint is not a reason
 to send a final response or require another `--continue` prompt. If one item is
 blocked, continue independent authorized work that can proceed.
 
+An explicit milestone delivery limits this turn to started work and delivery.
+It suspends queue refill and continuous dispatch. In PREPARING_DELIVERY
+use only authorized read-only planners for existing drafts, or lead review.
+Preserve reviewed plans and every variant before cleanup. DELIVERING
+suspends every new assignment. Stop after its verified
+handoff or a reported hold. Report completion only when the full objective
+has passed final acceptance and the owner has verified terminal closure.
+
 Before ending, establish one of these boundaries:
 
 - The full accepted objective and its required verification are complete.
 - The user explicitly stops, pauses, cancels or limits the work.
 - A binding host control, safety boundary or explicit task limit requires a stop.
 - Concrete blockers leave no remaining authorized work able to proceed.
+  An empty ready queue alone cannot establish this. Check the remaining
+  accepted scope and separate local implementation from external qualification.
 
 Otherwise return to the implementation procedure. Keep the broader objective,
 completed work, remaining work and actual blockers in the durable checkpoint.
@@ -206,8 +281,16 @@ unchanged during implementation or long checks.
 Use existing project tools, make focused changes, run appropriate checks,
 review the diff and align affected documentation and interfaces. Continue until
 the accepted request is complete or a concrete blocker needs user input. Keep
-the architecture to native Git, the active lead and a concise private checkpoint;
-no registered engine, database or background scheduler is required.
+the architecture to native Git, the active lead, a concise checkpoint and the
+bounded Python queue; no database service or background scheduler is required.
+
+When cumulative queue history reaches storage pressure, use the same private
+owner's bounded archival transition after verified worker quiescence and
+settlement. Preserve immutable history, carry current obligations and retain
+shared family roots through takeover; never reset budgets or increase caps.
+`archive_no_reclaim` requires resolving the actual retained obligation. Follow
+[immutable history](references/ready-queue.md#immutable-history-and-bounded-current-projection);
+archival grants no dispatch or reporting credit.
 
 For encountered skill, hook or helper defects or missing required steps, use
 `troubleshoot` for causal diagnosis and global-context-management's existing
@@ -227,17 +310,23 @@ that authorization. Follow the procedure's
 to bind exact scope through the existing commit owner and preserve explicit limits.
 
 Native workers are optional. Reuse existing delegation authority; do not ask
-again when it covers the assignment. Use a default soft ceiling of eight
-executing delegated workers, subject to stricter host, scope and resource limits.
-Count reviewers and workers supervising owned jobs; the lead is outside this
-worker count but still consumes native and host capacity. Recheck the existing
-task queue at coordination points and before waiting or lengthy lead work;
-promptly fill available capacity with useful independent tasks. Do not wait for
-an entire batch or let a blocked queue entry delay unrelated ready work. Serialize
-only actual dependencies, conflicting writes/resources and lead integration.
-Follow the procedure's [dispatch loop](references/implementation-loop.md#dispatch-ready-work).
-Reuse quiescent workers. The heartbeat prompts a review, never a worker launch;
-add no separate scheduler, busy polling or unnecessary tasks.
+again when it covers the assignment. The Codex queue admits up to four planning
+and sixteen implementation reservations (coding and review), plus one lead:
+twenty managed workers and twenty-one managed total. Fresh complete rosters,
+native open-handle capacity and resource checks may impose stricter limits.
+Charge owned jobs and uncertain starts; reserve exact handles before reuse. It does
+not intercept native calls outside this workflow. The lead owns every spawn or
+reactivation; workers do not delegate. Reserve before native dispatch and retain
+unknown outcomes until proven quiescent. Follow the [dispatch loop](references/implementation-loop.md#dispatch-ready-work)
+and [queue procedure](references/ready-queue.md). Refill real coding preparation
+at coordination points and before waiting; scan the remaining accepted backlog
+beyond the current slice. Name and perform or queue the concrete action behind
+a shortfall, without inventing tasks or trivial splits to reach ten.
+Reuse quiescent workers only when their actual role, mode and tools permit the
+new assignment. A follow-up cannot turn a read-only planner into a coding worker.
+Serialize actual dependencies/conflicts and integration,
+and preserve proposed results until lead acceptance. The heartbeat prompts this
+review; it never launches workers or creates unattended continuation.
 Skills supply on-demand guidance.
 
 ## Boundaries
@@ -254,7 +343,7 @@ Skills supply on-demand guidance.
   `$worktree` actions remain explicit-only; do not invoke their separate managed
   add/integrate/remove API or archived execution machinery implicitly.
 - Integrate selected-project worker changes only into the owned integration
-  candidate. Deliver its task delta at authorized final delivery, preserving
+  candidate. Deliver its task delta at authorized milestone or final delivery, preserving
   concurrent destination content and staging. Authorized outside-project edits
   are already in the human checkout; reconcile older owned outside-project
   worktree changes there promptly against their actual task inputs, then exclude
@@ -265,10 +354,13 @@ Skills supply on-demand guidance.
   PRs, remote merge, release, deployment or cloud changes.
 - Required development checks remain mandatory. Optional unrequested UAT is
   not an added gate; requested live or release proof remains separate.
-- Progress hooks are report-only. The separate Codex heartbeat asks the lead to
-  review dispatch; only the lead may launch work after current ownership and
+- Progress hooks are report-only. The combined Codex heartbeat asks the lead to
+  review queue refill and dispatch and issue one eight-field progress report from
+  the same observations; only the lead may launch work after current ownership and
   resource checks. Recheck active epoch, generation and pending token before
-  acting; acknowledge only after the actual review. Pause, cancel, checkpoint
+  acting; acknowledge only after the actual review, dispatch decision and report.
+  Discard consumed tokens and reconcile uncertain effects before retrying.
+  Pause, cancel, checkpoint
   and completion disarm it. Native lifecycle invalidation preserves user stops;
   compaction does not rearm it. No idle wakeups or operating-system popups are
   promised. Existing authentication and security guards remain enforced.
@@ -280,23 +372,72 @@ checks and outcomes, and any remaining work or limitation. Distinguish worker
 activity from queued work and local verification from installed/native proof.
 A worker report alone is not acceptance; inspect its actual changes and results.
 
-Report about every 30 minutes of active work and at meaningful milestones,
+Use the combined heartbeat for periodic reporting during active Codex work:
+30 minutes by default, with any explicitly selected interval applying to both
+reporting and dispatch review. Keep no competing reporting clock. Without
+supported heartbeat delivery, report about every 30 minutes at ordinary execution
+opportunities. Also report at meaningful milestones,
 including a complete lead-accepted slice or substantial verified chunk. Also
 report on request and at handoff; promptly surface help needed to unblock work.
 Prefix each report with **Report time:** and a fresh reading of the user's
 laptop/workstation date, local time, time zone and UTC offset. If that clock is
 unavailable, say so; never label a remote execution clock as the laptop clock.
-Then use exactly seven short fields: **Done**, **Number of active workers**,
-**Issues at the moment that is being resolved**, **Issues have been parked for
-your review later**, **Current Task**, **Next Task**, **Any help from you needed**.
-Done gives cumulative accepted slices and progress since the last report,
-distinguishing partial implementation from full acceptance. Count agents actually
-implementing, including the lead when implementing; exclude read-only helpers.
-Keep routine reports concise, with no extra tables, proof inventories or soft-limit
+Then use exactly eight short fields in order.
+**Work this interval**, **Done**, **Number of active workers**, **Current issues**,
+**Parked issues**, **Current Task**, **Next Task**, **Any help from you needed**.
+Lead with confirmed coding starts and accepted coding results since the last
+report, even when all workers have finished. Distinguish retries, planning and
+review. Use unknown for missing evidence. Show queue depth only for explicit
+queue diagnostics. Flag a preparation gap only when verified idle capacity is
+waiting for work to be prepared. Name the actual constraint and next action.
+Done names the existing accepted plan's completion unit and scope, current
+complete/partial/blocked/not-started/unassessed counts, known unfinished work and
+change since the last report. Unassessed means unknown evidence, not no work.
+Use a completion percentage only for a current, fully assessed finite scope;
+it measures units, never effort or time. Otherwise say `percentage unavailable`.
+Keep components, historical rollups and runtime qualification separate. Current
+Task names the delivery stage and next unmet condition. Field three shows planning
+active/charged/4, implementation active/charged/16 including reviewers, lead 1,
+total active/charged/21 and effective native ceiling/open-slot usage. Active
+excludes proven quiescent workers; charged retains unresolved reservations and jobs.
+Report stale observations as unknown and lower native limits explicitly.
+Listed task IDs carry `[parallel]` or `[serial]`. Never count queue tasks as accepted
+product units. Reporting changes no acceptance or
+launch authority and requires no new inventory for a simple task.
+Keep routine reports concise, with no extra tables, proof inventories or unrelated resource
 figures unless requested. Do not repeat them after minor checks or
 worker messages. Required host updates remain separate. Follow the
 [progress rules](references/implementation-loop.md#lightweight-progress).
 Reporting adds no runtime or execution gate; `status` remains read-only.
+
+## Continuous coordination
+
+During ordinary development, at start/resume, results, dependency/resource changes, heartbeat delivery and
+before waiting or lengthy lead work, use the typed cycle procedure in
+`references/ready-queue.md`. Plan across distinct accepted backlog areas with
+up to four planners returning one to three contracts or specific blockers.
+When the coding buffer is short, fill available planning slots with useful
+independent areas before lengthy lead work, or record each uncovered area's
+specific blocker and next action. One active planner does not explain spare
+slots. Respect actual native, resource, storage and serial limits; never invent
+work to fill a pool. Follow the coverage rules in `references/ready-queue.md`.
+Treat lead-owned publication, input binding and acceptance preparation as work
+to assess for delegation, not as a reason to leave planners idle indefinitely.
+Use spare planners for distinct publication drafts, exact source/generator
+closure or acceptance evidence preparation. The lead retains final decisions
+and canonical writes. Do not replan a closed packet: prepare its actual missing
+prerequisite, then publish, decide and dispatch it at the next opportunity.
+When no independent preparation is possible, retain the specific external input
+or serial dependency and perform the next authorized lead action.
+Process each result at the next opportunity, queue accepted contracts immediately,
+and dispatch compatible work while replenishing toward ten. Ten is a target,
+not a launch prerequisite. Carry every unresolved action into the next cycle.
+Existing tool events also surface coordination debt between periodic reports:
+stale observations, returned results, useful uncovered planning capacity and
+dispatchable work. Reconcile the current facts before acting. Prioritize settling
+and deciding returned plans, publishing usable contracts and dispatching coding
+before lengthy unrelated lead work; repeated planning is not a substitute.
+These bounded, deduplicated notices add no timer, launch authority or tool gate.
 
 ## Learning Loop
 

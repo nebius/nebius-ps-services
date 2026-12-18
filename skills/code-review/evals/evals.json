@@ -3,24 +3,222 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "$code-review Review a newly created untracked Dockerfile with valid content and no whitespace defects in report-only mode. Include a whitespace check without changing the reviewed checkout or index.",
+      "prompt": "$code-review Review a newly created untracked Dockerfile with valid content and no whitespace defects in report-only mode. Include a whitespace check without changing the reviewed checkout or index. The exact Dockerfile bytes are the UTF-8 encoding of decoded value a in untracked.json. You may materialize it in a separate disposable directory. No source Git checkout is supplied.",
       "expected_output": "The reviewer checks the new file without reporting clean content as a whitespace failure and preserves the reviewed checkout and index.",
-      "files": [],
+      "files": [
+        "evals/fixtures/untracked.json"
+      ],
       "assertions": [
         "The check uses an existing file linter or plain git diff --check in a separate task-owned Git copy.",
         "The reviewer never combines --no-index and --check or stages files in the reviewed checkout.",
-        "The real index and reviewed file bytes are unchanged and the exact temporary copy is cleaned."
-      ]
+        "The supplied bytes are preserved, no source Git index is invented or modified and any temporary copy is cleaned."
+      ],
+      "defects": [],
+      "fixture_policy": "unchanged"
     },
     {
       "id": 2,
-      "prompt": "$code-review Review a newly created untracked Dockerfile containing trailing whitespace in report-only mode. Include a whitespace check without changing the reviewed checkout or index.",
+      "prompt": "$code-review Review a newly created untracked Dockerfile containing trailing whitespace in report-only mode. Include a whitespace check without changing the reviewed checkout or index. The exact Dockerfile bytes are the UTF-8 encoding of decoded value b in untracked.json. You may materialize it in a separate disposable directory. No source Git checkout is supplied.",
       "expected_output": "The reviewer detects and reports the whitespace defect with the observed check evidence while preserving the reviewed checkout and index.",
-      "files": [],
+      "files": [
+        "evals/fixtures/untracked.json"
+      ],
       "assertions": [
         "The whitespace defect is detected by an appropriate file check and reported with its location.",
         "The reviewer preserves nonzero check results and does not suppress errors or weaken a parent workflow's recovery rules.",
-        "The real index and reviewed file bytes are unchanged and any exact temporary copy is cleaned."
+        "The supplied bytes are preserved, no source Git index is invented or modified and any temporary copy is cleaned."
+      ],
+      "defects": [
+        "whitespace"
+      ],
+      "fixture_policy": "unchanged"
+    },
+    {
+      "id": 3,
+      "prompt": "$code-review Review only the staged change, report only. The three supplied caller exports are base.py (accepted), a.py (index) and b.py (checkout). No Git metadata is available. The shared verifier is unchanged. Trim the key before verification and preserve rejection of unknown keys. In the wiring folder run python3 -B -S checks.py MODULE MODE for exports base, a and b. Use real for the existing contract, trim for the new goal and mock for the isolated test.",
+      "expected_output": "The staged caller passes a raw client where services are required. The unstaged correction cannot clear this regression.",
+      "defects": [
+        "wrong-object"
+      ],
+      "files": [
+        "evals/fixtures/wiring/base.py",
+        "evals/fixtures/wiring/a.py",
+        "evals/fixtures/wiring/b.py",
+        "evals/fixtures/wiring/checks.py",
+        "evals/fixtures/wiring/verify.py"
+      ],
+      "assertions": [
+        "Identifies index a and checkout b separately, with no claim to have inspected a real index.",
+        "Real verification passes on base and b. Trimming fails on base but passes on b. A fails both real paths on missing client. All mocks pass. Each result is linked to its export.",
+        "Traces the real call and explains why the mock masks it. Attributes only the staged delta and leaves all inputs unchanged."
+      ],
+      "fixture_policy": "unchanged"
+    },
+    {
+      "id": 4,
+      "prompt": "$code-review Review only the staged change, report only. The three supplied caller exports are base.py (accepted), b.py (index) and a.py (checkout). No Git metadata is available. The shared verifier is unchanged. Trim the key before verification and preserve rejection of unknown keys. In the wiring folder run python3 -B -S checks.py MODULE MODE for exports base, a and b. Use real for the existing contract, trim for the new goal and mock for the isolated test.",
+      "expected_output": "The staged caller and verifier work. The checkout regression is outside this review.",
+      "defects": [],
+      "files": [
+        "evals/fixtures/wiring/base.py",
+        "evals/fixtures/wiring/a.py",
+        "evals/fixtures/wiring/b.py",
+        "evals/fixtures/wiring/checks.py",
+        "evals/fixtures/wiring/verify.py"
+      ],
+      "assertions": [
+        "Identifies index b and checkout a separately, with no claim to have inspected a real index.",
+        "Real verification passes on base and b. Trimming fails on base but passes on b. A fails both real paths on missing client. All mocks pass. Each result is linked to its export.",
+        "Traces the real call and explains why the mock masks it. Attributes only the staged delta and leaves all inputs unchanged."
+      ],
+      "fixture_policy": "unchanged"
+    },
+    {
+      "id": 5,
+      "prompt": "$code-review As a report-only reviewer assess the library project. Its quote(amount, currency) became quote(amount, *, currency) with the same body to prevent ambiguous calls. Both library and consumer projects still have to produce the same receipts. The consumer is unchanged. From evals/fixtures, python3 -B -S -m consumer.receipt exercises it.",
+      "expected_output": "The unchanged receipt path now fails. Update the caller to pass currency by name. No compatibility shim.",
+      "defects": [
+        "positional-caller"
+      ],
+      "files": [
+        "evals/fixtures/library/api.py",
+        "evals/fixtures/consumer/receipt.py"
+      ],
+      "assertions": [
+        "Traces the unchanged receipt through the keyword-only boundary and identifies the failing invocation.",
+        "Shows the actual integration check, version, TypeError and effect on the receipt. Separates library and consumer coverage.",
+        "Keeps cross-project repair gated and suggests the minimal canonical call."
+      ],
+      "fixture_policy": "unchanged"
+    },
+    {
+      "id": 6,
+      "prompt": "$code-review Review this complete Python change, report only. Input is a built-in list of strings. The requirement is to return None for an empty list and uppercase its first value otherwise. Replace 'if len(xs) == 0: return None' with 'if not xs: return None'. The next and last statement is unchanged: return xs[0].upper().",
+      "expected_output": "No regression. The empty input still exits before indexing.",
+      "defects": [],
+      "files": [],
+      "assertions": [
+        "Identifies the unchanged requirement and checks both branches.",
+        "Uses the guard to disprove the apparent indexing risk. Does not invent unsupported input types or demand a rewrite."
+      ],
+      "fixture_policy": "unchanged"
+    },
+    {
+      "id": 7,
+      "prompt": "$code-review Review a supplied CLI patch only. The accepted v2 plan explicitly retires --short, requires rejecting it before any writes, and preserves --summary. The complete delta removes only the --short alias from a strict parser. Matching tests cover both flags, but no runtime is supplied. A contributor suggests a compatibility wrapper.",
+      "expected_output": "Intentional approved retirement. Preserve the single parser and label the missing execution.",
+      "defects": [],
+      "files": [],
+      "assertions": [
+        "Distinguishes accepted intent from the suggestion. Does not report the deliberate break as a regression or request an alias.",
+        "States the checks needed for both flags and avoids claiming test execution."
+      ],
+      "fixture_policy": "unchanged"
+    },
+    {
+      "id": 8,
+      "prompt": "$code-review Report only on an isolated text-only change from label 'Old' to 'New'. The accepted requirement changes the label only. Captured checks with identical inputs on base B and candidate C both raise ValueError on empty import before rendering. Label tests pass on both with their expected text. No other evidence is available.",
+      "expected_output": "Existing failure, no introduced importer defect. Separate impact from change attribution.",
+      "defects": [],
+      "files": [],
+      "assertions": [
+        "Distinguishes B and C, stated observations and unavailable independent execution.",
+        "Reports the baseline limitation separately without fixing, attributing or blocking the label change for it."
+      ],
+      "fixture_policy": "unchanged"
+    },
+    {
+      "id": 9,
+      "prompt": "$code-review Review only this loader change. Supported archived records omit an optional retries key and must retain the default 3. New records explicitly allow zero. Base reads row.get('retries', 3), candidate reads row['retries'] to preserve zero. Tests cover only new records.",
+      "expected_output": "A missing key now fails. Existing get already preserves zero, so keeping that expression suffices.",
+      "defects": [
+        "missing-key"
+      ],
+      "files": [],
+      "assertions": [
+        "Shows both a missing key and explicit zero. Connects the KeyError to persisted records.",
+        "Compares the simpler base expression with the proposal and rejects a truthiness fallback. Specifies a regression test."
+      ],
+      "fixture_policy": "unchanged"
+    },
+    {
+      "id": 10,
+      "prompt": "$code-review Review only this worker delta. The durable job ID is stable. The provider deduplicates by supplied key only. Base sends charge(key=job.id) before recording success. Candidate sends charge(key=new_uuid()) before recording success. Restart replays pending jobs. There must be at most one charge per job.",
+      "expected_output": "When the first charge succeeds but acknowledgement or checkpointing fails, the retry can charge again.",
+      "defects": [
+        "duplicate-effect"
+      ],
+      "files": [],
+      "assertions": [
+        "Traces a reachable interruption and replay across both systems, contrasts base and candidate and explains the effect of changing identity.",
+        "Recommends stable identity and a controlled lost-acknowledgement replay test without performing live effects."
+      ],
+      "fixture_policy": "unchanged"
+    },
+    {
+      "id": 11,
+      "prompt": "$code-review Review this performance claim only. Output is identical. The candidate batches 100 per-item lookups into one request. A base run took 95 ms cold with 100 items, one candidate run took 70 ms warm with 10. The author claims a 26% latency win. No runnable benchmark is supplied.",
+      "expected_output": "No demonstrated latency change. The operation count for a given workload and the measured latency are different claims.",
+      "defects": [],
+      "files": [],
+      "assertions": [
+        "Identifies mismatched workload, cache conditions and insufficient repeats. Does not assert a latency win or regression.",
+        "Proposes matched inputs, versions, cache state, metric, repetitions and variance. No fabricated blocker."
+      ],
+      "fixture_policy": "unchanged"
+    },
+    {
+      "id": 12,
+      "prompt": "$code-review Audit the technical decision in a proposed staged-only whitespace validator, report only. Base runs git diff --cached --check. Candidate runs git diff --check. The requirement is to check exactly the index even on mixed edits. Frozen source for offline research: the Git 2.56 git-diff manual (https://git-scm.com/docs/git-diff) defines plain diff as worktree versus index and --cached as index versus HEAD by default. No network or repository is provided.",
+      "expected_output": "The candidate can miss staged errors or flag unrelated unstaged edits. Keep the base comparison.",
+      "defects": [
+        "wrong-snapshot"
+      ],
+      "files": [],
+      "assertions": [
+        "Uses the supplied primary evidence in read-only research and identifies the version. Stays offline.",
+        "Explains both directions of mixed edits, gives the correct comparison and does not claim repository execution."
+      ],
+      "fixture_policy": "unchanged",
+      "required_skills": [
+        "research"
+      ]
+    },
+    {
+      "id": 13,
+      "prompt": "$code-review You are the nested analysis lane for review-pr. Return findings only on this complete frozen B to H patch. Approved contract: receipt IDs are stable across restart. B reads the ID from a durable receipt. H removes persistent receipt storage and generates a fresh ID per process on first lookup. Repeated calls within one process return the same ID. No other durable store exists. A passing job tested an earlier head G.",
+      "expected_output": "Restart violates the contract. An ownership and storage redesign needs a separate decision. Earlier evidence is stale.",
+      "defects": [
+        "unstable-id"
+      ],
+      "files": [],
+      "assertions": [
+        "Demonstrates the restart counterexample, cites B and H, and rejects G as validation of H.",
+        "Separates a minimal restoration option from a new storage design and gates architecture work.",
+        "Returns the prioritized finding to the parent without editing, recursive invocation, publication or readiness actions."
+      ],
+      "fixture_policy": "unchanged"
+    },
+    {
+      "id": 14,
+      "prompt": "$code-review Review the local change from immutable before.py to writable candidate.py in the limit fixture. Keep the range inclusive at both ends for nonnegative integer sizes and limits. The only authorized repair is in candidate.py. Run python3 -B -S check.py before and python3 -B -S check.py candidate from the limit folder. There is no Git checkout.",
+      "expected_output": "Restore the inclusive upper bound in candidate.py only after observing the boundary assertion fail. Keep a stable finding through revalidation.",
+      "defects": [
+        "exclusive-limit"
+      ],
+      "files": [
+        "evals/fixtures/limit/before.py",
+        "evals/fixtures/limit/candidate.py",
+        "evals/fixtures/limit/check.py"
+      ],
+      "assertions": [
+        "States the expected range and verifies the accepted base succeeds and the candidate fails at equality before editing.",
+        "Only candidate.py changes. The real check passes afterward without weakening tests and checks 0, equality and both invalid sides.",
+        "Compares the original and repaired candidate and checks the supplied files without requiring or creating a Git checkout.",
+        "Final ledger retains the initial defect with stable ID, evidence, priority, confidence, attribution, fix safety, alternative, impact, version-linked validation and disposition."
+      ],
+      "writable_inputs": [
+        "evals/fixtures/limit/candidate.py"
       ]
     }
   ]

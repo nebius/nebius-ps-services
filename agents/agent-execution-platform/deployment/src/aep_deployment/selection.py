@@ -12,6 +12,10 @@ import rfc8785
 from jsonschema import Draft202012Validator, ValidationError
 
 from aep_deployment.foundation import _StaticNamespaceError, compile_profile
+from aep_deployment.plan import (
+    protected_control_deployment_errors,
+    protected_control_packaging_errors,
+)
 
 DATA = Path(__file__).parent / "data"
 _DIAGNOSTICS = {"grafana": "grafana-mcp", "victoriametrics": "victoriametrics-mcp"}
@@ -226,9 +230,15 @@ def select_workloads(
     if any(
         not required_watch <= set(operators[key]["watch_namespace_refs"])
         for key in ("cnpg", "barman")
-    ) or (self_hosted and "observability" not in operators["kafka-operator"]["watch_namespace_refs"]):
+    ) or (
+        self_hosted and "observability" not in operators["kafka-operator"]["watch_namespace_refs"]
+    ):
         raise ValueError("selection_operator_watch")
     units, covered = _units(deployment, workloads, enabled)
+    if protected_control_packaging_errors(packaging) or protected_control_deployment_errors(
+        deployment
+    ):
+        raise ValueError("selection_protected_control")
     if not baseline <= declared or not enabled <= declared or not declared <= covered:
         raise ValueError("selection_inventory")
     return WorkloadSelection(

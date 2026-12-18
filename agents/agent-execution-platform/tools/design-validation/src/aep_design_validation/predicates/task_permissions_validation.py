@@ -189,6 +189,14 @@ def validate_task_permissions(load, check, domain):
             and {"effect_class", "approval_requirement"} <= set(props),
             f"Separate effect/approval contract {name}",
         )
+        expected_modes = ["task_scope", "human_gated", "prohibited"]
+        if name == "ActionTemplate":
+            expected_modes.append("service_policy")
+        check(
+            props["approval_requirement"].get("enum") == expected_modes
+            and "default" not in props["approval_requirement"],
+            f"Closed approval modes without implicit authority {name}",
+        )
     acceptance = {t["id"]: t for t in load("acceptance.json")["tests"]}
     check(set(catalog["acceptance_ids"]) <= set(acceptance), "Task permission acceptance closure")
     check(

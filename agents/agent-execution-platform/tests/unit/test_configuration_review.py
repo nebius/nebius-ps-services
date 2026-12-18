@@ -425,6 +425,9 @@ def source_inputs(arguments):
         row["value"] for row in fixtures["fixtures"] if row["name"] == "DeploymentProfile-valid"
     )
     payload["metadata"]["name"] = arguments["expected_deployment_id"]
+    payload["spec"]["application_service_database_binding"]["deployment_id"] = arguments[
+        "expected_deployment_id"
+    ]
     for name in ("configuration_digest", "release_manifest_digest"):
         del payload["spec"][name]
     payload["spec"]["configuration_repositories"] = [

@@ -105,6 +105,7 @@ def qualification_record():
             "max_children": 0,
             "max_parallel_children": 0,
             "max_model_steps": 1,
+            "max_model_calls": 100,
         },
         "expires_at": "2030-01-01T02:00:00Z",
     }

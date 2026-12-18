@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import asdict
 from datetime import UTC, datetime
 from urllib.parse import quote
 
@@ -14,7 +15,6 @@ from starlette.responses import StreamingResponse
 
 from ai_support.cloud_workspaces.upload_commands import UploadCommands
 from ai_support.cloud_workspaces.upload_gc import UploadCollector
-from ai_support.cloud_workspaces.upload_spool import Spool
 from ai_support.cloud_workspaces.upload_store import UploadStore, validate_admission
 from ai_support.cloud_workspaces.upload_types import (
     IO_CHUNK_BYTES,
@@ -26,7 +26,9 @@ from ai_support.cloud_workspaces.upload_types import (
     VerifiedCustody,
     WriteIntent,
 )
+from ai_support.contracts import canonical_json
 from ai_support.domain import fail, identifier
+from ai_support.upload_spool import Spool
 
 
 class DownloadResponse(StreamingResponse):
@@ -50,12 +52,24 @@ class DownloadResponse(StreamingResponse):
                 await self.cleanup()
 
 
-def scan_intent(value):
-    return ScanIntent(**{**value, "deadline": datetime.fromisoformat(value["deadline"])})
-
-
-def custody(value):
-    return VerifiedCustody(**{**value, "version": StorageVersion(**value["version"])})
+def _same_source(selected, current):
+    """Keep one immutable original across transactions, independent of writer cleanup."""
+    for field in (
+        "principal_id",
+        "upload_id",
+        "file_id",
+        "artifact_id",
+        "object_version",
+        "expected_bytes",
+        "record",
+        "intent",
+        "custody",
+        "scan_intent",
+        "scan_handle",
+        "scan_observation",
+    ):
+        if canonical_json(selected[field]) != canonical_json(current[field]):
+            fail(409)
 
 
 def configure(profile, store_binding, scanner_binding, quota, domain, origin):
@@ -142,8 +156,11 @@ class WorkspaceUploads:
         )
         if not prepared["owned"]:
             return None
+        selected = row
         attempt, row = prepared["attempt"], prepared["row"]
         try:
+            if download:
+                _same_source(selected, row)
             spool = Spool(row["expected_bytes"])
             await run_in_threadpool(
                 self.commands.spooled,
@@ -172,7 +189,7 @@ class WorkspaceUploads:
                 if download:
                     result = await run_in_threadpool(
                         self.storage.read_verified,
-                        custody(row["custody"]),
+                        VerifiedCustody.from_record(row["custody"]),
                         spool.fd,
                         attempt["deadline"],
                     )
@@ -183,15 +200,26 @@ class WorkspaceUploads:
                         spool.fd,
                         attempt["deadline"],
                     )
-                quiescent = result.local_quiescent
+                quiescent = result.local_quiescent is True
             if result.state != "verified" or result.custody is None or not quiescent:
                 return None
-            verified = await run_in_threadpool(
-                spool.seal, result.custody.sha256, result.custody.bytes
-            )
+            if download and (
+                result.blocking_code is not None
+                or type(result.custody) is not VerifiedCustody
+                or type(result.custody.version) is not StorageVersion
+                or type(result.custody.bytes) is not int
+                or asdict(result.custody) != row["custody"]
+            ):
+                return None
+            try:
+                verified = await run_in_threadpool(
+                    spool.seal, row["intent"]["expected_sha256"], row["expected_bytes"]
+                )
+            except ValueError:
+                return None
             if download:
                 # Exact current source authority is checked again after the read.
-                await run_in_threadpool(self.check_download, request, scope, row["file_id"])
+                await run_in_threadpool(self.check_download, request, scope, row["file_id"], row)
             else:
                 await run_in_threadpool(
                     self.commands.custody, request, scope, row["upload_id"], result
@@ -303,7 +331,7 @@ class WorkspaceUploads:
                         self.commands.scan_prepare, request, scope, upload_id, worker
                     )
                     if attempt is not None:
-                        intent = scan_intent(row["scan_intent"])
+                        intent = ScanIntent.from_record(row["scan_intent"])
                         handle = ScanHandle(**row["scan_handle"]) if row["scan_handle"] else None
                         refused = False
                         if owned:
@@ -429,15 +457,17 @@ class WorkspaceUploads:
                 store, request, key, "complete_workspace_upload", value
             ), row
 
-    def check_download(self, request, scope, file_id):
+    def check_download(self, request, scope, file_id, selected=None):
         with self.commands.locked(request, scope, write=False) as (store, _):
             row = store.sources([file_id])[file_id]
             # A committed flag alone is not a public reference.
             if not store.db.execute(
-                "SELECT 1 FROM aep.workspace_revision_files WHERE tenant_id=%s AND application_project_id=%s AND cloud_workspace_id=%s AND file_id=%s LIMIT 1",
-                (*scope, file_id),
+                "SELECT 1 FROM aep.workspace_revision_files WHERE tenant_id=%s AND application_project_id=%s AND cloud_workspace_id=%s AND file_id=%s AND artifact_id=%s LIMIT 1",
+                (*scope, file_id, row["artifact_id"]),
             ).fetchone():
                 fail(404)
+            if selected is not None:
+                _same_source(selected, row)
             return row
 
     async def read_specification_document(self, request, scope, file_id):
@@ -455,7 +485,7 @@ class WorkspaceUploads:
             content = await run_in_threadpool(spool.read, 0, row["expected_bytes"])
             if len(content) != row["expected_bytes"]:
                 fail(503)
-            await run_in_threadpool(self.check_download, request, scope, file_id)
+            await run_in_threadpool(self.check_download, request, scope, file_id, row)
             if attempt["deadline"] <= datetime.now(UTC):
                 fail(410)
             return content
@@ -475,7 +505,7 @@ class WorkspaceUploads:
             while offset < row["expected_bytes"]:
                 if attempt["deadline"] <= datetime.now(UTC):
                     return
-                await run_in_threadpool(self.check_download, request, scope, file_id)
+                await run_in_threadpool(self.check_download, request, scope, file_id, row)
                 if attempt["deadline"] <= datetime.now(UTC):
                     return
                 content = spool.read(offset, IO_CHUNK_BYTES)

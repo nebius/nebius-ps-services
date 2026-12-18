@@ -1,0 +1,3 @@
+Rendered the {{ .Values.profile }} profile of the AEP product chart.
+Rendering does not establish installation, readiness, enrollment or recovery qualification.
+Namespace custody, release ownership and lifecycle receipts require their independent owners.

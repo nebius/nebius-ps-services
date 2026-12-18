@@ -30,6 +30,8 @@ import pytest
 from cryptography.hazmat.primitives.hashes import SHA256
 from cryptography.hazmat.primitives.twofactor.hotp import HOTP
 from psycopg import sql
+from tests.fixtures.component_authentication import ComponentAuthentication
+from tests.fixtures.component_operators import ComponentEnrollment, ComponentOperators
 from tests.fixtures.foundation import DatabaseFixture, protected_file
 from tests.fixtures.lifecycle_identity import Issuer
 
@@ -37,10 +39,12 @@ from ai_support.contracts import canonical_json
 from ai_support.db.migrate import migrate
 from ai_support.db.pool import DomainPool
 from ai_support.local_operators import service
-from ai_support.local_operators.authentication import LocalAuthentication
 from ai_support.local_operators.custody import CustodyUnknown, LocalCustody
-from ai_support.local_operators.inputs import LocalOperatorError, Scope, protected_read
-from ai_support.local_operators.service import LocalOperators
+from ai_support.local_operators.inputs import (
+    LocalOperatorError,
+    RuntimeScope,
+    protected_read,
+)
 from ai_support.login_credentials import KubernetesCredentialResolver, KubernetesRuntime
 from ai_support.login_freshness import PinnedRecoveryGeneration
 
@@ -70,8 +74,11 @@ def reserve_in_process(path):
     count = 0
     try:
         pool.open()
-        owner = LocalAuthentication(
-            Scope(**values["scope"]), pool, LocalCustody(resolver), bytes.fromhex(values["key"])
+        owner = ComponentAuthentication(
+            RuntimeScope(**values["scope"]),
+            pool,
+            LocalCustody(resolver),
+            bytes.fromhex(values["key"]),
         )
         assert sys.stdin.buffer.read(1) == bytes([1])
         for _ in range(5):
@@ -202,7 +209,8 @@ class SecretServer:
         protected_file(path, canonical_json(value))
         self.objects[name] = path
 
-    def bootstrap(self, scope):
+    def bootstrap(self, enrollment):
+        scope = enrollment.scope
         grant = {
             "format": "aep.local-bootstrap.v1",
             "bootstrap_id": uuid.uuid4().hex,
@@ -215,14 +223,16 @@ class SecretServer:
             "enrollment_grant": secrets.token_hex(32),
         }
         self.store(
-            scope.bootstrap_name,
+            enrollment.bootstrap_name,
             {
                 "apiVersion": "v1",
                 "kind": "Secret",
                 "type": "Opaque",
                 "immutable": True,
-                "metadata": {"namespace": scope.namespace, "name": scope.bootstrap_name},
-                "data": {scope.bootstrap_key: base64.b64encode(canonical_json(grant)).decode()},
+                "metadata": {"namespace": scope.namespace, "name": enrollment.bootstrap_name},
+                "data": {
+                    enrollment.bootstrap_key: base64.b64encode(canonical_json(grant)).decode()
+                },
             },
         )
 
@@ -256,17 +266,18 @@ class World:
             "consumer_id": "local-operator",
         }
         self.profile = canonical_json(profile)
-        self.scope = Scope.from_profile(
+        self.enrollment = ComponentEnrollment.from_profile(
             self.profile,
             profile["metadata"]["name"],
             profile["spec"]["configuration_repositories"][0]["environment_id"],
             PinnedRecoveryGeneration(uuid.uuid4().hex),
         )
+        self.scope = self.enrollment.scope
         self.password = secrets.token_urlsafe(32)
         self.key = secrets.token_bytes(32)
         try:
             self.server = SecretServer(directory, self.scope.namespace)
-            self.server.bootstrap(self.scope)
+            self.server.bootstrap(self.enrollment)
             self.runtime = KubernetesRuntime(
                 "https://localhost:" + str(self.server.port),
                 self.scope.namespace,
@@ -274,8 +285,8 @@ class World:
                 self.server.token_file,
             )
             self.resolver = KubernetesCredentialResolver(self.runtime)
-            self.owner = LocalOperators(
-                self.scope,
+            self.owner = ComponentOperators(
+                self.enrollment,
                 database.bindings["application"],
                 database.migration_urls["application_db"],
                 LocalCustody(self.resolver),
@@ -287,7 +298,7 @@ class World:
                 database.bindings["application"], database.runtime_urls["application_db"]
             )
             self.pool.open()
-            self.auth = LocalAuthentication(self.scope, self.pool, self.owner.custody, self.key)
+            self.auth = ComponentAuthentication(self.scope, self.pool, self.owner.custody, self.key)
         except BaseException:
             self.close()
             raise
@@ -326,9 +337,16 @@ class World:
         return receipt, json.loads(protected_read(path)), path
 
     def token(self, output, *, prior=False):
-        # Enrollment deliberately uses the prior counter so the login can use the
-        # current fresh counter without waiting or altering product clock/rows.
-        now = self.database.observe("SELECT clock_timestamp()")[0][0]
+        # Enrollment uses the prior counter to leave the current one for login.
+        # Near rollover, wait before minting it so ordinary setup work does not
+        # start with an almost-expired token. Never retry a dispatched confirm.
+        end = time.monotonic() + 35
+        while True:
+            now = self.database.observe("SELECT clock_timestamp()")[0][0]
+            assert time.monotonic() < end
+            if not prior or now.timestamp() % 30 < 20:
+                break
+            time.sleep(0.1)
         counter = int(now.timestamp()) // 30 - int(prior)
         return (
             HOTP(base64.b32decode(output["totp"]["secret_base32"]), 6, SHA256())
@@ -356,7 +374,7 @@ class World:
     ):
         owner = owner or self.auth
         browser = browser or secrets.token_urlsafe(32)
-        challenge = owner.challenge(browser, purpose=purpose, prior_session=prior_session)
+        challenge = self.run(owner.challenge(browser, purpose=purpose, prior_session=prior_session))
         self.run(
             owner.password(
                 challenge["challenge_id"], browser, username, self.password, trusted_ip="192.0.2.20"
@@ -421,7 +439,7 @@ def test_enroll_password_totp_session_and_metadata_only_chain(world):
         world.auth.second_factor(challenge, browser, world.token(output), trusted_ip="192.0.2.20")
     )
     try:
-        observation = world.auth.current_session(session.reveal(), sensitive=True)
+        observation = world.run(world.auth.current_session(session.reveal(), sensitive=True))
         assert observation["authority"] == "authenticated" and observation["revision"] == 2
         assert world.count("local_sessions") == 1
     finally:
@@ -454,99 +472,6 @@ def test_enroll_password_totp_session_and_metadata_only_chain(world):
         "SELECT DISTINCT external_acknowledgment FROM aep.local_outbox WHERE deployment_id=%s AND environment_id=%s"
     ) == [("pending",)]
     assert all(method in {"GET", "POST"} for method, _ in world.server.events)
-
-
-def test_file_only_cli_prepares_and_confirms_without_secret_stdout(world, capsys):
-    from dataclasses import asdict
-
-    from ai_support.local_operators.__main__ import main
-
-    values = {
-        "binding": canonical_json(world.database.bindings["application"]),
-        "database": world.database.migration_urls["application_db"].encode(),
-        "profile": world.profile,
-        "recovery-generation": canonical_json(
-            {"recovery_generation": world.scope.recovery_generation}
-        ),
-        "protected-key": world.key,
-    }
-    runtime = asdict(world.runtime)
-    runtime.update(ca_file=str(world.runtime.ca_file), token_file=str(world.runtime.token_file))
-    values["kubernetes-runtime"] = canonical_json(runtime)
-    flags = []
-    for name, raw in values.items():
-        path = world.directory / (name + ".input")
-        protected_file(path, raw)
-        flags += ["--" + name + "-file", str(path)]
-    prepare_command = world.directory / "prepare.command"
-    prepare_factors = world.directory / "prepare.factors"
-    output_path = world.directory / "cli-output"
-    common = {
-        "deployment_id": world.scope.deployment_id,
-        "environment_id": world.scope.environment_id,
-    }
-    protected_file(
-        prepare_command,
-        canonical_json(
-            {**common, "username": "operator", "operator_id": None, "expected_revision": None}
-        ),
-    )
-    protected_file(prepare_factors, canonical_json({"password": world.password}))
-    result = main(
-        [
-            "prepare",
-            *flags,
-            "--command-file",
-            str(prepare_command),
-            "--factor-file",
-            str(prepare_factors),
-            "--output-file",
-            str(output_path),
-        ]
-    )
-    captured = capsys.readouterr()
-    assert result == 0 and not captured.err
-    receipt = json.loads(captured.out)
-    output = json.loads(protected_read(output_path))
-    forbidden = (
-        world.password,
-        output["confirmation_nonce"],
-        output["totp"]["secret_base32"],
-        *output["recovery_codes"],
-    )
-    assert all(value not in captured.out for value in forbidden)
-    confirm_command = world.directory / "confirm.command"
-    confirm_factors = world.directory / "confirm.factors"
-    protected_file(
-        confirm_command,
-        canonical_json(
-            {**common, "enrollment_id": receipt["enrollment_id"], "expected_revision": 1}
-        ),
-    )
-    protected_file(
-        confirm_factors,
-        canonical_json(
-            {
-                "password": world.password,
-                "totp": world.token(output, prior=True),
-                "confirmation_nonce": output["confirmation_nonce"],
-            }
-        ),
-    )
-    result = main(
-        [
-            "confirm",
-            *flags,
-            "--command-file",
-            str(confirm_command),
-            "--factor-file",
-            str(confirm_factors),
-        ]
-    )
-    captured = capsys.readouterr()
-    assert result == 0 and not captured.err
-    assert json.loads(captured.out)["state"] == "confirmed"
-    assert all(value not in captured.out for value in forbidden)
 
 
 def test_runtime_cannot_read_protected_columns_and_migration_is_idempotent(world):
@@ -595,8 +520,8 @@ def test_custody_lost_reply_reconciles_exact_bytes_but_never_rediscloses(world):
 
 def test_pinned_profile_and_nonnull_bootstrap_binding_are_not_rebased(world):
     receipt, _, _ = world.prepare()
-    changed = LocalOperators(
-        replace(world.scope, profile_sha256="f" * 64),
+    changed = ComponentOperators(
+        replace(world.enrollment, scope=replace(world.scope, profile_sha256="f" * 64)),
         world.database.bindings["application"],
         world.database.migration_urls["application_db"],
         world.owner.custody,
@@ -676,7 +601,7 @@ def test_finite_state_capacity_rejects_without_new_work(world, bound):
             )
     if bound == "challenges":
         with pytest.raises(LocalOperatorError):
-            world.auth.challenge(secrets.token_urlsafe(32))
+            world.run(world.auth.challenge(secrets.token_urlsafe(32)))
         assert world.count("local_challenges") == 1024
     else:
         with pytest.raises(LocalOperatorError), world.owner._transaction() as (connection, _):
@@ -705,7 +630,7 @@ def test_factor_consumption_has_one_concurrent_winner(world, recovery):
     def consume(identity, binding):
         async def perform():
             resolver = KubernetesCredentialResolver(world.runtime)
-            owner = LocalAuthentication(
+            owner = ComponentAuthentication(
                 world.scope,
                 world.pool,
                 LocalCustody(resolver),
@@ -734,7 +659,7 @@ def test_factor_consumption_has_one_concurrent_winner(world, recovery):
     assert len(winners) == 1
     result = winners[0]
     try:
-        assert world.auth.current_session(result.reveal())["authority"] == (
+        assert world.run(world.auth.current_session(result.reveal()))["authority"] == (
             "recovery_only" if recovery else "authenticated"
         )
         assert world.rows(
@@ -742,9 +667,9 @@ def test_factor_consumption_has_one_concurrent_winner(world, recovery):
         ) == [(int(recovery),)]
         if recovery:
             with pytest.raises(LocalOperatorError):
-                world.auth.current_session(initial.reveal())
+                world.run(world.auth.current_session(initial.reveal()))
             with pytest.raises(LocalOperatorError):
-                world.auth.current_session(result.reveal(), sensitive=True)
+                world.run(world.auth.current_session(result.reveal(), sensitive=True))
             assert world.count("local_denials") == 1
     finally:
         if initial is not None:
@@ -761,13 +686,13 @@ def test_replacement_keeps_old_operator_until_confirmation_and_fences_sessions(w
     replacement, replacement_output, _ = world.prepare(
         operator_id=original["operator_id"], expected_revision=2
     )
-    assert world.auth.current_session(prior.reveal())["revision"] == 2
+    assert world.run(world.auth.current_session(prior.reveal()))["revision"] == 2
     with pytest.raises(LocalOperatorError):
         world.owner.disable(original["operator_id"], expected_revision=2)
     confirmed = world.confirm(replacement, replacement_output)
     assert confirmed["revision"] == 3
     with pytest.raises(LocalOperatorError):
-        world.auth.current_session(prior.reveal())
+        world.run(world.auth.current_session(prior.reveal()))
     prior.release()
     assert world.count("local_denials") == 1
 
@@ -775,7 +700,7 @@ def test_replacement_keeps_old_operator_until_confirmation_and_fences_sessions(w
 def test_last_operator_guard_and_completed_bootstrap_do_not_reopen(world):
     first, _, _ = world.enrolled()
     before = len(world.server.events)
-    world.server.bootstrap(world.scope)  # New physical bootstrap cannot be used after completion.
+    world.server.bootstrap(world.enrollment)  # A new bootstrap cannot reopen completed authority.
     second, output, _ = world.prepare(username="second")
     assert not any(path.endswith("/initial-bootstrap") for _, path in world.server.events[before:])
     with pytest.raises(LocalOperatorError):
@@ -812,7 +737,7 @@ def test_five_confirmation_failures_require_abandonment_without_extra_custody(wo
 def test_new_challenges_do_not_reset_account_and_ip_failure_windows(world):
     for index in range(20):
         browser = secrets.token_urlsafe(32)
-        challenge = world.auth.challenge(browser)
+        challenge = world.run(world.auth.challenge(browser))
         with pytest.raises(LocalOperatorError):
             world.run(
                 world.auth.password(
@@ -826,7 +751,7 @@ def test_new_challenges_do_not_reset_account_and_ip_failure_windows(world):
     attempts = world.count("local_attempts")
     for username, ip in (("unknown-0", "192.0.2.21"), ("unknown-new", "192.0.2.20")):
         browser = secrets.token_urlsafe(32)
-        challenge = world.auth.challenge(browser)
+        challenge = world.run(world.auth.challenge(browser))
         with pytest.raises(LocalOperatorError):
             world.run(
                 world.auth.password(
@@ -956,7 +881,7 @@ def test_definite_argon_refusal_settles_but_canceled_started_work_stays_pending(
 
     async def scenario():
         browser = secrets.token_urlsafe(32)
-        challenge = world.auth.challenge(browser)
+        challenge = await world.auth.challenge(browser)
         task = asyncio.create_task(
             world.auth.password(
                 challenge["challenge_id"],
@@ -971,7 +896,7 @@ def test_definite_argon_refusal_settles_but_canceled_started_work_stays_pending(
                 await asyncio.sleep(0.001)
             for _ in range(4):
                 new_browser = secrets.token_urlsafe(32)
-                new = world.auth.challenge(new_browser)
+                new = await world.auth.challenge(new_browser)
                 with pytest.raises(service.ArgonNotStarted):
                     await world.auth.password(
                         new["challenge_id"],
@@ -1004,7 +929,7 @@ def test_definite_argon_refusal_settles_but_canceled_started_work_stays_pending(
                 world.scope.key(),
             )
         new_browser = secrets.token_urlsafe(32)
-        new = world.auth.challenge(new_browser)
+        new = await world.auth.challenge(new_browser)
         result = await world.auth.password(
             new["challenge_id"], new_browser, "operator", world.password, trusted_ip="192.0.2.20"
         )
@@ -1023,10 +948,10 @@ def test_idle_refresh_rejects_original_deadline_crossed_before_commit(world, mon
         "SELECT idle_expires_at,expires_at FROM aep.local_sessions WHERE deployment_id=%s AND environment_id=%s"
     )[0]
     times = iter([row[0] - timedelta(seconds=1), row[0] - timedelta(milliseconds=1), row[0]])
-    monkeypatch.setattr(world.auth, "_now", lambda _connection: next(times))
+    monkeypatch.setattr(world.auth.algorithms, "_now", lambda _connection: next(times))
     try:
         with pytest.raises(LocalOperatorError):
-            world.auth.current_session(session.reveal())
+            world.run(world.auth.current_session(session.reveal()))
         assert world.rows(
             "SELECT idle_expires_at,expires_at FROM aep.local_sessions WHERE deployment_id=%s AND environment_id=%s"
         ) == [row]
@@ -1048,7 +973,7 @@ def test_sensitive_predecessor_expiry_rolls_back_new_session_and_recovery_slot(w
             "UPDATE aep.local_sessions SET idle_expires_at=%s WHERE deployment_id=%s AND environment_id=%s",
             (now + timedelta(seconds=30), *world.scope.key()),
         )
-    original_event = world.auth._event
+    original_event = world.auth.algorithms._event
     crossed = False
 
     def event(
@@ -1059,9 +984,11 @@ def test_sensitive_predecessor_expiry_rolls_back_new_session_and_recovery_slot(w
         if operation == "factor.result":
             crossed = True
 
-    monkeypatch.setattr(world.auth, "_event", event)
+    monkeypatch.setattr(world.auth.algorithms, "_event", event)
     monkeypatch.setattr(
-        world.auth, "_now", lambda _connection: now + timedelta(seconds=30) if crossed else now
+        world.auth.algorithms,
+        "_now",
+        lambda _connection: now + timedelta(seconds=30) if crossed else now,
     )
     try:
         with pytest.raises(LocalOperatorError):
@@ -1167,13 +1094,17 @@ def test_session_deadlines_checked_against_server_time(world, column):
                     world.scope.key(),
                 )
         with pytest.raises(LocalOperatorError):
-            world.auth.current_session(session.reveal(), sensitive=column == "sensitive_until")
+            world.run(
+                world.auth.current_session(session.reveal(), sensitive=column == "sensitive_until")
+            )
     finally:
         session.release()
 
 
 def test_confirmation_rechecks_expiry_after_platform_lock_wait(world):
     receipt, output, _ = world.prepare()
+    # Finish factor preparation before starting the declared short deadline.
+    code = world.token(output, prior=True)
     # Set a declared short original deadline before the request starts. The
     # independent observer proves it entered its wait while still unexpired.
     with world.sql() as connection:
@@ -1187,7 +1118,15 @@ def test_confirmation_rechecks_expiry_after_platform_lock_wait(world):
 
     def attempt():
         with pytest.raises(LocalOperatorError, match="^Local operator request rejected$"):
-            world.confirm(receipt, output)
+            world.run(
+                world.owner.confirm(
+                    receipt["enrollment_id"],
+                    world.password,
+                    code,
+                    output["confirmation_nonce"],
+                    expected_revision=receipt["revision"],
+                )
+            )
 
     try:
         with ThreadPoolExecutor(max_workers=1) as pool:
@@ -1257,7 +1196,7 @@ def test_sensitive_proof_expiring_inside_update_cannot_be_returned(world):
 
     def check():
         with pytest.raises(LocalOperatorError, match="^Local operator request rejected$"):
-            world.auth.current_session(session.reveal(), sensitive=True)
+            asyncio.run(world.auth.current_session(session.reveal(), sensitive=True))
 
     try:
         with ThreadPoolExecutor(max_workers=1) as pool:

@@ -31,7 +31,10 @@ Metadata-only review needs no checkout. Use [private review execution](private-r
 for all review validation or repair. Review never materializes aliases in the caller. Missing/deleted forks, collisions and identity drift stop.
 
 After the owner has committed and synchronized the clean target and the root
-has reviewed the complete final diff, invoke:
+has reviewed the complete final diff, apply the [description check](pr-description.md).
+For a repair, remove and verify any stale owned issue closers under the
+[issue-resolution contract](../../worktree/references/issue-resolution.md)
+before changing the head. A failed removal blocks that push. Then invoke:
 
 ```text
 python3 <commit>/scripts/commit_transaction.py publish-target \
@@ -60,8 +63,11 @@ Unknown or divergent effects retain the journal and block further repairs and
 closure until reconciled. Do not delete private state or mint a new grant to
 bypass that condition. Permission denial returns a blocker and the local patch.
 
+Branch and head readback do not verify PR text. Use the separate
+[metadata readback](command-reference.md#publish-and-verify) on the bound PR.
 Every later repair invalidates review and publication evidence. Re-review,
-publish and refresh CI on the new head before readiness. Completion records the
+publish, refresh CI and reconcile generated prose on the new head before
+readiness. Completion records the
 base repository's authoritative merged result even for forks; branch deletion
 remains separately authorized and must never target a same-named base branch.
 

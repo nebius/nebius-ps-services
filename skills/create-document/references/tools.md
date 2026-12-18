@@ -9,8 +9,8 @@ Direct library versions were checked against official package metadata on
 | Route | Python requirements | Additional capability |
 | --- | --- | --- |
 | HTML and HTML-derived PDF | scripts/requirements-html.txt and scripts/requirements-render.txt | Local Chromium/Chrome or Playwright's installed Chromium |
-| DOCX | scripts/requirements-docx.txt | LibreOffice for actual rendering |
-| PPTX | scripts/requirements-pptx.txt | LibreOffice for actual rendering |
+| DOCX | scripts/requirements-docx.txt and scripts/requirements-render.txt | LibreOffice for actual rendering |
+| PPTX | scripts/requirements-pptx.txt and scripts/requirements-render.txt | LibreOffice for actual rendering |
 | PDF page inspection | scripts/requirements-render.txt | None; PDFium is packaged by pypdfium2 |
 | Markdown/options/sync | Standard library | Intended Markdown viewer for visual checks |
 
@@ -27,14 +27,24 @@ select another installation. Playwright may use its own installed Chromium.
 No browser download is automatic. Do not silently install LibreOffice or alter
 global applications to remove a QA limitation.
 
+For Word reports, prepare the DOCX and render requirements together. A verified
+temporary LibreOffice distribution can supply `soffice` on the task's private
+`PATH`. Keep that environment for preflight, export and page inspection.
+Clean up task-owned mounts and files after review. If rendering is unavailable,
+hold the performance report and explain which capability is missing.
+
 ## Helper Commands
 
-Run from the skill folder with the chosen Python interpreter:
+Capture the invocation directory first. Run option resolution there using
+the absolute skill script path, or pass that directory as `cwd` to
+`resolve(options, cwd=invocation_dir, selections=choices)`. This preserves
+the user's checkout and relative paths even when staging files elsewhere.
+The remaining examples use paths relative to the skill folder.
 
 ```bash
-python scripts/resolve_options.py /absolute/task-directory/request.json
-python scripts/resolve_options.py /absolute/task-directory/preferences.json --normalize-only
-python scripts/resolve_options.py /absolute/task-directory/preferences.json --selections /absolute/task-directory/choices.json
+python /absolute/skill/scripts/resolve_options.py /absolute/task-directory/request.json
+python /absolute/skill/scripts/resolve_options.py /absolute/task-directory/preferences.json --normalize-only
+python /absolute/skill/scripts/resolve_options.py /absolute/task-directory/preferences.json --selections /absolute/task-directory/choices.json
 python scripts/preflight.py --format html,pdf
 python scripts/preflight.py --format docx,pdf --pdf-source docx
 python scripts/check_html.py /absolute/task-directory/report.html --screenshots /absolute/task-directory/new-previews --expect-text "Key finding"
@@ -46,8 +56,8 @@ python scripts/inspect_artifact.py /absolute/task-directory/report.docx
 
 Each helper has private `--help`; these are not additional skill flags.
 The first options command requires a brief with concrete format, style and
-applicable geometry. Alternatively normalize preferences, let the host select
-the missing settings, then validate with a separate choices file. Normalization
+applicable geometry after any performance defaults. Alternatively normalize
+preferences, select missing settings and validate with a separate choices file. Normalization
 alone is not authoring readiness. For explicit counts, inspect PDF/HTML print
 and Office-rendered PDF with `--expected-pages`; PPTX also supports a native
 slide-count check. DOCX XML alone cannot establish pagination.
