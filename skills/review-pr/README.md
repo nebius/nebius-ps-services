@@ -9,7 +9,7 @@
 3. Read the findings and CI results. If a repair changes the branch, verify
    the new head. Once review passes, continue with `$skills:merge-pr 123`.
 
-[Full workflow from branch to merge](../README.md#develop-a-change)
+[Full workflow from branch to merge](https://github.com/nebius/nebius-ps-services/blob/main/skills/README.md#develop-a-change)
 
 [The shared PR lifecycle](references/pr-lifecycle.md) aligns contribution assessment,
 status labels, failed-test repair, one replacement PR and independent issue

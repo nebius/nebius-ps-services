@@ -9,7 +9,7 @@
 3. When that child is ready, use `$skills:worktree integrate` with its name.
    Continue publication from the receiving task branch.
 
-[Full workflow from branch to merge](../README.md#develop-a-change)
+[Full workflow from branch to merge](https://github.com/nebius/nebius-ps-services/blob/main/skills/README.md#develop-a-change)
 
 Worktree manages explicitly requested full-repository linked Git worktrees.
 Creation, integration and removal retain their exact branch, ownership,

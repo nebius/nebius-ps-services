@@ -9,7 +9,7 @@
 3. Read the reported commit and status. When the task is ready for a PR,
    continue from the same worktree with `$skills:update-branch`.
 
-[Full workflow from branch to merge](../README.md#develop-a-change)
+[Full workflow from branch to merge](https://github.com/nebius/nebius-ps-services/blob/main/skills/README.md#develop-a-change)
 
 `commit` creates a fast local Git commit on the current branch without pushing.
 It inspects, stages, validates, commits, and reports status. Publishing belongs

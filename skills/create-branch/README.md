@@ -44,7 +44,7 @@ default before creating the feature. Read the reported branch, path and commit
 after a failure, since a Git hook can fail after creating a branch or checkout.
 
 Use the native Claude form `/skills:create-branch` in the plugin. Once work is
-ready, follow the [branch-to-merge workflow](../README.md#develop-a-change).
+ready, follow the [branch-to-merge workflow](https://github.com/nebius/nebius-ps-services/blob/main/skills/README.md#develop-a-change).
 
 To find an existing task again, run `git worktree list` in any checkout of the
 repository and open the path beside its branch. Git documents what each

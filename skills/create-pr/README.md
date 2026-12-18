@@ -10,7 +10,7 @@
 3. Read back the PR number, base and head. Continue with `$skills:review-pr`
    and that PR number if review is still pending.
 
-[Full workflow from branch to merge](../README.md#develop-a-change)
+[Full workflow from branch to merge](https://github.com/nebius/nebius-ps-services/blob/main/skills/README.md#develop-a-change)
 
 Ordinary publication uses the transaction owner's
 [bound PR intake and publication](references/pr-publication.md). Existing PRs

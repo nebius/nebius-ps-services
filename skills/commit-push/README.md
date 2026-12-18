@@ -9,7 +9,7 @@
 3. Enter `$skills:create-pr` from this worktree when ready for review. The normal
    create-PR workflow can publish the branch itself, so this explicit push is optional.
 
-[Full workflow from branch to merge](../README.md#develop-a-change)
+[Full workflow from branch to merge](https://github.com/nebius/nebius-ps-services/blob/main/skills/README.md#develop-a-change)
 
 `commit-push` commits all current local changes across the whole Git
 repository on the active non-default feature branch and pushes that branch to

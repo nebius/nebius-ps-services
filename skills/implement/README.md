@@ -13,7 +13,7 @@
 4. Review and test the result. Use `$skills:commit` for any pending changes,
    then `$skills:update-branch` before creating the PR.
 
-[Full workflow from branch to merge](../README.md#develop-a-change)
+[Full workflow from branch to merge](https://github.com/nebius/nebius-ps-services/blob/main/skills/README.md#develop-a-change)
 
 Implement is an explicit coding skill for the active Codex or Claude session.
 One lead implements the accepted request or plan with the selected project in a

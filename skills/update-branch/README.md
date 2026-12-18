@@ -9,7 +9,7 @@
 3. Read the update result. Resolve any reported conflict, rerun the affected
    checks, then use `$skills:create-pr` from this worktree.
 
-[Full workflow from branch to merge](../README.md#develop-a-change)
+[Full workflow from branch to merge](https://github.com/nebius/nebius-ps-services/blob/main/skills/README.md#develop-a-change)
 
 `update-branch` merges the latest `origin` default branch into your current local
 feature branch, preserving its commits and keeping you on the same branch.

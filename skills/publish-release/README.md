@@ -10,7 +10,7 @@
 3. Follow the release qualification and tag workflow. A completed publication
    reports the release URL and verification of the expected downloaded assets.
 
-[Full workflow from branch to merge](../README.md#develop-a-change)
+[Full workflow from branch to merge](https://github.com/nebius/nebius-ps-services/blob/main/skills/README.md#develop-a-change)
 
 Publish a GitHub Release with one invocation. The skill commits current work,
 pushes and merges its PR through repository protections, tags the verified merged
