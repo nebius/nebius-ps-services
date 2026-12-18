@@ -48,8 +48,10 @@ Read back additions before clearing stale statuses and verify the final set.
 Keep unrelated labels, including `reviewed`, outside this reconciliation.
 Report missing catalog entries and partial effects separately. No catalog
 administration runs during review. Recheck both revisions and discussion before
-publication. Reuse one verified bot summary, protect edits and check uncertain
-writes before retrying. Passing evidence remains separate from feedback.
+publication. Keep the bot summary's existing format and verify its author and
+last editor before updating it. Check uncertain writes before retrying.
+Related issue discussions share a 100-page limit and a 700,000-byte evidence
+budget. A limit reached before collection finishes blocks the review. Passing evidence remains separate from feedback.
 
 If `blocked` is missing, withhold its reasons and clear stale workflow labels.
 Report the catalog gap once. Retry only unverified changes to available labels.

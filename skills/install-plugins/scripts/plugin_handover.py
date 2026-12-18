@@ -14,7 +14,7 @@ if __name__ == "__main__":
 
 from plugin_native import InstallError, Native, local_package, regular, selector
 from plugin_payload import snapshot, verify_source
-from plugin_state import authorized, refused, unique_fields
+from plugin_state import authorized, refused, run_json_command, unique_fields
 
 
 def select_application(inst, args, native):
@@ -73,13 +73,12 @@ def coordinate(inst, args, native):
     if not env["PATH"] or not Path(env.get("HOME", "")).is_absolute():
         raise refused("APPLICATION_TRUST")
     try:
-        result = subprocess.run(
+        returncode, output = run_json_command(
             [sys.executable, "-IB", str(Path(__file__).resolve()), plugin, expected.source_digest,
              "update" if args.update else "install"],
-            cwd=root, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=1200)
-        if result.returncode or len(result.stdout) > 1024 * 1024:
+            root, env, timeout=1200, max_bytes=1024 * 1024)
+        if returncode:
             raise refused()
-        output = json.loads(result.stdout, object_pairs_hook=unique_fields)
         if not isinstance(output, dict) or output.get("agent") != "codex" or output.get("action") != "install":
             raise refused()
         rows = output["results"]

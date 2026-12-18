@@ -90,21 +90,26 @@ def _run_phase(native, root, phase, before):
     argv = [sys.executable, "-I", "-B", str(script), phase]
     if before is not None:
         argv.append(json.dumps(before, separators=(",", ":")))
+    return run_json_command(argv, root, env, timeout=120, max_bytes=1024)
+
+
+def run_json_command(argv, root, env, *, timeout, max_bytes):
+    """Read a bounded protocol reply and discard untrusted diagnostics."""
     with subprocess.Popen(argv, cwd=root,
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL, env=env, start_new_session=True) as child:
         try:
-            deadline = time.monotonic() + 120
+            deadline = time.monotonic() + timeout
             raw = bytearray()
             while True:
                 left = deadline - time.monotonic()
                 if left <= 0 or not select.select([child.stdout], [], [], left)[0]:
                     raise TimeoutError
-                data = os.read(child.stdout.fileno(), 1025 - len(raw))
+                data = os.read(child.stdout.fileno(), min(65536, max_bytes + 1 - len(raw)))
                 if not data:
                     break
                 raw.extend(data)
-                if len(raw) > 1024:
+                if len(raw) > max_bytes:
                     raise refused()
             child.wait(timeout=max(0, deadline - time.monotonic()))
         except (InstallError, OSError, ValueError, subprocess.TimeoutExpired, KeyboardInterrupt):

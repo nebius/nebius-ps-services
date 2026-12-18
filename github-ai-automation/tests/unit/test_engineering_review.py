@@ -185,6 +185,9 @@ class Evidence:
             return [{"id": 5, "conclusion": "success"}]
         return []
 
+    def page_chunks(self, path, **kwargs):
+        yield self.pages(path)
+
     def request(self, path, **kwargs):
         assert path in {"issues/12", "issues/13"} and kwargs == {"absent": True}
         return {"id": 10, "title": "Related", "state": "open"}
@@ -213,6 +216,22 @@ def test_discussion_threads_and_plain_links_never_expand_closure_scope():
     api.repeated = True
     with pytest.raises(Blocked, match="REVIEW_DISCOVERY_INCOMPLETE"):
         review_context.threads(api, 2)
+
+
+def test_related_comment_budget_stops_before_fetching_more_evidence():
+    class Oversized(Evidence):
+        def page_chunks(self, path, **kwargs):
+            assert path == "issues/12/comments" and kwargs["max_pages"] == 100
+            yield [{"id": 1, "user": {"id": 2, "type": "User"}, "body": "x" * 700_000}]
+            pytest.fail("requested another page after the evidence budget was exhausted")
+
+    with pytest.raises(Blocked, match="RELATED_CONTEXT_TOO_LARGE"):
+        review_context.related(
+            Oversized(),
+            2,
+            dict(title="#12 #13", body="", comments=[], reviews=[], review_comments=[]),
+            [],
+        )
 
 
 class Comments(GitHub):
@@ -268,6 +287,29 @@ def test_uncertain_post_retry_and_edited_summary():
         api.comment(2, "REVIEW_COMPLETE")
     assert api.writes == ["POST", "PATCH"]
     assert api.comments[0]["user"]["id"] == 9
+
+
+def test_update_preserves_deployed_summary_format_and_checks_edit_ownership():
+    api = Comments()
+    api.comments.append(
+        {
+            "id": 4,
+            "node_id": "bot-comment",
+            "user": {"id": 41898282},
+            "body": "<!-- github-ai-automation -->\nAutomation result: **PENDING**.\n",
+        }
+    )
+    api.editor = "human"
+    with pytest.raises(Blocked, match="COMMENT_EDITED_OR_UNVERIFIED"):
+        api.comment(2, "REVIEW_COMPLETE")
+    assert not api.writes
+    api.editor = "bot"
+    api.comment(2, "REVIEW_COMPLETE")
+    assert api.writes == ["PATCH"]
+    assert (
+        api.comments[-1]["body"]
+        == "<!-- github-ai-automation -->\nAutomation result: **REVIEW_COMPLETE**.\n"
+    )
 
 
 def test_large_feedback_keeps_blocker_and_question():

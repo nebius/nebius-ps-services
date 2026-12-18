@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Include the declared access catalogs, migration data, schemas and support
+  instructions in the backend image wheel.
+
 - Update the Temporal frontend’s Go dependencies, including the YAML and zstd
 decoder fixes. Use OpenTelemetry core and SDK 1.46.0 with the logs API
 required by Temporal Server 1.32.2.

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Preserve the existing bot summary format while verifying edit ownership,
+  and bound related issue pagination and comment data before evaluation.
+
 - Package the shared engineering review and current issue adviser. Bind
   structured intent, solution, implementation and research evidence to the
   frozen candidate. Preserve advisory feedback separately from corrections.

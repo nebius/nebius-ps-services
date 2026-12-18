@@ -83,15 +83,17 @@ class GitHub:
             ) from None
 
     def pages(self, path: str, *, field: str | None = None):
-        result = []
-        for page in range(1, 101):
+        return [row for chunk in self.page_chunks(path, field=field) for row in chunk]
+
+    def page_chunks(self, path: str, *, field: str | None = None, max_pages: int = 100):
+        for page in range(1, max_pages + 1):
             value = self.request(f"{path}{'&' if '?' in path else '?'}per_page=100&page={page}")
             chunk = value[field] if field else value
             if not isinstance(chunk, list):
                 raise Blocked("GITHUB_RESPONSE_INVALID")
-            result.extend(chunk)
+            yield chunk
             if len(chunk) < 100:
-                return result
+                return
         raise Blocked("GITHUB_PAGINATION_LIMIT")
 
     def candidate(self, number: int):
@@ -231,8 +233,7 @@ class GitHub:
             )
         marker = "<!-- github-ai-automation -->"
         text = f"{origin}Automation result: **{code}**.\n{detail}"
-        checksum = hashlib.sha256(text.encode()).hexdigest()
-        body = f"{marker}\n<!-- summary-sha256:{checksum} -->\n{text}"
+        body = f"{marker}\n{text}"
         path = f"issues/{number}/comments"
 
         def summaries():
@@ -257,12 +258,7 @@ class GitHub:
                 if self.request(target) != current:
                     raise Blocked("COMMENT_CHANGED")
                 return
-            parts = prior.split("\n", 2)
-            if len(parts) != 3 or parts[1] != (
-                "<!-- summary-sha256:" + hashlib.sha256(parts[2].encode()).hexdigest() + " -->"
-            ):
-                raise Blocked("COMMENT_EDITED_OR_UNVERIFIED")
-            # A visible marker or checksum alone cannot authenticate a human edit.
+            # Verify authorship and edit provenance at GitHub before replacing the summary.
             node = self.graphql(
                 """query SummaryEditor($id: ID!) {
                   node(id: $id) { ... on IssueComment {

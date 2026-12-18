@@ -1,5 +1,6 @@
 """Read-only supporting evidence. Only closing links can confer issue scope."""
 
+import json
 import re
 
 from .contracts import Blocked, digest
@@ -57,6 +58,8 @@ def related(api, number, discussion, closing):
             if len(refs) > 50:
                 raise Blocked("RELATED_CONTEXT_TOO_LARGE")
     result = []
+    remaining_pages = 100
+    remaining_bytes = 700_000
     for repository, target in sorted(refs):
         ref = {"repository": repository, "number": target}
         if repository != api.repository.casefold():
@@ -66,20 +69,28 @@ def related(api, number, discussion, closing):
         if not issue:
             result.append({**ref, "unavailable": "missing or inaccessible"})
         elif "pull_request" not in issue:
-            result.append(
-                {
-                    **ref,
-                    "id": issue["id"],
-                    "state": issue["state"],
-                    "title": issue["title"],
-                    "body": issue.get("body") or "",
-                    "discussion": [
-                        {"id": row["id"], "body": row.get("body"), "actor": row["user"]["id"]}
-                        for row in api.pages(f"issues/{target}/comments")
-                        if row.get("user", {}).get("type") == "User"
-                    ],
-                }
-            )
+            item = {
+                **ref,
+                "id": issue["id"],
+                "state": issue["state"],
+                "title": issue["title"],
+                "body": issue.get("body") or "",
+                "discussion": [],
+            }
+            remaining_bytes -= len(json.dumps(item).encode())
+            if remaining_bytes < 0 or remaining_pages == 0:
+                raise Blocked("RELATED_CONTEXT_TOO_LARGE")
+            for page in api.page_chunks(f"issues/{target}/comments", max_pages=remaining_pages):
+                remaining_pages -= 1
+                for row in page:
+                    if row.get("user", {}).get("type") != "User":
+                        continue
+                    comment = {"id": row["id"], "body": row.get("body"), "actor": row["user"]["id"]}
+                    remaining_bytes -= len(json.dumps(comment).encode()) + 2
+                    if remaining_bytes < 0:
+                        raise Blocked("RELATED_CONTEXT_TOO_LARGE")
+                    item["discussion"].append(comment)
+            result.append(item)
     return result
 
 

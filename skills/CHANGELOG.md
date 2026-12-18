@@ -4,6 +4,9 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Bound plugin coordinator output while the process is running. Include all
+  Implement test modules in workflow CI.
+
 - Allow literal worktree listings among other local reads, and recognize
   bounded Implement source searches with repeated quoted patterns and multiple
   explicit files. Heartbeat origin errors identify the enclosing Git worktree

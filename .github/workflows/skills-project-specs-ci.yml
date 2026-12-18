@@ -519,8 +519,7 @@ jobs:
           python -B commit/scripts/test_commit_push_current.py
           python -B -m unittest discover -s publish-release/scripts -p 'test_release_*.py'
           python -B -m unittest discover -s withdraw-release/scripts -p 'test_*.py'
-          python -B implement/scripts/test_implement_contract.py
-          python -B implement/scripts/test_dispatch_heartbeat.py
+          python -B -m unittest discover -s implement/scripts -p 'test_*.py'
           python -B implement-test/scripts/test_verify_implement.py
           python -B implement-test/scripts/test_implement_test_contract.py
           python -B project-agent-instructions/scripts/test_project_agent_instructions.py

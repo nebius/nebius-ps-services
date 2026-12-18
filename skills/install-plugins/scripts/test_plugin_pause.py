@@ -369,6 +369,21 @@ class PauseTests(unittest.TestCase):
         self.assertEqual(row["mcp_pause"]["status"], "restored")
 
 
+class ProtocolOutputTests(unittest.TestCase):
+    def test_stderr_is_discarded_and_stdout_is_bounded_before_exit(self):
+        import sys
+
+        with tempfile.TemporaryDirectory() as root:
+            def run(script):
+                return plugin_state.run_json_command(
+                    [sys.executable, "-Ic", script], root, {}, timeout=5, max_bytes=64
+                )
+
+            self.assertEqual(run("import os; os.write(2, b'x' * 100000); print('{}')"), (0, {}))
+            with self.assertRaises(InstallError):
+                run("import os,time; os.write(1, b'x' * 65); time.sleep(10)")
+
+
 class CoordinatedInstallTests(unittest.TestCase):
     def setUp(self):
         import os

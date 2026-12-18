@@ -10,8 +10,9 @@ image execution, package availability, vulnerability status or release approval.
 ## Package construction
 
 Use the AEP project root as the build context. `Dockerfile.dockerignore` is a
-closed allowlist of package metadata, the license, ordinary Python source and the
-six declared JSON resources. It includes the local deployment peer's
+closed allowlist of package metadata, the license, ordinary Python source and
+the JSON and support-skill Markdown resources declared in package metadata.
+It includes the local deployment peer's
 `pyproject.toml` for lock validation. It excludes Git, environments, dependency caches,
 credentials, test trees, frontend assets and generated version/lock resources.
 The existing `src/_aep_build.py` embeds the exact root `uv.lock` in the ordinary
