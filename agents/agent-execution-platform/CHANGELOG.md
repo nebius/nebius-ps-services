@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Set the timeout for every AEP GitHub Actions job to six hours. The portable
+  validation suite previously had a 75-minute limit.
+
 - Preserve the first disconnect review opened on a saved reservation and show
   the outcome of model validation started as soon as its control becomes available.
 

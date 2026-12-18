@@ -18884,7 +18884,7 @@
         "source": "docs/design.md"
       },
       "FEAT-025": {
-        "definition_sha256": "393199de149bd9533fef1bbbf429c4ac2e64bfeb45e19e6366f751e7a1ed655f",
+        "definition_sha256": "2f694c668b6003b807d77aea7e4ecee619543ea43593dd3243bdb5df078676f7",
         "first_packages": [],
         "locator": "#feat-025-operations-ha-and-recovery",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18892,7 +18892,7 @@
         "source": "docs/design.md"
       },
       "FEAT-026": {
-        "definition_sha256": "601ae2cc442aeb8dbc7a3fd0d2a06df7972ccb9fe209edcc632313ca0e0427d7",
+        "definition_sha256": "1b2febbcaa6f53b728a9b257e6a03417f121118dbd77c6389307c7bceac9bdbb",
         "first_packages": [],
         "locator": "#feat-026-packaging-configuration-and-deployment",
         "original_definition_relation": "no-retained-direct-definition",
@@ -55024,7 +55024,7 @@
         "source": "docs/requirements.md"
       },
       "REQ-026": {
-        "definition_sha256": "ccfd2aef711e72f44f6abe4df5937176bd888c30cf8560d0f18f5704de88d9b2",
+        "definition_sha256": "3f833c23e54cd7b80bc4910de45414e87439a0b91149f9626310b1e41b30f958",
         "first_packages": [],
         "locator": "#req-026-packaging-configuration-and-deployment",
         "original_definition_relation": "no-retained-direct-definition",
@@ -121369,7 +121369,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "6e36f7f9e59fadcc294a01f7499cb955e49dc13859ac713d0e730a2df082032f",
+      "sha256": "ab24388fe898485cb11440b6cb9275bce19148e6b36e57a65c653f5aa3843a08",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -121382,7 +121382,7 @@
         "SLICE-179"
       ],
       "unit_count": 4505,
-      "unit_manifest_sha256": "2a424e803d7971a10d9a9de2fa7f4c44a04724c5f7ef5ef4667428bf41bcbf34"
+      "unit_manifest_sha256": "90094c2929853ea475597dcbd5bcd86b3980f47e7d8df690cf1a8a8ab3993acf"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -127047,7 +127047,7 @@
       ],
       "role": "canonical-requirements",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "67046a79e25b1ea5720f33084f07081c8c7dfa6af32c26f5a9660175bb49703e",
+      "sha256": "41961b1b41c2e8c48c48501bd5aa32757268cc05f87e1fb3ce73e6f9ebc23e91",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -127060,7 +127060,7 @@
         "SLICE-179"
       ],
       "unit_count": 778,
-      "unit_manifest_sha256": "bd02d6910b99ee3c470e3cf9c6d38fafb07893afad2397ed98bce321f872a001"
+      "unit_manifest_sha256": "ca85295d6bd6c1b4d5cb9c16f3b604f19bd0d1a4c57590a7b5ae17748a319bf3"
     }
   },
   "summary": {

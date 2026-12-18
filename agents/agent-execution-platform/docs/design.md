@@ -15901,7 +15901,7 @@ adapter.
 <!-- /FEATURE: FEAT-025 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=156 -->
+<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=157 -->
 ### FEAT-026: Packaging configuration and deployment
 
 #### Requirements Covered
@@ -15919,7 +15919,9 @@ No implemented path existed in this target at intake.
 
 Build a signed immutable artifact closure, exact runtime profiles and
 one ownership-aware product chart with separate trusted runtime and credential-free
-execution Pods. No mutable tag authority, shared unrelated-Run coordinator or
+execution Pods. The AEP GitHub Actions workflow sets a 360-minute timeout on each
+hosted job for PR, main-branch and post-merge validation.
+No mutable tag authority, shared unrelated-Run coordinator or
 duplicate installer ownership; deployment bindings are external inputs.
 
 #### Selected Option

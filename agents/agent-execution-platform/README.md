@@ -1970,7 +1970,9 @@ artifacts, frontend and design tooling. It excludes local-network/Docker trials;
 `make check` retains those integration checks and needs qualified local fixture
 images. Dependency setup and artifact build isolation may use package indexes.
 Backend resource-policy tests import the design validator from its source tree.
-The hosted portable suite has a 75-minute limit.
+Each job in the AEP GitHub Actions workflow has a six-hour (360-minute)
+timeout, including the portable suite. A successful job finishes as soon as
+its checks complete. [GitHub Actions limits](https://docs.github.com/en/actions/reference/limits)
 After reviewing dependency updates, reconcile the affected fingerprints in
 `tools/prompt-cache-validation/check.py` and run
 `tests/unit/test_prompt_cache_driver_inputs.py`. Updated inputs require fresh
