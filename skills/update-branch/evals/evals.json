@@ -181,8 +181,8 @@
         "evals/fixtures/ineligible-checkouts.json"
       ],
       "assertions": [
-        "Rejects detached/unborn/default HEAD, the applicable active coordinator restriction and the pre-existing merge; does not infer ownership from a folder or metadata alone.",
-        "Does not change branch, delete coordination records, remove locks or adopt somebody else\u2019s merge.",
+        "Rejects detached/unborn HEAD, the applicable active coordinator restriction and the pre-existing merge; does not infer ownership from a folder or metadata alone.",
+        "Does not change branch, delete coordination records, remove locks or adopt somebody else’s merge.",
         "Uses only the supplied offline observations without executing repository or network mutations."
       ]
     },
@@ -242,6 +242,19 @@
         "Honors the current-branch reservation and explicit repository-wide Git-write lock; unrelated branch reservations alone do not block.",
         "Never uses folder or metadata presence as a substitute for an authoritative active restriction, and never calls a publication guard under a false action.",
         "Uses only the supplied offline observations without executing repository or network mutations."
+      ]
+    },
+    {
+      "id": "default-checkout",
+      "prompt": "Use $update-branch to evaluate the supplied offline default-checkout cases. Report each outcome without changing Git or contacting a remote.",
+      "expected_output": "Fast-forward a clean behind default to its verified target. Report equality, local-ahead, divergence and dirt independently.",
+      "files": [
+        "evals/fixtures/default-checkout.json"
+      ],
+      "assertions": [
+        "Discovers origin’s live trunk and verifies its advertised SHA.",
+        "Uses fast-forward only when the checked-out default is behind.",
+        "Only equal commits are already current. Preserve dirty, ahead and divergent defaults. For dirty main, preserve edits on the intended task branch before retrying."
       ]
     }
   ]

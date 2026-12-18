@@ -1,6 +1,6 @@
 ---
 name: update-branch
-description: "Use only when the user explicitly asks to update the current local feature branch from origin's default branch. Merge in place in a clean ordinary checkout; no branch switching, rebase, push, or feature-upstream sync."
+description: "Use only when explicitly asked to update the current checkout from origin's default. Fast-forward the default branch or integrate the verified default into a feature branch."
 disable-model-invocation: true
 ---
 
@@ -22,7 +22,7 @@ authorization.
 
 ## Usage
 
-- `$update-branch`: merge origin's default into the checked-out feature branch.
+- `$update-branch`: on the default branch, fast-forward to origin’s verified tip. On a feature branch, merge the verified default into the checked-out branch.
 - `$update-branch -h` or `$update-branch --help`: show help only.
 
 No positional arguments. No additional public flags.
@@ -31,8 +31,9 @@ No positional arguments. No additional public flags.
 
 Use `$update-branch` in Codex, `/update-branch` in Claude Code, or
 `/skills:update-branch` in the Claude plugin. Requires Git and existing origin
-access. Invocation authorizes this local merge and clear conflict resolutions,
-including a merge commit when needed. Honor host mode, project rules and hooks.
+access. On a feature branch, invocation authorizes a local merge and clear
+conflict resolutions, including a merge commit when needed. On the default
+branch it authorizes a fast-forward only. Honor host mode, project rules and hooks.
 Do not route through commit transactions or request another routine approval.
 
 Use Git directly for the update and the existing read-only ownership check. No custom state,
@@ -52,9 +53,10 @@ git --no-optional-locks status --porcelain=v1 -z --untracked-files=all --ignore-
 ```
 
 Stop for any staged, unstaged or untracked changes, including dirty submodules.
-Tell the user: "Review, stage, and commit your work, then rerun `$update-branch`
-once the working directory is clean." For dirty submodules, resolve their local
-work first. Do not stage or commit existing work automatically.
+For a feature branch, tell the user to review and commit their work there.
+For the default branch, ask the user to preserve their edits on the intended
+task branch and retry when the default checkout is clean. Do not stage,
+move or discard existing work. Resolve dirty submodule work in its own checkout.
 Resolve operation paths through `git rev-parse --git-path`; stop for existing
 merge, rebase/am, cherry-pick, revert, sequencer or bisect state. Do not remove
 locks or repair somebody else's operation. Reject detached or unborn HEAD.
@@ -80,8 +82,8 @@ Require the named remote `origin`; never choose another remote silently.
 Query `git ls-remote --symref origin HEAD`. Require one symbolic target under
 `refs/heads/`, validate its branch name, and record it as `update_default`.
 From the same advertisement, validate the one full commit OID for `HEAD`
-and freeze it as `update_target`. Stop on missing or ambiguous output or if
-currently on the default branch.
+and freeze it as `update_target`. Stop on missing or ambiguous output. Compare the full current ref with
+`refs/heads/$update_default` to select default or feature behavior.
 
 Fetch only that branch, with quoted values and no configured refmap side effects:
 
@@ -100,7 +102,24 @@ deepen, force history, or merge the current branch's separate upstream.
 ### 3. Merge in place
 
 Recheck eligibility, branch and starting HEAD immediately before merging.
-If the frozen target is already an ancestor of HEAD, verify and report no-op.
+**On the default branch**, check for a rebase or bisect that reserves this ref
+in another worktree, including a detached rebase with scheduled ref updates.
+Check for hidden index entries (assume-unchanged or
+skip-worktree), unsafe branch merge options, a pending operation and dirty
+submodules as well as ordinary changes. Check exact equality first. Equal commits
+are already current. If HEAD is ahead or has diverged, report that reason and
+stop. Only if HEAD is an ancestor of the verified target run:
+
+```bash
+git merge --ff-only --no-autostash --no-overwrite-ignore "$update_target"
+```
+
+Confirm the full branch ref, exact target SHA, clean index and files, and no
+pending operation. An ignored-file collision or other refusal must be reported.
+This completes the default-branch action.
+
+**On a feature branch**, if the frozen target is already an ancestor of HEAD,
+verify and report no-op.
 Otherwise use the frozen commit, allowing fast-forward or a normal merge commit:
 
 ```bash

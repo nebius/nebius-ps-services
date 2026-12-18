@@ -10,6 +10,10 @@
 3. Read back the PR number, base and head. Continue with `$skills:review-pr`
    and that PR number if review is still pending.
 
+After a confirmed ordinary merge, read the local default refresh outcome.
+If it was skipped, resolve the reported reason in the default checkout and run
+`$skills:update-branch` there.
+
 [Full workflow from branch to merge](https://github.com/nebius/nebius-ps-services/blob/main/skills/README.md#develop-a-change)
 
 Ordinary publication uses the transaction owner's

@@ -35,7 +35,9 @@ cap increase or dispatch authority is introduced. See the
    head and PR number. One PR covers the complete branch diff.
 5. Enter `$skills:review-pr 123` with that PR number. Resolve required findings
    and check CI on the current head. Once review passes, enter `$skills:merge-pr 123`.
-6. Read the merge and local checkout results. Start your next task from its
+6. Check the automatic local default refresh. If it was skipped, resolve the
+   reported reason and run `$skills:update-branch` in the default checkout.
+   Start your next task from its
    project folder. Two independent VPN and cxcli fixes each get a worktree and
    a PR. A VPN feature that needs a cxcli change and shared tests can ship in one PR.
 
@@ -299,7 +301,7 @@ Plugin invocation uses `/skills:skill-name`; local Claude skills use
 | `publish-release` | Explicit only | Publish a GitHub Release in one resumable invocation: commit current work, locally review/fix its PR, use protected Actions merge, tag and verify assets. |
 | `github-issues` | Implicit or explicit | Assess/triage product issues; save requested plans or close justified issues within requested effect authority. |
 | `review-pr` | Explicit only | Review a GitHub pull request, fixing safe issues in generic mode. |
-| `update-branch` | Explicit only | Merge origin’s live default into the clean feature branch in its registered task checkout. Protect managed lanes and duplicate registrations. |
+| `update-branch` | Explicit only | Update the current clean checkout from origin’s default. Fast-forward the default branch or integrate the default into the feature branch. |
 | `worktree` | Explicit only | Create full-repository children from the exact clean local feature branch, integrate committed child work through a recoverable validated merge, and remove only with exact local proof. |
 
 ### Project Engineering
@@ -1195,12 +1197,11 @@ outcomes remain separate; see the
 
 ### `update-branch`
 
-`$update-branch` discovers origin’s current default branch, fetches it and merges
-its exact commit into the current feature branch. It requires a clean ordinary
-checkout, preserves commits and hooks, resolves clear conflicts with focused
-checks, and verifies the final branch and ancestry. It never switches, rebases,
-stashes or pushes. If local changes block the update, review, stage, and commit
-your work, then rerun the skill once the checkout is clean.
+Run `$skills:update-branch` in the checkout you want to update. On the default
+branch it fast-forwards to the verified remote tip. On a feature branch it
+integrates that tip and checks any conflict resolutions. If the default checkout
+has local edits, preserve them on the intended feature branch before retrying
+from a clean default. The skill reports local-ahead or divergent history.
 Worktree eligibility uses exact current-branch registrations: unrelated worktrees,
 container folders and metadata alone do not block. Applicable active workflow
 restrictions remain binding.

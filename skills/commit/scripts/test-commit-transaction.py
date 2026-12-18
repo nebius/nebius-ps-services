@@ -2637,18 +2637,133 @@ class CheckoutCompletionTest(TransactionFixture):
         )
         self.assertEqual(git(self.root, "branch", "--show-current"), "feature/test")
 
-    def test_foreign_worktree_default_is_skipped(self):
+    def registered_default(self):
         self.remote_fixture()
-        foreign = self.base / "foreign"
+        foreign = self.base / "other checkout"
         git(self.root, "worktree", "add", str(foreign), "trunk")
         self.squash_remote()
         self.record_merge()
+        return foreign
+
+    def test_registered_default_advances_its_index_and_files(self):
+        foreign = self.registered_default()
         result = self.complete()
-        self.assertEqual(
-            result["updates"]["refs/heads/trunk"]["status"], "foreign-worktree"
-        )
+        self.assertEqual(result["updates"]["refs/heads/trunk"]["status"], "fast-forwarded")
+        self.assertEqual(git(foreign, "rev-parse", "HEAD"), self.result)
+        self.assertEqual(git(foreign, "write-tree"), git(foreign, "rev-parse", "HEAD^{tree}"))
+        self.assertEqual((foreign / "change.txt").read_text(), "PR content\n")
+        self.assertEqual(git(foreign, "status", "--porcelain"), "")
+        self.assertEqual(git(self.root, "symbolic-ref", "--short", "HEAD"), "feature/test")
+        self.assertEqual(self.finish()["status"], "completed")
+
+    def test_default_disposition_distinguishes_equal_ahead_and_diverged(self):
+        self.remote_fixture()
+        self.squash_remote()
+        git(self.root, "fetch", "--no-write-fetch-head", "origin", self.result)
+        grant = {"default_ref": "refs/remotes/origin/trunk"}
+        for before, remote, expected in (
+            (self.seed, self.seed, "unchanged"), (self.result, self.seed, "local-ahead"),
+            (self.pr_head, self.result, "diverged"),
+        ):
+            with self.subTest(expected=expected):
+                git(self.root, "update-ref", "refs/heads/trunk", before)
+                status, _ = transaction._completion_disposition(self.root, grant, "refs/heads/trunk", before, remote)
+                self.assertEqual(status, expected)
+                self.assertEqual(git(self.root, "rev-parse", "trunk"), before)
+
+    def test_dirty_registered_default_keeps_its_files_and_commit(self):
+        foreign = self.registered_default()
+        (foreign / "keep.txt").write_text("local work")
+        result = self.complete()
+        self.assertEqual(result["updates"]["refs/heads/trunk"]["status"], "dirty-checkout")
         self.assertEqual(git(foreign, "rev-parse", "HEAD"), self.seed)
-        self.assertEqual(git(self.root, "rev-parse", "HEAD"), self.result)
+        self.assertEqual((foreign / "keep.txt").read_text(), "local work")
+        self.finish()
+
+    def test_locked_registered_default_is_skipped(self):
+        foreign = self.registered_default()
+        git(self.root, "worktree", "lock", str(foreign))
+        result = self.complete()
+        self.assertEqual(result["updates"]["refs/heads/trunk"]["status"], "locked-or-prunable")
+        self.assertEqual(git(foreign, "rev-parse", "HEAD"), self.seed)
+
+    def test_completed_foreign_update_detects_new_local_work(self):
+        foreign = self.registered_default()
+        self.complete()
+        (foreign / "keep.txt").write_text("new user change")
+        self.run_helper(*self.completion_args("finish", "--outcome", "completed"), expected=2)
+        self.assertEqual((foreign / "keep.txt").read_text(), "new user change")
+        self.assertEqual(git(foreign, "rev-parse", "HEAD"), self.result)
+
+    def test_interrupted_foreign_merge_reconciles_exactly_once(self):
+        foreign = self.registered_default()
+        args = transaction._parser().parse_args(self.completion_args("complete-checkout", "--mode", "finalize"))
+        run_git = transaction._run_git
+        def interrupt(root, arguments, **kwargs):
+            result = run_git(root, arguments, **kwargs)
+            if root == foreign and arguments[:2] == ("merge", "--ff-only"):
+                raise RuntimeError("after external fast-forward")
+            return result
+        with mock.patch.object(transaction, "_run_git", side_effect=interrupt):
+            with self.assertRaisesRegex(RuntimeError, "after external fast-forward"):
+                transaction.complete_checkout(args)
+        self.assertEqual(git(foreign, "rev-parse", "HEAD"), self.result)
+        completed = self.complete()
+        self.assertEqual(len([e for e in completed["effects"] if e["kind"] == "worktree-fast-forward"]), 1)
+        self.finish()
+
+    def test_retry_in_primary_default_rechecks_merge_options(self):
+        self.remote_fixture(original="trunk")
+        self.squash_remote()
+        self.record_merge()
+        args = transaction._parser().parse_args(self.completion_args("complete-checkout", "--mode", "finalize"))
+        run_git = transaction._run_git
+        def interrupt(root, arguments, **kwargs):
+            if arguments[:2] == ("merge", "--ff-only"):
+                raise RuntimeError("stop before fast-forward")
+            return run_git(root, arguments, **kwargs)
+        with mock.patch.object(transaction, "_run_git", side_effect=interrupt):
+            with self.assertRaisesRegex(RuntimeError, "stop before fast-forward"):
+                transaction.complete_checkout(args)
+        git(self.root, "config", "branch.trunk.mergeOptions", "--squash")
+        self.assertIn("unsafe-merge-options", self.complete(expected=2)["reason"])
+        self.assertEqual(git(self.root, "rev-parse", "HEAD"), self.seed)
+        self.assertEqual(git(self.root, "status", "--porcelain"), "")
+        git(self.root, "config", "--unset", "branch.trunk.mergeOptions")
+        self.assertEqual(self.complete()["updates"]["refs/heads/trunk"]["status"], "fast-forwarded")
+
+    def test_ignored_collision_in_registered_default_stays_local(self):
+        foreign = self.registered_default()
+        (self.root / ".git/info/exclude").write_text("change.txt\n")
+        (foreign / "change.txt").write_text("ignored user file")
+        result = self.complete()
+        self.assertEqual(result["updates"]["refs/heads/trunk"]["status"], "local-file-collision")
+        self.assertEqual(git(foreign, "rev-parse", "HEAD"), self.seed)
+        self.assertEqual((foreign / "change.txt").read_text(), "ignored user file")
+
+    def test_detached_operation_preserves_default(self):
+        foreign = self.registered_default()
+        git(foreign, "switch", "--detach")
+        gitdir = Path(git(foreign, "rev-parse", "--absolute-git-dir"))
+        for marker, contents in (("rebase-merge/head-name", "refs/heads/trunk"), ("BISECT_START", "trunk")):
+            with self.subTest(marker=marker):
+                record = gitdir / marker
+                record.parent.mkdir(exist_ok=True)
+                record.write_text(contents + "\n")
+                self.assertTrue(transaction._reserved_by_git_operation(self.root, "refs/heads/trunk"))
+                self.assertFalse(transaction._reserved_by_git_operation(self.root, "refs/heads/feature/test"))
+                record.unlink()
+        (gitdir / "BISECT_START").write_text("trunk\n")
+        self.assertEqual(self.complete()["updates"]["refs/heads/trunk"]["status"], "git-operation")
+        self.assertEqual(git(foreign, "rev-parse", "trunk"), self.seed)
+
+    def test_hidden_default_index_is_skipped(self):
+        foreign = self.registered_default()
+        git(foreign, "update-index", "--assume-unchanged", "project-a/tracked.txt")
+        (foreign / "project-a/tracked.txt").write_text("hidden local work")
+        result = self.complete()
+        self.assertEqual(result["updates"]["refs/heads/trunk"]["status"], "hidden-index-entries")
+        self.assertEqual(git(foreign, "rev-parse", "HEAD"), self.seed)
 
     def test_fetch_failure_switches_back_and_records_skips(self):
         self.remote_fixture()

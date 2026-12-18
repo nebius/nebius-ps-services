@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import shlex
 import shutil
 import stat
 import subprocess
@@ -2414,6 +2415,10 @@ def _validate_completion(value, grant):
                 "missing",
                 "unfinished-target",
                 "foreign-worktree",
+                "blocked-registration", "workflow-owned", "git-operation", "dirty-checkout",
+                "hidden-index-entries", "unsafe-merge-options", "local-ahead", "merge-refused",
+                "workflow-guard-blocked", "ownership-unavailable", "local-file-collision",
+                "locked-or-prunable",
                 "unavailable",
                 "not-applicable",
                 "preserved",
@@ -2426,9 +2431,9 @@ def _validate_completion(value, grant):
     ]:
         if (
             not isinstance(effect, dict)
-            or set(effect)
-            != {"kind", "ref", "old", "new", "from_ref", "from_head", "status_sha256"}
-            or effect["kind"] not in {"create", "switch", "fast-forward", "update-ref"}
+            or set(effect) != ({"kind", "ref", "old", "new", "from_ref", "from_head", "status_sha256"}
+                               | ({"worktree"} if effect.get("kind") == "worktree-fast-forward" else set()))
+            or effect["kind"] not in {"create", "switch", "fast-forward", "update-ref", "worktree-fast-forward"}
             or effect["ref"] not in refs
             or effect["from_ref"] not in refs
             or not _valid_object(effect["new"])
@@ -2437,6 +2442,17 @@ def _validate_completion(value, grant):
             or not _valid_digest(effect["status_sha256"])
         ):
             raise TransactionError("completion effect is invalid", "effect_unknown")
+        if effect["kind"] == "worktree-fast-forward":
+            target = effect["worktree"]
+            default = (grant["default_ref"] or "").replace("refs/remotes/origin/", "refs/heads/", 1)
+            if (effect["ref"] != default or not isinstance(target, dict)
+                    or set(target) != {"path", "gitdir", "worktree_id", "gitdir_id"}
+                    or not all(isinstance(target[k], str) and Path(target[k]).is_absolute()
+                               for k in ("path", "gitdir"))
+                    or not all(isinstance(target[k], list) and len(target[k]) == 2
+                               and all(type(n) is int and n >= 0 for n in target[k])
+                               for k in ("worktree_id", "gitdir_id"))):
+                raise TransactionError("invalid default checkout binding", "effect_unknown")
 
 
 def _publication_open(state, ref, *, reconcile_push=False):
@@ -2569,7 +2585,7 @@ def _checkout_identity(root, grant):
     _safety_checks(root, allow_default_branch=True)
 
 
-def _occupied_elsewhere(root, ref):
+def _workflow_owns_ref(root, ref):
     registry = _common_dir(root) / "workflow-projects"
     if registry.is_symlink():
         raise TransactionError("project ownership registry is unsafe", "scope_changed")
@@ -2579,17 +2595,107 @@ def _occupied_elsewhere(root, ref):
             raise TransactionError("project ownership schema is unsupported", "scope_changed")
         if row.get("state") not in {"cleaned", "cancelled"} and ref == "refs/heads/" + str(row.get("source_branch")):
             return True
-    # NUL-delimited records preserve spaces/newlines in registered worktree paths.
-    output = _run_git(root, ("worktree", "list", "--porcelain", "-z")).stdout
-    for record in output.split(b"\0\0"):
-        fields = record.split(b"\0")
-        branches = [part[7:].decode() for part in fields if part.startswith(b"branch ")]
-        paths = [
-            os.fsdecode(part[9:]) for part in fields if part.startswith(b"worktree ")
-        ]
-        if ref in branches and (len(paths) != 1 or Path(paths[0]).resolve() != root):
-            return True
     return bool(_active_worktree_claims(_primary_worktree(root), ref))
+
+
+def _registrations(root, ref):
+    records = _run_git(root, ("worktree", "list", "--porcelain", "-z")).stdout
+    matches = []
+    for record in records.split(b"\0\0"):
+        fields = record.split(b"\0")
+        if b"branch " + ref.encode() in fields:
+            paths = [os.fsdecode(f[9:]) for f in fields if f.startswith(b"worktree ")]
+            if len(paths) != 1:
+                raise TransactionError("worktree registration is ambiguous", "scope_changed")
+            blocked = any(f.split(b" ", 1)[0] in {b"locked", b"prunable"} for f in fields)
+            matches.append((Path(paths[0]), blocked))
+    return matches
+
+
+def _occupied_elsewhere(root, ref):
+    return _workflow_owns_ref(root, ref) or any(
+        path != root or blocked for path, blocked in _registrations(root, ref)
+    )
+
+
+def _reserved_by_git_operation(root, ref):
+    # A detached rebase or bisect still owns its original branch. Git stores
+    # these records in each checkout's admin directory, including the primary.
+    common = _common_dir(root)
+    short = ref.removeprefix("refs/heads/").encode()
+    for name in ("rebase-merge/head-name", "rebase-apply/head-name", "BISECT_START",
+                 "rebase-merge/update-refs"):
+        for marker in (common / name, *common.glob("worktrees/*/" + name)):
+            if marker.is_symlink():
+                raise TransactionError("Git operation record is unsafe", "scope_changed")
+            if marker.exists():
+                lines = marker.read_bytes().splitlines()
+                if ref.encode() in lines or (name == "BISECT_START" and short in lines):
+                    return True
+    return False
+
+
+def _default_checkout(root, ref):
+    """Return the live registered checkout and a stable identity for its journal."""
+    if _reserved_by_git_operation(root, ref):
+        raise TransactionError("Git operation reserves the default branch", "git-operation")
+    matches = _registrations(root, ref)
+    if not matches:
+        return None
+    if len(matches) != 1:
+        raise TransactionError("ambiguous default checkout", "blocked-registration")
+    if matches[0][1]:
+        raise TransactionError("locked or prunable default checkout", "locked-or-prunable")
+    target = matches[0][0]
+    if (target.resolve() != target or _canonical_repo(str(target)) != target
+            or _common_dir(target) != _common_dir(root)):
+        raise TransactionError("default checkout identity changed", "blocked-registration")
+    if _identity(target)["ref"] != ref:
+        raise TransactionError("default checkout changed branches", "blocked-registration")
+    gitdir = Path(_git_text(target, "rev-parse", "--absolute-git-dir"))
+
+    def directory_id(path):
+        info = path.stat()
+        return [info.st_dev, info.st_ino]
+
+    return {"path": str(target), "gitdir": str(gitdir), "worktree_id": directory_id(target),
+            "gitdir_id": directory_id(gitdir)}
+
+
+def _default_checkout_blocker(target, ref):
+    if _workflow_owns_ref(target, ref):
+        return "workflow-owned"
+    helper = Path(__file__).resolve().parents[2] / "worktree/scripts/worktree_manager.py"
+    guard = subprocess.run([sys.executable, "-B", str(helper), "publication-guard",
+                            "--publication-action", "update-branch"], cwd=target,
+                           env=_git_environment(target), capture_output=True, timeout=120)
+    try:
+        report = json.loads(guard.stdout)
+    except (ValueError, UnicodeError):
+        return "ownership-unavailable"
+    if not isinstance(report, dict):
+        return "ownership-unavailable"
+    if guard.returncode or report.get("status") != "allowed":
+        return "workflow-guard-blocked"
+    if any(_git_state_path(target, marker).exists() for marker in
+           ("MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD", "REVERT_HEAD",
+            "BISECT_LOG", "sequencer")):
+        return "git-operation"
+    if _run_git(target, ("status", "--porcelain=v1", "-z", "--untracked-files=all",
+                         "--ignore-submodules=none")).stdout:
+        return "dirty-checkout"
+    entries = _run_git(target, ("ls-files", "-v", "-z")).stdout.split(b"\0")
+    if any(entry and (entry[:1].islower() or entry[:1] == b"S") for entry in entries):
+        return "hidden-index-entries"
+    options = _run_git(target, ("config", "--get-all", f"branch.{ref.removeprefix('refs/heads/')}.mergeOptions"), check=False)
+    safe = {"--ff", "--ff-only", "--no-edit", "--no-autostash", "--no-overwrite-ignore",
+            "--no-rerere-autoupdate"}
+    try:
+        if options.returncode not in (0, 1) or set(shlex.split(os.fsdecode(options.stdout))) - safe:
+            return "unsafe-merge-options"
+    except ValueError:
+        return "unsafe-merge-options"
+    return None
 
 
 def _commit_push_noop(root, path, grant, state, ref, target):
@@ -2713,8 +2819,43 @@ def _unresolved_claim(root, path, ref):
     )
 
 
+def _advance_registered_default(root, grant, ref, old, new, actual, expected_binding):
+    """Reconcile a journaled sibling update. Return a reason only for a proven safe refusal."""
+    default = grant["default_ref"].replace("refs/remotes/origin/", "refs/heads/", 1)
+    binding = _default_checkout(root, ref)
+    if ref != default or binding is None or binding != expected_binding:
+        raise TransactionError("journaled default checkout changed", "scope_changed")
+    target = Path(binding["path"])
+    if target == root or actual not in {old, new} or old is None:
+        raise TransactionError("default update predecessor changed", "history_changed")
+    if _run_git(root, ("merge-base", "--is-ancestor", old, new), check=False).returncode:
+        raise TransactionError("default update is not forward", "history_changed")
+    blocker = _default_checkout_blocker(target, ref)
+    if blocker:
+        raise TransactionError(blocker, "scope_changed")
+    if _default_checkout(root, ref) != binding or _local_head(root, ref) != actual:
+        raise TransactionError("default checkout changed before update", "scope_changed")
+    if actual != new:
+        merged = _run_git(target, ("merge", "--ff-only", "--no-autostash",
+                                   "--no-overwrite-ignore", new), check=False,
+                          env={**_git_environment(target), "LC_ALL": "C"})
+        if merged.returncode:
+            # Reconcile observable effects before treating a refusal as a safe skip.
+            if (_default_checkout(root, ref) == binding and _identity(target)["head"] == old
+                    and _default_checkout_blocker(target, ref) is None):
+                collision = any(message in merged.stderr for message in
+                                (b"would be overwritten", b"would be removed"))
+                reason = "local-file-collision" if collision else "merge-refused"
+                return reason
+            raise TransactionError("default merge outcome needs reconciliation", "effect_unknown")
+    if (_default_checkout(root, ref) != binding or _identity(target)["head"] != new
+            or _default_checkout_blocker(target, ref)):
+        raise TransactionError("default checkout result differs from intent", "effect_unknown")
+    return None
+
+
 def _checkout_effect(
-    root, path, grant, state, *, kind=None, ref=None, new=None, carry=False
+    root, path, grant, state, *, kind=None, ref=None, new=None, carry=False, worktree=None
 ):
     """Replay only the exact before/after states of a journaled local effect."""
     completion = state["completion"]
@@ -2741,6 +2882,8 @@ def _checkout_effect(
             "from_head": identity["head"],
             "status_sha256": _digest_bytes(_status(root)),
         }
+        if kind == "worktree-fast-forward":
+            pending["worktree"] = worktree
         completion["pending"] = pending
         _atomic_json(_task_state_path(path), state)
     _checkout_identity(root, grant)
@@ -2763,7 +2906,7 @@ def _checkout_effect(
         raise TransactionError(
             "effect is not bound to its checkpoint", "effect_unknown"
         )
-    if kind in {"fast-forward", "update-ref"} and (
+    if kind in {"fast-forward", "update-ref", "worktree-fast-forward"} and (
         completion["phase"] != "finalizing"
         or completion["fetch"] != "verified"
         or grant["completion"]["policy"] != "ordinary"
@@ -2774,7 +2917,7 @@ def _checkout_effect(
         raise TransactionError(
             "effect is outside completion authority", "scope_changed"
         )
-    if _occupied_elsewhere(root, ref):
+    if kind != "worktree-fast-forward" and _occupied_elsewhere(root, ref):
         raise TransactionError(
             "another worktree owns the checkout ref", "scope_changed"
         )
@@ -2785,7 +2928,16 @@ def _checkout_effect(
         pending["from_head"],
     )
     after_checkout = (identity["ref"], identity["head"]) == (ref, new)
-    if kind == "switch":
+    if kind == "worktree-fast-forward":
+        if not before_checkout:
+            raise TransactionError("caller changed during default update", "history_changed")
+        refusal = _advance_registered_default(root, grant, ref, old, new, actual, pending["worktree"])
+        if refusal:
+            completion["updates"][ref] = {"before": old, "after": old, "status": refusal}
+            completion["pending"] = None
+            _atomic_json(_task_state_path(path), state)
+            return
+    elif kind == "switch":
         if actual != new or not (before_checkout or after_checkout):
             raise TransactionError("switch checkpoint changed", "history_changed")
         if not after_checkout:
@@ -2811,6 +2963,9 @@ def _checkout_effect(
                 raise TransactionError(
                     "completion update is not a fast-forward", "history_changed"
                 )
+            if (kind == "update-ref" and ref == grant["default_ref"].replace("refs/remotes/origin/", "refs/heads/", 1)
+                    and _reserved_by_git_operation(root, ref)):
+                raise TransactionError("Git operation acquired the default branch", "scope_changed")
             if _occupied_elsewhere(root, ref):
                 raise TransactionError(
                     "ref acquired by another worktree", "scope_changed"
@@ -2825,6 +2980,16 @@ def _checkout_effect(
             or identity["ref"] != ref
         ):
             raise TransactionError("fast-forward checkpoint changed", "history_changed")
+        default = grant["default_ref"].replace("refs/remotes/origin/", "refs/heads/", 1)
+        if ref == default:
+            binding = _default_checkout(root, ref)
+            if binding is None or Path(binding["path"]) != root:
+                raise TransactionError("default checkout registration changed", "scope_changed")
+            reason = _default_checkout_blocker(root, ref)
+            if reason:
+                raise TransactionError(reason, "scope_changed")
+            if _local_head(root, ref) != actual or _default_checkout(root, ref) != binding:
+                raise TransactionError("default checkout changed before update", "scope_changed")
         if actual != new:
             if _run_git(
                 root, ("merge-base", "--is-ancestor", old, new), check=False
@@ -2847,14 +3012,14 @@ def _checkout_effect(
         _local_head(root, ref) != new
         or (identity["ref"], identity["head"]) != expected_checkout
         or _digest_bytes(_status(root)) != pending["status_sha256"]
-        or _occupied_elsewhere(root, ref)
+        or (kind != "worktree-fast-forward" and _occupied_elsewhere(root, ref))
     ):
         raise TransactionError(
             "checkout effect result differs from intent", "effect_unknown"
         )
     if kind == "create":
         state["targets"][ref]["materialized"] = True
-    if kind in {"fast-forward", "update-ref"}:
+    if kind in {"fast-forward", "update-ref", "worktree-fast-forward"}:
         completion["updates"][ref] = {
             "before": old,
             "after": new,
@@ -2961,6 +3126,15 @@ def _verify_local_completion(root, grant, state):
     if _identity(root)["ref"] != completion["checkout"]:
         raise TransactionError("final checkout changed", "history_changed")
     _known_checkout(root, grant, state)
+    for effect in completion["effects"]:
+        if effect["kind"] == "worktree-fast-forward":
+            ref = effect["ref"]
+            binding = _default_checkout(root, ref)
+            expected = {"before": effect["old"], "after": effect["new"], "status": "fast-forwarded"}
+            if (binding != effect["worktree"] or completion["updates"].get(ref) != expected
+                    or _identity(Path(binding["path"]))["head"] != effect["new"]
+                    or _default_checkout_blocker(Path(binding["path"]), ref)):
+                raise TransactionError("journaled default checkout changed after its update", "history_changed")
     for ref, update in completion["updates"].items():
         predecessor = (
             state["targets"][ref]["head"]
@@ -2998,6 +3172,41 @@ def _verify_local_completion(root, grant, state):
             )
         if _local_head(root, ref) != update["after"]:
             raise TransactionError("completion ref changed", "history_changed")
+
+
+def _completion_disposition(root, grant, ref, actual, head):
+    default = grant["default_ref"].replace("refs/remotes/origin/", "refs/heads/", 1)
+    binding = None
+    if ref == default:
+        try:
+            binding = _default_checkout(root, ref)
+            if binding:
+                reason = _default_checkout_blocker(Path(binding["path"]), ref)
+                if reason:
+                    return reason, None
+        except TransactionError as error:
+            if error.code in {"git-operation", "locked-or-prunable"}:
+                return error.code, None
+            return "blocked-registration", None
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            return "ownership-unavailable", None
+    sibling = binding is not None and Path(binding["path"]) != root
+    if not sibling and _occupied_elsewhere(root, ref):
+        return "foreign-worktree", None
+    if actual == head:
+        return "unchanged", None
+    forward = _run_git(root, ("merge-base", "--is-ancestor", actual, head), check=False)
+    if forward.returncode == 1:
+        if ref == default and not _run_git(root, ("merge-base", "--is-ancestor", head, actual), check=False).returncode:
+            return "local-ahead", None
+        return "diverged", None
+    if forward.returncode:
+        return "unavailable", None
+    if sibling:
+        return "worktree-fast-forward", binding
+    if _identity(root)["ref"] == ref:
+        return "fast-forward", None
+    return "update-ref", None
 
 
 def complete_checkout(arguments):
@@ -3169,7 +3378,7 @@ def complete_checkout(arguments):
                 actual = _local_head(root, ref)
                 if actual != expected:
                     raise TransactionError(
-                        "completion ref moved unexpectedly", "history_changed"
+                        f"completion ref {ref} moved unexpectedly", "history_changed"
                     )
                 status = "preserved" if preserve else "not-applicable"
                 if actual is None:
@@ -3180,27 +3389,12 @@ def complete_checkout(arguments):
                         status = "unfinished-target"
                     elif completion["fetch"] != "verified":
                         status = "unavailable"
-                    elif _occupied_elsewhere(root, ref):
-                        status = "foreign-worktree"
                     else:
                         head = completion["destination_head"]
-                        if actual == head:
-                            status = "unchanged"
-                        elif _run_git(
-                            root,
-                            ("merge-base", "--is-ancestor", actual, head),
-                            check=False,
-                        ).returncode:
-                            status = "diverged"
-                        else:
-                            kind = (
-                                "fast-forward"
-                                if _identity(root)["ref"] == ref
-                                else "update-ref"
-                            )
-                            _checkout_effect(
-                                root, path, grant, state, kind=kind, ref=ref, new=head
-                            )
+                        status, binding = _completion_disposition(root, grant, ref, actual, head)
+                        if status in {"fast-forward", "worktree-fast-forward", "update-ref"}:
+                            _checkout_effect(root, path, grant, state, kind=status, ref=ref,
+                                             new=head, worktree=binding)
                             continue
                 completion["updates"][ref] = {
                     "before": actual,

@@ -3690,19 +3690,19 @@ and live GitHub validation separately; no live merge is required for this change
 <!-- /REQUIREMENT: REQ-040 -->
 
 <!-- REQUIREMENT: REQ-041 status=active priority=P1 type=feature -->
-### REQ-041: Update the current feature branch from the remote default
+### REQ-041: Update the current checkout from the remote default
 
 #### User Story
 
-Developers need a small, fast, explicitly invoked skill that merges the latest
-remote default branch into their current local feature branch without switching.
+Developers can update the checked-out branch from the verified remote default.
+Feature branches can merge. The default branch advances by fast-forward only.
 
 #### Acceptance Criteria
 
 - AC-001: Resolve and pin origin’s advertised default commit. Verify the fetched
   commit matches before merging it into the current primary or independent linked
   feature checkout. Preserve the caller’s previous `FETCH_HEAD`.
-- AC-002: Require a clean named feature checkout, including untracked files and
+- AC-002: Require a clean named checkout, including untracked files and
   submodules. Stop for pending operations, a matching conflicting registration,
   lock, or a workflow that owns the selected checkout.
 - AC-003: Support a no-op, fast-forward or merge. Resolve unambiguous conflicts
@@ -3715,6 +3715,8 @@ remote default branch into their current local feature branch without switching.
 - AC-007: Check the exact checkout path, full ref and Git common directory.
   Block managed/private resources, including paused Implement baselines, and
   conflicting locked or prunable registrations. Siblings can progress independently.
+- AC-008: On the default branch, equality is already current. Advance a clean
+  checkout only to a verified descendant. Report ahead or divergent history.
 
 #### Negative Criteria
 
@@ -3853,7 +3855,7 @@ Ordinary create-pr performs complete local code review before publication and st
 - AC-014: Workflow tests locate exactly one setup-uv action by repository and require a full immutable commit SHA, while retaining tool-version, cache-input, condition and ordering assertions. Valid Dependabot SHA updates require no duplicated golden hash change.
 
 - AC-015: Every standalone or nested review preserves the caller checkout, index, files and local refs throughout execution. Metadata/diff review needs no checkout. Checkout-dependent review and automatic safe repairs use an owner-bound independent private repository; never fall back to switching the caller. Publish repairs to the existing PR without importing them into the caller. Concurrent caller edits do not prevent review completion. Parent create/merge/publication effects retain their separately authorized boundaries.
-- AC-016: Following confirmed merge and verified destination containment, fetch that destination, fast-forward eligible existing local default/original branches and switch back to the original branch, including after CI or Pages failure/timeout. Preserve unique/diverged histories; never implicitly merge, rebase, reset or recreate missing refs. Resolve the actual default branch. Squash proof uses the authoritative result, not PR-head ancestry.
+- AC-016: Following confirmed merge and verified destination containment, fetch that destination, fast-forward eligible existing local default/original branches and switch back to the original branch, including after CI or Pages failure/timeout. Preserve unique/diverged histories; never implicitly merge, rebase, reset or recreate missing refs. Resolve the actual default branch. Squash proof uses the authoritative result, not PR-head ancestry. When the default is checked out in another uniquely registered healthy worktree, ordinary completion advances it there only after confirming ownership, cleanliness and forward ancestry. Record its identity and outcome for recovery. Report specific local skips separately from remote success.
 - AC-017: A batch completes checkout only at its outer return boundary and never advances an unfinished original publication target. Nested review/merge inherit the caller policy; publication callers retain their existing checkout policy. Report merge, exact-result CI/Pages, checkout and branch updates separately. Explicit deletion follows transaction closure under its own authority and retains checked-out branches. Preserve report-only, fork permission and identity, nondefault-merge, already-merged observation and Agentic SDLC restrictions.
 - AC-018: Global completion discovery failures display a sanitized reason and original nonzero status and publish no targets. Target-specific receipt failures are isolated with blocked diagnostics and aggregate failure, while valid independent targets may proceed. Preserve API deadlines, receipt gates and effect permissions.
 
