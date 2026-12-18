@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Update the Temporal frontend’s Go dependencies, including the YAML and zstd
+decoder fixes. Use OpenTelemetry core and SDK 1.46.0 with the logs API
+required by Temporal Server 1.32.2.
+
 - Check all six worker credential purposes at the current registrar. Keep
   the original parser and current-reader rejection checks separate.
 

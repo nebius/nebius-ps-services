@@ -1697,7 +1697,7 @@
       },
       {
         "project_relative": "tools/design-validation/uv.lock",
-        "sha256": "954a10aaa0760d21e18fdf12bc68ce20e50bfc8c41b0f34fdb8716fa7fa4b1de"
+        "sha256": "71d32e479059a72d54f9170db798d8434e42921bd1c52631986ea4c55c339fef"
       },
       {
         "project_relative": "tools/design-validation/validate.py",

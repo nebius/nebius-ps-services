@@ -5,6 +5,11 @@ This is the initial C-08 frontend-only assembly. It links Temporal Server
 construction, TLS, persistence and shutdown. It does not start history, matching,
 system workers or `internal-frontend`.
 
+Temporal Server `v1.32.2` uses `log.KeyValue` and `log.String` from the
+OpenTelemetry Go logs API. OpenTelemetry core `v1.47.0` requires a logs
+module that removed those symbols. Recheck this dependency when upgrading
+the upstream server.
+
 From the application root, install Go `1.26.11`, then prepare and check:
 
 ```sh
