@@ -124,6 +124,7 @@ def test_real_https_runtime_identity_and_joined_shutdown(tmp_path, database, shu
     port = unused_port()
     path, config, application_name = prepare(tmp_path, database, port)
     context = ssl.create_default_context(cafile=config["tls"]["certificate_file"])
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     process = launch(path)
     completed = False
     try:
@@ -230,6 +231,7 @@ def test_real_server_fault_exit_joins_before_pool_close(tmp_path, database, monk
     port = unused_port()
     path, config, application_name = prepare(tmp_path, database, port)
     context = ssl.create_default_context(cafile=config["tls"]["certificate_file"])
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     original_loop = startup._Server.main_loop
 
     async def scenario():

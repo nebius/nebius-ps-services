@@ -116,6 +116,7 @@ class Listener:
 
     def context(self, certificate=None):
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
         context.load_verify_locations(self.issuer.path)
         if certificate:
             context.load_cert_chain(*certificate[:2])

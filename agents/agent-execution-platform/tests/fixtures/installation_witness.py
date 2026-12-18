@@ -192,6 +192,7 @@ class WitnessPeer:
             self.server.daemon_threads = False
             self.server.block_on_close = True
             context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.minimum_version = ssl.TLSVersion.TLSv1_2
             context.load_cert_chain(ca, key)
             self.server.socket = context.wrap_socket(self.server.socket, server_side=True)
             self.binding = replace(

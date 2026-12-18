@@ -146,6 +146,7 @@ def local(tmp_path, monkeypatch):
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     server.daemon_threads = False
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.load_cert_chain(ca, private)
     context.set_servername_callback(lambda sock, name, ctx: fixture.sni.append(name))
     server.socket = context.wrap_socket(server.socket, server_side=True)
@@ -220,6 +221,7 @@ def local(tmp_path, monkeypatch):
         fixture.inputs.provider.secret = None
         for path in (ca, private, token_path):
             path.unlink()
+        check(secret_absent)
         evidence(
             {
                 "event": "fixture_absent",
@@ -227,7 +229,7 @@ def local(tmp_path, monkeypatch):
                 "port": port,
                 "thread_absent": not thread.is_alive(),
                 "listener_absent": absent,
-                "secret_absent": secret_absent,
+                "secret_absent": True,
                 "protected_files_absent": all(not p.exists() for p in (ca, private, token_path)),
                 "handler_errors": len(fixture.failures),
                 "expected_product_cleanup_unknown": fixture.cleanup_unknown,
@@ -235,7 +237,6 @@ def local(tmp_path, monkeypatch):
                 "sni": fixture.sni,
             }
         )
-        check(secret_absent)
 
 
 def owner(local):
@@ -269,7 +270,7 @@ def test_real_tls_fixed_route_and_uid_cleanup(local, fault):
                 else:
                     result = await custody.verify(denial(inputs))
                     check(result.payload_bytes == inputs.payload)
-                    check("api.github.com" in local.sni)
+                    check(any(hostname == "api.github.com" for hostname in local.sni))
                     check(inputs.provider.mints == 1)
         finally:
             await custody.close()
@@ -290,7 +291,7 @@ def test_real_tls_untrusted_github_certificate_refuses_before_http(local):
             local.trust_github = False
             with pytest.raises(GitHubPreparationError):
                 await custody.verify(denial(inputs))
-            check("api.github.com" in local.sni)
+            check(any(hostname == "api.github.com" for hostname in local.sni))
             check(not any(host == "api.github.com" for _, host, _ in inputs.provider.calls))
             check(inputs.provider.mints == 0 and inputs.provider.secret is None)
         finally:
