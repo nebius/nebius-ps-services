@@ -184,6 +184,12 @@ private record. Reject unavailable or inconsistent evidence. Never rewrite the
 original bindings. Other systems retain exact device and inode checks. See
 [Apple's volume attributes](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/man/man2/getattrlist.2).
 
+Milestone inventory checks every original grant for a surviving branch
+when its numeric registration requires macOS volume verification. The
+directory must remain stable throughout observation. Bind the exact current
+identity in the delivery journal and require it again for retirement.
+The baseline keeps its own exact binding.
+
 Resume the parent before an active child allocation. The child must bind the
 current parent owner and genuine receipt before it can execute; an ownership
 transfer never restores a consumed allowance. Preserve the child's immutable
@@ -206,11 +212,19 @@ Status and repeated close remain available; a closed task cannot allocate new wo
 The lead keeps a parent active while further accepted work remains; completing a
 finite child does not mean the whole parent task is complete.
 The lead owns baseline creation, promotion, verification and acceptance.
+For reviewed drafts, include the private archive digest and project scope
+in delivery. The owner checks restoration against the task and reviewed
+commit before movement, retirement, release and one-use acquisition.
+Pending plans allow a paused release and prevent final completion.
 The private [milestone procedure](../../implement/references/milestone-delivery.md)
 binds the baseline with `implement-baseline` and uses `implement-deliver`,
 `implement-retire`, `implement-release` and `implement-restart` under the
 repository lock. An outstanding milestone fences ordinary task and child
 mutations. Only a verified milestone release permits a fresh receiver without
-live coordination or a change of feature branch with verified content.
+live coordination or changing branches between milestones with verified content.
+For the first milestone of an unbound task, a closed child may already have
+reconciled the original history onto the recorded human branch. Follow the
+[first binding checks](../../implement/references/milestone-delivery.md#publish-locally-and-retire).
+Never infer that reconciliation from a matching branch name or commit alone.
 Use `implement-status` to reconcile interruptions. No install, push, PR or
 remote merge is included. Standalone commit allowances remain separate.

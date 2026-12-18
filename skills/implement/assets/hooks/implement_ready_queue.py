@@ -56,6 +56,9 @@ _STATES = {"queued", "proposed", "accepted", "retired", "failed", "cancelled", *
 _SPEC_FIELDS = {"id", "kind", "contract_ref", "contract_sha256", "base_id", "inputs_sha256",
                 "depends_on", "read_keys", "write_keys", "lane", "priority", "hold", "attempt_limit"}
 _OPERATIONS = {
+    "prepare-delivery": {"inventory_sha256", "planners"},
+    "freeze-delivery": {"drafts_sha256"},
+    "refresh-delivery": {"previous_sha256", "drafts_sha256", "evidence_ref", "evidence_sha256"},
     "put": {"objective_sha256", "plan_sha256", "prior_queue", "tasks"},
     "reconcile": {"observation_id", "observed_at", "complete", "base_id", "resources_ready", "workers"},
     "observe-native-capacity": {"roster_observation_id", "observed_at", "complete", "limit_total",
@@ -857,12 +860,72 @@ def _claim_inventory(state, token):
     return observation
 
 
+def _delivery_spec(delivery, spec):
+    return (delivery["phase"] == "PREPARING_DELIVERY"
+            and spec["kind"] == "planning" and not spec["write_keys"]
+            and spec["id"] in delivery["planners"]
+            and spec["inputs_sha256"] == delivery["inventory_sha256"])
+
+
+def _delivery_guard(state, operation, payload):
+    delivery = state.get("delivery")
+    if delivery is None:
+        _require(operation not in {"freeze-delivery", "refresh-delivery"}, "missing delivery preparation")
+        return
+    if operation in {"reconcile", "bind", "settle", "archive"}:
+        return
+    if operation == "seal":
+        _require(delivery["phase"] == "DELIVERING"
+                 and _reference(payload["handoff_ref"])
+                 and payload["handoff_ref"].startswith("milestone/"), "milestone freeze required")
+        return
+    if operation == "refresh-delivery":
+        _require(delivery["phase"] == "DELIVERING"
+                 and delivery["drafts_sha256"] == payload["previous_sha256"]
+                 and _reference(payload["evidence_ref"]) and _matches(payload["evidence_sha256"], _DIGEST),
+                 "invalid replacement review")
+        return
+    _require(delivery["phase"] == "PREPARING_DELIVERY", "delivery frozen")
+    if operation in {"accept", "retire", "submit-plan", "observe-native-capacity",
+                     "close-cycle", "freeze-delivery"}:
+        return
+    if operation == "decide-plan":
+        # A stale review may be rejected before retirement. Only acceptance
+        # enqueues a batch, and remains unavailable throughout preparation.
+        _require(payload["decision"] in ("reject", "correct")
+                 and any(item["request_id"] == payload["proposal_id"]
+                         and item["result"]["payload"]["task_id"] in delivery["planners"]
+                         for item in _records(state, "submit-plan")), "delivery review cannot admit work")
+        return
+    if operation == "open-cycle":
+        _require(payload["trigger"] != "resume", "cannot resume during delivery")
+        return
+    if operation == "put":
+        _require(payload["plan_sha256"] == state["plan_sha256"]
+                 and isinstance(payload["tasks"], list), "cannot change plan during delivery")
+        for spec in payload["tasks"]:
+            _spec(spec)
+            _require(_delivery_spec(delivery, spec), "outside delivery inventory")
+        return
+    _require(operation in {"assign-planner", "claim"}, "delivery preparation only")
+    _require(_delivery_spec(delivery, _task(state, payload)["spec"]), "unauthorized delivery planner")
+
+
 def validate(state, identity):
     """Validate the complete bounded snapshot before deriving any admission."""
     _require(isinstance(state, dict) and type(state.get("version")) is int and state["version"] in {1, 2}, "invalid queue")
     _fields(state, {"version", "identity", "objective_sha256", "plan_sha256", "revision", "epoch",
                     "generation", "context_started", "roster", "tasks", "receipts", "sealed", "lineage"}
-            | ({"history", "carry", "dependencies"} if state["version"] == 2 else set()))
+            | ({"history", "carry", "dependencies"} if state["version"] == 2 else set())
+            | ({"delivery"} if "delivery" in state else set()))
+    if "delivery" in state:
+        preparation = state["delivery"]
+        _fields(preparation, {"phase", "inventory_sha256", "planners", "drafts_sha256"})
+        _unique(preparation["planners"], 4, lambda item: _matches(item, _ID))
+        _require(_matches(preparation["inventory_sha256"], _DIGEST)
+                 and ((preparation["phase"] == "PREPARING_DELIVERY" and preparation["drafts_sha256"] is None)
+                      or (preparation["phase"] == "DELIVERING" and _matches(preparation["drafts_sha256"], _DIGEST))),
+                 "invalid delivery preparation")
     _require(state["identity"] == identity
              and _matches(state["objective_sha256"], _DIGEST) and _matches(state["plan_sha256"], _DIGEST)
              and _integer(state["revision"], 1) and _matches(state["epoch"], _TOKEN)
@@ -1145,6 +1208,8 @@ def _target_reason(accounting, native, spec, target):
 def _readiness_reason(state, task, epoch, generation, now):
     if state["sealed"] is not None:
         return "sealed"
+    if "delivery" in state and not _delivery_spec(state["delivery"], task["spec"]):
+        return "delivery_paused"
     if task["state"] != "queued":
         return "not_queued"
     if not _fresh(state, epoch, generation, now):
@@ -1298,6 +1363,7 @@ def summary(state, *, identity, epoch, generation, now):
             })
     coding = [task_id for task_id in dispatchable if tasks[task_id]["spec"]["kind"] == "coding"]
     return {"status": "sealed" if state["sealed"] else "current" if fresh else "reconciliation_required",
+            **({"delivery": deepcopy(state["delivery"])} if "delivery" in state else {}),
             "revision": state["revision"], "state_counts": dict(sorted(Counter(task["state"] for task in tasks.values()).items())),
             "counts": {"tasks": len(tasks), "eligible": len(eligible), "planned_coding": planned,
                        "ready_coding": len(ready) if known else None,
@@ -1862,6 +1928,14 @@ def _require_fresh(state, epoch, generation, now):
     _require(_fresh(state, epoch, generation, now), "roster reconciliation required")
 
 
+def require_delivery_quiescence(state, epoch, generation, now):
+    """Check the same current observation at freeze, inactive recovery and seal."""
+    _require_fresh(state, epoch, generation, now)
+    _require(_capacity(state) == 0 and all(w["state"] == "quiescent" for w in state["roster"]["workers"])
+             and not any(task["state"] in _HELD for task in state["tasks"].values()),
+             "handoff quiescence unconfirmed")
+
+
 def milestone_complete(state):
     """A quiescent queue can still owe work, planner output or a decision."""
     return (all(task["state"] in {"accepted", "retired"} for task in state["tasks"].values())
@@ -1877,6 +1951,7 @@ def restore_milestone(source, identity, snapshot, key):
              and source["revision"] == snapshot["source_revision"] < MAX_REVISION,
              "invalid milestone seal")
     value = deepcopy(source)
+    value.pop("delivery", None)
     value.update(identity=identity, roster=None, sealed=None, revision=source["revision"] + 1,
                  lineage={**snapshot, "ownership_ref": "milestone/" + key})
     value["receipts"].append({"request_id": key[:32], "digest": digest(value["lineage"]),
@@ -1920,7 +1995,11 @@ def apply(state, request, *, expected_revision, identity, epoch, generation, now
     # Historical byte-identical receipts remain readable even when a new
     # operation schema has narrowed. Every new mutation uses only today's shape.
     _require(operation in _OPERATIONS, "invalid operation")
-    _fields(payload, _OPERATIONS[operation])
+    # A revoked preparation cannot claim or accept work. Its existing seal
+    # operation must bind the lead's review and preserve all unfinished debt.
+    recovered_seal = (not active and operation == "seal" and state is not None
+                      and state.get("delivery", {}).get("phase") == "PREPARING_DELIVERY")
+    _fields(payload, _OPERATIONS[operation] | ({"drafts_sha256"} if recovered_seal else set()))
     # Exact receipts above remain readable after interruption, including a lost
     # claim response. They never rewrite state or grant a second native launch.
     # New inactive operations are limited to existing obligation cleanup.
@@ -1966,7 +2045,23 @@ def apply(state, request, *, expected_revision, identity, epoch, generation, now
         # a subsequent native observation must occur strictly after that floor.
         value["context_started"] = generation_started if active else now
     value.update(epoch=epoch, generation=generation, revision=revision)
-    if operation == "put":
+    if recovered_seal:
+        _require(_matches(payload["drafts_sha256"], _DIGEST), "missing recovery review")
+        value["delivery"].update(phase="DELIVERING", drafts_sha256=payload["drafts_sha256"])
+    _delivery_guard(value, operation, payload)
+    if operation == "prepare-delivery":
+        _unique(payload["planners"], 4, lambda name: _matches(name, _ID))
+        _require(all(name not in value["tasks"] and not _historical(value, history, "tasks", name)
+                     for name in payload["planners"]), "use distinct delivery planners")
+        value["delivery"] = {**deepcopy(payload), "phase": "PREPARING_DELIVERY", "drafts_sha256": None}
+    elif operation in {"freeze-delivery", "refresh-delivery"}:
+        require_delivery_quiescence(value, epoch, generation, now)
+        # A failed attempt remains visible. The lead covers it in the bound review.
+        _require(all(name not in value["tasks"] or value["tasks"][name]["state"] in
+                     {"accepted", "retired", "failed", "cancelled"}
+                     for name in value["delivery"]["planners"]), "unreviewed delivery planner")
+        value["delivery"].update(phase="DELIVERING", drafts_sha256=payload["drafts_sha256"])
+    elif operation == "put":
         _require(payload["objective_sha256"] == value["objective_sha256"]
                  and _matches(payload["plan_sha256"], _DIGEST) and payload["prior_queue"] is None
                  and isinstance(payload["tasks"], list) and len(payload["tasks"]) <= MAX_TASKS, "invalid refill")
@@ -2174,10 +2269,8 @@ def apply(state, request, *, expected_revision, identity, epoch, generation, now
                                           archive["source_bytes"], archive["last_ack_cycle"])
         result.update(status="archived", dispatch_allowed=False)
     elif operation == "seal":
-        _require_fresh(value, epoch, generation, now)
-        _require(_reference(payload["handoff_ref"]) and _capacity(value) == 0
-                 and all(worker["state"] == "quiescent" for worker in value["roster"]["workers"])
-                 and not any(task["state"] in _HELD for task in value["tasks"].values()), "handoff quiescence unconfirmed")
+        require_delivery_quiescence(value, epoch, generation, now)
+        _require(_reference(payload["handoff_ref"]), "invalid handoff reference")
         value["sealed"] = {"handoff_ref": payload["handoff_ref"], "revision": revision, "epoch": epoch, "generation": generation}
         result["status"] = "sealed"
     # Adopt keeps source revisions, but this destination's CAS predecessor is 0.
@@ -2198,7 +2291,8 @@ def apply(state, request, *, expected_revision, identity, epoch, generation, now
                  and len(storage_encoded(value)) <= MAX_BYTES - CLEANUP_BYTES
                  and len(encoded(value)) <= MAX_LOGICAL_BYTES - CLEANUP_BYTES,
                  "queue cleanup headroom reserved")
-    if operation in {"put", "observe-native-capacity", "claim", "retry", "replan", "adopt"} | _ORCHESTRATION:
+    if operation in {"put", "observe-native-capacity", "claim", "retry", "replan", "adopt",
+                     "prepare-delivery", "freeze-delivery", "refresh-delivery"} | _ORCHESTRATION:
         _require(len(receipts(value)) <= MAX_RECEIPTS - CLEANUP_RECEIPTS
                  and len(storage_encoded(value)) <= MAX_BYTES - CLEANUP_BYTES
                  and len(encoded(value)) <= MAX_LOGICAL_BYTES - CLEANUP_BYTES,

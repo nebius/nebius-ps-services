@@ -11,6 +11,10 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Require Nebius Python SDK 0.3.101 or later in the 0.3 series so installed
+  gateways and local tests can read VPC subnet pools and redistributed route types.
+- Summarize gateway features, customer responsibilities, and support limits
+  at the top of the README.
 - Add optional `gateway_group.additional_workload_project_ids` for explicit
   shared-VPC workload selection. Empty/omitted values preserve existing YAML
   fingerprints and project-only selection. Require explicit VPC identity and

@@ -7,6 +7,7 @@ job quiescence. Never infer those from Git status.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -14,6 +15,8 @@ import re
 
 ACTIONS = ("baseline", "deliver", "retire", "release", "restart")
 SCHEMA = "commit-transaction.implement-milestone.v1"
+# The cumulative path inventory can span many individually bounded slices.
+MAX_MILESTONE_BYTES = 2 * 1024 * 1024
 MOVING = "DELIVERING"
 CLEANUP = "DELIVERED_CLEANUP_PENDING"
 PAUSED = "DELIVERED_PAUSED"
@@ -39,6 +42,8 @@ def arguments(parser, action):
         parser.add_argument("--accepted-commit", required=True)
         parser.add_argument("--reviewed-tree", required=True)
         parser.add_argument("--verification-sha256", required=True)
+        parser.add_argument("--drafts-sha256")
+        parser.add_argument("--drafts-scope")
         parser.add_argument("--worktree", action="append", required=True)
     elif action == "release":
         parser.add_argument("--completed", action="store_true")
@@ -59,12 +64,22 @@ def digest(tx, value):
     return tx._digest_bytes(tx._stable_json(value))
 
 
+def read_journal(tx, journal):
+    check(tx, tx._safe_private_file(journal, journal.parent), "unsafe milestone journal")
+    fd = os.open(journal, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as stream:
+        raw = stream.read(MAX_MILESTONE_BYTES + 1)
+    check(tx, len(raw) <= MAX_MILESTONE_BYTES, "milestone journal too large")
+    value = json.loads(raw)
+    check(tx, isinstance(value, dict), "invalid milestone journal")
+    return value
+
+
 def load(tx, path):
     journal = path.with_suffix(".milestone.json")
     if not journal.exists() and not journal.is_symlink():
         return None
-    check(tx, tx._safe_private_file(journal, path.parent), "unsafe milestone journal")
-    record = tx._load_json(journal, "milestone")
+    record = read_journal(tx, journal)
     check(
         tx,
         record.get("schema") == SCHEMA
@@ -78,7 +93,7 @@ def load(tx, path):
 
 
 def save(tx, path, record):
-    check(tx, len(tx._stable_json(record)) <= tx.MAX_JSON_BYTES, "milestone journal too large")
+    check(tx, len(tx._stable_json(record)) <= MAX_MILESTONE_BYTES, "milestone journal too large")
     tx._atomic_json(path.with_suffix(".milestone.json"), record)
 
 
@@ -96,6 +111,8 @@ def summary(tx, path):
         "retired": sum(record.get("retirement", {}).get(t["ref"]) == "done" for t in data["trees"]),
         "delivery_owner_sha256": data["owner"],
     }
+    if data.get("drafts"):
+        result["drafts"] = data["drafts"]
     if "receiver" in record:
         result["base"] = record["receiver"]["head"]
     return result
@@ -215,7 +232,9 @@ def accepted(tx, root, path, task, owner, previous, target):
             identity = record["identity"]
             if not record["human_capture"]:
                 location = (identity["worktree"], record["directory"])
-                check(tx, refs.setdefault(identity["ref"], location) == location, "slice branch reused")
+                binding, grants = refs.setdefault(identity["ref"], (location, set()))
+                check(tx, binding == location, "slice branch reused")
+                grants.add(parent)
             if record["state"] == "COMMITTED":
                 commit = record["claim"]["result"]["commit"]
                 check(tx, ancestor(tx, root, commit, target), "committed work missing from candidate")
@@ -242,6 +261,52 @@ def baseline_binding(tx, path, owner, record):
     return binding
 
 
+def initial_reconciliation(tx, root, path, task, current, target, binding):
+    """Prove a pre-milestone change of destination from a closed scoped merge."""
+    if current["ref"] == task["origin"]["ref"]:
+        return None
+    pinned = binding.get("reconciliation") if binding else None
+    check(tx, not binding or pinned, "baseline destination changed")
+    matches = []
+    for child, definition, owner in tx._implement._allocations(tx, root, path):
+        origin = definition["origin"]
+        if (
+            owner["state"] != "CLOSED"
+            or definition["scopes"] != task["scopes"]
+            or any(origin[k] != current[k] for k in ("ref", "repo_root", "worktree", "common_dir"))
+            or definition["receipt_base_head"] != origin["head"]
+            or not ancestor(tx, root, origin["head"], current["head"])
+        ):
+            continue
+        for row in child.with_suffix(".slices").glob("*.json"):
+            check(tx, tx._safe_private_file(row, tx._transaction_root(tx._common_dir(root))), "unsafe slice record")
+            saved = tx._load_json(row, "slice")
+            tx._implement._validate_record(tx, saved)
+            if (
+                saved["state"] != "COMMITTED"
+                or saved["human_capture"]
+                or saved["task_sha256"] != digest(tx, definition)
+                or saved["slice_id"] not in definition["allowed_slices"]
+                or saved["identity"]["head"] != origin["head"]
+                or len(saved["merge_parents"]) != 1
+            ):
+                continue
+            commit = saved["claim"]["result"]["commit"]
+            incoming = saved["merge_parents"][0]
+            parents = git(tx, root, "rev-list", "--parents", "-n", "1", commit).stdout.decode().split()
+            if (
+                parents == [commit, origin["head"], incoming]
+                and ancestor(tx, root, task["origin"]["head"], incoming)
+                and ancestor(tx, root, commit, target)
+                and git(tx, root, "rev-parse", commit + "^{tree}").stdout.decode().strip() == saved["claim"]["candidate"]
+            ):
+                proof = {"ref": origin["ref"], "head": origin["head"], "commit": commit}
+                if not pinned or pinned == proof:
+                    matches.append(proof)
+    check(tx, len(matches) == 1, "expected one closed reconciliation of the original and current branches")
+    return matches[0]
+
+
 def baseline(tx, args, root, path, task, owner, current, record):
     require_open(tx, path)
     lane = tx._canonical_repo(args.worktree)
@@ -251,7 +316,9 @@ def baseline(tx, args, root, path, task, owner, current, record):
         "baseline must be an independent worktree",
     )
     identity = feature(tx, lane)
-    source = record["receiver"] if record else task["origin"]
+    previous = baseline_binding(tx, path, owner, record)
+    proof = None if record else initial_reconciliation(tx, root, path, task, current, identity["head"], previous)
+    source = record["receiver"] if record else proof or task["origin"]
     check(
         tx,
         identity["common_dir"] == current["common_dir"]
@@ -271,7 +338,8 @@ def baseline(tx, args, root, path, task, owner, current, record):
         "ref": identity["ref"],
         "directory": tx._implement._directory(lane),
     }
-    previous = baseline_binding(tx, path, owner, record)
+    if proof:
+        binding["reconciliation"] = proof
     check(tx, not previous or previous == binding, "baseline cannot be replaced")
     if not previous:
         tx._atomic_json(path.with_suffix(".baseline.json"), binding)
@@ -311,7 +379,7 @@ def recheck_lane(tx, tree, current):
 def inventory(tx, root, locations, target, refs, binding):
     check(tx, binding and binding["path"] in locations, "missing recorded baseline")
     check(tx, binding["ref"] not in refs, "baseline must be separate from slice worktrees")
-    refs[binding["ref"]] = (binding["path"], binding["directory"])
+    refs[binding["ref"]] = ((binding["path"], binding["directory"]), set())
     trees = []
     for location in locations:
         lane = tx._canonical_repo(location)
@@ -325,20 +393,35 @@ def inventory(tx, root, locations, target, refs, binding):
         )
         identity = clean_lane(tx, lane)
         ref = identity["ref"]
+        observed = tx._implement._directory(lane)
+        (registered, expected), grants = refs.get(ref, ((None, None), set()))
+        # Older numeric registrations must satisfy the same grant checks as
+        # execution. The baseline and all retirement retries use exact pins.
         check(
             tx,
             identity["common_dir"] == str(tx._common_dir(root))
             and ref not in {t["ref"] for t in trees}
-            and refs.get(ref) == (location, tx._implement._directory(lane)),
+            and registered == location
+            and (
+                expected == observed
+                or (
+                    grants
+                    and all(
+                        tx._implement._matches_directory(lane, expected, grant, Path(identity["common_dir"]))
+                        for grant in grants
+                    )
+                )
+            )
+            and tx._implement._directory(lane) == observed,
             "lane must be registered or the promoted baseline",
         )
         if location == binding["path"]:
             check(tx, identity["head"] == target, "promote the exact reviewed baseline before delivery")
         check(tx, ancestor(tx, root, identity["head"], target), "lane is not integrated")
         trees.append(
-            {"path": location, "ref": ref, "head": identity["head"], "directory": tx._implement._directory(lane)}
+            {"path": location, "ref": ref, "head": identity["head"], "directory": observed}
         )
-    for ref, (location, _) in refs.items():
+    for ref, ((location, _), _) in refs.items():
         if ref not in {t["ref"] for t in trees}:
             absent(tx, root, {"path": location, "ref": ref})
     return trees
@@ -400,8 +483,7 @@ def reconcile_unapplied(tx, root, path, current, record):
     prior = None
     if data["previous"]:
         previous = path.with_suffix(".previous.json")
-        check(tx, tx._safe_private_file(previous, path.parent), "missing previous release")
-        prior = tx._load_json(previous, "previous release")
+        prior = read_journal(tx, previous)
         check(
             tx,
             prior["status"] == OPEN
@@ -420,10 +502,44 @@ def reconcile_unapplied(tx, root, path, current, record):
     return {"status": "DELIVERY_BLOCKED"}
 
 
+def verified_drafts(tx, task, data, previous=None):
+    ref = data.get("drafts")
+    prior = (previous or {}).get("drafts")
+    if not ref:
+        check(tx, not prior or not verified_drafts(tx, task, previous), "unresolved drafts omitted")
+        return False
+    scope = ref["scope"]
+    check(tx, scope in task["scopes"] or scope == "." and not task["scopes"], "invalid draft scope")
+    identity = {"common_dir": task["origin"]["common_dir"], "scope": scope}
+    bucket = tx._digest_bytes(json.dumps(identity, sort_keys=True).encode())
+    directory = tx._codex_home() / "implement-checkpoints" / bucket
+    source = Path(__file__).resolve().parents[2] / "implement/scripts/delivery_drafts.py"
+    spec = importlib.util.spec_from_file_location("delivery_drafts", source)
+    drafts = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(drafts)
+    key = ref["sha256"]
+    archive = drafts.packet_path(directory, key)
+    check(tx, tx._safe_private_file(archive, tx._codex_home()), "unsafe draft archive")
+    manifest = drafts.verify(directory, key, identity, data["task"], data["commit"])
+    if prior:
+        check(tx, prior["scope"] == scope, "draft scope changed")
+        earlier = drafts.verify(directory, prior["sha256"], identity, data["task"], previous["commit"])
+        check(tx, drafts.pending_entries(earlier) <= {drafts.canonical(entry) for entry in manifest["entries"]},
+              "unresolved drafts omitted")
+    return bool(drafts.pending_entries(manifest))
+
+
 def deliver(tx, args, root, path, task, owner, current, record):
     previous = record["delivery"] if record else {}
     initial = not record or record["status"] == OPEN
     target = args.accepted_commit
+    key, scope = args.drafts_sha256, args.drafts_scope
+    check(tx, (key is None and scope is None) or (tx._valid_digest(key) and scope), "incomplete draft binding")
+    drafts = {"sha256": key, "scope": scope} if key else None
+    if initial or (record["status"] == MOVING and not args.reconcile_unapplied):
+        store = queue_store(tx, root, args.session_id)
+        if store:
+            store.check_delivery(key)
     check(
         tx,
         tx._valid_object(target)
@@ -434,8 +550,11 @@ def deliver(tx, args, root, path, task, owner, current, record):
     )
     if initial:
         check(tx, not args.reconcile_unapplied, "no interrupted delivery")
-        ref = record["receiver"]["ref"] if record else task["origin"]["ref"]
-        source = record["receiver"]["head"] if record else task["origin"]["head"]
+        binding = baseline_binding(tx, path, owner, record)
+        proof = None if record else initial_reconciliation(tx, root, path, task, current, target, binding)
+        check(tx, (binding or {}).get("reconciliation") == proof, "baseline destination changed")
+        destination = record["receiver"] if record else proof or task["origin"]
+        ref, source = destination["ref"], destination["head"]
         before = args.expected_origin_head
         check(
             tx,
@@ -456,7 +575,6 @@ def deliver(tx, args, root, path, task, owner, current, record):
         tx._implement._check_paths(tx, root, changed, task["scopes"])
         clean_paths(tx, root, changed)
         paths = sorted(contributions.union(changed))
-        binding = baseline_binding(tx, path, owner, record)
         trees = inventory(tx, root, args.worktree, target, refs, binding)
         integration = git(tx, root, "merge-base", before, "refs/remotes/origin/HEAD", check_result=False)
         integration_base = integration.stdout.decode().strip() if not integration.returncode else None
@@ -470,6 +588,7 @@ def deliver(tx, args, root, path, task, owner, current, record):
             "baseline": binding["path"],
             "integration_base": integration_base,
             "evidence": args.verification_sha256,
+            "drafts": drafts,
             "settled": settled,
             "trees": trees,
             "changed": changed,
@@ -478,11 +597,12 @@ def deliver(tx, args, root, path, task, owner, current, record):
             "remainder": tx._implement._remainder(tx, root, changed),
             "previous": record["milestone_sha256"] if record else None,
         }
+        verified_drafts(tx, task, data, previous)
         if record:
             tx._atomic_json(path.with_suffix(".previous.json"), record)
         record = {"schema": SCHEMA, "delivery": data, "status": MOVING, "milestone_sha256": digest(tx, data)}
         largest = {**record, "retirement": {tree["ref"]: "deleting" for tree in trees}}
-        check(tx, len(tx._stable_json(largest)) + 4096 < tx.MAX_JSON_BYTES, "milestone exceeds journal bound")
+        check(tx, len(tx._stable_json(largest)) + 4096 < MAX_MILESTONE_BYTES, "milestone exceeds journal bound")
         save(tx, path, record)
     data = record["delivery"]
     check(
@@ -496,11 +616,13 @@ def deliver(tx, args, root, path, task, owner, current, record):
             args.reviewed_tree,
             args.verification_sha256,
         )
+        and drafts == data.get("drafts")
         and args.worktree == [t["path"] for t in data["trees"]],
         "changed delivery request",
     )
     if args.reconcile_unapplied:
         return reconcile_unapplied(tx, root, path, current, record)
+    verified_drafts(tx, task, data)
     if record["status"] != MOVING:
         check(
             tx,
@@ -519,6 +641,7 @@ def deliver(tx, args, root, path, task, owner, current, record):
             and feature(tx, root) == current,
             "preflight drift",
         )
+        verified_drafts(tx, task, data)
         git(tx, root, "merge", "--ff-only", "--no-autostash", "--no-overwrite-ignore", "--no-squash", target)
     verify_result(tx, root, data, feature(tx, root), exact=record["status"] == MOVING)
     if record["status"] == MOVING:
@@ -562,6 +685,7 @@ def retire(tx, args, root, path, task, owner, current, record):
         # during publication, including files native removal would ignore.
         check(tx, feature(tx, root) == current, "retirement destination changed")
         recheck_lane(tx, tree, current)
+        verified_drafts(tx, task, data)
         git(tx, root, "worktree", "remove", "--", str(lane))
     else:
         check(tx, phase in ("removing", "deleting"), "worktree disappeared without removal intent")
@@ -580,6 +704,7 @@ def retire(tx, args, root, path, task, owner, current, record):
             and git(tx, root, "show-ref", "--verify", "--hash", key).stdout == tip.stdout,
             "retirement branch changed",
         )
+        verified_drafts(tx, task, data)
         git(tx, root, "branch", "-d", "--", key.removeprefix("refs/heads/"))
     else:
         check(tx, phase == "deleting", "branch missing without deletion intent")
@@ -627,7 +752,8 @@ def handoff(tx, task, ref, key):
         and metadata.get("task_id") == ref["id"]
         and metadata.get("source_session_id") == ref["source"]
         and metadata.get("host") == os.environ.get("SKILLS_AGENT", "codex")
-        and metadata.get("milestone_sha256") == key,
+        and metadata.get("milestone_sha256") == key
+        and metadata.get("drafts_sha256") == ref.get("drafts_sha256"),
         "unverified or unrelated handoff",
     )
 
@@ -658,10 +784,17 @@ def release(tx, args, root, path, task, owner, current, record):
         "sha256": args.checkpoint_sha256,
     }
     key = record["milestone_sha256"]
+    pending = verified_drafts(tx, task, data)
+    if data.get("drafts"):
+        check(tx, ref["scope"] == data["drafts"]["scope"], "draft scope changed")
+        ref["drafts_sha256"] = data["drafts"]["sha256"]
+    check(tx, not (pending and args.completed), "unfinished drafts prevent final closure")
     handoff(tx, task, ref, key)
     store = queue_store(tx, root, args.session_id)
     try:
-        queue = store.milestone_snapshot(key, require_complete=args.completed) if store else None
+        queue = store.milestone_snapshot(
+            key, require_complete=args.completed, drafts_sha256=ref.get("drafts_sha256")
+        ) if store else None
     except ValueError as exc:
         reason = "verify the inactive queue and matching milestone seal"
         if args.completed:
@@ -726,6 +859,7 @@ def restart(tx, args, root, path, task, owner, current, record):
         "receipt_sha256": record["receiver"]["intent"],
     }
     check(tx, digest(tx, owner) == args.expected_owner_sha256 or committed, "ownership changed")
+    verified_drafts(tx, task, data)
     handoff(tx, task, ref, args.milestone_sha256)
     for tree in data["trees"]:
         absent(tx, root, tree)
@@ -752,6 +886,7 @@ def restart(tx, args, root, path, task, owner, current, record):
 
     def claim():
         check(tx, current == feature(tx, root), "receiver moved before takeover")
+        verified_drafts(tx, task, data)
         record.update(status=CLAIMING, receiver=receiver)
         save(tx, path, record)
 

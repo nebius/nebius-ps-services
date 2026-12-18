@@ -69,11 +69,16 @@ converting search data such as `~~~` into a home-directory lookup.
 This narrow lexical recognition neither executes Python nor supplies a general
 code sandbox; all other scope, mutation and secret guards remain active.
 
+### Read-only inspection
+
 The local shell classifier treats `git --version` as read-only inspection in
 retained root and worker contexts, matching Git's documented
 [version-reporting option](https://git-scm.com/docs/git). Other commands in the
 same shell input retain their mutation, publication and destination checks;
-a version query grants no additional authority.
+a version query grants no additional authority. The exact
+[`git branch --show-current`](https://git-scm.com/docs/git-branch)
+query can also appear between reads. A wrapper, extra operand or quoted
+separator does not qualify. Adjacent commands retain their own checks.
 
 For source searches mentioning private Implement command names, the invocation
 guard recognizes one fixed system grep form:
@@ -81,8 +86,26 @@ guard recognizes one fixed system grep form:
 The match limit may be 1 through 200. The source must be a canonical regular file
 at most 1 MiB; the system executable must be root-owned and not writable by other
 users. Single-quoted pattern and path are data. Extra options, shell composition,
-wrappers and alternate executables retain the transaction guard. This recognition
-grants no task scope and skips no secret, dangerous-shell or retained-owner checks.
+wrappers and alternate grep executables retain the transaction guard.
+
+For ripgrep, use `rg -n 'pattern' path` or repeat `-e 'pattern'` up to eight
+times. An optional `--` can precede the file operands. Name up to eight
+regular source files of at most 1 MiB each, either separately or with unquoted
+filename lists such as `scripts/{first,second}.py`. A positional pattern
+cannot start with a dash. The guard checks
+the resolved system, Homebrew or bundled Codex reader. It rejects a configured
+ripgrep settings file and extra flags, including
+[`--pre`](https://github.com/BurntSushi/ripgrep/blob/16.0.0/GUIDE.md).
+
+One line may contain up to 16 semicolon-separated parts and 8,192 characters.
+Start with optional single-letter uppercase path assignments such as `S=/src`
+and `I=$S/implement`. Quote bound prefixes when reading files. A search may
+accompany print-only `sed -n` ranges, `ls -l`, `wc -l` and `head -N`.
+The entire batch must match. Pipes, redirections, command substitutions
+and transaction calls do not qualify. The original input still receives
+applicable secret, dangerous-shell, task scope and retained-owner checks.
+
+### Other shared protections
 
 The native Implement heartbeat's closed helper interface also admits private
 queue status and revision-checked queue requests. Requests must be bounded,
@@ -240,6 +263,10 @@ directory changes cannot reinterpret relative write targets. These hooks
 are not a sandbox and cannot prove the behavior of arbitrary executed programs.
 Native permissions and the runner's independent scope verification remain
 necessary.
+Literal `git worktree list`, `git worktree list -v`, and porcelain output with
+optional `-z` can appear among other reads. The guard still inspects adjacent
+commands and output destinations.
+
 Direct local Git inspection accepts the existing global options in either
 order, including `git --no-optional-locks -C <candidate> show <object>`.
 Programmatic or inline Git argument lists remain unclassified and denied;

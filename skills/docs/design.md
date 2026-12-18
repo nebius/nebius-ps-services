@@ -13765,7 +13765,7 @@ The original independent-checker and dispatch-ceiling regressions fail before re
 
 <!-- /FEATURE: FEAT-063 -->
 
-<!-- FEATURE: FEAT-064 reqs=REQ-065 status=ready delivery=implemented priority=P1 version=3 -->
+<!-- FEATURE: FEAT-064 reqs=REQ-065 status=ready delivery=implemented priority=P1 version=5 -->
 ### FEAT-064: Portable MCP-based Jira involvement report
 
 #### Requirements Covered
@@ -13806,18 +13806,27 @@ proven initial membership qualifies at creation. Unchanged membership and remova
 by another actor do not qualify. Later removal does not erase a valid addition.
 Current or calculated membership alone cannot establish a participation date.
 
-Preserve broad discovery without a current-membership filter. Request only the
+Avoid requiring current membership for eligibility. Request only the
 resolved participant field and necessary history, exhaust exposed pagination,
 and treat unresolvable field, identity or date evidence as partial/unknown.
 Confirmed absence from a complete applicable field inventory is non-applicability;
 selected-fields responses and creation metadata alone cannot prove absence.
 
-Enumerate issues updated since a conservatively widened start, without an upper
+For standalone reports enumerate issues updated since a widened start, without an upper
 updated cutoff; locally filter titles before fetching comments/history and exact
 interval evidence. Actor-only queries cannot prove completeness. Exhaust all
 required pages and expose capability, permission, limit and consistency gaps.
 Deduplicate stable site/issue identities, sort by latest event then key and
 render only Ticket #, Title, Date, Status with compact scope/coverage context.
+
+For nested performance collection, use the caller's verified account, site
+and frozen window to search direct activity and recorded roles across all
+accessible projects. Bound candidate dates conservatively. Exhaust those
+queries and the required history and comment pages for matched tickets.
+Keep only verified event evidence with stable subject, kind, reference and
+date. Return the scoped inventory and gaps privately to create-document.
+Third-party credit on tickets outside this discovery scope can be missed.
+Direct Jira reports retain broad discovery and the full chat template.
 
 #### Selected Option
 
@@ -13850,6 +13859,10 @@ model, compatibility path, real-home installation or live Jira changes are neede
 - TDD-003: Participants fixtures distinguish dated additions, initial membership,
   unchanged membership, removal, calculated fields, field non-applicability and
   incomplete field/history evidence while preserving latest-event selection.
+
+- TDD-004: Exercise a shared cutoff, non-qualifying later activity, retained
+  incomplete coverage and unchanged standalone rendering. Check scoped
+  searches and retained actor or role evidence for a named subject.
 
 #### Validation Plan
 
@@ -13886,6 +13899,19 @@ resolved and each unavailable runtime/live evidence lane is stated explicitly.
 
 #### Implementation Evidence
 
+The performance handoff now limits searches to the selected account's
+activity and recorded roles. It separates the scoped ticket inventory
+from dated involvement. Standalone reports retain broad discovery.
+
+##### Previous Handoff
+
+Documented the create-document collection handoff, including the caller's
+verified subject and interval, latest qualifying events, issue links, current
+statuses and coverage gaps. The standalone public options, time defaults
+and chat template are unchanged. Added two synthetic evaluation cases.
+
+##### Earlier Implementation
+
 Extended the existing instruction-only skill with connector-resolved Participants
 fields and stable member identities. Recorded additions by any actor and proven
 initial membership qualify within the frozen interval; later removal preserves
@@ -13901,6 +13927,21 @@ including two Participants cases. Five existing cases explicitly establish field
 non-applicability so their original attribution and date contracts stay testable.
 
 #### Verification Evidence
+
+The scoped and standalone evaluation definitions passed structural checks.
+Document tests cover multiple actors, date boundaries, stale roles, credit,
+incomplete evidence and empty results. Live connector coverage and native
+model comparison remain unverified.
+
+##### Previous Handoff Checks
+
+Portable, Codex and Claude structure checks and disposable installation checks
+passed. The suite defines 14 trigger prompts and 14 quality cases. Local
+document tests exercised synthetic Jira evidence, duplicate IDs, dates, current
+status, verified links and withheld delivery on partial coverage. No live Jira
+collection or native comparative assessment was run.
+
+##### Earlier Verification
 
 STATIC_PASS: portable/core, repository Codex and repository Claude structure
 checks, standard/strict frontmatter and required trigger evals; JSON/count checks,
@@ -20256,7 +20297,7 @@ qualification of unfinished product slices.
 
 <!-- /FEATURE: FEAT-089 -->
 
-<!-- FEATURE: FEAT-090 reqs=REQ-090 status=ready delivery=implemented priority=P1 version=2 -->
+<!-- FEATURE: FEAT-090 reqs=REQ-090 status=ready delivery=implemented priority=P1 version=8 -->
 ### FEAT-090: Standalone document creation and format-specific rendering
 
 #### Requirements Covered
@@ -20279,11 +20320,17 @@ normalize options, check prerequisites, export files and inspect artifacts.
 Use a shared task-local outline, source list, semantic visual inventory and theme
 across exports, without a universal document model or separate agent runtime.
 
-Normalize supplied preferences without fixed style, format, geometry or notes
-defaults. The agent supplies compatible effective selections before final
+Resolve cover_page from user preferences alone. Reject opposing flags and
+one-page cover conflicts. Adapt the title and verified metadata by style in
+native Office, printable HTML and Markdown. Exclude the cover from contents
+and visible counters. Check first-page separation, numbering, visual exclusions
+and linked evidence with synthetic render fixtures.
+
+Preserve unspecified preferences at normalization. Apply performance defaults
+only when resolving that style. The agent supplies compatible effective selections before final
 validation and authoring; explicit preferences override those selections. HTML
 alone never selects presentation. DOCX accepts all document styles; PPTX only
-presentation. PDF/HTML/Markdown accept all five styles.
+presentation. PDF/HTML/Markdown accept all document styles and presentations.
 Support repeated sources, multiple output formats, descriptive themes and
 optional official-site hints. Visual controls are auto/emphasize/exclude;
 images exclude photos, illustrations and logos, not diagrams encoded as images.
@@ -20311,13 +20358,81 @@ Playwright print. LibreOffice renders Office files for visual QA. HTML embeds
 all required assets, leaves essential content in semantic markup and separates
 presentation controls from complete printing and no-JavaScript reading.
 Bundle a generated copy of Design's existing HTML reference with a maintainer
-parity check; standalone runtime requires no sibling skill installation.
+parity check; standalone rendering requires no sibling skill installation.
 
 Keep imported files/data untrusted, do not execute their scripts/macros, and
 keep confidential content out of public searches. Preserve existing files,
 preflight tools, stage exports, inspect outputs and report each format honestly.
 No source-document replacement, external publication or global tool setup is
 implicit in artifact creation. Authoring dependencies use isolated environments.
+
+For performance-feedback-report, use a focused reference and deterministic
+resolution, coverage, attribution, ordering and link checks. Freeze local time
+once, clamp calendar month subtraction, start at midnight and use UTC if the
+zone is unavailable. Accept --since, --user, --repo and --sources. Default to
+the authenticated person, three months, Jira, Confluence and the current
+GitHub checkout. Resolve only this profile to brief DOCX in ~/Documents,
+Letter portrait, a dated title and all visual and supplementary switches off.
+
+At final resolution, use the caller's working directory for local Git
+discovery. Prefer the origin fetch URL, otherwise require one unambiguous
+target. Accept standard credential-free GitHub HTTPS and SSH formats.
+Do not emit remote URLs, access the network or infer a repository from a
+folder name. Explicit repos replace discovery. Skip it for source subsets
+without GitHub. With no usable checkout, keep the Atlassian defaults or
+require --repo when GitHub is explicit. Hold on ambiguous repository scope.
+
+For self, use authenticated current-user reads before activity collection.
+Resolve the Atlassian profile once for the selected site and share its stable
+ID across Jira and Confluence. Bind GitHub separately when selected. Require
+verified linkage across providers. A host profile can aid lookup only with
+service confirmation. Never read credentials, guess from local identity or
+ask for account details. Missing or conflicting evidence holds delivery.
+Check each stream against the authenticated reader for self. Keep a named
+subject distinct from the reader and preserve the caller's permissions.
+
+Preflight all selected reads and destinations. Use exact account bindings,
+page GitHub merged PRs including mapped commit coauthors, and distinguish
+merged changes from deployment claims. For Jira, use the scoped FEAT-064
+handoff. Match verified event subjects and offset-aware timestamps to the
+frozen window before choosing the latest event per issue. Require whole
+local days for date-only credit. Summaries, totals and links use only
+retained tickets. Reconcile candidate coverage separately. Use authenticated
+Rovo CQL and page reads for original pages. Verify links and coverage
+for each source before writing. Keep evidence private and temporary. The host
+selects important contributions and reviews claims and language. Keep
+Deployment work, Jira Tickets and Confluence Pages in that order. Omit
+empty groups. Each section starts with an Executive summary label. The host
+reviews project boundaries and writes concise, evidence-backed summaries.
+Match each important PR to all materially affected projects. Require one
+box per represented project, most recent activity first, then a single list
+of PRs sorted by full merge time across repositories. Show local merge
+dates, repository names and linked PR numbers. Credit shared work once.
+
+Keep the verified display name in the byline. The host uses a verified
+given or preferred first name naturally in each section's summaries and
+reviews the prose. When uncertain use the display name or neutral wording.
+Carry the credited role on each selected PR after identity checks, preferring
+Author over Contributor. Put the bold role after the link with a middle dot,
+then break the line for the short outcome in the same bullet.
+
+Build one statistics box from the final linked items, after the title block
+or requested cover and before the first section. In requested repository
+order, show both role counts for each represented repository. Follow with
+ticket and original page counts for populated sources. Omit review volumes
+and empty rows. Share these rows across editable Word, HTML, PDF and a
+single Markdown blockquote. Keep the usual section summaries separate.
+
+Jira gets one paragraph on problems handled, with no inferred resolution.
+Confluence gets one paragraph on the subjects of the original pages. Neither
+uses project grouping. Retain every ticket and page, newest involvement or
+creation first. Validate coverage, grouping, links and ordering in the
+private outline before rendering. Use a dated inline title by default,
+Arial 21/16/13/11 pt for title, H1, H2 and body in Word, native paragraph
+borders and shading for boxes and thin rules between sections. Apply the
+same outline to portable HTML and PDF and use Markdown blockquotes. Stage
+and review every output before delivery. Hold on any source or QA gap. A
+complete empty result needs no file.
 
 #### Selected Option
 
@@ -20344,6 +20459,20 @@ maintain-project-specs. No application/cloud/AI stack changes are needed.
 - TDD-002: Supported exports contain the intended content and render cleanly;
   HTML works offline after relocation with no document-initiated requests.
 - TDD-003: Packaging retains all references, assets and scripts for both hosts.
+
+- TDD-004: Synthetic report fixtures cover selection, attribution, all-source
+  blocking, deterministic defaults, native links and reviewed pagination.
+
+- TDD-005: Interleaved repositories, shared changes, unrelated tickets and
+  pages exercise summary coverage, global ordering and native layout. Reject
+  missing summaries or changed evidence and inspect multipage rendering.
+- TDD-006: Check one overview, no empty rows, role precedence, two-line
+  linked PRs, shared work counted once and tampered totals or roles.
+  Check natural first-name use and safe fallback in authoring evaluations.
+
+- TDD-007: Check nested checkout selection, overrides, unsupported and
+  ambiguous remotes, named users, mixed events, both cutoffs and empty
+  results. Check scope before counting, rendering and summarizing.
 
 #### Validation Plan
 
@@ -20374,6 +20503,55 @@ Skill resources, integration docs, tests and canonical records agree. Report
 actual evidence and remaining renderer/runtime limits without inferred passes.
 
 #### Implementation Evidence
+
+The final options resolver now reads local Git configuration from the
+invocation checkout when GitHub is eligible and no explicit repo is set.
+The private Jira handoff groups verified events by issue. The report
+filters by involved account and period before choosing the date and
+building linked details and counts.
+
+##### Previous Statistics Layout
+
+The report builds the opening statistics from deduplicated, selected
+entries in request order. A resolved PR author takes precedence over
+verified commit credit. The stored role drives both the counts and the
+bold label above the outcome. The Word check covers statistics, emphasis
+and unsplit bullets. Editorial guidance and evaluation cases cover the
+full byline, verified first name and fallback when name order is unclear.
+
+##### Earlier Summary Layout
+
+The performance outline carries reviewed summary paragraphs and linked
+details together. GitHub groups summaries by verified project paths and
+sorts the combined PR list by merge instant. Jira and Confluence each take
+one summary. Native Word paragraphs, the feedback HTML template and Markdown
+use the same outline. The default Word checker compares text, links, font
+hierarchy, boxes and section dividers with the expected layout.
+
+##### Earlier Identity and Reporting Work
+
+The host reads the authenticated service profiles. The private resolve_self
+helper derives the subject from their stable IDs and display names. Access
+checks compare each self stream against its reader, enforce one Atlassian
+site and require evidence linking providers for self and explicit targets.
+An unresolved account stops collection without an identity prompt.
+
+Added the performance-feedback-report profile, discovery metadata, public
+options, focused collection instructions and private validation helpers.
+The resolver freezes a shared local interval and applies the profile defaults
+only at final resolution. The agent preflights authenticated reads, verifies
+identities and paginates the requested sources. The helpers check the evidence
+handoff, enforce coverage, order the sections and compare native Word content
+and link targets against the approved outline. Technical, editorial and visual
+review remain mandatory before delivery. Updated the catalog, tool instructions
+and evaluation fixtures. The profile uses jira-report only for Jira evidence.
+
+Alignment added checks for verified HTTPS origins even on empty Atlassian
+streams and conflicting ticket keys, PR numbers or cross-repository PR IDs.
+Normalize space separators only in display text. Help and the collection
+reference distinguish profile defaults from general document preferences.
+
+##### Earlier Implementation
 
 Implemented resume and portfolio profiles with researched conditional references,
 HTML starters and native DOCX geometry/style selection. Split preference
@@ -20409,6 +20587,72 @@ contract parity into the required CI verification job. Public-safe guidance
 records the supported XML, filesystem and render limits.
 
 #### Verification Evidence
+
+All 74 document tests passed, including 35 performance tests. Checks
+covered nested Git directories, SSH and HTTPS, ambiguity, user overrides
+and excluded sources. An independent Markdown example across a daylight
+saving transition retained two of six candidate tickets for a named user.
+Portable, Codex and Claude structure, lint, manifest and disposable copy
+checks passed. Live collection and fresh model evaluation were not run.
+
+##### Previous Statistics Checks
+
+All 66 document tests passed, including 27 performance tests. Fixtures
+exercise single and combined sources, empty repositories, shared changes,
+credit precedence, unresolved authors and tampered totals or roles. A
+synthetic comparison with the previous renderer preserved all six links,
+heading order and bullet counts. Inspected both pages of each Word and
+HTML print export, narrow HTML and rendered Markdown. Verified one combined
+box, linked role labels and separate outcome lines. Static skill, lint,
+HTML contract, manifest and disposable two-host install checks passed.
+This comparison used authored fixtures. Fresh model evaluation and live
+activity collection were outside the evidence.
+
+##### Earlier Summary Layout Verification
+
+All 64 local document tests passed, including 25 focused performance tests.
+Synthetic cases cover shared PRs, duplicate numbers across repositories,
+equal timestamps, empty evidence, single Jira and page summaries, read
+failures and altered formatting. A comparison with the previous helper
+confirmed cross-repository chronology. Inspected Word output rendered by
+LibreOffice, including four pages with 74 tickets, and HTML printed by
+Chromium. Checked narrow, offline, relocated and no-script reading and
+parsed Markdown structure and links. Lint, portable contract parity, core
+and both host structure checks and disposable install parity passed.
+Live activity collection, installed-session activation and model-graded
+comparative evaluations were outside this local verification.
+
+##### Earlier Identity Verification
+
+All 53 local document tests passed after the identity change. Tests exercise
+hidden email, conflicting viewer IDs and sites, explicit subjects and missing
+cross-provider evidence. A read-only Atlassian profile check without an email
+input matched the independently verified service identity. Core, Codex and
+Claude structure checks passed. Fresh-session prompting and live GitHub
+identity resolution were not tested in this change.
+
+##### Earlier Performance Profile Verification
+
+All 49 local document tests passed with the declared Python dependencies,
+Chromium and a temporary LibreOffice renderer. Synthetic checks included
+month-end and DST boundaries, explicit overrides, multiple repositories,
+attribution, ordering, empty results, missing access and incomplete inventories.
+Review regressions now reject stale source intervals, ambiguous contributor
+identities and mismatched or unsafe links. Three added regression tests
+reproduced conflicting IDs, invalid site addresses and blocked titles with
+nonbreaking spaces before correction. All passed after repair. Separate
+repositories can retain equal local PR numbers. The long Word export retained all 74
+ticket keys. Visual inspection of a one-page example and both pages of a longer
+example found no clipping or broken groups.
+
+Core, Codex and Claude structure, catalog manifests, HTML parity, scoped lint
+and disposable Codex/Claude package checks passed. The suite defines 26 trigger
+prompts and 12 quality cases. Fresh native trigger checks were UNAVAILABLE
+because the isolated Codex and Claude runners lacked authentication. Comparative
+quality, hosted CI and live activity collection were not run. Synthetic evidence
+does not establish access or accuracy for an individual report.
+
+##### Earlier Verification
 
 Extension STATIC_PASS: 36 helper tests ran with pinned dependencies: 35 passed,
 one LibreOffice render test skipped because that application is unavailable.
@@ -20466,6 +20710,13 @@ UNAVAILABLE for authentication. Comparative QUALITY_PASS is unavailable: the
 current runner also lacks a genuine no-skill baseline for a new skill. Office
 layout fidelity remains unverified without LibreOffice; the requirement stays
 active and delivery implemented rather than verified.
+
+Cover update: implemented explicit-only resolution, native Office openings,
+HTML print layouts and deck counters, plus Markdown guidance. Local checks
+passed for options, evidence links, navigation and printing. LibreOffice
+rendered six two-page synthetic cases with body text on page two. Reviewed
+all six opening previews. Custom numbered Office templates and live agent
+invocation remain unverified.
 
 <!-- /FEATURE: FEAT-090 -->
 
@@ -21851,7 +22102,7 @@ Both native workers reported actual scoped execution starts and verified their a
 
 <!-- /FEATURE: FEAT-098 -->
 
-<!-- FEATURE: FEAT-099 reqs=REQ-099 status=ready delivery=implemented priority=P0 version=69 -->
+<!-- FEATURE: FEAT-099 reqs=REQ-099 status=ready delivery=implemented priority=P0 version=70 -->
 ### FEAT-099: Standalone Implement with deletion-independent support
 
 #### Requirements Covered
@@ -21859,6 +22110,35 @@ Both native workers reported actual scoped execution starts and verified their a
 - REQ-099: All current acceptance criteria.
 
 #### Explicit local milestone delivery
+
+During PREPARING_DELIVERY the lead stops ordinary dispatch and reconciles
+started work. Existing capacity, ownership and the frozen inventory limit
+planning to authorized read-only proposals. The lead handles inactive queues,
+unavailable workers and final review. Defer coding admission until verified
+continuation. Freeze all dispatch in DELIVERING.
+
+Bind the private, content-addressed draft inventory to the task, scope and
+candidate before delivery and to the checkpoint before release. Retain each
+origin and distinct file version, design, test evidence, remaining steps,
+dependencies, deadlines and blockers. Require a verified replacement for
+superseded work. An actionable hold may travel with verified delivery.
+Unclear ownership, missing bytes or missing acceptance still block it.
+Verify independent reconstruction before promotion and retirement. Verify
+the same digest and contents before release and one-use acquisition.
+Recheck dependencies and affected inputs against the receiver baseline.
+Replan stale entries, preserve holds and reject completion with pending work.
+The queue enforces planning admission and the milestone owner verifies
+the same archive as the checkpoint. The cumulative current and prior
+milestone journals have a separate 2 MiB limit. The journal test reads back
+a 3,200-path inventory and rejects oversized publication and recovery while
+retaining the smaller ordinary transaction limit.
+The delivery tests exercise proposal
+deferral, lead fallback, refreshed review and one-use acquisition. A fresh
+process recovered conflicting variants from a disposable Git milestone
+after both source trees were retired. Tampering blocked branch movement,
+retirement, release and acquisition. The next milestone rejected omitted
+pending entries. These checks cover local behavior. Native hook activation
+and product qualification require their own observations.
 
 The lead freezes dispatch and settles started work in isolation. It inventories
 all contributions, reconciles captured inputs with current destination history,
@@ -22916,12 +23196,17 @@ existing report can satisfy a simultaneous heartbeat review when it covers the
 same current observations. Urgent help and host updates remain prompt. Prefix it
 with Report time from a fresh laptop/workstation date, local time, zone and UTC
 offset; label unavailable clocks and never relabel a remote execution clock.
-Use exactly eight fields: Done, Number of active workers, Num of tasks ready
-to dispatch in the queue, Current issues, Parked issues, Current Task, Next Task
-and Any help from you needed. The queue row shows x/10 ready, with planned and
-dispatchable-now counts and the concrete shortfall when useful. Listed task IDs
-carry [parallel] or [serial]; unknown readiness prints unknown/10. These counts
-never substitute for accepted product completion.
+Use the eight fields in order. Work this interval, Done, Number of active workers,
+Current issues, Parked issues, Current Task, Next Task and Any help from you needed.
+Lead with confirmed coding starts and accepted coding results since the last
+report. Count distinct bound attempts and accepted results from existing evidence
+across cycles. Separate retries, planning and review. A worker can finish before
+the observation, and a result can belong to a start in an earlier interval.
+Unknown evidence stays unknown. Listed task IDs carry [parallel] or [serial].
+Keep the ten-task target internal. Include planned, prepared and dispatchable
+counts only in explicit queue diagnostics. A preparation gap requires verified
+idle capacity waiting for eligible work to be prepared. Identify other constraints
+and next actions directly. These counts never establish product completion.
 
 Choose the existing accepted plan's smallest useful completion unit with explicit
 acceptance conditions: a completion check, deliverable or slice. State that unit
@@ -24517,7 +24802,7 @@ observed evidence and are not inferred from these source tests.
 
 <!-- /FEATURE: FEAT-099 -->
 
-<!-- FEATURE: FEAT-100 reqs=REQ-100 status=ready delivery=implemented priority=P0 version=2 -->
+<!-- FEATURE: FEAT-100 reqs=REQ-100 status=ready delivery=implemented priority=P0 version=3 -->
 ### FEAT-100: Deprecate and archive SDLC skills with shared-hook preservation
 
 #### Requirements Covered
@@ -24544,6 +24829,24 @@ Retire missing-source CI invocations while retaining checks for current skills.
 After verified uninstall, move complete source directories to an external
 user-selected backup and verify content and mode parity.
 
+For commit-record screening, separate the literal input of a closed, quoted
+cat heredoc from the redirect and subsequent commands. Recognize simple
+setup statements and a literal grep condition before the writer. Preserve the
+actual overwrite or append destination. Keep local worker restrictions and
+the narrower checkpoint helper exception independent. Identify unexpected
+failures as Worktree policy errors without changing historical registrations.
+
+Classify the exact `git branch --show-current` segment and literal
+`git worktree list` output modes as reads. Keep checking adjacent commands.
+For Implement inspection, recognize a closed batch of path assignments,
+ordinary source readers and a bounded ripgrep search with up to eight quoted
+patterns and eight literal regular files. Match the whole input before
+treating search operands as data. Keep the existing system grep form. Reject
+unrecognized composition, executable options and indirect calls. Apply the
+remaining policy to the original command. Inspection grants no transaction
+authority. Heartbeat diagnostics identify the original Git worktree root as
+the expected origin when invocation started in a nested project.
+
 #### Selected Option
 
 Explicit retirement with external archival and retained shared-hook ownership.
@@ -24565,6 +24868,12 @@ No changes to historical run records or unrelated product work.
   retained workflow state present.
 - TDD-002: Shared flat hooks still load without SDLC source or installations.
 - TDD-003: Source archive exactly preserves all pre-move contents and modes.
+- TDD-004: Replay guarded overwrites and appends with time estimates. Deny
+  protected destinations, unresolved home operands and unsafe follow-up writes.
+  Preserve helper and worker restrictions.
+- TDD-005: Replay a branch query between reads and source searches with
+  and without action names in the pattern. Verify mutation tails, wrappers,
+  dynamic destinations and inline Git remain guarded.
 
 #### Validation Plan
 
@@ -24608,7 +24917,25 @@ Both plugin catalogs, current CI, root and retained-skill READMEs, installer
 help, changelog and the historical design document reflect deprecation.
 Troubleshoot has its own continuation reference.
 
+The shared Worktree hook now labels unexpected failures with its current
+owner. Commit-record screening separates quoted note bodies from supported
+redirects and preserves explicit filenames for symlink resolution. Local
+worker policy and the helper invocation exception keep their existing grammar.
+
+The Worktree classifier checks both the literal branch query and its token
+boundaries. It recognizes print-only source batches with local path bindings,
+verified reader locations and a single-quoted ripgrep pattern. It checks each
+search target as a canonical regular file and rejects configured preprocessors,
+untrusted executable paths, shell substitutions and transaction tails.
+
 #### Verification Evidence
+
+The original classifier refused three benign reads. The repaired source
+accepted a branch query and both search variants in replay. The full shared
+hook suite passed all 249 tests, including controls for quoted separators,
+reader and source symlinks, command composition, worker restrictions and
+real transaction ownership. Variable write targets and inline Git remained
+blocked. Installation and native activation require separate observations.
 
 Focused checks passed: removal (6), plugin independence (7), shared hooks (113),
 trusted runtime (14), CI wiring (11), ordinary verifier (13), Implement contract
@@ -24626,6 +24953,12 @@ The changelog also retains a pre-existing duplicate-heading lint finding.
 Neither is attributed to this retirement. Hosted CI and fresh native Codex or
 Claude session activation were not observed; installed-file verification does
 not establish those outcomes.
+
+The follow-up guard repair passed 245 Worktree hook tests and seven plugin
+independence tests. Replaying the two note forms against the earlier guard
+reproduced the home lookup error. The repaired source accepted both while
+denying protected destinations, symlink aliases and unresolved home operands.
+These checks establish source behavior separately from native activation.
 
 Earlier SDLC records describe deprecated behavior, not current catalog
 availability. Retained historical cleanup requires its original reviewed bundle.
@@ -25070,7 +25403,7 @@ user data; semantic eligibility and maintained quiescence remain agent-owned.
 <!-- /FEATURE: FEAT-103 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-104 reqs=REQ-001,REQ-005,REQ-030,REQ-104 status=ready delivery=implemented priority=P0 version=17 -->
+<!-- FEATURE: FEAT-104 reqs=REQ-001,REQ-005,REQ-030,REQ-104 status=ready delivery=implemented priority=P0 version=20 -->
 ### FEAT-104: Native plugin lifecycle and owned-copy migration
 
 #### Requirements Covered
@@ -25088,6 +25421,21 @@ Protected commit/workflow owners now resolve authenticated plugin roots, and
 the pending Codex heartbeat is included in native packaging.
 
 #### Design Details
+
+Filter local catalog entries before registration, shutdown or hook consent
+binding. Report remote skips by name. Reject invalid local paths and verify
+the selected working tree against the native package.
+
+After local Codex delivery and pause resolution, keep the operation lock.
+For trusted applications with a fixed installed identity probe, compare
+the two SHA-256 digests with runtime_status on the calling thread's connected
+plugin server. Reuse the daemon transport and application trust checks.
+Bound the probe and refresh. A queued refresh is insufficient proof.
+Recheck once after a shared refresh, with bounded retries for propagation.
+Keep package, hook, authentication and activation evidence independent.
+Exercise unchanged packages, mixed catalogs, stale descriptions, unrelated
+servers and unavailable evidence in isolated homes. No background retry,
+new server, arbitrary commands or implicit pause or termination.
 
 During a Codex heartbeat consumer check, follow the bounded process lookup in
 FEAT-099. Use the observed effective UID in a separate direct command. Keep
@@ -25133,11 +25481,12 @@ Missing, duplicate or ambiguous inventory is incomplete,
 never proof that a package has no hooks. Do not use a trust-bypass invocation.
 
 Emit operator-facing completion prose on stderr after the structured JSON on
-stdout, without changing its schema or lifecycle exit codes. Derive wording from
-both action and per-plugin status: inspection is not installation, unchanged is
-not an update, and removal/failure never imply activation. Successful package
-outcomes explicitly state that runtime activation remains unverified and name
-the separate host reload/verification step. Incomplete requested hook setup and
+stdout. Include per-server activation evidence for local Codex installs,
+preserving lifecycle exit codes. Derive wording from
+the action and per-plugin status. Distinguish inspection, unchanged,
+skipped, removed, failed and delivered outcomes. Keep package delivery
+separate from runtime evidence. Report each participating MCP's observed
+status and recommend only applicable recovery steps. Incomplete requested hook setup and
 missing declared launch commands remain visible. Render only after the inner
 frozen invocation completes to avoid duplicate parent/child summaries. This
 reporting refinement performs no MCP launch, authentication or application-state
@@ -25165,6 +25514,13 @@ recovery state before a version-checked native edit to the single server.
 Request config/mcpServer/reload and retry the original application check
 within a fixed budget. Refresh can reach all loaded threads. It proves
 neither release nor activation. Refuse if the application remains busy.
+For an explicit pause, recognize a fixed handover declaration only on
+a single local application with exact trust and server approval. Bind
+the checked source and pass the native operation through the application
+coordinator once before acquiring the native operation lock. During a
+verified pause the coordinator may gracefully stop a retained idle
+server after validating the daemon, process ownership and live work.
+Recheck release and preserve every normal preflight and recovery gate.
 If an in-session caller remains busy, persist one waiting phase before any
 replacement. A later invocation must repeat authorization and preflight.
 Consume the waiting phase before delivery. Restore the original override
@@ -25209,6 +25565,14 @@ Claude uses its native plugin enable command. Preserve global hook-disable and
 managed settings; report unavailable effective-policy observation honestly.
 Workspace trust, reload and actual hook delivery remain separate evidence. No
 synthetic per-hook trust store or cross-host equivalence is introduced.
+
+Expose a private in-process handover for an explicit application caller.
+Bind it to one approved immutable source snapshot and operation. The
+installer owns native locks, pause and restoration. The caller alone
+owns worker draining, activation and compensation. Retry busy consumers
+with existing limits. Recheck source, approval and state across callbacks.
+Require successful activation before restoring a paused delivered service.
+Test refusal, busy deferral, activation order and unrelated callers.
 
 #### Selected Option
 
@@ -25336,6 +25700,30 @@ native evidence does not imply comparative model output-quality qualification.
 
 #### Implementation Evidence
 
+The shared installer routes implicit and explicit local pause requests
+through plugin_handover.py before locking. The isolated child checks
+trust, scope and source again. The native owner retains package results.
+If the coordinator fails after native delivery, preserve the verified
+package, state and pause report. Defer reload guidance and return nonzero
+on incomplete worker recovery or companion delivery. After a busy
+refusal that restores the setting, report the restoration and remaining
+consumer checks without suggesting a pause that was already attempted.
+A retained connection can enter the application stop callback only after
+the selected daemon accepts the pause and the release checks remain busy.
+
+An explicit application caller can supply a single-target handover to
+the local Codex installer. The installer binds the application approval,
+server and package snapshot before drain, verifies native delivery around
+activation and keeps the pause owner responsible for restoration.
+
+Local selection skips remote sources before native enrollment. The approved
+plugin-runtime.json declaration selects the fixed runtime phase of the state
+helper. The installer verifies the package, queries the selected daemon's
+calling thread and invokes only the approved server's read-only runtime_status.
+It queues at most one refresh for confirmed drift and rechecks the batch.
+Operator output distinguishes missing evidence, successful activation and
+a persistent difference requiring a fresh session.
+
 The explicit --pause-mcp option uses the approved application preflight,
 the selected daemon's user configuration version and a private pause record.
 plugin_pause.py scopes edits to one bundled server. The installer verifies
@@ -25426,6 +25814,31 @@ guidance use the canonical plugin lifecycle. The Bash installer and its obsolete
 helper were removed; no real-home migration or publication was performed.
 
 #### Verification Evidence
+
+The final alignment pass verified all 217 installer cases, including
+the isolated hook and pause tests. Coverage includes a registered
+local update, failure after delivery, malformed reports, companion
+or worker failure, preservation of native pause evidence and distinct
+guidance for a busy application before and after a pause.
+
+The updated installer suite ran 213 tests with one hook opt-in skipped.
+CLI fixtures exercised both local forms, missing approval, unsupported
+declarations and invented coordinator success. Disposable native Codex
+tests verified sibling continuity, targeted pause and activation reporting.
+An application-specific shutdown requires separate server tests.
+
+The installer scripts ran 207 tests with three opt-in cases skipped and
+no failures. Synthetic pause tests covered delivery ordering, busy refusal,
+trust and digest failures, activation failure and recovery retention.
+Native activation still requires independent host evidence.
+
+The updated installer passed 194 focused tests and two disposable native
+Codex 0.177.4 tests. The latter exercised two loaded threads, frozen server
+identity, unchanged install, same-version drift, sibling continuity and
+pause recovery. Coverage includes skipped remotes, catalog changes, trust
+revocation, uncertain refresh, offline servers and post-check drift.
+Native fixtures verify the reported outcome against the connected tool.
+Actual activation in another session requires independent observation.
 
 The installer suite passed 163 tests including an opt-in Codex 0.177.4
 trial with a disposable home, two loaded threads and two synthetic MCP

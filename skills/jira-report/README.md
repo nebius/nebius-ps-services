@@ -56,6 +56,17 @@ The [collection rules](references/collection.md) define dates, credit, edit
 authors, exact selection and coverage. The [reporting rules](references/reporting.md)
 define the four-column output and empty/partial results.
 
+## Performance feedback
+
+When create-document requests a performance report, Jira searches the verified
+person's direct activity and recorded roles within the shared period. It checks
+dated evidence on those candidates through an internal
+[collection handoff](references/collection.md#performance-feedback-handoff).
+Only the document skill renders the linked bullets. Credit on tickets outside
+that scope may be missed. Incomplete coverage within scope holds delivery.
+Standalone Jira reports retain broad discovery, four columns and explicit
+partial results.
+
 ## Access and Privacy
 
 Use only connected MCP search/read capabilities and existing authentication.

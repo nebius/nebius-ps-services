@@ -165,6 +165,10 @@ owes product acceptance and delivery evidence.
 
 ## Eligibility before removing a tree
 
+For [unfinished drafts](milestone-delivery.md#review-unfinished-contributions)
+verify preservation and independent restoration before retiring any source.
+The archive grants no ownership or deletion authority.
+
 Create a concrete deletion plan with exact absolute paths, Git common directory,
 worktree registration, branch, HEAD, captured source/index identity, contribution
 disposition and destination evidence. Inspect every entry, including:

@@ -576,6 +576,48 @@ class LifecycleTests(unittest.TestCase):
             with self.subTest(source=source), self.assertRaises(InstallError):
                 installer.local_package(self.base, {"name": "one", "source": source})
 
+    def test_local_skips_remote_entries_before_registration_and_consent(self):
+        for agent in ("codex", "claude"):
+            root = marketplace(self.base / agent / "source", agent)
+            native = FakeNative(self.base / agent, agent)
+            args = self.args("--local", str(root), "--trust-and-enable-hooks")
+            path = root / (".agents/plugins/marketplace.json" if agent == "codex"
+                           else ".claude-plugin/marketplace.json")
+            data = json.loads(path.read_text())
+            remote = {"source": "github", "repo": "unpublished/location"}
+            data["plugins"][1]["source"] = remote
+            write(path, data)
+            installer.continuation_basis(args, native, root)
+            report = installer.run(args, native)
+            self.assertEqual([row["status"] for row in report["results"]], ["installed", "skipped_remote"])
+            self.assertNotIn("unpublished", str(report))
+            self.assertNotIn(("install", "two@fixture-market"), native.effects)
+            self.assertNotIn(("hooks", "two@fixture-market"), native.effects)
+            self.assertIn("Skipped remote", installer.operator_summary(report))
+            data["plugins"][0]["source"] = remote
+            write(path, data)
+            native.effects.clear()
+            self.assertEqual([r["status"] for r in installer.run(args, native)["results"]],
+                             ["skipped_remote"] * 2)
+            self.assertFalse(native.effects)
+
+    def test_registration_cannot_swap_local_entry_for_remote(self):
+        native = FakeNative(self.base)
+        root = marketplace(self.base / "source", "codex", names=("one",))
+        path = root / ".agents/plugins/marketplace.json"
+        add = native.add_marketplace
+
+        def change(source):
+            data = json.loads(path.read_text())
+            data["plugins"][0]["source"] = {"source": "git", "url": "https://example.com/plugin"}
+            write(path, data)
+            return add(source)
+
+        with patch.object(native, "add_marketplace", change):
+            result = installer.run(self.args("--local", str(root)), native)
+        self.assertEqual(result["results"][0]["code"], "SOURCE_CHANGED")
+        self.assertFalse(native.rows)
+
     def test_local_installs_all_and_is_idempotent_both_hosts(self):
         for agent in ("codex", "claude"):
             with self.subTest(agent=agent):
@@ -590,6 +632,13 @@ class LifecycleTests(unittest.TestCase):
                 result = installer.run(self.args("--local", str(root), "--agent", agent), native)
                 self.assertEqual([r["status"] for r in result["results"]], ["installed", "unchanged"])
                 self.assertEqual((Path(native.rows[-1]["installPath"]) / "chosen/new.txt").read_text(), "dirty source bytes")
+                (root / "one/chosen/new.txt").unlink()
+                write(root / "one/chosen/SKILL.md", "edited local skill")
+                result = installer.run(self.args("--local", str(root), "--agent", agent), native)
+                self.assertEqual(result["results"][0]["status"], "installed")
+                chosen = Path(native.rows[-1]["installPath"]) / "chosen"
+                self.assertFalse((chosen / "new.txt").exists())
+                self.assertEqual((chosen / "SKILL.md").read_text(), "edited local skill")
 
     def test_default_local_uses_caller_git_root_and_executing_host(self):
         for agent in ("codex", "claude"):

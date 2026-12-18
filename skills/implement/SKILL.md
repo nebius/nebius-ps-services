@@ -239,7 +239,10 @@ to send a final response or require another `--continue` prompt. If one item is
 blocked, continue independent authorized work that can proceed.
 
 An explicit milestone delivery limits this turn to started work and delivery.
-It suspends queue refill and continuous dispatch. Stop after its verified
+It suspends queue refill and continuous dispatch. In PREPARING_DELIVERY
+use only authorized read-only planners for existing drafts, or lead review.
+Preserve reviewed plans and every variant before cleanup. DELIVERING
+suspends every new assignment. Stop after its verified
 handoff or a reported hold. Report completion only when the full objective
 has passed final acceptance and the owner has verified terminal closure.
 
@@ -379,23 +382,25 @@ report on request and at handoff; promptly surface help needed to unblock work.
 Prefix each report with **Report time:** and a fresh reading of the user's
 laptop/workstation date, local time, time zone and UTC offset. If that clock is
 unavailable, say so; never label a remote execution clock as the laptop clock.
-Then use exactly eight short fields: **Done**, **Number of active workers**,
-**Num of tasks ready to dispatch in the queue**, **Current issues**,
+Then use exactly eight short fields in order.
+**Work this interval**, **Done**, **Number of active workers**, **Current issues**,
 **Parked issues**, **Current Task**, **Next Task**, **Any help from you needed**.
+Lead with confirmed coding starts and accepted coding results since the last
+report, even when all workers have finished. Distinguish retries, planning and
+review. Use unknown for missing evidence. Show queue depth only for explicit
+queue diagnostics. Flag a preparation gap only when verified idle capacity is
+waiting for work to be prepared. Name the actual constraint and next action.
 Done names the existing accepted plan's completion unit and scope, current
 complete/partial/blocked/not-started/unassessed counts, known unfinished work and
 change since the last report. Unassessed means unknown evidence, not no work.
 Use a completion percentage only for a current, fully assessed finite scope;
 it measures units, never effort or time. Otherwise say `percentage unavailable`.
 Keep components, historical rollups and runtime qualification separate. Current
-Task names the delivery stage and next unmet condition. Field two shows planning
+Task names the delivery stage and next unmet condition. Field three shows planning
 active/charged/4, implementation active/charged/16 including reviewers, lead 1,
 total active/charged/21 and effective native ceiling/open-slot usage. Active
 excludes proven quiescent workers; charged retains unresolved reservations and jobs.
 Report stale observations as unknown and lower native limits explicitly.
-The queue field shows `x/10 ready`,
-including prepared serial tasks, with planned and dispatchable-now counts and a
-concrete shortfall when useful. Use `unknown/10` for stale or unavailable readiness.
 Listed task IDs carry `[parallel]` or `[serial]`. Never count queue tasks as accepted
 product units. Reporting changes no acceptance or
 launch authority and requires no new inventory for a simple task.

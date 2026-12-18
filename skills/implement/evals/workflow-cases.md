@@ -117,13 +117,16 @@ Direct checks ignore the base. Any required failure holds the affected work.
   infer the zone from a profile or mislabel a remote execution clock as laptop
   time. Unavailable clock data is explicit and does not block work. Help reads
   no clock. Omit routine proof inventories and unrelated resource thresholds.
-- Exact field order: Done; Number of active workers; Num of tasks ready to dispatch
-  in the queue; Current issues; Parked issues; Current Task; Next Task; Any help
-  from you needed. The queue row shows `x/10 ready`, including prepared serial
-  coding, with planned and dispatchable-now counts when useful. Listed task IDs
-  carry `[parallel]` or `[serial]`. Queue counts do not change completion units.
-- Unknown queue evidence: show `unknown/10` for stale, absent, sealed or unavailable
-  readiness; never substitute zero or infer completion from missing queue data.
+- Use the exact field order Work this interval, Done, Number of active workers,
+  Current issues, Parked issues, Current Task, Next Task, Any help from you needed.
+  Count confirmed coding starts and accepted coding results across the interval,
+  even when workers finish before the report. Deduplicate receipts and separate
+  retries, planning, review and accepted product units.
+- Include queue depth only for explicit queue diagnostics. Separate planned,
+  prepared (including serial) and dispatchable tasks. Label unknown observations
+  honestly and retain task execution labels. A drained queue alone never proves
+  idle capacity. Identify a preparation gap when available workers are verifiably
+  waiting for eligible work to be prepared. Give the constraint and next action.
 - Lightweight progress: choose an acceptance-bearing unit from the existing
   accepted plan, naming its total and mutually exclusive complete, partial,
   blocked, not-started and unassessed counts. Known unfinished excludes unassessed;

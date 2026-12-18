@@ -5054,7 +5054,7 @@ across organizations and compatible connected Jira deployments.
   ticket numbers, use latest qualifying recorded involvement, preserve current
   status verbatim, and sort newest involvement first then ticket key.
 - AC-004: Discover existing MCP capabilities and paginate candidate issues and
-  required comments/history. Search broadly enough to find third-party credit;
+  required comments/history. Standalone searches cover third-party credit and
   apply exact event times locally. Report inaccessible, truncated or unavailable
   evidence without claiming exhaustive absence or company-global visibility.
 - AC-005: Keep source and fixtures company-neutral, read-only, self-contained and
@@ -5065,6 +5065,11 @@ across organizations and compatible connected Jira deployments.
   membership and another actor's removal do not. Later removal preserves prior
   qualifying additions. Confirmed field absence is non-applicability; ambiguous
   or unavailable field/history evidence remains a stated coverage limitation.
+
+- AC-007: For create-document performance reports, limit discovery to the
+  verified subject's activity and recorded roles with the caller's date
+  bounds. Apply the same dated evidence rules within that scope and return
+  private evidence and coverage. Preserve broad standalone discovery.
 
 #### Negative Criteria
 
@@ -6937,8 +6942,9 @@ and content across PDF, portable HTML, DOCX, PPTX and Markdown exports.
 
 #### Acceptance Criteria
 
-- AC-001: Support doc, report, presentation, resume and portfolio styles.
-  Omitted preferences are unspecified; the agent chooses compatible style,
+- AC-001: Support doc, report, presentation, resume, portfolio and
+  performance-feedback-report. Except for covers and performance defaults,
+  omitted preferences are unspecified. The agent chooses compatible style,
   formats and appearance from the brief, audience, sources and templates.
   Explicit choices win; contradictory explicit instructions require clarification.
   Accept multiple formats with one coherent style; reject incompatible pairs.
@@ -6973,6 +6979,61 @@ and content across PDF, portable HTML, DOCX, PPTX and Markdown exports.
   outcomes; separate individual contributions from team results. Both styles
   support PDF, HTML, DOCX and Markdown; PPTX remains presentation-only.
 
+- AC-010: A performance feedback report defaults to self, three calendar months
+  through collection start, Jira and Confluence plus the current GitHub repo,
+  brief editable DOCX in ~/Documents with a dated title, employee and period,
+  Letter portrait and linked evidence. Default contents, notes, diagrams,
+  images, tables and charts off. Support --since, --user, --repo and --sources
+  and equivalent prose. Explicit compatible options override these defaults.
+- AC-011: Verify access, one subject across services and complete, read-only
+  collection for every selected source and repository. Inspect each in-window
+  merged PR, credit only authors and verified code contributors or coauthors,
+  and list important changes once in descending merge time across repositories. Include every
+  qualifying jira-report ticket with current status and every original Confluence
+  page via authenticated Rovo CQL, one linked bullet each, newest first. Omit empty sections.
+- AC-012: Hold delivery on inaccessible, ambiguous or incomplete evidence, broken
+  references or missing technical, editorial or rendered layout review. If all
+  sources are complete and empty, explain without creating a report. Preserve
+  existing files and keep private activity out of reusable state and logs.
+- AC-013: For self, discover the signed-in account from each selected service
+  without asking for an account, email or confirmation. Use verified stable
+  IDs even when email is hidden. Hold on missing or conflicting identity
+  without guessing or collecting activity. Preserve explicit --user selection.
+- AC-014: Default all six styles to --no-cover-page. Accept --cover-page or
+  explicit wording for one themed unnumbered opening before contents. Count
+  it in exact totals and start visible numbering at 1 after it. Preserve
+  useful inline titles without a cover and use semantic Markdown equivalents.
+
+- AC-015: Begin each nonempty performance section with Executive summary.
+  Deployment work has a separate concise box per affected project, including
+  distinct monorepo folders, followed by one list of important linked PRs
+  with dates and repository names. Jira Tickets has one box summarizing
+  problems handled. Confluence Pages has one box summarizing page topics.
+  Never group tickets or pages by project or space. Support all summaries
+  with verified in-period evidence and distinguish involvement from resolution.
+- AC-016: Use a restrained professional theme, thin rules between sections,
+  native level-one sections, level-two project and detail headings and
+  regular body text. Preserve editable summary boxes without layout tables
+  or images and use equivalent structure in all compatible exports.
+- AC-017: Place one editable statistics box above the performance sections
+  on the first content page. For each nonempty repository show the selected
+  merges as author and as contributor. Include distinct qualifying Jira
+  tickets and original Confluence pages created when present. Count only
+  listed work, once per item, and omit empty sources.
+- AC-018: Keep the full display name in the header and use the verified
+  first name naturally in executive summaries. Do not guess a first name.
+  Each PR bullet starts with local date, repository, linked number and bold
+  Author or Contributor separated by middle dots. Give the action and outcome
+  on the next line of the same bullet. Author takes precedence.
+- AC-019: Resolve the current GitHub repository from the invocation checkout
+  including subdirectories. Explicit repositories replace that default and
+  source exclusions prevent discovery. Outside a supported checkout retain
+  Jira and Confluence. Require a repository for explicitly selected GitHub.
+- AC-020: Scope Jira discovery to the verified person's activity and recorded
+  roles for the report period. Include a ticket only for verified involvement
+  by that person in the inclusive window. Select the latest matching event
+  before summarizing, counting and sorting. Disclose the discovery scope.
+
 #### Negative Criteria
 
 - NC-001: No automatic publishing, external uploads, template macro/script
@@ -6989,6 +7050,13 @@ contract parity, both plugin manifests and cross-host packaging.
 
 Exercise options, safe output paths, dependency errors, HTML and Office export,
 artifact inspection, semantic visual exclusions and multi-format consistency.
+Check date boundaries, verified attribution, source completeness, ordered
+linked bullets, omission of empty categories and held delivery with fixtures.
+Exercise self lookup without email, mismatched viewers, explicit targets and
+missing evidence connecting different providers. Check cross-project PRs,
+global chronology, distinct summary rules, native styles and rendered boxes.
+Reconcile counts to role labels and linked items across exports. Review
+first-name use, ambiguous names, cover placement and empty sources.
 
 #### Evaluation Method
 
@@ -7539,12 +7607,12 @@ checkout. Codex and Claude preserve concurrent human edits and commits.
   interval. Without supported heartbeat delivery, report about every 30 minutes
   at ordinary execution opportunities. Also report at meaningful milestones,
   on request and at handoff; surface blocking help promptly. Use
-  exactly eight concise fields: Done, Number of active workers, Num of tasks
-  ready to dispatch in the queue, Current issues, Parked issues, Current Task,
-  Next Task and Any help from you needed. The queue field shows x/10 genuinely
-  ready coding tasks, separately identifying planned dependency-waiting work
-  and the currently dispatchable batch when useful. Task IDs carry parallel or
-  serial execution labels; stale readiness is unknown/10, never zero. Done names the existing
+  exactly eight concise fields in order. Work this interval, Done, Number of
+  active workers, Current issues, Parked issues, Current Task, Next Task and
+  Any help from you needed. Lead with confirmed coding starts and accepted
+  coding results since the last report. Separate retries, planning and review.
+  Stale or missing evidence stays unknown. Show depth only for explicit queue
+  diagnostics. Task IDs carry parallel or serial labels. Done names the existing
   accepted plan's completion unit, its total and evidenced complete, partial,
   blocked, not-started and unassessed counts when known. Show known unfinished
   work separately from unassessed work and include the change since the last
@@ -7683,8 +7751,8 @@ checkout. Codex and Claude preserve concurrent human edits and commits.
   useful work within the four-planning and sixteen-implementation pools and
   stricter observed limits, or explains the shortfall. Its eight-field report
   shows active and charged counts for both pools, lead one, total out of
-  twenty-one and the effective native ceiling before acknowledgment. The separate
-  ready-queue row remains genuine prepared coding tasks out of ten.
+  twenty-one and the effective native ceiling before acknowledgment. The
+  ten-task target guides preparation independently of the report.
   Reuse that review; no competing reporting clock or duplicate effects for a
   consumed token. Ordinary result, steering, dependency and capacity events also
   trigger prompt refill without waiting for the heartbeat. The hook may include
@@ -7876,8 +7944,10 @@ queue-managed dispatch; do not infer throughput or global native enforcement.
   Returned plans with frozen interfaces supply concrete typed coding contracts,
   including explicit dependency-waiting work; acceptance uses the existing
   atomic enqueue path. Administrative contract preparation is a lead action,
-  not a reason to repeat completed planning. Report ready waiting, planned,
-  running and proposed work distinctly; zero ready is not evidence of speed.
+  not a reason to repeat completed planning. Distinguish prepared, planned,
+  running and proposed work in diagnostics. Flag a preparation gap only if
+  fresh evidence shows idle capacity waiting for eligible work to be prepared.
+  Identify the limiting condition and next action.
 
 - AC-040: Embed impact analysis and test-driven development in the ordinary
   Implement loop for both the lead and workers. Identify observable behavior,
@@ -7922,6 +7992,13 @@ queue-managed dispatch; do not infer throughput or global native enforcement.
 - AC-047: Suggest delivery at meaningful milestones, before major architectural
   changes or after three active development days of substantial new progress.
   Use existing reporting opportunities. Only an explicit request starts delivery.
+- AC-048: Before local delivery, review each unfinished contribution against
+  the candidate. Use up to four authorized read-only planners within current
+  limits or lead review. Preserve each variant and its reviewed plan outside
+  worktrees. Include concrete unblock steps for held work. Verify ownership,
+  complete accepted work and independent restoration before branch movement
+  and retirement. Recheck the bound contents at release and claim. Resume
+  current plans with their original dependencies and budgets.
 
 #### History continuation boundary
 
@@ -7957,6 +8034,16 @@ agent hosts and retain their complete source in an external backup.
 - AC-005: Troubleshooting and ordinary Implement remain usable without any
   archived source or installed SDLC skill. Preserve historical evidence and
   distinguish installed-file checks from fresh native-session activation.
+- AC-006: The shared Worktree guard must identify its own failures. Ordinary
+  checkpoint text containing time estimates must not cause a home lookup.
+  Keep checking actual write destinations, including protected records and
+  commands following the note.
+- AC-007: The shared Worktree guard recognizes exact current-branch and
+  worktree-list queries among other reads. Bounded Implement source searches
+  may use multiple literal patterns or files alongside documentation reads.
+  Keep direct transaction ownership,
+  actual Git mutations, ambiguous inline execution, dynamic write destinations,
+  secrets and worker scope under their existing protections.
 
 #### Negative Criteria
 
@@ -8169,7 +8256,8 @@ Codex and Claude plugins, including packaged skills, hooks and MCP definitions.
 #### Acceptance Criteria
 
 - AC-001: --local resolves the selected or current Git root and installs every
-  installable declared plugin, including working-tree source changes. Resolve
+  installable local plugin, including working-tree source changes. List
+  skipped remote entries without fetching them. Resolve
   the caller directory independently of the installed helper location; local
   selects the source repository, while installation remains user-level.
 - AC-002: --remote accepts Git sources and optional refs, requiring named plugins
@@ -8255,7 +8343,9 @@ Codex and Claude plugins, including packaged skills, hooks and MCP definitions.
 - AC-016: Explicit --pause-mcp on local Codex installation or registered local
   update can temporarily disable only an installed, approved application's
   declared MCP server after a busy preflight. Keep the app-server and other
-  sessions running. Never signal processes, broaden trust, bypass quiescence
+  sessions running. The flag authorizes graceful shutdown of the exact
+  verified idle server retained after refresh without a second prompt.
+  Never terminate unrelated processes, broaden trust, bypass quiescence
   or fall back to force. Verify release through bounded application preflight
   retries before replacement. Restore the prior setting after safe outcomes,
   preserve concurrent edits and report unresolved recovery separately.
@@ -8263,6 +8353,23 @@ Codex and Claude plugins, including packaged skills, hooks and MCP definitions.
   runtime may retain its old connection. An active Codex caller may hold the
   pause across one turn boundary. Report the pending retry distinctly and
   restore on a second safe refusal. Do not start a background installation.
+- AC-017: After local Codex delivery, including an unchanged package, compare
+  installed build and tool catalog with the calling session for participating
+  trusted applications. On confirmed drift, request one native MCP refresh
+  per operation and check again. Preserve unrelated sessions and report
+  verified convergence, persistent drift, unsupported and unavailable evidence
+  separately. Give fresh-session recovery steps when needed. Withhold refresh
+  and restart guidance on unresolved application compatibility or recovery.
+
+- AC-018: A trusted local application coordinator may explicitly join a
+  single-package Codex install at the drain and activation boundaries.
+  Bind the transaction to the selected host, source, server and content.
+  Preserve pause ownership, read-only preflight, native verification and
+  failure recovery. With --pause-mcp, default and explicit local installs
+  automatically run the approved single application's fixed coordinator
+  to stage, drain, upgrade with backup, activate and verify the runtime.
+  Preserve the native result and report worker and pause outcomes.
+  No arbitrary manifest command or automatic force fallback.
 
 #### Negative Criteria
 

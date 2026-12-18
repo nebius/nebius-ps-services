@@ -9,7 +9,9 @@ supported tools and accepts results. The hook never performs those actions.
 
 ## Delivery pause and release
 
-During [milestone delivery](milestone-delivery.md), stop refills and new claims.
+During [milestone delivery](milestone-delivery.md), stop ordinary refill.
+Limit new claims to [draft preparation](#delivery-preparation) until the
+final freeze, then prohibit all new claims.
 Settle started attempts and seal only after verifying quiescence. Reserve
 `milestone/<delivery-digest>` for this seal. Ordinary adoption rejects it.
 The protected commit owner binds the inactive queue and immutable history to
@@ -85,6 +87,39 @@ dispatchable now. Ten independent parallel tasks can be `10/10 ready` and all te
 dispatchable when implementation, native and host capacity permit. A lower native
 ceiling or higher-priority work can narrow that batch. A chain with unaccepted predecessors remains planned;
 only its tasks with accepted prerequisites contribute to readiness.
+
+## Delivery preparation
+
+On explicit delivery suspend ordinary refill and new coding immediately.
+For unfinished drafts with an active queue, use `prepare-delivery` with
+`inventory_sha256` and `planners` (up to four fresh task IDs, possibly empty).
+Pin `inputs_sha256` to this digest, set `kind` to `planning`, leave
+`write_keys` empty and preserve the existing plan digest. Use normal cycles,
+assignments, claim, bind, settlement and submission with the original unit
+catalog. Skip areas without eligible units and have the lead review them.
+Settle all attempts. Keep current proposals pending. To retire a stale delivery
+planner, use `decide-plan` with `reject` or `correct` for its exact submission,
+then retire it with evidence. Acceptance would enqueue coding work and is
+disabled. After fresh quiescence use `freeze-delivery` with the verified
+`drafts_sha256`.
+The lead covers failed or cancelled reviews in the manifest, retaining
+their attempts. Keep the manifest in the milestone request. If the candidate
+changes, first prove the delivery unapplied through the commit owner.
+For an active frozen queue, use `refresh-delivery` with `previous_sha256`,
+`drafts_sha256`, `evidence_ref` and `evidence_sha256` to bind the updated
+lead review. This never reopens dispatch. Otherwise allow only recovery and
+milestone sealing once frozen. Only verified milestone restoration clears
+this pause. On inactive queues the lead reviews the inventory without
+restarting planning or dispatch.
+
+If interrupted in `PREPARING_DELIVERY`, follow
+[inactive recovery](#interruption-and-sealed-handoff) before branch movement.
+After fresh quiescence and owner verification, include the reviewed
+`drafts_sha256` alongside `handoff_ref` in the existing inactive milestone
+`seal` request. This freezes the review and seals the queue together. Preserve
+all unfinished planner work for reconciliation on continuation. Omit this
+extra field on every other seal. Release checks the sealed review against
+the archive bound at delivery.
 
 ## Capacity and native observation
 
@@ -484,8 +519,8 @@ lists. Counts remain exact. For every kind, `dispatchable` means membership in
 the same selected compatible batch. It never authorizes a launch.
 Return no contract references, prompts, tokens, input contents or arbitrary errors.
 Summary derivation never mutates queue inputs or history. Readiness, dispatchability
-and `shortfall` are unknown for stale, absent, sealed or unavailable state; show
-`unknown/10`, not a fabricated zero. Current ready counts do not imply a free
+and `shortfall` are unknown for stale, absent, sealed or unavailable state.
+Use unknown in requested diagnostics. Current ready counts do not imply a free
 worker slot or current host admission.
 When the managed roster is fresh but native-capacity evidence is missing or
 stale, intrinsic `ready_coding` and `shortfall` stay known while new launches are
@@ -564,9 +599,12 @@ serial limits still govern preparation. The lead owns final canonical decisions.
 
 The same thirty-minute heartbeat requests queue refill, dispatch review and one
 eight-field progress report from current observations. Ordinary coordination
-events need not wait for it. **Num of tasks ready to dispatch in the queue** shows
-`x/10 ready`, optionally planned/dispatchable-now counts and a concise shortfall
-action. Listed task IDs carry `[parallel]` or `[serial]`. Queue counts are not
+events need not wait for it. **Work this interval** leads with confirmed coding
+starts and accepted coding results since the previous report. Use existing
+binding and acceptance receipts across that interval, even if the buffer has
+drained. Keep planned, prepared and dispatchable counts for internal decisions
+and explicit queue diagnostics. See the [progress rules](implementation-loop.md#lightweight-progress).
+Listed task IDs carry `[parallel]` or `[serial]`. Queue counts are not
 completed product units and do not change their percentage meaning.
 The hook's bounded summary is observational; it cannot infer acceptance or launch
 workers. An unavailable summary must not become a fabricated zero.

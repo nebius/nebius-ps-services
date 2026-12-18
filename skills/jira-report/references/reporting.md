@@ -1,6 +1,8 @@
 # Reporting Rules
 
-Read before rendering. Use the [template](../assets/report-template.md).
+Read before rendering. Use the [template](../assets/report-template.md) for
+standalone reports. For the [performance feedback handoff](collection.md#performance-feedback-handoff),
+return the underlying records and coverage before this presentation step.
 
 ## Scope and Rows
 

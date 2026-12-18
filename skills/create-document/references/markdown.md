@@ -5,6 +5,13 @@ and ordinary pipe tables when enabled. Presentation style uses one slide
 heading per section, separated by horizontal rules; it is a slide outline,
 not a promise of a specific slideshow renderer.
 
+For [performance feedback](performance-feedback-report.md), use
+`feedback_text.render_markdown` for a bold title, H1 sections and H2
+subheadings. Use a single blockquote for all statistics rows, a separate
+blockquote for each executive summary and a rule between sections. Preserve
+[hard line breaks](https://spec.commonmark.org/0.31.2/#hard-line-breaks)
+between statistics rows and after the bold role within each linked PR bullet.
+
 Markdown cannot reliably enforce colors, fonts, page size, pagination or
 interactive presentation controls. Express the theme through structure,
 language and visual assets; explain those limits rather than embedding a

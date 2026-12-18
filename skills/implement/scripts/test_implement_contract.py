@@ -252,10 +252,12 @@ class ImplementContractTests(unittest.TestCase):
         loop = " ".join((ROOT / "references/implementation-loop.md").read_text().split())
         for boundary in (
             "exactly these eight fields",
-            "Num of tasks ready to dispatch in the queue",
+            "Work this interval",
+            "confirmed coding starts",
+            "accepted coding results",
             "Current issues",
             "Parked issues",
-            "unknown/10",
+            "explicit queue diagnostics",
             "[parallel]",
             "[serial]",
             "Dependency-waiting tasks stay planned",
@@ -265,6 +267,21 @@ class ImplementContractTests(unittest.TestCase):
                 self.assertIn(boundary, loop)
         self.assertNotIn("Issues at the moment that is being resolved", loop)
         self.assertNotIn("Issues have been parked for your review later", loop)
+
+    def test_progress_example_leads_with_activity_without_a_queue_ratio(self):
+        loop = (ROOT / "references/implementation-loop.md").read_text()
+        example = loop.split("> Report time:", 1)[1].split("\n\n", 1)[0]
+        fields = [line[2:].split(":", 1)[0] for line in example.splitlines() if line.startswith("> ")]
+        self.assertEqual(fields, [
+            "Work this interval", "Done", "Number of active workers", "Current issues",
+            "Parked issues", "Current Task", "Next Task", "Any help from you needed",
+        ])
+        self.assertNotIn("/10", example)
+        for path in ("SKILL.md", "README.md", "references/dispatch-heartbeat.md"):
+            with self.subTest(path=path):
+                instructions = " ".join((ROOT / path).read_text().split())
+                self.assertIn("**Work this interval**, **Done**, **Number of active workers**", instructions)
+                self.assertNotIn("Num of tasks ready", instructions)
 
     def test_instruction_contract_freezes_project_before_routing_writes(self):
         skill = " ".join((ROOT / "SKILL.md").read_text().split())

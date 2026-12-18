@@ -4,6 +4,104 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Allow literal worktree listings among other local reads, and recognize
+  bounded Implement source searches with repeated quoted patterns and multiple
+  explicit files. Heartbeat origin errors identify the enclosing Git worktree
+  root needed to run the helper.
+
+- Fix three false denials in the Worktree hook. A literal
+  `git branch --show-current` can run among other reads. A bounded `rg -n`
+  search of Implement source can include action names or accompany a read
+  of the local workflow documentation. Git mutations, transaction calls,
+  dynamic write paths and inline Git still receive their existing checks.
+
+- Route bare and explicit local `--pause-mcp` through approved application
+  coordinators. Allow graceful shutdown of the verified idle server after
+  refresh and report migration, worker recovery and activation separately.
+  Preserve native delivery and pause results on late coordinator failure.
+  Exit nonzero and defer reload guidance when recovery is required.
+  After a busy refusal, report the restored setting and identify what to
+  check before retrying.
+
+- Lead Implement progress reports with coding tasks started and results
+  accepted since the last report. Keep queue depth for requested diagnostics
+  and retain the ten-task preparation target for dispatch decisions.
+
+- Include the current GitHub repository in performance feedback by default.
+  Explicit repository and source selections take precedence. Search Jira by
+  the selected person's activity and recorded roles. Count each ticket once
+  using their latest verified involvement within the report period.
+
+- Fix false home-directory errors in the shared Worktree PreToolUse guard
+  when a quoted checkpoint note contains a time estimate. Check overwrite
+  and append destinations, including symlinks, and identify the guard as
+  Worktree in failure messages.
+
+- Support an explicit application coordinator during a single approved
+  local Codex install. Recheck source and trust around worker drain and
+  verify delivery before completing activation and restoring the server.
+
+- Reject surrounding whitespace in performance report identifiers, site
+  origins, timestamps and links before counting work. Continue to normalize
+  spacing in display names, titles and summaries.
+
+- Add one statistics box to performance feedback reports with selected
+  merges by repository and role, qualifying Jira tickets and original
+  Confluence pages. Use the verified first name in summaries and show each
+  linked PR's **Author** or **Contributor** role above its outcome.
+
+- Start each performance feedback section with boxed executive summaries.
+  Highlight GitHub work by project, summarize Jira problems together and
+  describe Confluence page topics together. List important PRs once across
+  repositories by descending merge time, with dates and links. Use consistent
+  headings, regular body text and thin rules in the default report layout.
+
+- Add opt-in `--cover-page` and default `--no-cover-page` to all six
+  create-document styles. Count covers in exact totals and start visible
+  numbering at 1 afterward. Keep coverless deck titles visible on slide one
+  and ignore host cover suggestions when checking the page budget.
+
+- Make local plugin installation skip and report remote entries. Compare
+  approved Codex MCP builds and tool definitions in the calling session,
+  request one shared refresh for confirmed differences and report whether
+  a new session is needed. Unchanged packages get the same check. The
+  five-second recheck includes all servers and still runs if the refresh
+  reply is lost, without sending another refresh. Conflicting workflow
+  versions block refresh and restart advice.
+
+- Resolve the signed-in accounts for personal `create-document` performance
+  reports without an account prompt. Check each source against its reader
+  and hold delivery when identity cannot be verified.
+
+- Add `create-document --style performance-feedback-report` with `--since`,
+  `--user`, `--repo` and `--sources`. Default to a concise linked Word report
+  in `~/Documents/` covering three calendar months. Check all requested
+  sources and their site addresses, reject conflicting ticket or PR identities
+  and handle nonbreaking spaces in display text. Hold delivery until coverage,
+  accuracy, language and layout reviews pass. Reuse dated Jira involvement
+  through a private handoff while preserving standalone Jira reports.
+
+- Recover interrupted draft reviews without rearming dispatch. Keep timer
+  notices informational during delivery and allow retirement of stale
+  proposals. Verify the sealed review at release, publish archives atomically
+  and bound restoration across all draft origins.
+
+- Bound cumulative milestone journals separately at 2 MiB so large reviewed
+  path inventories can be delivered and recovered without widening ordinary
+  transaction limits.
+
+- Prepare reviewed draft plans during Implement delivery. Preserve conflicting
+  variants privately, verify restoration before cleanup and check the same
+  contents before release and continuation. Defer coding until resume.
+
+- Verify older macOS worktree registrations against every original grant
+  during local milestone delivery. Pin the observed directory identity for
+  cleanup and reject changes after that point.
+
+- Verify a previously reconciled destination for the first Implement
+  milestone using the closed scoped merge, both histories and the recorded
+  branch. Pin that evidence through delivery and reject a later substitution.
+
 - Add explicit Implement `--deliver` and `--deliver --takeover` for local
   feature-branch milestones. Verify combined work before delivery and track
   cleanup separately. A verified release lets one session continue with a

@@ -33,6 +33,11 @@ in `uv.lock` to 84.1.0. Verify lock freshness, an isolated locked development
 install, runtime-version tests, and wheel build/install regressions. GitHub
 alert closure requires a separate post-merge rescan and is not local proof.
 
+Use `nebius>=0.3.101,<0.4.0` for the CLI and agent and lock 0.3.101 for
+local verification. Shared-VPC routing uses `SubnetStatusPool` and
+`RouteStatus.Type` from the generated VPC API. Verify the wheel dependency
+bounds and run the unit and integration tests with the locked SDK.
+
 #### Alternatives Considered
 
 - Replacing the established project with the generic scaffold was rejected because the current project already implements the required structure and a rewrite would risk user-facing regressions.
@@ -84,6 +89,14 @@ The mapped requirements, validation, and evaluation all pass.
   setuptools record and matching project requirement metadata.
 
 #### Verification Evidence
+
+- On 2026-12-17, the locked SDK 0.3.101 exposed both required VPC types.
+  SDK 0.3.40 reproduced seven collection errors. Changing only the SDK to
+  0.3.101 let all 440 tests in those modules pass. With the repaired dependency
+  bounds, all 10,412 unit tests and 161 host integration tests passed. The 163
+  fixture-only integration cases passed in an Ubuntu 24.04 ARM64 VM with XFRM.
+  Ruff, mypy, lock validation and the built wheel's dependency metadata passed.
+  The same wheel passed all 32 historical package upgrade cases in that VM.
 
 - GHSA-xmj3-9gf7-h52w local verification on 2026-11-04: lock freshness and
   isolated locked development installation passed on Python 3.12.16 with
@@ -4796,7 +4809,7 @@ approval; prove exact request/boot/config receipts and timeout cleanup.
 
 Focused regressions precede full unit/integration, Ruff, mypy, packaging, CLI
 help and documentation alignment. Install built wheels outside the checkout
-with SDK 0.3.18, 0.3.40 and 0.3.101. Preserve composed HA tests.
+with the minimum SDK supported by FEAT-001. Preserve composed HA tests.
 
 #### Test Plan
 
@@ -7423,7 +7436,8 @@ Cross-cloud review confirms the same separation: [AWS static stability](https://
 #### Selected Option
 
 Independent evidence-aware publication with authenticated round-trip proof and
-serialized authority. Retain fixed Python and Nebius SDK 0.3.40.
+serialized authority. Fix the Python and Nebius SDK versions during each trial,
+using the supported package bounds in FEAT-001.
 
 #### Alternatives Considered
 
@@ -11367,8 +11381,8 @@ Background controller budgets, heartbeat freshness and fencing remain unchanged.
 Authority observation recovery extends the existing cloud observation budget.
 One absolute monotonic deadline covers dispatch to the command-owned SDK,
 authentication, Compute rereads, SSH connection and guest inspection. Nested work
-receives only the remainder; no late result admits a subsequent effect. Keep
-SDK 0.3.40 and the command-thread ownership path. Cross-thread evidence requests
+receives only the remainder; no late result admits a subsequent effect. Use the
+SDK supported by FEAT-001 and retain command-thread ownership. Cross-thread evidence requests
 carry their deadline/context, are cancellable before service, and always settle.
 Client replacement and dependency upgrades require separate causal evidence and
 qualification; never close a client responsible for accepted cloud mutations.

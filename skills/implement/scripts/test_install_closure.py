@@ -46,6 +46,7 @@ class InstalledImplementTests(unittest.TestCase):
             hooks = Path(runtime.stdout.strip())
             self.assertEqual((unrelated / "SKILL.md").read_text(), "preserved\n")
             for relative in ("commit/scripts/implement_local.py", "commit/scripts/implement_milestone.py", "implement/references/worktree-cleanup.md",
+                             "implement/scripts/delivery_drafts.py", "implement/scripts/checkpoint.py",
                              "implement/assets/hooks/implement_ready_queue.py",
                              "implement/assets/hooks/implement_heartbeat_state.py",
                              "implement/references/ready-queue.md"):

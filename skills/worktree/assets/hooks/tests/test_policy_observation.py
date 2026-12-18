@@ -4,6 +4,7 @@ import io
 import json
 from pathlib import Path
 import shlex
+import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest import mock
@@ -153,6 +154,72 @@ class CommandPathTests(unittest.TestCase):
             result = json.loads(output.getvalue())
             self.assertEqual(result["hookSpecificOutput"]["permissionDecision"], "deny")
             self.assertIn("failed closed", result["hookSpecificOutput"]["permissionDecisionReason"])
+
+
+class CommitRecordHeredocTests(unittest.TestCase):
+    home = Path("/tmp/agent-fixture").resolve()
+    protected = str(home / "commit-transactions/task.json")
+    note = "Next slot in ~107 minutes.\n"
+    setup = "set -o pipefail; root=/tmp; script=$root/tool; "
+    guarded = "umask 077; if ! grep -q 'state:v1' './note'; then "
+
+    def decision(self, command, cwd=PATH.parent):
+        payload = {"hook_event_name": "PreToolUse", "cwd": str(cwd),
+                   "tool_name": "Bash", "tool_input": {"command": command}}
+        with (
+            mock.patch("agent_runtime.agent_home", return_value=self.home),
+            mock.patch("pwd.getpwnam", side_effect=KeyError("unknown account")),
+            mock.patch.object(policy, "local_context", return_value=None),
+            mock.patch.object(policy, "load_active_state", return_value=(None, None, {}, None)),
+            mock.patch.object(policy.sys, "stdin", io.StringIO(json.dumps(payload))),
+            mock.patch.object(policy.sys, "stdout", io.StringIO()) as output,
+        ):
+            self.assertEqual(policy.main(), 0)
+            return json.loads(output.getvalue() or "{}").get("hookSpecificOutput", {})
+
+    def test_prose_does_not_trigger_named_home_lookup(self):
+        for prefix, operator, tail in ((self.setup + self.guarded, ">", "fi"),
+                                       (self.setup, ">>", ""), ("", ">>", "")):
+            command = prefix + f"cat {operator} './note' <<'NOTE'\n" + self.note + "NOTE\n" + tail
+            with self.subTest(prefix=prefix):
+                self.assertEqual(self.decision(command), {})
+
+    def test_guard_preserves_redirect_and_commands_after_note(self):
+        for prefix, operator in (("", ">>"), (self.setup, ">>"), (self.setup + self.guarded, ">")):
+            for tail_write in (True, False):
+                target = "./note" if tail_write else self.protected
+                command = prefix + f'cat {operator} "{target}" <<"NOTE"\n' + "Owner's update\nNOTE\n"
+                if prefix.endswith("then "):
+                    command += "fi\n"
+                if tail_write:
+                    command += "printf data > " + self.protected
+                with self.subTest(prefix=prefix, tail_write=tail_write):
+                    result = self.decision(command)
+                    self.assertEqual(result.get("permissionDecision"), "deny")
+                    self.assertIn("Commit control records", result["permissionDecisionReason"])
+
+    def test_real_unknown_home_still_fails_closed_with_current_owner(self):
+        command = self.setup + "cat >> './note' <<'NOTE'\n" + self.note + "NOTE\ntee ~missing/file"
+        result = self.decision(command)
+        self.assertEqual(result.get("permissionDecision"), "deny")
+        self.assertIn("Worktree PreToolUse hook failed closed", result["permissionDecisionReason"])
+
+    def test_short_redirect_names_still_resolve_symlinks(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ("note", "-c", "my notes"):
+                with self.subTest(name=name):
+                    (Path(folder) / name).symlink_to(self.protected)
+                    command = f"cat >>'{name}' <<'NOTE'\n" + self.note + "NOTE\n"
+                    result = self.decision(command, folder)
+                    self.assertIn("Commit control records", result.get("permissionDecisionReason", ""))
+
+    def test_unproven_headers_never_hide_executable_text(self):
+        for header in ("sh <<'END'", "printf x; cat > ./note <<'END'",
+                       "env=`date`; cat > ./note <<'END'", "cat > ./note <<END",
+                       "cat > ./note <<'END' | sh", "echo 'cat > ./note <<END'"):
+            command = self.setup + header + "\nprintf data > " + self.protected + "\nEND\n"
+            with self.subTest(header=header):
+                self.assertEqual(self.decision(command).get("permissionDecision"), "deny")
 
 
 class PythonLiteralPatternTests(unittest.TestCase):

@@ -23,6 +23,177 @@ queue_fixtures = importlib.util.module_from_spec(queue_spec)
 queue_spec.loader.exec_module(queue_fixtures)
 
 
+class MilestoneJournalTests(unittest.TestCase):
+    def test_large_inventory_preserves_owner_bounds_and_replay(self):
+        import tempfile
+
+        module = tx._implement.milestone
+        with tempfile.TemporaryDirectory() as directory:
+            task = Path(directory).resolve() / "task.json"
+            tx._atomic_json(task, {"scope": "example"})
+            data = {"task": tx._digest_bytes(task.read_bytes()),
+                    "paths": [f"src/example/project/component/{n:05d}/module.py" for n in range(3200)]}
+            record = dict(schema=module.SCHEMA, delivery=data, status=module.MOVING,
+                          milestone_sha256=module.digest(tx, data))
+            module.save(tx, task, record)
+            journal = task.with_suffix(".milestone.json")
+            self.assertGreater(journal.stat().st_size, tx.MAX_JSON_BYTES)
+            with self.assertRaises(tx.TransactionError):
+                tx._load_json(journal, "ordinary record")
+            self.assertEqual(module.load(tx, task), record)
+            previous = task.with_suffix(".previous.json")
+            tx._atomic_json(previous, record)
+            self.assertEqual(module.read_journal(tx, previous), record)
+            with self.assertRaises(tx.TransactionError):
+                module.save(tx, task, {"large": "x" * module.MAX_MILESTONE_BYTES})
+            self.assertEqual(module.load(tx, task), record)
+            journal.write_bytes(b" " * (module.MAX_MILESTONE_BYTES + 1))
+            with self.assertRaises(tx.TransactionError):
+                module.load(tx, task)
+
+
+class ReconciledOriginTests(unittest.TestCase):
+    """A task predating first delivery may already have reconciled a replaced baseline."""
+
+    setUp = fixture.ImplementLocalTests.setUp
+    tearDown = fixture.ImplementLocalTests.tearDown
+    begin = fixture.ImplementLocalTests.begin
+    call = fixture.ImplementLocalTests.call
+    register = fixture.ImplementLocalTests.register
+    issue_receipt = fixture.ImplementLocalTests.issue_receipt
+    execute = fixture.ImplementLocalTests.execute
+    allocate = fixture.ImplementLocalTests.allocate
+
+    def reconcile(self):
+        initial = self.handoff_head
+        git(self.root, "commit", "--allow-empty", "-qm", "Original branch")
+        self.receipt = self.issue_receipt(self.session, turn="original")
+        self.begin()
+        self.prior = self.base / "prior"
+        git(self.root, "worktree", "add", "-qb", "feature/prior", str(self.prior))
+        (self.prior / "task/code.txt").write_text("accepted\n")
+        self.register(self.prior)
+        prior = self.execute(self.call("prepare", slice_id="slice-one"))["commit"]
+        git(self.root, "switch", "-qc", "feature/new", initial)
+        git(self.root, "commit", "--allow-empty", "-qm", "Updated branch")
+        self.head = git(self.root, "rev-parse", "HEAD")
+        self.receipt = self.issue_receipt(self.session, turn="reconcile")
+        self.call(
+            "resume", intent_sha256=self.receipt, expected_owner_sha256=self.call("status")["owner_sha256"],
+            expected_origin_ref="refs/heads/feature/new", expected_origin_head=self.head, quiescence_verified=True,
+        )
+        parent = self.task
+        self.task = self.allocate()["task"]
+        self.lane = self.base / "reconciliation"
+        git(self.root, "worktree", "add", "-qb", "feature/reconciliation", str(self.lane))
+        self.register(self.lane, slice_id="followup-one", merge_parent=prior)
+        self.call("merge", slice_id="followup-one")
+        self.tip = self.execute(self.call("prepare", slice_id="followup-one"), "followup-one")["commit"]
+        self.call("close")
+        self.task = parent
+        self.baseline = self.base / "baseline"
+        git(self.root, "worktree", "add", "-qb", "feature/baseline", str(self.baseline), self.tip)
+        self.options = dict(expected_owner_sha256=self.call("status")["owner_sha256"], quiescence_verified=True)
+
+    def bind(self):
+        return self.call(
+            "baseline", worktree=self.baseline, expected_ref="refs/heads/feature/baseline",
+            expected_head=git(self.baseline, "rev-parse", "HEAD"), intent_sha256=self.receipt, **self.options,
+        )
+
+    def test_first_delivery_requires_the_recorded_reconciliation(self):
+        self.reconcile()
+        self.assertEqual(self.bind()["status"], "bound")
+        self.assertEqual(self.bind()["status"], "bound")
+        self.call(
+            "deliver", expected_origin_ref="refs/heads/feature/new", expected_origin_head=self.head,
+            accepted_commit=self.tip, reviewed_tree=git(self.lane, "rev-parse", "HEAD^{tree}"),
+            verification_sha256="d" * 64, worktree=[self.prior, self.lane, self.baseline],
+            intent_sha256=self.receipt, **self.options,
+        )
+        self.assertEqual(git(self.root, "rev-parse", "HEAD"), self.tip)
+
+    def test_same_head_on_unrecorded_branch_is_insufficient(self):
+        self.reconcile()
+        git(self.root, "switch", "-qc", "feature/unrecorded")
+        self.receipt = self.issue_receipt(self.session, turn="unrecorded")
+        with self.assertRaises(tx.TransactionError):
+            self.bind()
+        self.assertFalse(Path(self.task).with_suffix(".baseline.json").exists())
+
+    def test_reconciliation_must_reach_baseline(self):
+        self.reconcile()
+        self.baseline = self.base / "different"
+        git(self.root, "worktree", "add", "-qb", "feature/different", str(self.baseline), self.head)
+        with self.assertRaises(tx.TransactionError):
+            self.call(
+                "baseline", worktree=self.baseline, expected_ref="refs/heads/feature/different",
+                expected_head=self.head, intent_sha256=self.receipt, **self.options,
+            )
+
+    def test_bound_destination_cannot_move_back_to_the_original_branch(self):
+        self.reconcile()
+        self.bind()
+        git(self.root, "switch", "-q", "feature/human")
+        self.receipt = self.issue_receipt(self.session, turn="moved")
+        before = git(self.root, "rev-parse", "HEAD")
+        with self.assertRaisesRegex(tx.TransactionError, "baseline destination changed"):
+            self.call(
+                "deliver", expected_origin_ref="refs/heads/feature/human", expected_origin_head=before,
+                accepted_commit=self.tip, reviewed_tree=git(self.lane, "rev-parse", "HEAD^{tree}"),
+                verification_sha256="d" * 64, worktree=[self.prior, self.lane, self.baseline],
+                intent_sha256=self.receipt, **self.options,
+            )
+        self.assertEqual(git(self.root, "rev-parse", "HEAD"), before)
+
+
+class NumericLaneTests(unittest.TestCase):
+    """Issue a real registration under the earlier numeric directory format."""
+
+    def setUp(self):
+        self.case = MilestoneTests()
+        self.impl = tx._implement
+        self.directory = self.impl._directory
+
+        def numeric(path):
+            if path.name == "lane":
+                info = path.stat()
+                return [info.st_dev, info.st_ino]
+            return self.directory(path)
+
+        with mock.patch.object(self.impl, "_directory", numeric):
+            self.case.setUp()
+        self.addCleanup(self.case.tearDown)
+        self.worker = self.case.worker
+        self.numeric = numeric(self.worker)
+        self.observed = {"volume_uuid": "c" * 32, "inode": self.numeric[1], "birth_us": 123456}
+
+    def observed_directory(self, path):
+        return self.observed if path == self.worker else self.directory(path)
+
+    def test_numeric_registration_requires_original_grant_and_pins_current_identity(self):
+        with mock.patch.object(self.impl, "_directory", self.observed_directory), mock.patch.object(
+            self.impl, "_matches_directory", wraps=self.impl._matches_directory
+        ) as verify:
+            self.assertEqual(self.case.deliver()["commit"], self.case.tip)
+            verify.assert_any_call(self.worker, self.numeric, Path(self.case.task), self.case.root / ".git")
+            record = self.impl.milestone.load(tx, Path(self.case.task))
+            lane = next(t for t in record["delivery"]["trees"] if t["path"] == str(self.worker))
+            self.assertEqual(lane["directory"], self.observed)
+            self.observed["birth_us"] += 1
+            with self.assertRaises(tx.TransactionError):
+                self.impl.milestone.recheck_lane(tx, lane, tx._identity(self.case.root))
+
+    def test_changed_inode_blocks_delivery(self):
+        self.observed["inode"] += 1
+        with (
+            mock.patch.object(self.impl, "_directory", self.observed_directory),
+            self.assertRaisesRegex(tx.TransactionError, "lane must be registered"),
+        ):
+            self.case.deliver()
+        self.assertEqual(git(self.case.root, "rev-parse", "HEAD"), self.case.handoff_head)
+
+
 class MilestoneTests(unittest.TestCase):
     tearDown = fixture.ImplementLocalTests.tearDown
     begin = fixture.ImplementLocalTests.begin
@@ -86,6 +257,7 @@ class MilestoneTests(unittest.TestCase):
             "codex",
             self.session,
             self.delivery_key,
+            self.delivery.get("drafts_sha256"),
         )
         return dict(checkpoint_id="task-a", project_scope="task", checkpoint_sha256=self.saved["sha256"])
 
@@ -151,6 +323,82 @@ class MilestoneTests(unittest.TestCase):
         self.session = "competing-receiver"
         with self.assertRaises(tx.TransactionError):
             self.restart(intent_sha256=self.issue_receipt(self.session), takeover=True)
+
+    def test_drafts_survive_retirement_and_verify_before_one_use_claim(self):
+        import subprocess
+        import sys
+        import time
+        start = time.monotonic()
+        drafts = checkpoint.draft_support()
+        project = self.root / "task"
+        identity = checkpoint.git_identity(project)
+        directory = checkpoint.bucket(self.home, identity, True)
+        plan = {key: "reviewed " + key for key in drafts.FIELDS}
+        plan.update(disposition="blocked", inputs=["code.txt"])
+        sources = []
+        for lane, data in ((self.baseline, b"draft one"), (self.worker, b"draft two")):
+            draft = lane / "task/proposal"
+            draft.write_bytes(data)
+            sources.append(dict(root=str(lane), plan="proposal", path="proposal",
+                                head=self.tip, index="", sha256=drafts.sha(data)))
+        request = dict(task=drafts.sha(Path(self.task).read_bytes()), candidate=self.tip,
+                       plans={"proposal": plan}, sources=sources, reviewed_nonsecret=True)
+        key = drafts.prepare(directory, identity, project, request)
+        self.assertEqual(key, drafts.prepare(directory, identity, project, request))
+        archive = drafts.packet_path(directory, key)
+        original = archive.read_bytes()
+        for lane in (self.worker, self.baseline):
+            (lane / "task/proposal").unlink()
+        self.delivery.update(drafts_sha256=key, drafts_scope="task")
+        archive.write_bytes(b"changed")
+        with self.assertRaises(tx.TransactionError):
+            self.deliver()
+        self.assertEqual(git(self.root, "rev-parse", "HEAD"), self.handoff_head)
+        archive.write_bytes(original)
+        self.delivery_key = self.deliver()["milestone_sha256"]
+        self.key = self.delivery_key
+        archive.write_bytes(b"changed")
+        with self.assertRaises(tx.TransactionError):
+            self.retire()
+        self.assertTrue(self.worker.exists())
+        archive.write_bytes(original)
+        self.retire()
+        self.assertFalse(self.worker.exists() or self.baseline.exists())
+        release = self.handoff()
+        with self.assertRaises(tx.TransactionError):
+            self.call("release", **release, **self.options, completed=True)
+        archive.write_bytes(b"changed")
+        with self.assertRaises(tx.TransactionError):
+            self.call("release", **release, **self.options)
+        archive.write_bytes(original)
+        self.call("release", **release, **self.options)
+        paused = time.monotonic()
+        self.session = "fresh-receiver"
+        intent = self.issue_receipt(self.session)
+        archive.write_bytes(b"changed")
+        with self.assertRaises(tx.TransactionError):
+            self.restart(intent_sha256=intent, takeover=True)
+        self.assertEqual(self.call("status")["milestone"]["status"], "DELIVERED_PAUSED")
+        archive.write_bytes(original)
+        out = self.base / "recovered"
+        result = json.loads(subprocess.check_output(
+            [sys.executable, "-B", drafts.__file__, "--project-root", project, "--agent-home",
+             self.home, "--verify", key, "--restore", out]))
+        self.assertEqual(result["plans"], {"proposal": "blocked"})
+        self.assertEqual([(out / str(i)).read_bytes() for i in range(2)], [b"draft one", b"draft two"])
+        self.assertEqual(json.loads((out / "review.json").read_bytes())["plans"], request["plans"])
+        self.assertEqual(self.restart(intent_sha256=intent, takeover=True)["base"], self.tip)
+        print({"review_to_pause_s": paused - start, "recovery_to_next_action_s": time.monotonic() - paused})
+        record = tx._implement.milestone.load(tx, Path(self.task))
+        previous = record["delivery"]
+        with self.assertRaises(tx.TransactionError):
+            tx._implement.milestone.verified_drafts(tx, json.loads(Path(self.task).read_bytes()), {}, previous)
+        request.update(previous=key, sources=[])
+        plan.update(disposition="superseded", decision="replaced by accepted code.txt")
+        replacement = drafts.prepare(directory, identity, project, request)
+        current = {**previous, "drafts": {"sha256": replacement, "scope": "task"}}
+        self.assertFalse(tx._implement.milestone.verified_drafts(
+            tx, json.loads(Path(self.task).read_bytes()), current, previous))
 
     def test_same_session_reuse_and_fencing(self):
         self.pause()

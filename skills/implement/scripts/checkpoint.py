@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 import fcntl
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -19,6 +20,13 @@ import tempfile
 LIMIT = 2 * 1024 * 1024
 PREFIX = "<!-- implement-checkpoint:v1 "
 TASK = re.compile(r"[a-z0-9][a-z0-9_-]{0,79}\Z")
+
+
+def draft_support():
+    spec = importlib.util.spec_from_file_location("delivery_drafts", Path(__file__).resolve().with_name("delivery_drafts.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 class PublicationUncertain(OSError):
@@ -124,6 +132,10 @@ def decode(data: bytes, identity: dict[str, str]) -> dict:
             or not re.fullmatch(r"[a-f0-9]{64}", value["milestone_sha256"])
             or value["quiescence"] != "verified" or not value.get("source_session_id")
         ))
+        or ("drafts_sha256" in value and (
+            "milestone_sha256" not in value or not isinstance(value["drafts_sha256"], str)
+            or not re.fullmatch(r"[a-f0-9]{64}", value["drafts_sha256"])
+        ))
         or not body.strip()
     ):
         raise ValueError("checkpoint identity or metadata mismatch")
@@ -158,6 +170,7 @@ def save(
     host: str,
     session_id: str | None,
     milestone_sha256: str | None = None,
+    drafts_sha256: str | None = None,
 ) -> dict:
     if not TASK.fullmatch(task_id):
         raise ValueError("invalid task identifier")
@@ -188,6 +201,11 @@ def save(
         if not re.fullmatch(r"[a-f0-9]{64}", milestone_sha256) or quiescence != "verified" or not session_id:
             raise ValueError("milestone requires a verified session handoff")
         metadata["milestone_sha256"] = milestone_sha256
+    if drafts_sha256 is not None:
+        if milestone_sha256 is None:
+            raise ValueError("drafts require a milestone")
+        draft_support().verify(directory, drafts_sha256, identity)
+        metadata["drafts_sha256"] = drafts_sha256
     with locked(directory):
         previous = safe_read(path) if path.exists() or path.is_symlink() else None
         actual = (
@@ -278,6 +296,7 @@ def main() -> int:
     parser.add_argument("--host", choices=("codex", "claude"))
     parser.add_argument("--session-id")
     parser.add_argument("--milestone-sha256")
+    parser.add_argument("--drafts-sha256")
     args = parser.parse_args()
     try:
         if args.action == "list":
@@ -290,6 +309,7 @@ def main() -> int:
                     args.host,
                     args.session_id,
                     args.milestone_sha256,
+                    args.drafts_sha256,
                 )
             ):
                 parser.error("save options are not valid for read-only discovery")
@@ -317,6 +337,7 @@ def main() -> int:
                 args.host,
                 args.session_id,
                 args.milestone_sha256,
+                args.drafts_sha256,
             )
         print(json.dumps(result, sort_keys=True))
         return 0

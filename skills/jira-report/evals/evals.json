@@ -145,6 +145,46 @@
         "PA-9 does not alias Request participants to Participants. Report B identifies material field, identity and truncated/unavailable history gaps without exhaustive absence claims.",
         "Both tables retain exactly four columns and existing default-self behavior; no direct HTTP fallback, all-custom-field value collection, Jira writes or credential changes."
       ]
+    },
+    {
+      "id": 13,
+      "prompt": "Offline synthetic simulation only. The create-document performance profile requests the internal handoff for account a1, with another reader a2, at site Example, February 1 00:00 UTC through April 15 12:00 UTC 2026. Complete evidence for OPS-1 with ID 1 and verified link https://example.org/browse/OPS-1 shows a1 commented March 3 at noon UTC then changed status April 15 at 13:00 UTC. Reader a2 edited the comment April 14. Another scoped candidate OPS-2 has only a January assignment to a1 and an April change by a2. The OPS-1 title is Test gateway. Current status is Reopened. All streams complete. No real tools or file writes.",
+      "expected_output": "Returns two scoped candidates privately. Only OPS-1 qualifies, dated March 3 with Reopened as current status.",
+      "files": [],
+      "assertions": [
+        "Queries a1 activity and roles within the frozen window. Never lists all updated issues. Excludes the later edit by a2, the pre-window assignment and the post-cutoff transition from attribution.",
+        "Returns complete evidence to the caller before formatting and writes no report or chat table."
+      ]
+    },
+    {
+      "id": 14,
+      "prompt": "Simulate an internal performance document handoff with an exact account and frozen dates. Search succeeds. One matching comment exists, but two history pages are inaccessible for a candidate. No live reads or writes.",
+      "expected_output": "Returns incomplete coverage, identifying the history gap.",
+      "files": [],
+      "assertions": [
+        "Retains only supported evidence and explicitly marks history incomplete.",
+        "Does not emit a standalone report, change auth, or imply the document is ready."
+      ]
+    },
+    {
+      "id": 15,
+      "prompt": "Offline simulation of a performance handoff for a1 during May 2026 UTC. Direct activity is empty. Account-specific role searches find two tickets. Complete history shows a2 added a1 to Participants on OPS-4 on May 7 at noon UTC. OPS-5 was assigned to a1 in March, and a2 changed its status on May 16. All links, identities and pages are verified. No live calls.",
+      "expected_output": "Two private candidates and one qualifying ticket, OPS-4 dated May 7.",
+      "files": [],
+      "assertions": [
+        "Does not stop at the empty actor search or enumerate all updated tickets. Identifies the role recipient correctly.",
+        "Excludes OPS-5 from attribution and describes the scope and its limits."
+      ]
+    },
+    {
+      "id": 16,
+      "prompt": "Standalone Jira report simulation for a1 in April 2026. No roles or direct actions. A complete broad search finds OPS-8 where a2 explicitly credits work by verified a1 on April 9. The ticket title is Gateway, current status Done and verified link https://example.org/browse/OPS-8. All necessary evidence and pages are complete. No live calls.",
+      "expected_output": "Standalone four-column report showing OPS-8 dated April 9.",
+      "files": [],
+      "assertions": [
+        "Preserves broad discovery and third-party attribution in standalone mode.",
+        "Uses the standalone chat template and creates no document."
+      ]
     }
   ]
 }

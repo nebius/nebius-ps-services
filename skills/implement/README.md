@@ -92,12 +92,26 @@ work on your checked-out feature branch. Use `$implement --deliver --takeover`
 in a different session to acquire the task and deliver without opening more work.
 In Claude use `/skills:implement --deliver`. No push, PR or remote merge occurs.
 
+When unfinished drafts exist, up to four read-only planners can review them
+before delivery. The lead reviews any remaining drafts, including on an
+inactive queue. You get a private, restorable copy of each variant and a
+reviewed implementation plan or a concrete way to unblock it. Continuation
+checks affected inputs and reuses current plans. After an interruption, the
+lead can finish the review and seal a quiescent queue without restarting
+workers. No additional flag is needed.
+
 Delivery finishes work already underway, checks the combined result and
 advances the recorded non-default branch locally. It preserves your staging
 and unrelated changes. If an unfinished contribution cannot be reconciled,
 delivery stops before updating the branch. Cleanup removes only eligible
 task-owned worktrees and branches. A new ignored file or a changed branch tip
 stops cleanup and leaves delivery intact. Check the report for holds and exit safety.
+On macOS the owner verifies earlier numeric worktree records against the
+original grants and pins the current directory identity before cleanup.
+
+If you replaced the feature branch before the first baseline binding, the
+task must already have a closed scoped merge joining the old history to the
+recorded new branch. Delivery verifies the merge again before advancing it.
 
 After `DELIVERED_PAUSED`, you can close the session. Continue on that branch
 or merge separately and check out a fresh feature branch in the same checkout.
@@ -421,9 +435,13 @@ Implement heartbeat promises no reconnects, idle wakeups or OS popups.
 Each progress report starts with **Report time:** using a fresh laptop/workstation
 date, local time, time zone and UTC offset. Do not reuse an old timestamp or label
 a remote host's clock as the user's laptop clock; label unavailable data plainly.
-The report then uses eight short fields: **Done**, **Number of active workers**,
-**Num of tasks ready to dispatch in the queue**, **Current issues**,
+The eight fields follow in this order.
+**Work this interval**, **Done**, **Number of active workers**, **Current issues**,
 **Parked issues**, **Current Task**, **Next Task**, **Any help from you needed**.
+For example, **Work this interval** might read “4 coding tasks started, 3 results
+accepted, 1 awaiting review.” Count confirmed activity since the previous report,
+even if the workers have stopped. Separate retries, planning and review. Mark
+unverified counts unknown. Describe any bottleneck and the next action.
 Done names the accepted plan's completion unit (such as checks, deliverables or
 slices), total, current status counts and change since the last report. Complete
 means all applicable conditions accepted; partial, blocked, not-started and
@@ -433,14 +451,15 @@ requires a current, fully assessed finite scope and measures units, not effort o
 an ETA. Otherwise say `percentage unavailable`; simple tasks need no invented
 unit inventory. Components, historical counts and runtime qualification retain
 separate proof boundaries. Current Task names the stage and next unmet condition.
-Field two shows planning active/charged/4, implementation active/charged/16
+Field three shows planning active/charged/4, implementation active/charged/16
 including reviewers, lead 1 and total active/charged/21, plus effective native
 total ceiling and open-slot usage. Active excludes proven quiescent workers; charged
 retains unresolved reservations and jobs. Stale observations are unknown. Explain
 lower native limits and material dependencies without claiming spare capacity.
-The queue field shows `x/10 ready`, counting prepared serial coding work as well
-as parallel work. Add planned and dispatchable-now counts and the concrete
-shortfall action when useful; use `unknown/10` for stale or unavailable readiness.
+Keep the preparation target internal. Report a preparation gap only when
+available workers are demonstrably waiting for eligible work to be prepared.
+For explicit queue diagnostics, give planned, prepared (including serial) and
+dispatchable counts separately. Label stale or unavailable readiness unknown.
 Dependency-waiting plans are not ready, and ready work is not necessarily able to
 launch now. Listed task IDs carry `[parallel]` or `[serial]`. Queue counts never
 change product completion counts or their percentage meaning.

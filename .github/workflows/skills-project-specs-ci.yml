@@ -393,6 +393,7 @@ jobs:
           set -euo pipefail
           python -B global-context-management/scripts/check-plugin-manifests.py --catalogs
           python -B install-plugins/scripts/test_install_plugins.py
+          python -B install-plugins/scripts/test_plugin_activation.py
           python -B install-plugins/scripts/test_plugin_pause.py
           python -B install-plugins/scripts/test_operator_reports.py
           python -B install-plugins/scripts/test_plugin_payload.py

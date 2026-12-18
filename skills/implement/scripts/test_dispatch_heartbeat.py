@@ -228,11 +228,15 @@ class HeartbeatTests(HeartbeatFixture):
                            "discard stale or consumed context", "before retrying",
                            "no separate reporting timer", "grants no authority",
                            "Current issues", "Parked issues",
-                           "Num of tasks ready to dispatch in the queue",
+                           "Fields: Work this interval; Done; Number of active workers;",
+                           "confirmed coding starts", "accepted coding results",
+                           "explicit queue diagnostics", "idle capacity",
                            "beyond the current slice", "specific planning or dependency-unblocking action",
-                           "[parallel] or [serial]", "unknown/10"):
+                           "[parallel] or [serial]"):
             with self.subTest(obligation=obligation):
                 self.assertIn(obligation, context)
+        self.assertNotIn("/10", context)
+        self.assertNotIn("Num of tasks ready", context)
         self.assertIn(start["epoch"], context)
         self.assertIn(start["generation"], context)
         token = self.read()["pending_token"]
@@ -1583,28 +1587,123 @@ class ReadyQueueStoreTests(HeartbeatFixture):
         self.reconcile()
         before = self.queue_state()
         with self.store.directory() as directory:
-            notice = self.store._queue_notice(directory, self.read()["epoch"], self.generation)
-        self.assertIn("Ready queue: 10/10", notice)
-        self.assertIn("planned 10; dispatchable now 1", notice)
+            _, notice = self.store._queue_notice(directory, self.read()["epoch"], self.generation)
+        self.assertNotIn("/10", notice)
+        self.assertIn("planned 10; prepared 10; dispatchable now 1", notice)
         self.assertIn("serial-00 [serial]", notice)
         self.assertIn("Task details truncated", notice)
         self.assertNotIn("docs/design.md", notice)
         self.assertEqual(self.queue_state(), before)
 
+    def test_interrupted_preparation_can_seal_only_quiescent_review(self):
+        self.initialize()
+        self.apply_queue("prepare-delivery", inventory_sha256="a" * 64, planners=[])
+        self.store.invalidate(self.generation)
+        key = "d" * 64
+        seal = dict(handoff_ref="milestone/" + key, drafts_sha256="b" * 64)
+        with self.assertRaises(ValueError):
+            self.store.check_delivery("b" * 64)
+        self.reconcile()
+        self.reconcile([{"id": "/root/reviewer", "state": "active"}])
+        with self.assertRaises(ValueError):
+            self.apply_queue("seal", **seal)
+        self.reconcile([{"id": "/root/reviewer", "state": "quiescent"}])
+        self.store.check_delivery("b" * 64)
+        for invalid in (None, "bad"):
+            with self.assertRaises(ValueError):
+                self.store.check_delivery(invalid)
+        with self.assertRaises(ValueError):
+            self.apply_queue("claim", task_id="task-0", worker_id=None)
+        with self.assertRaises(ValueError):
+            self.apply_queue("seal", handoff_ref=seal["handoff_ref"])
+        with self.assertRaises(ValueError):
+            self.apply_queue("seal", **{**seal, "handoff_ref": "milestone/invalid"})
+        self.apply_queue("seal", **seal)
+        self.assertEqual(self.store.status()["status"], "inactive")
+        self.store.milestone_snapshot(key, drafts_sha256="b" * 64)
+
+    def test_changed_frozen_review_cannot_release_another_archive(self):
+        self.initialize()
+        self.apply_queue("prepare-delivery", inventory_sha256="a" * 64, planners=[])
+        self.apply_queue("freeze-delivery", drafts_sha256="b" * 64)
+        self.store.check_delivery("b" * 64)
+        self.apply_queue("refresh-delivery", previous_sha256="b" * 64, drafts_sha256="c" * 64,
+                         evidence_ref="review/drift", evidence_sha256="e" * 64)
+        key = "d" * 64
+        self.apply_queue("seal", handoff_ref="milestone/" + key)
+        self.store.invalidate(self.generation)
+        with self.assertRaises(ValueError):
+            self.store.milestone_snapshot(key, drafts_sha256="b" * 64)
+        with self.assertRaises(ValueError):
+            self.store.milestone_snapshot(key)
+        self.store.milestone_snapshot(key, drafts_sha256="c" * 64)
+
+    def test_delivery_suppresses_refill_and_binds_manifest(self):
+        self.initialize(count=1)
+        self.apply_queue("prepare-delivery", inventory_sha256="a" * 64, planners=[])
+        with self.assertRaises(ValueError):
+            self.store.check_delivery(None)
+        self.reconcile()
+        self.apply_queue("freeze-delivery", drafts_sha256="b" * 64)
+        self.store.check_delivery("b" * 64)
+        with self.assertRaises(ValueError):
+            self.store.check_delivery("c" * 64)
+        outputs = []
+        with self.store.directory() as directory:
+            self.assertFalse(self.store._coordination_notice(directory, self.read()["epoch"],
+                                                            self.generation, outputs.append))
+        self.assertFalse(outputs)
+        self.clock.now = self.read()["next_due"]
+        self.store.wait_once(outputs.append)
+        notice = outputs[0]["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("DELIVERING", notice)
+        self.assertNotIn(heartbeat.PROMPT, notice)
+        self.assertIsNone(self.read()["pending_token"])
+        self.assertNotIn("token:", notice)
+        self.clock.now = self.read()["next_due"]
+        self.store.wait_once(outputs.append)
+        self.assertEqual(len(outputs), 2)
+        self.assertIsNone(self.read()["pending_token"])
+        self.assertEqual(self.read()["reviews"], 0)
+
+    def test_busy_delivery_notice_preserves_preparation_token(self):
+        self.initialize()
+        self.clock.now = self.read()["next_due"]
+        self.emit()
+        prior = self.read()
+        self.assertIsNotNone(prior["pending_token"])
+        self.apply_queue("prepare-delivery", inventory_sha256="a" * 64, planners=[])
+        process, connection = self.child(hold_lock, self.store, heartbeat.QUEUE_LOCK)
+        self.assertTrue(connection.recv())
+        try:
+            self.clock.now = prior["next_due"]
+            outputs = []
+            self.store.wait_once(outputs.append)
+            notice = outputs[0]["hookSpecificOutput"]["additionalContext"]
+            self.assertIn("PREPARING_DELIVERY", notice)
+            self.assertNotIn("token:", notice)
+            self.assertEqual(self.read()["pending_token"], prior["pending_token"])
+            self.assertEqual(self.read()["ticks"], prior["ticks"])
+        finally:
+            connection.send("release")
+            process.join(5)
+
     def test_stale_notice_never_reports_an_empty_ready_buffer(self):
         self.initialize(count=10)
         self.clock.now += heartbeat.ready_queue.FRESH_SECONDS + 1
         with self.store.directory() as directory:
-            notice = self.store._queue_notice(directory, self.read()["epoch"], self.generation)
-        self.assertIn("unknown/10", notice)
-        self.assertNotIn("Ready queue: 0/10", notice)
+            _, notice = self.store._queue_notice(directory, self.read()["epoch"], self.generation)
+        self.assertIn("readiness unknown", notice)
+        self.assertNotIn("/10", notice)
+        self.assertNotIn("prepared 0", notice)
 
-    def test_empty_notice_names_the_actual_queue_gap(self):
+    def test_empty_notice_does_not_infer_idle_workers_or_surface_a_ratio(self):
         self.initialize(count=0)
         with self.store.directory() as directory:
-            notice = self.store._queue_notice(directory, self.read()["epoch"], self.generation)
-        self.assertIn("Ready queue: 0/10", notice)
-        self.assertIn("planned 0; dispatchable now 0", notice)
+            _, notice = self.store._queue_notice(directory, self.read()["epoch"], self.generation)
+        self.assertNotIn("/10", notice)
+        self.assertNotIn("starved", notice)
+        self.assertIn("planned 0; prepared 0; dispatchable now 0", notice)
         self.assertIn("No queued tasks", notice)
 
     def test_notice_distinguishes_pools_active_workers_and_charged_native_slots(self):
@@ -1617,7 +1716,7 @@ class ReadyQueueStoreTests(HeartbeatFixture):
         self.reconcile([{"id": "worker", "state": "active"}], limit_total=17)
         before = (self.store.path / heartbeat.QUEUE).read_bytes()
         with self.store.directory() as directory:
-            notice = self.store._queue_notice(directory, self.read()["epoch"], self.generation)
+            _, notice = self.store._queue_notice(directory, self.read()["epoch"], self.generation)
         for field in ("planning 0 active/1 charged/4", "implementation 1 active/1 charged/16",
                       "lead 1", "total 2 active/3 charged/21", "native ceiling 17",
                       "open handles 2", "charged slots 3"):

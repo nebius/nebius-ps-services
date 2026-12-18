@@ -8,9 +8,13 @@ bounded planned, ready and dispatchable-now counts and task details, but never
 launches workers, infers product completion, changes authority
 or substitutes for actual ownership and resource checks.
 
-While [delivering a milestone](milestone-delivery.md), suppress dispatch and
-refill even on a reminder. Continue safety and progress reporting. Seal the
-quiescent queue before disarming. Only a cooperative transfer of an active
+While [delivering a milestone](milestone-delivery.md), suppress ordinary dispatch
+and refill even on a reminder. Only the lead may assign bounded draft review
+during preparation. During final delivery suppress all new assignments.
+While preparing or delivering, timer notices report status and safety checks
+only. They advance the deadline without creating a review token, acknowledging
+an earlier one or asking for a refill cycle. Seal the quiescent queue before
+disarming. Only a cooperative transfer of an active
 task with a sealed predecessor needs receiver startup for ordinary adoption.
 Never arm a generation for a suggestion. After a verified milestone release,
 acquire ownership and restore the queue
@@ -295,22 +299,23 @@ eight-field format and fresh laptop/workstation timestamp, with no
 competing procedural reporting clock while this heartbeat is active. Without
 supported delivery, report about every 30 minutes at ordinary execution
 opportunities. Milestone, on-request and handoff reports remain immediate; urgent
-help and required host updates remain prompt. Field two shows planning
+help and required host updates remain prompt. Field three shows planning
 active/charged/4, implementation active/charged/16 including reviewers, lead 1 and
 total active/charged/21, plus effective native total ceiling and open-slot usage.
 Charge unresolved reservations and owned jobs after deduplication; do not equate
 them with observed active turns. Idle handles can occupy native slots. Unknown
 or stale observations remain unknown, and a lower native limit stays explicit.
 
-Use these fields in order: **Done**, **Number of active workers**,
-**Num of tasks ready to dispatch in the queue**, **Current issues**,
+Use these fields in order.
+**Work this interval**, **Done**, **Number of active workers**, **Current issues**,
 **Parked issues**, **Current Task**, **Next Task**, **Any help from you needed**.
-The queue field shows `x/10 ready`, including prepared serial coding work; add
-planned and dispatchable-now counts when useful. A temporary live conflict or
-full capacity limits launching, not intrinsic readiness. Dependency-waiting plans
-are not ready. Stale, absent, sealed or unavailable readiness is `unknown/10`.
-Label listed task IDs `[parallel]` or `[serial]`; name the concrete shortfall
-action without counting planning as coding-ready. Accepted completion units in
+Count confirmed coding starts and accepted coding results since the previous
+report, including work that finished before this tick. Separate retries,
+planning and review. The internal queue snapshot cannot establish these changes.
+Show depth only for explicit queue diagnostics. Report a preparation gap only
+when verified idle capacity is waiting for work to be prepared. Otherwise
+identify any actual constraint and next action. Unknown evidence stays unknown.
+Label listed task IDs `[parallel]` or `[serial]`. Accepted completion units in
 Done remain separate from queue observations. See the
 [report definitions](implementation-loop.md#lightweight-progress).
 

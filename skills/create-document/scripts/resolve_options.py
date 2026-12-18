@@ -9,8 +9,10 @@ import re
 import sys
 from urllib.parse import urlsplit
 
+from feedback_options import SELECTORS, STYLE, apply_profile, selectors
+
 FORMATS = {"pdf", "html", "docx", "pptx", "md"}
-STYLES = {"doc", "report", "presentation", "resume", "portfolio"}
+STYLES = {"doc", "report", "presentation", "resume", "portfolio", STYLE}
 VISUALS = ("diagrams", "images", "tables", "charts", "toc", "notes")
 KEYS = {
     "style",
@@ -30,6 +32,9 @@ KEYS = {
     "page_size",
     "orientation",
     "aspect_ratio",
+    "cover_page",
+    "no_cover_page",
+    *SELECTORS,
     *VISUALS,
     *("no_" + key for key in VISUALS),
 }
@@ -88,12 +93,16 @@ def normalize(options):
         raise ValueError("unsupported format; expected pdf, html, docx, pptx or md")
     style = choice(options, "style", STYLES, None)
     result = {"format": formats, "style": style}
-    for key in VISUALS:
+    result.update(selectors(options, style, split_list))
+    for key in (*VISUALS, "cover_page"):
         yes, no = options.get(key), options.get("no_" + key)
         if any(x is not None and not isinstance(x, bool) for x in (yes, no)):
             raise ValueError(f"{key} switches must be booleans")
         if yes and no:
             raise ValueError(f"opposing {key} switches")
+        if key == "cover_page":
+            result[key] = True if yes else False if no else None
+            continue
         result[key] = "emphasize" if yes else "exclude" if no else "auto"
     result.update(
         page_size=choice(options, "page_size", {"A4", "Letter"}, None),
@@ -125,6 +134,8 @@ def normalize(options):
     count = options.get("num_of_pages")
     if count is not None and (type(count) is not int or count < 1):
         raise ValueError("num_of_pages must be a positive integer or null")
+    if count == 1 and result["cover_page"]:
+        raise ValueError("a separate cover and body need at least two pages")
     result["num_of_pages"] = count
     result["color"] = split_list(options.get("color"), "color")
     if any(
@@ -195,17 +206,24 @@ def validate_combinations(result):
         raise ValueError("page count requires PDF, HTML print, DOCX or PPTX output")
 
 
-def resolve(options, cwd=None, *, selections=None):
+def resolve(options, cwd=None, *, selections=None, now=None):
     """Fill unspecified preferences from host choices, then validate outputs."""
     preferences = normalize(options)
     selections = {} if selections is None else selections
-    normalize(selections)
+    if not isinstance(selections, dict):
+        raise ValueError("selections must be an object")
     effective = dict(selections)
+    # Only explicit user intent can enable a standalone cover.
+    effective.pop("cover_page", None)
+    effective.pop("no_cover_page", None)
+    normalize(effective)
+    effective["cover_page"] = bool(preferences["cover_page"])
+    effective["no_cover_page"] = not effective["cover_page"]
     for key, value in options.items():
         if (
             value is not None
             and value != []
-            and key not in VISUALS
+            and key not in (*VISUALS, "cover_page")
             and not key.startswith("no_")
         ):
             # 'auto' expresses no preference, not a forced host choice.
@@ -217,6 +235,8 @@ def resolve(options, cwd=None, *, selections=None):
             effective.pop("no_" + key, None)
             effective[key if preferences[key] == "emphasize" else "no_" + key] = True
     result = normalize(effective)
+    cwd = Path(cwd or Path.cwd()).absolute()
+    apply_profile(result, VISUALS, cwd, now)
     required = ["style", "format"]
     if result["style"] == "presentation":
         required.append("aspect_ratio")
@@ -225,7 +245,6 @@ def resolve(options, cwd=None, *, selections=None):
     missing = [key for key in required if not result[key]]
     if missing:
         raise ValueError("agent must select before authoring: " + ", ".join(missing))
-    cwd = Path(cwd or Path.cwd()).absolute()
     formats = result["format"]
     template = result["template"]
     slug = (

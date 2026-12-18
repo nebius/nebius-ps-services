@@ -92,8 +92,8 @@ removal uses `--keep-data`; removal preserves the marketplace and shared runtime
 state. Checks inspect configuration and installed files, not model quality.
 
 Completion writes machine-readable JSON to stdout and operator summaries to
-stderr. Package installation/update success explicitly leaves runtime activation
-unverified. Unchanged packages and inspection are described separately; failures,
+stderr. Report observed MCP activation separately from package delivery.
+Unchanged packages and inspection are described separately. Failures,
 removal and incomplete hook setup never imply runtime success. Restart/reload and
 affected-component verification remain separate next steps. Application code
 owns all database and migration semantics. The installer coordinates the
@@ -205,6 +205,39 @@ selected hook/MCP configurations, including shell-word quote concatenation. It
 never executes commands or claims to infer dependencies computed by arbitrary
 plugin code. Runtime verification remains a separate host-session check.
 
+## Application handover
+
+An application-owned Python caller can supply `run(args, native, handover=...)`
+for one approved local Codex install. With `--pause-mcp`, both implicit
+and explicit local selection and an eligible single registered local update
+use that path automatically. A single hook-free root package opts in with
+`plugin-handover.json` containing `{"schema":1,"server":"sample"}`. Require
+the same server in the state declaration and private application approval,
+exact project trust and a matching local marketplace. Remote, forced,
+hook-approval and batch operations cannot join.
+
+The installer verifies source and permissions again in an isolated child
+before loading the fixed `scripts/plugin_state.py` entry. Its
+`handover(inst, ops, expected)` function stages the application, joins the
+captured native owner once with its bound handover and returns the result.
+The owner retains the native report and accepts only enumerated application
+outcomes. No declaration specifies a command. The child runs before the
+outer installer takes the operation lock so the native transaction can own
+that lock. Bind the source path, plugin ID, digest and approved server.
+The caller owns idempotent `drain()`, `activate(installed, verify_delivery)`,
+`commit()` and compensation after failure. The native owner verifies trust
+and source around drain, rechecks application state, and verifies delivery
+before and after activation. Only commit after these checks. Preserve the
+pause recovery record if delivery or activation cannot be verified.
+If the coordinator fails after the native operation returns, keep the
+verified package, application state and pause results. Report
+`handover=recovery_required`, defer reload guidance and exit nonzero.
+An unresolved worker or failed companion installation also requires recovery.
+
+A busy caller returns false without stopping work. The ordinary pause
+rules still apply, including a new turn for `waiting_for_idle`. Keep the
+caller independent of replaceable installed files throughout the operation.
+
 ## Application state protocol
 
 A package can declare `{"schema":1,"server":"sample"}` in `plugin-state.json`.
@@ -237,11 +270,63 @@ raw output are private. A timeout requires application-side reconciliation.
   Defer host reload guidance until every participating application has a
   compatible state, including when another package succeeded.
 
+## Local MCP verification
+
+For local installs, select only contained package paths from the caller's or
+explicit checkout's current working tree. Skip remote entries before consent,
+shutdown and package delivery. Do not register a remote-only marketplace.
+Invalid local paths still fail. Explicit remote selection is separate.
+
+For an approved local Codex application, opt in with a package-root
+`plugin-runtime.json` alongside the existing `plugin-state.json`. Example
+for a declared server and a bundled skill with a public `--status` request:
+
+```json
+{"schema":1,"server":"sample","status_skill":"sample"}
+```
+
+Omit `status_skill` for the default `/mcp verbose` check. No commands are
+accepted. The server must match the exact local application approval.
+After installation, application reconciliation, requested hook work and
+pause cleanup, run the verified installed `scripts/plugin_state.py runtime`
+with the state protocol's isolation and bounds. It reads no application
+state and returns only `build_identity` and `catalog_identity`, lowercase
+SHA-256 hex digests of the loaded code and complete tool definitions.
+
+Use the caller's existing daemon and exact thread, plugin and server.
+Require a connected local server advertising `runtime_status` as read-only,
+non-destructive and closed-world. Call only that tool with empty arguments.
+Require both digests and `catalog_observed: true`. A version or count alone
+cannot establish parity. Never start another server or a diagnostic thread.
+See the [Codex MCP protocol](https://github.com/openai/codex/blob/rust-v0.177.4/codex-rs/app-server-protocol/src/protocol/v2/mcp.rs).
+
+For confirmed drift, recheck trust, payload and outstanding pauses.
+Use [config/mcpServer/reload](https://learn.chatgpt.com/docs/app-server#api-overview)
+once per batch unless pause restoration already requested it. Refresh can
+reach all loaded threads. Allow five seconds for the batch recheck, including
+waits, inventory and tool calls. After a missing or unexpected reply,
+discard the connection and verify the caller again within that budget.
+Recheck every participant without repeating the write. Keep the refresh
+`unconfirmed` even if a fresh observation establishes `current`.
+Withhold refresh and restart advice for unresolved application state,
+conflicting database evidence or recovery. Compare any reported current
+and expected workflow versions with the verified application state.
+
+The `mcp_activation` object is keyed by server. Report status, refresh,
+action, optional verification command and available installed, before and
+observed digests. Keep worker records, credentials and raw responses private.
+Follow the [operator guidance](../README.md#verify-the-running-mcp-after-a-local-install).
+Keep lifecycle exit codes and whole-plugin, hook and auth evidence separate.
+An approved registered local update routed through application handover
+uses the same local delivery and verification path. Other explicit updates,
+checks, removal, remote installs, forced shutdown and Claude skip it.
+
 ## Pausing a busy application server
 
 Use `--pause-mcp` only for local Codex installs and registered local updates.
-An ordinary install never pauses servers. The option does not authorize
-shutdown, hook trust, application migration or a new server on its own.
+An ordinary install never pauses servers. The flag covers targeted idle
+server shutdown and the approved application's migration and restoration.
+It grants no hook trust, new application approval or host shutdown.
 It cannot resolve copied-runtime migration refusals.
 
 1. Require an existing enabled installation, the original trusted source,
@@ -256,7 +341,12 @@ It cannot resolve copied-runtime migration refusals.
    [MCP refresh](https://learn.chatgpt.com/docs/app-server#api-overview).
    Refresh can reach other loaded conversations. A queued refresh cannot
    establish that a process exited or that an active call finished.
-3. Retry the original preflight at most four times while busy. Another worker,
+3. Retry the original preflight at most four times while busy. Before the
+   final check, an approved coordinator may use `stop_retained_server`
+   with the control socket peer PID and a pause verification callback.
+   Verify source, daemon parentage, server identity, locks and idleness
+   before a single graceful stop. Never chase respawns or escalate.
+   Confirm actual release through the application. Another worker,
    open connection or automatic restart can still block the upgrade. Check
    pause ownership before replacement. Preserve all normal trust, application
    locks, backup, delivery and state verification checks.
@@ -280,7 +370,7 @@ A matching interrupted pause can resume even when package bytes are unchanged.
 A conflicting edit, ambiguous initial write or changed binding requires owner
 reconciliation. Verify the exact setting and application compatibility before
 manually resolving an ambiguous record. Never automatically enable a server
-on uncertain evidence. Never use a shutdown fallback.
+on uncertain evidence. Never use host shutdown as a fallback.
 
 Run the offline regressions from the skills directory. The optional second
 command uses a disposable home and a real local Codex app-server with two

@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -93,6 +94,44 @@ class PauseTests(unittest.TestCase):
 
     def pause(self):
         return self.run_install(*self.local, "--pause-mcp")
+
+    def join(self, **extra):
+        package = installer.snapshot(self.root / "one", "codex", local=True)
+        binding = SimpleNamespace(source=self.root, plugin=PLUGIN, server="fixture",
+                                  digest=package.source_digest, drain=lambda: True, activate=lambda root, verify: None, commit=lambda: None)
+        vars(binding).update(extra)
+        args = installer.parser().parse_args([*self.local, "--pause-mcp"])
+        return installer.run(args, self.native, handover=binding)["results"][0]
+
+    def test_application_handover_within_pause(self):
+        def drain():
+            self.assertIs(self.daemon.server["enabled"], False)
+            self.calls.append("drain")
+            return True
+
+        def activate(root, verify):
+            self.assertIs(self.daemon.server["enabled"], False)
+            self.assertTrue((root / "plugin-state.json").is_file())
+            self.calls.append("activate")
+
+        row = self.join(drain=drain, activate=activate)
+        self.assertEqual(self.calls, ["preflight", "drain", "preflight", "apply", "activate"])
+        self.assertEqual(row["handover"], "activated")
+        self.assertEqual(row["mcp_pause"]["status"], "restored")
+
+    def test_handover_does_not_bypass_trust_or_binding(self):
+        self.assertEqual(self.join(digest="other", drain=self.fail)["code"], "APPLICATION_TRUST")
+        self.policy.unlink()
+        self.assertEqual(self.join(drain=self.fail)["code"], "APPLICATION_TRUST")
+
+    def test_handover_requires_release_and_verified_activation(self):
+        self.assertEqual(self.join(drain=lambda: False, activate=self.fail)["code"], "APPLICATION_BUSY")
+        def fail(root, verify):
+            raise ValueError("internal detail")
+        row = self.join(activate=fail)
+        self.assertEqual(row["handover"], "recovery_required")
+        self.assertEqual(row["mcp_pause"]["status"], "recovery_required")
+        self.assertNotIn("internal detail", json.dumps(row))
 
     def test_busy_local_retries_preflight_and_restores_absent_setting(self):
         row = self.pause()
@@ -263,6 +302,12 @@ class PauseTests(unittest.TestCase):
         again = self.pause()
         self.assertEqual(again["code"], "APPLICATION_BUSY")
         self.assertEqual(again["mcp_pause"]["status"], "restored")
+        message = installer.operator_summary({"action": "install", "results": [again]})
+        self.assertIn("remained busy after the MCP pause", message)
+        self.assertIn("MCP setting restored", message)
+        self.assertIn("other clients", message)
+        self.assertNotIn("consider --pause-mcp", message)
+        self.assertNotIn("consider --pause-mcp", again["message"])
         self.assertEqual(self.daemon.writes, [False, None])
         self.assertNotIn(("install", PLUGIN), self.native.effects)
 
@@ -298,6 +343,184 @@ class PauseTests(unittest.TestCase):
         write(pending, dict(record, source="different"))
         self.assertEqual(self.pause()["code"], "MCP_PAUSE_UNVERIFIED")
         self.assertEqual(self.daemon.writes, [False])
+
+    def test_stop_callback_requires_owned_pause_and_persistent_busy(self):
+        def stop(peer, verify):
+            verify()
+            self.assertEqual(peer, 101)
+            self.assertFalse(self.daemon.server["enabled"])
+            self.busy = False
+            self.calls.append("stop")
+
+        self.daemon.daemon_pid = lambda: 101
+        self.assertEqual(self.join(stop_retained_server=self.fail)["handover"], "activated")
+        self.daemon.on_refresh = lambda: None
+        self.busy = True
+        row = self.join(drain=lambda: not self.busy, stop_retained_server=stop)
+        self.assertEqual(row["mcp_pause"]["status"], "restored")
+        self.assertEqual(self.calls.count("stop"), 1)
+        self.assertEqual(row["handover"], "activated")
+
+    def test_no_retained_shutdown_without_verified_peer(self):
+        self.daemon.daemon_pid = lambda: None
+        self.daemon.on_refresh = lambda: None
+        row = self.join(drain=lambda: False, stop_retained_server=self.fail)
+        self.assertEqual(row["code"], "APPLICATION_BUSY")
+        self.assertEqual(row["mcp_pause"]["status"], "restored")
+
+
+class CoordinatedInstallTests(unittest.TestCase):
+    def setUp(self):
+        import os
+        import subprocess
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name).resolve()
+        self.root = self.base / "checkout"
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        write(self.root / ".agents/plugins/marketplace.json", {
+            "name": "fixture-market", "plugins": [{"name": "one", "source": {"source": "local", "path": "./"}}]})
+        write(self.root / ".codex-plugin/plugin.json", {
+            "name": "one", "version": "1.0.0", "hooks": {}, "mcpServers": {"fixture": {"command": "python3"}}})
+        declaration = {"schema": 1, "server": "fixture"}
+        write(self.root / "plugin-state.json", declaration)
+        self.marker = write(self.root / "plugin-handover.json", declaration)
+        self.home = self.base / "home"
+        self.policy = write(self.home / "plugins/install-plugins/applications" / (PLUGIN + ".json"),
+                            dict(declaration, plugin=PLUGIN))
+        write(self.home / "config.toml", f'[projects."{self.root}"]\ntrust_level="trusted"\n')
+        # Exercise the actual CLI snapshot and child protocol in a disposable home.
+        self.entry = write(self.root / "scripts/plugin_state.py", """
+import os
+
+def handover(inst, ops, expected):
+    assert "TEST_PRIVATE_VALUE" not in os.environ
+    assert inst.snapshot(expected.root, "codex", local=True) == expected
+    from types import SimpleNamespace
+    binding = SimpleNamespace(source=expected.root, plugin="one@fixture-market",
+        digest=expected.source_digest, server="fixture", drain=lambda: True,
+        activate=lambda root, verify: verify(), commit=lambda: None)
+    args = inst.parser().parse_args(["--local", ".", "--agent", "codex", "--pause-mcp"])
+    result = inst.run(args, inst.Native("codex"), handover=binding)
+    result["results"][0].update(worker="idle", extra="private text")
+    return result
+
+if __name__ == "__main__":
+    import json, sys
+    print(json.dumps({"status": "required" if sys.argv[1] == "preflight" else "upgraded",
+                      "previous": 1, "expected": 2}))
+""")
+        cli = write(self.base / "bin/codex", """#!/bin/sh
+case "$*" in
+  "plugin list "*) echo '{"installed":[]}' ;;
+  "plugin marketplace list "*) echo '{"marketplaces":[]}' ;;
+  "plugin marketplace add "*) printf '{"marketplaceName":"fixture-market","installedRoot":"%s"}' "$PWD" ;;
+  "plugin add one@fixture-market "*)
+    dest="$CODEX_HOME/plugins/cache/fixture-market/one/1.0.0"
+    mkdir -p "$dest" && cp -R "$PWD/." "$dest/" || exit 2
+    printf '{"installedPath":"%s"}' "$dest" ;;
+  *) exit 1 ;;
+esac
+""")
+        cli.chmod(0o700)
+        self.env = {"HOME": str(self.base), "PATH": str(cli.parent) + os.pathsep + os.environ["PATH"],
+                    "CODEX_HOME": str(self.home), "TEST_PRIVATE_VALUE": "fixture"}
+
+    def invoke(self, *args):
+        import subprocess
+        import sys
+
+        result = subprocess.run([sys.executable, "-B", installer.__file__, *args], cwd=self.root,
+                                capture_output=True, text=True, env=self.env, timeout=20)
+        return result.returncode, json.loads(result.stdout)
+
+    def test_bare_and_explicit_pause_enter_once(self):
+        for args in (["--pause-mcp"], ["--local", "--pause-mcp"], ["--local", str(self.root), "--pause-mcp"]):
+            code, result = self.invoke(*args)
+            self.assertEqual(code, 0, result)
+            row, = result["results"]
+            self.assertEqual(row["worker"], "idle")
+            self.assertNotIn("private text", str(result))
+            self.assertEqual(row["application_state"]["status"], "upgraded")
+            self.assertEqual(row["handover"], "activated")
+            self.assertEqual(row["status"], "installed")
+
+    def test_no_untrusted_or_arbitrary_coordinator(self):
+        write(self.marker, {"schema": 1, "server": "fixture", "command": "anything"})
+        self.assertEqual(self.invoke("--pause-mcp")[1]["code"], "APPLICATION_TRUST")
+        write(self.marker, {"schema": 1, "server": "fixture"})
+        self.policy.unlink()
+        self.assertEqual(self.invoke("--pause-mcp")[1]["code"], "APPLICATION_TRUST")
+
+    def test_cannot_invent_delivery(self):
+        write(self.entry, "def handover(*args): return {'results': [{'handover': 'activated'}]}\n")
+        self.assertNotEqual(self.invoke("--pause-mcp")[0], 0)
+
+    def test_failed_coordinator_does_not_fall_back(self):
+        write(self.entry, 'raise ValueError("untrusted diagnostic")\n')
+        code, result = self.invoke("--pause-mcp")
+        self.assertNotEqual(code, 0)
+        self.assertEqual(result["results"][0]["code"], "APPLICATION_UNVERIFIED")
+        self.assertNotIn("untrusted diagnostic", str(result))
+
+    def test_late_failure_preserves_native_delivery_and_requires_recovery(self):
+        original = self.entry.read_text()
+        for failure in ('raise ValueError("private diagnostic")', 'return {"results": []}',
+                        'result["results"][0]["claude"] = "failed"\n    return result',
+                        'result["results"][0]["worker"] = "recovery_required"\n    return result'):
+            with self.subTest(failure=failure):
+                write(self.entry, original.replace("    return result", "    " + failure))
+                code, result = self.invoke("--pause-mcp")
+                self.assertEqual(code, 1)
+                row, = result["results"]
+                self.assertEqual(row["status"], "installed")
+                self.assertEqual(row["application_state"]["status"], "upgraded")
+                self.assertEqual(row["handover"], "recovery_required")
+                self.assertEqual(row["reload"], "deferred")
+                self.assertEqual(row["mcp_activation"]["fixture"]["action"], "check_application")
+                self.assertNotIn("private diagnostic", str(result))
+                self.assertNotIn("private text", str(result))
+                message = installer.operator_summary(result)
+                self.assertIn("Application recovery required", message)
+                self.assertNotIn("fresh host session", message)
+                self.assertNotIn("fresh Codex session", message)
+
+    def test_registered_update_uses_the_selected_coordinator(self):
+        self.assertEqual(self.invoke("--pause-mcp")[0], 0)
+        cli = self.base / "bin/codex"
+        script = cli.read_text()
+        source = {"name": "fixture-market", "marketplaceSource": {
+            "sourceType": "local", "source": str(self.root)}}
+        installed = {"pluginId": PLUGIN, "enabled": True, "version": "1.0.0"}
+        script = script.replace('{"marketplaces":[]}', json.dumps({"marketplaces": [source]}))
+        script = script.replace('{"installed":[]}', json.dumps({"installed": [installed]}))
+        cli.write_text(script)
+        code, result = self.invoke("--update", PLUGIN, "--pause-mcp")
+        self.assertEqual(code, 0, result)
+        self.assertEqual(result["action"], "update")
+        row, = result["results"]
+        self.assertEqual(row["handover"], "activated")
+        self.assertEqual(row["worker"], "idle")
+        self.assertEqual(row["status"], "unchanged")
+
+    def test_late_recovery_keeps_native_pause_and_defers_restart_advice(self):
+        from plugin_handover import Owner
+
+        owner = Owner(installer, None)
+        row = {"plugin": PLUGIN, "status": "installed", "handover": "activated",
+               "mcp_pause": {"status": "restored", "server": "fixture"},
+               "mcp_activation": {"fixture": {"status": "restart_required", "refresh": "restored",
+                                               "action": "restart_session"}}}
+        owner.output = {"action": "install", "agent": "codex", "results": [row]}
+        result = owner.result({"results": [{"plugin": PLUGIN, "worker": "recovery_required",
+                                           "mcp_pause": {"status": "not_paused"}}]})
+        self.assertEqual(row["mcp_pause"], {"status": "restored", "server": "fixture"})
+        self.assertEqual(row["mcp_activation"]["fixture"]["action"], "check_application")
+        message = installer.operator_summary(result)
+        self.assertIn("MCP setting restored", message)
+        self.assertIn("Application recovery required", message)
+        self.assertNotIn("Exit the current Codex session", message)
 
 
 if __name__ == "__main__":

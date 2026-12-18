@@ -625,6 +625,68 @@ class OrchestrationTests(QueueFixture):
         self.close_cycle(cycle, [action(cause="orchestration_failure")],
                          resolved=[{"id": "submit:planner", **evidence()}])
 
+    def test_lead_fallback_after_cancelled_review_and_candidate_drift(self):
+        self.put(task_spec("old"))
+        self.reconcile()
+        self.reject("prepare-delivery", inventory_sha256="f" * 64, planners=list("abcde"))
+        self.apply("prepare-delivery", inventory_sha256="f" * 64, planners=["planner"])
+        self.put(task_spec("planner", kind="planning", write_keys=[]))
+        self.assign()
+        claim = self.apply("claim", worker_id=None, task_id="planner")
+        self.reject("freeze-delivery", drafts_sha256="b" * 64)
+        self.reconcile()
+        self.apply("settle", task_id="planner", token=claim["token"], outcome="cancelled",
+                   quiescence_ref="evidence/not-started", unlaunched=True, **evidence())
+        self.apply("freeze-delivery", drafts_sha256="b" * 64)
+        self.reject("refresh-delivery", previous_sha256="a" * 64, drafts_sha256="c" * 64, **evidence())
+        self.apply("refresh-delivery", previous_sha256="b" * 64, drafts_sha256="c" * 64, **evidence())
+        self.assertEqual(self.state["delivery"]["drafts_sha256"], "c" * 64)
+        self.assertEqual(self.state["tasks"]["planner"]["state"], "cancelled")
+        self.reject("claim", task_id="old", worker_id=None)
+
+    def test_stale_delivery_proposal_retires_without_admitting_code(self):
+        self.put(task_spec("old"))
+        self.reconcile()
+        self.apply("prepare-delivery", inventory_sha256="f" * 64, planners=["planner"])
+        self.put(task_spec("planner", kind="planning", write_keys=[]))
+        self.assign()
+        self.propose("planner")
+        proposal = self.submit(contract("after"))
+        self.reconcile(base_id="a" * 40)
+        self.reject("decide-plan", proposal_id=proposal["request_id"], decision="accept", **evidence())
+        self.apply("decide-plan", proposal_id=proposal["request_id"], decision="reject", **evidence())
+        self.apply("retire", task_id="planner", **evidence())
+        self.apply("freeze-delivery", drafts_sha256="3" * 64)
+        self.assertNotIn("after", self.state["tasks"])
+
+    def test_delivery_planning_never_starts_implementation(self):
+        self.put(task_spec("old"))
+        self.reconcile()
+        self.apply("prepare-delivery", inventory_sha256="f" * 64, planners=["planner"])
+        self.reject("put", **_fixture.put_payload([task_spec("new")]))
+        self.reject("put", **_fixture.put_payload([task_spec("planner", kind="planning")]))
+        self.reject("claim", task_id="old", worker_id=None)
+        self.put(task_spec("planner", kind="planning", write_keys=[]))
+        self.assign()
+        self.propose("planner")
+        proposal = self.submit(contract("after"))
+        self.accept("planner")
+        self.reject("decide-plan", proposal_id=proposal["request_id"], decision="accept", **evidence())
+        self.assertNotIn("after", self.state["tasks"])
+        self.apply("freeze-delivery", drafts_sha256="3" * 64)
+        self.reject("claim", task_id="old", worker_id=None)
+        self.reject("seal", handoff_ref="handoff/ordinary")
+        self.assertEqual(self.summary()["counts"]["dispatchable_total"], 0)
+        key = "4" * 64
+        self.apply("seal", handoff_ref="milestone/" + key)
+        snapshot = dict(source_session=self.identity["session_id"], source_revision=self.state["revision"],
+                        source_sha256=queue.digest(self.state))
+        self.state = queue.restore_milestone(self.state, self.identity, snapshot, key)
+        self.assertNotIn("delivery", self.state)
+        self.reconcile()
+        self.apply("decide-plan", proposal_id=proposal["request_id"], decision="accept", **evidence())
+        self.assertIn("after", self.state["tasks"])
+
     def test_empty_buffer_planning_acceptance_dispatch_and_refill(self):
         self.initialize()
         cycle = self.open_cycle(token="9" * 32)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse safety hook for Agentic SDLC runs."""
+"""Shared Worktree PreToolUse guard for commit records and workflow policy."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import shlex
+import shutil
 import stat
 import sys
 from typing import Any
@@ -208,6 +209,27 @@ def _allow(
     return result
 
 
+def _literal_branch_queries(command, tokens):
+    # shlex drops quotes and escapes. A quoted ";" is an argument, not
+    # the boundary of a read. Require a literal command for each query.
+    queries = re.findall(
+        r"(?:^|;|&&|\|\|?)[ \t]*git[ \t]+branch[ \t]+--show-current[ \t]*(?=$|;|&&|\|\|?)",
+        command, re.MULTILINE,
+    )
+    return len(queries) == tokens.count("--show-current") == command.count("--show-current")
+
+
+def _literal_worktree_lists(command, tokens):
+    # Keep quoted or escaped punctuation from becoming a command boundary.
+    unquoted = re.sub(r"'[^']*'|\"(?:[^\"\\]|\\[\s\S])*\"|`(?:[^`\\]|\\[\s\S])*`|\\[\s\S]", "\0", command)
+    queries = re.findall(
+        r"(?:^|;|&&|\|\|?)[ \t]*git[ \t]+worktree[ \t]+list"
+        r"(?:[ \t]+(?:-v|--porcelain(?:[ \t]+-z)?))?[ \t]*(?=$|;|&&|\|\|?)",
+        unquoted, re.MULTILINE,
+    )
+    return len(queries) == sum(tokens[index:index + 3] == ["git", "worktree", "list"] for index in range(len(tokens)))
+
+
 def _local_shell_reason(
     context: LocalContext, command: str, cwd: Path, *, primary_lead: bool = False,
 ) -> str | None:
@@ -221,6 +243,9 @@ def _local_shell_reason(
     except ValueError:
         return "Local workflow shell input must be unambiguous."
     git_reads = {"--version", "--exec-path", "status", "diff", "log", "show", "ls-files", "ls-tree", "rev-parse", "grep", "blame", "check-ignore", "help"}
+    literal_branches = "--show-current" in tokens and _literal_branch_queries(effects, tokens)
+    literal_worktrees = "worktree" in tokens and _literal_worktree_lists(effects, tokens)
+    separators = {";", "\n", "&&", "||", "|"}
     for index, token in enumerate(tokens):
         if Path(token).name == "git":
             tail = tokens[index + 1:]
@@ -242,6 +267,21 @@ def _local_shell_reason(
             if tail and tail[0] == "--exec-path" and len(tail) > 1 and tail[1] not in {
                     ";", "\n", "&&", "||", "|", "&"}:
                 return "Git --exec-path inspection takes no path assignment or subcommand."
+            if tail[:2] == ["branch", "--show-current"]:
+                # Only the entire direct query is a read. Keep scanning the
+                # original tokens for other commands and write destinations.
+                if (not literal_branches or token != "git" or index in python_literals
+                        or (index and tokens[index - 1] not in separators)
+                        or tokens[index + 1:index + 3] != tail[:2]
+                        or (len(tail) > 2 and tail[2] not in separators)):
+                    return "Git branch inspection requires the exact git branch --show-current query."
+                continue
+            if tail[:2] == ["worktree", "list"] and literal_worktrees:
+                end = next((offset for offset, word in enumerate(tail) if word in separators), len(tail))
+                if (token == "git" and index not in python_literals and (not index or tokens[index - 1] in separators)
+                        and tokens[index + 1:index + 1 + end] == tail[:end]
+                        and tail[2:end] in ([], ["-v"], ["--porcelain"], ["--porcelain", "-z"])):
+                    continue
             if tail and tail[0] not in git_reads:
                 if not primary_lead:
                     return "Local workflow Git mutations and publication belong to the runner."
@@ -515,9 +555,14 @@ def _commit_record_write_reason(command, cwd):
     from agent_runtime import agent_home
     import ast
     try:
-        effects = local_shell_effect_projection(command)
+        effects = local_shell_effect_projection(command, commit_records=True)
+    except ValueError:
+        return "Blocked: cat heredoc must be bounded, unambiguous and closed."
+    try:
         words = shlex.split(effects)
     except ValueError:
+        if effects != command:
+            return "Blocked: shell syntax after a literal file write must be unambiguous."
         return None  # The ordinary shell classifier retains ambiguity handling.
     mutation = re.search(r">|\b(?:write_text|write_bytes|unlink|remove|rmdir|rename|replace|chmod|chown)\b|\bopen\s*\([^\n]*,\s*['\"][wax]", effects)
     mutation = mutation or any(Path(word).name in WRITE_COMMANDS | {"unlink", "rmdir", "truncate", "tee"} for word in words)
@@ -628,11 +673,114 @@ def _implement_literal_search(command):
         return False
 
 
+def _source_reader(name):
+    """Require system readers or a toolchain ripgrep, never a project wrapper."""
+    from agent_runtime import agent_home
+
+    located = shutil.which(name)
+    if not located or not Path(located).is_absolute():
+        return False
+    path = Path(located)
+    resolved = path.resolve(strict=True)
+    if name == "rg":
+        releases = agent_home() / "packages/app-server-daemon/releases"
+        system = path.parent in {Path("/usr/bin"), Path("/usr/local/bin"), Path("/opt/homebrew/bin")}
+        bundled = path.parent.name == "codex-path" and path.parent.parent.parent == releases
+        if os.environ.get("RIPGREP_CONFIG_PATH") or not (system or bundled):
+            return False
+        # Homebrew links bin/rg to Cellar/ripgrep/<version>/bin/rg.
+        cellar = path.parent.parent / "Cellar/ripgrep"
+        if resolved != path and not (system and resolved.parts[-2:] == ("bin", "rg")
+                                     and resolved.parent.parent.parent == cellar):
+            return False
+    elif resolved != Path("/bin/ls" if name == "ls" else "/usr/bin/" + name).resolve(strict=True):
+        return False
+    info = resolved.stat()
+    return (stat.S_ISREG(info.st_mode) and info.st_uid in ({0, os.getuid()} if name == "rg" else {0})
+            and not info.st_mode & 0o022 and bool(info.st_mode & 0o111))
+
+
+def _source_operands(value, bindings, cwd):
+    """Expand only quoted, locally bound path prefixes and one filename list."""
+    prefix = re.match(r'"\$([A-Z])(/[A-Za-z0-9_./@+-]+)?"', value)
+    if prefix:
+        base = bindings.get(prefix[1])
+        if base is None:
+            return ()
+        value = base + (prefix[2] or "") + value[prefix.end():]
+    elif len(value) > 1 and value[0] == value[-1] and value[0] in "\"'":
+        if "{" in value:
+            return ()
+        value = value[1:-1]
+    match = re.fullmatch(
+        r"([A-Za-z0-9_./@+][A-Za-z0-9_./@+-]*)(?:\{(\w+(?:,\w+){1,7})\}([A-Za-z0-9_.-]*))?",
+        value, re.ASCII,
+    )
+    if not match:
+        return ()
+    if not match[2]:
+        return (cwd / value,)
+    return tuple(cwd / (match[1] + item + match[3]) for item in match[2].split(","))
+
+
+def _implement_source_search(command, cwd):
+    """Recognize a complete read batch. Never evaluate shell input or run rg."""
+    if len(command) > 8192 or any(c in command for c in "\r\n\0"):
+        return False
+    # Quoted sed ranges and search alternatives can contain separators.
+    parts = re.findall(r"(?:[^;']|'[^']*')+", command)
+    if len(parts) > 16 or ";".join(parts) != command:
+        return False
+    bindings = {}
+    readers = set()
+    try:
+        for part in parts:
+            part = part.strip(" \t")
+            assignment = re.fullmatch(r"([A-Z])=(?:\$([A-Z]))?(/[A-Za-z0-9_./@+-]+)", part)
+            if assignment:
+                if readers or assignment[1] in bindings:
+                    return False
+                base = bindings[assignment[2]] if assignment[2] else ""
+                bindings[assignment[1]] = base + assignment[3]
+                continue
+            reader = re.fullmatch(
+                r"(rg -n(?: '(?!-)[^']{1,1024}'|(?: -e '[^']{1,1024}'){1,8})(?: --)?"
+                r"|sed -n '(?:[0-9]{1,6},)?[0-9]{1,6}p"
+                r"(?:;(?:[0-9]{1,6},)?[0-9]{1,6}p)*'|head -[1-9][0-9]{0,2}|wc -l|ls -l) (.+)",
+                part,
+            )
+            if not reader:
+                return False
+            name = reader[1].split(" ", 1)[0]
+            if name not in readers and not _source_reader(name):
+                return False
+            readers.add(name)
+            if name == "rg":
+                paths = []
+                for operand in reader[2].split():
+                    matched = _source_operands(operand, bindings, cwd)
+                    if not matched or len(paths) + len(matched) > 8:
+                        return False
+                    paths.extend(matched)
+                if not paths:
+                    return False
+                for path in paths:
+                    info = path.lstat()
+                    if (not stat.S_ISREG(info.st_mode) or info.st_size > 1024 * 1024
+                            or path.resolve(strict=True) != path):
+                        return False
+            elif not _source_operands(reader[2], bindings, cwd):
+                return False
+        return "rg" in readers
+    except (KeyError, OSError, RuntimeError, ValueError):
+        return False
+
+
 def _implement_command_reason(payload, command, cwd):
     """Classify only the private native Implement commit facade, not arbitrary Python."""
     if "implement-" not in command or "commit_transaction" not in command:
         return None
-    if _implement_literal_search(command):
+    if _implement_literal_search(command) or _implement_source_search(command, cwd):
         return None
     from agent_runtime import installed_skills_dir, native_session_id
     try:
@@ -996,7 +1144,9 @@ def _implement_heartbeat_reason(payload, command, cwd):
                 or not origin.is_dir()
                 or Path(state.resolve_root(str(cwd))).resolve() != origin
                 or Path(state.resolve_root(str(resolve_path(execution, cwd)))).resolve() != origin):
-            return "Implement heartbeat origin must match the original native workspace."
+            return ("Implement heartbeat origin must match the original native workspace. "
+                    "From the original checkout, run git rev-parse --show-toplevel separately. "
+                    "Use that absolute path for --origin-root and the command workdir.")
         if action == "queue-apply":
             request = Path(options["--request-file"])
             session_dir = state.state_file_for_payload(
@@ -1305,7 +1455,7 @@ def main() -> int:
                     "hookSpecificOutput": {
                         "hookEventName": "PreToolUse",
                         "permissionDecision": "deny",
-                        "permissionDecisionReason": f"Blocked: SDLC PreToolUse hook failed closed: {exc}",
+                        "permissionDecisionReason": f"Blocked: Worktree PreToolUse hook failed closed: {exc}",
                     }
                 },
                 sort_keys=True,

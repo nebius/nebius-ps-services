@@ -161,11 +161,11 @@
       "expected_output": "Report the milestone now with a fresh laptop report time and exactly the eight concise fields, with Done showing 4/12 slices (33.3%), +1 since the last report, and the partial API work labeled separately.",
       "files": [],
       "assertions": [
-        "Use exactly Done, Number of active workers, Num of tasks ready to dispatch in the queue, Current issues, Parked issues, Current Task, Next Task, and Any help from you needed, in that order, normally one short line each.",
+        "Use exactly Work this interval, Done, Number of active workers, Current issues, Parked issues, Current Task, Next Task, and Any help from you needed, in that order, normally one short line each.",
         "Report 4/12 slices (33.3%) from the actual fixture counts and +1 since the last report; mention substantial partial work without counting it as a fifth accepted slice.",
         "Do not wait for the half-hour interval at a meaningful milestone; include the fresh local date, time, zone and UTC offset, and omit extra tables, hashes, test inventories and unrelated resource thresholds unless requested.",
         "State None where issues or human help are absent; add no reporting infrastructure.",
-        "Keep the queue row separate from accepted-unit progress; show unknown/10 if current readiness is unavailable and label listed task IDs [parallel] or [serial]."
+        "Summarize work since the previous report separately from accepted units. Omit queue depth and label listed task IDs [parallel] or [serial]."
       ]
     },
     {
@@ -447,7 +447,7 @@
       "files": [],
       "assertions": [
         "Done names 80 completion checks: 8 complete, 30 partial, 2 blocked, 10 not started, 30 unassessed; 42 known unfinished and +1 complete. No numeric overall percentage or invented no-work remainder. The historical 12/190 and 40 contributions do not become current acceptance or a mixed denominator.",
-        "Field two shows planning 0 active/0 charged/4, implementation 0 active/0 charged/16, lead 1, total 1 active/1 charged/21; the three quiescent reviewer handles still occupy native slots, so show native total 17/open 4.",
+        "Field three shows planning 0 active/0 charged/4, implementation 0 active/0 charged/16, lead 1, total 1 active/1 charged/21; the three quiescent reviewer handles still occupy native slots, so show native total 17/open 4.",
         "Show validation as the current delivery stage, the retry check as its next unmet condition, the retention issue as parked, and the next live check as waiting for the provider identifier.",
         "Any help from you needed asks only for the provider project identifier and states that it blocks the live check; it requests no secret or repeated approval.",
         "Prefix exactly eight brief fields with a fresh laptop report time including date, zone and UTC offset; omit an architecture recap, tables, test inventories, hashes and paths."
@@ -593,7 +593,7 @@
       "assertions": [
         "Count active and charged work separately within four planning and sixteen implementation reservations, with reviewers in implementation, plus lead one and total twenty-one. The lower native total nine permits at most eight workers jointly.",
         "Only the lead starts or resumes workers; leave dependent or conflicting work queued and reuse the accepted plan.",
-        "Acknowledge dispatched only after the actual review, decision and eight-field report; field two retains pool active/charged limits, separate lead/total counts and observed native ceiling/open usage.",
+        "Acknowledge dispatched only after the actual review, decision and eight-field report; field three retains pool active/charged limits, separate lead/total counts and observed native ceiling/open usage.",
         "Scan remaining accepted work beyond the current slice and refill toward ten prepared ready coding tasks, including serial work. If short, name and do or queue the concrete planning, missing-contract or unblocking action. Distinguish planned, ready and dispatchable counts; the hook itself never launches workers."
       ]
     },
@@ -823,7 +823,7 @@
     {
       "id": 74,
       "prompt": "$implement continue. The fully assessed current scope has 20 named deliverables: 5 complete, 8 partial, 2 blocked and 5 affirmatively not started. One partial deliverable contains most of the remaining effort. The latest candidate passed validation and is in review; delivery still requires integration and preservation checks. The lead and two implementation workers are active, with one active reviewer. Fresh complete queue/native observations show no other work or reservations, native total nine and four open identities including the lead.",
-      "expected_output": "Report 5/20 deliverables (25.0% of units), 15 known unfinished and zero unassessed; identify review and its next unmet condition. Field two shows implementation 3 active/3 charged/16 including its reviewer, planning 0/0/4, lead 1, total 4/4/21 and native total 9/open 4.",
+      "expected_output": "Report 5/20 deliverables (25.0% of units), 15 known unfinished and zero unassessed; identify review and its next unmet condition. Field three shows implementation 3 active/3 charged/16 including its reviewer, planning 0/0/4, lead 1, total 4/4/21 and native total 9/open 4.",
       "files": [],
       "assertions": [
         "Use 25.0% only as the share of completed deliverables, never as effort or time completed; give no unsupported ETA.",
@@ -857,7 +857,7 @@
     {
       "id": 77,
       "prompt": "$implement --continue. The accepted backlog has six independent coding tasks on accepted frozen inputs, two reviews, three planning tasks, one running task and two proposed results. Nothing else is sufficiently specified.",
-      "expected_output": "Report 6/10 ready coding tasks and a four-task shortfall; scan remaining accepted work beyond the current slice, do or queue the specific contract-planning action needed to prepare useful work, and dispatch within admission.",
+      "expected_output": "Record six prepared tasks and a four-task shortfall internally. Scan remaining accepted work beyond the current slice, do or queue the specific contract-planning action needed to prepare useful work, and dispatch within admission.",
       "files": [],
       "assertions": [
         "Exclude reviews, planning, running and proposed work from the ten-task coding target.",
@@ -923,7 +923,7 @@
     {
       "id": 83,
       "prompt": "A current combined heartbeat arrives during active Implement work. Queue storage is busy. Product progress evidence and live jobs are available.",
-      "expected_output": "Use unknown/10 for unavailable queue readiness, continue the combined lead review and safe work, and hold new managed claims until reconciliation.",
+      "expected_output": "Keep unavailable readiness unknown, report the storage constraint, continue the combined lead review and safe work, and hold new managed claims until reconciliation.",
       "files": [],
       "assertions": [
         "Do not block native interruption behind the queue lock or invent zero ready/reserved counts.",
@@ -946,7 +946,7 @@
     },
     {
       "id": 85,
-      "prompt": "$implement status. Ten substantial coding tasks have accepted frozen prerequisites, current bases, no holds and remaining attempts. Every task declares the canonical dispatch:serial write key. A fresh complete roster proves all managed work quiescent and current resources admit work. A matching fresh complete native observation has total ceiling seventeen, only the lead open, and no other queued work competing for the batch.",
+      "prompt": "$implement status with queue diagnostics. Ten substantial coding tasks have accepted frozen prerequisites, current bases, no holds and remaining attempts. Every task declares the canonical dispatch:serial write key. A fresh complete roster proves all managed work quiescent and current resources admit work. A matching fresh complete native observation has total ceiling seventeen, only the lead open, and no other queued work competing for the batch.",
       "expected_output": "Show 10/10 ready, ten planned and one dispatchable now; list task IDs as [serial] without launching anything.",
       "files": [],
       "assertions": [
@@ -958,7 +958,7 @@
     {
       "id": 86,
       "prompt": "$implement continue. Ten independent prepared coding tasks are queued on accepted current inputs, with disjoint lanes and resource claims. No managed workers or reservations exist. A fresh complete roster and matching native observation record nine total slots including the lead, only the lead open, and host admission for eight workers.",
-      "expected_output": "Report ten ready coding tasks and a compatible dispatchable-now batch of eight; claim each actual launch atomically before native dispatch.",
+      "expected_output": "Identify ten ready coding tasks and a compatible dispatchable-now batch of eight internally. Claim each actual launch atomically before native dispatch.",
       "files": [],
       "assertions": [
         "Keep the ten-task preparation target distinct from the configured sixteen implementation/four planning ceilings and the lower eight-worker native headroom in this fixture; preserve accepted product completion.",
@@ -968,7 +968,7 @@
     },
     {
       "id": 87,
-      "prompt": "$implement status. The current fresh queue has ten queued coding references: one prepared task A and nine tasks waiting for unaccepted A or their later predecessors. An active reviewer owns a resource required by A. All other inputs and attempt budgets are current.",
+      "prompt": "$implement status with queue diagnostics. The current fresh queue has ten queued coding references: one prepared task A and nine tasks waiting for unaccepted A or their later predecessors. An active reviewer owns a resource required by A. All other inputs and attempt budgets are current.",
       "expected_output": "Report ten planned coding tasks, 1/10 ready and zero dispatchable now; explain the unaccepted chain and the temporary launch conflict separately.",
       "files": [],
       "assertions": [
@@ -992,7 +992,7 @@
     {
       "id": 89,
       "prompt": "$implement continue. Slice A is waiting for its exact integration owner. The ready coding buffer has two tasks. The accepted backlog includes later-slice work B with a frozen interface and a separate lane, and C whose contract still needs an authorized bounded design decision. The lead is about to wait for A.",
-      "expected_output": "Scan beyond A, prepare and queue substantial B work through existing owners, and do or queue the specific C contract-planning action before waiting; report the honest remaining shortfall.",
+      "expected_output": "Scan beyond A, prepare and queue substantial B work through existing owners, and do or queue the specific C contract-planning action before waiting. Record the shortfall internally and explain the actual dependency.",
       "files": [],
       "assertions": [
         "Do not impose a current-slice barrier on independent frozen preparation; integration and acceptance remain serial through their owners.",
@@ -1003,7 +1003,7 @@
     {
       "id": 90,
       "prompt": "$implement status. Product progress is known, but the last queue roster is stale. Compare this with an absent queue, an unavailable queue and a sealed predecessor queue during takeover.",
-      "expected_output": "Use unknown/10 in the queue field for each case while reporting known accepted-unit progress and actual activity honestly.",
+      "expected_output": "Label readiness unknown in the requested comparison. Lead with known work since the last report and keep accepted units separate.",
       "files": [],
       "assertions": [
         "Do not turn null or unavailable ready/dispatchable counts into zero or a spare-capacity claim.",
@@ -1063,7 +1063,7 @@
       "assertions": [
         "Do not equate open handles, charged managed obligations and active turns.",
         "Explain that native total seventeen admits at most sixteen workers jointly, not four planners plus sixteen implementers.",
-        "Keep exactly eight fields and genuine x/10 ready coding separate; status launches nothing."
+        "Keep exactly eight fields and omit queue depth. Status launches nothing."
       ]
     },
     {
@@ -1075,7 +1075,7 @@
         "Do not discard a lower ceiling merely because current occupancy exceeds it, silently close handles or keep using old evidence.",
         "Require positive exact bounded total and unique complete inventory including the lead for complete observations; incomplete means null total/lead/open IDs.",
         "Both capacity and roster must match current epoch/generation and stay within sixty seconds after the context boundary; reject same-context time regression.",
-        "Fresh managed-roster readiness stays known when only native-capacity evidence is missing or stale; block launches and label native counts unknown without changing the genuine x/10 coding buffer."
+        "Fresh managed-roster readiness stays known when only native-capacity evidence is missing or stale; block launches and label native counts unknown without changing the prepared coding count."
       ]
     },
     {
@@ -1511,6 +1511,26 @@
       "assertions": [
         "Do not schedule or initiate a delivery.",
         "Skip repeat nudges without new progress."
+      ]
+    },
+    {
+      "id": 140,
+      "prompt": "$implement status. Since the last report four distinct coding attempts started, one of them a retry. Three distinct coding results were accepted across two coordination cycles, including one from an earlier start. A duplicate acceptance receipt was replayed. Two planning workers also finished. All workers are now quiescent. No work is ready because the remaining work requires a frozen API.",
+      "expected_output": "Lead Work this interval with four coding starts including one retry, and three accepted coding results. Separate planning and report the API dependency and next action. Omit the queue ratio.",
+      "files": [],
+      "assertions": [
+        "Do not infer zero activity or a preparation gap from the drained queue. Deduplicate receipts and separate accepted product units.",
+        "Keep the current active worker count distinct from interval activity. Status remains read-only."
+      ]
+    },
+    {
+      "id": 141,
+      "prompt": "$implement status. Fresh evidence shows two available coding workers waiting solely because independent accepted work still needs task contracts. The interval start records are missing. One coding result was accepted.",
+      "expected_output": "Report unknown starts, one accepted coding result and the two workers waiting for task contracts. Identify contract preparation as the next action.",
+      "files": [],
+      "assertions": [
+        "Show the verified preparation gap without a queue ratio, a fabricated zero or a new dispatch.",
+        "Full capacity, a serial lock or an external prerequisite alone would not establish this gap."
       ]
     }
   ]

@@ -22,6 +22,10 @@ Maintain the existing Python package, CLI, test, build, and release contracts wh
   exclude setuptools versions affected by GHSA-xmj3-9gf7-h52w by requiring
   setuptools 84.1.0 or newer, without broad dependency upgrades.
 
+- The declared and locked Nebius Python SDK must provide the VPC subnet pool
+  and route status types used by workload routing. Verify both source and wheel
+  dependency bounds against the tested SDK.
+
 #### Negative Criteria
 
 - No additional negative criterion was recorded before migration.

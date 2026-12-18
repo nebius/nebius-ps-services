@@ -22,7 +22,9 @@ class NativeHookTest(unittest.TestCase):
         root = Path(tmp.name).resolve()
         self.home = root / "home"
         self.home.mkdir(mode=0o700)
+        # Keep background catalog clones out of the disposable local marketplace.
         self.env = {"HOME": str(root), "CODEX_HOME": str(self.home), "PATH": os.environ["PATH"],
+                    "GIT_ALLOW_PROTOCOL": "file",
                     "TMPDIR": str(root), "LANG": "en_US.UTF-8"}
         self.repo = marketplace(root / "repo", "codex", names=("one",))
         # The hook ends successful turns before sampling. Even the rejected

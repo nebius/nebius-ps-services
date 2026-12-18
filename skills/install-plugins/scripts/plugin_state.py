@@ -16,8 +16,7 @@ from plugin_native import InstallError, git_root, regular, safe_directory, selec
 from plugin_payload import PackageSnapshot, verify_installed, verify_source
 
 MESSAGES = {
-    "APPLICATION_BUSY": "Check active application servers, workers and restarts. "
-                        "For an approved local Codex server, consider --pause-mcp.",
+    "APPLICATION_BUSY": "Let active calls finish. Check for other clients, workers and automatic restarts before retrying.",
     "APPLICATION_PENDING": "Resolve pending application operations before retrying.",
     "APPLICATION_NEWER": "The application state is newer. Use a matching package.",
     "APPLICATION_UNSAFE": "Inspect the application state with its read-only health command.",
@@ -74,7 +73,7 @@ def authorized(native, source, package, report):
     return policy["server"]
 
 
-def invoke(native, root, phase, before=None):
+def _run_phase(native, root, phase, before):
     script = root / "scripts/plugin_state.py"
     regular(script)
     env = {k: native.env[k] for k in ("HOME", "PATH", "LANG", "LC_ALL") if k in native.env}
@@ -115,10 +114,17 @@ def invoke(native, root, phase, before=None):
                 pass
             raise
     obj = json.loads(raw, object_pairs_hook=unique_fields)
-    if not isinstance(obj, dict) or not isinstance(obj.get("status"), str):
+    if not isinstance(obj, dict):
+        raise refused()
+    return child.returncode, obj
+
+
+def invoke(native, root, phase, before=None):
+    code, obj = _run_phase(native, root, phase, before)
+    if not isinstance(obj.get("status"), str):
         raise refused()
     status = obj["status"]
-    if child.returncode != 0:
+    if code != 0:
         code = {"busy": "APPLICATION_BUSY", "pending": "APPLICATION_PENDING",
                 "unsafe": "APPLICATION_UNSAFE", "newer": "APPLICATION_NEWER"}.get(status)
         raise refused(code or "APPLICATION_UNVERIFIED")
@@ -140,18 +146,31 @@ class StatePlan:
     expected: PackageSnapshot
     before: dict
 
+    def verify(self, native, root, report):
+        plugin, market = selector(report["plugin"])
+        cache = native.home / "plugins/cache" / market / plugin
+        safe_directory(root)
+        server = authorized(native, self.source, self.expected.root, report)
+        if (root.parent != cache or root.name != report["version"] or not root.is_absolute()
+                or not server or self.before["status"] == "not_authorized"):
+            raise refused("APPLICATION_TRUST")
+        verify_source(self.expected, native.agent, local=True)
+        verify_installed(self.expected, root, native.agent, local=True)
+        return server
+
+    def runtime_identity(self, native, root, report, server):
+        if self.verify(native, root, report) != server:
+            raise refused("APPLICATION_TRUST")
+        code, obj = _run_phase(native, root, "runtime", None)
+        if code or self.verify(native, root, report) != server:
+            raise refused()
+        return obj
+
     def complete(self, native, root, report):
         if self.before["status"] == "not_authorized":
             return self.before
         try:
-            plugin, market = selector(report["plugin"])
-            cache = native.home / "plugins/cache" / market / plugin
-            safe_directory(root)
-            if (root.parent != cache or root.name != report["version"] or not root.is_absolute()
-                    or not authorized(native, self.source, self.expected.root, report)):
-                raise refused("APPLICATION_TRUST")
-            verify_source(self.expected, native.agent, local=True)
-            verify_installed(self.expected, root, native.agent, local=True)
+            self.verify(native, root, report)
             result = invoke(native, root, "apply", self.before)
             verify_installed(self.expected, root, native.agent, local=True)
             if result["expected"] != self.before["expected"] or result["previous"] != self.before["previous"]:

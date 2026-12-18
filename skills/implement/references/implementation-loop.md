@@ -121,6 +121,10 @@ owners and controls; this rule does not rewrite their records or allowances.
 
 ## Testing each behavior
 
+Explicit delivery switches to [draft review](milestone-delivery.md#review-unfinished-contributions).
+Pause development, verify retained variants and prepare the next actions.
+Resume the normal loop only after authorized continuation.
+
 Use this loop for lead and worker changes. Put the relevant checks in the
 existing assignment, including any tests the worker can edit. No extra skill
 invocation, phase, file or commit is required per iteration.
@@ -730,15 +734,24 @@ without an existing unit inventory needs no artificial denominator. Example:
 
 > Report time: 2026-12-06 18:00:00 PST (UTC−08:00), laptop local time.
 >
-> Done: 20 completion checks: 4 complete, 8 partial, 2 blocked, 6 unassessed; 10 known unfinished; percentage unavailable. +1 complete; upload recovery accepted locally.
-> Number of active workers: Planning 0 active/0 charged/4; implementation 3 active/3 charged/16 (1 reviewer); lead 1; total 4 active/4 charged/21; native total ceiling 17, 6 open slots used.
-> Num of tasks ready to dispatch in the queue: 6/10 ready; 9 planned, 2 dispatchable now. Preparing the remaining upload contracts.
-> Current issues: Upload retry failure.
-> Parked issues: 1 — retention policy choice.
-> Current Task: upload-recovery [parallel] — validation; still needs the interrupted-retry check.
-> Next Task: upload-integration [serial] — waiting for accepted API and WebUI results.
-> Any help from you needed: None; the policy decision can wait until review.
+> Work this interval: 4 coding tasks started, 3 results accepted, 1 awaiting review.
+> Done: 20 checks, 4 complete (+1), 8 partial, 2 blocked, 6 unassessed. 10 known unfinished. Percentage unavailable.
+> Number of active workers: Active/charged/limit for planning 0/0/4, implementation 0/0/16, lead 1, total 1/1/21. Native handles 6/17.
+> Current issues: Interrupted uploads fail on retry.
+> Parked issues: 1 retention policy choice.
+> Current Task: upload-recovery [parallel] — validate the retry fix.
+> Next Task: upload-integration [serial] — waiting for API and WebUI acceptance.
+> Any help from you needed: None.
 
+- **Work this interval:** Lead with confirmed coding starts and accepted coding
+  results since the previous report, or since work began for the first report.
+  Use existing receipts and checkpoint evidence across all intervening cycles.
+  Count each bound coding attempt once, identify retries separately and count
+  each accepted result once, even if its start predates the interval. Exclude
+  reservations, uncertain starts and duplicate receipts. Separate planning,
+  review and outstanding results. Label missing evidence unknown. For lead-only
+  work, summarize what advanced. A drained queue or idle workers at report time
+  cannot establish that no work happened.
 - **Done:** Name the progress unit, total and current complete, partial, blocked,
   not-started and unassessed counts when known; omit zero categories when clearer.
   Show known unfinished work (partial + blocked + not-started) separately from
@@ -777,16 +790,16 @@ without an existing unit inventory needs no artificial denominator. Example:
   a material launch dependency or work being dispatched during continuation;
   status itself launches none. Keep queue readiness and accepted product units
   separate from activity, charged capacity and configured upper bounds.
-- **Num of tasks ready to dispatch in the queue:** Show `x/10 ready` from current
-  prepared coding work, including serial tasks. Add planned and dispatchable-now
-  counts when useful. Dependency-waiting tasks stay planned; temporary conflicts,
-  uncertainty, resources and capacity constrain the launch batch. Use `unknown/10`
-  when readiness is stale, sealed or unavailable, never a fabricated zero. Give
-  the concrete shortfall cause and the planning/unblocking action being done or
-  queued. Never pad the buffer or count planning as coding-ready. These are queue
-  observations, not accepted product units or a changed completion percentage.
-- **Current issues:** Name the issue actively under
-  investigation or repair and its effect, or `None`.
+- **Current issues:** Name the actual constraint, its effect and the next action,
+  or `None`. Flag a preparation gap only when fresh evidence shows available
+  workers waiting because eligible work still needs preparation. Full capacity,
+  shared locks, dependencies, serial execution and exhausted scope do not by
+  themselves establish a preparation gap. Keep refill and dispatch decisions
+  in the coordination record regardless of the report.
+  Only for explicit queue diagnostics, add planned, prepared (including serial)
+  and dispatchable-now counts here. Show stale, absent, sealed or unavailable
+  readiness as unknown. Dependency-waiting tasks stay planned.
+  Never pad the buffer or count planning as coding-ready.
 - **Parked issues:** Give a concise count and
   description of deliberately deferred issues for later human review, or `None`.
   Keep unresolved acceptance obligations visible; parking does not waive them.

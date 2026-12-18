@@ -55,20 +55,27 @@ no particular server name, organization, custom field or Jira edition is require
 1. Read [collection rules](references/collection.md) and
    [reporting rules](references/reporting.md). Reject invalid, unknown, repeated
    or empty arguments before accessing the connector. Freeze the interval once.
+   For a nested create-document performance request use the
+   [collection handoff](references/collection.md#performance-feedback-handoff)
+   and the caller's frozen interval.
 2. Discover the existing Jira MCP's exposed read/search schemas. Resolve one
    site and one user. Use the contextual or sole site and every accessible
    project there; clarify multiple plausible sites instead of mixing them.
    Resolve applicable Participants fields under the collection rules.
-3. Enumerate candidate issues broadly enough to find credit in other people's
-   comments. Apply literal title selection locally, then inspect all necessary
-   comment/history pages. Actor-only queries cannot establish completeness.
+3. For standalone reports, search broadly enough to find credit in other
+   people's comments and apply literal title selection locally. For performance
+   feedback, search the selected user's activity and recorded roles within
+   the caller's period. Inspect all necessary comment and history pages in
+   the selected scope. Actor-only queries cannot establish completeness.
 4. Require dated, identity-linked involvement under the collection rules.
    Any authored comment counts. Participants additions by any actor and proven
    initial membership can qualify; current membership alone and mere mentions
    cannot. Preserve evidence and coverage in context without saving reports.
-5. Deduplicate by stable site/issue identity, select the latest qualifying event
-   per issue, and sort newest first then by ticket key. Preserve current Jira
-   title/status as retrieved, including reopened and custom statuses.
+5. For performance feedback, return the private collection handoff here.
+   For standalone reports deduplicate by stable site/issue identity, select
+   the latest qualifying event per issue and sort newest first then by ticket
+   key. Preserve current Jira title and status, including reopened and custom
+   statuses.
 6. Render the [four-column template](assets/report-template.md) with compact
    scope/date context and material coverage limitations. Never silently truncate
    results or turn incomplete collection into an exhaustive no-match claim.
@@ -97,7 +104,7 @@ no particular server name, organization, custom field or Jira edition is require
 
 ## Output Contract
 
-Use exactly `Ticket # | Title | Date | Status`. Ticket numbers link to Jira
+Standalone reports use exactly `Ticket # | Title | Date | Status`. Ticket numbers link to Jira
 when verified links are available. Date is the latest qualifying recorded
 involvement in the interval, not ticket creation or last global update.
 Statuses are current observations, not the status at the interval end.

@@ -21,6 +21,7 @@ import unittest
 TEST_SCRIPTS = (
     "implement/scripts/test_implement_contract.py",
     "implement/scripts/test_checkpoint.py",
+    "implement/scripts/test_delivery_drafts.py",
     "implement/scripts/test_ready_queue.py",
     "implement/scripts/test_orchestration_cycle.py",
 )

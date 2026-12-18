@@ -101,9 +101,23 @@ class OperatorReportTests(unittest.TestCase):
         ])
         self.assertEqual(code, 1)
         self.assertIn("Application preflight blocked", summary)
+        self.assertIn("consider --pause-mcp", summary)
         self.assertIn("two@fixture: Package installed", summary)
         self.assertIn("before reloading", summary)
         self.assertNotIn("Start a fresh host session", summary)
+
+    def test_busy_update_after_pause_reports_restoration_without_circular_advice(self):
+        failure = InstallError("APPLICATION_BUSY", "Busy", details={"mcp_pause": {"status": "restored"}})
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with patch.object(installer, "run", side_effect=failure), patch.dict(
+            os.environ, {"INSTALL_PLUGINS_SNAPSHOT": str(Path(installer.__file__).parent.resolve())}
+        ), redirect_stdout(stdout), redirect_stderr(stderr):
+            code = installer.main(["--update", "one@fixture", "--pause-mcp"])
+        self.assertEqual(code, 1)
+        self.assertEqual(json.loads(stdout.getvalue())["details"], failure.details)
+        self.assertIn("MCP setting restored", stderr.getvalue())
+        self.assertIn("other clients", stderr.getvalue())
+        self.assertNotIn("consider --pause-mcp", stderr.getvalue())
 
     def test_pending_pause_blocks_reload_advice_for_all_siblings(self):
         for error in ("MCP_PAUSE_PENDING", "MCP_PAUSE_UNVERIFIED"):

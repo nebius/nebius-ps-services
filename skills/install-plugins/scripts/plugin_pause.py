@@ -11,6 +11,7 @@ import plugin_hook_rpc
 from plugin_migration import atomic
 from plugin_native import InstallError, name, regular, safe_directory, selector
 from plugin_state import authorized, prepare, refused, unique_fields
+from plugin_payload import verify_source
 
 ERRORS = (InstallError, OSError, ValueError, RecursionError, subprocess.SubprocessError)
 
@@ -177,6 +178,7 @@ class McpPauses:
 
     def __init__(self, native, requested):
         self.native, self.requested = native, requested
+        self.handover = None
         self.active = {}
         self.results = []
 
@@ -206,16 +208,63 @@ class McpPauses:
         plugin = report["plugin"]
         if self.native.agent != "codex":
             return None
+
+        def drain(*, retained=False):
+            # Explicit in-process capability. No package or argument names executable code.
+            binding = self.handover
+            if binding is None:
+                return
+
+            def verify():
+                if (binding.source != source or binding.plugin != plugin
+                        or binding.digest != expected.source_digest
+                        or not binding.server or authorized(self.native, source, expected.root, report) != binding.server):
+                    raise refused("APPLICATION_TRUST")
+                verify_source(expected, self.native.agent, local=True)
+                if plugin in self.active:
+                    self.active[plugin].check()
+
+            verify()
+            if retained and hasattr(binding, "stop_retained_server"):
+                # Only after the native grace period, before the last release check.
+                pause = self.active[plugin]
+                with pause.connect() as rpc:
+                    if pause.read(rpc)[0] is not False:
+                        raise blocked()
+                    peer = rpc.daemon_pid()
+                    if type(peer) is int and peer > 1:
+                        binding.stop_retained_server(peer, verify)
+                verify()
+            ready = binding.drain()
+            verify()
+            if ready is not True:
+                raise refused("APPLICATION_BUSY")
+
+        def recheck():
+            plan = prepare(self.native, source, expected, report)
+            if self.handover is not None and (not plan or plan.before["status"] == "not_authorized"):
+                raise refused("APPLICATION_TRUST")
+            return plan
+
         path = self.record_path(plugin)
         recovery = path.exists() or path.is_symlink()
         if recovery and not self.requested:
             raise InstallError("MCP_PAUSE_PENDING", "Inspect the interrupted pause and retry with --pause-mcp.")
         if not recovery:
             try:
-                return prepare(self.native, source, expected, report)
+                plan = prepare(self.native, source, expected, report)
+                if self.handover is None:
+                    return plan
+                drain()
+                return recheck()
             except InstallError as exc:
-                if exc.code != "APPLICATION_BUSY" or not self.requested or not installed:
+                if exc.code != "APPLICATION_BUSY":
                     raise
+                if not self.requested or not installed:
+                    if self.handover is None:
+                        raise
+                    drain()
+                    return recheck()
         server = authorized(self.native, source, expected.root, report)
         if not server:
             raise refused("APPLICATION_TRUST")
@@ -233,13 +282,15 @@ class McpPauses:
             raise blocked() from exc
         if not paused:
             del self.active[plugin]
-            return prepare(self.native, source, expected, report)
+            drain()
+            return recheck()
         # A configuration refresh only queues work. Only the application can
         # establish quiescence. Never retry an ambiguous or unsafe result.
         for delay in (0, 0.25, 0.75, 1.5):
             if delay:
                 time.sleep(delay)
             try:
+                drain(retained=delay == 1.5)
                 plan = prepare(self.native, source, expected, report)
             except InstallError as exc:
                 if exc.code != "APPLICATION_BUSY":

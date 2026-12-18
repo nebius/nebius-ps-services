@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Policy helpers for Agentic SDLC Codex hooks."""
+"""Shared Worktree policy and retained workflow checks."""
 
 from __future__ import annotations
 
@@ -615,14 +615,52 @@ def _python_heredoc_path_projection(
     return "".join(parts), literals
 
 
-def local_shell_effect_projection(command: str) -> str:
+def _commit_cat_header(line: str) -> tuple[str, str] | None:
+    """Recognize a literal note writer after simple setup, never a pipeline or wrapper."""
+    prefix, separator, writer = line.rpartition(";")
+    if separator:
+        statements = [part.strip(" \t") for part in prefix.split(";")]
+        if re.match(r"[ \t]*then[ \t]+", writer):
+            if not re.fullmatch(
+                r"""if[ \t]+![ \t]+grep[ \t]+-q[ \t]+('[\w:.-]+'|"[\w:.-]+"|[\w:.-]+)"""
+                r"""[ \t]+('[\w./@+ -]+'|"[\w./@+ -]+"|[\w./@+-]+)""",
+                statements.pop(),
+            ):
+                return None
+            writer = re.sub(r"^[ \t]*then[ \t]+", "", writer)
+        for part in statements:
+            if not re.fullmatch(
+                r"(?:[A-Za-z_]\w*=[A-Za-z0-9_./@$+-]+|set -o pipefail|umask [0-7]{3,4})", part
+            ):
+                return None
+    header = re.fullmatch(
+        r"""[ \t]*(?:/bin/)?cat[ \t]+>>?[ \t]*(?P<target>'[\w./@+ -]+'|"[\w./@+ -]+"|[\w./@+~-]+)"""
+        r"""[ \t]+<<[ \t]*(['"])(?P<delimiter>[A-Za-z_][A-Za-z0-9_]{0,63})\2[ \t]*\n""",
+        writer,
+    )
+    if header is None:
+        return None
+    # Keep an explicit path token even for a bare filename or an option-like
+    # symlink. The general command scanner skips plain words and flags.
+    target = shlex.split(header["target"])[0]
+    if not target.startswith(("/", "~", "./", "../")):
+        target = "./" + target
+    start = len(line) - len(writer) + header.start("target")
+    return line[:start].rstrip(" \t") + " " + shlex.quote(target) + "\n", header["delimiter"]
+
+
+def local_shell_effect_projection(command: str, *, commit_records: bool = False) -> str:
     """Remove only literal input of leading, closed cat-to-file heredocs.
 
     No body is interpreted as Python or shell. Preserve each actual redirection
     and the remaining shell tail for the existing effect guards. Callers retain
-    the original text for secret and dangerous-command screening.
+    the original text for secret and dangerous-command screening. Only the
+    commit-record scan handles additional note writers. They grant no worker
+    write scope or exemption from the checkpoint helper checks.
     """
-    if re.match(r"[ \t]*(?:/bin/)?cat\b[^\n]*<<", command) is None:
+    first = command.partition("\n")[0]
+    if "<<" not in first or (not re.match(r"[ \t]*(?:/bin/)?cat\b", first)
+                             and not (commit_records and ";" in first and "cat" in first)):
         return command
     if len(command) > 1024 * 1024 or len(command.encode("utf-8")) > 1024 * 1024 or "\0" in command:
         raise ValueError("Cat heredoc exceeds screening bounds")
@@ -631,16 +669,24 @@ def local_shell_effect_projection(command: str) -> str:
     index = 0
     while index < len(lines):
         line = lines[index]
-        if re.match(r"[ \t]*(?:/bin/)?cat\b", line) is None or "<<" not in line:
+        if "<<" not in line:
             break
-        header = re.fullmatch(
-            r"[ \t]*((?:/bin/)?cat)[ \t]+>[ \t]*([A-Za-z0-9_./@+-]+)[ \t]+"
-            r"<<[ \t]*(['\"])([A-Za-z_][A-Za-z0-9_]{0,63})\3[ \t]*\n",
-            line,
-        )
-        if header is None:
-            raise ValueError("Unsupported cat heredoc header")
-        delimiter = header.group(4)
+        if commit_records:
+            redirect = _commit_cat_header(line)
+            if redirect is None:
+                break
+            effect, delimiter = redirect
+        else:
+            if re.match(r"[ \t]*(?:/bin/)?cat\b", line) is None:
+                break
+            header = re.fullmatch(
+                r"[ \t]*((?:/bin/)?cat)[ \t]+>[ \t]*([A-Za-z0-9_./@+-]+)[ \t]+"
+                r"<<[ \t]*(['\"])([A-Za-z_][A-Za-z0-9_]{0,63})\3[ \t]*\n",
+                line,
+            )
+            if header is None:
+                raise ValueError("Unsupported cat heredoc header")
+            effect, delimiter = header.group(1) + " > " + header.group(2) + "\n", header.group(4)
         end = next(
             (offset for offset in range(index + 1, len(lines))
              if lines[offset].removesuffix("\n") == delimiter),
@@ -648,7 +694,7 @@ def local_shell_effect_projection(command: str) -> str:
         )
         if end is None:
             raise ValueError("Unclosed cat heredoc")
-        parts.append(header.group(1) + " > " + header.group(2) + "\n")
+        parts.append(effect)
         index = end + 1
     if not parts:
         return command

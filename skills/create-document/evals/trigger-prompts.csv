@@ -20,3 +20,10 @@ artifact-portfolio-deck,true,Create a portfolio slide deck from these case studi
 portfolio-website,false,Build and publish my portfolio website with a contact form and custom domain.
 resume-advice,false,What should I include on a resume? Give advice here; do not create or edit a document.
 portfolio-advice,false,"Explain how to choose portfolio projects, without producing an artifact."
+feedback-self,true,Create my performance feedback report for the last three months.
+feedback-other,true,"Prepare a Word performance feedback report for Morgan using Jira, Confluence and the GitHub repos I provided."
+feedback-subset,true,"Create my performance report --style performance-feedback-report --sources github --repo example/platform,example/tools --since ""6 weeks ago"""
+activity-chat,false,Which Jira tickets did I handle last month? Give me the Jira report in chat only.
+feedback-coaching,false,How should I prepare for a performance conversation? No document please.
+feedback-highlights,true,"Create my quarterly performance review in Word with project highlights, a summary of the Jira problems I handled and a summary of my Confluence pages."
+feedback-statistics,true,"Make my performance report with a single box of totals, my first name in the summaries and my author or contributor role on each PR."

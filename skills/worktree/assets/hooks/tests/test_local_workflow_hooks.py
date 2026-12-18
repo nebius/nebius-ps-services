@@ -814,6 +814,115 @@ class LocalHookTests(unittest.TestCase):
         target.symlink_to(self.task / "src/a.py")
         self.denied(PRE.evaluate(payload))
 
+    def source_search(self):
+        # Never run the fixture executables or an input supplied to the policy.
+        binary = self.home / "packages/app-server-daemon/releases/test/codex-path/rg"
+        binary.parent.mkdir(parents=True)
+        binary.write_bytes(b"fixture")
+        binary.chmod(0o700)
+        os.environ["PATH"] = f"{binary.parent}{os.pathsep}/usr/bin:/bin"
+        os.environ.pop("RIPGREP_CONFIG_PATH", None)
+        scripts = self.catalog / "commit/scripts"
+        scripts.mkdir(parents=True)
+        for name in ("commit_transaction.py", "implement_local.py"):
+            (scripts / name).write_text("# fixture\n")
+        return f"rg -n 'implement-discover|implement-restart' {scripts}/commit_transaction.py", binary
+
+    def test_implement_source_search_and_read_batch(self):
+        self.complete_root()
+        direct, _ = self.source_search()
+        batch = (
+            f'S={self.catalog}; I=$S/implement; G=$S/global-context-management; T={self.home}/current.md; '
+            'sed -n \'287,323p\' "$I/scripts/checkpoint.py"; '
+            'sed -n \'148,253p\' "$S/commit/references/implement-local.md"; '
+            'sed -n \'1,30p;119,170p\' "$I/references/milestone-delivery.md"; '
+            'rg -n \'implement-discover|implement-restart|def discover|def restart|def status\' '
+            '"$S/commit/scripts"/{commit_transaction,implement_local}.py; '
+            'ls -l docs/{requirements,design}.md; '
+            'wc -l "$S/maintain-project-specs/references/lifecycle.md"; head -8 "$I/SKILL.md"'
+        )
+        for cwd in (self.root, self.project):
+            for command in (direct, batch, batch.replace("implement-discover|implement-restart|", "")):
+                with self.subTest(cwd=cwd, command=command):
+                    payload = self.payload("Bash", cwd=cwd, values={"command": command})
+                    self.assertEqual(PRE.evaluate(payload), {})
+        with mock.patch.object(PRE, "_local_shell_reason", return_value="scope denied") as guard:
+            self.denied(PRE.evaluate(self.payload("Bash", cwd=self.project, values={"command": batch})))
+            guard.assert_called_once()
+            self.assertEqual(guard.call_args.args[1], batch)
+        delegated = self.payload("Bash", cwd=self.project, values={"command": batch})
+        self.denied(PRE.evaluate({**delegated, "is_subagent": True}))
+
+    def test_implement_source_search_accepts_explicit_files_and_repeated_patterns(self):
+        self.complete_root()
+        direct, _ = self.source_search()
+        folder = self.catalog / "commit/scripts"
+        second = folder / "implement_local.py"
+        batch = f"sed -n '1,20p' {second}; {direct} {second}"
+        multiple = f"rg -n -e 'implement-status|implement-discover' -e 'def add_parsers' -- {folder}/commit_transaction.py"
+        for command in (batch, multiple, multiple + f" {second}"):
+            with self.subTest(command=command):
+                self.assertEqual(PRE.evaluate(self.payload("Bash", cwd=self.project, values={"command": command})), {})
+        for command in (
+            multiple.replace(" -e 'def add_parsers'", " --pre cat"),
+            multiple.replace(" -e 'def add_parsers'", " -f patterns"),
+            multiple + f" {folder}",
+            multiple + f" {second}" * 8,
+            multiple + ' "$SEARCH_FILE"',
+            multiple + " > out",
+            multiple + f"; python3 {folder}/commit_transaction.py implement-status",
+        ):
+            with self.subTest(command=command):
+                self.denied(PRE.evaluate(self.payload("Bash", cwd=self.project, values={"command": command})))
+
+    def test_implement_source_search_rejects_execution_and_dynamic_inputs(self):
+        self.complete_root()
+        direct, _ = self.source_search()
+        owner = f"python3 {self.catalog}/commit/scripts/commit_transaction.py implement-status"
+        for command in (
+            direct + "; " + owner, owner + "; " + direct, "env " + direct,
+            direct + " && echo ok", direct + " | sh", direct + " > out",
+            direct.replace("rg -n", "rg --pre tool -n"),
+            direct.replace("rg -n", "/tmp/rg -n"),
+            direct.replace("implement-discover|implement-restart", "--pre=implement-tool"),
+            direct.replace("'implement-discover|implement-restart'", f'"$({owner})"'),
+            direct.replace(str(self.catalog), '"$S"'), "PATH=/tmp; " + direct,
+            'S=$(echo /tmp); ' + direct, direct + "; sed -n '1e tool' file",
+            direct + "; git push", direct + "; touch ../out", direct + "; " + direct + "\n" + owner,
+            direct.replace("commit_transaction.py", "{commit_transaction,$(echo x)}.py"),
+            f"rg -n 'implement-status' '{self.catalog}/commit/scripts/{{commit_transaction,implement_local}}.py'",
+            "S=$X/missing; " + direct, "S=/tmp; S=/tmp; " + direct,
+            direct + "; " + "ls -l file; " * 15 + "ls -l file",
+        ):
+            with self.subTest(command=command):
+                self.denied(PRE.evaluate(self.payload("Bash", cwd=self.root, values={"command": command})))
+
+    def test_implement_source_search_checks_readers_and_files(self):
+        self.complete_root()
+        direct, binary = self.source_search()
+        payload = self.payload("Bash", cwd=self.project, values={"command": direct})
+        self.assertEqual(PRE.evaluate(payload), {})
+        with mock.patch.dict(os.environ, RIPGREP_CONFIG_PATH="config"):
+            self.denied(PRE.evaluate(payload))
+        with mock.patch.dict(os.environ, PATH=str(self.python.parent)):
+            (self.python.parent / "rg").write_bytes(b"shadow")
+            (self.python.parent / "rg").chmod(0o700)
+            self.denied(PRE.evaluate(payload))
+        target = self.catalog / "commit/scripts/commit_transaction.py"
+        target.write_bytes(b"0" * (1024 * 1024 + 1))
+        self.denied(PRE.evaluate(payload))
+        target.unlink()
+        target.symlink_to(target.with_name("implement_local.py"))
+        self.denied(PRE.evaluate(payload))
+        target.unlink()
+        target.write_text("# fixture\n")
+        self.assertEqual(PRE.evaluate(payload), {})
+        binary.chmod(0o722)
+        self.denied(PRE.evaluate(payload))
+        binary.unlink()
+        binary.symlink_to(self.python)
+        self.denied(PRE.evaluate(payload))
+
     def heartbeat_fixture(self, action="status", *options):
         hooks = self.catalog / "implement/assets/hooks"
         hooks.mkdir(parents=True, exist_ok=True)
@@ -871,6 +980,20 @@ class LocalHookTests(unittest.TestCase):
                     os.environ.pop("CODEX_THREAD_ID", None)
                     os.environ["SKILLS_AGENT"] = "claude"
                     self.denied(PRE.evaluate(payload))
+
+    def test_heartbeat_origin_diagnostic_resolves_nested_workspace(self):
+        self.complete_root()
+        subprocess.run(["git", "init", "-q", str(self.project)], check=True)
+        _, payload = self.heartbeat_fixture()
+        nested = self.project / "nested"
+        nested.mkdir()
+        tool_input = {**payload["tool_input"], "workdir": str(self.project)}
+        self.assertEqual(PRE.evaluate({**payload, "cwd": str(nested), "tool_input": tool_input}), {})
+        wrong_origin = tool_input["command"].replace(f"--origin-root {self.project} ", f"--origin-root {nested} ")
+        decision = PRE.evaluate({**payload, "cwd": str(nested), "tool_input": {**tool_input, "command": wrong_origin}})
+        self.denied(decision)
+        self.assertIn("git rev-parse --show-toplevel", decision["hookSpecificOutput"]["permissionDecisionReason"])
+        self.denied(PRE.evaluate({**payload, "tool_input": {**tool_input, "workdir": str(self.task)}}))
 
     def test_queue_request_custody_and_revision_are_checked_before_execution(self):
         self.complete_root()
@@ -2081,6 +2204,49 @@ PY
                 self.payload("mcp__github__create_pull_request", values={"title": "x"})
             )
         )
+
+    def test_current_branch_inspection_is_one_read_only_segment(self):
+        query = "git branch --show-current"
+        batch = "git rev-parse --show-toplevel HEAD; " + query + "; ls -la"
+        for cwd in (self.task, self.project):
+            for command in (query, batch, "pwd && " + query):
+                with self.subTest(cwd=cwd, command=command):
+                    self.assertEqual(PRE.evaluate(self.payload("Bash", cwd=cwd, values={"command": command})), {})
+            for command in (
+                query + " new", query + " -D feature", "git branch new", "git branch -d feature",
+                query + " ';' extra", query + r" \; extra",
+                query + "; git push", query + " && gh pr create", query + "; cat > \"$T\"",
+                query + f"; touch {self.state}/state.sqlite", "env " + query,
+                "git -C ../other branch --show-current",
+            ):
+                with self.subTest(cwd=cwd, command=command):
+                    self.denied(PRE.evaluate(self.payload("Bash", cwd=cwd, values={"command": command})))
+        self.complete_root()
+        self.assertEqual(PRE.evaluate(self.payload("Bash", cwd=self.project, values={"command": batch})), {})
+        for command in (batch + "; git branch -D feature", query + "; git commit -am change"):
+            self.denied(PRE.evaluate(self.payload("Bash", cwd=self.project, values={"command": command})))
+
+    def test_worktree_list_is_one_read_only_segment(self):
+        for cwd in (self.task, self.project):
+            if cwd == self.project:
+                self.complete_root()
+            for suffix in ("", " -v", " --porcelain", " --porcelain -z"):
+                command = f"pwd; git status --short --branch; git worktree list{suffix}"
+                with self.subTest(cwd=cwd, command=command):
+                    self.assertEqual(PRE.evaluate(self.payload("Bash", cwd=cwd, values={"command": command})), {})
+            for command in (
+                "pwd; git worktree list; git worktree remove ../other",
+                "pwd; git worktree list; git push origin HEAD",
+                "pwd; git worktree list; git commit -am change",
+                "pwd; git worktree list ';' extra",
+                r"pwd; git worktree list \; extra",
+                "printf '%s' '; git worktree list;'; git worktree list ';' extra",
+                "pwd; git -C ../other worktree list",
+                "pwd; env git worktree list",
+                f"pwd; git worktree list > {self.state}/state.sqlite",
+            ):
+                with self.subTest(cwd=cwd, command=command):
+                    self.denied(PRE.evaluate(self.payload("Bash", cwd=cwd, values={"command": command})))
 
     def test_git_version_inspection_is_readonly_without_mutation_authority(self):
         for cwd in (self.task, self.project):

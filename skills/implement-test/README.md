@@ -11,7 +11,8 @@ also checks that `--test-in-container` occurs only on start and continuation
 forms. This static check never starts a container. It checks local
 section links against the declared Implement documents. Repository tests
 check links between Implement and Commit in both directions. The source profile
-also checks local milestone commands and the delivery reference. Real Git
+also checks local milestone commands, the delivery reference, independent
+draft recovery and selective revalidation of changed inputs. Real Git
 recovery tests live in `commit/scripts/test_implement_milestone.py`. Source
 checks alone do not establish native delivery or hook activation.
 

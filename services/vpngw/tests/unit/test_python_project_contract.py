@@ -1,6 +1,14 @@
 from __future__ import annotations
 
+import sys
 from pathlib import Path
+
+from packaging.requirements import Requirement
+
+if sys.version_info >= (3, 11):
+    import tomllib
+else:
+    import tomli as tomllib
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -14,7 +22,6 @@ def test_supported_python_packaging_and_cli_contract_remains_stable() -> None:
         'requires-python = ">=3.10,<3.13"',
         '"click>=8.3.0,<8.4.0"',
         '"typer>=0.20.0,<0.26.0"',
-        '"nebius>=0.3.40,<0.4.0"',
         'nebius-vpngw = "nebius_vpngw.__main__:main"',
         'nebius-vpngw-agent = "nebius_vpngw.agent.main:main"',
         'build-binary = "nebius_vpngw.build:build_binary"',
@@ -36,6 +43,19 @@ def test_supported_python_packaging_and_cli_contract_remains_stable() -> None:
         '"misc/gcp_vpngw_classic_vm_ha.py"',
     ):
         assert pyproject.count(helper) == 1
+
+
+def test_nebius_sdk_is_required_at_runtime_and_locked_within_supported_bounds() -> None:
+    sdk = Requirement("nebius>=0.3.101,<0.4.0")
+    with (PROJECT_ROOT / "pyproject.toml").open("rb") as manifest:
+        dependencies = tomllib.load(manifest)["project"]["dependencies"]
+    assert sdk in map(Requirement, dependencies)
+
+    with (PROJECT_ROOT / "uv.lock").open("rb") as lock:
+        packages = tomllib.load(lock)["package"]
+    versions = [package["version"] for package in packages if package["name"] == sdk.name]
+    assert versions
+    assert all(version in sdk.specifier for version in versions), versions
 
 
 def test_makefile_retains_canonical_check_and_build_workflow() -> None:

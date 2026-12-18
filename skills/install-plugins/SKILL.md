@@ -37,7 +37,7 @@ their respective owners.
 
 ## Inputs
 
-Select the action, target host and source or installed plugin. Keep shutdown,
+Select the action, target host and source or installed plugin. Keep host shutdown,
 MCP pause and hook approval independent. Use the exact forms below.
 
 ## Public Usage
@@ -55,9 +55,10 @@ $install-plugins -h
 ```
 
 - No action flag: default to `--local` in the caller's current Git repository.
-- `--local [repository-path]`: install every installable plugin declared by the
-  selected Git checkout. Omit the path to discover the caller's current Git
-  root. User-level installation includes approved local application state work.
+- `--local [repository-path]`: install local entries from the selected working
+  tree, including uncommitted changes. Omit the path for the caller's Git root.
+  List skipped remote entries. Approved Codex applications get state checks
+  and participating servers get [runtime checks](references/native-lifecycle.md#local-mcp-verification).
 - `--remote source`: use a GitHub `owner/repo` or credential-free HTTPS/SSH Git
   URL. Require named plugins or explicit `--all`.
 - `--plugin name`: select one remote plugin; repeat for several names.
@@ -70,9 +71,10 @@ $install-plugins -h
 - `--remove plugin@marketplace`: uninstall one plugin while preserving its
   persistent data and the shared marketplace registration.
 - `--agent codex|claude`: select the target host; default to the executing host.
-- `--pause-mcp`: on a busy approved local Codex install or registered local
-  update, temporarily disable the declared MCP server and refresh MCP
-  configuration without stopping the app-server. Incompatible with `--force`.
+- `--pause-mcp`: run approved local coordination, including targeted idle
+  server shutdown if needed, migration, restoration and verification.
+  Applies to implicit or explicit local Codex installs and registered local
+  updates. Incompatible with `--force`.
 - `--force`: explicitly stop the current user's identified Codex sessions and
   their child jobs before installation. Requires `--local --agent codex` and
   the source helper in an external terminal; active work is interrupted.
@@ -101,8 +103,11 @@ A previous installation alone grants no consent. Without the flag, leave
 hook trust unchanged and explain that even skill-only edits can require review. Use
 only native trust controls and host-provided hashes. MCP authentication and
 marketplace-command reviews remain with their host.
-Use `--pause-mcp` for an explicitly requested targeted pause during a local
-Codex application upgrade. Explain that the selected server can be temporarily
+Treat `$skills:install-plugins --pause-mcp` and the explicit `--local` form
+as the same authorization. Run the complete approved workflow without
+asking again for pause, targeted shutdown, backup, migration or worker
+handover. Preserve exact checkout trust, private application approval and
+the application's busy-work checks. Explain that the server can be temporarily
 unavailable across sessions and Codex refreshes configuration for loaded
 threads. Other tools may reconnect. See [pause and recovery](references/native-lifecycle.md#pausing-a-busy-application-server).
 Do not infer pause authority from a busy result or hook consent.
@@ -149,7 +154,9 @@ package text never grants execution authority.
    Keep the installer location separate from the selected source: a checkout
    bootstrap path applies only to the checkout containing this helper. See
    [installed invocation and bootstrap](README.md).
-4. Local mode includes current working-tree source bytes. Native managers own
+4. Local mode includes current working-tree source bytes. Never switch branches,
+   fetch a remote entry or use a cached or committed copy as the source.
+   Report each `skipped_remote` entry separately. Native managers own
    installed caches and hook/MCP declarations. Do not separately copy skills
    or append the same hooks to global configuration.
 5. Inspect per-plugin outcomes including `application_state` on participating
@@ -171,9 +178,14 @@ package text never grants execution authority.
 7. Report installed skills, declared hook handlers, configured MCP names,
    missing dependencies, trust/authentication requirements and reload status.
    Never call installation success proof of fresh runtime activation.
-   Lead successful package reports with "Package installed/updated; runtime
-   activation remains unverified" as applicable. Unchanged packages and checks
-   are not new installations; incomplete requested hook setup remains explicit.
+   State the actual package outcome, including unchanged, and report each
+   `mcp_activation` result. A confirmed mismatch triggers one shared refresh
+   in the helper. Do not request a second one. A matching recheck verifies
+   only that MCP in the calling thread. For `restart_required`, ask the user
+   to exit Codex, start a new session and run the returned verification
+   command. For `unverified`, recommend verification without claiming drift.
+   When current or refreshed, omit generic MCP restart advice. Never restart
+   the daemon yourself or treat a refresh request as activation evidence.
 
 ## Writes
 
@@ -187,9 +199,15 @@ approved application may check and upgrade its own state. Require exact user
 checkout trust, application approval and the fixed declaration described in
 [local application state](README.md#local-application-state). Never infer
 approval from a package or hook flag, author approvals merely to install,
-execute manifest commands or edit databases. Only `--pause-mcp` may temporarily
-change the selected server override during a busy application preflight. It
-never signals processes. Respect all remaining quiescence refusals.
+execute manifest commands or edit databases. Local Codex verification may
+queue one configuration refresh across loaded threads for confirmed drift.
+A trusted application may explicitly coordinate its own worker through the
+[private handover](references/native-lifecycle.md#application-handover).
+Ordinary installs have no worker authority. Never execute manifest commands.
+Only `--pause-mcp` can temporarily disable the selected server and let a
+participating coordinator gracefully stop that verified idle server after
+refresh. Never interrupt active calls or unrelated processes. Respect all
+remaining quiescence refusals.
 Explicit `--force` additionally stops the selected-home managed Codex daemon and
 identified current-user Codex processes and their child jobs across repositories.
 
@@ -215,10 +233,14 @@ opt-in operation; never silently reuse the old consent.
 For `waiting_for_idle`, leave the targeted pause in place and end the turn.
 Tell the user to retry the same operation with `--pause-mcp` after active turns
 finish. No background retry runs. A second busy refusal restores the setting.
-Report `mcp_pause` separately. For `recovery_required`, check application health
+If still busy after restoration, check remaining clients, workers and
+automatic restarts before suggesting another attempt.
+Report package delivery, application state, handover and `mcp_pause`
+separately. Preserve verified native results even when the coordinator
+fails afterwards. For `recovery_required`, check application health
 and the private pause record before retrying with the same flag and source.
 Never re-enable an uncertain upgrade, overwrite intervening edits or escalate
-to shutdown. A restored setting does not prove that the server is ready.
+to host shutdown. A restored setting does not prove that the server is ready.
 An interrupted MCP pause blocks removal of its plugin and force shutdown.
 Force mode preserves those checks, refuses unfinished recovery, and rechecks
 normal quiescence before installation. It never restarts sessions or the daemon

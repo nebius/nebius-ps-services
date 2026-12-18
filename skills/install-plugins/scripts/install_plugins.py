@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 
+import plugin_activation
 from plugin_native import (InstallError, Native, catalog, fingerprint, git_root,
                            local_package, manifest, name, read_json, regular,
                            remote_source, selector, safe_directory)
@@ -29,7 +30,7 @@ def parser():
     result = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
                                      epilog="With no action selected, install from the caller's current Git repository (--local).")
     actions = result.add_mutually_exclusive_group()
-    actions.add_argument("--local", nargs="?", const=".", metavar="REPOSITORY", help="Install user plugins and reconcile approved local Codex application state (default: caller's Git root)")
+    actions.add_argument("--local", nargs="?", const=".", metavar="REPOSITORY", help="Install working-tree plugins only, skip remote entries and check approved Codex applications (default: caller's Git root)")
     actions.add_argument("--remote", metavar="SOURCE", help="Add a Git marketplace; requires --plugin or --all")
     actions.add_argument("--update", metavar="PLUGIN@MARKETPLACE", help="Update one installed plugin within native scope limits")
     actions.add_argument("--check", nargs="?", const="", metavar="PLUGIN@MARKETPLACE", help="Inspect installed components without mutation")
@@ -39,7 +40,7 @@ def parser():
     result.add_argument("--ref", help="Remote Git ref")
     result.add_argument("--agent", choices=("codex", "claude"), default=None, help="Target host (default: executing agent)")
     result.add_argument("--pause-mcp", action="store_true",
-                        help="On approved busy local Codex upgrades, pause just the declared MCP server and request host-wide MCP refresh without stopping Codex")
+                        help="Coordinate approved local delivery, including a backed-up migration and worker restoration when needed. Only the verified idle MCP server may be stopped after refresh")
     result.add_argument("--force", action="store_true", help="Stop this user's Codex sessions and child jobs first; requires --local --agent codex from an external terminal")
     result.add_argument("--trust-and-enable-hooks", action="store_true", help="Authorize native trust and enablement for selected installed plugin hooks; no second confirmation")
     return result
@@ -167,7 +168,7 @@ def operation_lock(native):
         os.close(fd)
 
 
-def selected_entries(data, args):
+def selected_entries(data, args, *, skipped=None):
     entries = {v["name"]: v for v in data["plugins"]}
     wanted = args.plugin if args.remote and not args.all else list(entries)
     if any(item not in entries for item in wanted):
@@ -179,6 +180,15 @@ def selected_entries(data, args):
             if args.plugin:
                 raise InstallError("PLUGIN_UNAVAILABLE", "Marketplace policy excludes a selected plugin")
             continue
+        if args.local is not None:
+            source = entry.get("source")
+            if isinstance(source, dict) and source.get("source") in (
+                    "git", "github", "url", "git-subdir", "npm", "pip", "registry"):
+                if skipped is not None:
+                    skipped.append({"plugin": item + "@" + data["name"], "status": "skipped_remote"})
+                continue
+            if not isinstance(source, str) and not (isinstance(source, dict) and source.get("source") == "local"):
+                raise InstallError("INVALID_SOURCE", "Unrecognized local marketplace source")
         selected.append(entry)
     return selected
 
@@ -262,7 +272,7 @@ def failure_details(exc, args, native):
             # Use the persistent selected checkout, never this running snapshot
             # or an installed copy that the migration may retire.
             for module in ("install_plugins.py", "plugin_native.py", "plugin_migration.py", "plugin_source.py", "plugin_shutdown.py", "plugin_hooks.py", "plugin_hook_rpc.py", "plugin_hook_socket.py",
-                           "plugin_payload.py", "plugin_pause.py", "plugin_state.py"):
+                           "plugin_payload.py", "plugin_pause.py", "plugin_state.py", "plugin_activation.py"):
                 regular(scripts / module)
             home = str(Path(native.env.get("HOME", str(Path.home()))).resolve())
             host_home = "CODEX_HOME" if native.agent == "codex" else "CLAUDE_CONFIG_DIR"
@@ -332,10 +342,12 @@ def explain_failures(args, native, shutdown):
         raise failure from exc
 
 
-def local_preflight(args, native, *, check_quiescence=True):
+def local_preflight(args, native, *, check_quiescence=True, skipped=None):
     root = git_root(Path(args.local))
     data = catalog(root, native.agent)
-    entries = selected_entries(data, args)
+    entries = selected_entries(data, args, skipped=skipped)
+    if not entries:
+        return root, data, entries, {}, []
     copied, paths = set(), []
     for entry in entries:
         package = local_package(root, entry)
@@ -386,7 +398,7 @@ def prepare_state(pauses, native, installed, source, expected, report):
     return pauses.prepare(source, expected, report, old, inspect_installed)
 
 
-def run(args, native=None):
+def run(args, native=None, *, handover=None):
     validate(args)
     agent = args.agent or os.environ.get("SKILLS_AGENT") or (
         "claude" if os.environ.get("CLAUDECODE") == "1" else "codex")
@@ -402,10 +414,28 @@ def run(args, native=None):
             raise InstallError("HOOK_CONSENT_CHANGED", "Continuation source or scope changed; start a fresh explicitly authorized operation")
     if args.check is not None:
         return check(native, args.check)
+    if args.pause_mcp and handover is None:
+        import plugin_handover
+        coordinated = plugin_handover.coordinate(sys.modules[__name__], args, native)
+        if coordinated is not None:
+            return coordinated
+    applications = {}
+    if handover is not None and (args.local is None or agent != "codex" or args.force
+                                 or args.trust_and_enable_hooks):
+        raise InstallError("INVALID_OPTIONS", "Application handover requires local Codex delivery")
+    pauses = McpPauses(native, args.pause_mcp)
+    pauses.handover = handover
+    with operation_lock(native) as directory:
+        output = deliver(args, agent, native, directory, pauses, applications)
+        if agent == "codex" and args.local is not None and not args.force:
+            plugin_activation.verify_activation(native, output["results"], applications, pauses)
+        return output
+
+
+def deliver(args, agent, native, directory, pauses, applications):
     shutdown = {}
     # Normalize filesystem failures before pause cleanup attaches recovery details.
-    with (operation_lock(native) as directory, McpPauses(native, args.pause_mcp) as pauses,
-          explain_failures(args, native, shutdown)):
+    with pauses, explain_failures(args, native, shutdown):
         if args.force:
             pauses.require_clear()
             require_no_pending_recovery(native)
@@ -491,8 +521,19 @@ def run(args, native=None):
                 report["application_state"] = plan.complete(native, root, report)
             pauses.results.append(complete_hooks(native, args, report, root, directory, installed_digest))
             return {"agent": agent, "action": "update", "results": pauses.results}
+        skipped = []
         if args.local is not None:
-            root, data, entries, installed, _ = local_preflight(args, native)
+            root, data, entries, installed, _ = local_preflight(args, native, skipped=skipped)
+            if pauses.handover is not None:
+                update = getattr(args, "coordinated_update", None)
+                if update and (update not in installed or any(
+                        row["id"] != update for row in native.installed(data["name"]))):
+                    raise InstallError("UPDATE_SCOPE", "Coordinated update scope changed")
+                if (len(entries) != 1 or entries[0]["name"] + "@" + data["name"] != pauses.handover.plugin
+                        or root != pauses.handover.source or not local_package(root, entries[0])):
+                    raise InstallError("APPLICATION_TRUST", "Handover target differs from selected package")
+            if not entries:
+                return {"agent": agent, "action": "install", "results": skipped}
             source = str(root)
             market, native_root = native.add_marketplace(source)
             if market != data["name"] or native_root != root:
@@ -511,6 +552,8 @@ def run(args, native=None):
             plugin_id = entry["name"] + "@" + market
             migration = None
             try:
+                if args.local is not None and catalog(root, agent) != data:
+                    raise InstallError("SOURCE_CHANGED", "The local marketplace changed during registration")
                 package = local_package(root, entry)
                 if not package or args.local is None:
                     pauses.require_clear(plugin_id)
@@ -541,6 +584,8 @@ def run(args, native=None):
                     if migration:
                         migration.apply()
                     pauses.delivery(plugin_id)
+                    if args.local is not None and catalog(root, agent) != data:
+                        raise InstallError("SOURCE_CHANGED", "The local marketplace changed before delivery")
                     installed_path = native.install(plugin_id, refresh=bool(old))
                     report = component_report(native, plugin_id, installed_path)
                     if package:
@@ -588,9 +633,26 @@ def run(args, native=None):
                 try:
                     pauses.delivery(plugin_id)
                     report["application_state"] = plan.complete(native, installed_path, report)
+                    if (pauses.handover is not None and
+                            report["application_state"]["status"] in {"absent", "current", "upgraded"}):
+                        try:
+                            def verify_delivery():
+                                pauses.delivery(plugin_id)
+                                plan.verify(native, installed_path, report)
+                            verify_delivery()
+                            pauses.handover.activate(installed_path, verify_delivery)
+                            verify_delivery()
+                            pauses.handover.commit()
+                            report["handover"] = "activated"
+                        except (OSError, ValueError, InstallError, subprocess.SubprocessError):
+                            report["handover"] = "recovery_required"
+                            raise InstallError("APPLICATION_UNVERIFIED", "Application handover failed") from None
                 except InstallError:
                     report["application_state"] = {"status": "incomplete", "code": "APPLICATION_UNVERIFIED"}
+            if report["mcp_servers"]:
+                applications[plugin_id] = (plan, installed_path)
             results.append(complete_hooks(native, args, report, installed_path, directory, installed_digest))
+        results.extend(skipped)
         return {"agent": agent, "action": "install", "results": results,
                 **({"shutdown": shutdown} if shutdown else {})}
 
@@ -622,10 +684,22 @@ def hook_summary(row, agent):
     return message
 
 
+PAUSE_RESTORED = " MCP setting restored. Refresh requested. Codex was not stopped."
 PAUSE_ERRORS = {
     "MCP_PAUSE_PENDING": "MCP pause pending. Resolve the previous operation with --pause-mcp first.",
     "MCP_PAUSE_UNVERIFIED": "MCP pause unverified. Inspect the application and selected setting before retrying.",
 }
+
+
+def preflight_guidance(code, pause_status):
+    guidance = MESSAGES.get(code) or PAUSE_ERRORS.get(
+        code, "Package operation failed; inspect the JSON diagnostics for partial effects.")
+    if code == "APPLICATION_BUSY":
+        if pause_status == "restored":
+            return "The application remained busy after the MCP pause. " + guidance
+        if not pause_status:
+            return guidance + " For an approved local Codex server, consider --pause-mcp."
+    return guidance
 
 
 def operator_summary(output):
@@ -634,6 +708,7 @@ def operator_summary(output):
         "installed": "Package installed.",
         "updated": "Package updated.",
         "unchanged": "Package already matches the selected source.",
+        "skipped_remote": "Skipped remote entry in local mode.",
         "removed": "Package removed; persistent data preserved.",
         "already_absent": "Package already absent; no removal performed.",
         "failed": "Package operation failed; inspect the JSON diagnostics for partial effects.",
@@ -644,6 +719,8 @@ def operator_summary(output):
     state_unresolved = any(
         row.get("code") in MESSAGES
         or row.get("code") in PAUSE_ERRORS
+        or row.get("handover") == "recovery_required"
+        or row.get("reload") == "deferred"
         or row.get("mcp_pause", {}).get("status") in {"recovery_required", "waiting_for_idle"}
         or row.get("application_state", {}).get("status") in {"incomplete", "not_authorized"}
         for row in output["results"]
@@ -651,11 +728,12 @@ def operator_summary(output):
     lines = []
     for row in output["results"]:
         status = row["status"]
+        pause = row.get("mcp_pause", {})
         message = messages.get(status, "Package outcome is unknown; inspect the JSON diagnostics.")
         if output["action"] == "check" and status == "installed":
             message = "Installed package inspected; no changes made."
         if row.get("code") in MESSAGES:
-            message = "Application preflight blocked installation. " + MESSAGES[row["code"]]
+            message = "Application preflight blocked installation. " + preflight_guidance(row["code"], pause.get("status"))
         elif row.get("code") in PAUSE_ERRORS:
             message = PAUSE_ERRORS[row["code"]]
         state = row.get("application_state", {})
@@ -669,25 +747,39 @@ def operator_summary(output):
             message += f" Application state current at version {state['expected']}."
         elif state.get("status") == "absent":
             message += " Application state absent. No database created."
-        pause = row.get("mcp_pause", {})
+        for key, label in (("worker", "Worker"), ("claude", "Claude"), ("server_stop", "MCP server")):
+            value = row.get(key)
+            if value in {"idle", "installed", "unchanged", "restarted_verified", "previous_preserved", "stopped"}:
+                message += f" {label} {value.replace('_', ' ')}."
+        if row.get("handover") == "recovery_required":
+            message += " Application recovery required. Check health and recovery records before retrying the same approved install."
         if pause.get("status") == "waiting_for_idle":
             message = ("Application still busy. MCP pause retained before replacement. Let active turns finish, "
                        "then repeat the same operation with --pause-mcp. No background retry.")
         elif pause.get("status") == "restored":
-            message += " MCP setting restored. Refresh requested. Codex was not stopped."
+            message += PAUSE_RESTORED
         elif pause.get("status") == "recovery_required":
             message += " MCP recovery required. Check application health and the selected setting before retrying with --pause-mcp."
         if status in {"installed", "updated", "unchanged"}:
-            message += " Runtime activation remains unverified."
+            if row.get("mcp_activation"):
+                message += plugin_activation.summary(row, state_unresolved)
+                if row.get("skills") and row.get("hook_handlers"):
+                    message += " Skill and hook activation remain unverified."
+                elif row.get("skills"):
+                    message += " Skill activation remains unverified."
+                elif row.get("hook_handlers"):
+                    message += " Hook activation remains unverified."
+            else:
+                message += " Runtime activation remains unverified."
             message += hook_summary(row, output.get("agent"))
             missing = row.get("missing_mcp_dependencies", [])
             if missing:
                 message += " Missing MCP launch dependencies: " + ", ".join(json.dumps(name) for name in missing) + "."
             if state_unresolved:
                 message += " Verify application compatibility before reloading the host."
-            elif pause.get("status") == "restored":
+            elif pause.get("status") == "restored" and not row.get("mcp_activation"):
                 message += " Verify the selected server in a fresh session."
-            elif row.get("reload") == "new_session_required":
+            elif row.get("reload") == "new_session_required" and not row.get("mcp_activation"):
                 message += (
                     " Start a fresh host session or use its supported reload, "
                     "then verify the affected skills, MCP servers and hooks."
@@ -729,6 +821,7 @@ def main(argv=None):
         emit_operator_summary(operator_summary(output))
         return 1 if any(r["status"] in {"failed", "inspection_unavailable"}
                         or r.get("mcp_pause", {}).get("status") == "recovery_required"
+                        or r.get("handover") == "recovery_required"
                         or r.get("hook_completion") == "incomplete"
                         or r.get("application_state", {}).get("status") == "incomplete"
                         for r in output["results"]) else 0
@@ -744,8 +837,10 @@ def main(argv=None):
             return 1
         if pause == "recovery_required":
             emit_operator_summary("MCP recovery required. Inspect the application and configuration before retrying with --pause-mcp.")
-        emit_operator_summary(PAUSE_ERRORS.get(failure["code"]) or MESSAGES.get(
-            failure["code"], "Package operation failed; inspect the JSON diagnostics for partial effects."))
+        message = preflight_guidance(failure["code"], pause)
+        if pause == "restored":
+            message += PAUSE_RESTORED
+        emit_operator_summary(message)
         return 1
 
 

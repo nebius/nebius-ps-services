@@ -13,7 +13,12 @@ layout or retain unintended private material. Other formats are visual reference
 
 Start from assets/office_starters.py's document function, supplying the resolved
 document style, page size and orientation. Its resume profile uses compact
-native text; its portfolio profile uses case-study headings. Set page dimensions,
+native text. Its portfolio profile uses case-study headings. For performance
+feedback use the [summary and evidence workflow](performance-feedback-report.md)
+with the validated subtitle and sections. Keep the combined statistics in one
+shaded paragraph. Use a [line break](https://python-docx.readthedocs.io/en/latest/api/text.html#docx.text.run.Run.add_break)
+after the bold role inside each PR bullet. Keep headings, summary paragraphs,
+section rules and links editable. Set page dimensions,
 margins, typography and palette from the resolved brief. Use real heading levels,
 captions and hyperlinks where needed. Tables need deliberate widths, repeated
 headers for long tables and flexible row heights. Use semantic text rather than
@@ -26,6 +31,9 @@ Use [python-pptx](https://python-pptx.readthedocs.io/en/latest/user/quickstart.h
 for native text, shapes and tables. Compatible template decks supply masters and
 layouts; map layouts by inspected names/placeholders rather than assuming
 template-specific numeric indices. Do not execute macros or embedded objects.
+
+Without a cover, keep the deck title visible alongside a distinct first
+heading. Use a matching first heading to avoid repetition on a tight slide.
 
 Use 16:9 or 4:3 dimensions. Keep one main message per slide and split crowded
 content instead of shrinking it to unreadable size. Prefer native shapes for

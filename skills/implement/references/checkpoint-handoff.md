@@ -72,6 +72,11 @@ outside Git. Checkpointing never changes these write destinations.
 
 ## Handoff contents
 
+For a milestone with reviewed drafts, pass the bound `--drafts-sha256`
+when saving. Keep the [protected archive](milestone-delivery.md#review-unfinished-contributions)
+beside the checkpoint and reference it by digest. The lead verifies every
+variant independently, including before a new receiver claims the release.
+
 - Accepted objective/scope, constraints and authority; completed versus pending
   plan units and the original denominator/proof boundaries.
 - Frozen selected project, its explicit-target or invocation-cwd basis, canonical

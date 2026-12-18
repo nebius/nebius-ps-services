@@ -79,6 +79,14 @@ their installed files and registrations. Historical hook filenames remain
 stable; they do not make the archived SDLC skills available. No old workflow
 records are deleted or resumed by uninstalling skills.
 
+The Worktree PreToolUse guard checks commit records even in ordinary sessions.
+For a closed, quoted `cat` heredoc with a literal overwrite or append target,
+it checks the destination and following commands separately from the note.
+This includes simple variable assignments, `set -o pipefail`, `umask` and a
+literal `if ! grep -q` condition before the write. An estimate like
+`~107 minutes` in the body is text. Unresolved home paths used as destinations
+still block the command. This distinction grants no additional worker access.
+
 Checkpoint prose mentioning an Implement helper is data, not a transaction
 invocation. The hook recognizes a bounded, closed quoted `/bin/cat` heredoc or an
 isolated Python heredoc (`/absolute/hook-python -I -B - <<'NOTE'`, with `-B` optional)
@@ -102,6 +110,13 @@ the direct-command syntax restriction. Worker identity denials retain their
 separate native-primary reason; neither diagnostic changes the accepted
 checkpoint grammar.
 
+For heartbeat or commit helper calls issued from a nested project, resolve the
+original worktree root with a separate `git rev-parse --show-toplevel` call.
+Use that absolute path as `--origin-root` and as the tool's working directory.
+Keep the nested path as the selected project scope. Run exact worktree-list
+queries directly or alongside other reads. Use explicit file operands and
+single-quoted patterns for bounded Implement source searches.
+
 The Codex primary can check for heartbeat consumers with the installer's
 [fixed PID lookup](../install-plugins/references/native-lifecycle.md#active-consumer-assessment).
 An inline process search stays blocked and points to that direct query.
@@ -117,6 +132,11 @@ classification. A Markdown test such as `line.startswith('>')` does not create a
 shell write target, and literal separators do not split shell commands. Real
 redirections after the heredoc retain destination checks; executable arguments,
 inline writers, secrets and native authority checks remain guarded.
+
+The shared guard accepts a literal `git branch --show-current` between reads
+and recognizes [bounded source searches](assets/hooks/README.md#read-only-inspection)
+that mention Implement commands. Keep transactions separate and use an
+explicit destination when writing a checkpoint.
 
 Inline Git screening is conservative: a quoted Python data-field literal such
 as `record['git']` or a membership filter can remain ambiguous and be refused.

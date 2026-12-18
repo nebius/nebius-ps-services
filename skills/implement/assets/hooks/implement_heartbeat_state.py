@@ -42,14 +42,19 @@ PROMPT = (
     "independent work within existing authority and capacity, or identify why none fits. "
     "Use those observations for one eight-field progress report with a fresh laptop "
     "timestamp, accepted completion-unit counts, current stage and next unmet condition. "
-    "Fields: Done; Number of active workers; Num of tasks ready to dispatch in the queue; "
+    "Fields: Work this interval; Done; Number of active workers; "
     "Current issues; Parked issues; Current Task; Next Task; Any help from you needed. "
+    "Lead with confirmed coding starts and accepted coding results since the last report, "
+    "even if workers have finished. Separate retries, planning and review. Use unknown "
+    "for missing evidence. Keep queue depth for explicit queue diagnostics only. "
+    "Flag a preparation gap only when verified idle capacity is waiting for eligible "
+    "work to be prepared. Name the actual constraint and next action. "
     "Reconcile any report or dispatch already performed for this token before retrying. "
     "Refresh the protected queue and scan remaining accepted work beyond the current slice. "
     "Refill toward ten genuine ready coding tasks, including serial work; distinguish the "
-    "planned backlog, ready buffer and dispatchable-now batch. Show x/10 ready, or unknown/10 "
-    "for stale observations, and label listed task IDs [parallel] or [serial]. For a shortfall, "
-    "do or queue the specific planning or dependency-unblocking action and report its cause; "
+    "planned backlog, ready buffer and dispatchable-now batch. "
+    "Label listed task IDs [parallel] or [serial]. For a shortfall, "
+    "do or queue the specific planning or dependency-unblocking action and record its cause; "
     "never count waiting dependencies, proposed results or filler as ready. "
     "Reserve before native dispatch: at most four planning workers and sixteen "
     "implementation workers, with reviewers in implementation and one lead, twenty-one total. "
@@ -549,15 +554,18 @@ class Store:
                 "blocked_reasons": {"queue_unavailable": 1}, "capacity_used": None,
                 "admission_ready": False}
 
-    def _queue_view(self, directory, epoch, generation):
+    def _queue_view(self, directory, epoch, generation, *, reporting=False):
         value = self.read(directory, QUEUE, limit=ready_queue.MAX_BYTES)
         if value is None:
             return ready_queue.summary(None, identity=self.identity, epoch=epoch,
                                        generation=generation, now=self.clock())
         with self.lock(directory, QUEUE_LOCK) as acquired:
-            if not acquired:
+            if acquired:
+                value = self.read(directory, QUEUE, limit=ready_queue.MAX_BYTES)
+            elif not (reporting and isinstance(value, dict) and value.get("delivery")):
                 return self.queue_unavailable()
-            value = self.read(directory, QUEUE, limit=ready_queue.MAX_BYTES)
+            # A busy writer cannot turn a published delivery into a refill prompt.
+            # Only the timer may use the earlier atomic snapshot, validated below.
         self._queue_history(value)
         # Derive the advisory from the captured snapshot without holding the
         # writer lock. A later claim still validates the current revision and
@@ -597,7 +605,28 @@ class Store:
             self._queue_history(captured[0])
         return captured
 
-    def milestone_snapshot(self, key, *, require_complete=False):
+    def check_delivery(self, drafts_sha256):
+        """Match a managed preparation before the owner publishes the branch."""
+        with self.directory() as directory:
+            if directory is None:
+                return
+            state = self.read(directory, QUEUE, limit=ready_queue.MAX_BYTES)
+            if state is None:
+                return
+            ready_queue.validate(state, self.identity)
+            epoch, heartbeat, active = self.current(directory)
+            if "delivery" in state:
+                boundary = state["delivery"]
+                if boundary["phase"] == "PREPARING_DELIVERY":
+                    if active or not heartbeat or not ready_queue._matches(drafts_sha256, ready_queue._DIGEST):
+                        raise HeartbeatError("delivery review not frozen")
+                    ready_queue.require_delivery_quiescence(state, epoch, heartbeat["generation"], self.clock())
+                elif boundary["drafts_sha256"] != drafts_sha256:
+                    raise HeartbeatError("delivery review changed")
+            elif drafts_sha256 and active:
+                raise HeartbeatError("active queue requires delivery review")
+
+    def milestone_snapshot(self, key, *, require_complete=False, drafts_sha256=None):
         """Bind the raw seal, including the archive family, after a verified stop."""
         with self.directory() as directory:
             captured = self._milestone_read(directory)
@@ -606,6 +635,9 @@ class Store:
             state, digest = captured
             if not state["sealed"] or state["sealed"]["handoff_ref"] != "milestone/" + key:
                 raise HeartbeatError("missing milestone seal")
+            boundary = state.get("delivery")
+            if boundary and (boundary["phase"] != "DELIVERING" or boundary["drafts_sha256"] != drafts_sha256):
+                raise HeartbeatError("sealed review differs from delivery")
             if require_complete and not ready_queue.milestone_complete(state):
                 raise HeartbeatError("unfinished queue work prevents final closure")
             return {"source_session": self.identity["session_id"], "source_revision": state["revision"],
@@ -762,9 +794,12 @@ class Store:
                         raise HeartbeatError("unconfirmed queue publication")
                     return result
 
-    def _queue_notice(self, directory, epoch, generation):
+    def _queue_notice(self, directory, epoch, generation) -> tuple[bool, str]:
         try:
-            view = self._queue_view(directory, epoch, generation)
+            view = self._queue_view(directory, epoch, generation, reporting=True)
+            if view.get("delivery"):
+                return True, (f"Delivery status: {view['delivery']['phase']}. "
+                              "Report status, outstanding review and safety checks only. No backlog refill.")
             if view["status"] == "current":
                 counts = view["counts"]
                 details = view["tasks"][:4]
@@ -783,15 +818,18 @@ class Store:
                 tail += (f" Pending planner acceptance {cycle['pending_acceptance']}; "
                          f"cycle failure {cycle['orchestration_failed']}; "
                          f"refill {refill['cause'] + ':' + refill['next_action_ref'] if refill else 'requires current cycle action' }.")
+
                 def shown(value):
                     return "unknown" if value is None else str(value)
+
                 capacity = "; ".join(
                     f"{name} {shown(pools[name]['active'])} active/"
                     f"{shown(pools[name]['charged'])} charged/{pools[name]['limit']}"
                     for name in ("planning", "implementation")
                 )
-                return (f" Ready queue: {counts['ready_coding']}/{ready_queue.READY_TARGET} coding tasks; "
-                        f"planned {counts['planned_coding']}; dispatchable now {counts['dispatchable_coding']}; "
+                return False, (
+                        f" Internal scheduling only. Coding tasks planned {counts['planned_coding']}; "
+                        f"prepared {counts['ready_coding']}; dispatchable now {counts['dispatchable_coding']}; "
                         f"shortfall {view['shortfall']}; "
                         f"{capacity}; lead {view['lead_count']}; "
                         f"total {shown(view['total_active'])} active/"
@@ -801,15 +839,15 @@ class Store:
                         f"charged slots {shown(native['charged'])}. "
                         "Refresh native roster, capacity and resources before any reservation." + tail)
             if view["status"] == "absent":
-                return " Ready queue is uninitialized; reconcile predecessor obligations before creating it."
+                return False, " Ready queue is uninitialized; reconcile predecessor obligations before creating it."
             if view["status"] == "sealed":
-                return " Ready queue is sealed for explicit handoff; it grants no new dispatch."
+                return False, " Ready queue is sealed for explicit handoff; it grants no new dispatch."
             if view["status"] == "reconciliation_required":
-                return (" Ready queue: unknown/10. Fresh native roster and base reconciliation are required; "
-                        "do not report stale readiness as zero.")
+                return False, (" Queue readiness unknown. Fresh native roster and base reconciliation are required; "
+                               "do not report stale readiness as zero.")
         except (OSError, ValueError):
             pass
-        return " Ready queue unavailable; retain reservations and report the limitation before new dispatch."
+        return False, " Ready queue unavailable; retain reservations and report the limitation before new dispatch."
 
     def start(self, expected_epoch, expected_generation, minutes=DEFAULT_INTERVAL_MINUTES):
         if (not _token(expected_epoch, absent=True) or not _token(expected_generation, absent=True)
@@ -916,7 +954,7 @@ class Store:
                         or value["pending_token"] is not None or self.clock() >= value["next_due"]):
                     return False
                 queue = self.read(directory, QUEUE, limit=ready_queue.MAX_BYTES)
-                if queue is None:
+                if queue is None or queue.get("delivery"):
                     return False
             # Derivation scans retained history and can outlast a writer's bounded
             # lock wait. Keep that work outside both coordination locks, then
@@ -992,6 +1030,8 @@ class Store:
                     if remaining > 0:
                         self.sleep(min(POLL_SECONDS, remaining))
                         continue
+                    # Observe the queue before taking STATE to respect writer lock order.
+                    delivery, notice = self._queue_notice(directory, epoch, value["generation"])
                     with self.lock(directory, STATE_LOCK) as acquired:
                         if not acquired:
                             return
@@ -999,19 +1039,19 @@ class Store:
                         if (not active or observed_epoch != epoch or value["generation"] != initial["generation"]
                                 or value["timer"] != owner or self.clock() < value["next_due"]):
                             return
-                        value["pending_token"] = value["pending_token"] or opaque()
-                        value["ticks"] += 1
+                        if not delivery:
+                            value["pending_token"] = value["pending_token"] or opaque()
+                            value["ticks"] += 1
                         value["next_due"] = self.clock() + value["interval_seconds"]
                         self.write(directory, STATE, value)
-                    # Read queue metadata after releasing STATE; a busy or invalid
-                    # queue cannot suppress the existing reporting obligation.
-                    queue_notice = self._queue_notice(directory, epoch, value["generation"])
+                    if not delivery:
+                        notice = (f"{PROMPT}{notice} Epoch: {epoch}; generation: {value['generation']}; "
+                                  f"token: {value['pending_token']}.")
                     # Publication is not delivery. Stop can still invalidate queued context.
                     final_epoch, final, active = self.current(directory)
                     if (active and final_epoch == epoch and final["generation"] == value["generation"]
                             and final["pending_token"] == value["pending_token"]):
-                        emit({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext":
-                             f"{PROMPT}{queue_notice} Epoch: {epoch}; generation: {value['generation']}; token: {value['pending_token']}."}})
+                        emit({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": notice}})
                     return
 
 

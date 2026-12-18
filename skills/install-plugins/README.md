@@ -32,6 +32,11 @@ Omit the repository path to select the caller's current Git root. The helper
 comes from the installed skill; the target repository does not need its own
 `install_plugins.py`. These are chat invocations, not shell commands.
 
+Local installation reads the selected working tree at its current branch,
+including new, edited and deleted package files. It lists remote entries as
+`skipped_remote`. A marketplace with only remote entries installs nothing.
+Use `--remote` separately when you intend to install a remote source.
+
 The target must declare a marketplace and plugin metadata. For an unpackaged
 repository, prepare its existing skills first:
 
@@ -44,27 +49,73 @@ Repository-wide alignment prepares metadata automatically for standard layouts.
 It proposes moves before restructuring a nonstandard skill tree. Installation
 does not silently edit the target repository or create its packaging.
 
+## Coordinated application installation
+
+An approved application may supply an in-process coordinator for one
+local Codex package. See [application handover](references/native-lifecycle.md#application-handover).
+The regular installer never selects a worker, runs a manifest callback
+or requests a pause automatically.
+
+## Verify the running MCP after a local install
+
+Run `$skills:install-plugins --local` from the checkout. Approved applications
+can provide a [runtime diagnostic](references/native-lifecycle.md#local-mcp-verification).
+Even an unchanged install compares the build and tool definitions with the
+current Codex conversation. A confirmed difference triggers one shared
+refresh request. This can reach other loaded conversations. If Codex does
+not acknowledge the request, the installer checks the running servers
+again without repeating it. `current` with an unconfirmed refresh means
+the fingerprints match but the installer cannot tell what caused the change.
+
+| MCP result | What to do |
+| --- | --- |
+| `current` or `refreshed` | No MCP restart needed in this conversation. |
+| `restart_required` | Exit Codex, open a new session and run the reported check. |
+| `unverified` | Check the server in a fresh session. Evidence was incomplete. |
+| `unsupported` | Use the application's diagnostic if available. |
+| `blocked` | Resolve application compatibility, trust or recovery first. |
+
+New conversations can reuse an existing background server. If the mismatch
+persists, inspect `/mcp verbose` and the registered launch configuration.
+Use `/daemon` to restart a shared local server only when other sessions are
+idle. See [Codex developer commands](https://learn.chatgpt.com/docs/developer-commands).
+The installer never escalates a mismatch to a pause or forced shutdown.
+
 ## Upgrade a busy application while keeping Codex running
 
 When an approved application's preflight reports `APPLICATION_BUSY` because its
 bundled MCP server is running, request a targeted pause in Codex chat.
 
 ```text
+$skills:install-plugins --pause-mcp
 $skills:install-plugins --local /path/to/repository --agent codex --pause-mcp
 $skills:install-plugins --update sample@local --agent codex --pause-mcp
 ```
 
 The setting applies across sessions. Finish calls to the selected server first.
 Codex queues an MCP configuration refresh for loaded conversations. Other
-connections may refresh too. The installer keeps Codex and its sessions running
-and never sends process signals. It still requires the application's own
-preflight to confirm that the server released its resources.
+connections may refresh too. The bare flag selects the current Git checkout.
+For a [participating application](references/native-lifecycle.md#application-handover),
+all three forms authorize the same coordinated install without another prompt.
+The application may gracefully stop its verified idle server if Codex
+retains the connection. It drains its owned worker, verifies any required
+backup and upgrade, installs the package, restores service and checks
+activation. The app-server and other sessions keep running. Unverified
+ownership or active calls prevent targeted shutdown.
 
 An active turn may retain its connection. If the result is
 `waiting_for_idle`, the selected server stays disabled across turns.
 Let active turns finish, then repeat the same command in the next turn.
 The installer repeats the safety checks and restores the setting if the
-application is still busy. There is no automatic background retry.
+application is still busy. If the setting was restored after a busy refusal,
+wait for active calls to finish and check for other clients, workers and
+automatic restarts before retrying. There is no automatic background retry.
+
+If the package was installed but the application could not finish,
+the installer preserves the native results and exits nonzero with
+`handover=recovery_required`. Check application health, the worker and the
+pause record before retrying from the same checkout. Defer any host reload
+until you verify compatibility.
 
 A normal installation keeps its existing behavior. This option applies only
 to local Codex applications with [approved state handling](#local-application-state).
@@ -166,7 +217,7 @@ and [migration](references/migration.md). Reports distinguish installed files,
 hook trust, MCP dependencies/authentication, reload and observed activation.
 
 The helper writes structured JSON to stdout and a concise operator summary to
-stderr, for example: "Package installed. Runtime activation remains unverified."
+stderr. Per-server verification stays separate from whole-plugin activation.
 Host-managed builtins are identified without claiming package changes or activation.
 Confirm application compatibility before reloading the host. Then verify the
 affected skills, MCP servers and hooks. A successful check only inspects installed files;

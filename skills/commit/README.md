@@ -231,6 +231,17 @@ Final status report
   It rechecks worktrees on retry and verifies each removal target after
   recording intent. It tracks accepted paths separately from the changes
   needed to advance the checkout.
+  Before the first milestone, an unbound task can prove a previously
+  reconciled destination through its own closed scoped merge. The owner
+  pins that merge at baseline binding and verifies it again at delivery.
+  Older numeric worktree registrations require the original grant checks.
+  Cleanup verifies the precise identity observed at delivery.
+  For unfinished drafts the owner binds the reviewed archive before branch
+  movement and checks its contents before cleanup, release and restart.
+  When a queue has a frozen review, release also verifies that its digest
+  matches the archive bound at delivery.
+  Current and prior milestone journals allow up to 2 MiB for cumulative
+  path evidence. Ordinary transaction records retain their separate limit.
   Only a verified release supports resuming on a proven replacement feature branch.
 - `scripts/implement_merge.py`: Private scoped merge implementation, loaded
   relative to its owning file so read-only consumers can load the transaction

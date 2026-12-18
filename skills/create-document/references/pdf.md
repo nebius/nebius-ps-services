@@ -2,7 +2,7 @@
 
 Choose one authoritative PDF source. If a DOCX or PPTX is requested, or a native
 Office template controls the result, export that authored artifact. Otherwise
-author the chosen doc/report/presentation/resume/portfolio profile in HTML and print it using
+author the selected profile, including performance feedback, in HTML and print it using
 Playwright. Multiple exports share facts/theme; geometry can differ by format.
 
 `scripts/export_pdf.py INPUT --output OUTPUT.pdf` handles HTML, DOCX or PPTX.

@@ -34,6 +34,8 @@ SOURCE_FILES = (
     "implement/references/worktree-cleanup.md",
     "implement/references/milestone-delivery.md",
     "implement/scripts/checkpoint.py",
+    "implement/scripts/delivery_drafts.py",
+    "implement/scripts/test_delivery_drafts.py",
     "implement/scripts/test_checkpoint.py",
     "implement/assets/hooks/implement_heartbeat_state.py",
     "implement/assets/hooks/implement_ready_queue.py",
