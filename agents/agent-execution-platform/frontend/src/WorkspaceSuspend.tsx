@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { SessionView } from "./lib/contracts";
 import {
   ContractMismatchError,
@@ -92,7 +92,7 @@ export function WorkspaceSuspend({
     !publication &&
     !specification &&
     !busy;
-  useEffect(() => {
+  useLayoutEffect(() => {
     ++epoch.current;
     const invalidate = () => {
       ++retries.current;
@@ -115,7 +115,7 @@ export function WorkspaceSuspend({
       window.removeEventListener("pageshow", invalidate);
     };
   }, [client, session, id]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     setReview(null);
     ++retries.current;
     setPending((v) => (v ? { ...v, window: null } : null));

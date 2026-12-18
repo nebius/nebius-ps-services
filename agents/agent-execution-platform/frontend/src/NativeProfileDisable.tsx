@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { SessionView } from "./lib/contracts";
 import {
   nativeProfileDisableCommand,
@@ -76,7 +76,7 @@ export function NativeProfileDisable({
   }
   const canReview =
     authorized && valid && !blocked && !unknown && !busy && !paused;
-  useEffect(() => {
+  useLayoutEffect(() => {
     ++generation.current;
     ++retryGeneration.current;
     setReview(null);

@@ -2036,8 +2036,10 @@ journey also passes identity creation, reservation, reads and reload, with
 independent SQL and all 18 cleanup checks. Provider verification and activation
 remain separate.
 The administration UI accepts a disconnect review or model validation as soon
-as the corresponding control becomes available. An unexpected validation
-response keeps the operation visibly unconfirmed.
+as the corresponding control becomes available. The same applies to reviews
+for disabling a model connection, native profile or sign-in provider, and
+for suspending a workspace. Each review still requires explicit confirmation.
+An unexpected validation response keeps the operation visibly unconfirmed.
 A reviewed local disconnect now closes never-enrolled reservations with an immutable
 operation receipt and authorization-generation fence. Current reads show the
 closed projection, new native-profile attachments are refused, and the UI shares

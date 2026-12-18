@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { SessionView } from "./lib/contracts";
 import {
   modelConnectionDisableCommand,
@@ -74,10 +74,10 @@ export function ModelConnectionDisable({
     authorized && valid && !blocked && !unknown && !busy && !paused;
   // Replace the review when the head changes, keeping the original
   // operation bound to this scoped connection until its receipt arrives.
-  useEffect(() => {
+  useLayoutEffect(() => {
     setReview(null);
   }, [candidate]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     ++generation.current;
     ++retryGeneration.current;
     setBusy(false);

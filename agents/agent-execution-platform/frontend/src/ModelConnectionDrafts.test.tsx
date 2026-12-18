@@ -11,6 +11,8 @@ import {
 import { MemoryRouter, Outlet, Route, Routes } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { ModelConnectionDrafts } from "./ModelConnectionDrafts";
+import { ModelConnectionDisable } from "./ModelConnectionDisable";
+import { FirstCommitAction } from "./test/first-commit-action";
 import { ProductLanding } from "./ProductLanding";
 import type { SessionView } from "./lib/contracts";
 import type { ModelConnectionContracts } from "./lib/model-connections";
@@ -320,6 +322,29 @@ function save(create = false) {
     }),
   );
 }
+it("keeps the first model connection disablement review open", async () => {
+  const fixture = view("project-one");
+  const cache = new QueryClient();
+  caches.push(cache);
+  const client = createSessionClient(cache, async () => json(fixture));
+  clients.push(client);
+  const current = await client.bootstrap("project-one");
+  render(
+    <FirstCommitAction button="Review model connection disable">
+      <ModelConnectionDisable
+        session={current}
+        client={client}
+        candidate={record()}
+        blocked={false}
+        onConfirmed={vi.fn(async () => undefined)}
+      />
+    </FirstCommitAction>,
+  );
+  expect(
+    screen.getByRole("button", { name: "Confirm model connection disable" }),
+  ).toBeEnabled();
+});
+
 afterEach(() => {
   cleanup();
   clients.splice(0).forEach((client) => client.dispose());

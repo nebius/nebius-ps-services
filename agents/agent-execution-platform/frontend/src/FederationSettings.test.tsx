@@ -11,6 +11,8 @@ import { useState } from "react";
 import { Link, MemoryRouter, Outlet, Route, Routes } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { FederationSettings } from "./FederationSettings";
+import { FederationDisable } from "./FederationDisable";
+import { FirstCommitAction } from "./test/first-commit-action";
 import type { SessionView } from "./lib/contracts";
 import type { FederationConnection } from "./lib/federation";
 import { federationTestPath } from "./lib/federation";
@@ -151,6 +153,29 @@ async function setup(
   }
   return { client, queries, reads, writes, open, refresh, handoffs };
 }
+it("keeps the first provider disablement review open", async () => {
+  const fixture = session();
+  const cache = new QueryClient();
+  caches.push(cache);
+  const client = createSessionClient(cache, async () => json(fixture));
+  clients.push(client);
+  const current = await client.bootstrap();
+  render(
+    <FirstCommitAction button="Review disablement">
+      <FederationDisable
+        session={current}
+        client={client}
+        candidate={record()}
+        blocked={false}
+        refreshTenantAccess={vi.fn(async () => undefined)}
+      />
+    </FirstCommitAction>,
+  );
+  expect(
+    screen.getByRole("button", { name: "Confirm disablement" }),
+  ).toBeEnabled();
+});
+
 afterEach(() => {
   cleanup();
   clients.splice(0).forEach((client) => client.dispose());

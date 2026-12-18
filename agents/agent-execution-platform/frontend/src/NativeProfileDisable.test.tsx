@@ -9,6 +9,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { NativeProfileDrafts } from "./NativeProfileDrafts";
+import { NativeProfileDisable } from "./NativeProfileDisable";
+import { FirstCommitAction } from "./test/first-commit-action";
 import { createSessionClient } from "./lib/session";
 import type { NativeProfile } from "./lib/native-profiles";
 import {
@@ -129,6 +131,29 @@ async function setup(
     },
   };
 }
+it("keeps the first native profile disablement review open", async () => {
+  const fixture = nativeSession();
+  const cache = new QueryClient();
+  caches.push(cache);
+  const client = createSessionClient(cache, async () => reply(fixture));
+  clients.push(client);
+  const current = await client.bootstrap(nativeScope.project);
+  render(
+    <FirstCommitAction button="Review native draft disablement">
+      <NativeProfileDisable
+        session={current}
+        client={client}
+        candidate={nativeRecord()}
+        blocked={false}
+        onConfirmed={vi.fn(async () => undefined)}
+      />
+    </FirstCommitAction>,
+  );
+  expect(
+    screen.getByRole("button", { name: "Confirm native draft disablement" }),
+  ).toBeEnabled();
+});
+
 afterEach(() => {
   cleanup();
   clients.splice(0).forEach((c) => c.dispose());

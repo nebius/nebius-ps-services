@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { WorkspaceSuspend } from "./WorkspaceSuspend";
+import { FirstCommitAction } from "./test/first-commit-action";
 import { WorkspaceMetadata } from "./WorkspaceMetadata";
 import { createSessionClient } from "./lib/session";
 import {
@@ -181,6 +182,29 @@ async function confirm() {
     await screen.findByRole("button", { name: "Confirm workspace suspension" }),
   );
 }
+it("keeps the first workspace suspension review open", async () => {
+  const fixture = session();
+  const cache = new QueryClient();
+  caches.push(cache);
+  const client = createSessionClient(cache, async () => reply(fixture));
+  clients.push(client);
+  const current = await client.bootstrap(scope.project);
+  render(
+    <FirstCommitAction button="Review workspace suspension">
+      <WorkspaceSuspend
+        session={current}
+        client={client}
+        scope={scope}
+        workspace={saved}
+        onConfirmed={vi.fn(async () => undefined)}
+      />
+    </FirstCommitAction>,
+  );
+  expect(
+    screen.getByRole("button", { name: "Confirm workspace suspension" }),
+  ).toBeEnabled();
+});
+
 afterEach(() => {
   cleanup();
   clients.splice(0).forEach((c) => c.dispose());

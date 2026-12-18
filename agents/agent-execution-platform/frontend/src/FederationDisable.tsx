@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { WorkspaceContext } from "./ProductLanding";
 import type { SessionView } from "./lib/contracts";
 import type { FederationConnection } from "./lib/federation";
@@ -65,7 +65,7 @@ export function FederationDisable({
   const canReview =
     alternate && valid && !blocked && !unknown && !busy && !paused;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     ++generation.current;
     ++retryGeneration.current;
     setReview(null);

@@ -7,6 +7,8 @@
 
 - Preserve the first disconnect review opened on a saved reservation and show
   the outcome of model validation started as soon as its control becomes available.
+- Keep the first confirmation prompt open when reviewing a model connection,
+  native profile or sign-in provider for disablement, or a workspace for suspension.
 
 - Move the current specialist validator to `ai_support.agents.specialist_contracts`
   and restore the exact source used by historical database migrations. Scope
