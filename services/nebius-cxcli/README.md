@@ -102,7 +102,7 @@ This path still requires live qualification before automated deployment use.
 | `flux` | GitOps bootstrap; downloaded at the catalog-pinned version if absent |
 | `aws` | Guarded Terraform unlock |
 | `git` and GitHub access | CI bootstrap, repository discovery, Git chart sources, and GitOps bootstrap |
-| Nebius identity with SecretStash payload access | WireGuard day-2 operations |
+| Nebius identity with SecretStash payload access | WireGuard gateway administration and project verification |
 | SSH access and a verified known-hosts file | SSH jump-host day-2 operations |
 
 Managed tool downloads need access to official HashiCorp or GitHub releases
@@ -854,7 +854,7 @@ browser access.
 | Command | Input | Purpose |
 | --- | --- | --- |
 | `ssh-jumphost` | One mode flag taking `CONFIG_YAML` | List/add/remove allowed SSH source CIDRs |
-| `wireguard` | One mode flag taking `CONFIG_YAML` | Generate/refresh clients, reconcile networking, verify private access, change future routes, or manage SSH access |
+| `wireguard` | `--install-client PROFILE` on a laptop, or one gateway mode taking `CONFIG_YAML` | Install and start a local device VPN at boot, issue/refresh clients, reconcile networking, verify private access, change future routes, or manage SSH access |
 
 Deploy checks private Kubernetes access when it can identify a connected local
 WireGuard client. Missing prerequisites produce a separate `PENDING` result; an
@@ -915,6 +915,17 @@ nebius-cxcli ssh-jumphost --list-allowed-cidrs "$CONFIG" \
 nebius-cxcli wireguard --gen-client-conf "$CONFIG" \
   --component wireguard-gw@vpn --client-name laptop
 ```
+
+On the recipient’s macOS or systemd Linux laptop, run cxcli as the user who owns
+the downloaded file. Approve the administrator prompt to connect now and at boot:
+
+```bash
+nebius-cxcli wireguard --install-client ./laptop.conf
+```
+
+The recipient needs only cxcli and their private profile. See
+[installing a laptop client](docs/wireguard.md#install-a-laptop-client) for
+supported tools, existing tunnels, verification and removal.
 
 Use one WireGuard configuration per device. Downloaded `.conf` files contain
 private keys and must not enter Git. Before enrollment, cxcli verifies that the

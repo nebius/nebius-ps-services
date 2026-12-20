@@ -6,6 +6,11 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Add `wireguard --install-client PROFILE` to install a device profile, connect
+  and enable it at boot on macOS and systemd Linux. Existing manual tunnels
+  require confirmation before handoff. Recovery checks native service ownership,
+  and healthy repeat runs preserve the connection.
+
 ## [nebius-cxcli-v0.2.0] - 2026-12-10
 
 - Preserve ambiguous interrupted-render backups containing Terraform state and
