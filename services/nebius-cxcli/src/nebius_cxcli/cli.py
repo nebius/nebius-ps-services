@@ -55177,9 +55177,7 @@ def wireguard_command(
                 raise RuntimeError("--install-client takes only the issued device profile.")
             from .wireguard_device_install import install_client as install_device
 
-            console.print(
-                install_device(config_path, lambda question: typer.confirm(question, default=False))
-            )
+            console.print(install_device(config_path, _confirm_explicit_action))
             return
         from .preconfigured_auth import reject_managed_operation
 
