@@ -41,9 +41,12 @@ Input bindings use the native component row's `bindings` field and are rejected
 before rendering. Non-regular credential sources, including named pipes, fail
 without waiting for a writer; they cannot supply authentication material.
 
-`bootstrap-ci`, WireGuard operations, managed credential export and storage-key
-issuance, and operator CLI token acquisition reject this mode. Do not install a
-human CLI profile or renewable deployment credential in the candidate executor.
+`bootstrap-ci`, WireGuard gateway operations, managed credential export and
+storage-key issuance, and operator CLI token acquisition reject this mode.
+On a recipient laptop, `wireguard --install-client PROFILE` uses the issued
+file and local administrator access independently of the Nebius auth mode.
+Do not install a human CLI profile or renewable deployment credential in the
+candidate executor.
 Missing authority must stay unavailable rather than trigger bootstrap.
 
 This path is for qualification of native VM apply/destroy behavior. It does not

@@ -2144,4 +2144,38 @@ or failed, and release the GPU nodes after each trial.
 
 <!-- /REQUIREMENT: REQ-057 -->
 
+<!-- REQUIREMENT: REQ-058 status=active priority=P1 type=feature -->
+### REQ-058: Install a device WireGuard profile at system boot
+
+#### User Story
+
+A laptop user with a cxcli-issued device profile can install WireGuard, connect
+and enable automatic startup with one local command and administrator approval.
+
+#### Acceptance Criteria
+
+- AC-001: `wireguard --install-client PROFILE` works independently of project YAML, cloud credentials and gateway access. Issuance and verification never activate a VPN implicitly.
+- AC-002: Import the single-device cxcli format, including optional DNS and keepalive. Protect keys and the installed profile, reject executable or unsupported directives before elevation, and survive removal of the download.
+- AC-003: Install or reuse trusted tools and start the protected profile through systemd or a system LaunchDaemon. Retry transient startup failures when networking is delayed.
+- AC-004: An identical healthy repeat preserves the live tunnel. Serialize writers, repair owned inactive state and require explicit consent for exact live handoff or same-device profile changes. Refuse conflicts and preserve unrelated VPNs.
+- AC-005: Verify boot enablement and local state separately from evidence of peer traffic. Restore the previous configuration and service state after failed handoff, or identify incomplete recovery.
+
+#### Negative Criteria
+
+- NC-001: Never run a user-writable executable at boot, log keys, adopt ambiguous tunnels, or change remote resources.
+
+#### Validation Method
+
+Check local command dispatch, profile and executable trust, OS ownership and safe repeat behavior.
+
+#### Test Method
+
+Exercise platform adapters, input rejection, partial failure, restoration and credential-independent CLI dispatch.
+
+#### Evaluation Method
+
+On disposable native systems, start with an issued profile, remove its source, cold boot with delayed networking and verify a fresh handshake and bidirectional traffic.
+
+<!-- /REQUIREMENT: REQ-058 -->
+
 <!-- maintain-project-specs:requirements:end -->
