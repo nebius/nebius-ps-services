@@ -9,12 +9,7 @@ from urllib.parse import unquote, urlsplit
 def check_syllabus(root: Path, lessons: list[dict], subjects: list[dict]) -> None:
     syllabus = (root / "SYLLABUS.md").read_text(encoding="utf-8")
     subject_starts = {subject["first"]: subject["title"] for subject in subjects}
-    headings = [
-        (level, title)
-        for level, title in re.findall(r"^(#{2,3}) (.+)$", syllabus, flags=re.MULTILINE)
-        if (level == "##" and title in subject_starts.values())
-        or (level == "###" and re.match(r"\d+\. ", title))
-    ]
+    headings = re.findall(r"^(#{2,3}) (.+)$", syllabus, flags=re.MULTILINE)
     expected = []
     for number, lesson in enumerate(lessons, 1):
         if number in subject_starts:

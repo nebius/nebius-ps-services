@@ -30,11 +30,18 @@ class StandaloneBuildTest(unittest.TestCase):
 
     def test_syllabus_drift_is_reported_by_read_only_check(self):
         syllabus = self.root / "SYLLABUS.md"
-        syllabus.write_text(syllabus.read_text().replace("### 1. ", "### 1. Old title: ", 1))
-        result = self.run_builder("--check")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("SYLLABUS.md", result.stderr)
-        self.assertEqual(self.page.read_bytes(), self.previous)
+        original = syllabus.read_text()
+        for replacement in (
+            "### 2. Old title: ",
+            "## Unlisted subject\n\n### 2. ",
+            "### Unlisted lesson\n\n### 2. ",
+        ):
+            with self.subTest(replacement=replacement):
+                syllabus.write_text(original.replace("### 2. ", replacement, 1))
+                result = self.run_builder("--check")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("SYLLABUS.md", result.stderr)
+                self.assertEqual(self.page.read_bytes(), self.previous)
 
     def test_unresolved_reading_dependencies_leave_page_intact(self):
         lesson = self.root / "COURSE.md"

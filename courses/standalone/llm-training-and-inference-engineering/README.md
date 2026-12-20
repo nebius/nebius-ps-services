@@ -18,6 +18,9 @@ in the [course metadata](reference/course.json). The [publication review](PUBLIC
 records the checks on the delivered edition. The project contract is in
 [requirements](docs/requirements.md) and [design](docs/design.md).
 
+The build checks every subject and lesson heading in the syllabus against the
+table of contents, including its title and position.
+
 With Python 3.10 or later and the dependency in `requirements-build.txt`
 available, run `./build-courses.sh` from this directory. To check freshness
 without changing files, run `python3 -B tools/build_course_html.py --check`.

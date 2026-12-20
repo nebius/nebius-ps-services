@@ -80,6 +80,4 @@ isolated HTML under `standalone/index.html`.
 
 ## Project records
 
-The requirements and design pair passed schema and traceability checks.
-The repository tracking check reports the new documents as untracked in this
-local delivery.
+The tracked requirements and design passed the schema and traceability checks.
