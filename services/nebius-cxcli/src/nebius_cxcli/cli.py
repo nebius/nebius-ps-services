@@ -2842,10 +2842,6 @@ def main_callback(
     _RUNTIME_AUTH_READY_PROJECTS.clear()
     _RUNTIME_AUTH_OPERATOR_ENV_SNAPSHOT = None
     try:
-        if ctx.invoked_subcommand == "wireguard":
-            from .preconfigured_auth import reject_managed_operation
-
-            reject_managed_operation("WireGuard operations")
         set_component_sources_file_override(component_sources_file)
         set_component_sources_profile_override(source_profile)
     except ValueError as exc:
@@ -54875,9 +54871,10 @@ def ssh_jumphost_command(
 
 @app.command(
     "wireguard",
-    short_help="Use CONFIG_YAML to manage WireGuard clients and routed local subnets.",
+    short_help="Install a local WireGuard device profile or administer a gateway with CONFIG_YAML.",
     epilog=(
         "Examples: "
+        "nebius-cxcli wireguard --install-client ./laptop.conf (connect this laptop and enable the profile at boot); "
         "nebius-cxcli wireguard --gen-client-conf ./config.yaml --component wireguard-gw@vpn --client-name alice "
         "(generates a client .conf file under the project's wireguard-clients/ directory); "
         "nebius-cxcli wireguard --gen-client-conf ./config.yaml --component wireguard-gw@vpn --client-name alice --dns 10.0.0.10 --persistent-keepalive 25 --output-dir ./out "
@@ -54888,6 +54885,15 @@ def ssh_jumphost_command(
     ),
 )
 def wireguard_command(
+    ctx: typer.Context,
+    install_client: Annotated[
+        Path | None,
+        typer.Option(
+            "--install-client",
+            metavar="PROFILE",
+            help="Install an issued device .conf, connect locally, and enable at boot (Linux/systemd or macOS).",
+        ),
+    ] = None,
     reconcile_network: Annotated[
         Path | None,
         typer.Option(
@@ -55105,10 +55111,11 @@ def wireguard_command(
         ),
     ] = False,
 ) -> None:
-    """Manage WireGuard day-2 operations for a deployed wireguard-gw.
+    """Install a local WireGuard device profile or manage a deployed wireguard-gw.
 
     Use exactly one mode per invocation:
 
+    - --install-client PROFILE installs an issued profile locally and enables it at boot.
     - --gen-client-conf CONFIG_YAML generates and downloads one client .conf.
     - --add-local-subnets CONFIG_YAML adds future-client route defaults.
     - --remove-local-subnets CONFIG_YAML removes future-client route defaults.
@@ -55142,6 +55149,7 @@ def wireguard_command(
         selected_modes = [
             (name, path)
             for name, path in (
+                ("install-client", install_client),
                 ("reconcile-network", reconcile_network),
                 ("refresh-client-conf", refresh_client_conf),
                 ("verify-client", verify_client),
@@ -55157,9 +55165,23 @@ def wireguard_command(
             raise RuntimeError(
                 "Use exactly one of --gen-client-conf, --add-local-subnets, "
                 "--remove-local-subnets, --rotate-login-key, --recover-access, "
-                "--reconcile-network, --refresh-client-conf, or --verify-client with CONFIG_YAML."
+                "--reconcile-network, --refresh-client-conf, --verify-client with CONFIG_YAML, or --install-client PROFILE."
             )
         mode, config_path = selected_modes[0]
+        if mode == "install-client":
+            if any(
+                ctx.get_parameter_source(name) == ParameterSource.COMMANDLINE
+                for name in ctx.params
+                if name != "install_client"
+            ):
+                raise RuntimeError("--install-client takes only the issued device profile.")
+            from .wireguard_device_install import install_client as install_device
+
+            console.print(install_device(config_path, _confirm_explicit_action))
+            return
+        from .preconfigured_auth import reject_managed_operation
+
+        reject_managed_operation("WireGuard operations")
         if mode in {"reconcile-network", "refresh-client-conf", "verify-client"}:
             if any(
                 (
@@ -55197,7 +55219,7 @@ def wireguard_command(
                 if mode == "refresh-client-conf":
                     mtu = networking.refresh(config_path, component, client_config, credentials)
                     console.print(
-                        f"Client MTU refreshed to {mtu}. Reconnect with wg-quick down/up before verification."
+                        f"Client MTU refreshed to {mtu}. For a managed profile, rerun --install-client with the refreshed file. For a manual tunnel, reconnect with wg-quick down/up before verification."
                     )
                 else:
                     report = networking.verify(
@@ -55377,8 +55399,16 @@ def wireguard_command(
                 f"Server allocation state: {result.clients_created} client(s), "
                 f"{result.remaining_client_slots} tunnel address(es) remaining"
             )
+            console.print(
+                "On the recipient laptop, run this from the folder containing the profile:"
+            )
+            print_copy_paste_command(
+                console,
+                f"nebius-cxcli wireguard --install-client ./{result.output_path.name}",
+            )
             connect_command = f"wg-quick up {shlex.quote(str(result.output_path))}"
             disconnect_command = f"wg-quick down {shlex.quote(str(result.output_path))}"
+            console.print("For a manual tunnel without boot setup:")
             console.print("Run this command to connect:")
             print_copy_paste_command(console, connect_command)
             console.print("Run this command to disconnect:")

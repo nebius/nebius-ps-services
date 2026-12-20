@@ -498,6 +498,7 @@ def test_wireguard_command_uses_secretstash_and_default_ignored_dir(
     assert not request.ssh_private_key.exists()
     assert "WireGuard client config written" in result.output
     assert "Client config ignore rule" not in result.output
+    assert "nebius-cxcli wireguard --install-client ./client-1.conf" in result.output
     connect_command = f"wg-quick up {shlex.quote(str(request.output_dir / 'client-1.conf'))}"
     disconnect_command = f"wg-quick down {shlex.quote(str(request.output_dir / 'client-1.conf'))}"
     assert "Run this command to connect:" in result.output
