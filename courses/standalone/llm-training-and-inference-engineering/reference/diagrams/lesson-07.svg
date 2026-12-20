@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 210" role="img" aria-labelledby="fig-7-t fig-7-d" font-family="system-ui, sans-serif">
+<title id="fig-7-t">Two observations that call for different changes</title>
+<desc id="fig-7-d">Device waits before the step. Inspect how the loader prepares the next batch. Loss jumps during updates. Inspect examples, gradients and step size.</desc>
+<rect x="4" y="6" width="302" height="106" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Device waits before the</text>
+<text x="15" y="52" font-size="18" font-weight="650" fill="#193f45">step</text>
+<text x="15" y="74" font-size="17" fill="#24343d">Inspect how the loader prepares</text>
+<text x="15" y="95" font-size="17" fill="#24343d">the next batch.</text>
+<rect x="4" y="120" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="144" font-size="18" font-weight="650" fill="#193f45">Loss jumps during updates</text>
+<text x="15" y="166" font-size="17" fill="#24343d">Inspect examples, gradients and</text>
+<text x="15" y="187" font-size="17" fill="#24343d">step size.</text>
+</svg>

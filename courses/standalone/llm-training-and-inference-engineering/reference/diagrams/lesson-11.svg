@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 300" role="img" aria-labelledby="fig-11-t fig-11-d" font-family="system-ui, sans-serif">
+<title id="fig-11-t">A test that can reveal an important mistake</title>
+<desc id="fig-11-d">Hold back whole notices. The model has not trained on these examples. Score the required facts. Check platform and time separately. Inspect errors by group. Rare codes can fail behind a good average.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Hold back whole notices</text>
+<text x="15" y="52" font-size="17" fill="#24343d">The model has not trained on</text>
+<text x="15" y="73" font-size="17" fill="#24343d">these examples.</text>
+<path d="M155 92 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="108" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="132" font-size="18" font-weight="650" fill="#193f45">Score the required facts</text>
+<text x="15" y="154" font-size="17" fill="#24343d">Check platform and time</text>
+<text x="15" y="175" font-size="17" fill="#24343d">separately.</text>
+<path d="M155 194 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="210" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="234" font-size="18" font-weight="650" fill="#193f45">Inspect errors by group</text>
+<text x="15" y="256" font-size="17" fill="#24343d">Rare codes can fail behind a</text>
+<text x="15" y="277" font-size="17" fill="#24343d">good average.</text>
+</svg>

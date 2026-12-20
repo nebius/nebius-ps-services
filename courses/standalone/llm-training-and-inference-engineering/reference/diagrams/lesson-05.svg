@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 279" role="img" aria-labelledby="fig-5-t fig-5-d" font-family="system-ui, sans-serif">
+<title id="fig-5-t">The moment when learning changes the model</title>
+<desc id="fig-5-d">Forward pass. Score the observed next tokens. Backward pass. Compute gradients for trainable weights. Optimizer step. Apply the update to the weights.</desc>
+<rect x="4" y="6" width="302" height="63" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Forward pass</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Score the observed next tokens.</text>
+<path d="M155 71 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="87" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="111" font-size="18" font-weight="650" fill="#193f45">Backward pass</text>
+<text x="15" y="133" font-size="17" fill="#24343d">Compute gradients for trainable</text>
+<text x="15" y="154" font-size="17" fill="#24343d">weights.</text>
+<path d="M155 173 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="189" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="213" font-size="18" font-weight="650" fill="#193f45">Optimizer step</text>
+<text x="15" y="235" font-size="17" fill="#24343d">Apply the update to the</text>
+<text x="15" y="256" font-size="17" fill="#24343d">weights.</text>
+</svg>

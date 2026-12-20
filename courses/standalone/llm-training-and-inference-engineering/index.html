@@ -1,0 +1,1280 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LLM Training and Inference Engineering</title>
+  <style>
+:root {
+  color-scheme: light;
+  --ink: #24343d;
+  --muted: #52626b;
+  --paper: #f7f9f7;
+  --card: #ffffff;
+  --line: #dbe5e1;
+  --blue: #245880;
+  --teal: #206757;
+  --amber: #86500e;
+  --blue-wash: #eef5fc;
+  --mint-wash: #eef8f2;
+  --amber-wash: #fff7e7;
+  --reading-width: 88ch;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.7 system-ui, -apple-system, "Segoe UI", sans-serif; }
+a { color: var(--blue); text-underline-offset: .18em; overflow-wrap: anywhere; }
+a:hover { color: var(--teal); }
+:focus-visible { outline: 3px solid var(--teal); outline-offset: 4px; }
+.skip-link { position: absolute; top: .5rem; left: 1rem; transform: translateY(-180%); padding: .5rem; background: white; z-index: 10; }
+.skip-link:focus { transform: none; }
+header { padding: 3rem max(5vw, 1.25rem) 2.5rem; text-align: center; background: linear-gradient(115deg, var(--mint-wash), var(--blue-wash)); border-bottom: 1px solid var(--line); }
+h1 { max-width: 1000px; margin: 0 auto; font-size: clamp(2.1rem, 4.2vw, 3.3rem); line-height: 1.18; letter-spacing: -.035em; text-wrap: balance; }
+.guided-hours { margin: 1rem 0 0; color: var(--muted); font-size: .95rem; }
+.course-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 1.5rem; max-width: 1800px; margin: auto; padding: 2rem 1.5rem 5rem; }
+aside, main { min-width: 0; }
+nav { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow: auto; font-size: .87rem; line-height: 1.5; padding: 1.15rem; background: var(--card); border: 1px solid var(--line); border-radius: 14px; scrollbar-gutter: stable; }
+nav h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .07em; margin: 1.6rem 0 .6rem; }
+nav ol, nav ul { padding-left: 1.2rem; }
+nav li { margin: .25rem 0; }
+nav li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
+nav .section-links { list-style: none; padding: 0; }
+nav .section-links ul { list-style: disc; }
+nav summary { font-weight: 650; }
+nav a { display: inline-block; padding: .3rem .2rem; border-radius: 5px; text-decoration: none; }
+nav a:hover { text-decoration: underline; background: var(--mint-wash); }
+section, article, figure { scroll-margin-top: 1.5rem; }
+h2 { font-size: clamp(1.6rem, 2.6vw, 2.1rem); line-height: 1.25; letter-spacing: -.025em; margin: 0 0 1.1rem; }
+h3 { font-size: 1.25rem; line-height: 1.35; margin-top: 1.8rem; }
+h4, h5, h6 { line-height: 1.4; margin-top: 1.6rem; }
+p { margin: .7rem 0 1rem; }
+main > section { margin: 0 0 2rem; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 2rem clamp(1.3rem, 3vw, 2.5rem); box-shadow: 0 3px 14px #24343d04; }
+main p, .lesson > div, .lesson > details, .supporting-guide > ul, .supporting-guide > ol { max-width: var(--reading-width); }
+main > section:target, article:target, figure:target { border-color: var(--teal); }
+.course-subtitle { color: var(--muted); }
+.lesson > div, .lesson > details { margin: 1.15rem 0; }
+.lesson > .how-it-works { max-width: none; }
+.how-it-works > ul, .how-it-works > ol { max-width: var(--reading-width); }
+.lesson > div > strong, .lesson > details > summary { color: var(--ink); }
+.lesson .lesson-outcome { border-bottom: 1px solid var(--line); padding-bottom: .75rem; }
+.lesson .worked-example, .lesson .exercise, .lesson .answer-key, .lesson .warning { border-left: 3px solid var(--blue); border-radius: 6px; padding: .85rem 1.1rem; background: var(--blue-wash); }
+.lesson .exercise, .lesson .answer-key { border-color: var(--teal); background: var(--mint-wash); }
+.lesson .warning { border-color: var(--amber); background: var(--amber-wash); }
+.lesson .lesson-visuals { padding-top: .5rem; border-top: 1px solid var(--line); }
+summary { cursor: pointer; }
+details > summary { padding: .35rem 0; }
+code { font: .88em/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--blue-wash); border-radius: 3px; padding: .1em .3em; overflow-wrap: anywhere; }
+pre { margin: 1rem 0; padding: 1rem; background: #f4f7f9; border: 1px solid var(--line); border-radius: 8px; overflow: auto; max-width: 100%; }
+pre code { padding: 0; background: none; overflow-wrap: normal; }
+.table-scroll { width: 100%; overflow: auto; border: 1px solid var(--line); border-radius: 8px; margin: 1rem 0; }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+th, td { padding: .75rem .85rem; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; min-width: 100px; }
+th { background: var(--blue-wash); font-weight: 650; }
+tbody tr:last-child td { border-bottom: 0; }
+.course-contract { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; }
+.course-contract > div { border-top: 3px solid var(--teal); padding: .4rem .4rem 0; }
+.course-contract h3 { margin-top: .5rem; }
+.lab, .supporting-guide { padding: 1.4rem 0; border-top: 1px solid var(--line); }
+.lab h3, .supporting-guide > h3 { margin-top: .5rem; }
+.lab-guide { display: block; }
+.lab-guide-section { margin: 1.5rem 0; }
+.lab-guide-section h4 { font-size: 1.1rem; color: var(--teal); margin-bottom: .5rem; }
+.practice-links, .lab-lessons { border-left: 3px solid var(--teal); padding-left: 1rem; }
+.lab-scope { display: inline-block; margin-top: 0; padding: .1rem .6rem; border-radius: 20px; color: var(--teal); background: var(--mint-wash); font-size: .85rem; }
+.lab-source { margin-top: 1.2rem; border: 1px solid var(--line); padding: .65rem 1rem; border-radius: 8px; }
+.lab-source > summary { color: var(--blue); overflow-wrap: anywhere; }
+.optional-study { margin-top: 1.5rem; padding-top: .25rem; border-top: 1px solid var(--line); }
+figure { margin: 1.5rem 0 2rem; padding: .75rem; border: 1px solid var(--line); border-radius: 10px; background: white; min-width: 0; width: 100%; }
+svg { display: block; width: 100%; max-width: 100%; height: auto; font: 18px Arial, Helvetica, sans-serif; color: var(--ink); fill: var(--ink); }
+svg .diagram-label { font-size: 15px; }
+svg .diagram-small { font-size: 13px; }
+.overview-diagram svg rect, .overview-diagram svg .diagram-shape { fill: var(--blue-wash); stroke: var(--blue); stroke-width: 2; }
+.overview-diagram svg .arrows { stroke: var(--teal); stroke-width: 3; }
+.overview-diagram svg .axes, .overview-diagram svg .timeline { stroke: var(--blue); stroke-width: 3; }
+.overview-diagram svg .roofline { fill: none; stroke: var(--amber); stroke-width: 5; }
+.overview-diagram svg .diagram-note { font-size: 15px; fill: var(--muted); }
+.overview-diagram svg .exposed { fill: var(--amber-wash); stroke: var(--amber); }
+figcaption { padding: .8rem .4rem .25rem; font-size: .92rem; color: var(--muted); }
+footer { border-top: 1px solid var(--line); padding: 1rem .4rem; color: var(--muted); font-size: .9rem; }
+@media (max-width: 950px) {
+  .course-layout { grid-template-columns: 1fr; padding: 1rem 1rem 3rem; gap: 1.5rem; }
+  nav { position: static; max-height: none; }
+  nav > details > ol { columns: 2; column-gap: 2rem; }
+  nav li { break-inside: avoid; }
+}
+@media (max-width: 600px) {
+  body { font-size: 16px; }
+  header { padding: 2.3rem 1.2rem 2rem; }
+  .course-layout { padding: 1rem .65rem 3rem; }
+  main > section { padding: 1.2rem 1rem; }
+  nav > details > ol { columns: 1; }
+  .course-contract { grid-template-columns: 1fr; }
+  h2 { font-size: 1.6rem; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media print {
+  body { background: white; font-size: 11pt; }
+  .course-layout { display: block; padding: 0; }
+  aside, .skip-link { display: none; }
+  header { padding: 1rem; }
+  main > section { border: 0; padding: 0; box-shadow: none; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+}
+
+nav details.subject { margin: .65rem 0; }
+nav details.subject > summary { line-height: 1.45; }
+nav details.subject ol { margin-block: .35rem .8rem; }
+nav li > a { vertical-align: top; }
+figure.concept { max-width: 27rem; margin-inline: 0; }
+figure.concept svg { display: block; width: 100%; height: auto; }
+.guided-hours { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 390px) { figure.concept { padding: .35rem; } }
+
+  </style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to course</a>
+<header>
+  <h1>LLM Training and Inference Engineering</h1>
+  <p class="guided-hours">5 estimated guided hours</p>
+</header>
+<div class="course-layout">
+  <aside>
+    <nav aria-label="Course contents">
+      <details open>
+        <summary>Contents</summary>
+        <ul class="section-links">
+          <li><a href="#orientation">Start here</a></li>
+        </ul>
+<details class="subject"><summary>The model and its input</summary><ol start="1"><li><a href="#lesson-01">What changes when a model learns?</a></li><li><a href="#lesson-02">How text becomes an ordered input</a></li><li><a href="#lesson-03">How a word acquires context</a></li></ol></details>
+<details class="subject"><summary>How training works</summary><ol start="4"><li><a href="#lesson-04">How documents become training examples</a></li><li><a href="#lesson-05">A prediction becomes a weight update</a></li><li><a href="#lesson-06">What a training run needs to remember</a></li><li><a href="#lesson-07">Reading the progress of a training run</a></li><li><a href="#lesson-08">Sharing training across devices</a></li></ol></details>
+<details class="subject"><summary>Adaptation and evaluation</summary><ol start="9"><li><a href="#lesson-09">Teaching a base model a task</a></li><li><a href="#lesson-10">Learning from preferences and from a teacher</a></li><li><a href="#lesson-11">Choosing evidence that a model learned the task</a></li></ol></details>
+<details class="subject"><summary>From prompt to generated text</summary><ol start="12"><li><a href="#lesson-12">Prefill turns a prompt into reusable state</a></li><li><a href="#lesson-13">Decode grows one sequence</a></li><li><a href="#lesson-14">What makes a long context expensive?</a></li><li><a href="#lesson-15">Where cached prompt state lives</a></li><li><a href="#lesson-16">Choosing a token from the scores</a></li><li><a href="#lesson-17">When guessing ahead saves work</a></li></ol></details>
+<details class="subject"><summary>Hardware and data movement</summary><ol start="18"><li><a href="#lesson-18">When moving numbers takes longer than using them</a></li></ol></details>
+<details class="subject"><summary>Quantization, step by step</summary><ol start="19"><li><a href="#lesson-19">Quantization begins with a coarser set of values</a></li><li><a href="#lesson-20">Choosing what gets rounded and at what scale</a></li><li><a href="#lesson-21">How quantizers protect important information</a></li><li><a href="#lesson-22">Matching low-precision formats to the device</a></li></ol></details>
+<details class="subject"><summary>Running a service</summary><ol start="23"><li><a href="#lesson-23">What runs when a model file is opened?</a></li><li><a href="#lesson-24">Sharing a worker among short and long requests</a></li><li><a href="#lesson-25">Placing a model and its requests across workers</a></li><li><a href="#lesson-26">Measuring the wait a reader experiences</a></li><li><a href="#lesson-27">Keeping a service responsive through change</a></li></ol></details>
+<details class="subject"><summary>Beyond text</summary><ol start="28"><li><a href="#lesson-28">When the input is an image, a video or a search query</a></li><li><a href="#lesson-29">From speech to text and from text to sound or pictures</a></li></ol></details>
+<details class="subject"><summary>Putting it together</summary><ol start="30"><li><a href="#lesson-30">A decision from prompt to passenger</a></li></ol></details>
+        <ul class="section-links">
+          <li><a href="#next-steps">Where to Go Next</a></li>
+          <li><a href="#glossary">Glossary</a></li>
+          <li><a href="#references">Official references</a></li>
+        </ul>
+      </details>
+    </nav>
+  </aside>
+  <main id="main" tabindex="-1">
+    <section id="orientation"><h2>Start here</h2>
+<p>You type “Gate opens at” and a model continues with “noon.” Where did that word come from? Follow those words through a training example, a prompt and a request sharing a busy server. At each stage, ask what the system reads, what it changes and what it can reuse.</p>
+<p>Start with the first lesson if you have used a prompt but have never trained or served a model. You can read everything here without writing code. Each question is a chance to try an explanation in your own words before revealing a worked answer. The station examples and timings are invented for reasoning.</p>
+<p>If you already work with models, try three questions first. Can you explain why computing a gradient does not by itself change a weight? At the instant the first answer token is selected, which positions are already in the cache? Why might a four-bit model take longer to answer than an eight-bit one? Use the subject headings in Contents to revisit any uncertain step. The final station scenario brings these decisions together.</p>
+
+    </section>
+<section class="lesson" id="lesson-01">
+<h2>1. What changes when a model learns?</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Tell a change to the model apart from a change to the text it is reading.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>Imagine a station display that reads “The next train leaves from”. A large language model (LLM) can suggest a continuation. Its job at this instant is small. Given the pieces of text so far, it assigns scores to the pieces that could come next. Repeating that operation can produce an entire answer. A likely continuation can still give the wrong platform.</p>
+<p>The model contains adjustable numbers called <strong>weights</strong>, also called parameters. During training, examples supply many chances to predict a missing next piece. Feedback from those predictions changes the weights. A saved set of weights is part of a <strong>checkpoint</strong>. A single example usually makes a small contribution to a later prediction alongside many other examples.</p>
+<p>During <strong>inference</strong>, a program uses the saved model to process an input, called a prompt. Suppose the prompt says “Today the next train leaves from platform four.” The model can use “four” when answering a follow-up if that message is included in its input. The next passenger can receive a different answer from the same weights because their input is different. A timetable application that needs today's actual platform should supply up-to-date information.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-1-t fig-1-d" font-family="system-ui, sans-serif">
+<title id="fig-1-t">Two ways a station name can affect an answer</title>
+<desc id="fig-1-d">During training. Example feedback can change weights. During a request. The prompt supplies local context.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">During training</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Example feedback can change</text>
+<text x="15" y="73" font-size="17" fill="#24343d">weights.</text>
+<rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">During a request</text>
+<text x="15" y="144" font-size="17" fill="#24343d">The prompt supplies local</text>
+<text x="15" y="165" font-size="17" fill="#24343d">context.</text>
+</svg><figcaption>Two ways a station name can affect an answer</figcaption></figure></div>
+<div class="practice-links"><h3>Practice</h3><p>A passenger corrects the platform in a chat. How could the next reply reflect the correction even if the model file is identical?</p>
+<details><summary>Read the answer</summary><p>The application can include the correction in the conversation it sends back to the model. A fresh request without that context would need another source for the correction.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>Training changes the reusable model. Inference uses that model with the information available for this request.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-02">
+<h2>2. How text becomes an ordered input</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Trace a short message from visible text to the first numbers a model processes.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>A <strong>tokenizer</strong> splits text into pieces called tokens and looks up the integer identifier, or ID, for each piece in its vocabulary. A token can cover a whole word, part of a word, a punctuation mark or bytes that represent part of a character. Spaces can belong to pieces. The exact split depends on the tokenizer. An ID is an address in a vocabulary. Its numerical size tells us nothing about the meaning of the token.</p>
+<p>For a running example, imagine a tiny tokenizer that reads “Gate opens at” as three pieces and assigns them IDs 14, 6 and 31. Spaces before “opens” and “at” belong to those pieces. The model uses each ID to look up a row in a learned table. That row, called an <strong>embedding</strong>, is a list of numbers the model can work with. Many positions can start from the same row. The model also needs information about order to distinguish “bus before train” from “train before bus”.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 258" role="img" aria-labelledby="fig-2-t fig-2-d" font-family="system-ui, sans-serif">
+<title id="fig-2-t">From a prompt to three starting representations</title>
+<desc id="fig-2-d">The prompt “Gate opens at” maps to token IDs 14, 6 and 31 in this example. Each ID selects a learned embedding row. A repeated ID selects the same row.</desc>
+<rect x="4" y="6" width="302" height="63" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Text</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Gate opens at</text>
+<path d="M155 71 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="87" width="302" height="63" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="111" font-size="18" font-weight="650" fill="#193f45">Token IDs</text>
+<text x="15" y="133" font-size="17" fill="#24343d">14, 6, 31 in this example</text>
+<path d="M155 152 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="168" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="192" font-size="18" font-weight="650" fill="#193f45">Embedding lookup</text>
+<text x="15" y="214" font-size="17" fill="#24343d">Each ID selects a learned row.</text>
+<text x="15" y="235" font-size="17" fill="#24343d">Repeated IDs reuse that row.</text>
+</svg><figcaption>From a prompt to three starting representations</figcaption></figure><p>A chat application has another step before this lookup. A <strong>chat template</strong> formats messages with the model's expected role boundaries, for example the start of a user turn and the start of an assistant reply. These markers take up space in the <strong>context window</strong>, the number of token positions the model and runtime can use together. The prompt and the answer usually share this budget. Switching tokenizers or adding a marker twice can change the actual sequence even when the user sees the same words.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>Two short messages contain the same number of words. Must they leave equal room for an answer?</p>
+<details><summary>Read the answer</summary><p>Count the token IDs after formatting each message. Different words, punctuation and turn markers can yield different counts.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>The tokenizer chooses IDs. The embedding lookup gives each position a learned starting description. Formatting and order are part of the input.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-03">
+<h2>3. How a word acquires context</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Explain how two occurrences of the same token can acquire different meanings inside a decoder.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>Read “A boat reached the bank” and “A teller reached the bank.” If “bank” uses the same token ID in both, its starting embedding is the same. A <strong>transformer</strong> updates these starting descriptions through a stack of layers. In a decoder, the part of this model that builds a prediction for what comes next, each position may draw on itself and earlier positions. A <strong>causal mask</strong> enforces that limit so a position cannot read the answer waiting to its right.</p>
+<p>The mixing step is called <strong>attention</strong>. A head is one attention calculation with its own learned way of reading the input. Within one head, each position produces a query, a key and a value from its current description. Think of the query as the kind of information this position could use, the keys as features it can match against, and the values as the information it can draw in. These are learned numerical descriptions. The head gives different weights to the allowed values according to how their keys match the query. Several heads can pick up different relationships. In our two sentences, the earlier words supply different evidence for “bank.”</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 300" role="img" aria-labelledby="fig-3-t fig-3-d" font-family="system-ui, sans-serif">
+<title id="fig-3-t">One layer updates the description of bank</title>
+<desc id="fig-3-d">Starting position. The token has the same learned embedding. Attention. Boat or teller supplies different context. Updated position. Later layers receive different descriptions.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Starting position</text>
+<text x="15" y="52" font-size="17" fill="#24343d">The token has the same learned</text>
+<text x="15" y="73" font-size="17" fill="#24343d">embedding.</text>
+<path d="M155 92 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="108" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="132" font-size="18" font-weight="650" fill="#193f45">Attention</text>
+<text x="15" y="154" font-size="17" fill="#24343d">Boat or teller supplies</text>
+<text x="15" y="175" font-size="17" fill="#24343d">different context.</text>
+<path d="M155 194 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="210" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="234" font-size="18" font-weight="650" fill="#193f45">Updated position</text>
+<text x="15" y="256" font-size="17" fill="#24343d">Later layers receive different</text>
+<text x="15" y="277" font-size="17" fill="#24343d">descriptions.</text>
+</svg><figcaption>One layer updates the description of bank</figcaption></figure><p>A <strong>feed-forward network</strong> then transforms each position's description separately. A nonlinear activation lets it respond differently to different combinations of features. A <strong>residual connection</strong> adds a layer's contribution to the description already traveling through the stack. <strong>Normalization</strong> controls the scale of the numbers within a layer. Layer order varies across model designs. Position information also enters the computation. For example, rotary position embeddings (RoPE) rotate components of queries and keys according to position so attention can use relative offsets.</p>
+<p>In a dense model each token uses the same feed-forward weights in a given layer. In a <strong>mixture of experts</strong> (MoE) layer, a learned router sends that token through a selected subset of feed-forward networks and combines their contributions. An expert is a set of weights. It need not have a human-readable specialty. Fewer active weights per token can reduce computation while the whole collection still needs storage.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>At the position for “boat,” could causal attention read “bank” later in the sentence? Could “bank” read “boat”?</p>
+<details><summary>Read the answer</summary><p>Only the second direction is allowed. This lets the model use “boat” to shape the description of “bank” while preserving the next-token prediction task.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>Attention mixes evidence across visible positions. Feed-forward work transforms each position. Stacking those operations makes a token's description depend on its surroundings.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-04">
+<h2>4. How documents become training examples</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Prepare a small collection for next-token learning and identify a misleading evaluation split.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>A training collection, or <strong>corpus</strong>, determines what patterns a model gets to practice. Suppose it contains station notices, customer questions and a hundred copies of yesterday's notice. Keeping all the copies gives that wording many more opportunities to influence updates. Curation includes checking permission to use the material, filtering broken or unsuitable records, removing unwanted duplicates and choosing a useful mix of sources, languages and examples.</p>
+<p>Reserve some material before training. The <strong>training split</strong> drives weight updates. A <strong>validation split</strong> guides choices during development. A <strong>test split</strong> is held back for a later assessment. If fragments of the same notice appear on both sides of a split, a good score can reflect familiarity with its wording. Group related or near-duplicate documents before assigning splits. A time-based split can be helpful when the real task is answering about later events.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 300" role="img" aria-labelledby="fig-4-t fig-4-d" font-family="system-ui, sans-serif">
+<title id="fig-4-t">Preparing a fair test of station notices</title>
+<desc id="fig-4-d">Group related records. Keep editions of one notice together. Set aside evaluation data. Reserve whole groups before training. Make training sequences. Tokenize the remaining documents.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Group related records</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Keep editions of one notice</text>
+<text x="15" y="73" font-size="17" fill="#24343d">together.</text>
+<path d="M155 92 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="108" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="132" font-size="18" font-weight="650" fill="#193f45">Set aside evaluation data</text>
+<text x="15" y="154" font-size="17" fill="#24343d">Reserve whole groups before</text>
+<text x="15" y="175" font-size="17" fill="#24343d">training.</text>
+<path d="M155 194 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="210" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="234" font-size="18" font-weight="650" fill="#193f45">Make training sequences</text>
+<text x="15" y="256" font-size="17" fill="#24343d">Tokenize the remaining</text>
+<text x="15" y="277" font-size="17" fill="#24343d">documents.</text>
+</svg><figcaption>Preparing a fair test of station notices</figcaption></figure><p>For next-token training, the input and targets come from the same sequence. Given “Gate opens at noon”, the position after reading “Gate” is scored against “opens”, the next position against “at”, and the next against “noon”, using our toy split. The complete sequence is available during training, so many positions can be scored in one pass with causal masking. This use of the known preceding tokens is called <strong>teacher forcing</strong>.</p>
+<p>A batch is a group of examples processed together. <strong>Padding</strong> adds filler positions to make lengths line up. The setup should exclude filler from the learning target and prevent it from supplying unintended context. <strong>Packing</strong> puts shorter examples into a longer sequence to use space efficiently. If the examples must remain independent, their attention boundaries and targets must reflect that. An end marker alone does not prevent one example from attending to the previous one.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>A team randomly splits individual lines from many copies of one timetable. It reports excellent results on the held-out lines. What would be a stronger test?</p>
+<details><summary>Read the answer</summary><p>Keep copies and related revisions together, then test on complete unseen timetables or later dates that fit the intended use.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>Data preparation chooses both what counts as an example and what evidence the model will be allowed to use when it is judged.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-05">
+<h2>5. A prediction becomes a weight update</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Follow one training step and distinguish its feedback signal from the actual change to the weights.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>Take the training sequence “Gate opens at noon.” A <strong>forward pass</strong> runs the current weights on the visible context. At the position for “at,” the model produces a score for each possible next token. Suppose it puts most of its probability on “night” and very little on the observed token “noon.” The <strong>loss</strong> measures the penalty for the probability the model gave the observed target. Giving “noon” little probability carries a larger penalty than giving it high probability. Training combines the penalties across the scored positions.</p>
+<p>A <strong>backward pass</strong>, also called backpropagation, works back through the operations to calculate how small changes to the trainable weights would locally affect the loss. These signals are <strong>gradients</strong>. At this point the weights can still be exactly as they were. An <strong>optimizer</strong> uses the gradients to change the weights. The <strong>learning rate</strong> controls the size of its steps. Optimizers such as Adam also keep a running history of gradient information to guide the next step.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 279" role="img" aria-labelledby="fig-5-t fig-5-d" font-family="system-ui, sans-serif">
+<title id="fig-5-t">The moment when learning changes the model</title>
+<desc id="fig-5-d">Forward pass. Score the observed next tokens. Backward pass. Compute gradients for trainable weights. Optimizer step. Apply the update to the weights.</desc>
+<rect x="4" y="6" width="302" height="63" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Forward pass</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Score the observed next tokens.</text>
+<path d="M155 71 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="87" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="111" font-size="18" font-weight="650" fill="#193f45">Backward pass</text>
+<text x="15" y="133" font-size="17" fill="#24343d">Compute gradients for trainable</text>
+<text x="15" y="154" font-size="17" fill="#24343d">weights.</text>
+<path d="M155 173 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="189" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="213" font-size="18" font-weight="650" fill="#193f45">Optimizer step</text>
+<text x="15" y="235" font-size="17" fill="#24343d">Apply the update to the</text>
+<text x="15" y="256" font-size="17" fill="#24343d">weights.</text>
+</svg><figcaption>The moment when learning changes the model</figcaption></figure><p>A batch of related notices may favor one pattern strongly. The next batch may supply different evidence. <strong>Gradient accumulation</strong> lets several small batches contribute to one update. For example, process four small batches in turn, save their gradient contributions with the appropriate scaling, then update once and clear the accumulated gradients. This can lower peak memory compared with processing all examples at once. Unequal numbers of scored tokens require care if each token should count equally.</p>
+<p>Repeat this process over many batches for <strong>pretraining</strong>, the stage that builds a base model from a broad data mixture. Check validation loss along the way. Falling training loss alongside worsening validation loss can indicate <strong>overfitting</strong>, where fitting the examples more closely comes at the expense of performance on unseen examples.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>After four backward passes a learner finds that the weights have not moved. Which step should they look for?</p>
+<details><summary>Read the answer</summary><p>Look for the optimizer update after the intended accumulation interval. Backward passes supply gradients. The optimizer applies them.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>A prediction produces a penalty, the penalty produces gradients, and the optimizer uses those gradients to adjust weights.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-06">
+<h2>6. What a training run needs to remember</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Choose a memory-saving method and explain what must be saved to resume a run.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>A training run keeps more than the weights. It may keep gradients, the optimizer's running history and <strong>activations</strong>, the temporary values produced as examples pass through the layers. Backward computation needs some of those values. A longer sequence or a larger batch can exhaust device memory even when the model itself fits comfortably.</p>
+<p>Imagine keeping every intermediate draft of a notice while editing it. Keeping fewer drafts saves space if you can reconstruct a missing draft when needed. <strong>Activation checkpointing</strong> works in this way. It retains selected intermediate values and repeats some forward work during the backward pass to recover the rest. Smaller batches or shorter sequences can also reduce memory pressure, but shortening sequences changes the contexts the model sees.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-6-t fig-6-d" font-family="system-ui, sans-serif">
+<title id="fig-6-t">Two uses of the word checkpoint</title>
+<desc id="fig-6-d">Inside a training step. Keep selected activations and recompute others. Between training steps. Save durable state to resume after interruption.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Inside a training step</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Keep selected activations and</text>
+<text x="15" y="73" font-size="17" fill="#24343d">recompute others.</text>
+<rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">Between training steps</text>
+<text x="15" y="144" font-size="17" fill="#24343d">Save durable state to resume</text>
+<text x="15" y="165" font-size="17" fill="#24343d">after interruption.</text>
+</svg><figcaption>Two uses of the word checkpoint</figcaption></figure><p><strong>Mixed precision</strong> uses different number formats for different operations. FP32 means 32-bit floating point. Two common 16-bit formats are FP16 and bfloat16 (BF16). BF16 covers roughly the range of FP32 with fewer fine distinctions. FP16 has a narrower range. Implementations may keep sensitive accumulations or optimizer state at higher precision. Loss scaling can help small gradients survive in FP16. A faster format still needs hardware support and a check that learning remains stable.</p>
+<p>A durable <strong>training checkpoint</strong> has another purpose. To resume the run, save the weights plus optimizer state, progress, the learning-rate schedule and relevant random and data-loader state. If only weights are restored, the model can make predictions, yet the next training update may differ. A restart test should check where the input stream resumes as well as whether the checkpoint opens.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>A running job fails during the backward pass. Would enabling activation checkpointing alone let it resume at yesterday's training step?</p>
+<details><summary>Read the answer</summary><p>It would help device memory during a step. Recovery across a failure requires a durable training checkpoint and the state needed to continue reading examples and applying updates.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>Some memory holds work needed in this step. A saved training checkpoint preserves the state needed for a later step.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-07">
+<h2>7. Reading the progress of a training run</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Use observations from a run to tell a slow input pipeline apart from a problem with the updates.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>A <strong>data loader</strong> reads examples, assembles batches and delivers them to the device. A fast processor can sit idle if the next batch is still being prepared. <strong>Prefetching</strong> prepares a future batch while the current one is being used. It can hide part of the input wait, at the cost of holding more data in memory. Grouping similar lengths can reduce the amount of padding the device processes.</p>
+<p>Imagine that a timetable model slows down when the collection changes from short notices to long documents. First compare actual tokens, filler positions and time spent waiting for a batch. A useful training rate counts the intended training tokens processed over elapsed time. Reporting only examples per second makes a page-long notice count the same as a one-line notice. Reporting all padded positions as useful tokens can make wasted work look like progress.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 210" role="img" aria-labelledby="fig-7-t fig-7-d" font-family="system-ui, sans-serif">
+<title id="fig-7-t">Two observations that call for different changes</title>
+<desc id="fig-7-d">Device waits before the step. Inspect how the loader prepares the next batch. Loss jumps during updates. Inspect examples, gradients and step size.</desc>
+<rect x="4" y="6" width="302" height="106" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Device waits before the</text>
+<text x="15" y="52" font-size="18" font-weight="650" fill="#193f45">step</text>
+<text x="15" y="74" font-size="17" fill="#24343d">Inspect how the loader prepares</text>
+<text x="15" y="95" font-size="17" fill="#24343d">the next batch.</text>
+<rect x="4" y="120" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="144" font-size="18" font-weight="650" fill="#193f45">Loss jumps during updates</text>
+<text x="15" y="166" font-size="17" fill="#24343d">Inspect examples, gradients and</text>
+<text x="15" y="187" font-size="17" fill="#24343d">step size.</text>
+</svg><figcaption>Two observations that call for different changes</figcaption></figure><p>Performance and learning stability answer different questions. The <strong>learning-rate schedule</strong> sets the step size as training progresses. A warmup schedule starts with small steps and increases them gradually. A later decay reduces step size as training proceeds. <strong>Gradient clipping</strong> limits an unusually large gradient before the optimizer uses it. Clipping may keep one batch from causing an extreme update, but frequent clipping or a sudden loss spike deserves investigation. Inspect the actual examples, masks and numerical values before changing several settings at once.</p>
+<p>An <strong>epoch</strong> is one pass through a finite training collection. A streaming run may instead use a budget of tokens or updates. Record which data revision, tokenizer and settings produced each checkpoint. To compare two plans, specify whether they saw the same useful tokens, ran for the same time or reached the same validation quality. Those are three different comparisons.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>A change doubles examples per second, but each example now contains fewer useful tokens and validation loss is worse. What else must be recorded before calling it an improvement?</p>
+<details><summary>Read the answer</summary><p>Compare time, non-filler tokens processed, which positions were scored and held-out quality under the same evaluation conditions. A higher example count alone cannot tell you whether the run learned more in the available time.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>Observe the input pipeline, the update and held-out quality separately. A busy device or a fast example counter cannot certify that learning is going well.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-08">
+<h2>8. Sharing training across devices</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Decide what to split when the limiting factor is examples, model state, layer size or context length.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>A graphics processing unit (GPU) can perform many operations at once. Adding another GPU helps only if each device has useful work and receives the information it needs in time. Start by asking what is too large or too slow on one device.</p>
+<p>With <strong>data parallelism</strong>, each device has a copy of the model and trains on different examples. Before an ordinary synchronized update, the devices combine gradient contributions so the replicas take a consistent step. An <strong>all-reduce</strong> is a collective operation that combines values from all participants and returns the result to each. Data parallelism spreads examples across devices while a full replica still has to fit on each device. <strong>Fully sharded data parallelism</strong> divides model state across workers, gathering the weights needed for a layer and retaining only local shares again when the full weights can be released. Sharding saves memory at the price of transfers.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 210" role="img" aria-labelledby="fig-8-t fig-8-d" font-family="system-ui, sans-serif">
+<title id="fig-8-t">Two reasons to use several GPUs</title>
+<desc id="fig-8-d">Examples take too long on one GPU. Replicas work on different examples. One layer is too large. Devices cooperate on pieces of that layer.</desc>
+<rect x="4" y="6" width="302" height="106" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Examples take too long on</text>
+<text x="15" y="52" font-size="18" font-weight="650" fill="#193f45">one GPU</text>
+<text x="15" y="74" font-size="17" fill="#24343d">Replicas work on different</text>
+<text x="15" y="95" font-size="17" fill="#24343d">examples.</text>
+<rect x="4" y="120" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="144" font-size="18" font-weight="650" fill="#193f45">One layer is too large</text>
+<text x="15" y="166" font-size="17" fill="#24343d">Devices cooperate on pieces of</text>
+<text x="15" y="187" font-size="17" fill="#24343d">that layer.</text>
+</svg><figcaption>Two reasons to use several GPUs</figcaption></figure><p><strong>Tensor parallelism</strong> splits work inside a layer. Devices compute pieces of the same operation and exchange partial results. <strong>Pipeline parallelism</strong> puts successive groups of layers on successive devices. The first group can start another small batch after passing its current result downstream. At the beginning and end, some stages wait for work. These idle intervals are called pipeline bubbles.</p>
+<p>Long sequences and routed experts offer two more splits. <strong>Context parallelism</strong> splits sequence positions across devices that exchange the information needed for attention. One implementation passes blocks of keys and values around a ring so each device can consider distant positions. <strong>Expert parallelism</strong> places different experts on different devices. Tokens travel to the devices hosting their selected experts and the results travel back. This many-to-many exchange can stall if one expert gets most of the tokens. Strategies can be combined. A slow link or an unbalanced stage can consume the gain from another device.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>Two GPUs each hold a complete replica and each runs out of memory on the first large layer. Would distributing more examples between them solve that particular problem?</p>
+<details><summary>Read the answer</summary><p>First check what occupies memory when the layer runs. Sharding can free space taken by other resident state, but a standard fully sharded setup still gathers the active module’s weights. If that layer alone exceeds device memory, split the layer itself, for example with tensor parallelism, and check the transfer cost.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>Name the thing you want to split first. Examples, model state, layer operations, layer groups, positions and experts each imply a different exchange.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-09">
+<h2>9. Teaching a base model a task</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Choose between supplying facts in a prompt, continuing pretraining and fine-tuning on demonstrations.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>A base model learns patterns in the pretraining mixture. It may complete a notice fluently yet fail to follow “Return the departure platform in one sentence.” <strong>Supervised fine-tuning</strong> (SFT) gives it examples of the behavior you want. Each example might pair a request and a notice with a response written in the desired style. Training again uses next-token feedback, this time on a task-specific mixture. In a response-only setup the prompt remains visible while only the answer tokens contribute to the loss.</p>
+<p>Compare two needs. If today's platform changes at noon, put the current timetable in the prompt, perhaps by retrieving the relevant record at request time. If the model repeatedly answers with extra paragraphs, demonstrations can teach the preferred response format. <strong>Continued pretraining</strong> serves a different need. It exposes an existing model to more next-token examples from a domain such as maintenance reports, even when no instruction and answer pairs exist. Evaluate older capabilities as well, because further training can degrade them.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-9-t fig-9-d" font-family="system-ui, sans-serif">
+<title id="fig-9-t">Two kinds of adaptation data</title>
+<desc id="fig-9-d">Domain text. Continue predicting tokens in reports. Task demonstrations. Learn from examples of the desired reply.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Domain text</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Continue predicting tokens in</text>
+<text x="15" y="73" font-size="17" fill="#24343d">reports.</text>
+<rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">Task demonstrations</text>
+<text x="15" y="144" font-size="17" fill="#24343d">Learn from examples of the</text>
+<text x="15" y="165" font-size="17" fill="#24343d">desired reply.</text>
+</svg><figcaption>Two kinds of adaptation data</figcaption></figure><p>Full fine-tuning updates many or all weights. <strong>Low-rank adaptation</strong> (LoRA) freezes the base weights and trains small additional sets of numbers called adapters. They describe a restricted set of changes that can be added to the output of selected layers. Think of the base as a common station announcement and the adapter as a learned adjustment to how its layers respond. It is more flexible than a fixed sentence appended to every prompt. A serving system can share the base among adapters, but still needs the correct base revision and the right adapter for each request.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>A station changes its platform assignment every few minutes. The model already follows the required format. Which part of the system needs the new information?</p>
+<details><summary>Read the answer</summary><p>Retrieve the current assignment and include it in the request. Updating the model repeatedly would tie a changing fact to a slow training and deployment cycle.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>Put changing evidence in the context. Use training examples when the change you want concerns the model's learned behavior.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-10">
+<h2>10. Learning from preferences and from a teacher</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Distinguish a demonstration, a preference and a teacher's predictions as sources of training feedback.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>Sometimes it is easier to choose between answers than to write an ideal answer. Given the same timetable and question, a reviewer prefers “Platform four, according to today's notice” to a fluent guess. The pair says which answer the reviewer preferred for this prompt. A collection of such pairs can teach preferences, including accidental ones such as always favoring the longer answer.</p>
+<p>In one form of <strong>reinforcement learning from human feedback</strong> (RLHF), a reward model learns to score answers from human comparisons. The language model produces candidate replies, gets scores, and is updated to favor replies with higher expected reward. <strong>Proximal policy optimization</strong> (PPO) is one way to control those policy updates. A policy here is simply the model's rule for choosing tokens. A model can learn to please the scorer without solving the task, so also test correctness on independent examples.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-10-t fig-10-d" font-family="system-ui, sans-serif">
+<title id="fig-10-t">Two signals for changing a response policy</title>
+<desc id="fig-10-d">Preference pair. One answer is preferred for this prompt. Teacher prediction. A larger model supplies a target for a student.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Preference pair</text>
+<text x="15" y="52" font-size="17" fill="#24343d">One answer is preferred for</text>
+<text x="15" y="73" font-size="17" fill="#24343d">this prompt.</text>
+<rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">Teacher prediction</text>
+<text x="15" y="144" font-size="17" fill="#24343d">A larger model supplies a</text>
+<text x="15" y="165" font-size="17" fill="#24343d">target for a student.</text>
+</svg><figcaption>Two signals for changing a response policy</figcaption></figure><p><strong>Direct preference optimization</strong> (DPO) uses chosen and rejected answers directly in the training objective. In the standard method, a fixed reference model supplies a baseline for how likely those answers were. This allows training from recorded pairs without running the separate reward-model scoring loop described above. The quality and coverage of the pairs still matter.</p>
+<p>In <strong>distillation</strong>, a student model learns to imitate a teacher. It can learn from generated answers or from the teacher's relative probabilities for possible outputs. Several plausible next tokens can provide more information than a single winning answer. A smaller student may cost less to serve, but a teacher's errors can transfer as well. If the student reproduces fluent station names but confuses platform numbers, a fluency check alone would miss the failure.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>A training file contains two replies per prompt and a reviewer's choice. Another contains a teacher's next-token probabilities. What can the second teach that the first does not record?</p>
+<details><summary>Read the answer</summary><p>It describes how the teacher distributes probability among alternatives at a position. The first file supplies a preference between two complete replies.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>A demonstration shows what to say, a preference ranks replies, and distillation gives a student behavior to imitate.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-11">
+<h2>11. Choosing evidence that a model learned the task</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Distinguish better next-token prediction from better answers on a real task.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>A training loss tells you how the model scored the tokens in the examples used for an update. To see whether that carries over, evaluate a fixed checkpoint on held-out data with weight updates disabled. <strong>Perplexity</strong> expresses how uncertain a language model was about the observed next tokens. Lower perplexity on the same text with the same tokenization and scoring procedure means it assigned better probabilities to those observed tokens overall. A different tokenizer changes what is being scored.</p>
+<p>For a station assistant, prediction quality is only one question. A fluent but wrong platform is a failed answer. Make a small evaluation set with known answers, score the platform and time separately, and include ambiguous notices for which asking for clarification is appropriate. Separate common cases from rare station codes and recent schedule changes. This gives the average a meaning and exposes errors it could otherwise hide.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 300" role="img" aria-labelledby="fig-11-t fig-11-d" font-family="system-ui, sans-serif">
+<title id="fig-11-t">A test that can reveal an important mistake</title>
+<desc id="fig-11-d">Hold back whole notices. The model has not trained on these examples. Score the required facts. Check platform and time separately. Inspect errors by group. Rare codes can fail behind a good average.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Hold back whole notices</text>
+<text x="15" y="52" font-size="17" fill="#24343d">The model has not trained on</text>
+<text x="15" y="73" font-size="17" fill="#24343d">these examples.</text>
+<path d="M155 92 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="108" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="132" font-size="18" font-weight="650" fill="#193f45">Score the required facts</text>
+<text x="15" y="154" font-size="17" fill="#24343d">Check platform and time</text>
+<text x="15" y="175" font-size="17" fill="#24343d">separately.</text>
+<path d="M155 194 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="210" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="234" font-size="18" font-weight="650" fill="#193f45">Inspect errors by group</text>
+<text x="15" y="256" font-size="17" fill="#24343d">Rare codes can fail behind a</text>
+<text x="15" y="277" font-size="17" fill="#24343d">good average.</text>
+</svg><figcaption>A test that can reveal an important mistake</figcaption></figure><p>Suppose two candidate models read the same 20 invented notices. Both answer 18 correctly. One misses two familiar station names. The other misses both notices that say a platform is closed. Equal totals hide different consequences. Examine those examples and decide which errors matter for the service. These numbers illustrate how to read a result. To choose a real model, use representative data, fixed generation settings and enough examples to cover important variations. Repeatedly choosing models on the final test set turns it into development data.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>Two teams report perplexity using different tokenizers on different languages. What evidence would make a selection more defensible for your station?</p>
+<details><summary>Read the answer</summary><p>Use the same held-out station task and comparable input conditions for both models. Check actual answer quality and failure categories. The two reported perplexities alone do not establish a winner.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>Evaluate what the model was trained to predict and what its users need it to get right. Those questions can have different answers.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-12">
+<h2>12. Prefill turns a prompt into reusable state</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Explain what prefill computes for a specific prompt and identify where the first output token comes from.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>Follow “Gate opens at” again. Our toy tokenizer produces IDs 14, 6 and 31. At this point the server has three integers. It has not yet worked out which times might follow “at.” <strong>Prefill</strong> is the first model computation over the supplied prompt. It does more than place the three IDs in rows of a table.</p>
+<p>First, the embedding lookup gives each position its starting numbers. In the first transformer layer, the model derives a key and a value for each position as well as a query. At “at,” attention can use keys and values from “Gate,” “opens” and “at.” At “Gate,” it can use only “Gate.” Since all input positions are already known, the device can work on many of them together within a layer. The causal mask still prevents looking ahead. The next layer receives the updated descriptions and computes its own keys and values. This repeats through the stack.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 279" role="img" aria-labelledby="fig-12-t fig-12-d" font-family="system-ui, sans-serif">
+<title id="fig-12-t">One prompt, two useful results from prefill</title>
+<desc id="fig-12-d">Prefill reads the three prompt tokens for “Gate opens at” and saves their keys and values at each attention layer. The scores at the final prompt position are used to select the first reply token.</desc>
+<rect x="4" y="6" width="302" height="63" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Read known input</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Gate · opens · at</text>
+<path d="M155 71 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="87" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="111" font-size="18" font-weight="650" fill="#193f45">Compute through the layers</text>
+<text x="15" y="133" font-size="17" fill="#24343d">Save keys and values for these</text>
+<text x="15" y="154" font-size="17" fill="#24343d">positions.</text>
+<path d="M155 173 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="189" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="213" font-size="18" font-weight="650" fill="#193f45">Read the last position</text>
+<text x="15" y="235" font-size="17" fill="#24343d">Its scores can select the first</text>
+<text x="15" y="256" font-size="17" fill="#24343d">reply token.</text>
+</svg><figcaption>One prompt, two useful results from prefill</figcaption></figure><p>The model can retain the keys and values in a <strong>key-value cache</strong> (KV cache). Picture a separate set of numerical records for each attention layer. The record at a position describes what that layer can reuse about the position later. The token IDs identify pieces of text, while these records contain computed features. Higher layers can include information gathered from earlier positions. The cache does not contain the future answer.</p>
+<p>The final description at “at” goes through an output layer that assigns scores, called <strong>logits</strong>, to possible next tokens. Suppose “noon” is selected. The first output token can now be returned. In this simple trace, the cache covers “Gate opens at.” The newly selected “noon” will be processed as input on the next model step if generation continues.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>Freeze the trace just after “noon” was selected. Has the model already put a cache record for “noon” in every layer? What would you find there for “at”?</p>
+<details><summary>Read the answer</summary><p>The ordinary one-token path has only selected “noon.” Its cache entries are computed when it is processed next. For “at,” each attention layer has already produced its own key and value during prefill.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>Prefill reads all the known input, computes the state later tokens can reuse, and produces the scores used to choose the first reply token.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-13">
+<h2>13. Decode grows one sequence</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Trace the next two model steps without losing track of which token is being read and which is being selected.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>After prefill, imagine the server has emitted “noon.” <strong>Decode</strong> continues a single sequence by taking the token just selected and running it through the model at the next position. At each layer, “noon” supplies a new query, key and value. Its query can consult the saved keys and values for “Gate opens at” and its own key and value. The cache grows to include “noon.” The output scores at this new position can now select a following token, perhaps a period.</p>
+<p>Repeat the distinction aloud. The step that <em>reads</em> “noon” can <em>select</em> the period. A later step that reads the period might select an end-of-sequence token. Generation can stop when the model selects an end marker, a configured stop condition is met, or an output limit is reached. In a basic autoregressive model, each next position depends on which token was actually selected at the preceding one.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 279" role="img" aria-labelledby="fig-13-t fig-13-d" font-family="system-ui, sans-serif">
+<title id="fig-13-t">What goes in and what comes out at each step</title>
+<desc id="fig-13-d">End of prefill. Read “at” with its context. Select “noon.” First decode step. Read “noon.” Select a period. Following step. Read the period. An end marker may follow.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">End of prefill</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Read “at” with its context.</text>
+<text x="15" y="73" font-size="17" fill="#24343d">Select “noon.”</text>
+<path d="M155 92 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="108" width="302" height="63" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="132" font-size="18" font-weight="650" fill="#193f45">First decode step</text>
+<text x="15" y="154" font-size="17" fill="#24343d">Read “noon.” Select a period.</text>
+<path d="M155 173 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="189" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="213" font-size="18" font-weight="650" fill="#193f45">Following step</text>
+<text x="15" y="235" font-size="17" fill="#24343d">Read the period. An end marker</text>
+<text x="15" y="256" font-size="17" fill="#24343d">may follow.</text>
+</svg><figcaption>What goes in and what comes out at each step</figcaption></figure><p>Without a cache the model could process the full growing text again at each step. For causal attention the earlier positions cannot see the newly appended token, so their previously computed keys and values remain valid when the model and position settings stay the same. Reusing them saves repeated work. The new position still has to read relevant cached values and pass through all the layers.</p>
+<p>When a service <strong>streams</strong>, it returns pieces of the answer as they become available. A network message may contain part of the displayed text or several tokens, depending on buffering and text decoding. Streaming can make an answer feel more responsive without reducing the work needed to finish it.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>If the user asks for a much longer answer to the identical prompt, which part of the ordinary request must repeat more often?</p>
+<details><summary>Read the answer</summary><p>Decode must run for more generated positions. With the same prompt and no change in cache conditions, that alone does not lengthen the original prompt computation.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>Each decode step reads the token chosen last time, extends the stored context and scores what could follow.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-14">
+<h2>14. What makes a long context expensive?</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Explain which costs grow with a longer prompt and distinguish three ways to change attention.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>Consider a request with a page of text and one with a whole timetable archive. With full causal attention, later positions can draw on all earlier positions. During prefill, adding pages creates more positions to process and more pairs of positions that can interact. During decode, one new position has more past keys and values to consult. The KV cache stores keys and values for retained positions across attention layers. Several active long requests therefore compete for device memory even when they share the same model weights.</p>
+<p>There are different ways to address the cost. <strong>FlashAttention</strong> changes how attention is computed. It works on tiles small enough to reuse in fast on-chip memory and combines partial results. This avoids writing a large intermediate table of attention scores out to slower device memory. For the same full-attention problem it still considers the allowed positions. It does not make the distant timetable entries invisible.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-14-t fig-14-d" font-family="system-ui, sans-serif">
+<title id="fig-14-t">Two different changes to attention</title>
+<desc id="fig-14-d">Tiled computation. Read smaller tiles and combine their results. Sliding window. Limit which earlier positions a layer can see.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Tiled computation</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Read smaller tiles and combine</text>
+<text x="15" y="73" font-size="17" fill="#24343d">their results.</text>
+<rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">Sliding window</text>
+<text x="15" y="144" font-size="17" fill="#24343d">Limit which earlier positions a</text>
+<text x="15" y="165" font-size="17" fill="#24343d">layer can see.</text>
+</svg><figcaption>Two different changes to attention</figcaption></figure><p><strong>Sliding-window attention</strong> changes the pattern of access. Each position directly sees only a bounded recent span within such a layer. Stacking layers can carry information farther, and some architectures mix local and global layers. Whether an old fact can still affect a later answer depends on that design. Dropping the oldest cache entries arbitrarily in a model trained for full attention can change its answers.</p>
+<p>Another design shares stored features. In <strong>multi-head attention</strong> each query head conventionally has its own key and value head. <strong>Grouped-query attention</strong> (GQA) lets several query heads share a key and value head. <strong>Multi-query attention</strong> (MQA) shares one key and value head among all query heads in the layer. Fewer distinct keys and values per position reduce cache size. The model architecture determines which sharing pattern is appropriate.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>A vendor says its attention kernel, the device program that carries out the calculation, uses less temporary memory while every allowed earlier position still contributes. Another model drops direct access to positions outside a recent span. Which mechanism matches each?</p>
+<details><summary>Read the answer</summary><p>Tiling can reduce intermediate storage for full attention. A sliding window changes which positions are directly available in that layer.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>Long context costs depend on which positions interact, how the work moves through memory and how much state each position leaves behind.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-15">
+<h2>15. Where cached prompt state lives</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Decide when two requests can share prompt work and when the saved work is more expensive to move than to recompute.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>Suppose one passenger asks “Station rules. Can I take a bike?” and another asks “Station rules. Are dogs allowed?” In both prompts the model begins with the same token sequence for the rules. With a compatible model, adapter, positions and other input settings, the keys and values for that exact prefix can be the same. <strong>Prefix caching</strong> keeps eligible blocks after one request so a later request can reuse that computation. The different question still needs its own prefill, and each answer still needs generation. Similar wording or identical text in the middle of different contexts is insufficient.</p>
+<p>Consider how the cache is stored. Reserving one large contiguous region per request wastes capacity if answers finish early. A <strong>paged cache</strong> divides cache storage into fixed-size blocks. A small table maps consecutive pieces of a request's logical history to physical blocks that can be scattered in device memory. A request can grow by acquiring another free block. In systems that reuse only complete prefix blocks, a match ending halfway through a block may leave some common tokens to recompute.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 300" role="img" aria-labelledby="fig-15-t fig-15-d" font-family="system-ui, sans-serif">
+<title id="fig-15-t">A shared beginning with two different endings</title>
+<desc id="fig-15-d">One repeated rules prefix. Its completed cache blocks can be retained. Two new questions. Each can reference eligible shared blocks. Different continuations. Each request grows its own later state.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">One repeated rules prefix</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Its completed cache blocks can</text>
+<text x="15" y="73" font-size="17" fill="#24343d">be retained.</text>
+<path d="M155 92 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="108" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="132" font-size="18" font-weight="650" fill="#193f45">Two new questions</text>
+<text x="15" y="154" font-size="17" fill="#24343d">Each can reference eligible</text>
+<text x="15" y="175" font-size="17" fill="#24343d">shared blocks.</text>
+<path d="M155 194 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="210" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="234" font-size="18" font-weight="650" fill="#193f45">Different continuations</text>
+<text x="15" y="256" font-size="17" fill="#24343d">Each request grows its own</text>
+<text x="15" y="277" font-size="17" fill="#24343d">later state.</text>
+</svg><figcaption>A shared beginning with two different endings</figcaption></figure><p>A cache is finite. <strong>Eviction</strong> frees a block for other work. <strong>Offload</strong> moves eligible state to a slower tier such as host memory, from which it can later be restored. A router can favor a worker that already has the right prefix. A long queue at that worker, or a slow transfer from another tier, can outweigh the saved prefill time. Include access boundaries in the reuse policy when serving different customers, and measure warm and cold requests separately.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>A new ticket number appears before the long station rules in every prompt. Why might a prefix cache save little even if the rules are always identical?</p>
+<details><summary>Read the answer</summary><p>The first differing tokens interrupt the matching beginning. The later rules occur in a different preceding context, so their cached states cannot simply be substituted.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>Paging locates the blocks. Prefix matching decides which computed blocks can be reused. Routing and eviction determine whether reuse is worth the wait.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-16">
+<h2>16. Choosing a token from the scores</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Predict how a decoding rule can change an answer when the prompt and weights are fixed.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>After “Gate opens at”, imagine the model ranks “noon,” “dawn” and “six” highly. These are illustrative candidates. A <strong>greedy</strong> rule takes the highest-scoring token at every step. <strong>Sampling</strong> uses the scores to form a probability distribution and draws a token from it. The conversion from scores to probabilities is often called <strong>softmax</strong>. A lower positive <strong>temperature</strong> concentrates more of the probability on high-scoring choices. A higher temperature spreads it out. This changes how often alternatives are drawn. It does not add knowledge of the timetable.</p>
+<p><strong>Top-k</strong> sampling keeps a fixed number of the highest-scoring candidates. <strong>Top-p</strong>, or nucleus sampling, keeps the smallest leading set whose combined probability reaches a chosen threshold, then samples from the retained set after adjusting its probabilities. With top-p the set can be small when one token dominates and larger when several are plausible. <strong>Beam search</strong> keeps several promising partial sequences alive and compares their continuations over steps. That costs more work and optimizes a sequence score that may still favor a poor answer.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-16-t fig-16-d" font-family="system-ui, sans-serif">
+<title id="fig-16-t">Two filters on the same ranked candidates</title>
+<desc id="fig-16-d">Top-k. Keep a fixed number of candidates. Top-p. Keep enough to reach the probability target.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Top-k</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Keep a fixed number of</text>
+<text x="15" y="73" font-size="17" fill="#24343d">candidates.</text>
+<rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">Top-p</text>
+<text x="15" y="144" font-size="17" fill="#24343d">Keep enough to reach the</text>
+<text x="15" y="165" font-size="17" fill="#24343d">probability target.</text>
+</svg><figcaption>Two filters on the same ranked candidates</figcaption></figure><p><strong>Constrained generation</strong> removes candidates that cannot continue a permitted pattern. Suppose the application requires a record with fields for station and platform. A grammar or supported JSON schema (a description of the allowed structure of a JavaScript Object Notation record) can limit choices as each piece is generated. The result may have exactly the right structure and still give the wrong platform. Validate both the structure and the value against the timetable.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>The service always returns a valid station record but sometimes invents a platform number. Which check is missing?</p>
+<details><summary>Read the answer</summary><p>Compare the platform field with authoritative evidence for the given station and time. A wrong number can still fit the required format.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>The model scores possibilities. The selection rule controls variation and permitted form. A factual check requires evidence about the world.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-17">
+<h2>17. When guessing ahead saves work</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Trace a proposed sequence through verification and identify a workload where speculation can lose time.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>Ordinary decode needs a costly target-model step for each new position. <strong>Speculative decoding</strong> asks a cheaper proposer to draft a few tokens, then lets the target model check several proposed positions in one pass. This is possible because the draft supplies candidate inputs for positions that would otherwise be unknown. Only the part that passes the verification rule can advance the sequence as proposed.</p>
+<p>Imagine using greedy selection and drafting “noon on Sunday.” The target agrees with “noon” and would choose “today” in place of “on.” Keep “noon,” use the target's correction and discard “Sunday.” Its preceding context has changed. With sampling, an exact algorithm uses an acceptance rule and a correction distribution designed to preserve the target distribution. Matching a greedy top choice is only the teaching example. Other acceptance policies can trade quality for speed.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 301" role="img" aria-labelledby="fig-17-t fig-17-d" font-family="system-ui, sans-serif">
+<title id="fig-17-t">A mismatch ends the usable draft prefix</title>
+<desc id="fig-17-d">The draft proposes “noon on Sunday.” The target accepts “noon” and chooses “today” next. The remaining proposal, “Sunday,” no longer follows the verified prefix.</desc>
+<rect x="4" y="6" width="302" height="63" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Draft</text>
+<text x="15" y="52" font-size="17" fill="#24343d">noon · on · Sunday</text>
+<path d="M155 71 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="87" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="111" font-size="18" font-weight="650" fill="#193f45">Target checks in context</text>
+<text x="15" y="133" font-size="17" fill="#24343d">Accept noon. Replace on with</text>
+<text x="15" y="154" font-size="17" fill="#24343d">today.</text>
+<path d="M155 173 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="189" width="302" height="106" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="213" font-size="18" font-weight="650" fill="#193f45">Continue from the verified</text>
+<text x="15" y="235" font-size="18" font-weight="650" fill="#193f45">text</text>
+<text x="15" y="257" font-size="17" fill="#24343d">Sunday no longer has the</text>
+<text x="15" y="278" font-size="17" fill="#24343d">proposed prefix.</text>
+</svg><figcaption>A mismatch ends the usable draft prefix</figcaption></figure><p>A small draft model is one option. An <strong>n-gram</strong> proposer can find the latest group of tokens in earlier text and suggest what followed it before. Lookahead decoding can build and check candidate continuations through parallel guesses. <strong>Medusa</strong> uses additional prediction heads to propose branches; <strong>EAGLE</strong> uses learned intermediate model features to help draft continuations. These approaches differ in training, memory needs and verification policy. A cache for the original prompt and a proposer address different costs.</p>
+<p>Consider copying repeated timetable boilerplate versus writing a novel explanation of a delay. A cheap proposer may predict long stretches of the boilerplate correctly. If the target rejects early on most novel sentences, draft computation, verification and extra memory can outweigh saved steps. Measure accepted tokens per verification and end-to-end timing under representative concurrency.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>A team doubles its draft length but keeps only the first draft token on most steps. Why might responses take longer?</p>
+<details><summary>Read the answer</summary><p>It spent work proposing and checking later positions that rarely survived. Acceptance, proposer cost and the target's batch capacity all affect the result.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>Drafting creates opportunities to verify several positions together. Only useful verified progress can repay the cost of guessing.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-18">
+<h2>18. When moving numbers takes longer than using them</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Distinguish a shortage of storage, a slow transfer and a shortage of arithmetic capacity.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>A model's numbers have to fit somewhere, travel to the units that use them and pass through those units. These are three different constraints. <strong>Capacity</strong> is the amount of storage available. <strong>Bandwidth</strong> is how much data a path can carry in a given time. <strong>Compute throughput</strong> is how much arithmetic the device can carry out in that time. A device can have ample space and still spend most of a step waiting for data.</p>
+<p>Picture one passenger at a ticket window. If the clerk fetches an entire timetable for one question, the walk to the shelf takes longer than looking up the entry. If many passengers ask while the timetable is open, the clerk can do more useful work per trip. On a GPU, high-bandwidth memory (HBM) stores large amounts of data near the processor. Much smaller on-chip storage, including static random-access memory (SRAM), can feed nearby arithmetic units quickly. Reusing numbers there reduces repeated trips to larger memory.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-18-t fig-18-d" font-family="system-ui, sans-serif">
+<title id="fig-18-t">Two different measurements on the same device</title>
+<desc id="fig-18-d">To check whether the model and requests fit, count weights, cached state and temporary storage. To diagnose a slow step, measure time spent moving data and doing arithmetic.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Will it fit?</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Count weights, cache and</text>
+<text x="15" y="73" font-size="17" fill="#24343d">temporary storage.</text>
+<rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">What slows a step?</text>
+<text x="15" y="144" font-size="17" fill="#24343d">Measure time moving data and</text>
+<text x="15" y="165" font-size="17" fill="#24343d">doing arithmetic.</text>
+</svg><figcaption>Two different measurements on the same device</figcaption></figure><p>During prefill, many known positions can use the same weights, often giving the device plenty of arithmetic. During single-request decode, a dense model may read a large share of its weights for each new token, making memory bandwidth important. Longer histories add cache reads. Larger batches reuse weights across more sequences. The actual limit depends on shapes, hardware and the implementation. A device's advertised peak arithmetic rate cannot tell you which limit applies.</p>
+<p>A central processing unit (CPU) can also run a model. A discrete accelerator has its own device memory and communicates with the host over a link such as PCI Express (PCIe). Some laptops and phones share physical memory between CPU and accelerator. Shared memory changes where copies are needed, while memory capacity, bandwidth, power and supported operations still constrain the model. On supported NVIDIA devices, Multi-Instance GPU (MIG) can partition compute and memory resources among smaller workloads. Each instance then has a smaller budget for the model and its requests.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>A model loads easily but produces one token slowly, and the device spends much of that step reading weights. Would a larger memory capacity alone fix the measured wait?</p>
+<details><summary>Read the answer</summary><p>Extra capacity helps a model fit. A bandwidth-limited step needs fewer bytes moved, better reuse or a faster path. Check that diagnosis at the intended batch size.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>Capacity answers “can it fit?” Bandwidth answers “how fast can it move?” Arithmetic capacity matters when the numbers arrive quickly enough to keep the device busy.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-19">
+<h2>19. Quantization begins with a coarser set of values</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Describe how rounding can reduce the space used to store a weight and why the original number cannot always be recovered.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p><strong>Quantization</strong> represents numbers using a smaller set of allowed values. Imagine that a station map prints walking distances only in ten-meter increments. A measured distance of 43 meters might appear as 40, and 47 as 50. The map needs fewer distinct labels over a fixed range. A reader can recover the printed distance, but the label cannot tell them whether 40 originally meant 39 or 43. A model has no meters inside it. The analogy is about choosing representative values.</p>
+<p>Consider a small group of weights. The conversion assigns each weight a code for a nearby allowed value. A <strong>scale</strong> connects the stored code to a value the layer can use. Imagine that each step in a simple, zero-centered code stands for one tenth. Code 4 then represents 0.4, so an original weight of 0.43 could be stored as code 4. With a different scale the same code would mean a different value. Some integer schemes also store a <strong>zero point</strong>, the code representing a real value of zero. <strong>Dequantization</strong> interprets a code using that information to obtain an approximate weight for computation. Less storage per code can reduce memory traffic as well as the size of the model file. Scales, other model components and temporary buffers still take space.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 258" role="img" aria-labelledby="fig-19-t fig-19-d" font-family="system-ui, sans-serif">
+<title id="fig-19-t">Reading a rounded value</title>
+<desc id="fig-19-d">A surveyed distance of 43 meters is stored as 40 on a map that rounds to the nearest ten meters. Reading that label gives an approximate distance of 40 meters.</desc>
+<rect x="4" y="6" width="302" height="63" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Original distance</text>
+<text x="15" y="52" font-size="17" fill="#24343d">43 meters on the survey</text>
+<path d="M155 71 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="87" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="111" font-size="18" font-weight="650" fill="#193f45">Rounded label</text>
+<text x="15" y="133" font-size="17" fill="#24343d">40 on a map marked every ten</text>
+<text x="15" y="154" font-size="17" fill="#24343d">meters</text>
+<path d="M155 173 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="189" width="302" height="63" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="213" font-size="18" font-weight="650" fill="#193f45">Recovered information</text>
+<text x="15" y="235" font-size="17" fill="#24343d">About 40 meters on this map</text>
+</svg><figcaption>Reading a rounded value</figcaption></figure><p>A bit is one binary digit. Four bits can encode 16 distinct patterns. A four-bit weight format must make those patterns count. If the allowed span is very wide, nearby small weights may fall on the same representative value. If the span is narrow, extreme values fall outside it and may be <strong>clipped</strong> to the nearest endpoint. <strong>Symmetric</strong> integer schemes typically use a range centered on zero. <strong>Asymmetric</strong> schemes can shift the range to fit values concentrated on one side. Neither choice can preserve every input.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>Two nearby weights receive the same code and use the same scale. After conversion, can the model file tell you which one was originally larger?</p>
+<details><summary>Read the answer</summary><p>Those two pieces of stored information now describe the same value. Recovering the original ordering would require additional information. The important engineering question is whether that lost distinction affects the task.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>Quantization spends fewer codes on the values a model uses. The scale gives the codes meaning, and rounding or clipping can erase useful distinctions.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-20">
+<h2>20. Choosing what gets rounded and at what scale</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Separate the quantization target from the group of numbers that shares a scale.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>Three collections of numbers play different roles. <strong>Weights</strong> hold learned parameters and stay fixed during ordinary serving. <strong>Activations</strong> are intermediate values that depend on the current input. The <strong>key-value cache</strong> holds attention state for a growing sequence. A weight-only scheme reduces weight storage and traffic. Quantizing activations changes how intermediate work is represented. Quantizing the cache can increase the number of long histories that fit while adding conversion work and possible attention error. A smaller model download says little about the cache cost of a long conversation.</p>
+<p>Suppose most weights in a layer lie in a narrow band, except for one much larger number, an <strong>outlier</strong>. One scale for the entire array of numbers, called a <strong>tensor</strong>, must either accommodate that outlier or clip it. Accommodating it can leave few useful levels for the ordinary weights. Give several smaller groups their own scales and the outlier can affect just its group. Per-channel scaling uses separate scales along a meaningful dimension such as output features. Groupwise scaling divides weights into smaller blocks. More scales cost space and complicate the work a kernel performs.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-20-t fig-20-d" font-family="system-ui, sans-serif">
+<title id="fig-20-t">One outlier under two scaling choices</title>
+<desc id="fig-20-d">One shared scale. The large value stretches the range for all. Several local scales. Other groups can keep finer distinctions.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">One shared scale</text>
+<text x="15" y="52" font-size="17" fill="#24343d">The large value stretches the</text>
+<text x="15" y="73" font-size="17" fill="#24343d">range for all.</text>
+<rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">Several local scales</text>
+<text x="15" y="144" font-size="17" fill="#24343d">Other groups can keep finer</text>
+<text x="15" y="165" font-size="17" fill="#24343d">distinctions.</text>
+</svg><figcaption>One outlier under two scaling choices</figcaption></figure><p><strong>Calibration</strong> runs representative inputs through the model to learn about the values encountered during use. Activation ranges from short English notices might be poor guides for long multilingual tables. Include the inputs that matter, especially infrequent costly mistakes. Static activation quantization uses parameters chosen ahead of serving. Dynamic approaches derive some parameters from values encountered at runtime, which can adapt to variation at the cost of more work. Some weight-only conversions can select scales from the weights without a calibration dataset.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>A model fits, but long conversations fill memory as new tokens arrive. Which target would you inspect before changing the weight format a second time?</p>
+<details><summary>Read the answer</summary><p>Inspect cache occupancy and the precision of cached keys and values. Lower cache precision may help that particular pressure. Check attention-sensitive tasks and token timing after conversion.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>The target tells you which bytes change. The scale group tells you which values must share a compromise. Calibration tells you what that compromise looks like on representative inputs.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-21">
+<h2>21. How quantizers protect important information</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Explain what a calibration-based method uses and when training with rounding in the loop is worth considering.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p><strong>Post-training quantization</strong> (PTQ) converts a model after normal training. Start with the simplest baseline, rounding weights in each group to the nearest allowed values. The rounded weights can change a layer’s outputs. Whether that matters depends partly on the inputs that reach the layer. A small rounding error in a weight used by a very large activation can influence the output more than an equal error elsewhere.</p>
+<p>Three named methods approach this problem differently. <strong>Activation-aware Weight Quantization</strong> (AWQ) observes activations during calibration and uses them to identify important weight channels. It rescales channels to protect their contribution when weights are rounded. <strong>GPTQ</strong> is a post-training weight quantizer. It quantizes portions of a layer in sequence and adjusts the weights still awaiting conversion to compensate for errors, guided by calibration inputs. <strong>SmoothQuant</strong> rescales corresponding activations and weights in opposite directions. Before rounding, the two changes preserve the layer's operation. The goal is to make extreme activations easier to represent when both weights and activations use low precision.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-21-t fig-21-d" font-family="system-ui, sans-serif">
+<title id="fig-21-t">Two chances to account for rounding</title>
+<desc id="fig-21-d">Post-training quantization converts trained weights and may use calibration. Quantization-aware training lets weight updates account for simulated rounding.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">After training</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Convert trained weights.</text>
+<text x="15" y="73" font-size="17" fill="#24343d">Calibrate when needed.</text>
+<rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">During training</text>
+<text x="15" y="144" font-size="17" fill="#24343d">Simulate rounding so updates</text>
+<text x="15" y="165" font-size="17" fill="#24343d">encounter it.</text>
+</svg><figcaption>Two chances to account for rounding</figcaption></figure><p>If conversion alone loses too much quality, <strong>quantization-aware training</strong> (QAT) lets the model adapt. During forward passes the training system simulates the effects of the intended rounding, often while retaining higher-precision trainable weights. The updates can compensate for the errors the model will encounter. The resulting model still needs conversion into the actual inference format. This requires training data and compute, so first check whether a simpler conversion meets the goal.</p>
+<p>Consider stations with rare three-letter codes. A converted model does well on general text but confuses two codes frequently. Try representative calibration material and inspect those errors separately. A higher-precision sensitive layer or QAT may be appropriate if a measured improvement justifies the cost. A method name alone cannot explain the failure. Keep the original checkpoint, input and scoring rule fixed while comparing.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>A converter reports “activation-aware” and produces a weight-only model. Is that inconsistent?</p>
+<details><summary>Read the answer</summary><p>A method can observe activations to decide how to round weights while continuing to use higher-precision activations during serving. What informs the conversion and what gets stored are separate decisions.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>PTQ uses information available after training. QAT lets updates experience simulated rounding. Both need evaluation on the errors that matter to the intended use.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-22">
+<h2>22. Matching low-precision formats to the device</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Read a low-precision model description and specify what must be verified before selecting it.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>A four-bit label tells you the number of bits in a code. Its interpretation depends on the format. <strong>INT4</strong> and <strong>INT8</strong> are integer formats commonly combined with a scale. In a floating-point format, some bits choose the magnitude range, known as the exponent, and others refine a value within that range. Within a given scale the spacing can grow for larger values. Two eight-bit floating-point (FP8) variants illustrate the trade. E4M3 devotes more bits to fine distinctions than E5M2, while E5M2 covers a wider range. Six-bit and four-bit floating-point formats make still tighter compromises. Support depends on the device and its software.</p>
+<p><strong>Block scaling</strong> lets a group share a scale. For example, MXFP4 uses groups of 32 values with a power-of-two scale. NVIDIA's NVFP4 uses groups of 16 values with an FP8 local scale and an additional scale for the tensor. The smaller groups and finer scale choices can represent local variation better at the cost of scale metadata. The formats have different layouts and require appropriate kernels. Four-bit NormalFloat (NF4) uses a different set of representative values designed for weights that cluster around a central value, with relatively few far from it.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 300" role="img" aria-labelledby="fig-22-t fig-22-d" font-family="system-ui, sans-serif">
+<title id="fig-22-t">From a precision label to a defensible choice</title>
+<desc id="fig-22-d">Inspect the stored format. Which values, grouping and scales? Check the execution path. Can this device use the intended kernel? Compare useful results. Quality, memory and time under the same load.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Inspect the stored format</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Which values, grouping and</text>
+<text x="15" y="73" font-size="17" fill="#24343d">scales?</text>
+<path d="M155 92 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="108" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="132" font-size="18" font-weight="650" fill="#193f45">Check the execution path</text>
+<text x="15" y="154" font-size="17" fill="#24343d">Can this device use the</text>
+<text x="15" y="175" font-size="17" fill="#24343d">intended kernel?</text>
+<path d="M155 194 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="210" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="234" font-size="18" font-weight="650" fill="#193f45">Compare useful results</text>
+<text x="15" y="256" font-size="17" fill="#24343d">Quality, memory and time under</text>
+<text x="15" y="277" font-size="17" fill="#24343d">the same load.</text>
+</svg><figcaption>From a precision label to a defensible choice</figcaption></figure><p><strong>Quantized low-rank adaptation</strong> (QLoRA) combines a quantized, frozen base model with trainable low-rank adapters. During adapter training the system can read the base weights in a compact format and perform arithmetic at higher precision. It saves base-weight memory while allowing the adapter to learn. It does not mean the entire training run, including gradients and optimizer state, uses four bits.</p>
+<p>On a laptop a compact model might be the only candidate that fits. On a server the same file might require unpacking or conversion on every step. Compare memory at load and during long requests, first-token time, output pace and task quality against a higher-precision baseline. Match the prompt mix and concurrency. The smallest download and the fastest acceptable service can be different choices.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>Two proposed models both store four-bit weights. One fits in memory yet decodes more slowly than a larger baseline. What evidence would explain that?</p>
+<details><summary>Read the answer</summary><p>Identify the exact format, scales and kernel selected on that device. Look for unpacking or fallback work and measure timing at the same load. Compare accuracy too, since a quick but incorrect answer misses the goal.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>A bit width is only one property of a format. The representation, execution kernel and workload together determine the engineering result.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-23">
+<h2>23. What runs when a model file is opened?</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Follow a checkpoint through a runtime and describe two ways the runtime can reduce overhead.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>A model file supplies data. To turn it into a response, software also needs the model architecture, tokenizer, compatible configuration and implementations of the operations the architecture requests. <strong>Safetensors</strong> stores named arrays of numbers. <strong>GGUF</strong> is a model file format that can carry weights, model metadata and several quantized layouts. <strong>Open Neural Network Exchange</strong> (ONNX) represents a graph of operations and can include or reference tensors. These formats carry different information. A file extension alone cannot tell you which operations or number formats your device can execute efficiently.</p>
+<p>A framework expresses an operation such as multiplying a batch of input descriptions by learned weights. A <strong>kernel</strong> is a device program that executes work for an operation or part of it. A runtime chooses implementations for the model, device, shapes and precision. NVIDIA's cuBLAS supplies linear algebra routines, and cuDNN supplies optimized neural-network operations. A serving engine such as vLLM, SGLang or TensorRT-LLM coordinates model execution with work such as scheduling token steps and managing cached state. A service around the engine accepts requests and returns their outputs.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 322" role="img" aria-labelledby="fig-23-t fig-23-d" font-family="system-ui, sans-serif">
+<title id="fig-23-t">The path from saved numbers to execution</title>
+<desc id="fig-23-d">Checkpoint and configuration. Specify weights and model structure. Runtime and engine. Select implementations and schedule work. Device kernels. Read the numbers and perform operations.</desc>
+<rect x="4" y="6" width="302" height="106" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Checkpoint and</text>
+<text x="15" y="52" font-size="18" font-weight="650" fill="#193f45">configuration</text>
+<text x="15" y="74" font-size="17" fill="#24343d">Specify weights and model</text>
+<text x="15" y="95" font-size="17" fill="#24343d">structure.</text>
+<path d="M155 114 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="130" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="154" font-size="18" font-weight="650" fill="#193f45">Runtime and engine</text>
+<text x="15" y="176" font-size="17" fill="#24343d">Select implementations and</text>
+<text x="15" y="197" font-size="17" fill="#24343d">schedule work.</text>
+<path d="M155 216 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="232" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="256" font-size="18" font-weight="650" fill="#193f45">Device kernels</text>
+<text x="15" y="278" font-size="17" fill="#24343d">Read the numbers and perform</text>
+<text x="15" y="299" font-size="17" fill="#24343d">operations.</text>
+</svg><figcaption>The path from saved numbers to execution</figcaption></figure><p><strong>Kernel fusion</strong> combines compatible operations so an intermediate result can be used immediately. Imagine applying a bias and then an activation. Separate kernels may write the intermediate values to device memory and read them back. A fused operation can avoid that round trip. <strong>Graph capture</strong> records a supported sequence of GPU operations and lets the runtime replay it with less launch overhead. Shape changes may require new captures or a fallback path. Fusion changes how work is grouped. Replay reduces the repeated cost of submitting work.</p>
+<p>On an edge device, the runtime must also fit the tokenizer, model, cache and temporary buffers within local memory and energy limits. If a converted model fails on one device, inspect its supported operations and formats before interpreting the failure as a problem with the learned weights.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>An engine replays a recorded GPU launch sequence for each token. Has it memorized the reply to that prompt?</p>
+<details><summary>Read the answer</summary><p>Replay reuses an execution plan. The kernels still process the current inputs and weights and produce new values. A reply cache would store a result with a different reuse condition.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>Weights describe what was learned. The runtime chooses how to execute it, and the engine organizes that work across requests.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-24">
+<h2>24. Sharing a worker among short and long requests</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Predict how a scheduling decision changes the wait for a new request and the pace of an answer already streaming.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>Imagine one passenger asks for a platform number while another requests a summary of a long timetable. <strong>Concurrency</strong> counts requests in progress. A <strong>batch</strong> is the particular set of work the engine processes together in one operation or iteration. Some concurrent requests may be waiting in a queue. Loading more requests into the queue does not guarantee the device can handle a larger batch.</p>
+<p>A simple static batch starts several requests together and leaves their slots occupied until the group finishes. A two-token answer can leave an idle slot beside a long answer. <strong>Continuous batching</strong> revisits membership at iteration boundaries. A finished request leaves and a waiting one can enter while others keep generating. The scheduler must budget both the number of tokens it can process in an iteration and the memory needed for each active request's growing cache.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 300" role="img" aria-labelledby="fig-24-t fig-24-d" font-family="system-ui, sans-serif">
+<title id="fig-24-t">A slot becomes useful again</title>
+<desc id="fig-24-d">Iteration one. A short reply and a long reply run together. Boundary. The short reply finishes. Its slot is freed. Iteration two. A new request joins the continuing long reply.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Iteration one</text>
+<text x="15" y="52" font-size="17" fill="#24343d">A short reply and a long reply</text>
+<text x="15" y="73" font-size="17" fill="#24343d">run together.</text>
+<path d="M155 92 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="108" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="132" font-size="18" font-weight="650" fill="#193f45">Boundary</text>
+<text x="15" y="154" font-size="17" fill="#24343d">The short reply finishes. Its</text>
+<text x="15" y="175" font-size="17" fill="#24343d">slot is freed.</text>
+<path d="M155 194 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="210" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="234" font-size="18" font-weight="650" fill="#193f45">Iteration two</text>
+<text x="15" y="256" font-size="17" fill="#24343d">A new request joins the</text>
+<text x="15" y="277" font-size="17" fill="#24343d">continuing long reply.</text>
+</svg><figcaption>A slot becomes useful again</figcaption></figure><p>A very long prompt creates another problem. Processing it all at once may pause users waiting for the next token of an ongoing stream. <strong>Chunked prefill</strong> cuts that prompt's work into smaller portions that can be interleaved with other work. The later chunks still need state from earlier chunks and the prompt still needs to be read. Smaller chunks can protect streaming pace but may delay completion of the long prefill or reduce device efficiency.</p>
+<p><strong>Admission control</strong> limits which requests enter active execution. A request can wait, be rejected according to policy or be interrupted and resumed, potentially with recomputation, when capacity runs short. Length limits and bounded queues can protect existing sessions. To evaluate a policy, test both the person sending the long prompt and the person waiting for the next word of an earlier answer.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>Under load, already-streaming replies pause every time a large document arrives. Which scheduling change would you test first, and what cost would you watch?</p>
+<details><summary>Read the answer</summary><p>Try processing the long prefill in chunks while reserving work for active decodes. Compare gaps in existing streams and time to first token for the long document under the same arrivals.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>A scheduler decides who gets the next turn on the device. Batching lets several requests use the same loaded weights in one operation. Token budgets and admission rules determine how people experience the wait.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-25">
+<h2>25. Placing a model and its requests across workers</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Choose between adding a replica, splitting a model and separating the two phases of a request.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>A <strong>replica</strong> is another serving copy capable of handling a request. If a complete worker can serve the model but its queue grows during rush hour, a router can send independent requests to more replicas. This can reduce queueing when there is enough capacity. It will not automatically shorten one token step for a passenger who already has a worker to themselves. Each replica needs its own resources, and a new one may start with no reusable prompt cache.</p>
+<p>If the model does not fit on one device, the devices may instead cooperate on a single request. Recall the training splits. Tensor parallelism exchanges partial results inside layers. Pipeline parallelism passes intermediate descriptions between groups of layers. Expert parallelism routes tokens to selected experts. These transfers also occur during inference. Splitting one small request across slow links can add more waiting than it removes. A <strong>replica</strong> can itself be a group of cooperating GPUs.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-25-t fig-25-d" font-family="system-ui, sans-serif">
+<title id="fig-25-t">Two layouts for the same serving model</title>
+<desc id="fig-25-d">Replicated workers. A router assigns independent requests. Phase-specific workers. Prefill hands computed state to decode.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Replicated workers</text>
+<text x="15" y="52" font-size="17" fill="#24343d">A router assigns independent</text>
+<text x="15" y="73" font-size="17" fill="#24343d">requests.</text>
+<rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">Phase-specific workers</text>
+<text x="15" y="144" font-size="17" fill="#24343d">Prefill hands computed state to</text>
+<text x="15" y="165" font-size="17" fill="#24343d">decode.</text>
+</svg><figcaption>Two layouts for the same serving model</figcaption></figure><p>Inside a server, GPUs may communicate over PCIe or a dedicated link such as NVIDIA NVLink. Across servers, the fabric might use Ethernet or InfiniBand. The actual topology, link bandwidth, message size and synchronization points matter. A local cache read, a transfer to another GPU and a transfer across a network have different costs. Choose a split after identifying which data crosses which links and how often.</p>
+<p><strong>Disaggregated serving</strong> gives prefill and decode separate worker pools. A prefill worker processes the prompt, then the system transfers or exposes its key-value state to a decode worker. A system such as NVIDIA Dynamo can orchestrate routing and the handoff. This allows the pools to scale independently. In a quiet station with short prompts, doing both phases on one worker may avoid an expensive handoff. Under heavy document traffic, a prefill pool may protect decode workers from long interruptions. Check transfer time and the queue at <em>both</em> pools before deciding.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>A long delay appears between prompt processing on one server and the first decode step on another. Which new part of this layout deserves its own trace?</p>
+<details><summary>Read the answer</summary><p>Trace the cache handoff and the decode queue separately. If the transfer or wait dominates, adding prefill capacity alone may increase pressure on the slow stage.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>Replicas spread independent requests. Model parallelism divides work within a request. Phase separation moves the request itself from prompt processing to generation.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-26">
+<h2>26. Measuring the wait a reader experiences</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Read a request timeline and name a measurement that can distinguish a slow prompt from a slow stream.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>Suppose a client sends a request at the start of a second. It sees its first output token 800 milliseconds later, its second at 850 milliseconds and its third at 900 milliseconds. In this synthetic trace each arrival contains one token. <strong>Time to first token</strong> (TTFT) is the client wait to that first token, here 800 milliseconds. The <strong>inter-token latency</strong> (ITL) is the gap between successive token arrivals, here 50 milliseconds for each observed gap. <strong>End-to-end latency</strong> covers the entire request through the chosen completion boundary. A final completion message may arrive after the last token.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 280" role="img" aria-labelledby="fig-26-t fig-26-d" font-family="system-ui, sans-serif">
+<title id="fig-26-t">One invented client trace</title>
+<desc id="fig-26-d">Send request. Start the client clock. First token at 800 ms. Includes the wait before output begins. Later tokens at 850 and 900 ms. Each observed gap is 50 ms.</desc>
+<rect x="4" y="6" width="302" height="63" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Send request</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Start the client clock.</text>
+<path d="M155 71 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="87" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="111" font-size="18" font-weight="650" fill="#193f45">First token at 800 ms</text>
+<text x="15" y="133" font-size="17" fill="#24343d">Includes the wait before output</text>
+<text x="15" y="154" font-size="17" fill="#24343d">begins.</text>
+<path d="M155 173 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="189" width="302" height="85" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="213" font-size="18" font-weight="650" fill="#193f45">Later tokens at 850 and 900</text>
+<text x="15" y="235" font-size="18" font-weight="650" fill="#193f45">ms</text>
+<text x="15" y="257" font-size="17" fill="#24343d">Each observed gap is 50 ms.</text>
+</svg><figcaption>One invented client trace</figcaption></figure><p>A long first wait can include network transit, queueing, tokenization, prefill, first-token selection and buffering. It is not a direct timer around a GPU operation. A timestamp for the first network event might mark response headers or an empty event. Record the first content event and specify how buffered chunks are counted. For a one-token response there is no inter-token gap to measure.</p>
+<p><strong>Throughput</strong> reports work completed per unit of time, such as output tokens per second across the whole service. One busy server can produce many tokens per second while individual users wait in a queue. <strong>Goodput</strong> counts useful work that also meets stated criteria, for example correct replies within a service-level objective (SLO). Define the population and boundaries. A <strong>percentile</strong> describes an ordered set of observations. The median, or p50, describes the middle. At p95 about 95 percent are at or below the reported value. A slow p99 exposes waits near the high end. Small samples make extreme percentiles unstable.</p>
+<p>A trace follows the stages of one request. A load test supplies many requests under a defined arrival pattern. Compare the same prompt and output lengths, arrival rate, streaming policy, cache warmth, hardware and model revision. Separate cold starts from warmed runs and repeat trials. An average over short prompts cannot answer how long the longest documents wait.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>A release lowers median TTFT but raises p95 and increases cancellations. Would you conclude that the service got faster for the passengers who need it most?</p>
+<details><summary>Read the answer</summary><p>Inspect the delayed and cancelled requests, including whether cancelled ones were omitted from the reported timings. Compare long and short prompts at the same load and count responses meeting the actual objective.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>Measure the wait before the first useful content, the pace of the stream and the number of acceptable completions. Each reveals a different failure.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-27">
+<h2>27. Keeping a service responsive through change</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Plan a traffic increase or model rollout while accounting for startup, failure and the cost of useful responses.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>Starting a server takes time. It may need to allocate a worker, load weights, initialize kernels and warm common execution paths. Until it can serve a real request it should stay out of the ready pool. <strong>Autoscaling</strong> changes capacity as demand changes. Scaling all the way to zero saves idle capacity, but the next arrival may wait for a <strong>cold start</strong>. A warm spare costs money during quiet periods. Queue age, arrival rate, active tokens and memory pressure can explain a rush-hour delay better than average processor utilization alone.</p>
+<p>The client contract matters too. <strong>Server-sent events</strong> (SSE) can deliver text updates over a response stream. A <strong>WebSocket</strong> lets both ends send messages over an open connection. <strong>gRPC</strong> (a remote procedure call framework) can support one-way or two-way streams. An asynchronous batch service instead accepts a job and lets the client collect results later. The person asking which platform to board needs an answer quickly. An overnight job that summarizes notices can prioritize total completions. A client cancellation should release work when the server can safely stop it. Retrying a partially streamed answer as though nothing was sent can duplicate text for the reader.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-27-t fig-27-d" font-family="system-ui, sans-serif">
+<title id="fig-27-t">A safe way to introduce a new revision</title>
+<desc id="fig-27-d">Small test population. Compare quality, waits and errors with baseline. Broader traffic. Expand after checks, or route back on failure.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Small test population</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Compare quality, waits and</text>
+<text x="15" y="73" font-size="17" fill="#24343d">errors with baseline.</text>
+<rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">Broader traffic</text>
+<text x="15" y="144" font-size="17" fill="#24343d">Expand after checks, or route</text>
+<text x="15" y="165" font-size="17" fill="#24343d">back on failure.</text>
+</svg><figcaption>A safe way to introduce a new revision</figcaption></figure><p>A <strong>canary</strong> sends a small portion of traffic to a new revision and compares it with the current one. A <strong>blue-green deployment</strong> keeps two environments so traffic can switch between them. Keep model, tokenizer, template, precision, adapter and runtime revisions identifiable. A readiness check can send a synthetic prompt and verify a useful answer. Restrict who can send requests, keep one customer's state isolated from others and collect timings or token counts without logging private prompts by default.</p>
+<p>If a region fails, a fallback needs enough capacity and a compatible deployed revision in a permitted location. Interruptible, sometimes called spot, workers can suit retryable offline jobs better than long live streams. Weigh redundant capacity, data transfer, idle time and retries when comparing cost per acceptable completed answer. A cheap worker that repeatedly loses long jobs can increase that cost.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>A new revision answers quickly but silently drops the final field in a passenger notice. What should control expansion of the canary?</p>
+<details><summary>Read the answer</summary><p>Gate expansion on task correctness as well as service timings. A failing field check is reason to hold the rollout and return traffic to the known revision while investigating.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>Plan for the wait while capacity starts, the evidence required to serve traffic and the path back when a revision fails.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-28">
+<h2>28. When the input is an image, a video or a search query</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Distinguish an input representation used for generation from an embedding used for retrieval.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>A <strong>vision-language model</strong> (VLM) can answer a question about an image. In one common design, a vision encoder turns image patches into numerical features. A learned connector translates those features into representations the language model can use alongside its text input. Some architectures insert the features into the input sequence, while others let text positions attend to them through a separate mechanism. Image detail can increase encoder work or the number of visual positions. The displayed number of words in the prompt can therefore be a poor estimate of cost.</p>
+<p>Imagine asking “Which platform is on the yellow sign?” The language model needs visual evidence of the sign as well as the question. Reducing resolution can save work but make the tiny printed numeral illegible. A video adds time. A model may sample selected frames and encode those, so it can miss a brief platform change between sampled frames. A multimodal model may also accept audio or generate another modality if its architecture and training support that capability.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-28-t fig-28-d" font-family="system-ui, sans-serif">
+<title id="fig-28-t">Two possible outputs from an encoder</title>
+<desc id="fig-28-d">Generate an answer. Visual features guide text generation. Retrieve a notice. A passage vector helps rank candidates.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Generate an answer</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Visual features guide text</text>
+<text x="15" y="73" font-size="17" fill="#24343d">generation.</text>
+<rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">Retrieve a notice</text>
+<text x="15" y="144" font-size="17" fill="#24343d">A passage vector helps rank</text>
+<text x="15" y="165" font-size="17" fill="#24343d">candidates.</text>
+</svg><figcaption>Two possible outputs from an encoder</figcaption></figure><p><strong>Embeddings for retrieval</strong> solve a different problem. A trained encoder can turn a query or passage into a list of numbers that describes it for comparison. <strong>Pooling</strong> combines position-level features into one representation, for instance by taking an appropriate average over actual tokens. One comparison called <strong>cosine similarity</strong> asks whether two representations point in similar directions. The scoring rule and pooling scheme must suit the trained encoder.</p>
+<p>For a query about bicycle access, the service can retrieve nearby passages in that representation space, include selected passages in the prompt and then generate a response grounded in them. This is <strong>retrieval-augmented generation</strong> (RAG). Retrieval adds current evidence without updating the language model. A similar passage may concern the wrong station or date, so test retrieval relevance separately from the answer that follows.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>A passenger asks about a sign visible for half a second. The system samples one frame every two seconds and gives the wrong answer. What would you inspect before tuning the language model?</p>
+<details><summary>Read the answer</summary><p>Inspect the actual frames supplied, their resolution and whether any shows the sign legibly. A text decoder cannot reliably recover evidence the input stage discarded.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>An encoder makes input usable for a downstream job. Preserving the evidence for that job matters more than the file type or the length of the text question.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-29">
+<h2>29. From speech to text and from text to sound or pictures</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Compare text generation with two different ways of producing continuous media.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>An <strong>automatic speech recognition</strong> (ASR) system turns audio into text. In an encoder-decoder design such as Whisper, the encoder processes audio features and the decoder generates a transcription. A long recording may need to be processed in chunks. Overlap or carried context can help resolve words at a boundary, although duplicate words must be reconciled. A timestamp says when words occurred. <strong>Speaker diarization</strong> estimates which speaker was active when. Producing an accurate transcript with anonymous speakers does not establish their real identities.</p>
+<p><strong>Text-to-speech</strong> (TTS) goes the other way. For example, a speech model can predict a spectrogram, a representation of sound energy across frequencies over time. A <strong>vocoder</strong> turns that representation into audio samples. A streaming system tries to make the first playable audio available promptly and keep later chunks arriving before playback runs out. <strong>Real-time factor</strong> compares processing duration with the audio duration. Generating ten seconds of speech in five seconds is faster than real time overall, yet a five-second initial wait would still feel slow in conversation.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-29-t fig-29-d" font-family="system-ui, sans-serif">
+<title id="fig-29-t">What gets refined or extended?</title>
+<desc id="fig-29-d">Text decoding. Append a token to a growing sequence. Latent diffusion. Refine a noisy representation over steps.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Text decoding</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Append a token to a growing</text>
+<text x="15" y="73" font-size="17" fill="#24343d">sequence.</text>
+<rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">Latent diffusion</text>
+<text x="15" y="144" font-size="17" fill="#24343d">Refine a noisy representation</text>
+<text x="15" y="165" font-size="17" fill="#24343d">over steps.</text>
+</svg><figcaption>What gets refined or extended?</figcaption></figure><p>For images, consider <strong>latent diffusion</strong>. In a common text-to-image design, a text encoder represents the prompt. Generation begins with a noisy <strong>latent</strong>, a compact numerical representation. A denoising model and a scheduler repeatedly refine that latent while using the text as guidance. An image decoder, often part of a variational autoencoder (VAE), converts the final latent to pixels. The repeated steps change the representation of the image as a whole. They do not append one word or one pixel to a sentence.</p>
+<p>Video diffusion also has to keep appearance and motion consistent across frames. More frames or greater resolution can increase memory pressure and the work of attention across space and time. Distillation can teach a model to produce an acceptable result in fewer denoising steps. Test visual fidelity and motion at the selected settings, since choosing fewer steps in an arbitrary model can harm the result.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>A voice assistant reports excellent text tokens per second yet the passenger hears long silences. Which observations would tell you more?</p>
+<details><summary>Read the answer</summary><p>Measure time to first playable audio, later chunk arrival times and playback interruptions. Trace transcription, text generation and speech synthesis separately to find the gap.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>Choose the unit the user consumes. Text arrives in pieces, sound must play continuously, and diffusion refines a representation into a final visual result.</p>
+</div>
+</section>
+<section class="lesson" id="lesson-30">
+<h2>30. A decision from prompt to passenger</h2>
+<div class="lesson-outcome"><h3>Objective</h3><p>Use a service trace and task results to choose one intervention, one comparison and a condition for reversing it.</p>
+</div>
+<div class="how-it-works"><h3>How it works</h3><p>Two stations use the same model revision. At one, passengers type short questions. At the other, software attaches a long block of common rules before each question. After the morning rush begins, passengers at the second station wait for the first word. Once it appears, both stations stream at a similar pace. Here is how to reason from that observation without assuming the cause.</p>
+<p>Start at the input. Compare the actual formatted tokens, including the start of each prompt and its length. At the service boundary separate queue time from prefill time. In this invented case the queue stays short, cache reuse is low, and workers repeatedly process the same long rules. Tracing the inputs reveals that a unique ticket number precedes the rules. The application can keep the shared instructions first and put the ticket number in a later, request-specific message that the model still sees. Keep the role boundaries intact. Compare the formatted token sequences to check that the prefix really is identical and the ticket information is still present. Correctly scoped prefix caching now has a chance to reuse completed blocks.</p>
+<figure class="concept"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 300" role="img" aria-labelledby="fig-30-t fig-30-d" font-family="system-ui, sans-serif">
+<title id="fig-30-t">One change and a way to disprove it</title>
+<desc id="fig-30-d">Symptom. Long wait for the first token only. Hypothesis. Each request recomputes the same rules prefix. Check. Compare cold and warm prefill plus task quality.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Symptom</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Long wait for the first token</text>
+<text x="15" y="73" font-size="17" fill="#24343d">only.</text>
+<path d="M155 92 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="108" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="132" font-size="18" font-weight="650" fill="#193f45">Hypothesis</text>
+<text x="15" y="154" font-size="17" fill="#24343d">Each request recomputes the</text>
+<text x="15" y="175" font-size="17" fill="#24343d">same rules prefix.</text>
+<path d="M155 194 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="210" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="234" font-size="18" font-weight="650" fill="#193f45">Check</text>
+<text x="15" y="256" font-size="17" fill="#24343d">Compare cold and warm prefill</text>
+<text x="15" y="277" font-size="17" fill="#24343d">plus task quality.</text>
+</svg><figcaption>One change and a way to disprove it</figcaption></figure><p>Compare the old and new prompt order with the same model, traffic, lengths and generation settings, under both cold and warm conditions. Check cache hits, stage times, tail waits and whether the model still interprets the ticket correctly. A lower total wait with no increase in shared-prefix reuse would weaken the proposed explanation. Faster wrong-platform answers fail the task even if reuse increases. Retain the prior configuration in case the quality check fails.</p>
+<p>Now change the story. A smaller quantized checkpoint fits twice as many active conversations in an illustrative capacity test. Timings meet the target, but it confuses station codes that the original model handled correctly. That points to another investigation. Compare original and converted models on identical prompts and settings. Check which tensors changed precision and whether calibration included rare codes. Neither a larger prompt cache nor a different queue policy repairs a verified error in a single model's output on an isolated input.</p>
+</div>
+<div class="practice-links"><h3>Practice</h3><p>On a third route prompts are short and unique, the first token arrives promptly, later token gaps grow only under peak load, and factual accuracy is stable. What would you compare and what outcome would make you reject your idea?</p>
+<details><summary>Read the answer</summary><p>Compare active sequence counts, scheduler iterations and cache pressure at quiet and peak times. Test one change such as a bounded active batch at the same arrivals. Keep it only if tail token gaps and acceptable completions improve without moving an unacceptable delay into the queue. A matching prefix is absent, so the second station's prefix-caching change has little basis here.</p>
+</details></div>
+<div class="mental-model"><h3>Mental model</h3><p>Use the symptom to locate a stage, propose a mechanism, and change one condition that mechanism predicts will matter. Judge the result using both task quality and the passenger's experience.</p>
+</div>
+</section>
+    <section id="next-steps"><h2>Where to Go Next</h2>
+<ul>
+<li>Revisit a reply you received recently. Which parts would depend on the wording of the prompt, which on the model's training, and which would require a fresh fact? Use the distinction to decide what a trustworthy answer would need.</li>
+<li>Follow a favorite model's public model card. Look for its tokenizer, context limits, training objective and supported formats. Use the quantization lessons to explain one tradeoff you would test before choosing a smaller version.</li>
+<li>Read a public serving benchmark with the request timeline in mind. Find its workload, timing boundaries and definition of a successful response. Identify one change in real traffic that could reverse its conclusion.</li>
+</ul>
+
+    </section>
+    <section id="glossary"><h2>Glossary</h2>
+<dl>
+<dt>Activation</dt><dd>A temporary value computed from an input inside the model. An activation function changes how a layer responds to combinations of features.</dd>
+<dt>Activation checkpointing</dt><dd>Keeping selected intermediate values and recomputing others during the backward pass to save memory.</dd>
+<dt>Adam</dt><dd>Adaptive moment estimation. An optimizer that maintains running estimates from gradients to guide weight updates.</dd>
+<dt>Adapter</dt><dd>A small set of learned parameters used with a base model to adjust its behavior.</dd>
+<dt>Admission control</dt><dd>The policy deciding which waiting requests can enter active execution.</dd>
+<dt>All-reduce</dt><dd>A collective operation that combines values from several devices and returns the combined result to each.</dd>
+<dt>ASR</dt><dd>Automatic speech recognition. A system that converts speech into text.</dd>
+<dt>Asymmetric quantization</dt><dd>A conversion that can shift the representable range to suit values concentrated on one side of zero.</dd>
+<dt>Attention</dt><dd>An operation that uses queries and keys to determine how strongly to mix information carried by values.</dd>
+<dt>Attention head</dt><dd>One learned attention calculation within a layer. Several heads can capture different relationships.</dd>
+<dt>Autoregressive generation</dt><dd>Producing a sequence one piece at a time, conditioning each new choice on the preceding pieces.</dd>
+<dt>Autoscaling</dt><dd>Changing the amount of serving capacity in response to demand.</dd>
+<dt>AWQ</dt><dd>Activation-aware Weight Quantization. A weight quantizer that observes activation patterns to protect important contributions.</dd>
+<dt>Backward pass</dt><dd>The computation that traces a loss back through the model to calculate gradients. Also called backpropagation.</dd>
+<dt>Bandwidth</dt><dd>The amount of data a path can move per unit of time.</dd>
+<dt>Batch</dt><dd>A group of examples or token positions processed together.</dd>
+<dt>Beam search</dt><dd>Keeping several promising partial sequences as candidates during generation.</dd>
+<dt>BF16</dt><dd>Bfloat16, a 16-bit floating-point format with a wide range and less precision than FP32.</dd>
+<dt>Bit</dt><dd>One binary digit. The number of bits in a code limits how many distinct patterns it can represent.</dd>
+<dt>Block scaling</dt><dd>Using a common scale for a small group of values.</dd>
+<dt>Blue-green deployment</dt><dd>Preparing two serving environments so traffic can switch between revisions.</dd>
+<dt>Cache eviction</dt><dd>Releasing retained cache entries to make capacity available for other work.</dd>
+<dt>Calibration</dt><dd>Using representative inputs to inform choices about numeric ranges or the effect of rounding.</dd>
+<dt>Canary</dt><dd>A rollout that sends a small part of traffic to a candidate revision before expanding it.</dd>
+<dt>Capacity</dt><dd>The amount of a resource available, such as memory for weights and active requests.</dd>
+<dt>Causal mask</dt><dd>A rule that prevents an input position from using positions to its right in a causal decoder.</dd>
+<dt>Chat template</dt><dd>The formatting rules that convert role-labeled messages into the input sequence expected by a chat model.</dd>
+<dt>Checkpoint</dt><dd>Saved model state. A checkpoint used for training recovery usually needs more information than weights alone.</dd>
+<dt>Chunked prefill</dt><dd>Processing a long prompt in portions so the scheduler can interleave other work.</dd>
+<dt>Clipping</dt><dd>Limiting numbers at a boundary. Quantizers may clip out-of-range values, while training may clip the size of a gradient.</dd>
+<dt>Cold start</dt><dd>The delay while previously unavailable serving capacity becomes ready for requests.</dd>
+<dt>Compute throughput</dt><dd>The rate at which a device performs arithmetic.</dd>
+<dt>Concurrency</dt><dd>The number of requests in progress at the same time, including requests waiting for work.</dd>
+<dt>Constrained generation</dt><dd>Restricting possible next tokens so the output conforms to a permitted pattern or structure.</dd>
+<dt>Context parallelism</dt><dd>Dividing positions in a sequence across devices and communicating the information needed across those positions.</dd>
+<dt>Context window</dt><dd>The span of token positions supported for one input and its continuation.</dd>
+<dt>Continued pretraining</dt><dd>Further next-token training of an existing model on a chosen text mixture.</dd>
+<dt>Continuous batching</dt><dd>Reconsidering active batch membership between iterations as requests finish and arrive.</dd>
+<dt>Corpus</dt><dd>A collection of documents or other examples used to develop a model.</dd>
+<dt>Cosine similarity</dt><dd>A measure of alignment between the directions of two numerical representations.</dd>
+<dt>CPU</dt><dd>Central processing unit. A general-purpose processor that can host the application and can also execute models.</dd>
+<dt>cuBLAS</dt><dd>NVIDIA's GPU library for basic linear algebra operations.</dd>
+<dt>CUDA</dt><dd>NVIDIA's platform for running computation on its GPUs, including kernels and libraries used by a model.</dd>
+<dt>cuDNN</dt><dd>NVIDIA's CUDA Deep Neural Network library for optimized neural-network operations.</dd>
+<dt>Data loader</dt><dd>Software that reads examples, forms batches and delivers them to a training run.</dd>
+<dt>Data parallelism</dt><dd>Training model replicas on different examples and combining their gradient contributions.</dd>
+<dt>Decode</dt><dd>The generation phase in which a model processes newly selected tokens to score subsequent positions.</dd>
+<dt>Decoder</dt><dd>In a causal language model, the stack that builds representations used to predict the next token. Also a component that turns an encoded representation into an output, such as pixels, in other architectures.</dd>
+<dt>Dense model</dt><dd>Here, a model whose tokens use the same feed-forward weights within a layer.</dd>
+<dt>Dequantization</dt><dd>Interpreting a stored low-precision code to recover the approximate value it represents.</dd>
+<dt>Diarization</dt><dd>Estimating which speaker was active at which time in an audio recording.</dd>
+<dt>Disaggregated serving</dt><dd>Placing prompt processing and generation on separate workers that hand off or share request state.</dd>
+<dt>Distillation</dt><dd>Training a student model to imitate a teacher's outputs or predictions.</dd>
+<dt>DPO</dt><dd>Direct preference optimization. Training on preferred and rejected replies, typically relative to a reference policy.</dd>
+<dt>E4M3 and E5M2</dt><dd>FP8 encodings with different allocations of exponent and fraction bits. E5M2 has wider range and E4M3 has finer precision.</dd>
+<dt>EAGLE</dt><dd>A family of speculative decoding methods. The original method uses learned model features and token information to draft continuations.</dd>
+<dt>Embedding</dt><dd>A learned numerical representation. It can describe a token at model input or a passage for retrieval.</dd>
+<dt>Encoder</dt><dd>A component that converts input, such as a passage, image or recording, into features another component can use.</dd>
+<dt>End-to-end latency</dt><dd>Elapsed time from a defined request start through a defined completion boundary.</dd>
+<dt>Epoch</dt><dd>One pass through a finite collection of training examples.</dd>
+<dt>Expert parallelism</dt><dd>Placing experts on different workers and sending tokens to the workers selected by a router.</dd>
+<dt>Feed-forward network</dt><dd>The part of a transformer layer that transforms each position's description separately.</dd>
+<dt>FlashAttention</dt><dd>A family of attention algorithms that tile computation to reduce intermediate reads and writes to device memory.</dd>
+<dt>Floating point</dt><dd>A number representation that allocates bits to range and to precision within that range.</dd>
+<dt>Forward pass</dt><dd>Running the current model on inputs to compute outputs and the intermediate values needed along the way.</dd>
+<dt>FP16 and FP32</dt><dd>Sixteen-bit and thirty-two-bit floating-point formats used for model computation and storage.</dd>
+<dt>FP4, FP6 and FP8</dt><dd>Families of four-, six- and eight-bit floating-point formats. Exact encodings, scaling and device support vary.</dd>
+<dt>Fully sharded data parallelism</dt><dd>A data-parallel strategy that partitions model state among workers and gathers the needed weights for computation.</dd>
+<dt>GGUF</dt><dd>A file format for model metadata and tensors, including multiple supported low-precision layouts.</dd>
+<dt>Goodput</dt><dd>The rate of useful completions that meet the stated quality or service criteria.</dd>
+<dt>GPTQ</dt><dd>A post-training weight quantization method that compensates for rounding using information from calibration inputs.</dd>
+<dt>GPU</dt><dd>Graphics processing unit. A processor that can run many operations in parallel.</dd>
+<dt>GQA</dt><dd>Grouped-query attention. Several query heads share each key and value head.</dd>
+<dt>Gradient</dt><dd>A signal describing how a small local change in a trainable parameter would affect the loss.</dd>
+<dt>Gradient accumulation</dt><dd>Combining gradient contributions from multiple smaller batches before taking one optimizer step.</dd>
+<dt>Gradient clipping</dt><dd>Bounding the size of a gradient to limit unusually large signals during an update.</dd>
+<dt>Graph capture</dt><dd>Recording a compatible sequence of device operations so its launches can be replayed efficiently.</dd>
+<dt>Greedy decoding</dt><dd>Selecting the highest-scoring allowed next token at each step.</dd>
+<dt>gRPC</dt><dd>A remote procedure call framework that supports single messages and streams between clients and services.</dd>
+<dt>HBM</dt><dd>High-bandwidth memory. Large, high-bandwidth device memory used on many accelerators.</dd>
+<dt>Inference</dt><dd>Using an existing model to compute an output for a request.</dd>
+<dt>InfiniBand</dt><dd>A network technology used for high-speed communication between servers.</dd>
+<dt>INT4 and INT8</dt><dd>Four-bit and eight-bit integer representations. Quantization scales give their codes model-specific meaning.</dd>
+<dt>ITL</dt><dd>Inter-token latency. A time gap between consecutive output tokens at a stated observation point.</dd>
+<dt>JSON</dt><dd>JavaScript Object Notation, a structured text format. A schema can describe which structures and values are allowed.</dd>
+<dt>Kernel</dt><dd>A program that executes an operation or part of an operation on a device.</dd>
+<dt>Kernel fusion</dt><dd>Combining compatible operations to reduce launches or avoid storing and reloading intermediate results.</dd>
+<dt>KV cache</dt><dd>Key-value cache. The computed keys and values retained by attention layers for a sequence.</dd>
+<dt>Latent</dt><dd>A numerical representation in which a model can work before producing an output such as pixels.</dd>
+<dt>Latent diffusion</dt><dd>Generating media by repeatedly refining a noisy latent representation under a conditioning signal.</dd>
+<dt>Layer</dt><dd>A stage of model computation that transforms the descriptions it receives.</dd>
+<dt>Learning rate</dt><dd>A setting controlling the size of an optimizer's updates.</dd>
+<dt>Learning-rate schedule</dt><dd>The plan for varying the learning rate over training, such as warming it up and then decreasing it.</dd>
+<dt>LLM</dt><dd>Large language model. A model trained on sequences that can score or generate tokens from context.</dd>
+<dt>Logits</dt><dd>Scores assigned to possible outputs before conversion into probabilities.</dd>
+<dt>Lookahead decoding</dt><dd>A method that constructs candidate continuations using parallel guesses and verifies them against the model.</dd>
+<dt>LoRA</dt><dd>Low-rank adaptation. Learning small additional parameters at selected layers while freezing the base weights.</dd>
+<dt>Loss</dt><dd>A numerical penalty measuring how a model's predictions compare with training targets.</dd>
+<dt>Medusa</dt><dd>A speculative generation approach that uses additional prediction heads to propose continuations for verification.</dd>
+<dt>MIG</dt><dd>Multi-Instance GPU. A supported GPU partitioning mode that gives instances dedicated portions of compute and memory resources.</dd>
+<dt>Mixed precision</dt><dd>Using different numeric precisions for different operations or stored state.</dd>
+<dt>MoE</dt><dd>Mixture of experts. A design that routes each token through selected expert networks.</dd>
+<dt>MQA</dt><dd>Multi-query attention. All query heads in a layer share one key head and one value head.</dd>
+<dt>Multi-head attention</dt><dd>Attention with several learned heads operating on representations at each position.</dd>
+<dt>MXFP4</dt><dd>Microscaling four-bit floating point with blocks of 32 values sharing a power-of-two scale.</dd>
+<dt>N-gram</dt><dd>A sequence of consecutive tokens. A proposer can match one against earlier text to suggest the next tokens.</dd>
+<dt>NF4</dt><dd>NormalFloat 4. A four-bit code set designed for weights with an approximately normal distribution.</dd>
+<dt>Normalization</dt><dd>Adjusting the scale of values within a layer to keep computation well behaved.</dd>
+<dt>NVFP4</dt><dd>NVIDIA's four-bit floating-point format with local scales for blocks of 16 values and another scale for the tensor.</dd>
+<dt>NVLink</dt><dd>NVIDIA interconnect technology for high-bandwidth device communication.</dd>
+<dt>Offload</dt><dd>Moving state from device memory to another tier and retrieving it when needed.</dd>
+<dt>ONNX</dt><dd>Open Neural Network Exchange. A format for representing model operations and tensors.</dd>
+<dt>Optimizer</dt><dd>The rule that turns gradients and any retained update history into parameter changes.</dd>
+<dt>Outlier</dt><dd>A value much larger or smaller than most others in the relevant group.</dd>
+<dt>Overfitting</dt><dd>Improved fit to training examples accompanied by poor generalization to new examples.</dd>
+<dt>Packing</dt><dd>Putting parts of several examples in one sequence to improve use of available positions.</dd>
+<dt>Padding</dt><dd>Filler added to align example lengths. It needs appropriate treatment in attention and scoring.</dd>
+<dt>Paged cache</dt><dd>A cache whose logical token blocks can reside in non-contiguous physical storage.</dd>
+<dt>Parallelism</dt><dd>Dividing simultaneous work across devices, for example by examples, layer operations or sequence positions.</dd>
+<dt>PCIe</dt><dd>Peripheral Component Interconnect Express. A link used between components such as the host and a discrete GPU.</dd>
+<dt>Percentile</dt><dd>A position in an ordered set of observations. A high latency percentile emphasizes the slower requests.</dd>
+<dt>Perplexity</dt><dd>A summary of uncertainty about observed tokens, interpreted under a fixed tokenization and scoring procedure.</dd>
+<dt>Pipeline parallelism</dt><dd>Placing successive groups of layers on different devices and passing intermediate results between them.</dd>
+<dt>Policy</dt><dd>In generation, the rule that determines which tokens a model chooses in context.</dd>
+<dt>Pooling</dt><dd>Combining several position-level features into a single representation.</dd>
+<dt>PPO</dt><dd>Proximal policy optimization. A reinforcement learning method that limits how aggressively a policy changes.</dd>
+<dt>Prefetching</dt><dd>Preparing future data before it is needed, for example the next training batch.</dd>
+<dt>Prefill</dt><dd>Processing known input positions to establish request state and the scores for the first output choice.</dd>
+<dt>Prefix caching</dt><dd>Retaining eligible state for a matching beginning of a sequence so later requests can reuse prompt work.</dd>
+<dt>Pretraining</dt><dd>Training a base model on a broad mixture of examples before task-specific adaptation.</dd>
+<dt>Prompt</dt><dd>The input supplied to a model for a request, including any inserted instructions or retrieved context.</dd>
+<dt>PTQ</dt><dd>Post-training quantization. Converting an already trained model to a lower-precision representation.</dd>
+<dt>QAT</dt><dd>Quantization-aware training. Simulating the effect of a target representation during training so weights can adapt.</dd>
+<dt>QLoRA</dt><dd>Quantized low-rank adaptation. Training adapters with a frozen quantized base model.</dd>
+<dt>Quantization</dt><dd>Mapping numbers to a smaller set of representable values.</dd>
+<dt>Query, key and value</dt><dd>Three features used by attention. The query and keys determine how strongly to combine the values.</dd>
+<dt>RAG</dt><dd>Retrieval-augmented generation. Finding relevant evidence and supplying it as context for generation.</dd>
+<dt>Real-time factor</dt><dd>Processing duration compared with the duration of audio produced or consumed.</dd>
+<dt>Replica</dt><dd>A serving copy able to process a request. A copy may span several devices.</dd>
+<dt>Residual connection</dt><dd>Adding a layer contribution to the representation already traveling through a network.</dd>
+<dt>Reward model</dt><dd>A model trained to score outputs, for example using human preferences.</dd>
+<dt>RLHF</dt><dd>Reinforcement learning from human feedback. Using feedback-derived rewards to train a response policy.</dd>
+<dt>RoPE</dt><dd>Rotary position embeddings. A method that introduces positional information into queries and keys.</dd>
+<dt>Safetensors</dt><dd>A file format for storing named tensors.</dd>
+<dt>Sampling</dt><dd>Drawing the next token according to a distribution over possible choices.</dd>
+<dt>Scale</dt><dd>In quantization, information that relates stored codes to represented magnitudes.</dd>
+<dt>Scheduler</dt><dd>In serving, the component selecting work for the next iteration. In diffusion, the rule guiding successive denoising steps.</dd>
+<dt>SFT</dt><dd>Supervised fine-tuning. Adapting a model with task-specific examples of desired outputs.</dd>
+<dt>Sliding-window attention</dt><dd>Restricting direct attention in a layer to a bounded span of recent positions.</dd>
+<dt>SLO</dt><dd>Service-level objective. A stated target such as an upper limit on a chosen latency percentile.</dd>
+<dt>SmoothQuant</dt><dd>A quantization method that redistributes scale between weights and activations to make low-precision inference easier.</dd>
+<dt>Softmax</dt><dd>A transformation that turns a set of scores into probabilities that sum to one.</dd>
+<dt>Spectrogram</dt><dd>A description of sound energy across frequencies as it changes over time.</dd>
+<dt>Speculative decoding</dt><dd>Drafting possible continuations and verifying them with a target model to advance multiple positions when possible.</dd>
+<dt>SRAM</dt><dd>Static random-access memory. Fast memory used in small on-chip storage structures.</dd>
+<dt>SSE</dt><dd>Server-sent events. An HTTP response stream carrying events from a server to a client.</dd>
+<dt>Streaming</dt><dd>Delivering parts of a result before the full result is ready.</dd>
+<dt>Symmetric quantization</dt><dd>Quantization using a representable range typically centered on zero.</dd>
+<dt>Teacher forcing</dt><dd>Using known earlier target tokens as context while training predictions for later tokens.</dd>
+<dt>Temperature</dt><dd>A setting that concentrates or spreads the next-token probability distribution before sampling.</dd>
+<dt>Tensor</dt><dd>An array of values organized along one or more dimensions.</dd>
+<dt>Tensor parallelism</dt><dd>Dividing computations within a layer across devices and combining their partial results.</dd>
+<dt>Test split</dt><dd>Data held back to assess the selected model after development choices have been made.</dd>
+<dt>Throughput</dt><dd>Work completed per unit of time, such as total output tokens per second across a service.</dd>
+<dt>Token</dt><dd>A vocabulary unit used to represent text. One token can correspond to a word, a fragment or bytes.</dd>
+<dt>Tokenizer</dt><dd>A component that maps between text and model-specific token IDs.</dd>
+<dt>Top-k</dt><dd>Keeping a fixed number of high-scoring token candidates before sampling.</dd>
+<dt>Top-p</dt><dd>Keeping enough high-scoring candidates to reach a cumulative probability threshold before sampling.</dd>
+<dt>Training split</dt><dd>Examples used to compute updates to a model's trainable parameters.</dd>
+<dt>Transformer</dt><dd>A model architecture that repeatedly mixes information using attention and transforms features within layers.</dd>
+<dt>TTFT</dt><dd>Time to first token. Elapsed time from a defined request start to the first output token at the observation point.</dd>
+<dt>TTS</dt><dd>Text-to-speech synthesis. Producing spoken audio from text.</dd>
+<dt>VAE</dt><dd>Variational autoencoder. A learned encoder and decoder used, for example, to move between images and a compact latent space.</dd>
+<dt>Validation split</dt><dd>Data used to assess a developing model and guide choices without directly updating weights from those examples.</dd>
+<dt>VLM</dt><dd>Vision-language model. A model that connects visual inputs with language representations or outputs.</dd>
+<dt>Vocoder</dt><dd>A component that produces audio samples from a representation such as a spectrogram.</dd>
+<dt>WebSocket</dt><dd>A protocol for sending messages in both directions over an open connection.</dd>
+<dt>Weight</dt><dd>A learned parameter that helps determine how a model transforms an input.</dd>
+<dt>Zero point</dt><dd>In an affine integer quantizer, the code associated with the real value zero.</dd>
+</dl>
+    </section>
+    <section id="references"><h2>Official references</h2>
+<h3>Model inputs and architecture</h3>
+<ol>
+<li>For the steps between text and IDs, read <a href="https://huggingface.co/learn/llm-course/chapter2/4">Hugging Face on tokenizers</a>.</li>
+<li>For role markers and generation prompts, see <a href="https://huggingface.co/docs/transformers/chat_templating">Hugging Face on chat templates</a>.</li>
+<li>For causal visibility, residual paths and attention heads, see <a href="https://proceedings.neurips.cc/paper/2017/hash/3f5ee243547dee91fbd053c1c4a845aa-Abstract.html">the original Transformer paper</a> and <a href="https://huggingface.co/learn/llm-course/chapter1/4">Hugging Face on transformer architectures</a>.</li>
+<li>For examples of rotary positions, local attention, shared key and value heads and expert routing, read the model documentation for <a href="https://huggingface.co/docs/transformers/model_doc/llama">Llama</a>, <a href="https://huggingface.co/docs/transformers/model_doc/mistral">Mistral</a> and <a href="https://huggingface.co/docs/transformers/model_doc/mixtral">Mixtral</a>.</li>
+</ol>
+<h3>Data, updates and distributed training</h3>
+<ol>
+<li>For repeated documents, see <a href="https://docs.nvidia.com/nemo/curator/latest/curate-text/process-data/deduplication/index.html">NVIDIA NeMo Curator on deduplication</a>. For example boundaries and padding, see <a href="https://docs.nvidia.com/nemo/megatron-bridge/latest/training/packed-sequences.html">NVIDIA Megatron Bridge on packed sequences</a>.</li>
+<li>Follow next-token targets and weight updates in <a href="https://huggingface.co/docs/transformers/tasks/language_modeling">Hugging Face on causal language modeling</a> and <a href="https://docs.pytorch.org/tutorials/beginner/basics/optimization_tutorial.html">PyTorch on optimization</a>.</li>
+<li>Compare <a href="https://docs.pytorch.org/docs/stable/checkpoint.html">PyTorch activation checkpointing</a> with <a href="https://docs.pytorch.org/tutorials/beginner/saving_loading_models.html">PyTorch on saving a training checkpoint</a>.</li>
+<li>For input stalls and changing the size of updates, see <a href="https://docs.pytorch.org/docs/stable/data.html">PyTorch data loading</a>, <a href="https://docs.pytorch.org/docs/stable/generated/torch.nn.utils.clip_grad_norm_.html">gradient clipping</a> and <a href="https://huggingface.co/docs/transformers/main_classes/optimizer_schedules">Hugging Face training schedules</a>.</li>
+<li>For choices of what to split, see <a href="https://docs.nvidia.com/megatron-core/developer-guide/latest/user-guide/parallelism-guide.html">NVIDIA Megatron Core parallelism</a>, <a href="https://docs.pytorch.org/tutorials/intermediate/FSDP_tutorial.html">PyTorch fully sharded data parallelism</a> and <a href="https://developer.nvidia.com/nccl">NVIDIA collective communication</a>.</li>
+</ol>
+<h3>Adaptation and evaluation</h3>
+<ol>
+<li>Compare <a href="https://huggingface.co/docs/trl/sft_trainer">Hugging Face supervised fine-tuning</a> with <a href="https://huggingface.co/docs/peft/developer_guides/lora">low-rank adaptation</a>.</li>
+<li>Compare preference-pair training and reward-driven updates in <a href="https://huggingface.co/docs/trl/dpo_trainer">Hugging Face on DPO</a> and <a href="https://huggingface.co/docs/trl/main/en/ppo_trainer">PPO</a>.</li>
+<li>For teacher probabilities and the student objective, see <a href="https://docs.pytorch.org/tutorials/beginner/knowledge_distillation_tutorial.html">PyTorch on knowledge distillation</a>.</li>
+<li>For tokenization and context effects on language model scores, see <a href="https://huggingface.co/docs/transformers/perplexity">Hugging Face on perplexity</a>.</li>
+</ol>
+<h3>Prompt processing, attention and token choice</h3>
+<ol>
+<li>Follow the cache through successive model calls in <a href="https://huggingface.co/docs/transformers/cache_explanation">Hugging Face on caching</a> and <a href="https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/">NVIDIA on inference phases</a>.</li>
+<li>Compare <a href="https://huggingface.co/docs/text-generation-inference/conceptual/flash_attention">FlashAttention</a>, <a href="https://huggingface.co/docs/text-generation-inference/conceptual/paged_attention">paged attention</a>, <a href="https://docs.vllm.ai/en/stable/design/v1/prefix_caching.html">prefix block reuse in vLLM</a> and <a href="https://huggingface.co/docs/transformers/kv_cache">cache storage options in Transformers</a>.</li>
+<li>For token selection and output constraints, see <a href="https://huggingface.co/docs/transformers/generation_strategies">Hugging Face generation strategies</a>, <a href="https://huggingface.co/docs/transformers/main_classes/text_generation">generation parameters</a> and <a href="https://docs.vllm.ai/en/latest/features/structured_outputs/">vLLM structured outputs</a>.</li>
+<li>For proposed tokens and target verification, compare <a href="https://docs.vllm.ai/en/stable/features/spec_decode/">vLLM speculative decoding</a>, <a href="https://github.com/FasterDecoding/Medusa">Medusa</a>, <a href="https://arxiv.org/abs/2401.15077">the EAGLE method</a> and <a href="https://www.lmsys.org/blog/2023-11-21-lookahead-decoding">lookahead decoding</a>.</li>
+</ol>
+<h3>Hardware and quantization</h3>
+<ol>
+<li>For the distinction between capacity, transfers and arithmetic, see <a href="https://docs.nvidia.com/deeplearning/performance/dl-performance-gpu-background/index.html">NVIDIA GPU performance fundamentals</a> and <a href="https://docs.nvidia.com/datacenter/tesla/mig-user-guide/introduction.html">NVIDIA GPU partitioning</a>.</li>
+<li>For codes, scaling, calibration and granularity, see <a href="https://huggingface.co/docs/transformers/quantization/concept_guide">Hugging Face quantization concepts</a>.</li>
+<li>Compare <a href="https://huggingface.co/docs/transformers/quantization/awq">AWQ</a>, <a href="https://huggingface.co/docs/transformers/quantization/gptq">GPTQ</a> and <a href="https://github.com/mit-han-lab/smoothquant">SmoothQuant</a>. For rounding during learning, see <a href="https://pytorch.org/blog/quantization-aware-training/">PyTorch on quantization-aware training</a>.</li>
+<li>For range and precision choices, read <a href="https://arxiv.org/abs/2209.05433">the FP8 format proposal</a> and <a href="https://developer.nvidia.com/blog/introducing-nvfp4-for-efficient-and-accurate-low-precision-inference/">NVIDIA on NVFP4 and MXFP4</a>.</li>
+<li>For the frozen weights in adapter training, see <a href="https://huggingface.co/docs/transformers/quantization/bitsandbytes">Hugging Face on NF4 and QLoRA</a>.</li>
+</ol>
+<h3>Execution, scheduling and operations</h3>
+<ol>
+<li>Compare the information saved in <a href="https://huggingface.co/docs/safetensors/index">Safetensors</a>, <a href="https://huggingface.co/docs/transformers/en/gguf">GGUF</a> and <a href="https://onnx.ai/onnx/intro/concepts.html">ONNX</a>.</li>
+<li>For optimized implementations, see <a href="https://developer.nvidia.com/cublas">NVIDIA cuBLAS</a>, <a href="https://developer.nvidia.com/cudnn">cuDNN</a> and <a href="https://docs.nvidia.com/deeplearning/tensorrt/latest/performance/best-practices.html">TensorRT on fusion and graph capture</a>.</li>
+<li>For serving engines and scheduling, see <a href="https://docs.sglang.ai/">SGLang</a>, <a href="https://docs.vllm.ai/en/stable/configuration/optimization/">vLLM on chunked prefill</a> and <a href="https://docs.nvidia.com/dynamo/v1.2.1/user-guides/disaggregated-serving">NVIDIA Dynamo on disaggregated serving</a>.</li>
+<li>For timing boundaries, capacity signals and idle workers, see <a href="https://docs.nvidia.com/nim/benchmarking/llm/latest/metrics.html">NVIDIA inference benchmark metrics</a>, <a href="https://docs.nvidia.com/dynamo/v1.5.0/knowledge-base/modular-components/planner/overview">Dynamo capacity planning</a> and <a href="https://knative.dev/docs/serving/autoscaling/scale-to-zero/">Knative on scaling to zero</a>.</li>
+<li>For transport semantics and deployment revisions, see <a href="https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events">MDN on server-sent events</a>, <a href="https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API">WebSockets</a>, <a href="https://grpc.io/docs/what-is-grpc/core-concepts/">gRPC streaming</a> and <a href="https://kubernetes.io/docs/concepts/workloads/controllers/deployment/">Kubernetes Deployments</a>.</li>
+</ol>
+<h3>Multimodal systems and retrieval</h3>
+<ol>
+<li>For visual features and sampled video frames, see <a href="https://huggingface.co/docs/transformers/en/model_doc/llava">Hugging Face on LLaVA</a> and <a href="https://huggingface.co/docs/transformers/tasks/video_text_to_text">video-to-text models</a>.</li>
+<li>For comparing passage representations, see <a href="https://www.sbert.net/docs/sentence_transformer/usage/semantic_textual_similarity.html">Sentence Transformers on semantic similarity</a>.</li>
+<li>Compare <a href="https://huggingface.co/docs/transformers/en/model_doc/whisper">Whisper speech recognition</a>, <a href="https://docs.nvidia.com/nemo/labs-voice-agent/about/core-concepts/speech-pipeline/speaker-diarization">NVIDIA speaker diarization</a> and <a href="https://huggingface.co/docs/transformers/en/model_doc/speecht5">SpeechT5 synthesis</a>.</li>
+<li>For image and video denoising, see <a href="https://huggingface.co/docs/diffusers/en/using-diffusers/write_own_pipeline">Hugging Face on diffusion pipelines</a> and <a href="https://huggingface.co/docs/diffusers/api/pipelines/hunyuan_video">the HunyuanVideo pipeline</a>.</li>
+</ol>
+
+    </section>
+  </main>
+</div>
+</body>
+</html>

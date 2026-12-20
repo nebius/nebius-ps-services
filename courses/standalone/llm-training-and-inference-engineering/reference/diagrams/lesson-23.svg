@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 322" role="img" aria-labelledby="fig-23-t fig-23-d" font-family="system-ui, sans-serif">
+<title id="fig-23-t">The path from saved numbers to execution</title>
+<desc id="fig-23-d">Checkpoint and configuration. Specify weights and model structure. Runtime and engine. Select implementations and schedule work. Device kernels. Read the numbers and perform operations.</desc>
+<rect x="4" y="6" width="302" height="106" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Checkpoint and</text>
+<text x="15" y="52" font-size="18" font-weight="650" fill="#193f45">configuration</text>
+<text x="15" y="74" font-size="17" fill="#24343d">Specify weights and model</text>
+<text x="15" y="95" font-size="17" fill="#24343d">structure.</text>
+<path d="M155 114 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="130" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="154" font-size="18" font-weight="650" fill="#193f45">Runtime and engine</text>
+<text x="15" y="176" font-size="17" fill="#24343d">Select implementations and</text>
+<text x="15" y="197" font-size="17" fill="#24343d">schedule work.</text>
+<path d="M155 216 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="232" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="256" font-size="18" font-weight="650" fill="#193f45">Device kernels</text>
+<text x="15" y="278" font-size="17" fill="#24343d">Read the numbers and perform</text>
+<text x="15" y="299" font-size="17" fill="#24343d">operations.</text>
+</svg>

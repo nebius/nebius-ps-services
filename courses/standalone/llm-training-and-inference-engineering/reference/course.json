@@ -1,0 +1,316 @@
+{
+  "title": "LLM Training and Inference Engineering",
+  "estimated_guided_hours": 5,
+  "subjects": [
+    {
+      "first": 1,
+      "title": "The model and its input"
+    },
+    {
+      "first": 4,
+      "title": "How training works"
+    },
+    {
+      "first": 9,
+      "title": "Adaptation and evaluation"
+    },
+    {
+      "first": 12,
+      "title": "From prompt to generated text"
+    },
+    {
+      "first": 18,
+      "title": "Hardware and data movement"
+    },
+    {
+      "first": 19,
+      "title": "Quantization, step by step"
+    },
+    {
+      "first": 23,
+      "title": "Running a service"
+    },
+    {
+      "first": 28,
+      "title": "Beyond text"
+    },
+    {
+      "first": 30,
+      "title": "Putting it together"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "lesson-01",
+      "title": "What changes when a model learns?"
+    },
+    {
+      "id": "lesson-02",
+      "title": "How text becomes an ordered input"
+    },
+    {
+      "id": "lesson-03",
+      "title": "How a word acquires context"
+    },
+    {
+      "id": "lesson-04",
+      "title": "How documents become training examples"
+    },
+    {
+      "id": "lesson-05",
+      "title": "A prediction becomes a weight update"
+    },
+    {
+      "id": "lesson-06",
+      "title": "What a training run needs to remember"
+    },
+    {
+      "id": "lesson-07",
+      "title": "Reading the progress of a training run"
+    },
+    {
+      "id": "lesson-08",
+      "title": "Sharing training across devices"
+    },
+    {
+      "id": "lesson-09",
+      "title": "Teaching a base model a task"
+    },
+    {
+      "id": "lesson-10",
+      "title": "Learning from preferences and from a teacher"
+    },
+    {
+      "id": "lesson-11",
+      "title": "Choosing evidence that a model learned the task"
+    },
+    {
+      "id": "lesson-12",
+      "title": "Prefill turns a prompt into reusable state"
+    },
+    {
+      "id": "lesson-13",
+      "title": "Decode grows one sequence"
+    },
+    {
+      "id": "lesson-14",
+      "title": "What makes a long context expensive?"
+    },
+    {
+      "id": "lesson-15",
+      "title": "Where cached prompt state lives"
+    },
+    {
+      "id": "lesson-16",
+      "title": "Choosing a token from the scores"
+    },
+    {
+      "id": "lesson-17",
+      "title": "When guessing ahead saves work"
+    },
+    {
+      "id": "lesson-18",
+      "title": "When moving numbers takes longer than using them"
+    },
+    {
+      "id": "lesson-19",
+      "title": "Quantization begins with a coarser set of values"
+    },
+    {
+      "id": "lesson-20",
+      "title": "Choosing what gets rounded and at what scale"
+    },
+    {
+      "id": "lesson-21",
+      "title": "How quantizers protect important information"
+    },
+    {
+      "id": "lesson-22",
+      "title": "Matching low-precision formats to the device"
+    },
+    {
+      "id": "lesson-23",
+      "title": "What runs when a model file is opened?"
+    },
+    {
+      "id": "lesson-24",
+      "title": "Sharing a worker among short and long requests"
+    },
+    {
+      "id": "lesson-25",
+      "title": "Placing a model and its requests across workers"
+    },
+    {
+      "id": "lesson-26",
+      "title": "Measuring the wait a reader experiences"
+    },
+    {
+      "id": "lesson-27",
+      "title": "Keeping a service responsive through change"
+    },
+    {
+      "id": "lesson-28",
+      "title": "When the input is an image, a video or a search query"
+    },
+    {
+      "id": "lesson-29",
+      "title": "From speech to text and from text to sound or pictures"
+    },
+    {
+      "id": "lesson-30",
+      "title": "A decision from prompt to passenger"
+    }
+  ],
+  "diagrams": [
+    {
+      "lesson": "lesson-01",
+      "path": "reference/diagrams/lesson-01.svg",
+      "caption": "Two ways a station name can affect an answer"
+    },
+    {
+      "lesson": "lesson-02",
+      "path": "reference/diagrams/lesson-02.svg",
+      "caption": "From a prompt to three starting representations"
+    },
+    {
+      "lesson": "lesson-03",
+      "path": "reference/diagrams/lesson-03.svg",
+      "caption": "One layer updates the description of bank"
+    },
+    {
+      "lesson": "lesson-04",
+      "path": "reference/diagrams/lesson-04.svg",
+      "caption": "Preparing a fair test of station notices"
+    },
+    {
+      "lesson": "lesson-05",
+      "path": "reference/diagrams/lesson-05.svg",
+      "caption": "The moment when learning changes the model"
+    },
+    {
+      "lesson": "lesson-06",
+      "path": "reference/diagrams/lesson-06.svg",
+      "caption": "Two uses of the word checkpoint"
+    },
+    {
+      "lesson": "lesson-07",
+      "path": "reference/diagrams/lesson-07.svg",
+      "caption": "Two observations that call for different changes"
+    },
+    {
+      "lesson": "lesson-08",
+      "path": "reference/diagrams/lesson-08.svg",
+      "caption": "Two reasons to use several GPUs"
+    },
+    {
+      "lesson": "lesson-09",
+      "path": "reference/diagrams/lesson-09.svg",
+      "caption": "Two kinds of adaptation data"
+    },
+    {
+      "lesson": "lesson-10",
+      "path": "reference/diagrams/lesson-10.svg",
+      "caption": "Two signals for changing a response policy"
+    },
+    {
+      "lesson": "lesson-11",
+      "path": "reference/diagrams/lesson-11.svg",
+      "caption": "A test that can reveal an important mistake"
+    },
+    {
+      "lesson": "lesson-12",
+      "path": "reference/diagrams/lesson-12.svg",
+      "caption": "One prompt, two useful results from prefill"
+    },
+    {
+      "lesson": "lesson-13",
+      "path": "reference/diagrams/lesson-13.svg",
+      "caption": "What goes in and what comes out at each step"
+    },
+    {
+      "lesson": "lesson-14",
+      "path": "reference/diagrams/lesson-14.svg",
+      "caption": "Two different changes to attention"
+    },
+    {
+      "lesson": "lesson-15",
+      "path": "reference/diagrams/lesson-15.svg",
+      "caption": "A shared beginning with two different endings"
+    },
+    {
+      "lesson": "lesson-16",
+      "path": "reference/diagrams/lesson-16.svg",
+      "caption": "Two filters on the same ranked candidates"
+    },
+    {
+      "lesson": "lesson-17",
+      "path": "reference/diagrams/lesson-17.svg",
+      "caption": "A mismatch ends the usable draft prefix"
+    },
+    {
+      "lesson": "lesson-18",
+      "path": "reference/diagrams/lesson-18.svg",
+      "caption": "Two different measurements on the same device"
+    },
+    {
+      "lesson": "lesson-19",
+      "path": "reference/diagrams/lesson-19.svg",
+      "caption": "Reading a rounded value"
+    },
+    {
+      "lesson": "lesson-20",
+      "path": "reference/diagrams/lesson-20.svg",
+      "caption": "One outlier under two scaling choices"
+    },
+    {
+      "lesson": "lesson-21",
+      "path": "reference/diagrams/lesson-21.svg",
+      "caption": "Two chances to account for rounding"
+    },
+    {
+      "lesson": "lesson-22",
+      "path": "reference/diagrams/lesson-22.svg",
+      "caption": "From a precision label to a defensible choice"
+    },
+    {
+      "lesson": "lesson-23",
+      "path": "reference/diagrams/lesson-23.svg",
+      "caption": "The path from saved numbers to execution"
+    },
+    {
+      "lesson": "lesson-24",
+      "path": "reference/diagrams/lesson-24.svg",
+      "caption": "A slot becomes useful again"
+    },
+    {
+      "lesson": "lesson-25",
+      "path": "reference/diagrams/lesson-25.svg",
+      "caption": "Two layouts for the same serving model"
+    },
+    {
+      "lesson": "lesson-26",
+      "path": "reference/diagrams/lesson-26.svg",
+      "caption": "One invented client trace"
+    },
+    {
+      "lesson": "lesson-27",
+      "path": "reference/diagrams/lesson-27.svg",
+      "caption": "A safe way to introduce a new revision"
+    },
+    {
+      "lesson": "lesson-28",
+      "path": "reference/diagrams/lesson-28.svg",
+      "caption": "Two possible outputs from an encoder"
+    },
+    {
+      "lesson": "lesson-29",
+      "path": "reference/diagrams/lesson-29.svg",
+      "caption": "What gets refined or extended?"
+    },
+    {
+      "lesson": "lesson-30",
+      "path": "reference/diagrams/lesson-30.svg",
+      "caption": "One change and a way to disprove it"
+    }
+  ]
+}
