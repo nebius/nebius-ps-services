@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 210" role="img" aria-labelledby="fig-8-t fig-8-d" font-family="system-ui, sans-serif">
+<title id="fig-8-t">Two reasons to use several GPUs</title>
+<desc id="fig-8-d">Examples take too long on one GPU. Replicas work on different examples. One layer is too large. Devices cooperate on pieces of that layer.</desc>
+<rect x="4" y="6" width="302" height="106" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Examples take too long on</text>
+<text x="15" y="52" font-size="18" font-weight="650" fill="#193f45">one GPU</text>
+<text x="15" y="74" font-size="17" fill="#24343d">Replicas work on different</text>
+<text x="15" y="95" font-size="17" fill="#24343d">examples.</text>
+<rect x="4" y="120" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="144" font-size="18" font-weight="650" fill="#193f45">One layer is too large</text>
+<text x="15" y="166" font-size="17" fill="#24343d">Devices cooperate on pieces of</text>
+<text x="15" y="187" font-size="17" fill="#24343d">that layer.</text>
+</svg>

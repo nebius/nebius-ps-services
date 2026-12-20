@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 280" role="img" aria-labelledby="fig-26-t fig-26-d" font-family="system-ui, sans-serif">
+<title id="fig-26-t">One invented client trace</title>
+<desc id="fig-26-d">Send request. Start the client clock. First token at 800 ms. Includes the wait before output begins. Later tokens at 850 and 900 ms. Each observed gap is 50 ms.</desc>
+<rect x="4" y="6" width="302" height="63" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Send request</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Start the client clock.</text>
+<path d="M155 71 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="87" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="111" font-size="18" font-weight="650" fill="#193f45">First token at 800 ms</text>
+<text x="15" y="133" font-size="17" fill="#24343d">Includes the wait before output</text>
+<text x="15" y="154" font-size="17" fill="#24343d">begins.</text>
+<path d="M155 173 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="189" width="302" height="85" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="213" font-size="18" font-weight="650" fill="#193f45">Later tokens at 850 and 900</text>
+<text x="15" y="235" font-size="18" font-weight="650" fill="#193f45">ms</text>
+<text x="15" y="257" font-size="17" fill="#24343d">Each observed gap is 50 ms.</text>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-21-t fig-21-d" font-family="system-ui, sans-serif">
+<title id="fig-21-t">Two chances to account for rounding</title>
+<desc id="fig-21-d">Post-training quantization converts trained weights and may use calibration. Quantization-aware training lets weight updates account for simulated rounding.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">After training</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Convert trained weights.</text>
+<text x="15" y="73" font-size="17" fill="#24343d">Calibrate when needed.</text>
+<rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">During training</text>
+<text x="15" y="144" font-size="17" fill="#24343d">Simulate rounding so updates</text>
+<text x="15" y="165" font-size="17" fill="#24343d">encounter it.</text>
+</svg>

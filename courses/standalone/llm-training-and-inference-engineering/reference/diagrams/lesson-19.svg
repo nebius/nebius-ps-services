@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 258" role="img" aria-labelledby="fig-19-t fig-19-d" font-family="system-ui, sans-serif">
+<title id="fig-19-t">Reading a rounded value</title>
+<desc id="fig-19-d">A surveyed distance of 43 meters is stored as 40 on a map that rounds to the nearest ten meters. Reading that label gives an approximate distance of 40 meters.</desc>
+<rect x="4" y="6" width="302" height="63" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Original distance</text>
+<text x="15" y="52" font-size="17" fill="#24343d">43 meters on the survey</text>
+<path d="M155 71 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="87" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="111" font-size="18" font-weight="650" fill="#193f45">Rounded label</text>
+<text x="15" y="133" font-size="17" fill="#24343d">40 on a map marked every ten</text>
+<text x="15" y="154" font-size="17" fill="#24343d">meters</text>
+<path d="M155 173 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="189" width="302" height="63" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="213" font-size="18" font-weight="650" fill="#193f45">Recovered information</text>
+<text x="15" y="235" font-size="17" fill="#24343d">About 40 meters on this map</text>
+</svg>

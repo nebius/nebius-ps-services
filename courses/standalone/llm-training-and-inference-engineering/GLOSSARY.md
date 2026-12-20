@@ -1,0 +1,181 @@
+# Glossary
+
+- **Activation** — A temporary value computed from an input inside the model. An activation function changes how a layer responds to combinations of features.
+- **Activation checkpointing** — Keeping selected intermediate values and recomputing others during the backward pass to save memory.
+- **Adam** — Adaptive moment estimation. An optimizer that maintains running estimates from gradients to guide weight updates.
+- **Adapter** — A small set of learned parameters used with a base model to adjust its behavior.
+- **Admission control** — The policy deciding which waiting requests can enter active execution.
+- **All-reduce** — A collective operation that combines values from several devices and returns the combined result to each.
+- **ASR** — Automatic speech recognition. A system that converts speech into text.
+- **Asymmetric quantization** — A conversion that can shift the representable range to suit values concentrated on one side of zero.
+- **Attention** — An operation that uses queries and keys to determine how strongly to mix information carried by values.
+- **Attention head** — One learned attention calculation within a layer. Several heads can capture different relationships.
+- **Autoregressive generation** — Producing a sequence one piece at a time, conditioning each new choice on the preceding pieces.
+- **Autoscaling** — Changing the amount of serving capacity in response to demand.
+- **AWQ** — Activation-aware Weight Quantization. A weight quantizer that observes activation patterns to protect important contributions.
+- **Backward pass** — The computation that traces a loss back through the model to calculate gradients. Also called backpropagation.
+- **Bandwidth** — The amount of data a path can move per unit of time.
+- **Batch** — A group of examples or token positions processed together.
+- **Beam search** — Keeping several promising partial sequences as candidates during generation.
+- **BF16** — Bfloat16, a 16-bit floating-point format with a wide range and less precision than FP32.
+- **Bit** — One binary digit. The number of bits in a code limits how many distinct patterns it can represent.
+- **Block scaling** — Using a common scale for a small group of values.
+- **Blue-green deployment** — Preparing two serving environments so traffic can switch between revisions.
+- **Cache eviction** — Releasing retained cache entries to make capacity available for other work.
+- **Calibration** — Using representative inputs to inform choices about numeric ranges or the effect of rounding.
+- **Canary** — A rollout that sends a small part of traffic to a candidate revision before expanding it.
+- **Capacity** — The amount of a resource available, such as memory for weights and active requests.
+- **Causal mask** — A rule that prevents an input position from using positions to its right in a causal decoder.
+- **Chat template** — The formatting rules that convert role-labeled messages into the input sequence expected by a chat model.
+- **Checkpoint** — Saved model state. A checkpoint used for training recovery usually needs more information than weights alone.
+- **Chunked prefill** — Processing a long prompt in portions so the scheduler can interleave other work.
+- **Clipping** — Limiting numbers at a boundary. Quantizers may clip out-of-range values, while training may clip the size of a gradient.
+- **Cold start** — The delay while previously unavailable serving capacity becomes ready for requests.
+- **Compute throughput** — The rate at which a device performs arithmetic.
+- **Concurrency** — The number of requests in progress at the same time, including requests waiting for work.
+- **Constrained generation** — Restricting possible next tokens so the output conforms to a permitted pattern or structure.
+- **Context parallelism** — Dividing positions in a sequence across devices and communicating the information needed across those positions.
+- **Context window** — The span of token positions supported for one input and its continuation.
+- **Continued pretraining** — Further next-token training of an existing model on a chosen text mixture.
+- **Continuous batching** — Reconsidering active batch membership between iterations as requests finish and arrive.
+- **Corpus** — A collection of documents or other examples used to develop a model.
+- **Cosine similarity** — A measure of alignment between the directions of two numerical representations.
+- **CPU** — Central processing unit. A general-purpose processor that can host the application and can also execute models.
+- **cuBLAS** — NVIDIA's GPU library for basic linear algebra operations.
+- **CUDA** — NVIDIA's platform for running computation on its GPUs, including kernels and libraries used by a model.
+- **cuDNN** — NVIDIA's CUDA Deep Neural Network library for optimized neural-network operations.
+- **Data loader** — Software that reads examples, forms batches and delivers them to a training run.
+- **Data parallelism** — Training model replicas on different examples and combining their gradient contributions.
+- **Decode** — The generation phase in which a model processes newly selected tokens to score subsequent positions.
+- **Decoder** — In a causal language model, the stack that builds representations used to predict the next token. Also a component that turns an encoded representation into an output, such as pixels, in other architectures.
+- **Dense model** — Here, a model whose tokens use the same feed-forward weights within a layer.
+- **Dequantization** — Interpreting a stored low-precision code to recover the approximate value it represents.
+- **Diarization** — Estimating which speaker was active at which time in an audio recording.
+- **Disaggregated serving** — Placing prompt processing and generation on separate workers that hand off or share request state.
+- **Distillation** — Training a student model to imitate a teacher's outputs or predictions.
+- **DPO** — Direct preference optimization. Training on preferred and rejected replies, typically relative to a reference policy.
+- **E4M3 and E5M2** — FP8 encodings with different allocations of exponent and fraction bits. E5M2 has wider range and E4M3 has finer precision.
+- **EAGLE** — A family of speculative decoding methods. The original method uses learned model features and token information to draft continuations.
+- **Embedding** — A learned numerical representation. It can describe a token at model input or a passage for retrieval.
+- **Encoder** — A component that converts input, such as a passage, image or recording, into features another component can use.
+- **End-to-end latency** — Elapsed time from a defined request start through a defined completion boundary.
+- **Epoch** — One pass through a finite collection of training examples.
+- **Expert parallelism** — Placing experts on different workers and sending tokens to the workers selected by a router.
+- **Feed-forward network** — The part of a transformer layer that transforms each position's description separately.
+- **FlashAttention** — A family of attention algorithms that tile computation to reduce intermediate reads and writes to device memory.
+- **Floating point** — A number representation that allocates bits to range and to precision within that range.
+- **Forward pass** — Running the current model on inputs to compute outputs and the intermediate values needed along the way.
+- **FP16 and FP32** — Sixteen-bit and thirty-two-bit floating-point formats used for model computation and storage.
+- **FP4, FP6 and FP8** — Families of four-, six- and eight-bit floating-point formats. Exact encodings, scaling and device support vary.
+- **Fully sharded data parallelism** — A data-parallel strategy that partitions model state among workers and gathers the needed weights for computation.
+- **GGUF** — A file format for model metadata and tensors, including multiple supported low-precision layouts.
+- **Goodput** — The rate of useful completions that meet the stated quality or service criteria.
+- **GPTQ** — A post-training weight quantization method that compensates for rounding using information from calibration inputs.
+- **GPU** — Graphics processing unit. A processor that can run many operations in parallel.
+- **GQA** — Grouped-query attention. Several query heads share each key and value head.
+- **Gradient** — A signal describing how a small local change in a trainable parameter would affect the loss.
+- **Gradient accumulation** — Combining gradient contributions from multiple smaller batches before taking one optimizer step.
+- **Gradient clipping** — Bounding the size of a gradient to limit unusually large signals during an update.
+- **Graph capture** — Recording a compatible sequence of device operations so its launches can be replayed efficiently.
+- **Greedy decoding** — Selecting the highest-scoring allowed next token at each step.
+- **gRPC** — A remote procedure call framework that supports single messages and streams between clients and services.
+- **HBM** — High-bandwidth memory. Large, high-bandwidth device memory used on many accelerators.
+- **Inference** — Using an existing model to compute an output for a request.
+- **InfiniBand** — A network technology used for high-speed communication between servers.
+- **INT4 and INT8** — Four-bit and eight-bit integer representations. Quantization scales give their codes model-specific meaning.
+- **ITL** — Inter-token latency. A time gap between consecutive output tokens at a stated observation point.
+- **JSON** — JavaScript Object Notation, a structured text format. A schema can describe which structures and values are allowed.
+- **Kernel** — A program that executes an operation or part of an operation on a device.
+- **Kernel fusion** — Combining compatible operations to reduce launches or avoid storing and reloading intermediate results.
+- **KV cache** — Key-value cache. The computed keys and values retained by attention layers for a sequence.
+- **Latent** — A numerical representation in which a model can work before producing an output such as pixels.
+- **Latent diffusion** — Generating media by repeatedly refining a noisy latent representation under a conditioning signal.
+- **Layer** — A stage of model computation that transforms the descriptions it receives.
+- **Learning rate** — A setting controlling the size of an optimizer's updates.
+- **Learning-rate schedule** — The plan for varying the learning rate over training, such as warming it up and then decreasing it.
+- **LLM** — Large language model. A model trained on sequences that can score or generate tokens from context.
+- **Logits** — Scores assigned to possible outputs before conversion into probabilities.
+- **Lookahead decoding** — A method that constructs candidate continuations using parallel guesses and verifies them against the model.
+- **LoRA** — Low-rank adaptation. Learning small additional parameters at selected layers while freezing the base weights.
+- **Loss** — A numerical penalty measuring how a model's predictions compare with training targets.
+- **Medusa** — A speculative generation approach that uses additional prediction heads to propose continuations for verification.
+- **MIG** — Multi-Instance GPU. A supported GPU partitioning mode that gives instances dedicated portions of compute and memory resources.
+- **Mixed precision** — Using different numeric precisions for different operations or stored state.
+- **MoE** — Mixture of experts. A design that routes each token through selected expert networks.
+- **MQA** — Multi-query attention. All query heads in a layer share one key head and one value head.
+- **Multi-head attention** — Attention with several learned heads operating on representations at each position.
+- **MXFP4** — Microscaling four-bit floating point with blocks of 32 values sharing a power-of-two scale.
+- **N-gram** — A sequence of consecutive tokens. A proposer can match one against earlier text to suggest the next tokens.
+- **NF4** — NormalFloat 4. A four-bit code set designed for weights with an approximately normal distribution.
+- **Normalization** — Adjusting the scale of values within a layer to keep computation well behaved.
+- **NVFP4** — NVIDIA's four-bit floating-point format with local scales for blocks of 16 values and another scale for the tensor.
+- **NVLink** — NVIDIA interconnect technology for high-bandwidth device communication.
+- **Offload** — Moving state from device memory to another tier and retrieving it when needed.
+- **ONNX** — Open Neural Network Exchange. A format for representing model operations and tensors.
+- **Optimizer** — The rule that turns gradients and any retained update history into parameter changes.
+- **Outlier** — A value much larger or smaller than most others in the relevant group.
+- **Overfitting** — Improved fit to training examples accompanied by poor generalization to new examples.
+- **Packing** — Putting parts of several examples in one sequence to improve use of available positions.
+- **Padding** — Filler added to align example lengths. It needs appropriate treatment in attention and scoring.
+- **Paged cache** — A cache whose logical token blocks can reside in non-contiguous physical storage.
+- **Parallelism** — Dividing simultaneous work across devices, for example by examples, layer operations or sequence positions.
+- **PCIe** — Peripheral Component Interconnect Express. A link used between components such as the host and a discrete GPU.
+- **Percentile** — A position in an ordered set of observations. A high latency percentile emphasizes the slower requests.
+- **Perplexity** — A summary of uncertainty about observed tokens, interpreted under a fixed tokenization and scoring procedure.
+- **Pipeline parallelism** — Placing successive groups of layers on different devices and passing intermediate results between them.
+- **Policy** — In generation, the rule that determines which tokens a model chooses in context.
+- **Pooling** — Combining several position-level features into a single representation.
+- **PPO** — Proximal policy optimization. A reinforcement learning method that limits how aggressively a policy changes.
+- **Prefetching** — Preparing future data before it is needed, for example the next training batch.
+- **Prefill** — Processing known input positions to establish request state and the scores for the first output choice.
+- **Prefix caching** — Retaining eligible state for a matching beginning of a sequence so later requests can reuse prompt work.
+- **Pretraining** — Training a base model on a broad mixture of examples before task-specific adaptation.
+- **Prompt** — The input supplied to a model for a request, including any inserted instructions or retrieved context.
+- **PTQ** — Post-training quantization. Converting an already trained model to a lower-precision representation.
+- **QAT** — Quantization-aware training. Simulating the effect of a target representation during training so weights can adapt.
+- **QLoRA** — Quantized low-rank adaptation. Training adapters with a frozen quantized base model.
+- **Quantization** — Mapping numbers to a smaller set of representable values.
+- **Query, key and value** — Three features used by attention. The query and keys determine how strongly to combine the values.
+- **RAG** — Retrieval-augmented generation. Finding relevant evidence and supplying it as context for generation.
+- **Real-time factor** — Processing duration compared with the duration of audio produced or consumed.
+- **Replica** — A serving copy able to process a request. A copy may span several devices.
+- **Residual connection** — Adding a layer contribution to the representation already traveling through a network.
+- **Reward model** — A model trained to score outputs, for example using human preferences.
+- **RLHF** — Reinforcement learning from human feedback. Using feedback-derived rewards to train a response policy.
+- **RoPE** — Rotary position embeddings. A method that introduces positional information into queries and keys.
+- **Safetensors** — A file format for storing named tensors.
+- **Sampling** — Drawing the next token according to a distribution over possible choices.
+- **Scale** — In quantization, information that relates stored codes to represented magnitudes.
+- **Scheduler** — In serving, the component selecting work for the next iteration. In diffusion, the rule guiding successive denoising steps.
+- **SFT** — Supervised fine-tuning. Adapting a model with task-specific examples of desired outputs.
+- **Sliding-window attention** — Restricting direct attention in a layer to a bounded span of recent positions.
+- **SLO** — Service-level objective. A stated target such as an upper limit on a chosen latency percentile.
+- **SmoothQuant** — A quantization method that redistributes scale between weights and activations to make low-precision inference easier.
+- **Softmax** — A transformation that turns a set of scores into probabilities that sum to one.
+- **Spectrogram** — A description of sound energy across frequencies as it changes over time.
+- **Speculative decoding** — Drafting possible continuations and verifying them with a target model to advance multiple positions when possible.
+- **SRAM** — Static random-access memory. Fast memory used in small on-chip storage structures.
+- **SSE** — Server-sent events. An HTTP response stream carrying events from a server to a client.
+- **Streaming** — Delivering parts of a result before the full result is ready.
+- **Symmetric quantization** — Quantization using a representable range typically centered on zero.
+- **Teacher forcing** — Using known earlier target tokens as context while training predictions for later tokens.
+- **Temperature** — A setting that concentrates or spreads the next-token probability distribution before sampling.
+- **Tensor** — An array of values organized along one or more dimensions.
+- **Tensor parallelism** — Dividing computations within a layer across devices and combining their partial results.
+- **Test split** — Data held back to assess the selected model after development choices have been made.
+- **Throughput** — Work completed per unit of time, such as total output tokens per second across a service.
+- **Token** — A vocabulary unit used to represent text. One token can correspond to a word, a fragment or bytes.
+- **Tokenizer** — A component that maps between text and model-specific token IDs.
+- **Top-k** — Keeping a fixed number of high-scoring token candidates before sampling.
+- **Top-p** — Keeping enough high-scoring candidates to reach a cumulative probability threshold before sampling.
+- **Training split** — Examples used to compute updates to a model's trainable parameters.
+- **Transformer** — A model architecture that repeatedly mixes information using attention and transforms features within layers.
+- **TTFT** — Time to first token. Elapsed time from a defined request start to the first output token at the observation point.
+- **TTS** — Text-to-speech synthesis. Producing spoken audio from text.
+- **VAE** — Variational autoencoder. A learned encoder and decoder used, for example, to move between images and a compact latent space.
+- **Validation split** — Data used to assess a developing model and guide choices without directly updating weights from those examples.
+- **VLM** — Vision-language model. A model that connects visual inputs with language representations or outputs.
+- **Vocoder** — A component that produces audio samples from a representation such as a spectrogram.
+- **WebSocket** — A protocol for sending messages in both directions over an open connection.
+- **Weight** — A learned parameter that helps determine how a model transforms an input.
+- **Zero point** — In an affine integer quantizer, the code associated with the real value zero.
