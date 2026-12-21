@@ -3,6 +3,8 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import secrets
+from base64 import b64encode
 from pathlib import Path
 from types import SimpleNamespace as NS
 
@@ -12,6 +14,7 @@ import yaml
 from nebius_cxcli import wireguard_bootstrap as bootstrap
 from nebius_cxcli import wireguard_networking as network
 from nebius_cxcli import wireguard_verification as verification
+from nebius_cxcli.wireguard_device_profile import parse_profile
 
 
 @pytest.fixture
@@ -35,6 +38,28 @@ def guest(tmp_path, monkeypatch):
         monkeypatch.setattr(module, name, module.STATE_DIR / filename)
     monkeypatch.setattr(module, "require_root", lambda: None)
     return module
+
+
+@pytest.mark.parametrize("dns", [[], ["192.0.2.53", "192.0.2.54"]])
+@pytest.mark.parametrize("keepalive", [0, 25])
+def test_device_imports_gateway_rendered_profile(guest, monkeypatch, dns, keepalive):
+    private, peer, psk = (b64encode(secrets.token_bytes(32)).decode() for _ in range(3))
+    monkeypatch.setattr(guest, "existing_server_keys", lambda: (None, peer))
+    monkeypatch.setattr(guest, "effective_mtu", lambda config: 1370)
+    client = {
+        "client_wg_tunnel_address": "192.0.2.2/32",
+        "local_subnets": ["198.51.100.0/24", "203.0.113.0/24"],
+        "preshared_key": psk,
+        "persistent_keepalive": keepalive,
+        "dns": dns,
+    }
+    rendered = guest.build_client_config({"endpoint_host": "vpn.example.org"}, client, private)
+    device = parse_profile("laptop", rendered.encode())
+    assert (device.dns, device.keepalive) == (tuple(dns), keepalive)
+    assert device.routes == tuple(client["local_subnets"])
+    assert device.address == client["client_wg_tunnel_address"] and device.mtu == 1370
+    assert device.endpoint == "vpn.example.org:51820"
+    assert (device.private_key, device.peer, device.psk) == (private, peer, psk)
 
 
 @pytest.mark.parametrize(

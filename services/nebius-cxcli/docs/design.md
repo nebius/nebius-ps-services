@@ -11746,6 +11746,69 @@ each trial.
 
 <!-- /FEATURE: FEAT-064 -->
 
+<!-- FEATURE: FEAT-065 reqs=REQ-058 status=ready delivery=implemented priority=P1 version=1 -->
+### FEAT-065: Local WireGuard client installation
+
+#### Requirements Covered
+
+- REQ-058: Install a device WireGuard profile at system boot.
+
+#### Context Evidence
+
+The issuer writes private, single-peer configurations and prints manual commands. Existing verification observes connected clients.
+
+#### Design Details
+
+Validate one private file as its invoking user. Keep a protected system copy and use the native per-profile systemd unit or system LaunchDaemon. Bootstrap administrator-controlled WireGuard tools through distribution packages or verified MacPorts binary packages. Bind handoff to the supplied profile and actual live interface, peer and routes.
+
+#### Selected Option
+
+One local Typer mode. Elevate native installation and service operations only. Use a host lock, protected rollback state and independent observations of boot, interface and peer traffic.
+
+#### Alternatives Considered
+
+Manual setup requires repeated operator work. User-owned GUI sessions and user-writable executables cannot provide the requested privileged boot contract.
+
+#### Implementation Boundaries
+
+Recipient laptop and local CLI dispatch. Preserve the gateway, deployment and existing project verification workflows.
+
+#### Test-First Success Criteria
+
+- TDD-001: Validate emitted profiles with and without DNS and keepalive; reject unsafe inputs and mode combinations before elevation.
+- TDD-002: Repeat without interruption; prove decline, collision refusal, same-device refresh and recovery from handoff failure.
+
+#### Validation Plan
+
+Review trusted paths, atomic secret storage, package identities, service registration and output redaction.
+
+#### Test Plan
+
+Focused CLI, platform and failure-path checks plus existing WireGuard regressions.
+
+#### Evaluation Plan
+
+Qualify native system boot, delayed network and current peer traffic independently on disposable systems.
+
+#### Rollout And Rollback
+
+Opt in per device. Print native administration instructions and preserve previous live state through handoff.
+
+#### Done Definition
+
+Record automated and native qualification evidence separately.
+
+#### Implementation Evidence
+
+The local CLI validates the issued profile, preserves optional DNS and keepalive, and manages the native system service with protected profile, receipt and recovery files. Linux uses distribution packages. macOS checks runtime ownership and dependencies and can bootstrap a signed, checksum-pinned MacPorts package. An interactive handoff stages and validates the service before changing a live tunnel.
+
+#### Verification Evidence
+
+Automated coverage includes local CLI dispatch, data-only profile import, optional settings, package trust, service definitions, ownership conflicts, safe repeats and recovery. Disposable Ubuntu 24.04, Debian 13, Fedora 45 and openSUSE Leap 16 ARM64 guests and an emulated Arch x86-64 guest started the profile after cold boot with its download removed, then completed a fresh handshake and bidirectional traffic after the peer link returned. Ubuntu also exercised manual handoff, declined consent, profile refresh and rollback. On macOS 27 the official bootstrap package passed the signer, checksum and Gatekeeper checks. Full macOS installation and boot-to-peer traffic remain unverified.
+Subsequent alignment tests import gateway-rendered profiles with DNS and keepalive varied independently. Recovery tests verify refusal after a native service ownership change, restoration of a running launchd job with boot disabled, and refusal of a Linux manual handoff with unaccounted per-interface DNS. These recovery cases used simulated service and resolver state.
+
+<!-- /FEATURE: FEAT-065 -->
+
 <!-- maintain-project-specs:design:end -->
 
 ## General Architecture and Runtime Design (Recovered Pre-Lifecycle Baseline)

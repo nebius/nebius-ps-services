@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 300" role="img" aria-labelledby="fig-15-t fig-15-d" font-family="system-ui, sans-serif">
+<title id="fig-15-t">A shared beginning with two different endings</title>
+<desc id="fig-15-d">One repeated rules prefix. Its completed cache blocks can be retained. Two new questions. Each can reference eligible shared blocks. Different continuations. Each request grows its own later state.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">One repeated rules prefix</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Its completed cache blocks can</text>
+<text x="15" y="73" font-size="17" fill="#24343d">be retained.</text>
+<path d="M155 92 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="108" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="132" font-size="18" font-weight="650" fill="#193f45">Two new questions</text>
+<text x="15" y="154" font-size="17" fill="#24343d">Each can reference eligible</text>
+<text x="15" y="175" font-size="17" fill="#24343d">shared blocks.</text>
+<path d="M155 194 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="210" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="234" font-size="18" font-weight="650" fill="#193f45">Different continuations</text>
+<text x="15" y="256" font-size="17" fill="#24343d">Each request grows its own</text>
+<text x="15" y="277" font-size="17" fill="#24343d">later state.</text>
+</svg>

@@ -249,6 +249,10 @@ project's ignored `wireguard-clients/` directory. Files contain private keys;
 use one per device/user. Names must be lowercase wg-quick-safe interface names,
 at most 15 characters. The command prints connection/disconnection commands.
 
+On the recipient laptop, run `nebius-cxcli wireguard --install-client ./laptop.conf`
+to install the issued profile, connect and start it at boot.
+[Install a laptop client](wireguard.md#install-a-laptop-client).
+
 Generation accepts DNS, keepalive, output-directory and overwrite options,
 plus repeated `--local-subnet`. Route-default updates instead take one
 comma-separated value:

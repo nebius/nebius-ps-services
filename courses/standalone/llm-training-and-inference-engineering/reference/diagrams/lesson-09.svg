@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-9-t fig-9-d" font-family="system-ui, sans-serif">
+<title id="fig-9-t">Two kinds of adaptation data</title>
+<desc id="fig-9-d">Domain text. Continue predicting tokens in reports. Task demonstrations. Learn from examples of the desired reply.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Domain text</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Continue predicting tokens in</text>
+<text x="15" y="73" font-size="17" fill="#24343d">reports.</text>
+<rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">Task demonstrations</text>
+<text x="15" y="144" font-size="17" fill="#24343d">Learn from examples of the</text>
+<text x="15" y="165" font-size="17" fill="#24343d">desired reply.</text>
+</svg>

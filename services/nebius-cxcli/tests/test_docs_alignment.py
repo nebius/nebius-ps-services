@@ -42,15 +42,15 @@ def test_specs_expose_only_the_current_canonical_contracts() -> None:
     design = _read("docs/design.md")
 
     assert re.findall(r"^### (REQ-\d+):", requirements, re.MULTILINE) == [
-        f"REQ-{number:03d}" for number in range(13, 58)
+        f"REQ-{number:03d}" for number in range(13, 59)
     ]
     assert re.findall(r"^### (FEAT-\d+):", design, re.MULTILINE) == [
-        f"FEAT-{number:03d}" for number in range(13, 65)
+        f"FEAT-{number:03d}" for number in range(13, 66)
     ]
-    assert requirements.count("<!-- REQUIREMENT:") == 45
-    assert requirements.count("<!-- /REQUIREMENT:") == 45
-    assert design.count("<!-- FEATURE:") == 52
-    assert design.count("<!-- /FEATURE:") == 52
+    assert requirements.count("<!-- REQUIREMENT:") == 46
+    assert requirements.count("<!-- /REQUIREMENT:") == 46
+    assert design.count("<!-- FEATURE:") == 53
+    assert design.count("<!-- /FEATURE:") == 53
 
 
 def test_docs_separate_bounded_discovery_summary_from_complete_json() -> None:

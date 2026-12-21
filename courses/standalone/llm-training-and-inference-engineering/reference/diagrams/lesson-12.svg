@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 279" role="img" aria-labelledby="fig-12-t fig-12-d" font-family="system-ui, sans-serif">
+<title id="fig-12-t">One prompt, two useful results from prefill</title>
+<desc id="fig-12-d">Prefill reads the three prompt tokens for “Gate opens at” and saves their keys and values at each attention layer. The scores at the final prompt position are used to select the first reply token.</desc>
+<rect x="4" y="6" width="302" height="63" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Read known input</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Gate · opens · at</text>
+<path d="M155 71 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="87" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="111" font-size="18" font-weight="650" fill="#193f45">Compute through the layers</text>
+<text x="15" y="133" font-size="17" fill="#24343d">Save keys and values for these</text>
+<text x="15" y="154" font-size="17" fill="#24343d">positions.</text>
+<path d="M155 173 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="189" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="213" font-size="18" font-weight="650" fill="#193f45">Read the last position</text>
+<text x="15" y="235" font-size="17" fill="#24343d">Its scores can select the first</text>
+<text x="15" y="256" font-size="17" fill="#24343d">reply token.</text>
+</svg>
