@@ -20,6 +20,14 @@ trained and served, then reason about a change in its output, memory or timing.
   Develop quantization from rounding through calibration and advanced methods.
 - AC-004: Verify technical claims against primary sources and conduct separate
   technical and English-language reviews of the complete text.
+- AC-005: Trace the same tokens through causal training, prompt processing and
+  generation. Identify the work, stored state and output unique to each.
+- AC-006: Use a worked device-memory budget and a joint distribution of
+  input and output lengths to reason about batching, precision, topology,
+  engine selection and user-visible latency under changing traffic.
+- AC-007: Explain the connected engineering decisions across model selection,
+  accelerators, runtimes, modalities, measurement and production operations.
+  Define terms in the lesson where the reader first needs them.
 
 #### Negative Criteria
 

@@ -18,7 +18,7 @@ for (const width of [1440, 390, 320]) {
     await page.goto(documentURL);
     await expect(page.locator('h1')).toHaveText('LLM Training and Inference Engineering');
     await expect(page.locator('.lesson')).toHaveCount(30);
-    await expect(page.locator('.how-it-works figure svg')).toHaveCount(30);
+    await expect(page.locator('.how-it-works figure svg')).toHaveCount(32);
     await expect(page.locator('nav a[href^="#lesson-"]')).toHaveCount(30);
 
     await page.keyboard.press('Tab');
@@ -63,11 +63,16 @@ for (const width of [1440, 390, 320]) {
       return findings;
     });
     expect(faults).toEqual([]);
-    for (const lesson of ['lesson-12', 'lesson-19']) {
-      await page.locator('#' + lesson + ' figure').evaluate(element => {
+    for (const [name, selector] of Object.entries({
+      'lesson-12': '#lesson-12 figure',
+      'lesson-19': '#lesson-19 figure',
+      'memory-budget': 'figure:has(#memory-budget-t)',
+      'workload-shapes': 'figure:has(#workload-shapes-t)',
+    })) {
+      await page.locator(selector).evaluate(element => {
         element.scrollIntoView({ block: 'center', behavior: 'instant' });
       });
-      await page.screenshot({ path: info.outputPath(lesson + '.png') });
+      await page.screenshot({ path: info.outputPath(name + '.png') });
     }
     await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
     await page.screenshot({ path: info.outputPath('opening.png') });

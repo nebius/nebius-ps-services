@@ -1,6 +1,6 @@
 {
   "title": "LLM Training and Inference Engineering",
-  "estimated_guided_hours": 5,
+  "estimated_guided_hours": 6,
   "subjects": [
     {
       "first": 1,
@@ -253,6 +253,11 @@
       "caption": "Two different measurements on the same device"
     },
     {
+      "lesson": "lesson-18",
+      "path": "reference/diagrams/memory-budget.svg",
+      "caption": "How an 80 GB worker divides its memory"
+    },
+    {
       "lesson": "lesson-19",
       "path": "reference/diagrams/lesson-19.svg",
       "caption": "Reading a rounded value"
@@ -291,6 +296,11 @@
       "lesson": "lesson-26",
       "path": "reference/diagrams/lesson-26.svg",
       "caption": "One invented client trace"
+    },
+    {
+      "lesson": "lesson-26",
+      "path": "reference/diagrams/workload-shapes.svg",
+      "caption": "Input and output lengths for 100 station requests"
     },
     {
       "lesson": "lesson-27",

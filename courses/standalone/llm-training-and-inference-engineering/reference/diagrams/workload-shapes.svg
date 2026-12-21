@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 219" role="img" aria-labelledby="workload-shapes-t workload-shapes-d" font-family="system-ui, sans-serif">
+<title id="workload-shapes-t">Input and output lengths for 100 station requests</title>
+<desc id="workload-shapes-d">Columns are input lengths. Rows are output lengths. Of 100 requests, 60 have short input and short output, 25 long input and short output, 10 short input and long output, and 5 long input and long output.</desc>
+<rect x="5" y="5" width="300" height="38" rx="5" fill="#eaf2ef" stroke="#627d7b"/>
+<text x="15" y="30" font-size="18" fill="#153d40" font-weight="700">100 requests in one shift</text>
+<rect x="5" y="49" width="79" height="46" rx="5" fill="#f3f6f4" stroke="#627d7b"/>
+<text x="11" y="78" font-size="16" fill="#153d40" font-weight="700">Output</text>
+<rect x="90" y="49" width="104" height="46" rx="5" fill="#f3f6f4" stroke="#627d7b"/>
+<text x="98" y="68" font-size="16" fill="#153d40">Short input</text>
+<text x="98" y="86" font-size="14" fill="#153d40">500 tokens</text>
+<rect x="200" y="49" width="105" height="46" rx="5" fill="#f3f6f4" stroke="#627d7b"/>
+<text x="208" y="68" font-size="16" fill="#153d40">Long input</text>
+<text x="208" y="86" font-size="14" fill="#153d40">20k tokens</text>
+<rect x="5" y="101" width="79" height="51" rx="5" fill="#f3f6f4" stroke="#627d7b"/>
+<text x="11" y="121" font-size="16" fill="#153d40" font-weight="700">Short</text>
+<text x="11" y="142" font-size="15" fill="#153d40">100</text>
+<rect x="90" y="101" width="104" height="51" rx="5" fill="#15535a" stroke="#627d7b"/>
+<text x="122" y="136" font-size="26" fill="#fff" font-weight="700">60</text>
+<rect x="200" y="101" width="105" height="51" rx="5" fill="#9bc9c1" stroke="#627d7b"/>
+<text x="233" y="136" font-size="26" fill="#153d40" font-weight="700">25</text>
+<rect x="5" y="158" width="79" height="51" rx="5" fill="#f3f6f4" stroke="#627d7b"/>
+<text x="11" y="178" font-size="16" fill="#153d40" font-weight="700">Long</text>
+<text x="11" y="199" font-size="15" fill="#153d40">4k</text>
+<rect x="90" y="158" width="104" height="51" rx="5" fill="#d1e6df" stroke="#627d7b"/>
+<text x="122" y="193" font-size="26" fill="#153d40" font-weight="700">10</text>
+<rect x="200" y="158" width="105" height="51" rx="5" fill="#eef5f1" stroke="#627d7b"/>
+<text x="240" y="193" font-size="26" fill="#153d40" font-weight="700">5</text>
+</svg>

@@ -8,6 +8,7 @@ import re
 from xml.etree import ElementTree
 
 from markdown_it import MarkdownIt
+from markdown_it.token import Token
 
 from course_checks import check_reader_links, check_syllabus
 from publication import contained_path
@@ -41,14 +42,11 @@ def rendered_resources(root: Path) -> str:
     return MARKDOWN.renderer.render(tokens, MARKDOWN.options, {})
 
 
-def render_diagram(root: Path, body: str, diagram: dict) -> str:
+def render_diagram(root: Path, diagram: dict) -> str:
     path = diagram["path"]
     caption = diagram["caption"]
-    marker = f"![{caption}]({path})"
-    if body.splitlines().count(marker) != 1 or not re.fullmatch(
-        r"reference/diagrams/[a-z0-9-]+\.svg", path
-    ):
-        raise ValueError(f"Missing or misplaced diagram: {path}")
+    if not re.fullmatch(r"reference/diagrams/[a-z0-9-]+\.svg", path):
+        raise ValueError(f"Invalid diagram path: {path}")
     svg = contained_path(root, path).read_text(encoding="utf-8").strip()
     if "<?" in svg or "<!" in svg:
         raise ValueError(f"Unexpected XML declaration in {path}")
@@ -67,12 +65,31 @@ def render_diagram(root: Path, body: str, diagram: dict) -> str:
     if (tree.tag != "{http://www.w3.org/2000/svg}svg"
             or tree.findtext("{*}title") != caption or not tree.findtext("{*}desc")):
         raise ValueError(f"Missing or mismatched diagram description: {path}")
-    before, after = body.split(marker)
-    figure = f'<figure class="concept">{svg}<figcaption>{escape(caption)}</figcaption></figure>'
-    return MARKDOWN.render(before) + figure + MARKDOWN.render(after)
+    return f'<figure class="concept">{svg}<figcaption>{escape(caption)}</figcaption></figure>'
 
 
-def render_lesson(root: Path, body: str, number: int, lesson: dict, diagram: dict) -> str:
+def render_illustrated_text(root: Path, body: str, diagrams: list[dict]) -> str:
+    env = {}
+    tokens = MARKDOWN.parse(body, env)
+    image_paragraphs = [
+        i for i, token in enumerate(tokens)
+        if token.type == "inline" and token.level == 1
+        and tokens[i - 1].type == "paragraph_open"
+        and token.children and len(token.children) == 1 and token.children[0].type == "image"
+    ]
+    expected = [f'![{d["caption"]}]({d["path"]})' for d in diagrams]
+    if [tokens[i].content for i in image_paragraphs] != expected:
+        raise ValueError("Missing, repeated or misplaced diagram: use registered inline diagrams in lesson order")
+
+    # Replace whole paragraphs from the end so earlier token positions stay valid.
+    for i, diagram in zip(reversed(image_paragraphs), reversed(diagrams), strict=True):
+        figure = Token("html_block", "", 0)
+        figure.content = render_diagram(root, diagram)
+        tokens[i - 1:i + 2] = [figure]
+    return MARKDOWN.renderer.render(tokens, MARKDOWN.options, env)
+
+
+def render_lesson(root: Path, body: str, number: int, lesson: dict, diagrams: list[dict]) -> str:
     sections = re.split(r"^### (.+)$", body, flags=re.MULTILINE)
     if sections[0].strip() or tuple(sections[1::2]) != FIELDS or any(
         not value.strip() for value in sections[2::2]
@@ -84,7 +101,7 @@ def render_lesson(root: Path, body: str, number: int, lesson: dict, diagram: dic
     ]
     for field, css_class, value in zip(FIELDS, FIELD_CLASSES, sections[2::2], strict=True):
         if field == "How it works":
-            rendered = render_diagram(root, value, diagram)
+            rendered = render_illustrated_text(root, value, diagrams)
         elif field == "Practice":
             question, marker, answer = value.partition("\n\n**Answer.** ")
             if not marker or not answer.strip() or not question.strip():
@@ -140,19 +157,23 @@ def plan_outputs(project_root: Path) -> dict[str, bytes]:
     if type(hours) not in (int, float) or not math.isfinite(hours) or hours <= 0:
         raise ValueError("Estimated guided hours must be a positive, finite number")
     lessons = metadata["lessons"]
-    diagrams = metadata["diagrams"]
+    diagrams = {lesson["id"]: [] for lesson in lessons}
+    for diagram in metadata["diagrams"]:
+        if diagram["lesson"] not in diagrams:
+            raise ValueError("Diagram registered to an unknown lesson")
+        diagrams[diagram["lesson"]].append(diagram)
     course = markdown_body(root, "COURSE.md", metadata["title"])
     parts = re.split(r"^## (\d+)\. (.+)$", course, flags=re.MULTILINE)
-    if not lessons or len(parts) != 1 + 3 * len(lessons) or len(diagrams) != len(lessons):
+    if not lessons or len(parts) != 1 + 3 * len(lessons) or not all(diagrams.values()):
         raise ValueError("Lesson text, identities and diagrams must correspond")
     check_syllabus(root, lessons, metadata["subjects"])
     rendered = []
-    for number, (lesson, diagram) in enumerate(zip(lessons, diagrams, strict=True), 1):
+    for number, lesson in enumerate(lessons, 1):
         index, heading, body = parts[3 * number - 2:3 * number + 1]
         if (index != str(number) or heading != lesson["title"]
-                or lesson["id"] != f"lesson-{number:02}" or diagram["lesson"] != lesson["id"]):
+                or lesson["id"] != f"lesson-{number:02}"):
             raise ValueError(f"Lesson identity mismatch at {number}")
-        rendered.append(render_lesson(root, body, number, lesson, diagram))
+        rendered.append(render_lesson(root, body, number, lesson, diagrams[lesson["id"]]))
     assets = root / "tools/assets"
     shell = (assets / "textbook-shell.html").read_text(encoding="utf-8")
     slots = {
