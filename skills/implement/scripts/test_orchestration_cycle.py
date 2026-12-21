@@ -157,7 +157,7 @@ class OrchestrationTests(QueueFixture):
                                    eligible_areas=[], unit_catalog=catalog)
             self.apply_request(request)
             self.reconcile()
-            last, result = self.close_cycle(request["request_id"], [action(cause="backlog_exhausted")], units)
+            last, result = self.close_cycle(request["request_id"], [action(cause="scope_review")], units)
         return last, result
 
     def test_repeated_cycle_history_stays_within_bounded_storage(self):
@@ -359,6 +359,242 @@ class OrchestrationTests(QueueFixture):
         self.apply_request(request)
         return request
 
+    def open_incident_fixture(self):
+        catalog = [{"id": f"criterion-{i}", "unit_id": f"unit-{i}", "definition_sha256": "c" * 64}
+                   for i in range(129)]
+        units = [{**unit("partial"), "id": row["unit_id"]} for row in catalog]
+        holds = [{"task_id": f"parked-{i}", "criterion_id": row["id"]} for i, row in enumerate(catalog[:37])]
+        self.put(*(task_spec(hold["task_id"], hold="external-input",
+                             criterion_pins={hold["criterion_id"]: "c" * 64}) for hold in holds))
+        cycle = self.request("open-cycle", trigger="start", heartbeat_token=None,
+                             backlog_ref="design/review", backlog_sha256="d" * 64, eligible_areas=[],
+                             unit_catalog=[{"id": u["id"], "definition_sha256": u["definition_sha256"]} for u in units],
+                             criterion_catalog=catalog)
+        self.apply_request(cycle)
+        self.reconcile()
+        rows = [{"id": row["id"], "disposition": "external", "owner": "external:publisher",
+                 "next_action_ref": "input/signed-release", "revisit_ref": "event/release", **evidence()}
+                for row in catalog]
+        return cycle, units, rows, holds
+
+    def test_all_129_external_units_and_37_held_tasks_allow_a_quiescent_stop(self):
+        cycle, units, rows, holds = self.open_incident_fixture()
+        parked = deepcopy(self.state["tasks"])
+        self.apply("close-cycle", cycle_id=cycle["request_id"], report_ref="evidence/external-prerequisites",
+                   report_sha256="d" * 64, actions=[action(cause="backlog_exhausted")], resolved=[],
+                   units=units, criterion_coverage=rows, external_tasks=holds)
+        assessed = queue.orchestration_summary(self.state)
+        self.assertEqual(assessed["progress"]["counts"]["partial"], 129)
+        self.assertEqual(assessed["criterion_coverage"]["external"], 129)
+        self.assertEqual(len(parked), 37)
+        self.assertEqual(self.state["tasks"], parked)
+        self.assertIsNone(queue.voluntary_stop(self.state, identity=self.identity, epoch=self.epoch,
+                                               generation=self.generation, now=self.now))
+
+    def test_whole_scope_required_before_voluntary_exhaustion(self):
+        cycle, units, rows, holds = self.open_incident_fixture()
+        local = cycle["payload"]["criterion_catalog"][-1]
+        parked = deepcopy(self.state["tasks"])
+        close = self.request("close-cycle", cycle_id=cycle["request_id"], report_ref="evidence/report",
+                             report_sha256="d" * 64, actions=[action(cause="backlog_exhausted")],
+                             resolved=[], units=units, criterion_coverage=rows[:-1], external_tasks=holds)
+        with self.assertRaisesRegex(ValueError, "coverage is incomplete"):
+            self.apply_request(close)
+        lead = {**rows[-1], "disposition": "lead", "owner": "lead", "next_action_ref": "design/local-verifier"}
+        close["payload"]["criterion_coverage"] = [*rows[:-1], lead]
+        with self.assertRaisesRegex(ValueError, "actionable criteria"):
+            self.apply_request(close)
+        close["payload"]["actions"] = [action(cause="criterion_work")]
+        self.apply_request(close)
+        self.assertEqual(queue.voluntary_stop(self.state, identity=self.identity, epoch=self.epoch,
+                                              generation=self.generation, now=self.now), queue.VOLUNTARY_REASONS["lead"])
+        self.assertEqual(queue.orchestration_summary(self.state)["criterion_coverage"],
+                         {"total": 129, "external": 128, "lead": 1, "verified": 0, "task": 0, "plan": 0})
+        self.assertEqual(queue.orchestration_summary(self.state)["progress"]["counts"]["partial"], 129)
+        debt = self.coordination()
+        self.assertEqual(debt["counts"]["lead"], 1)
+        self.assertEqual(debt["counts"]["unblock"], 0)
+        self.assertIn({"task_id": rows[-1]["id"], "operation": "perform-lead-action"}, debt["next_actions"])
+        cycle = self.request("open-cycle", **{**cycle["payload"], "trigger": "result", "eligible_areas": ["local"]})
+        self.apply_request(cycle)
+        self.put(task_spec("planner", kind="planning"))
+        self.reconcile()
+        self.apply("assign-planner", task_id="planner", area_id="local", unit_ids=[local["unit_id"]], **evidence())
+        planner = self.apply("claim", task_id="planner", worker_id=None)
+        self.apply("bind", task_id="planner", token=planner["token"], worker_id="planner-worker")
+        self.reconcile([{"id": "planner-worker", "state": "active"}])
+        self.apply("close-cycle", **{**close["payload"], "cycle_id": cycle["request_id"],
+                   "actions": [action(cause="planning_underway")], "criterion_coverage": [
+                       *rows[:-1], {**lead, "disposition": "plan", "next_action_ref": "local"}]})
+
+        cycle = self.request("open-cycle", **{**cycle["payload"], "eligible_areas": []})
+        self.apply_request(cycle)
+        self.reconcile([{"id": "planner-worker", "state": "quiescent"}])
+        self.apply("settle", task_id="planner", token=planner["token"], outcome="proposed",
+                   quiescence_ref="evidence/planner-joined", unlaunched=False, **evidence())
+        proposal = self.submit({**contract("local-verifier"), "unit_ids": [local["unit_id"]], "criterion_ids": [local["id"]]})
+        self.apply("accept", task_id="planner", base_id=_fixture.BASE, **evidence())
+        self.apply("decide-plan", proposal_id=proposal["request_id"], decision="accept", **evidence())
+        self.assertEqual(self.summary()["dispatchable_ids"], ["local-verifier"])
+        worker = self.apply("claim", task_id="local-verifier", worker_id=None)
+        self.apply("bind", task_id="local-verifier", token=worker["token"], worker_id="implementer")
+        self.assertEqual(self.state["tasks"]["local-verifier"]["state"], "running")
+        self.assertEqual({key: self.state["tasks"][key] for key in parked}, parked)
+        self.reconcile([{"id": "implementer", "state": "quiescent"}])
+        self.apply("settle", task_id="local-verifier", token=worker["token"], outcome="proposed",
+                   quiescence_ref="evidence/implementer-joined", unlaunched=False, **evidence())
+        self.apply("accept", task_id="local-verifier", base_id=_fixture.BASE, **evidence())
+        accepted = {**lead, "disposition": "verified", "next_action_ref": "evidence/accepted-verifier"}
+        close = self.request("close-cycle", **{**close["payload"], "cycle_id": cycle["request_id"],
+                             "actions": [action(cause="backlog_exhausted")], "criterion_coverage": [*rows[:-1], accepted],
+                             "units": [*units[:-1], {**units[-1], "status": "complete"}],
+                             "external_tasks": holds[:-1]})
+        with self.assertRaisesRegex(ValueError, "undispositioned task remains"):
+            self.apply_request(close)
+        close["payload"]["external_tasks"] = [*holds[:-1], {**holds[-1], "criterion_id": rows[-2]["id"]}]
+        with self.assertRaisesRegex(ValueError, "task does not own"):
+            self.apply_request(close)
+        close["payload"]["external_tasks"] = holds
+        self.apply_request(close)
+        self.assertEqual({key: self.state["tasks"][key] for key in parked}, parked)
+        self.assertIsNone(queue.voluntary_stop(self.state, identity=self.identity, epoch=self.epoch,
+                                               generation=self.generation, now=self.now))
+        self.assertEqual(queue.storage_decoded(json.loads(queue.storage_encoded(self.state))), self.state)
+        self.now += queue.FRESH_SECONDS + 1
+        self.assertEqual(queue.voluntary_stop(self.state, identity=self.identity, epoch=self.epoch,
+                                              generation=self.generation, now=self.now), queue.VOLUNTARY_REASONS["stale_roster"])
+
+    def test_reviewed_catalog_rebinds_planner_contract_and_changed_criterion(self):
+        self.initialize()
+        rows = [{"id": "c1", "unit_id": "unit-a", "definition_sha256": "a" * 64},
+                {"id": "c2", "unit_id": "unit-a", "definition_sha256": "b" * 64}]
+        basis = {"trigger": "start", "heartbeat_token": None, "backlog_ref": "design/review",
+                 "backlog_sha256": "d" * 64, "eligible_areas": ["area-a"], "criterion_catalog": rows,
+                 "unit_catalog": [{"id": "unit-a", "definition_sha256": "b" * 64}]}
+        cycle = self.request("open-cycle", **basis)
+        self.apply_request(cycle)
+        self.assign()
+        self.propose("planner")
+        with self.assertRaisesRegex(queue.QueueError, "scope"):
+            self.submit({**contract("code-a"), "criterion_ids": ["wrong"]})
+        proposal = self.submit({**contract("code-a"), "criterion_ids": ["c1"]})
+        self.apply("accept", task_id="planner", base_id=_fixture.BASE, **evidence())
+        self.apply("decide-plan", proposal_id=proposal["request_id"], decision="accept", **evidence())
+        task = self.state["tasks"]["code-a"]["spec"]
+        self.assertEqual(task["criterion_pins"], {"c1": "a" * 64})
+        self.assertIn("code-a", self.summary()["dispatchable_ids"])
+        self.apply("replan", task_id="code-a", reason_ref="evidence/park", spec={**task, "hold": "dependency"})
+        self.reconcile()
+        coverage = [{"id": "c1", "disposition": "task", "owner": "lead", "next_action_ref": "code-a",
+                     "revisit_ref": "event/input", **evidence()},
+                    {"id": "c2", "disposition": "lead", "owner": "lead", "next_action_ref": "review/c2",
+                     "revisit_ref": "event/result", **evidence()}]
+        close = self.request("close-cycle", cycle_id=cycle["request_id"], report_ref="evidence/report",
+                             report_sha256="d" * 64, units=[unit("partial")], criterion_coverage=coverage,
+                             resolved=[], actions=[action(cause="criterion_work"), action("plan:area-a", "dependency")])
+        self.apply_request(close)
+        changed = {**basis, "trigger": "resume", "backlog_sha256": "e" * 64,
+                   "criterion_catalog": [{**rows[0], "definition_sha256": "f" * 64}], "eligible_areas": []}
+        with self.assertRaisesRegex(queue.QueueError, "retirement evidence"):
+            self.apply("open-cycle", **changed)
+        changed["retired_criteria"] = [{"id": "c2", **evidence()}]
+        self.now += queue.FRESH_SECONDS + 1
+        with self.assertRaisesRegex(queue.QueueError, "reconciliation required"):
+            self.apply("open-cycle", **changed)
+        self.reconcile()
+        self.apply("open-cycle", **changed)
+        self.reconcile()
+        self.apply("replan", task_id="code-a", reason_ref="evidence/unpark", spec={**task, "hold": None})
+        self.assertFalse(self.summary()["dispatchable_ids"])
+        self.reject("claim", task_id="code-a", worker_id=None)
+        self.apply("replan", task_id="code-a", reason_ref="evidence/reviewed", spec={
+            **task, "hold": None, "criterion_pins": {"c1": "f" * 64}})
+        self.propose("code-a")
+        self.apply("accept", task_id="code-a", base_id=_fixture.BASE, **evidence())
+        self.assertEqual(self.state["tasks"]["code-a"]["state"], "accepted")
+
+    def test_legacy_full_buffer_still_cannot_establish_exhaustion(self):
+        self.put(*(task_spec(f"task-{i}") for i in range(queue.READY_TARGET)))
+        cycle = self.open_cycle(areas=[])
+        self.reconcile()
+        self.assertEqual(self.summary()["shortfall"], 0)
+        with self.assertRaisesRegex(queue.QueueError, "whole-scope coverage"):
+            self.close_cycle(cycle, [action(cause="backlog_exhausted"), action("dispatch", "orchestration_failure")])
+
+    def test_new_generation_cannot_dispatch_or_accept_stale_planner_contract(self):
+        self.initialize()
+        catalog = [{"id": "c", "unit_id": "unit-a", "definition_sha256": "a" * 64}]
+        basis = {"trigger": "start", "heartbeat_token": None, "backlog_ref": "design/review",
+                 "backlog_sha256": "d" * 64, "eligible_areas": ["area-a"], "criterion_catalog": catalog,
+                 "unit_catalog": [{"id": "unit-a", "definition_sha256": "b" * 64}]}
+        cycle = self.request("open-cycle", **basis)
+        self.apply_request(cycle)
+        self.assign()
+        self.propose("planner")
+        proposal = self.submit({**contract("code-a"), "criterion_ids": ["c"]})
+        self.apply("accept", task_id="planner", base_id=_fixture.BASE, **evidence())
+        self.put(task_spec("existing", criterion_pins={"c": "a" * 64}))
+        self.epoch, self.generation = "3" * 32, "4" * 32
+        self.reconcile()
+        self.reject("claim", task_id="existing", worker_id=None)
+        decide = {"proposal_id": proposal["request_id"], "decision": "accept", **evidence()}
+        with self.assertRaisesRegex(queue.QueueError, "review the design on resume"):
+            self.apply("decide-plan", **decide)
+        without_catalog = {k: v for k, v in basis.items() if k != "criterion_catalog"}
+        self.reject("open-cycle", **{**without_catalog, "trigger": "resume"})
+        changed = {**basis, "trigger": "resume", "backlog_sha256": "e" * 64,
+                   "criterion_catalog": [{**catalog[0], "definition_sha256": "b" * 64}]}
+        self.apply("open-cycle", **changed)
+        self.reconcile()
+        with self.assertRaisesRegex(queue.QueueError, "criteria changed"):
+            self.apply("decide-plan", **decide)
+        self.assertNotIn("code-a", self.state["tasks"])
+        with patch.object(queue, "ARCHIVE_RECEIPTS", self.state["revision"]):
+            _, retained = queue._archive_closure(self.state, None)
+        self.assertIn(cycle["request_id"], retained)
+        self.assertIn(proposal["request_id"], retained)
+        self.apply("decide-plan", **{**decide, "decision": "correct"})
+
+    def test_historical_external_proposal_retains_its_original_output_until_acceptance(self):
+        legacy = task_spec("draft")
+        self.put(legacy)
+        self.reconcile()
+        self.propose("draft")
+        original = deepcopy(self.state["tasks"]["draft"])
+        catalog = [{"id": "composition", "unit_id": "unit-a", "definition_sha256": "c" * 64}]
+        cycle = self.request("open-cycle", trigger="resume", heartbeat_token=None, backlog_ref="design/review",
+                             backlog_sha256="d" * 64, eligible_areas=[], criterion_catalog=catalog,
+                             unit_catalog=[{"id": "unit-a", "definition_sha256": "b" * 64}])
+        self.apply_request(cycle)
+        self.reconcile()
+        row = {"id": "composition", "disposition": "external", "owner": "external:producer",
+               "next_action_ref": "input/release", "revisit_ref": "event/release", **evidence()}
+        hold = {"task_id": "draft", "criterion_id": "composition"}
+        close = self.request("close-cycle", cycle_id=cycle["request_id"], report_ref="evidence/report",
+                             report_sha256="d" * 64, units=[unit("partial")], criterion_coverage=[row],
+                             resolved=[], actions=[action(cause="backlog_exhausted"),
+                                                   action("accept:draft", "acceptance_overdue")], external_tasks=[hold])
+        with self.assertRaisesRegex(queue.QueueError, "original contract and output"):
+            self.apply_request(close)
+        hold.update(contract_sha256=legacy["contract_sha256"], output_sha256=original["result"]["evidence_sha256"])
+        self.apply_request(close)
+        self.assertIsNone(queue.voluntary_stop(self.state, identity=self.identity, epoch=self.epoch,
+                                               generation=self.generation, now=self.now))
+        self.assertEqual(self.coordination()["counts"]["decide"], 0)
+        self.assertEqual(self.state["tasks"]["draft"], original)
+        self.apply("accept", task_id="draft", base_id=_fixture.BASE, **evidence())
+        self.assertEqual(self.state["tasks"]["draft"]["attempts"], original["attempts"])
+
+    def test_legacy_cycle_can_report_but_cannot_establish_exhaustion(self):
+        self.put()
+        cycle = self.open_cycle(areas=[])
+        self.reconcile()
+        with self.assertRaisesRegex(ValueError, "whole-scope coverage"):
+            self.close_cycle(cycle, [action(cause="backlog_exhausted")])
+        self.close_cycle(cycle, [action(cause="scope_review")])
+        self.assertIn("criterion coverage", queue.voluntary_stop(
+            self.state, identity=self.identity, epoch=self.epoch, generation=self.generation, now=self.now))
+
     def historical_accepted_planner(self, *, assigned=True):
         """Synthetic snapshot pinned to the pre-repair canonical owner's output.
 
@@ -422,7 +658,7 @@ class OrchestrationTests(QueueFixture):
         proposal = self.submit(contract("code-a"))
         self.assertFalse(queue.milestone_complete(self.state))
         self.apply("decide-plan", proposal_id=proposal["request_id"], decision="reject", **evidence())
-        self.assertTrue(queue.milestone_complete(self.state))
+        self.assertFalse(queue.milestone_complete(self.state))  # Planner settlement alone cannot close the objective.
 
     def test_historical_accepted_planner_has_submission_debt(self):
         self.historical_accepted_planner()
@@ -444,7 +680,7 @@ class OrchestrationTests(QueueFixture):
         self.assertEqual(self.state, before)
         cycle = self.open_cycle(areas=[])
         self.reconcile()
-        self.close_cycle(cycle, [action(cause="backlog_exhausted")])
+        self.close_cycle(cycle, [action(cause="scope_review")])
 
     def test_historical_accepted_planner_holds_its_area(self):
         self.historical_accepted_planner()
@@ -731,8 +967,8 @@ class OrchestrationTests(QueueFixture):
         self.assertEqual(self.state["tasks"]["review"], before["tasks"]["review"])
         self.assertEqual(self.state["receipts"][:-1], before["receipts"])
         with self.assertRaisesRegex(ValueError, "unprocessed completion missing obligation"):
-            self.close_cycle(cycle, [action(cause="backlog_exhausted")])
-        _, result = self.close_cycle(cycle, [action(cause="backlog_exhausted"),
+            self.close_cycle(cycle, [action(cause="scope_review")])
+        _, result = self.close_cycle(cycle, [action(cause="scope_review"),
                                              action("accept:review", "acceptance_overdue")])
         self.assertEqual(result["evidence"]["pending_acceptance"], ["review"])
         self.assertEqual(result["evidence"]["accepted_tasks"], [])
@@ -900,7 +1136,7 @@ class OrchestrationTests(QueueFixture):
         cycle = self.open_cycle(areas=[])
         self.reconcile()
         self.propose("obsolete")
-        self.close_cycle(cycle, [action(cause="backlog_exhausted"),
+        self.close_cycle(cycle, [action(cause="scope_review"),
                                  action("accept:obsolete", "acceptance_overdue")])
         prior_close = deepcopy(queue._records(self.state, "close-cycle")[-1])
         cycle = self.open_cycle(areas=[])
@@ -908,11 +1144,11 @@ class OrchestrationTests(QueueFixture):
         self.apply("retire", task_id="obsolete", **evidence())
         self.assertEqual(self.coordination()["counts"]["decide"], 0)
         with self.assertRaisesRegex(ValueError, "unfinished actions were lost"):
-            self.close_cycle(cycle, [action(cause="backlog_exhausted")])
+            self.close_cycle(cycle, [action(cause="scope_review")])
         with self.assertRaises(ValueError):
-            self.close_cycle(cycle, [action(cause="backlog_exhausted")],
+            self.close_cycle(cycle, [action(cause="scope_review")],
                              resolved=[{"id": "accept:obsolete"}])
-        _, result = self.close_cycle(cycle, [action(cause="backlog_exhausted")],
+        _, result = self.close_cycle(cycle, [action(cause="scope_review")],
                                      resolved=[{"id": "accept:obsolete", **evidence()}])
         self.assertEqual(result["evidence"]["pending_acceptance"], [])
         self.assertEqual(result["evidence"]["accepted_tasks"], [])
@@ -951,12 +1187,12 @@ class OrchestrationTests(QueueFixture):
         self.put()
         cycle = self.open_cycle(areas=[])
         self.reconcile(resources_ready=False)
-        first, _ = self.close_cycle(cycle, [action(cause="backlog_exhausted")])
+        first, _ = self.close_cycle(cycle, [action(cause="scope_review")])
         cycle = self.open_cycle(areas=[])
         self.reconcile(resources_ready=False)
         with self.assertRaises(ValueError):
             self.close_cycle(cycle, [])
-        self.close_cycle(cycle, [action(cause="backlog_exhausted")], [unit("partial")])
+        self.close_cycle(cycle, [action(cause="scope_review")], [unit("partial")])
         self.assertEqual(self.summary()["orchestration"]["progress"]["delta"]["partial"], 1)
         self.now += 61
         self.assertIsNone(self.summary()["counts"]["ready_coding"])
@@ -1251,7 +1487,7 @@ class OrchestrationTests(QueueFixture):
                    quiescence_ref="evidence/joined", unlaunched=False, **evidence())
         before = self.coordination()
         self.assertEqual(before["counts"], {"reconcile": 0, "settle": 0, "decide": 1, "dispatch": 1, "plan": 3,
-                                           "unblock": 0})
+                                           "unblock": 0, "lead": 0})
         self.reconcile(workers)
         self.assertEqual(self.coordination(), before)
         self.apply("claim", task_id="independent-code", worker_id=None)
@@ -1270,7 +1506,7 @@ class OrchestrationTests(QueueFixture):
         cycle = self.open_cycle(areas=[])
         self.reconcile(resources_ready=False)
         with self.assertRaisesRegex(ValueError, "acceptance scope changed"):
-            self.close_cycle(cycle, [action(cause="backlog_exhausted")], units=[])
+            self.close_cycle(cycle, [action(cause="scope_review")], units=[])
 
     def test_blocker_only_result_survives_rejection_until_explicit_resolution(self):
         self.initialize()
@@ -1303,13 +1539,13 @@ class OrchestrationTests(QueueFixture):
         token = "9" * 32
         cycle = self.open_cycle(token, areas=[])
         self.reconcile(resources_ready=False)
-        first, _ = self.close_cycle(cycle, [action(cause="backlog_exhausted")])
+        first, _ = self.close_cycle(cycle, [action(cause="scope_review")])
         self.reconcile(resources_ready=False)
         with self.assertRaises(ValueError):
             queue.cycle_for_ack(self.state, self.identity, self.epoch, self.generation, token, first["request_id"])
         cycle = self.open_cycle(token, areas=[])
         self.reconcile(resources_ready=False)
-        second, _ = self.close_cycle(cycle, [action(cause="backlog_exhausted")])
+        second, _ = self.close_cycle(cycle, [action(cause="scope_review")])
         queue.cycle_for_ack(self.state, self.identity, self.epoch, self.generation, token, second["request_id"])
 
     def test_retry_and_reassignment_cannot_overlap_planning_area(self):

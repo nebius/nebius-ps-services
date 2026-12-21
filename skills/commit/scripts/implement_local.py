@@ -234,19 +234,25 @@ def _task_value(tx, origin, path, task, *, root_only=False, staged_path=None):
     keys = {"schema", "origin", "origin_directory", "origin_session_sha256", "receipt_sha256",
             "plan_sha256", "scopes", "allowed_slices", "human_capture_authorized"}
     allocation = task.get("schema") == ALLOCATION
+    if not allocation and "objective_contract_sha256" in task:
+        if not tx._valid_digest(task["objective_contract_sha256"]):
+            _fail(tx, "invalid objective scope binding")
+        keys.add("objective_contract_sha256")
     if allocation:
         keys |= {"parent_task", "parent_task_sha256", "parent_owner_sha256", "receipt_base_head"}
     if (set(task) != keys or task["schema"] not in {TASK, ALLOCATION}
             or (root_only and allocation)
             or not isinstance(task["origin"], dict)
-            or task["origin"].get("worktree") != str(origin)
             or task["origin"].get("common_dir") != str(common)
-            or not _matches_directory(origin, task["origin_directory"], staged_path or path, common)
+            or not isinstance(task["origin"].get("worktree"), str) or not _valid_directory(task["origin_directory"])
             or not tx._valid_digest(task["origin_session_sha256"])
             or not tx._valid_digest(task["receipt_sha256"])
             or not tx._valid_digest(task["plan_sha256"])
             or type(task["human_capture_authorized"]) is not bool):
         _fail(tx, "Implement task identity changed")
+    bound_root, bound_identity = milestone.bound_directory(tx, path, task)
+    if bound_root != str(origin) or not _matches_directory(origin, bound_identity, staged_path or path, common):
+        _fail(tx, "Implement task checkout identity changed")
     _scope(tx, task["scopes"])
     _slice_ids(tx, task["allowed_slices"])
     if allocation:
@@ -542,23 +548,34 @@ def _validate_record(tx, record):
 
 
 def _reservation_path(tx, root):
-    return tx._transaction_root(tx._common_dir(root)) / "implement-reservations" / (tx._ref_key(tx._identity(root)["ref"]) + ".json")
+    return _ref_reservation_path(tx, tx._common_dir(root), tx._identity(root)["ref"])
+
+
+def _ref_reservation_path(tx, common, ref):
+    return tx._transaction_root(common) / "implement-reservations" / (tx._ref_key(ref) + ".json")
 
 
 def assert_unreserved(tx, root):
-    path = _reservation_path(tx, root)
+    assert_ref_unreserved(tx, tx._common_dir(root), tx._identity(root)["ref"])
+
+
+def assert_ref_unreserved(tx, common, ref):
+    path = _ref_reservation_path(tx, common, ref)
     if path.exists() or path.is_symlink():
         _fail(tx, "an Implement slice owns this ref; finish its exact transaction first")
 
 
-def retained_checkout(tx, root, *, switching=False):
+def retained_checkout(tx, root, *, switching=False, exclude_task=None, prospective_ref=None):
     """Identify a registered execution checkout, including gaps between slice commits."""
     common = tx._common_dir(root)
     private = tx._transaction_root(common)
     directory = private / "implement"
     if not os.path.lexists(directory):
         return None
-    ref = tx._git_text(root, "symbolic-ref", "--quiet", "HEAD")
+    reference = tx._run_git(root, ("symbolic-ref", "--quiet", "HEAD"), check=False)
+    if reference.returncode not in (0, 1):
+        _fail(tx, "cannot observe retained checkout branch")
+    ref = reference.stdout.decode().strip() if reference.returncode == 0 else None
     remaining = MAX_DISCOVERY_ENTRIES
 
     def entries(folder):
@@ -577,7 +594,7 @@ def retained_checkout(tx, root, *, switching=False):
         return tx._load_json(path, "Implement checkout registration")
 
     def matches(path, branch, directory, retired):
-        if str(root) != path and ref != branch:
+        if str(root) != path and ref != branch and prospective_ref != branch:
             return False
         return not any(
             lane["path"] == path and lane["ref"] == branch and lane["directory"] == directory
@@ -595,7 +612,7 @@ def retained_checkout(tx, root, *, switching=False):
             _validate_record(tx, value)
             identity = value["identity"]
             if (identity["common_dir"] == str(common)
-                    and identity["worktree"] != origin
+                    and not value["human_capture"] and identity["worktree"] != origin
                     and matches(identity["worktree"], identity["ref"], value["directory"], retired)):
                 return True
         return False
@@ -618,9 +635,18 @@ def retained_checkout(tx, root, *, switching=False):
             owner = _owner_record(tx, root, path, task)
             if owner["state"] == "CLOSED":
                 continue
-            origin = identity["worktree"]
-            if switching and str(root) == origin:
-                return "Implement delivery checkout"
+            origin, _ = milestone.bound_directory(tx, path, task)
+            if switching and path != exclude_task:
+                binding = milestone.relocation_binding(tx, path, task)
+                if str(root) == origin or (milestone.relocation_pending(binding)
+                                           and str(root) in {binding["target"], binding["source"]}):
+                    return "Implement delivery checkout"
+                recovery = milestone.branch_recovery(tx, path)
+                if recovery and recovery["phase"] == "prepared" and str(root) == recovery["plan"]["copy"]:
+                    return "Implement preservation checkout"
+                if prospective_ref and prospective_ref == milestone.recorded_destination(
+                        tx, path, task, owner, milestone.load(tx, path))["ref"]:
+                    return "Implement delivery branch"
             journal = milestone.load(tx, path)
             retired = [
                 lane for lane in journal["delivery"]["trees"]
@@ -642,7 +668,10 @@ def retained_checkout(tx, root, *, switching=False):
 
 
 def _assert_root_unclaimed(tx, root):
-    path = tx.expected_claim_path(root)
+    _assert_claim_inactive(tx, root, tx.expected_claim_path(root))
+
+
+def _assert_claim_inactive(tx, root, path):
     if path.exists() or path.is_symlink():
         if not tx._safe_private_file(path, tx._transaction_root(tx._common_dir(root))):
             _fail(tx, "existing commit claim is unsafe")
@@ -676,19 +705,24 @@ def _release(tx, root, path, record, *, terminal_retry=False):
         tx._fsync_directory(reservation.parent)
 
 
-def _registered(tx, root, common):
-    if tx._common_dir(root) != common:
-        _fail(tx, "execution worktree belongs to another repository")
+def _worktree_registration(tx, root):
     records = tx._run_git(root, ("worktree", "list", "--porcelain", "-z")).stdout.split(b"\0\0")
     matches = []
     for record in records:
         row = dict(line.partition(b" ")[::2] for line in record.split(b"\0") if line)
         if row.get(b"worktree") == os.fsencode(root):
             matches.append(row)
+    if len(matches) != 1 or b"prunable" in matches[0]:
+        _fail(tx, "native worktree registration changed")
+    return matches[0]
+
+
+def _registered(tx, root, common):
+    if tx._common_dir(root) != common:
+        _fail(tx, "execution worktree belongs to another repository")
+    row = _worktree_registration(tx, root)
     identity = tx._identity(root)
-    if (len(matches) != 1 or matches[0].get(b"branch") != identity["ref"].encode()
-            or matches[0].get(b"HEAD") != identity["head"].encode()
-            or b"prunable" in matches[0]):
+    if row.get(b"branch") != identity["ref"].encode() or row.get(b"HEAD") != identity["head"].encode():
         _fail(tx, "native worktree registration changed")
     return identity
 
@@ -781,36 +815,40 @@ def _remainder(tx, root, paths):
     digest = hashlib.sha256()
     names = {os.fsdecode(p) for p in tx._run_git(root, ("ls-files", "--cached", "--others", "--exclude-standard", "-z")).stdout.split(b"\0") if p}
     for name in sorted(names - selected):
-        path = root / name
-        digest.update(os.fsencode(name) + b"\0")
-        for parent in path.parents:
-            if parent == root:
-                break
-            if parent.is_symlink():
-                _fail(tx, "unselected source traverses a symlink")
-        try:
-            before = path.lstat()
-        except FileNotFoundError:
-            digest.update(b"absent\0")
-            continue
-        digest.update(str(stat.S_IMODE(before.st_mode)).encode() + b"\0")
-        if stat.S_ISLNK(before.st_mode):
-            digest.update(b"link\0" + os.fsencode(os.readlink(path)) + b"\0")
-            continue
-        if not stat.S_ISREG(before.st_mode):
-            _fail(tx, "unselected source contains unsupported file types")
-        content = hashlib.sha256()
-        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "rb") as stream:
-            opened = os.fstat(stream.fileno())
-            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                content.update(chunk)
-            after = os.fstat(stream.fileno())
-        def identity(s):
-            return (s.st_dev, s.st_ino, s.st_size, s.st_mode, s.st_mtime_ns, s.st_ctime_ns)
-        if identity(before) != identity(opened) or identity(opened) != identity(after) or identity(after) != identity(path.lstat()):
-            _fail(tx, "unselected source changed during observation", "candidate_changed")
-        digest.update(content.digest())
+        _hash_working_file(tx, root, name, digest)
     return {"index": tx._digest_bytes(b"\0".join(index)), "source": digest.hexdigest()}
+
+
+def _hash_working_file(tx, root, name, digest):
+    path = root / name
+    digest.update(os.fsencode(name) + b"\0")
+    for parent in path.parents:
+        if parent == root:
+            break
+        if parent.is_symlink():
+            _fail(tx, "unselected source traverses a symlink")
+    try:
+        before = path.lstat()
+    except FileNotFoundError:
+        digest.update(b"absent\0")
+        return
+    digest.update(str(stat.S_IMODE(before.st_mode)).encode() + b"\0")
+    if stat.S_ISLNK(before.st_mode):
+        digest.update(b"link\0" + os.fsencode(os.readlink(path)) + b"\0")
+        return
+    if not stat.S_ISREG(before.st_mode):
+        _fail(tx, "unselected source contains unsupported file types")
+    content = hashlib.sha256()
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "rb") as stream:
+        opened = os.fstat(stream.fileno())
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            content.update(chunk)
+        after = os.fstat(stream.fileno())
+    def identity(s):
+        return (s.st_dev, s.st_ino, s.st_size, s.st_mode, s.st_mtime_ns, s.st_ctime_ns)
+    if identity(before) != identity(opened) or identity(opened) != identity(after) or identity(after) != identity(path.lstat()):
+        _fail(tx, "unselected source changed during observation", "candidate_changed")
+    digest.update(content.digest())
 
 
 def begin(tx, args):
@@ -826,6 +864,10 @@ def begin(tx, args):
                 "plan_sha256": args.plan_sha256, "scopes": scopes,
                 "allowed_slices": _slice_ids(tx, sorted(args.allow_slice)),
                 "human_capture_authorized": bool(args.allow_human_capture)}
+        if args.objective_contract_sha256 is not None:
+            if not tx._valid_digest(args.objective_contract_sha256):
+                _fail(tx, "invalid objective scope binding")
+            task["objective_contract_sha256"] = args.objective_contract_sha256
         if path.exists():
             existing = _task_record(tx, root, path, root_only=True)
             task["origin_directory"] = existing["origin_directory"]
@@ -871,7 +913,8 @@ def resume(tx, args):
         if task["schema"] == ALLOCATION:
             updated["parent_owner_sha256"] = tx._digest_bytes(tx._stable_json(parent_owner))
         if (tx._identity(origin) != current
-                or not _matches_directory(origin, task["origin_directory"], task_path, Path(current["common_dir"]))):
+                or not _matches_directory(origin, milestone.bound_directory(tx, task_path, task)[1],
+                                          task_path, Path(current["common_dir"]))):
             _fail(tx, "human checkout changed during transfer")
         tx._atomic_json(_owner_path(task_path), updated)
         return {"status": "active", "owner_sha256": tx._digest_bytes(tx._stable_json(updated))}
@@ -1265,8 +1308,8 @@ def discover(tx, args):
                 value = tx._load_json(path, "Implement task")
                 if not isinstance(value.get("origin"), dict):
                     _fail(tx, "Implement discovery task identity is invalid")
-                if value.get("origin", {}).get("worktree") != str(origin):
-                    continue  # Preserve the original checkout binding; never rewrite it.
+                if milestone.bound_directory(tx, path, value)[0] != str(origin):
+                    continue
                 task = _task_record(tx, origin, path, root_only=True)
                 owner = _owner_record(tx, origin, path, task)
                 if owner["state"] != "ACTIVE":
@@ -1303,7 +1346,15 @@ def status(tx, args):
         result = {"status": owner["state"].lower(), "owner_sha256": tx._digest_bytes(tx._stable_json(owner)),
                   "owner_session_sha256": owner["session_sha256"], "slices": rows}
         if task["schema"] == TASK:
-            if snapshot := milestone.summary(tx, path):
+            record = milestone.load(tx, path)
+            result["destination"] = milestone.recorded_destination(tx, path, task, owner, record)
+            if recovery := milestone.branch_recovery(tx, path):
+                result["branch_recovery"] = {"phase": recovery["phase"],
+                                             "branch": recovery["plan"]["target_ref"],
+                                             "preservation_checkout": recovery["plan"]["copy"]}
+            if relocation := milestone.relocation_binding(tx, path, task):
+                result["relocation"] = {k: relocation[k] for k in ("state", "source", "target", "head")}
+            if snapshot := milestone.record_summary(record):
                 if owner["state"] == "CLOSED" and snapshot["status"] == milestone.PAUSED:
                     snapshot["status"] = "COMPLETED"
                 result["milestone"] = snapshot
@@ -1344,7 +1395,7 @@ def close(tx, args):
 
 
 def add_parsers(subparsers):
-    for action in ("begin", "allocate", "resume", "register", "merge", "prepare", "execute", "discover", "status", "close", *milestone.ACTIONS):
+    for action in ("begin", "allocate", "resume", "register", "merge", "prepare", "execute", "discover", "status", "close", "recover-paused-queue", *milestone.ACTIONS):
         parser = subparsers.add_parser("implement-" + action)
         parser.add_argument("--origin-root", required=True)
         parser.add_argument("--session-id", required=True)
@@ -1354,11 +1405,14 @@ def add_parsers(subparsers):
             parser.add_argument("--project-scope", action="append", required=True)
             parser.add_argument("--allow-slice", action="append", required=True)
             if action == "begin":
+                parser.add_argument("--objective-contract-sha256")
                 parser.add_argument("--allow-human-capture", action="store_true")
         if action not in {"begin", "discover"}:
             parser.add_argument("--task", required=True)
         if action in milestone.ACTIONS:
             milestone.arguments(parser, action)
+        if action == "recover-paused-queue":
+            parser.add_argument("--expected-owner-sha256", required=True)
         if action == "discover":
             parser.add_argument("--project-scope", required=True)
             parser.add_argument("--include-foreign", action="store_true")
@@ -1407,4 +1461,5 @@ def dispatch(tx, args):
         return milestone.dispatch(tx, args)
     action = args.action.removeprefix("implement-")
     return {"begin": begin, "allocate": allocate, "resume": resume, "register": register, "merge": merge, "prepare": prepare,
-            "execute": execute, "discover": discover, "status": status, "close": close}[action](tx, args)
+            "execute": execute, "discover": discover, "status": status, "close": close,
+            "recover-paused-queue": milestone.recover_paused_queue}[action](tx, args)

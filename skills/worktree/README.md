@@ -8,6 +8,10 @@
    `$skills:worktree add` in the receiving checkout. Work in its returned path.
 3. When that child is ready, use `$skills:worktree integrate` with its name.
    Continue publication from the receiving task branch.
+4. After an independent task PR merges, run `$skills:worktree --delete`
+   inside its worktree. This removes the local checkout and branch. Continue
+   in Codex with the printed `/cd <absolute-primary-root>` command. The result
+   also identifies where the default branch is checked out.
 
 [Full workflow from branch to merge](https://github.com/nebius/nebius-ps-services/blob/main/skills/README.md#develop-a-change)
 
@@ -19,8 +23,11 @@ permission, sensitive-content and cleanup checks.
 $worktree [add] [<task>] [--project <directory>] [--reuse <exact-name>]
 $worktree integrate <exact-name> [--restart]
 $worktree remove <exact-name>
+$worktree --delete
 $worktree --help
 ```
+
+See [post-merge checks and recovery](references/independent-deletion.md).
 
 Read [SKILL.md](SKILL.md) for the manual preflight and lifecycle. Creation
 requires a clean primary checkout and captures the current local feature-branch

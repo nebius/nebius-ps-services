@@ -124,13 +124,13 @@ class HeartbeatFixture(unittest.TestCase):
             return request_id
         if self.store.queue_status()["revision"] == 0:
             apply("put", **put_payload([]))
-        opened = apply("open-cycle", trigger="heartbeat", heartbeat_token=token,
+        opened = apply("open-cycle", trigger="heartbeat" if token else "result", heartbeat_token=token,
                        backlog_ref="evidence/backlog", backlog_sha256="a" * 64, eligible_areas=[], unit_catalog=[])
         self.clock.now += 0.01
         apply("reconcile", observation_id=uuid.uuid4().hex, observed_at=self.clock.now,
               complete=True, base_id=BASE, resources_ready=False, workers=[])
         return apply("close-cycle", cycle_id=opened, report_ref="evidence/report", report_sha256="b" * 64,
-                     actions=[{"id": "refill", "cause": "backlog_exhausted", "owner": "lead",
+                     actions=[{"id": "refill", "cause": "scope_review", "owner": "lead",
                                "next_action_ref": "evidence/finalize", "revisit_ref": "evidence/scope-change",
                                "evidence_ref": "evidence/backlog", "evidence_sha256": "a" * 64}],
                      resolved=[], units=[])
@@ -201,6 +201,67 @@ class CliStorageTests(HeartbeatFixture):
 
 
 class HeartbeatTests(HeartbeatFixture):
+    def test_stop_waits_for_normal_queue_writer_without_losing_peer_continuation(self):
+        self.start()
+        observation, _ = self.store.stop_review()
+        process, pipe = self.child(hold_lock, self.store, heartbeat.GENERATION_LOCK)
+        try:
+            peer = {"decision": "block", "reason": "Complete the pending peer review."}
+            actual = self.store.finish_stop(observation, peer)
+            self.assertEqual(actual["decision"], "block")
+            self.assertIn(peer["reason"], actual["reason"])
+            self.assertEqual(self.store.status()["status"], "active")
+            self.store.invalidate()
+            self.assertIs(self.store.finish_stop(observation, peer)["continue"], False)
+        finally:
+            pipe.send("release")
+            process.join(5)
+
+    def test_binding_peer_stop_fences_generation_while_queue_and_state_locks_are_busy(self):
+        self.start()
+        observation, _ = self.store.stop_review()
+        terminal = {"continue": False, "stopReason": "Binding host limit"}
+        with self.store.directory() as directory:
+            with (self.store.lock(directory, heartbeat.GENERATION_LOCK) as writer,
+                  self.store.lock(directory, heartbeat.STATE_LOCK) as timer):
+                self.assertTrue(writer and timer)
+                self.assertEqual(self.store.finish_stop(observation, terminal), terminal)
+        stopped = self.store.status()
+        self.assertEqual(stopped["status"], "inactive")
+        self.store.start(stopped["epoch"], stopped["generation"])
+        self.assertEqual(self.store.finish_stop(observation, terminal), terminal)
+        self.assertEqual(self.store.status()["status"], "active")
+
+    def diagnose_stall(self):
+        observation, decision = self.store.stop_review(continued=True)
+        self.assertIn("Diagnose", decision["reason"])
+        self.store.finish_stop(observation, decision)
+
+    def test_voluntary_stop_continues_once_with_same_generation_and_respects_interrupt(self):
+        self.start()
+        observation, decision = self.store.stop_review()
+        self.assertEqual(decision["decision"], "block")
+        self.assertEqual(self.store.finish_stop(observation, decision), decision)
+        self.assertEqual(self.store.status()["status"], "active")
+        self.assertEqual(self.store.status()["generation"], observation[1])
+        self.diagnose_stall()
+        repeated, outcome = self.store.stop_review(continued=True)
+        self.assertIs(outcome["continue"], False)
+        self.store.invalidate()
+        self.assertIs(self.store.finish_stop(repeated, decision)["continue"], False)
+        self.assertEqual(self.store.status()["status"], "inactive")
+
+    def test_terminal_peer_disarms_while_voluntary_disarm_requires_proof(self):
+        self.start()
+        generation = self.store.status()["generation"]
+        with self.assertRaisesRegex(ValueError, "whole-scope evidence"):
+            self.store.invalidate(generation, require_coverage=True)
+        observation, decision = self.store.stop_review()
+        self.assertEqual(decision["decision"], "block")
+        terminal = {"continue": False, "stopReason": "Binding host limit"}
+        self.assertEqual(self.store.finish_stop(observation, terminal), terminal)
+        self.assertEqual(self.store.status()["status"], "inactive")
+
     def test_coordination_suppression_keeps_periodic_timer(self):
         self.start()
         outputs = []
@@ -551,10 +612,189 @@ class HeartbeatTests(HeartbeatFixture):
 class ReadyQueueStoreTests(HeartbeatFixture):
     """Real protected files and process locks around deterministic queue changes."""
 
-    def initialize(self, count=1):
+    def initialize(self, count=1, **binding):
         self.generation = self.start()["generation"]
-        self.apply_queue("put", **put_payload([task_spec(f"task-{index}") for index in range(count)]))
+        self.apply_queue("put", **put_payload([task_spec(f"task-{index}") for index in range(count)]), **binding)
         self.reconcile()
+
+    def test_native_dispatch_requires_review_even_on_first_generation(self):
+        self.initialize()
+        native = heartbeat.Store(self.home, str(self.root), "session", clock=self.clock.read, native_dispatch=True)
+        view = native.queue_status()
+        self.assertTrue(view["design_review_required"])
+        self.assertFalse(view["admission_ready"])
+        self.assertEqual(view["dispatchable_all_ids"], [])
+        path = self.request_file("claim", task_id="task-0", worker_id=None)
+        with self.assertRaisesRegex(heartbeat.QueuePrepublicationError, "design_review_required"):
+            native.queue_apply(self.generation, view["revision"], path)
+        self.assertEqual(native.queue_status()["revision"], view["revision"])
+        self.store = native
+        self.reconcile()
+        self.assertIn("Review the assigned design", native.stop_review()[1]["reason"])
+        self.assertFalse(native.queue_status()["admission_ready"])
+
+    def test_stop_counts_new_task_progress_and_ignores_roster_churn(self):
+        self.initialize(count=0)
+        observation, first = self.store.stop_review()
+        self.store.finish_stop(observation, first)
+        self.apply_queue("put", **put_payload([task_spec("new")]))
+        active, second = self.store.stop_review(continued=True)
+        self.assertEqual(second["decision"], "block")
+        self.store.finish_stop(active, second)
+        self.reconcile()
+        HeartbeatTests.diagnose_stall(self)
+        self.assertIs(self.store.stop_review(continued=True)[1]["continue"], False)
+
+    def test_local_no_progress_stop_rechecks_an_inflight_publication(self):
+        self.initialize(count=0)
+        observation, first = self.store.stop_review()
+        self.store.finish_stop(observation, first)
+        HeartbeatTests.diagnose_stall(self)
+        repeated, terminal = self.store.stop_review(continued=True)
+        self.assertIs(terminal["continue"], False)
+        with self.store.directory() as directory:
+            with self.store.lock(directory, heartbeat.GENERATION_LOCK) as writer:
+                self.assertTrue(writer)
+                self.assertEqual(self.store.finish_stop(repeated, terminal, local_terminal=True)["decision"], "block")
+        self.apply_queue("put", **put_payload([task_spec("new")]))
+        self.assertEqual(self.store.finish_stop(repeated, terminal, local_terminal=True)["decision"], "block")
+        current, decision = self.store.stop_review(continued=True)
+        self.assertEqual(self.store.finish_stop(current, decision)["decision"], "block")
+        self.assertEqual(self.store.status()["status"], "active")
+        HeartbeatTests.diagnose_stall(self)
+        final, unchanged = self.store.stop_review(continued=True)
+        self.assertIs(self.store.finish_stop(final, unchanged, local_terminal=True)["continue"], False)
+        self.assertEqual(self.store.status()["status"], "inactive")
+
+    def reviewed_catalog(self, scope=None, unresolved=()):
+        scope = scope or {"mode": "design"}
+        objective = put_payload([])["objective_sha256"]
+        self.initialize(count=0, objective_contract_sha256=heartbeat.objective_acceptance.scope_digest(objective, scope))
+        unit = {"id": "feature", "definition_sha256": "a" * 64}
+        criteria = [{"id": key, "definition_sha256": "b" * 64} for key in ("read", "write")]
+        basis = {"schema": "implement/design-review-v2", "scope": scope, "specification": {}, "unresolved": [], "objective_sha256": objective,
+                 "review_sha256": "c" * 64, "snapshot_sha256": "d" * 64, "criteria": criteria}
+        basis["unresolved"] = list(unresolved)
+        raw = json.dumps(basis).encode()
+        digest = hashlib.sha256(raw).hexdigest()
+        source = self.store.path / ("implement-design-review-" + digest + ".json")
+        source.write_bytes(raw)
+        source.chmod(0o600)
+        opening = dict(trigger="start", heartbeat_token=None, backlog_ref=source.name, backlog_sha256=digest,
+                       eligible_areas=[], unit_catalog=[unit])
+        catalog = [dict(row, unit_id=unit["id"]) for row in criteria]
+        return unit, opening, catalog
+
+    def test_single_slot_forecasts_only_a_claimable_design_criterion(self):
+        _, opening, catalog = self.reviewed_catalog(unresolved=["read"])
+        self.store.native_dispatch = True
+        self.apply_queue("open-cycle", **opening, criterion_catalog=catalog)
+        tasks = [dict(task_spec(key), criterion_pins={criterion: "b" * 64})
+                 for key, criterion in (("alpha", "read"), ("zeta", "write"))]
+        self.apply_queue("put", **put_payload(tasks))
+        self.reconcile(limit_total=2)
+        self.assertEqual(self.store.queue_status()["dispatchable_all_ids"], ["zeta"])
+        with self.assertRaisesRegex(heartbeat.QueuePrepublicationError, "design_review_required"):
+            self.apply_queue("claim", task_id="alpha", worker_id=None)
+        self.apply_queue("claim", task_id="zeta", worker_id=None)
+
+    def test_review_basis_and_stop_projection_follow_the_published_queue(self):
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        subprocess.run(["git", "-C", str(self.root), "-c", "user.name=Fixture", "-c", "user.email=test@example.org",
+                        "commit", "--allow-empty", "-qm", "Test base"], check=True)
+        candidate = subprocess.check_output(["git", "-C", str(self.root), "rev-parse", "HEAD"], text=True).strip()
+        base = patch(__name__ + ".BASE", candidate)
+        base.start()
+        self.addCleanup(base.stop)
+        unit, opening, catalog = self.reviewed_catalog({"mode": "maintenance", "authority_ref": "test/request",
+                                                       "objective_sha256": put_payload([])["objective_sha256"]})
+        with self.assertRaisesRegex(heartbeat.HeartbeatError, "omitted or changed"):
+            self.apply_queue("open-cycle", **opening, criterion_catalog=catalog[:1])
+        # An empty preliminary review carries no frozen units. Enroll only on a
+        # reconciled resume, retaining the preliminary cycle and its obligation.
+        self.completed_cycle(None)
+        self.reconcile()
+        with self.assertRaisesRegex(ValueError, "quiescent reviewed resume"):
+            self.apply_queue("open-cycle", **opening, criterion_catalog=catalog)
+        opening["trigger"] = "resume"
+        request = self.request_file("open-cycle", **opening, criterion_catalog=catalog)
+        self.store.queue_apply(self.generation, self.store.queue_status()["revision"], request)
+        before, stale = self.store.stop_review()
+        self.store.finish_stop(before, stale)
+        self.reconcile()
+        observed, review = self.store.stop_review(continued=True)
+        self.assertEqual(review.get("decision"), "block")
+        self.assertIn("close-cycle", review["reason"])
+        self.store.finish_stop(observed, review)
+        self.reconcile()
+        HeartbeatTests.diagnose_stall(self)
+        self.assertIs(self.store.stop_review(continued=True)[1]["continue"], False)
+        evidence = dict(evidence_ref="checks/accepted", evidence_sha256="e" * 64)
+        action = dict(id="refill", cause="backlog_exhausted", owner="lead", next_action_ref="checks/report",
+                      revisit_ref="event/scope-change", **evidence)
+        rows = [dict(id=row["id"], disposition="verified", owner="lead", next_action_ref="checks/accepted",
+                     revisit_ref="event/scope-change", **evidence) for row in catalog]
+        path = self.store.path / opening["backlog_ref"]
+        packet = {"schema": "implement/acceptance-v1", "plan_sha256": self.queue_state()["plan_sha256"],
+                  "scope": ".", "candidate": BASE, "catalog": path.read_text(),
+                  "integration_ref": subprocess.check_output(["git", "-C", self.root, "symbolic-ref", "HEAD"], text=True).strip(),
+                  "checks": [{"candidate": BASE, "method": "read and write fixture", "observed": "matched",
+                              "boundary": "fixture", "reviewer": "lead", "result": "passed",
+                              "criterion_pins": {c["id"]: c["definition_sha256"] for c in catalog}}]}
+        raw = json.dumps(packet).encode()
+        key = hashlib.sha256(raw).hexdigest()
+        proof = self.store.path / ("implement-acceptance-" + key + ".json")
+        proof.write_bytes(raw)
+        proof.chmod(0o600)
+        self.store.native_dispatch = True
+        self.apply_queue("close-cycle", acceptance_sha256=key, cycle_id=json.loads(request.read_bytes())["request_id"],
+                         report_ref="checks/report", report_sha256="e" * 64, resolved=[], actions=[action],
+                         units=[dict(unit, status="complete", **evidence)], criterion_coverage=rows)
+        with patch.object(heartbeat.ready_queue, "storage_decoded", side_effect=AssertionError("expanded queue at Stop")):
+            observation, decision = self.store.stop_review()
+            self.assertEqual(decision, {})
+            subprocess.run(["git", "-C", self.root, "-c", "user.name=Fixture", "-c", "user.email=test@example.org",
+                            "commit", "--allow-empty", "-qm", "Integration advanced"], check=True)
+            self.assertEqual(self.store.stop_review()[1]["decision"], "block")
+            self.clock.now += heartbeat.ready_queue.FRESH_SECONDS + 1
+            self.assertEqual(self.store.stop_review()[1]["decision"], "block")
+            self.assertEqual(self.store.finish_stop(observation, {"continue": True})["decision"], "block")
+        self.reconcile()
+        self.assertIn("open-cycle", self.store.stop_review()[1]["reason"])
+
+    def close_with_external_criterion(self):
+        unit, opening, catalog = self.reviewed_catalog()
+        self.completed_cycle(None)
+        self.reconcile()
+        request = self.request_file("open-cycle", **{**opening, "trigger": "resume"}, criterion_catalog=catalog)
+        self.store.queue_apply(self.generation, self.store.queue_status()["revision"], request)
+        self.reconcile()
+        evidence = dict(evidence_ref="checks/assessment", evidence_sha256="e" * 64)
+        rows = [dict(id="read", disposition="external", owner="external:publisher", next_action_ref="input/review",
+                     revisit_ref="event/publication", **evidence),
+                dict(id="write", disposition="verified", owner="lead", next_action_ref="checks/accepted",
+                     revisit_ref="event/change", **evidence)]
+        action = dict(id="refill", cause="backlog_exhausted", owner="lead", next_action_ref="checks/report",
+                      revisit_ref="event/publication", **evidence)
+        self.apply_queue("close-cycle", cycle_id=json.loads(request.read_bytes())["request_id"],
+                         report_ref="checks/report", report_sha256="e" * 64, resolved=[], actions=[action],
+                         units=[dict(unit, status="partial", **evidence)], criterion_coverage=rows)
+
+    def test_quiescent_external_criterion_reports_owner_and_revisit_on_stop(self):
+        self.close_with_external_criterion()
+        observation, decision = self.store.stop_review()
+        self.assertEqual(decision, {})
+        result = self.store.finish_stop(observation, {"continue": True})
+        self.assertIs(result["continue"], True)
+        for expected in ("unfinished", "read", "external:publisher", "event/publication"):
+            self.assertIn(expected, result["systemMessage"])
+        self.assertEqual(self.store.status()["status"], "inactive")
+
+    def test_coverage_checked_stop_reports_external_criterion(self):
+        self.close_with_external_criterion()
+        result = self.store.invalidate(self.generation, require_coverage=True)
+        self.assertEqual(result["status"], "inactive")
+        self.assertIn("event/publication", result["systemMessage"])
 
     def test_explicit_resume_releases_pauses_across_restart_without_dispatch(self):
         self.initialize(count=0)
@@ -682,7 +922,7 @@ class ReadyQueueStoreTests(HeartbeatFixture):
         request = self.request_file(
             "close-cycle", cycle_id=json.loads(opened.read_bytes())["request_id"],
             report_ref="evidence/report", report_sha256="d" * 64,
-            actions=[dict(id="refill", cause="backlog_exhausted", owner="lead",
+            actions=[dict(id="refill", cause="scope_review", owner="lead",
                           next_action_ref="plan/remaining", revisit_ref="event/result",
                           evidence_ref="evidence/preserved", evidence_sha256="d" * 64)],
             resolved=[], units=units)
@@ -1051,7 +1291,7 @@ class ReadyQueueStoreTests(HeartbeatFixture):
             self.reconcile()
             closed = self.request_file("close-cycle", cycle_id=json.loads(opened.read_bytes())["request_id"],
                                        report_ref="evidence/report", report_sha256="d" * 64,
-                                       actions=[{"id": "refill", "cause": "backlog_exhausted", "owner": "lead",
+                                       actions=[{"id": "refill", "cause": "scope_review", "owner": "lead",
                                                  "next_action_ref": "plan/next", "revisit_ref": "event/result",
                                                  "evidence_ref": "evidence/verified", "evidence_sha256": "a" * 64}],
                                        resolved=[], units=[{"id": "unit-a", "definition_sha256": "b" * 64,
@@ -1127,7 +1367,7 @@ class ReadyQueueStoreTests(HeartbeatFixture):
             self.store.queue_apply(self.generation, data["revision"], str(self.request_file("put", **put_payload([]))))
         self.assertEqual(path.read_bytes(), before)
 
-    def test_milestone_terminal_queue_allows_final_release_without_changing_history(self):
+    def test_terminal_tasks_without_objective_coverage_allow_only_paused_release(self):
         self.initialize()
         self.apply_queue("retire", task_id="task-0", evidence_ref="evidence/superseded",
                          evidence_sha256="7" * 64)
@@ -1135,8 +1375,9 @@ class ReadyQueueStoreTests(HeartbeatFixture):
         self.apply_queue("seal", handoff_ref="milestone/" + key)
         self.store.invalidate(self.generation)
         prior = self.queue_state()
-        self.assertEqual(self.store.milestone_snapshot(key, require_complete=True),
-                         self.store.milestone_snapshot(key))
+        with self.assertRaisesRegex(heartbeat.HeartbeatError, "unfinished queue"):
+            self.store.milestone_snapshot(key, require_complete=True)
+        self.assertTrue(self.store.milestone_snapshot(key))
         self.assertEqual(self.queue_state(), prior)
 
     def test_milestone_seal_requires_resume_capacity(self):
@@ -1706,6 +1947,18 @@ class ReadyQueueStoreTests(HeartbeatFixture):
         self.assertIn("planned 0; prepared 0; dispatchable now 0", notice)
         self.assertIn("No queued tasks", notice)
 
+    def test_notice_preserves_unknown_for_unobserved_bound_worker(self):
+        self.initialize(count=2)
+        claim = self.apply_queue("claim", task_id="task-0", worker_id=None)
+        self.apply_queue("bind", task_id="task-0", token=claim["token"], worker_id="new-worker")
+        self.reconcile([])
+        before = (self.store.path / heartbeat.QUEUE).read_bytes()
+        with self.store.directory() as directory:
+            _, notice = self.store._queue_notice(directory, self.read()["epoch"], self.generation)
+        for field in ("total unknown active/2 charged/21", "open handles 1", "charged slots 2"):
+            self.assertIn(field, notice)
+        self.assertEqual((self.store.path / heartbeat.QUEUE).read_bytes(), before)
+
     def test_notice_distinguishes_pools_active_workers_and_charged_native_slots(self):
         self.initialize(count=1)
         self.apply_queue("put", **put_payload([task_spec("plan", kind="planning")]))
@@ -1967,6 +2220,45 @@ class ReadyQueueStoreTests(HeartbeatFixture):
         self.assertEqual((self.store.path / heartbeat.QUEUE).read_bytes(), source_bytes)
         self.assertEqual(self.store.status()["status"], "inactive")
 
+    def test_relocated_generation_can_seal_only_after_new_quiescence(self):
+        self.initialize()
+        self.store.invalidate(self.generation)
+        # Already reconciled against the revoked epoch before moving.
+        self.reconcile()
+        self.reconcile()
+        original = self.store
+        target = heartbeat.Store(self.home, str(self.base / "sibling"), "session", clock=self.clock.read)
+        with original.relocate_paused(target, "a" * 64, prepared=False, bound=False, prepare=lambda _: None):
+            pass
+        self.store = target
+        self.assertEqual(self.store.status()["recovery_generation"], self.generation)
+        self.assertEqual(self.store.status()["generation"], "absent")
+        before = self.queue_state()
+        for operation, payload in (("seal", {"handoff_ref": "handoff/owner"}),
+                                   ("claim", {"task_id": "task-0", "worker_id": None})):
+            with self.assertRaises(ValueError):
+                self.apply_queue(operation, **payload)
+        self.assertEqual(self.queue_state(), before)
+        self.reconcile()
+        with self.assertRaises(ValueError):
+            self.apply_queue("seal", handoff_ref="handoff/owner")
+        self.reconcile()
+        self.apply_queue("seal", handoff_ref="handoff/owner")
+        self.assertEqual(self.store.status()["status"], "inactive")
+        self.assertEqual(self.queue_state()["tasks"], before["tasks"])
+        with self.assertRaises(ValueError):
+            original.status()
+        sealed = self.queue_state()
+        checksum = hashlib.sha256((target.path / heartbeat.QUEUE).read_bytes()).hexdigest()
+        self.store = heartbeat.Store(self.home, target.identity["root"], "successor", clock=self.clock.read)
+        self.generation = self.store.start("absent", "absent")["generation"]
+        self.apply_queue("adopt", source_session="session", source_revision=sealed["revision"],
+                         source_sha256=checksum, ownership_ref="handoff/receiver")
+        self.assertEqual(self.queue_state()["tasks"], sealed["tasks"])
+        self.assertEqual(self.queue_state()["revision"], sealed["revision"] + 1)
+        self.assertFalse(self.store.queue_status()["admission_ready"])
+        self.assertEqual(target.status()["status"], "inactive")
+
     def test_inactive_exact_receipt_replay_recovers_no_dispatch_authority(self):
         self.initialize(count=2)
         request = self.request_file("claim", worker_id=None, task_id="task-0")
@@ -2088,7 +2380,7 @@ class EntrypointTests(HeartbeatFixture):
         status = self.cli("status")
         self.assertEqual(status.returncode, 0, status.stderr)
         self.assertEqual(json.loads(status.stdout)["interval_seconds"], 1800)
-        self.assertEqual(self.cli("stop", "--generation", generation).returncode, 0)
+        self.assertEqual(self.cli("stop", "--generation", generation, "--reason", "user-stop").returncode, 0)
 
     def test_installed_queue_cli_preserves_closed_options_and_readonly_status(self):
         status = self.cli("queue-status")
@@ -2198,7 +2490,7 @@ class EntrypointTests(HeartbeatFixture):
         self.assertEqual(self.store.status()["status"], "inactive")
 
     def test_interrupt_stop_end_never_change_shared_stop_decision(self):
-        for event in ("Interrupt", "Stop", "SessionEnd"):
+        for event in ("Interrupt", "SessionEnd"):
             status = self.store.status()
             self.store.start(status["epoch"], status["generation"])
             self.assertEqual(self.store.status()["status"], "active")
@@ -2216,10 +2508,10 @@ class EntrypointTests(HeartbeatFixture):
 
     def test_native_template_has_one_shot_and_bounded_lifecycle(self):
         hooks = json.loads((CATALOG / "implement/assets/hooks.json.template").read_text())["hooks"]
-        self.assertEqual(set(hooks), {"PostToolUse", "SessionStart", "Interrupt", "Stop", "SessionEnd"})
+        self.assertEqual(set(hooks), {"PostToolUse", "SessionStart", "Interrupt", "SessionEnd"})
         timer = hooks["PostToolUse"][0]["hooks"][0]
         self.assertEqual((timer["async"], timer["timeout"]), (True, 3660))
-        for event in ("SessionStart", "Interrupt", "Stop", "SessionEnd"):
+        for event in ("SessionStart", "Interrupt", "SessionEnd"):
             entry = hooks[event][0]["hooks"][0]
             self.assertEqual(entry["timeout"], 3)
             self.assertNotIn("async", entry)

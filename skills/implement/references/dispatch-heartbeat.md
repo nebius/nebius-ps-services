@@ -60,6 +60,13 @@ coordination-point dispatch between reminders; useful ready work need not wait.
 
 ## Private lead procedure
 
+At voluntary Stop the shared Codex arbiter consults the current objective's
+bounded queue projection. A stale observation requests reassessment. Repeated
+identical unfinished work requests one causal diagnosis, then records the hold
+if there is still no progress. Check the user's pause, cancellation, milestone
+and actual external prerequisites before admitting new work. The hook reads
+the recorded decision. Candidate checks run when the lead closes the cycle.
+
 The existing PostToolUse entry also checks coordination debt before attempting
 the periodic timer lock. A changed actionable observation produces one bounded
 lead notice and returns promptly for native async delivery. It asks for fresh
@@ -131,6 +138,14 @@ python3 -B <plugin-root>/implement/assets/hooks/implement_dispatch_heartbeat.py 
 python3 -B <plugin-root>/implement/assets/hooks/implement_dispatch_heartbeat.py --origin-root <original-workspace> --session-id <native-session-id> review-ack --generation <generation> --token <pending-token> --cycle-id <completed-cycle-receipt-id>
 python3 -B <plugin-root>/implement/assets/hooks/implement_dispatch_heartbeat.py --origin-root <original-workspace> --session-id <native-session-id> stop --generation <generation>
 ```
+
+For the read-only queue view use the [queue status reference](ready-queue.md).
+`queue-status` takes the common identity options only. A denied tool call
+does not change the heartbeat or queue. Diagnose a pause from the recorded
+lifecycle reason, heartbeat state and worker reservations.
+For usage questions, read the linked reference before invoking a private
+helper. Transaction help requests pass through the same ownership check.
+Repeating an unchanged denied call adds no evidence about scheduler health.
 
 Substitute observed values and the actual installed path; omit bracketed optional
 arguments when using the default. No-argument stdin mode belongs only to native
@@ -220,8 +235,8 @@ See [immutable history](ready-queue.md#immutable-history-and-bounded-current-pro
    Use those same observations for one eight-field progress report with a fresh
    laptop timestamp, accepted completion-unit counts, current stage and next unmet
    condition. Reconcile any report or dispatch already performed for this token
-   before retrying; a simultaneous milestone/on-request report can satisfy this
-   obligation when it covers the same current observations.
+   before retrying. Reuse a simultaneous progress report if its observations
+   are still current. A manual `progress-report` leaves the token pending.
 3. **Acknowledge:** only after that review, its dispatch decision and progress
    report, close the typed orchestration cycle and acknowledge the exact
    generation/token with its close-receipt request ID using `--cycle-id`.
@@ -264,8 +279,14 @@ not independent evidence of native delivery or an actual lead review.
 
 ## Lifecycle and custody
 
-Pause/cancel/checkpoint/completion invalidate active state. Native Codex Interrupt,
-Stop, SessionEnd and SessionStart startup/resume also replace the independent
+The [task dispatch loop](task-dispatch-loop.md) handles voluntary Stop through
+the shared arbiter and preserves the generation for a granted continuation.
+The default private stop checks whole-scope evidence. For an actual lifecycle
+boundary append `--reason user-stop|checkpoint|delivery|host-limit|interval-change`
+using the one applicable value. The primary lead attests the actual user stop,
+checkpoint, host limit or requested interval change. A delivery stop requires
+the current frozen queue in `DELIVERING`. Native Codex Interrupt,
+SessionEnd and SessionStart startup/resume replace the independent
 revocation epoch without waiting for the ordinary state lock. They never save a
 checkpoint, reject a user stop, decide shared Stop outcomes or reopen a turn.
 Compaction leaves the existing generation and timer owner unchanged. Explicit
@@ -273,11 +294,13 @@ start/continue is required after startup/resume; stale files grant no activity.
 
 Explicit starts and generation-bound stops share a nonblocking generation lock:
 an old stop cannot revoke a newer generation between its check and publication.
-A busy transition refuses without claiming completion. Native lifecycle
+If ordinary queue and timer writers are busy, a binding terminal Stop uses a
+separate lock shared with generation starts. It rechecks the observed epoch
+and generation before fencing. Native lifecycle
 invalidation bypasses that lock and the state lock, preserving immediate
 revocation even when a writer stalls.
 
-State, epoch, queue and stable state/timer/generation/queue locks are protected
+State, epoch, queue and stable state/timer/generation/start/queue locks are protected
 siblings of the session checkpoint. They contain bounded identities, timing,
 review metadata and task/attempt references, not prompts, plan text, credentials
 or authorization receipts. Queue mutations use their own revision checks and
@@ -330,6 +353,23 @@ Earlier ten-minute trials retain their original scope and do not qualify this de
 Queue source tests and installation also do not prove actual dispatch: separately
 observe a bounded reserve/dispatch/bind/reconcile cycle through the native lead.
 No test of this queue establishes global native enforcement or a throughput gain.
+
+For a changed voluntary Stop policy, verify the installed hook definitions and
+the package bytes used in a disposable native Codex session before broad
+activation. Give the session an unfinished local criterion and let its lead
+attempt to end the turn. Observe the shared Stop decision, the same active
+generation and the lead's actual next action. Exercise a real Interrupt and
+verify the generation is inactive and the unfinished work is recoverable.
+Record which events the host delivered. Queue fixtures and direct evaluator
+checks cover policy logic separately from this native trial. With Codex installed
+and Python 3.11 or later, run the opt-in trial from the skills directory.
+
+```sh
+TEST_CODEX_DISPATCH_LOOP=1 python3 -B implement/scripts/test_native_dispatch_loop.py
+```
+
+It uses a disposable home and loopback model responses. Codex executes the
+planner dispatch, continuation and interruption through its native interfaces.
 
 The v26 pool/report change also needs a fresh two-hour observation window after
 activation with four real thirty-minute combined reviews and actual lead

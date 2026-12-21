@@ -97,8 +97,9 @@ work, checks, actual worker activity, remaining work and the next action. Keep
 source checks, installed parity, native behavior and deployment/release proof
 separate. Unknown or unexecuted criteria remain incomplete.
 
-Session hooks are report-only. They may surface bounded safe status on actual
-host events, but never reconnect or execute work, dispatch workers, clear holds
-or reset budgets. There is no timer, guaranteed idle wakeup, recurring desktop
-notification or operating-system popup. No notification failure changes product
-acceptance or authorizes another execution path.
+Session status hooks surface bounded observations on actual host events.
+The [combined heartbeat](dispatch-heartbeat.md) requests a progress report
+and dispatch review. At voluntary Stop, the shared Codex arbiter evaluates
+the active [task dispatch loop](task-dispatch-loop.md) and any peer obligations.
+The lead owns worker dispatch, hold resolution and independent acceptance.
+Idle wakeup and desktop notification are outside the heartbeat contract.

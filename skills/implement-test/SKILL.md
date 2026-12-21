@@ -66,6 +66,14 @@ behavior remains `NOT_RUN`; source success alone is not live qualification.
 The source report never satisfies the retained native catalog or preflight
 schema. A skipped, missing, empty or failing required check is not a pass.
 
+The installed comparison includes the canonical parser, catalog producer, Stop
+delegate, shared loader and local release consumer. The opt-in native Codex
+trial `TEST_CODEX_DISPATCH_LOOP=1 python3 -B implement/scripts/test_native_dispatch_loop.py`
+installs the current package in a disposable home and observes real Stop events.
+Its scripted model qualifies the host path. Evaluate semantic discovery
+separately using a fresh agent, a partial plan and a withheld design obligation.
+Report native Claude behavior only after a Claude trial.
+
 ## Historical fixture cleanup
 
 For explicit `--destroy` only, read `references/live-app-test.md` and inspect the

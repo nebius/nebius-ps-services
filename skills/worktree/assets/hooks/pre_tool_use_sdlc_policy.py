@@ -776,6 +776,12 @@ def _implement_source_search(command, cwd):
         return False
 
 
+_AMBIGUOUS_IMPLEMENT_COMMAND = (
+    "Implement could not verify a direct transaction or a supported source read. "
+    "This tool call was denied before execution."
+)
+
+
 def _implement_command_reason(payload, command, cwd):
     """Classify only the private native Implement commit facade, not arbitrary Python."""
     if "implement-" not in command or "commit_transaction" not in command:
@@ -786,7 +792,7 @@ def _implement_command_reason(payload, command, cwd):
     try:
         words = shlex.split(command)
     except ValueError:
-        return "Implement transaction commands must be direct and unambiguous."
+        return _AMBIGUOUS_IMPLEMENT_COMMAND
     try:
         expected = installed_skills_dir() / "commit/scripts/commit_transaction.py"
     except (OSError, ValueError, KeyError, TypeError):
@@ -794,10 +800,10 @@ def _implement_command_reason(payload, command, cwd):
     if (payload.get("is_subagent") or str(payload.get("agent_type") or "root").lower() not in {"root", "primary"}):
         return "Only the native primary lead may invoke a direct Implement transaction."
     if any(token in command for token in (";", "|", "&", "\n", "`", "$", ">", "<")):
-        return "Implement transaction commands must be direct and unambiguous."
+        return _AMBIGUOUS_IMPLEMENT_COMMAND
     if len(words) > 1 and words[1] == "-B":
         words = [words[0], *words[2:]]
-    actions = {"implement-" + name for name in ("begin", "allocate", "resume", "register", "merge", "prepare", "execute", "discover", "status", "close", "baseline", "deliver", "retire", "release", "restart")}
+    actions = {"implement-" + name for name in ("begin", "allocate", "resume", "register", "merge", "prepare", "execute", "discover", "status", "close", "baseline", "deliver", "retire", "release", "restart", "relocate", "restore-branch", "recover-paused-queue")}
     if (len(words) < 3 or re.fullmatch(r"python(?:[0-9]+(?:\.[0-9]+)*)?", Path(words[0]).name) is None
             or words[1] != str(expected) or words[2] not in actions or not expected.is_file()
             or expected.is_symlink() or not (expected.parent / "implement_local.py").is_file()):
@@ -809,6 +815,9 @@ def _implement_command_reason(payload, command, cwd):
     origin = option("--origin-root")
     session = option("--session-id")
     if not session or session != payload.get("session_id"):
+        if not session:
+            return ("Implement could not identify a unique session selector for this transaction call. "
+                    "Help requests are checked too.")
         return "Implement transaction session must match the native hook payload."
     # Native hook identity comes from stdin; CLI identity comes from its own
     # execution environment. Codex hook processes need not inherit the CLI env.
@@ -1104,16 +1113,23 @@ def _implement_heartbeat_reason(payload, command, cwd):
         return "Unsupported Implement heartbeat action."
     needed = required[action] | {"--origin-root", "--session-id"}
     permitted = needed | ({"--interval-minutes"} if action == "start" else set())
+    if action == "stop":
+        permitted.add("--reason")
     options = {}
     arguments = words[2:6] + words[7:]
     if len(arguments) % 2:
         return "Implement heartbeat requires closed, paired options."
     for name, value in zip(arguments[::2], arguments[1::2]):
         if name not in permitted or name in options or not value or value.startswith("--"):
+            if action == "queue-status" and name not in permitted:
+                return "Invalid queue-status options. This read-only query takes no action options."
             return "Implement heartbeat options are unknown, duplicated or malformed."
         options[name] = value
     if not needed.issubset(options):
         return "Implement heartbeat requires its exact identity and action selectors."
+    if "--reason" in options and options["--reason"] not in {
+            "user-stop", "checkpoint", "delivery", "host-limit", "interval-change"}:
+        return "Implement heartbeat requires a recognized lifecycle stop reason."
     for name in ("--expected-epoch", "--expected-generation", "--generation", "--token", "--cycle-id"):
         if name in options and not (name.startswith("--expected-") and options[name] == "absent"):
             if re.fullmatch(r"[0-9a-f]{32}", options[name]) is None:

@@ -16,7 +16,10 @@ formal increment contract, engine, database or background scheduler is needed.
    commit in the existing private checkpoint. Changing cwd, entering a sibling project or invoking a
    repair skill does not retarget the task. Continuation preserves this boundary;
    an explicit wider-isolation instruction takes precedence. A repository-root
-   target isolates the whole repository.
+   target isolates the whole repository. At start and continuation, follow
+   [design intake and criterion mapping](task-dispatch-loop.md#read-the-assigned-design)
+   for the assigned design and its existing evidence. Open the dispatch cycle
+   against that review. Recheck affected tasks when a source changes.
 3. Route each authorized path using canonical, component-aware containment,
    not a textual prefix. Resolve existing paths and parents for new paths; inspect
    links and reject symlink escapes or a different repository. Inside the frozen
@@ -54,7 +57,7 @@ formal increment contract, engine, database or background scheduler is needed.
    [dispatch heartbeat](dispatch-heartbeat.md) procedure after reconciling task
    ownership. Arm the current native primary session with the default thirty-minute
    interval, or the user's explicit integer selection from 1–60 minutes. Do not
-   arm for status/help, workers or unsupported hosts; report unavailable setup
+   arm for status, progress-report, help, workers or unsupported hosts; report unavailable setup
    honestly and retain ordinary coordination-point reviews.
 
 Native worktrees have separate HEADs and indexes but share Git objects and refs.
@@ -252,7 +255,7 @@ Use `--test-in-container` as the user's explicit selection of the sibling
 `test-software-in-container` skill. Load its SKILL.md and required references.
 Ordinary implementation, a mention in a document or an available engine never
 selects it. Honor direct user selection of that skill and any narrower limits.
-Reject this modifier with status, pause, cancel or checkpoint before effects.
+Reject this modifier with status, progress-report, pause, cancel or checkpoint before effects.
 Help remains report-only. The normal ownership, takeover, review, testing and
 approval rules still apply. The lead owns the result.
 
@@ -291,9 +294,9 @@ approval rules still apply. The lead owns the result.
 
 ## Implement and keep useful parallel work moving
 
-For multi-task work, use the accepted plan as the dependency-aware backlog.
-Group cohesive acceptance criteria into slices while preserving the original
-plan's units and denominator. Independent coding preparation may overlap slices
+Derive outstanding work from every authorized design criterion. Assess the
+existing implementation before accepting slices for missing behavior. Refresh
+the backlog after integration and whenever the queue empties. Independent coding preparation may overlap slices
 in isolated owned lanes with sufficient accepted frozen inputs and interfaces.
 Integration, acceptance and promotion remain serial; stale prepared bases need
 reconciliation before acceptance.
@@ -340,7 +343,7 @@ three competing dispatchers or three timers.
 | --- | --- | --- | --- |
 | Planning and queue refill | Short ready buffer; uncovered useful area; returned plan; changed dependency | Decide returned plans, publish accepted contracts, assign useful independent planning up to four | Usable contracts queued, useful slots assigned, or specific blockers recorded |
 | Implementation dispatch and results | Ready compatible task; free capacity; returned worker/review; accepted prerequisite | Settle quiescent attempts, review results, reserve and launch compatible work up to sixteen | Launch bound to its actual worker, or concrete admission/dependency hold recorded |
-| Progress reporting | Existing thirty-minute token, explicit request or meaningful milestone | Read the same current observations, report all eight fields and acknowledge the current token after cycle closure | Report reference and completed-cycle receipt retained; next deadline unchanged |
+| Progress reporting | Scheduled heartbeat, explicit request or meaningful milestone | Report all eight fields from current observations. Only the scheduled heartbeat closes its cycle and acknowledges its token. | The manual report leaves the pending token and deadline intact. |
 
 Service every actionable responsibility in a bounded coordination turn. Give
 newly returned results prompt attention without requiring all historical review
@@ -373,7 +376,7 @@ utilization. Hooks cannot wake an idle conversation or guarantee model complianc
 ### Dispatch ready work
 
 Follow the [ready queue](ready-queue.md) for the exact protected helper procedure.
-The accepted plan remains authoritative; the queue stores only task references,
+The accepted plan authorizes execution slices. The queue stores task references,
 dependencies, frozen inputs, conflicts and attempt bookkeeping. The checkpoint
 links that queue and records concise handoff context. Neither grants scope,
 commit authority or accepted product results. Derive `execution_mode` from the
@@ -467,7 +470,7 @@ The queue is a bounded standard-library Python module under the existing Codex
 heartbeat owner, not a new agent runtime. Invalid/unavailable queue state holds
 new managed launches; preserve ongoing safe work and do not use a fallback store.
 Claude queue and heartbeat activation are unsupported; ordinary direct lead work
-can continue with that limitation explicit. Help/status remain read-only.
+can continue with that limitation explicit. Help/status remain read-only. On-demand progress reports also start no work.
 Pause/cancel/checkpoint stop new dispatch and preserve unresolved ownership.
 
 For example, accept contract A before independent API B and UI C; their combined
@@ -624,7 +627,9 @@ staging, commits and HEAD movement keep their separate authority owners.
 Continue until the whole accepted objective is complete or a concrete blocker
 needs user input. Do not stop at one completed increment when eligible accepted
 work remains. Preserve failures and explicit limits; a new session does not reset
-spend. Use the lightweight report below for progress and status.
+spend. Use the eight-field report below for `progress-report` and scheduled
+progress. An on-demand observation never consumes a pending heartbeat or advances
+the reporting interval. Use the delivery report below for `status`.
 
 On explicit continuation, [release paused work](ready-queue.md#release-paused-work).
 Apply the [blocker resolution loop](#resolve-blocked-work) to outstanding dependencies.
@@ -651,16 +656,22 @@ owned scope.
 verified quiescence, durable evidence and originating session identity. It ends
 with a handoff report, never automatic continuation or CLI exit.
 Disarm the heartbeat before pause, cancel, checkpoint or task completion; a
-stored or already-delivered reminder cannot authorize further work. Native Stop
-invalidation does not change the shared Stop decision or complete the objective.
+stored or already-delivered reminder cannot authorize further work. At voluntary
+Stop the shared Codex arbiter evaluates remaining criterion coverage and peer
+workflow decisions before finalizing the turn. A continuation keeps the
+current generation. Native Interrupt revokes the generation immediately.
 
 For explicit `--deliver`, follow [milestone delivery](milestone-delivery.md).
 It suspends backlog refill, keeps unfinished work open and uses the following
 destination checks. At existing reporting opportunities, suggest it under
 the [milestone guidance](milestone-delivery.md#when-to-suggest-delivery).
 
+### Final local delivery
+
 At final selected-project delivery, reuse the user's recorded authority to
 reconcile only its isolated task delta into the recorded human checkout.
+When the accepted request includes final delivery to its starting feature branch,
+perform this step after full acceptance without requiring a milestone command.
 Authorized outside-project changes are already delivered there; do not include
 them in this delta or wait until this boundary to recover older owned changes.
 If selected-project delivery was not authorized, retain its local result and
@@ -694,10 +705,54 @@ and unrelated remainder immediately before and after; disable autostash and
 ignored-file overwrite. Divergence is reconciled and validated in isolation first.
 No switch, reset, stash, push, PR or deployment is implied. Any authorized scoped
 human-input capture uses the same commit owner; never repurpose whole-repository
-staging to absorb unrelated projects. After verified delivery retire the task's
-persistent baseline through the safe cleanup procedure.
+staging to absorb unrelated projects. Retire the verified task resources through
+the safe cleanup procedure. For a bound feature branch, use the commit owner's
+[delivery, retirement and terminal release](milestone-delivery.md#publish-locally-and-retire)
+under the recorded final-delivery request. Verify final acceptance and terminal
+closure, then report the [PR handoff](#local-delivery-status).
 Report source checks, installed parity, actual native behavior and live/release
 proof separately. Historical SDLC records remain intact and inactive.
+
+### Local delivery status
+
+Resolve the project from the optional folder or invocation context. Read the
+known task and checkpoint in this session, including a retained completed handoff.
+Use current-owner discovery only if needed. Report missing or ambiguous ownership
+without contacting another session. Both reporting actions leave the queue,
+heartbeat, checkpoint, worktrees and Git state untouched.
+
+- **Destination.** Show the project, the recorded worktree, branch and base commit,
+  and the currently observed worktree, branch and HEAD. Use the parent commit
+  owner's read-only `implement-status` destination. Resolve the invocation worktree
+  and read its branch and HEAD. When the recorded worktree differs, report both
+  locations and inspect the recorded one separately. Pass its root to the owner's
+  `--origin-root` when reading the known task. An unavailable checkout is a hold. Identify
+  a previously delivered milestone separately from a verified successor. An
+  interrupted transfer is a hold. A new commit on the same branch calls for
+  reconciliation. A changed branch or checkout requires the owner's existing
+  verified procedure.
+- **Authorization.** State whether the accepted request covers final delivery,
+  including applicable local branch movement, and list current read-only,
+  no-commit or frozen-destination limits. Location and ownership records alone
+  grant no permission. Mark unavailable evidence unknown.
+- **Result and blockers.** Separate accepted internal work, a verified local
+  milestone with work remaining, and verified final delivery. Recheck the
+  delivered result in the actual destination against recorded acceptance and
+  closure evidence. A pending journal, closed allowance, clean worker or
+  matching branch name alone cannot establish completion. Identify overlapping
+  edits, incomplete verification or cleanup holds and give the supported next step.
+- **PR handoff.** At completion and on status, report the destination branch,
+  verified commit and working directory. Compare the full proposed branch diff
+  and pending staged, unstaged and untracked files against the intended PR scope.
+  From the recorded worktree root, compare HEAD with the intended PR base using
+  a three-dot diff. Run `git --no-optional-locks status --porcelain=v1 --untracked-files=all`
+  there without a project path filter. Create PR stages from the repository root.
+  If the base or the full candidate cannot be verified, report that hold.
+  List intended shared files still awaiting commit. If unrelated files or commits
+  would enter the PR, identify them and hold the recommendation. When the
+  verified result can proceed, say “Run `$skills:create-pr` from `<worktree>`.”
+  Use the native invocation on Claude. An empty change needs no PR. Opening a PR
+  is a separate user action.
 
 ## Lightweight progress
 
@@ -712,8 +767,9 @@ blocker that needs human help. Required host updates remain separate and brief.
 
 For each current pending heartbeat token, review progress, prerequisites, live
 workers/jobs and resource admission once, make the dispatch decision and issue
-one eight-field report before acknowledgment. A simultaneous milestone/on-request
-report can satisfy this obligation when it covers the same current observations.
+one eight-field report before acknowledgment. The scheduled review may reuse a
+simultaneous report covering the same observations. The manual reporting action
+leaves the token pending. Only the scheduled review closes the cycle and acknowledges it.
 Discard consumed/revoked tokens and reconcile uncertain report/dispatch effects
 from existing context before retrying; no separate ledger or exactly-once claim.
 Ordinary dispatch reviews continue at coordination points between reminders.
@@ -727,10 +783,9 @@ Label unavailable laptop time or zone explicitly and report known progress
 without guessing or blocking useful work. Help remains tool-free after SKILL.md
 loads; this report rule does not apply to help.
 
-Then use exactly these eight fields. Use the existing accepted plan's smallest
-useful unit with explicit completion conditions: for example, a completion check,
-deliverable or slice. Name the chosen unit and preserve the full scope; a task
-without an existing unit inventory needs no artificial denominator. Example:
+Then use exactly these eight fields. Report the authorized objective's criterion
+inventory, including unplanned work. Use the accepted inline checks for bounded
+maintenance. Keep delivery-unit counts as a separate execution measure.
 
 > Report time: 2026-12-06 18:00:00 PST (UTC−08:00), laptop local time.
 >
@@ -788,7 +843,7 @@ without an existing unit inventory needs no artificial denominator. Example:
   and open-slot usage; explicitly explain a lower ceiling or overcommit without
   inferring free capacity. Stale observations are unknown, not zero. Briefly name
   a material launch dependency or work being dispatched during continuation;
-  status itself launches none. Keep queue readiness and accepted product units
+  the progress report itself launches none. Keep queue readiness and accepted product units
   separate from activity, charged capacity and configured upper bounds.
 - **Current issues:** Name the actual constraint, its effect and the next action,
   or `None`. Flag a preparation gap only when fresh evidence shows available

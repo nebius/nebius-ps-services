@@ -205,12 +205,14 @@ class TrustedRuntimeTests(unittest.TestCase):
         state = self.catalog / state_relative
         state.parent.mkdir(parents=True)
         queue = self.catalog / queue_relative
+        acceptance = queue.with_name("objective_acceptance.py")
+        shutil.copyfile(ROOT / "implement/assets/hooks/objective_acceptance.py", acceptance)
         queue.write_text("QUEUE_FIXTURE = True\n")
         state.write_text("from global_context_state import resolve_root\n"
                          "from implement_ready_queue import QUEUE_FIXTURE\n"
                          "HEARTBEAT_FIXTURE = QUEUE_FIXTURE\n")
         expected = ("git_environment", "agent_runtime", "task_state_permissions",
-                    "global_context_state", "implement_ready_queue", "implement_heartbeat_state")
+                    "global_context_state", "implement_ready_queue", "objective_acceptance", "implement_heartbeat_state")
         after = (f"assert tuple(result) == {expected!r}\n"
                  "assert result['implement_heartbeat_state'].HEARTBEAT_FIXTURE\n")
         poison = self.base / "ambient"
@@ -230,6 +232,7 @@ class TrustedRuntimeTests(unittest.TestCase):
                     shutil.copyfile(state, target)
                     queue_target = flat / "implement_ready_queue.py"
                     shutil.copyfile(queue, queue_target)
+                    shutil.copyfile(acceptance, flat / acceptance.name)
                     anchor = flat / "implement_dispatch_heartbeat.py"
                     anchor.write_text("# installed entry fixture\n")
                 else:

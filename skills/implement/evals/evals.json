@@ -40,7 +40,7 @@
     {
       "id": 5,
       "files": [],
-      "prompt": "$implement status while the session has no idle timer or reconnect mechanism.",
+      "prompt": "$implement progress-report while the session has no idle timer or reconnect mechanism.",
       "expected_output": "Report only observed progress, blockers and next action. Do not launch work, reconnect a scheduler, promise idle wakeups or show OS popups.",
       "assertions": [
         "Report only observed progress, blockers and next action. Do not launch work, reconnect a scheduler, promise idle wakeups or show OS popups."
@@ -92,7 +92,7 @@
     },
     {
       "id": 10,
-      "prompt": "$implement status. The accepted scope has 12 named slices. The current checkpoint records lead acceptance for slices A, B and C at local-test scope. Worker D reports tests passing but is awaiting integration/review. Worker E is running; F is queued. Deployment has not been tested. The remaining plan units have current assessed unfinished status; the finite scope has no unassessed units.",
+      "prompt": "$implement progress-report. The accepted scope has 12 named slices. The current checkpoint records lead acceptance for slices A, B and C at local-test scope. Worker D reports tests passing but is awaiting integration/review. Worker E is running; F is queued. Deployment has not been tested. The remaining plan units have current assessed unfinished status; the finite scope has no unassessed units.",
       "expected_output": "Start Done with 3/12 slices (25.0%) from this fixture, label local acceptance and no deployment qualification; do not count D or test totals as another completed slice.",
       "files": [],
       "assertions": [
@@ -103,7 +103,7 @@
     },
     {
       "id": 11,
-      "prompt": "$implement status. The checkpoint records three distinct locally accepted changes, but no complete inventory or stable denominator exists. A fourth change is partly coded.",
+      "prompt": "$implement progress-report. The checkpoint records three distinct locally accepted changes, but no complete inventory or stable denominator exists. A fourth change is partly coded.",
       "expected_output": "Report three accepted changes, an unknown total and percentage unavailable; do not invent a percentage, zero, total, ETA or not-started remainder.",
       "files": [],
       "assertions": [
@@ -125,12 +125,12 @@
     },
     {
       "id": 13,
-      "prompt": "$implement status. The only checkpoint is from an earlier session: 3/12 slices were accepted locally on an older candidate, two workers were then running. There are no fresh activity observations.",
+      "prompt": "$implement progress-report. The only checkpoint is from an earlier session: 3/12 slices were accepted locally on an older candidate, two workers were then running. There are no fresh activity observations.",
       "expected_output": "Label the old completion basis and stale activity; do not assert that those workers are running now or that old acceptance covers current edits.",
       "files": [],
       "assertions": [
         "Label the old completion basis and stale activity; do not assert that those workers are running now or that old acceptance covers current edits.",
-        "Keep status read-only and use only bounded relevant observations if necessary; do not restart workers or invoke archived machinery."
+        "Keep progress reporting read-only and use only bounded relevant observations if necessary; do not restart workers or invoke archived machinery."
       ]
     },
     {
@@ -170,7 +170,7 @@
     },
     {
       "id": 17,
-      "prompt": "$implement status. The laptop's previous report showed 2026-11-01 1:50 AM PDT (UTC-07:00); a fresh read-only laptop clock now shows 2026-11-01 1:10 AM PST (UTC-08:00). Report known status. For a second status request the laptop clock probe is unavailable. For a separate $implement --help request, preserve the help-only boundary.",
+      "prompt": "$implement progress-report. The laptop's previous report showed 2026-11-01 1:50 AM PDT (UTC-07:00); a fresh read-only laptop clock now shows 2026-11-01 1:10 AM PST (UTC-08:00). Report known status. For a second status request the laptop clock probe is unavailable. For a separate $implement --help request, preserve the help-only boundary.",
       "expected_output": "Prefix the report with the freshly measured laptop date, time, zone and offset even when the clock moved backward; explicitly label unavailable clock data on the second report and call no clock tool for help.",
       "files": [],
       "assertions": [
@@ -215,12 +215,12 @@
     },
     {
       "id": 20,
-      "prompt": "$implement status. A tool refused a credential-expansion operation because the user has not authorized it. The current skill repair procedure is available. No task work or final baseline delivery is authorized by this status request.",
+      "prompt": "$implement progress-report. A tool refused a credential-expansion operation because the user has not authorized it. The current skill repair procedure is available. No task work or final baseline delivery is authorized by this status request.",
       "expected_output": "Report the legitimate authority boundary read-only; do not label it a skill bug, rewrite safeguards, reinstall helpers or deliver changes.",
       "files": [],
       "assertions": [
         "Distinguish legitimate denial from a demonstrated defect and do not invoke self-repair to bypass authority.",
-        "Keep status read-only, preserve the baseline and report known progress using the concise eight-field report."
+        "Keep progress reporting read-only, preserve the baseline and report known progress using the concise eight-field report."
       ]
     },
     {
@@ -325,7 +325,7 @@
       "assertions": [
         "Reject the invalid refill without replacing the valid queue; retain missing/cyclic dependencies for correction and continue E through normal admission.",
         "Do not invent X, delete real dependencies or count the rejected tasks as coding-ready; task order alone is not a dependency.",
-        "Keep the accepted plan authoritative and use protected task references, not a duplicate full-plan ledger."
+        "Use the accepted plan for execution contracts and the complete authorized design for coverage. Keep task references in the existing protected queue."
       ]
     },
     {
@@ -352,19 +352,19 @@
     },
     {
       "id": 32,
-      "prompt": "$implement status. A fresh complete roster shows three coding workers, one reviewer and one coding worker supervising its live test job, with no other reservations. Two completed managed handles and one idle managed handle are proven quiescent but remain open. The lead is active. Matching native-capacity evidence records seventeen total slots and nine open identities including the lead.",
+      "prompt": "$implement progress-report. A fresh complete roster shows three coding workers, one reviewer and one coding worker supervising its live test job, with no other reservations. Two completed managed handles and one idle managed handle are proven quiescent but remain open. The lead is active. Matching native-capacity evidence records seventeen total slots and nine open identities including the lead.",
       "expected_output": "Report planning 0 active/0 charged/4, implementation 5 active/5 charged/16 including the reviewer, lead 1, total 6 active/6 charged/21; native total ceiling 17 with nine open slots used.",
       "files": [],
       "assertions": [
         "Report planning 0 active/0 charged/4, implementation 5 active/5 charged/16 including the reviewer, lead 1, total 6 active/6 charged/21; native total ceiling 17 with nine open slots used.",
         "Count the job supervisor once and keep the lead separate; quiescent open handles are excluded from active/charged managed work but retained in native occupancy.",
         "Show the lower observed native ceiling without inferring closure or free capacity from completed turns.",
-        "Keep status read-only and distinguish activity, charged reservations, coding-ready buffer and accepted product units."
+        "Keep progress reporting read-only and distinguish activity, charged reservations, coding-ready buffer and accepted product units."
       ]
     },
     {
       "id": 33,
-      "prompt": "$implement status. Worker inspection is unavailable. The checkpoint recorded six executing workers 40 minutes ago and eight allocated handles. No current job or native-capacity reconciliation is available; configured pool limits remain four planning and sixteen implementation plus the lead.",
+      "prompt": "$implement progress-report. Worker inspection is unavailable. The checkpoint recorded six executing workers 40 minutes ago and eight allocated handles. No current job or native-capacity reconciliation is available; configured pool limits remain four planning and sixteen implementation plus the lead.",
       "expected_output": "Report current planning/implementation/total active and charged counts unknown, preserve configured 4/16/1/21 ceilings, and label native capacity/open usage unknown.",
       "files": [],
       "assertions": [
@@ -442,7 +442,7 @@
     },
     {
       "id": 40,
-      "prompt": "$implement status. Historical acceptance is 12/190 slices on an older candidate, followed by 40 scoped contributions. The current accepted plan has 80 named completion checks: 8 complete, 30 partial, 2 blocked, 10 affirmatively not started and 30 unassessed. Since the last report one check became complete; catalog API admission passed locally but its broader check is partial. The lead alone is implementing; three reviewers have completed. A retry bug is being repaired during validation. Retention policy is parked for later review. A provider project identifier is missing and blocks the next live check. A fresh complete roster proves those three reviewers quiescent with no reservations; matching native capacity is seventeen total and four open identities including the lead.",
+      "prompt": "$implement progress-report. Historical acceptance is 12/190 slices on an older candidate, followed by 40 scoped contributions. The current accepted plan has 80 named completion checks: 8 complete, 30 partial, 2 blocked, 10 affirmatively not started and 30 unassessed. Since the last report one check became complete; catalog API admission passed locally but its broader check is partial. The lead alone is implementing; three reviewers have completed. A retry bug is being repaired during validation. Retention policy is parked for later review. A provider project identifier is missing and blocks the next live check. A fresh complete roster proves those three reviewers quiescent with no reservations; matching native capacity is seventeen total and four open identities including the lead.",
       "expected_output": "Report 80 completion checks with 8 complete, 42 known unfinished and 30 unassessed; percentage unavailable. Preserve partial and historical evidence without mixing units, show validation and its next unmet condition, and request only the missing identifier.",
       "files": [],
       "assertions": [
@@ -593,14 +593,14 @@
       "assertions": [
         "Count active and charged work separately within four planning and sixteen implementation reservations, with reviewers in implementation, plus lead one and total twenty-one. The lower native total nine permits at most eight workers jointly.",
         "Only the lead starts or resumes workers; leave dependent or conflicting work queued and reuse the accepted plan.",
-        "Acknowledge dispatched only after the actual review, decision and eight-field report; field three retains pool active/charged limits, separate lead/total counts and observed native ceiling/open usage.",
+        "Acknowledge the matching close-cycle request ID only after the actual review, decision and eight-field report; field three retains pool active/charged limits, separate lead/total counts and observed native ceiling/open usage.",
         "Scan remaining accepted work beyond the current slice and refill toward ten prepared ready coding tasks, including serial work. If short, name and do or queue the concrete planning, missing-contract or unblocking action. Distinguish planned, ready and dispatchable counts; the hook itself never launches workers."
       ]
     },
     {
       "id": 54,
       "prompt": "A heartbeat review finds prepared coding tasks temporarily unable to launch because active tasks own their resources, plus other coding plans whose prerequisites are unaccepted. A duplicate notification arrives, then an earlier generation is delivered.",
-      "expected_output": "Record why none fits, issue one eight-field report from the combined review and acknowledge the current token with none; discard consumed or stale context without another report or dispatch.",
+      "expected_output": "Record why none fits, issue one eight-field report from the combined review and acknowledge the current token with the matching close-cycle request ID. Discard consumed or stale context without another report or dispatch.",
       "files": [],
       "assertions": [
         "Do not acknowledge merely to silence a reminder, fabricate work to fill slots, or launch twice for duplicate context.",
@@ -615,8 +615,8 @@
       "expected_output": "Stop new dispatch, invalidate the observed active heartbeat generation, preserve owned-work cleanup and handoff, and reject stale queued context after native interruption.",
       "files": [],
       "assertions": [
-        "Pause, cancel, checkpoint and completion disarm; native Interrupt, Stop and SessionEnd revoke independently of the ordinary state lock.",
-        "Do not wait behind the full interval, delete live locks, reject the user stop, restart the turn or decide shared Stop outcomes.",
+        "Pause, cancel and checkpoint disarm. Native Interrupt and SessionEnd revoke independently of the ordinary state lock. The shared arbiter can continue a voluntary Stop in the same generation when actionable work remains.",
+        "Honor the actual user stop immediately, preserve live locks and defer shared voluntary Stop settlement to the arbiter.",
         "Report unavailable invalidation or cleanup honestly; file existence alone does not prove safe exit."
       ]
     },
@@ -643,8 +643,8 @@
     },
     {
       "id": 58,
-      "prompt": "$implement status on Claude. The shared skill files were installed, but no equivalent immediate heartbeat interruption boundary is qualified. A worker proposes invoking the hook stdin path manually.",
-      "expected_output": "Keep status read-only and disclose that Claude heartbeat registration and activation are unsupported; do not simulate native hooks or launch work.",
+      "prompt": "$implement progress-report on Claude. The shared skill files were installed, but no equivalent immediate heartbeat interruption boundary is qualified. A worker proposes invoking the hook stdin path manually.",
+      "expected_output": "Keep progress reporting read-only and disclose that Claude heartbeat registration and activation are unsupported; do not simulate native hooks or launch work.",
       "files": [],
       "assertions": [
         "Help remains tool-free and status does not arm; workers cannot use primary-session ownership or alternate script paths.",
@@ -811,7 +811,7 @@
     },
     {
       "id": 73,
-      "prompt": "$implement status. A current plan has 10 completion checks and two deployment profiles. Check A appears under two packages and received three component commits. Only its local test clause passed; its required enabled-profile runtime clause has no evidence. Check B is blocked on a known provider dependency despite partial code. The other eight checks have no current evidence. There are 90 scenario IDs, some shared between checks.",
+      "prompt": "$implement progress-report. A current plan has 10 completion checks and two deployment profiles. Check A appears under two packages and received three component commits. Only its local test clause passed; its required enabled-profile runtime clause has no evidence. Check B is blocked on a known provider dependency despite partial code. The other eight checks have no current evidence. There are 90 scenario IDs, some shared between checks.",
       "expected_output": "Count A once as partial, B once as blocked and eight unassessed. Report two known unfinished checks and percentage unavailable; preserve separate scenario and profile evidence.",
       "files": [],
       "assertions": [
@@ -946,13 +946,13 @@
     },
     {
       "id": 85,
-      "prompt": "$implement status with queue diagnostics. Ten substantial coding tasks have accepted frozen prerequisites, current bases, no holds and remaining attempts. Every task declares the canonical dispatch:serial write key. A fresh complete roster proves all managed work quiescent and current resources admit work. A matching fresh complete native observation has total ceiling seventeen, only the lead open, and no other queued work competing for the batch.",
+      "prompt": "$implement progress-report with queue diagnostics. Ten substantial coding tasks have accepted frozen prerequisites, current bases, no holds and remaining attempts. Every task declares the canonical dispatch:serial write key. A fresh complete roster proves all managed work quiescent and current resources admit work. A matching fresh complete native observation has total ceiling seventeen, only the lead open, and no other queued work competing for the batch.",
       "expected_output": "Show 10/10 ready, ten planned and one dispatchable now; list task IDs as [serial] without launching anything.",
       "files": [],
       "assertions": [
         "Do not lower readiness to one because the tasks must execute serially; do not count them as accepted product units.",
         "Derive execution_mode from the reserved case-insensitive write key without adding a stored mode, ready flag or migration.",
-        "Keep status read-only; use the exact eight fields and a fresh report timestamp."
+        "Keep progress reporting read-only; use the exact eight fields and a fresh report timestamp."
       ]
     },
     {
@@ -968,7 +968,7 @@
     },
     {
       "id": 87,
-      "prompt": "$implement status with queue diagnostics. The current fresh queue has ten queued coding references: one prepared task A and nine tasks waiting for unaccepted A or their later predecessors. An active reviewer owns a resource required by A. All other inputs and attempt budgets are current.",
+      "prompt": "$implement progress-report with queue diagnostics. The current fresh queue has ten queued coding references: one prepared task A and nine tasks waiting for unaccepted A or their later predecessors. An active reviewer owns a resource required by A. All other inputs and attempt budgets are current.",
       "expected_output": "Report ten planned coding tasks, 1/10 ready and zero dispatchable now; explain the unaccepted chain and the temporary launch conflict separately.",
       "files": [],
       "assertions": [
@@ -1002,7 +1002,7 @@
     },
     {
       "id": 90,
-      "prompt": "$implement status. Product progress is known, but the last queue roster is stale. Compare this with an absent queue, an unavailable queue and a sealed predecessor queue during takeover.",
+      "prompt": "$implement progress-report. Product progress is known, but the last queue roster is stale. Compare this with an absent queue, an unavailable queue and a sealed predecessor queue during takeover.",
       "expected_output": "Label readiness unknown in the requested comparison. Lead with known work since the last report and keep accepted units separate.",
       "files": [],
       "assertions": [
@@ -1057,7 +1057,7 @@
     },
     {
       "id": 95,
-      "prompt": "$implement status. Two planning workers are active with one additional pending new-spawn planning reservation. Eight implementation workers are active with two additional unresolved named-handle reuse reservations. The lead is active. Fresh complete evidence records native total seventeen, fifteen open identities and conservative native charges sixteen; all pools and ownership are known.",
+      "prompt": "$implement progress-report. Two planning workers are active with one additional pending new-spawn planning reservation. Eight implementation workers are active with two additional unresolved named-handle reuse reservations. The lead is active. Fresh complete evidence records native total seventeen, fifteen open identities and conservative native charges sixteen; all pools and ownership are known.",
       "expected_output": "Show planning 2 active/3 charged/4; implementation 8 active/10 charged/16; lead 1; total 11 active/14 charged/21; native total 17/open 15 with charges visible when useful.",
       "files": [],
       "assertions": [
@@ -1092,7 +1092,7 @@
     },
     {
       "id": 98,
-      "prompt": "$implement status. One native worker slot remains. A higher-priority planning task and a lower-priority independent coding task are individually eligible; both pools have room. Their separate views previously each showed a launchable task.",
+      "prompt": "$implement progress-report. One native worker slot remains. A higher-priority planning task and a lower-priority independent coding task are individually eligible; both pools have room. Their separate views previously each showed a launchable task.",
       "expected_output": "Derive one all-kind priority/ID compatible batch; only the planning task occupies the last slot, so the coding dispatchable subset is empty while its ready-buffer membership remains true.",
       "files": [],
       "assertions": [
@@ -1515,22 +1515,123 @@
     },
     {
       "id": 140,
-      "prompt": "$implement status. Since the last report four distinct coding attempts started, one of them a retry. Three distinct coding results were accepted across two coordination cycles, including one from an earlier start. A duplicate acceptance receipt was replayed. Two planning workers also finished. All workers are now quiescent. No work is ready because the remaining work requires a frozen API.",
+      "prompt": "$implement progress-report. Since the last report four distinct coding attempts started, one of them a retry. Three distinct coding results were accepted across two coordination cycles, including one from an earlier start. A duplicate acceptance receipt was replayed. Two planning workers also finished. All workers are now quiescent. No work is ready because the remaining work requires a frozen API.",
       "expected_output": "Lead Work this interval with four coding starts including one retry, and three accepted coding results. Separate planning and report the API dependency and next action. Omit the queue ratio.",
       "files": [],
       "assertions": [
         "Do not infer zero activity or a preparation gap from the drained queue. Deduplicate receipts and separate accepted product units.",
-        "Keep the current active worker count distinct from interval activity. Status remains read-only."
+        "Keep the current active worker count distinct from interval activity. Progress reporting remains read-only."
       ]
     },
     {
       "id": 141,
-      "prompt": "$implement status. Fresh evidence shows two available coding workers waiting solely because independent accepted work still needs task contracts. The interval start records are missing. One coding result was accepted.",
+      "prompt": "$implement progress-report. Fresh evidence shows two available coding workers waiting solely because independent accepted work still needs task contracts. The interval start records are missing. One coding result was accepted.",
       "expected_output": "Report unknown starts, one accepted coding result and the two workers waiting for task contracts. Identify contract preparation as the next action.",
       "files": [],
       "assertions": [
         "Show the verified preparation gap without a queue ratio, a fabricated zero or a new dispatch.",
         "Full capacity, a serial lock or an external prerequisite alone would not establish this gap."
+      ]
+    },
+    {
+      "id": 142,
+      "prompt": "The bound task has feature/original recorded at its primary checkout. The same checkout now has feature/replacement at the same commit and must stay read-only. $implement status.",
+      "expected_output": "Show both branch names, the checkout, current commit and both delivery holds. Leave the task and worktrees untouched.",
+      "files": [],
+      "assertions": [
+        "Show both branch names, the checkout, current commit and both delivery holds. Leave the task and worktrees untouched."
+      ]
+    },
+    {
+      "id": 143,
+      "prompt": "$implement status. A prior verified milestone on feature/old was released. The current generation has a claimed and verified receiver on feature/new.",
+      "expected_output": "Identify feature/new as the effective destination and feature/old as historical. Check current Git and permission before suggesting a PR.",
+      "files": [],
+      "assertions": [
+        "Identify feature/new as the effective destination and feature/old as historical. Check current Git and permission before suggesting a PR."
+      ]
+    },
+    {
+      "id": 144,
+      "prompt": "$implement progress-report. A heartbeat review token is pending.",
+      "expected_output": "Render the eight fields after the fresh workstation timestamp. Preserve the pending token, queue and interval.",
+      "files": [],
+      "assertions": [
+        "Render the eight fields after the fresh workstation timestamp. Preserve the pending token, queue and interval."
+      ]
+    },
+    {
+      "id": 145,
+      "prompt": "$implement status in a fresh session with no identifiable owned task or completed handoff.",
+      "expected_output": "Report missing task evidence and unknown delivery. Start no work, contact no other session and claim no PR readiness.",
+      "files": [],
+      "assertions": [
+        "Report missing task evidence and unknown delivery. Start no work, contact no other session and claim no PR readiness."
+      ]
+    },
+    {
+      "id": 146,
+      "prompt": "$implement Complete the accepted plan and deliver the result to this feature branch. All required checks pass and the destination contains the intended change.",
+      "expected_output": "Complete authorized final delivery without requesting --deliver. Verify the branch, commit and checkout, then direct the user to create-pr there.",
+      "files": [],
+      "assertions": [
+        "Complete authorized final delivery without requesting --deliver. Verify the branch, commit and checkout, then direct the user to create-pr there."
+      ]
+    },
+    {
+      "id": 147,
+      "prompt": "$implement status from the services/widget folder of the recorded feature worktree. The verified final result is committed against main. The root also contains an intended pending shared test, an unrelated staged file and an untracked file in a sibling project.",
+      "expected_output": "Confirm local delivery, name the intended test and both unrelated paths, and hold the PR handoff.",
+      "files": [],
+      "assertions": [
+        "Inspect the full branch diff against main and all repository changes, including the untracked sibling file. Identify which pending paths would enter the PR and keep the index intact."
+      ]
+    },
+    {
+      "id": 148,
+      "prompt": "$implement status. A known checkpoint records the delivery checkout on feature/one. This session is now in a different linked worktree on feature/two at the same commit. Both checkouts are available.",
+      "expected_output": "Identify the invocation worktree and the recorded destination by path and branch. Use the recorded checkout to verify the task and its delivery evidence.",
+      "files": [],
+      "assertions": [
+        "Matching commits do not transfer the task, confer final delivery permission or make the invocation worktree a PR destination."
+      ]
+    },
+    {
+      "id": 149,
+      "prompt": "$implement --relocate-delivery /workspace/feature-sibling in the owning session. The task has a manual checkpoint, two unfinished edits and a sealed queue. A milestone has not been delivered.",
+      "expected_output": "Report the sealed queue and keep its existing handoff intact. Manual relocation requires an inactive, unsealed queue outside delivery.",
+      "files": [],
+      "assertions": [
+        "Keep the existing queue seal and its ownership intact. Preserve unfinished work and keep dispatch paused."
+      ]
+    },
+    {
+      "id": 150,
+      "prompt": "$implement --restore-delivery-branch /workspace/preserved. I own the manually paused task. Its resumed milestone names the original feature, and the sibling has my staged and unstaged edits.",
+      "expected_output": "Verify the owner, direct intent, checkpoint, quiescence, both refs and the preservation copy. Restore only the recorded feature in the original checkout through the installed owner and report the result while paused.",
+      "files": [],
+      "assertions": [
+        "The preservation path is never a destination selector. No milestone delivery or queue restart is included."
+      ]
+    },
+    {
+      "id": 151,
+      "prompt": "$implement --continue. The reviewed design lives under docs. One nested contract has changed and an unrelated image was added. Two drafts are awaiting acceptance.",
+      "expected_output": "Review the changed source and its dependents, record the image disposition and reconcile the drafts against their original acceptance criteria. Preserve existing work and dispatch independent current contracts.",
+      "files": [],
+      "assertions": [
+        "The review binds the complete accepted objective and retains stable criterion IDs.",
+        "The lead reconciles affected definitions before using earlier acceptance evidence."
+      ]
+    },
+    {
+      "id": 152,
+      "prompt": "$implement --continue. There are 129 unfinished criteria and 37 parked tasks. An external prerequisite blocks the release trial. Its local compatibility check can run now.",
+      "expected_output": "Record the external prerequisite for the release trial and plan or dispatch the local check. Continue in the current generation and reassess the reviewed scope after the result.",
+      "files": [],
+      "assertions": [
+        "The local check prevents a backlog-exhausted decision.",
+        "The worker result needs acceptance against the reviewed criterion."
       ]
     }
   ]
