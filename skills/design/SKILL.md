@@ -307,6 +307,12 @@ one-way; missing decisions return to their owner, never recursive invocation or
 automatic Agentic SDLC startup.
 Exit: a complete actionable plan, or named blockers preventing readiness.
 
+For an Implement handoff, identify authorized features, mapped requirements,
+acceptance checks, dependencies, decisions still open and their evidence.
+Manual Plan Mode and delegated planners use the same reviewed proposal.
+After approval, the lead reconciles the full authorized design, including
+features omitted from the proposed slices. Canonical writes use the spec owner.
+
 ## Progress
 
 For every design, measure elapsed wall time from intake through the final report.

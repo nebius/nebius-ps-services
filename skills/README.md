@@ -4,6 +4,11 @@ Reusable engineering procedures for Codex and Claude Code. Install the complete
 catalog as the Nebius Platform Services native plugin; no cloud service or background daemon is
 required for local software delivery.
 
+Implement measures delivery against the authorized design and checks the
+integrated candidate before final release. A manually supplied design can gain
+mapped requirements while retaining the author's original text. See the
+[design-driven dispatch procedure](implement/references/task-dispatch-loop.md).
+
 Use `$implement --continue --takeover` in a new session after an in-place
 restart. The receiver verifies the released checkout and preserves later commits
 on the same branch. See [handoff checks](implement/references/checkpoint-handoff.md#restart-and-human-commits).
@@ -26,18 +31,18 @@ cap increase or dispatch authority is introduced. See the
    branch name, add `--branch fix/nebius-vpngw-343234`.
 2. Open the printed worktree in a new terminal or editor. For a VPN task, start
    the agent in **`services/vpngw` inside that worktree**. For an accepted plan,
-   enter `$skills:implement` there. Use `$skills:implement --deliver` when
-   ready, then follow its delivery result. Resume existing sessions from their
-   recorded project directory and branch.
-3. Review and test the task. Use `$skills:commit` for pending changes and
-   `$skills:update-branch` to integrate the current remote default into this branch.
-4. From the same task worktree, enter `$skills:create-pr`. Verify its base,
+   enter `$skills:implement` with “Implement the accepted plan and deliver
+   the completed changes to this feature branch.” Implement verifies the result
+   in the recorded worktree. Use `$skills:implement status` to inspect delivery.
+3. After the verified handoff, enter `$skills:create-pr` from that same worktree. Verify its base,
    head and PR number. One PR covers the complete branch diff.
-5. Enter `$skills:review-pr 123` with that PR number. Resolve required findings
+4. Enter `$skills:review-pr 123` with that PR number. Resolve required findings
    and check CI on the current head. Once review passes, enter `$skills:merge-pr 123`.
-6. Check the automatic local default refresh. If it was skipped, resolve the
+5. Check the automatic local default refresh. If it was skipped, resolve the
    reported reason and run `$skills:update-branch` in the default checkout.
-   Start your next task from its
+6. In the finished task worktree, enter `$skills:worktree --delete` to reclaim
+   its disk space and delete its local branch. If cleanup lists local files,
+   save or move them and retry. Start the next task from the printed surviving
    project folder. Two independent VPN and cxcli fixes each get a worktree and
    a PR. A VPN feature that needs a cxcli change and shared tests can ship in one PR.
 
@@ -102,6 +107,10 @@ alongside other reads. Run actual transactions separately through their owner.
 The `sdlc-*` workflow is deprecated and removed from this catalog; complete
 source folders are retained in an external backup. Historical contracts are
 kept for reference, not as supported invocation instructions.
+
+A pre-tool denial applies to the attempted call. The heartbeat state and
+recorded lifecycle reason show whether the planning and implementation
+pools have paused.
 
 Implement's Codex queue targets ten genuinely ready queued coding tasks, including
 prepared serial work. It admits up to four planning workers and sixteen
@@ -213,7 +222,13 @@ available without native queue-enforcement claims. See the
 [private lead procedure](implement/references/dispatch-heartbeat.md) for native
 trust, start/review/stop and proof boundaries. Keep no competing reporting clock;
 discard consumed tokens and reconcile uncertain report/dispatch effects before
-retrying. Ordinary coordination-point dispatch continues between reminders.
+retrying. On every implementation start or continuation the lead reviews the
+assigned project's nested design documents, binds the accepted criteria to
+the queue and dispatches eligible work as soon as capacity is available. At
+voluntary Stop the shared Codex arbiter asks for the next outstanding action
+in the same generation. A reviewed resume can enroll the first criteria after
+a preliminary scope review. Changes to an accepted prerequisite's criteria
+hold dependent tasks for review. See the [task dispatch loop](implement/references/task-dispatch-loop.md).
 
 See [Implement](implement/README.md) and
 [historical runner contracts](docs/history/local-runner-contracts.md).
@@ -302,7 +317,7 @@ Plugin invocation uses `/skills:skill-name`; local Claude skills use
 | `github-issues` | Implicit or explicit | Assess/triage product issues; save requested plans or close justified issues within requested effect authority. |
 | `review-pr` | Explicit only | Review a GitHub pull request, fixing safe issues in generic mode. |
 | `update-branch` | Explicit only | Update the current clean checkout from origin’s default. Fast-forward the default branch or integrate the default into the feature branch. |
-| `worktree` | Explicit only | Create full-repository children from the exact clean local feature branch, integrate committed child work through a recoverable validated merge, and remove only with exact local proof. |
+| `worktree` | Explicit only | Create full-repository children from the exact clean local feature branch, integrate and remove managed children, or use `--delete` inside a merged independent task worktree and return to the primary with the printed Codex `/cd` command. |
 
 ### Project Engineering
 
@@ -337,7 +352,7 @@ measuring performance.
 | `scaffold-project` | Implicit allowed | Own repository topology, exact technology-to-unit binding, per-path routing, candidate validation, digest integrity, validation, and guarded scaffold apply after architecture approval. |
 | `shell-scripting` | Implicit allowed | Create, refactor, or review Bash automation with strict mode, safe argument parsing, idempotency, and readable CLI output. |
 | `system-design-rules` | Implicit allowed | Evaluate system designs, ADRs, architecture options, APIs, data ownership, reliability, security, observability, scale, cost, and team boundaries with a practical design checklist. |
-| `implement` | Explicit only | Isolate the selected project in lead and worker worktrees. Deliver milestones and authorized shared edits to the session’s recorded starting checkout. Resume through the selected project. |
+| `implement` | Explicit only | Deliver to the recorded checkout. Use `--restore-delivery-branch` to recover its recorded branch after a manual pause, or `--relocate-delivery` to move a manually checkpointed task or delivered milestone to a sibling. |
 | `implement-test` | Explicit only | Check standalone Implement source and optional installed parity; clean only an existing historical fixture when explicitly requested. |
 | `terraform` | Implicit allowed | Scaffold, standardize, or improve Terraform repositories and modules with state guidance, validation, security controls, examples, and CI. |
 | `troubleshoot` | Implicit allowed | Trace failures with bounded evidence and causal proof; report blocked state, safe errors, reviewable evidence, actual budget use and concrete operator actions. |
@@ -959,8 +974,10 @@ needs, and open questions instead of treating principles as universal laws.
 
 ### `implement`
 
-Use `$implement [request]`, `$implement continue [project-folder]` or
-`$implement status [project-folder]`. The lead inspects existing code, selects
+Use `$implement [request]` to start and `$implement continue [project-folder]`
+to resume. Use `$implement progress-report [project-folder]` for development
+progress and `$implement status [project-folder]` for local delivery and the
+next PR step. The lead inspects existing code, selects
 a bounded change, implements directly or delegates independent scope, verifies,
 reviews and integrates selected-project changes into the owned lead worktree.
 Authorized outside-project changes go directly into the session's recorded
@@ -1778,7 +1795,7 @@ hooks remain available after SDLC retirement.
 | `PreToolUse` matching `^Bash$` | `agent-nebius-auth-setup` [`pre_tool_use_nebius_auth.py`](agent-nebius-auth-setup/assets/hooks/pre_tool_use_nebius_auth.py) | Activates only for Nebius-sensitive Bash commands. It resolves the explicit task project or sanitized default profile, validates the canonical owned mode-`0600` credential, rejects token or environment disclosure and conflicting auth state, and rewrites an allowed command with renewable project/profile/credential context. Unrelated Bash commands pass unchanged; relevant unsafe or internally failing cases are denied. |
 | `PreToolUse` matching `Bash\|apply_patch\|Edit\|Write\|mcp__.*\|Skill` | `worktree` [`pre_tool_use_sdlc_policy.py`](worktree/assets/hooks/pre_tool_use_sdlc_policy.py) | Checks commit records, Implement helper calls and retired skill requests even with no active run. Retained workflows add their own write, secret, Git, publication and MCP checks. Invalid state or an internal error denies the call. |
 | `PreToolUse` matching `*` | `troubleshoot` [`remediation_attempt_guard.py`](troubleshoot/assets/hooks/remediation_attempt_guard.py) | Validates the parent-authored remediation marker and its authorization handshake. A normally missing or resolved marker passes. Pending, invalid, exhausted, or terminally locked state blocks tool use except for one exact `apply_patch` targeting the advertised `current.md`: update when it exists or add only when absent. Delete, delete/add replacement, shell rewrites, and other tools remain denied. Ordinary report-quality and sensitive-detection dispositions never deny later tools; incompatible report state remains a trusted-state boundary requiring a fresh session. |
-| `Stop` for all stops | shared [`stop_lifecycle_arbiter.py`](maintain-project-specs/assets/hooks/stop_lifecycle_arbiter.py), carried byte-identically by `maintain-project-specs`, `worktree`, and `troubleshoot` | Runs troubleshooting and retained workflow Stop evaluators sequentially within one bounded budget. Project lifecycle has no Stop delegate and cannot request continuation or terminate a session. Independent workflow-owned terminal decisions retain precedence. |
+| `Stop` for all stops | shared [`stop_lifecycle_arbiter.py`](maintain-project-specs/assets/hooks/stop_lifecycle_arbiter.py), carried byte-identically by `maintain-project-specs`, `worktree`, and `troubleshoot` | Evaluates troubleshooting and retained workflow obligations. An active Codex Implement generation also contributes its whole-scope assessment before report finalization. A terminal decision takes precedence over requests to continue. |
 
 Matching event handlers must not rely on ordering. Both hosts can execute
 matching registrations concurrently. One Stop arbiter runs its delegates in
@@ -2098,10 +2115,10 @@ Resolve blocked, skipped or incomplete state checks before reloading the host.
 
 The Codex Implement heartbeat retains native asynchronous scheduling, streaming
 output and its 3660-second timeout through a direct exec launcher. Interrupt,
-Stop, SessionEnd and startup/resume cleanup retain three-second timeouts.
-Claude receives the other supported hooks and explicitly reports heartbeat
-unavailability. Exactly one shared Stop arbiter owns completion decisions;
-heartbeat cleanup is a separate nonblocking handler.
+SessionEnd and startup/resume cleanup retain three-second timeouts. A single
+synchronous Stop arbiter combines Implement and peer decisions. It preserves
+the generation for approved continuation. Claude receives its supported
+workflow hooks and uses ordinary lead coordination for Implement.
 
 Removal preserves plugin data and shared private state. Failed migration keeps
 private backups and a recovery journal. Repeated installs compare source and
@@ -2217,4 +2234,3 @@ actual reservation and dispatch decision.
 Useful work launches before the ten-ready target is reached. Managed admission
 remains 4 planning / 16 implementation / 1 lead, independently of the Codex
 30-spawned-thread configuration and lower observed runtime capacity.
-The eighteen hook registrations retain the event ownership documented above.

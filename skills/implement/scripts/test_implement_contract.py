@@ -326,8 +326,9 @@ class ImplementContractTests(unittest.TestCase):
     def test_session_actions_have_no_execution_service(self):
         content = (ROOT / "SKILL.md").read_text()
         self.assertIn("actions are instructions for the current agent", content)
-        self.assertIn("`status` reports observed progress", content)
-        self.assertIn("without starting work", content)
+        self.assertIn("`progress-report` returns the workstation timestamp", content)
+        self.assertIn("`status` returns [local delivery status]", content)
+        self.assertIn("Both reports are read-only", content)
         self.assertIn("exact owned work", content)
         self.assertIn("Progress hooks are report-only", content)
         self.assertIn("combined Codex heartbeat", content)

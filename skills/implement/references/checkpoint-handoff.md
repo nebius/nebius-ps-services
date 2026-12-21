@@ -23,7 +23,10 @@ checkpoint additionally authorizes one private handoff per task under
 GCM hook behavior or permit writing another session's current.md. Preserve the
 frozen selected-project boundary: its changes stay in owned worktrees, authorized
 outside-project changes stay in the human checkout, and handoff content stays
-outside Git. Checkpointing never changes these write destinations.
+outside Git. Checkpointing preserves these write destinations. A verified paused milestone can
+move through the [owner relocation procedure](milestone-delivery.md#relocate-a-paused-milestone).
+For a verified manual pause and a resumed milestone whose recorded feature
+is missing from the original checkout, use [recorded-branch recovery](milestone-delivery.md#restore-the-recorded-branch).
 
 ## Checkpoint sequence
 
@@ -39,7 +42,10 @@ outside Git. Checkpointing never changes these write destinations.
    finish bookkeeping. Preserve an unsealed or uncertain queue. For a later
    requested handoff, the same primary can finalize that existing inactive queue
    using recovery-only reconciliation, late-handle binding, settlement and
-   sealing. Require the observed stored generation and current revocation epoch;
+   sealing. After a manual relocation, the original owner uses the inactive
+   heartbeat status field `recovery_generation` in the new checkout. If the
+   field is missing, follow the [stopped queue recovery procedure](milestone-delivery.md#recover-a-relocated-queue-for-takeover).
+   Require the observed stored generation and current revocation epoch;
    collect a fresh complete roster strictly after the recovery boundary before
    settling or sealing. An initial reconciliation may establish that boundary
    and need a second observation. This grants no new work or heartbeat restart.
@@ -78,7 +84,11 @@ beside the checkpoint and reference it by digest. The lead verifies every
 variant independently, including before a new receiver claims the release.
 
 - Accepted objective/scope, constraints and authority; completed versus pending
-  plan units and the original denominator/proof boundaries.
+  design obligations, execution units and acceptance boundaries. Retain
+  the immutable objective binding, exact catalog and pair digests, current
+  criterion pins, outstanding decisions and referenced candidate checks.
+  On takeover or compaction, compare the current sources, carry forward
+  unaffected evidence and reassess changed criteria and their consumers.
 - Frozen selected project, its explicit-target or invocation-cwd basis, canonical
   repository-relative scope and human outer checkout. Include any explicit wider
   isolation instruction; later cwd changes are not a new selection.
@@ -211,7 +221,7 @@ A [verified milestone release](milestone-delivery.md#continue-after-delivery)
 has its own single-use acquisition. The following procedure covers ordinary
 checkpoints and tasks that still have a live owner.
 It requires no source-session argument. `--takeover` alone or combined with
-status/help/pause/cancel is not an execution request; help remains tool-free.
+status/progress-report/help/pause/cancel is not an execution request; help remains tool-free.
 This explicit request authorizes contacting the identified source through exposed
 native session controls and arranging its safe handoff. Ordinary continuation,
 quoted examples and skill-design requests grant no such messaging authority.

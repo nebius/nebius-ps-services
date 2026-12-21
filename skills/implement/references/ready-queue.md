@@ -1,13 +1,19 @@
 # Ready queue and managed dispatch
 
 Read this before Codex worker dispatch, queue refill, or queue recovery. The
-accepted plan remains authoritative. This Python standard-library queue stores
+authorized design supplies the coverage denominator and the accepted plan
+supplies the execution contracts. This Python standard-library queue stores
 bounded references and attempt history under the existing combined heartbeat
 owner; it is not a service, agent framework or source of execution authority.
 The native lead decomposes accepted work, observes workers, dispatches through
 supported tools and accepts results. The hook never performs those actions.
 
 ## Delivery pause and release
+
+A manually relocated queue keeps its revision and archive roots. The source
+owner can observe the stopped generation from the new checkout and
+[finalize the queue for a different session](milestone-delivery.md#recover-a-relocated-queue-for-takeover).
+The first complete reconciliation establishes a new observation boundary.
 
 During [milestone delivery](milestone-delivery.md), stop ordinary refill.
 Limit new claims to [draft preparation](#delivery-preparation) until the
@@ -349,7 +355,7 @@ The CLI supplies the expected numeric revision; it is not a request-body field.
 
 | Operation | Exact payload fields | Effect and boundary |
 | --- | --- | --- |
-| `put` | `objective_sha256`, `plan_sha256`, `prior_queue`, `tasks` | Initialize or refill references. Existing task specs must match; omitted tasks remain. `prior_queue: null` attests that the lead reconciled predecessor obligations; it does not discover them. |
+| `put` | `objective_sha256`, `plan_sha256`, `prior_queue`, `tasks`, optional `objective_contract_sha256` | Initialize or refill references. Freeze the objective scope binding on the first put. Existing task specs must match and omitted tasks remain. |
 | `reconcile` | `observation_id`, `observed_at`, `complete`, `base_id`, `resources_ready`, `workers` | Record one complete current roster; use a new observation ID and fresh resource evidence. |
 | `observe-native-capacity` | `roster_observation_id`, `observed_at`, `complete`, `limit_total`, `lead_id`, `open_ids`, `evidence_ref`, `evidence_sha256` | Record native capacity tied to the exact current roster, epoch and generation; incomplete evidence replaces prior capacity with unknown. |
 | `claim` | `task_id`, `worker_id` | Atomically reserve the pool, native target and conflicts; planning requires an existing exact-task `assign-planner` receipt. Null means spawn, a named identity means reuse. Returns `token` and `target_worker_id`; actual worker stays unbound until `bind`. |
@@ -505,6 +511,9 @@ is twenty; neither includes the lead. `native_capacity` exposes `limit_total`,
 `open_count`, `charged`, `spawn_headroom`, `reusable_handles` (a count) and
 `overcommitted`. Preserve unknown/null observations rather than guessing zero.
 Native open-slot usage and charged managed obligations describe different facts.
+A worker bound before its first roster observation can disappear from a complete
+roster. Its unresolved attempt keeps its charge, makes active totals unknown and
+holds new claims until the worker is accounted for.
 
 Bounded ordered `tasks` details cover queued tasks and contain `id`, `kind`, `pool`,
 `execution_mode`, `ready`, `dispatchable`, `target_worker_id`, `readiness_reason`, `launch_reason`,
@@ -732,6 +741,10 @@ old receipt without a new dispatch grant. Existing records remain intact.
    across cycles; changed accepted scope needs a deliberate new queue/handoff
    through the existing owner, never silent denominator edits. Only one cycle
    may be open in the current generation. Keep abandoned old cycles as evidence.
+   Supply `criterion_catalog` to map each reviewed criterion and definition
+   digest to its frozen unit. Follow the
+   [reviewed resume procedure](task-dispatch-loop.md#bind-criteria-and-dispatch)
+   when definitions or source coverage change.
 2. Reconcile the native roster, capacity and host resources after opening.
    Process completed work and necessary reviews before assigning more work.
    Native completion alone never accepts dependencies.
@@ -746,7 +759,8 @@ old receipt without a new dispatch grant. Existing records remain intact.
    `token`, `contracts`, and `blockers`. Supply one to three contracts, or at
    least one specific blocker. A contract contains the ordinary immutable
    `spec`, `acceptance_ref`, `verification_ref`, `frozen_inputs_ref`,
-   `owned_paths`, and `unit_ids`. The contract digest pins its reviewed content;
+   `owned_paths`, and `unit_ids`. For a criterion-backed cycle include
+   `criterion_ids` drawn from those units. The contract digest pins its reviewed content;
    the lead checks semantic completeness and conflict coverage. Mode derives
    from the existing serial declaration. Proposals never count as ready.
    Return every closed packet through `contracts`, including dependency-waiting
@@ -782,7 +796,9 @@ old receipt without a new dispatch grant. Existing records remain intact.
    (`complete`, `partial`, `blocked`, `not-started`, `unassessed`), and pinned
    evidence. These are lead evidence attestations, not machine proof of product
    completion. Status provides distinct counts and changes since the prior
-   report; task throughput remains separate.
+   report; task throughput remains separate. A criterion-backed assessment
+   also supplies `criterion_coverage` for every catalog entry. Record externally
+   held tasks through the [criterion dispositions](task-dispatch-loop.md#bind-criteria-and-dispatch).
 8. For a heartbeat, pass the **close receipt request ID** to `review-ack
    --cycle-id`. It must match the pending token, current generation and current
    queue revision. Bare dispatched/none acknowledgments are rejected. Exact
@@ -790,7 +806,7 @@ old receipt without a new dispatch grant. Existing records remain intact.
 
 Every action has `id`, `cause`, `owner`, `next_action_ref`, `revisit_ref`,
 `evidence_ref`, and `evidence_sha256`. Allowed causes are `planning_underway`,
-`dependency`, `capacity`, `resources`, `storage`, `backlog_exhausted`,
+`dependency`, `capacity`, `resources`, `storage`, `backlog_exhausted`, `scope_review`, `criterion_work`,
 `acceptance_overdue`, `unknown`, `orchestration_failure`, and
 `correction_required`. IDs are bounded to 160 characters so prefixed task IDs
 remain representable. Resolutions contain `id` plus pinned evidence.
@@ -841,8 +857,12 @@ as available capacity even when no new native slot remains. An explicit `refill`
 with `orchestration_failure` may close to retain honest failure evidence; it is
 never successful qualification and grants no dispatch authority.
 
-Other resource/dependency/capacity causes require matching observations. An exhausted
-backlog requires no declared eligible area. Remaining dispatchable work needs
+Other resource/dependency/capacity causes require matching observations. Full
+exhaustion requires no eligible area and [whole-scope criterion coverage](task-dispatch-loop.md).
+Use `scope_review` during initial inventory with no assessed areas. Use
+`criterion_work` for a refill obligation backed by current task, plan or lead
+dispositions. The orchestration summary reports the count in each disposition
+under `criterion_coverage`. Remaining dispatchable work needs
 `dispatch` with `orchestration_failure`; unexplained inactivity cannot close.
 In particular, `refill` with `dependency` requires an actual queued task with an
 unaccepted dependency. A general intention to do later work is insufficient;

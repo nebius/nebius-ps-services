@@ -1239,7 +1239,7 @@ def check_execution_ownership(root: Path, *, switching: bool = False) -> None:
 
 
 def publication_guard(*, cwd: Path, action: str) -> dict[str, Any]:
-    if action not in {"push", "create-pr", "create-branch", "switch-branch", "update-branch"}:
+    if action not in {"push", "create-pr", "create-branch", "switch-branch", "update-branch", "delete-task"}:
         raise WorktreeError("publication guard action is invalid")
     primary, current_root = discover_repository(cwd)
     record = next(
@@ -1255,7 +1255,7 @@ def publication_guard(*, cwd: Path, action: str) -> dict[str, Any]:
 
     if record.locked is not None or record.prunable is not None or record.detached:
         raise WorktreeError("Checkout registration is locked, prunable or detached")
-    check_execution_ownership(current_root, switching=action == "switch-branch")
+    check_execution_ownership(current_root, switching=action in {"switch-branch", "delete-task"})
     destination = _delivery_checkout(primary, current_root)
     if destination is not None and destination["status"] != "released":
         raise WorktreeError("delivery checkout remains owned; finish automatic delivery first")
@@ -1847,7 +1847,7 @@ def task_lease_release(
 
 def _remove_local_branch(primary: Path, branch: str, *, expected_head: str) -> str:
     ref = f"refs/heads/{branch}"
-    _run(["git", "update-ref", "-d", ref, expected_head], cwd=primary)
+    _run(["git", "update-ref", "--no-deref", "-d", ref, expected_head], cwd=primary)
     _run(
         ["git", "config", "--local", "--remove-section", f"branch.{branch}"],
         cwd=primary,

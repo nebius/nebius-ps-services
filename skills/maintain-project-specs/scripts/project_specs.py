@@ -11,12 +11,49 @@ import sys
 from project_specs_lib.contracts import (
     ProjectSpecError,
     _read_file,
+    inspect_document_bytes,
+    inspect_pair_bytes,
     inspect_project,
+    render_document_bytes,
     validate_project,
 )
 from project_specs_lib.lifecycle import write_validation_receipt
 from project_specs_lib.migration import migrate_project, recover_migration
 from project_specs_lib.transaction import publish_spec_pair
+from project_specs_lib.transaction import spec_pair_lock
+from project_specs_lib.targets import resolve_target
+from project_specs_lib.source_bundle import read_source
+
+
+def import_design(args):
+    """Render a candidate pair from reviewed bodies. Publication remains a separate CAS."""
+    target = resolve_target(args.project_root)
+    with spec_pair_lock(target.project, target.storage_root, shared=True):
+        target.check()
+        design = read_source(target.project, "docs/design.md")
+        current = inspect_document_bytes("design", design)
+        try:
+            read_source(target.project, "docs/requirements.md")
+        except FileNotFoundError:
+            pass
+        else:
+            raise ProjectSpecError("SPEC_CONFLICT", "design-only import requires absent requirements")
+        if current["managed"]:
+            # A complete managed counterpart is preserved exactly.
+            candidate = design
+            if args.design_body:
+                raise ProjectSpecError("SPEC_CONFLICT", "managed design already exists; omit the design body")
+        else:
+            if not args.design_body:
+                raise ProjectSpecError("SPEC_REQUIRED", "unmanaged design import requires a reviewed design body")
+            candidate = render_document_bytes("design", _read_file(args.design_body, "reviewed design body")[1], current=design)
+        req = render_document_bytes("requirements", _read_file(args.requirements_body, "reviewed requirements")[1])
+        pair = inspect_pair_bytes(req, candidate)
+        target.check()
+        return {"design_candidate": candidate.decode(), "requirements_candidate": req.decode(),
+                "expected_design_sha256": current["file_sha256"], "expected_requirements_sha256": "absent",
+                "expected_head" if target.kind == "git" else "expected_filesystem_basis":
+                    target.head if target.kind == "git" else target.basis, "status": pair["status"]}
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -27,6 +64,10 @@ def _parser() -> argparse.ArgumentParser:
     for name in ("inspect", "migrate", "recover"):
         command = subparsers.add_parser(name)
         command.add_argument("--project-root", type=Path, required=True)
+    importer = subparsers.add_parser("import-design")
+    importer.add_argument("--project-root", type=Path, required=True)
+    importer.add_argument("--requirements-body", type=Path, required=True)
+    importer.add_argument("--design-body", type=Path)
     validate_parser = subparsers.add_parser("validate")
     validate_parser.add_argument("--project-root", type=Path, required=True)
     validate_parser.add_argument("--output", type=Path)
@@ -56,6 +97,8 @@ def main(argv: list[str]) -> int:
             from project_specs_lib.candidates import check_pair
             output = check_pair(_read_file(args.requirements_candidate, "requirements candidate")[0],
                                 _read_file(args.design_candidate, "design candidate")[0])
+        elif args.command == "import-design":
+            output = import_design(args)
         elif args.command == "inspect":
             output = inspect_project(args.project_root, require_tracked=False)
         elif args.command == "validate":

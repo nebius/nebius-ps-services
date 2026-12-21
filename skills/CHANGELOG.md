@@ -4,6 +4,70 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Implement reconciles whole-design or explicitly bounded coverage, including
+  unplanned features and individual acceptance checks. It imports design-only
+  projects through the specification owner and preserves lightweight maintenance.
+  The Codex Stop review and final local release validate candidate-bound
+  acceptance. Installed parity covers the design, specification and release owners.
+- Reconcile stale features, requirements without a ready design, and features
+  whose mapped requirements have all been superseded before acceptance.
+  Design reviews recognize migrated record IDs. Soft-wrapping a criterion
+  bullet preserves its semantic fingerprint.
+- Recheck the live integration ref and newly added in-project design sources
+  at completion. Dispatch reserves capacity for work with ready criteria.
+  Preserve selection through requirement retirement and recover a relocated
+  delivery checkout after branch drift. Worktree deletion recovers interrupted
+  cleanup of branch settings.
+
+- After the lead refreshes the roster and capacity, Implement's Stop hook
+  directs it to assess the current cycle. A verified wait for an external
+  prerequisite identifies an unfinished criterion, its owner and revisit event.
+
+- Clarify Implement hook denials for a source read or transaction the hook
+  cannot classify, a missing session selector, and an invalid queue status
+  query. Document how to distinguish a rejected call from a paused queue.
+
+- Review nested design sources on every Implement start and continuation.
+  The lead maps requirements to verifiable criteria, accepts plans and
+  dispatches ready tasks under the existing worker limits. Codex checks the
+  full reviewed criterion set at voluntary Stop and requests the next local
+  action when work remains. A preliminary empty review can enroll the first
+  criteria on resume. Changed producer criteria hold affected consumers,
+  including those using archived results. A binding peer Stop fences the
+  observed generation during ordinary queue writes.
+
+- Preserve evidence of the original stopped heartbeat when relocating an
+  unsealed queue. Its owner can also recover that evidence for an existing
+  move and complete a fresh roster check and handoff from the sibling.
+
+- Extend Implement checkout relocation to manually paused tasks. Keep isolated
+  registrations, conflict stages, pending queue work and immutable archive
+  history in place. The previous checkout stops accepting queue operations.
+
+- Add `$skills:implement --restore-delivery-branch <preservation-checkout>`
+  for a checkpointed owner whose original checkout is on the wrong feature
+  branch. Verify pending edits and staging in the sibling before restoring
+  the recorded branch. Recovery keeps the task paused for separate delivery.
+
+- Add `$skills:implement --relocate-delivery <new-checkout>` to transfer a
+  verified paused milestone while preserving its task, queue and history.
+
+- Add `$skills:worktree --delete` for independent task worktrees after a
+  verified GitHub merge. Cleanup preserves unknown files and worktree-specific
+  Git settings and refs. It removes the unchanged local branch and reports
+  a copyable Codex `/cd` to the primary root on success and replay. Task
+  creation and cleanup both show where the default branch is checked out.
+
+- Move Implement's on-demand eight-field development report to `progress-report`.
+  Use `status` for the delivery destination, permission, blockers and PR handoff.
+  When requested at startup, final delivery to the feature worktree follows full
+  acceptance. Use `--deliver` for a resumable intermediate milestone. Delivery
+  status distinguishes the invocation worktree from the recorded destination
+  and checks the full repository for changes that would enter the PR.
+
+- Hold Implement dispatch when a bound worker disappears before its first roster
+  observation. Keep its reservation charged until its state is resolved.
+
 - Fast-forward the clean default checkout after an ordinary PR merge, including
   a separate linked worktree. Run `$skills:update-branch` from that checkout
   for an on-demand refresh. Both workflows preserve local-ahead or divergent history.

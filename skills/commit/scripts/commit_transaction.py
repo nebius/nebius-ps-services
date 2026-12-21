@@ -483,11 +483,11 @@ def expected_authorization_path(root: Path, session_id: str) -> Path:
 
 def expected_claim_path(root: Path) -> Path:
     identity = _identity(root)
-    return (
-        _transaction_root(Path(identity["common_dir"]))
-        / "claims"
-        / f"{_ref_key(identity['ref'])}.json"
-    )
+    return _claim_path_for_ref(Path(identity["common_dir"]), identity["ref"])
+
+
+def _claim_path_for_ref(common_dir: Path, ref: str) -> Path:
+    return _transaction_root(common_dir) / "claims" / f"{_ref_key(ref)}.json"
 
 
 @contextmanager
@@ -540,7 +540,7 @@ def _git_state_path(root: Path, name: str) -> Path:
     return value if value.is_absolute() else root / value
 
 
-def _safety_checks(root: Path, *, allow_default_branch: bool, permitted_merge_parents: tuple[str, ...] = (), permit_unmerged: bool = False) -> None:
+def _check_git_operation(root: Path, *, permitted_merge_parents: tuple[str, ...] = (), permit_unmerged: bool = False) -> None:
     merge_path = _git_state_path(root, "MERGE_HEAD")
     allowed_merge = bool(permitted_merge_parents) and merge_path.is_file() and merge_path.read_text().split() == list(permitted_merge_parents)
     conflicts = _git_text(root, "diff", "--name-only", "--diff-filter=U")
@@ -560,6 +560,10 @@ def _safety_checks(root: Path, *, allow_default_branch: bool, permitted_merge_pa
             raise TransactionError(
                 f"Git operation in progress blocks $commit: {marker}"
             )
+
+
+def _safety_checks(root: Path, *, allow_default_branch: bool, permitted_merge_parents: tuple[str, ...] = (), permit_unmerged: bool = False) -> None:
+    _check_git_operation(root, permitted_merge_parents=permitted_merge_parents, permit_unmerged=permit_unmerged)
     branch = _identity(root)["branch"]
     default = _run_git(
         root,

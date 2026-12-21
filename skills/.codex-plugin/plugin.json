@@ -236,16 +236,7 @@
           "hooks": [
             {
               "type": "command",
-              "command": "python3 \"${PLUGIN_ROOT}/global-context-management/scripts/hook_runtime.py\" --agent codex --hook implement_dispatch_heartbeat.py --plugin-root \"${PLUGIN_ROOT}\" --native-stream",
-              "timeout": 3
-            }
-          ]
-        },
-        {
-          "hooks": [
-            {
-              "type": "command",
-              "command": "python3 \"${PLUGIN_ROOT}/global-context-management/scripts/hook_runtime.py\" --agent codex --hook stop_lifecycle_arbiter.py --plugin-root \"${PLUGIN_ROOT}\"",
+              "command": "python3 \"${PLUGIN_ROOT}/global-context-management/scripts/hook_runtime.py\" --agent codex --hook stop_lifecycle_arbiter.py --plugin-root \"${PLUGIN_ROOT}\" --implement-owner implement_dispatch_heartbeat.py",
               "timeout": 30,
               "statusMessage": "Arbitrating workflow completion"
             }

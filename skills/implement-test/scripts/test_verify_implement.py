@@ -26,11 +26,29 @@ class VerifyTests(unittest.TestCase):
         self.source = self.copy_catalog(self.root / "source")
 
     def copy_catalog(self, target):
-        for relative in CATALOG.SOURCE_FILES:
+        # Only explicitly selected installation comparisons need cross-owner files.
+        files = CATALOG.SOURCE_FILES
+        if target.name == "installed":
+            self.copy_coverage(self.source)
+            self.copy_coverage(target)
+        for relative in files:
             path = target / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / relative, path)
         return target
+
+    def copy_coverage(self, target):
+        for name in CATALOG.COVERAGE_FILES:
+            path = target / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / name, path)
+
+    def test_stale_installed_spec_reader_fails_parity(self):
+        installed = self.copy_catalog(self.root / "installed")
+        (installed / "maintain-project-specs/scripts/project_specs_lib/coverage.py").write_text("# stale\n")
+        result = self.run_cli("--installed-root", str(installed / "implement"))
+        stages = {r["name"]: r["status"] for r in json.loads(result.stdout)["stages"]}
+        self.assertEqual(stages["installed parity"], "FAIL")
 
     def run_cli(self, *args, catalog=None, env=None, isolated=True):
         base = self.source if catalog is None else catalog
@@ -215,7 +233,7 @@ class VerifyTests(unittest.TestCase):
             skill.write_text(original.replace(takeover, replacement))
             self.assertEqual(verifier.contract(skill.parent)[0], "FAIL")
         skill.write_text(original)
-        for action in ("continue", "status", "pause", "cancel", "--deliver", "--deliver --takeover"):
+        for action in ("continue", "progress-report", "status", "pause", "cancel", "--deliver", "--deliver --takeover"):
             command = f"$implement {action} [project-folder]\n"
             for replacement in ("", command * 2):
                 with self.subTest(action=action, replacement=replacement):

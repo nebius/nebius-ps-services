@@ -17302,7 +17302,7 @@ adds deployment and authority scope without improving factual local reporting.
 Worktree intake/execution/status, SDLC initialization/context/design/planning and
 checkpoint instructions, verifier retention/evidence, tests and documentation.
 No scheduling, acceptance, repair allowance or public command syntax changes.
-Implement status gains statistics and reserved-slot counts as explicitly requested.
+Implement exposes these statistics and reserved-slot counts through `progress-report` under FEAT-099.
 
 #### Test-First Success Criteria
 
@@ -18225,6 +18225,18 @@ New Implement sessions record their invoking checkout for milestone delivery
 and authorized shared edits. Resuming an existing session keeps its original
 destination, regardless of where its checkpoint was discovered.
 
+The paired cleanup action belongs to Worktree. Bind the invocation to one
+registered independent task path and branch. Verify the origin PR, inclusion
+of the local tip in its final head, and the merge result in the live default.
+Inspect the entire checkout, including ignored files, before removal. Run
+from a surviving checkout and use the expected old OID to delete the ref.
+An exact operation receipt allows interrupted cleanup to resume safely.
+Read current Git worktree registrations for the primary branch and the
+location of the default branch. Return the absolute primary root in a Codex
+/cd command after deletion and successful replay. Report the merged revision
+and whether the local default checkout contains it before suggesting where
+to browse it.
+
 #### Selected Option
 
 A deterministic helper plus concise instructions supports repeatable Git safety
@@ -18344,6 +18356,22 @@ refspec collision checks. Forty disposable Git tests pass, including exact
 upstream identity and unchanged refs/configuration on excluded or conflicting
 mappings. This is deterministic source evidence; installation is checked
 separately and does not imply fresh model-driven skill discovery.
+
+The independent cleanup helper and its GitHub and local-file checks live in
+`worktree/scripts/`. Creation and cleanup share the task path derivation.
+Before removing a registration, cleanup also checks private Git refs, per-worktree
+configuration and unfamiliar registration files. The disposable Git suite
+`test_delete_task_worktree.py` exercises the public workflow's two helper calls,
+a repaired head and squash merge, local data preservation, changed refs and
+interrupted cleanup. It runs in Skills CI with simulated GitHub responses.
+Reference-storage coverage includes Git's files and reftable backends where
+supported.
+
+Disposable Git tests check a dirty primary checkout with the default branch
+in another worktree. They verify the directory command after deletion and
+replay, including when the original project subdirectory disappears.
+Local ancestry checks cover a contained merge, a known commit outside
+the default checkout's history, and an unavailable merge object.
 
 <!-- /FEATURE: FEAT-084 -->
 
@@ -22121,14 +22149,142 @@ Both native workers reported actual scoped execution starts and verified their a
 
 <!-- /FEATURE: FEAT-098 -->
 
-<!-- FEATURE: FEAT-099 reqs=REQ-099 status=ready delivery=implemented priority=P0 version=70 -->
+<!-- FEATURE: FEAT-099 reqs=REQ-099 status=ready delivery=implemented priority=P0 version=78 -->
 ### FEAT-099: Standalone Implement with deletion-independent support
 
 #### Requirements Covered
 
 - REQ-099: All current acceptance criteria.
 
+#### Design coverage and delivery
+
+Whole-feature selection includes the acceptance checks of requirements covered
+entirely by the selected features. The lead selects applicable checks for
+shared requirements. Superseded selectors retain their scope identity and
+leave the active backlog. Final verification checks newly committed design
+inputs in the enrolled project folder and the current integration ref.
+Queue forecasts and claim admission use the same design readiness checks.
+
+The lead selects the accepted objective before deriving execution work. Whole
+designs inventory every applicable feature, requirement and criterion. A
+bounded request records its selected obligations and source of authority.
+Unmapped and unassessed items remain visible. The spec owner preserves human
+prose, publishes both canonical documents and exposes a reconstructable index.
+Design interprets unmanaged input. Manual and automatic planners submit the
+same proposals for independent lead acceptance. Verify existing behavior
+before assigning code. Keep exact publication identity separate from criterion
+definitions and candidate-specific verification. Reconcile decision, approval,
+integration and evidence changes at the owning boundary. Only a current
+all-verified objective can complete final delivery on either host. A waiting
+or paused handoff retains every outstanding obligation.
+
+#### Requirements-driven task dispatch
+
+Review the selected project docs recursively at each authorized start or resume.
+Reuse the Design source inventory and its supported item, finding and roadmap
+records. Keep original IDs and locators and re-evaluate affected dependents.
+Publish supported missing requirements through the paired spec owner. Derive
+work only inside the accepted objective. A task is a bounded assignment linked
+to acceptance criteria. Several tasks can prove one criterion.
+
+Bind the criterion inventory and its current dispositions to the queue cycle.
+Plan distinct uncovered areas with up to four planners. Dispatch accepted
+compatible work immediately within the existing sixteen-worker implementation
+pool. Verify dependencies, ownership and actual lower resource limits. A
+voluntary exhaustion decision requires evidence for every unfinished criterion
+and quiescent ownership. Revisit actionable local prerequisites before parking
+a criterion for external proof.
+
+Use the single heartbeat for event-driven coordination and periodic reporting.
+On Codex the shared Stop decision includes Implement before finalizing the
+turn. Invalidate the generation for an actual end and retain it for an admitted
+continuation. Native interrupt remains immediate. A repeated corrective prompt
+without material progress reports unfinished work and avoids spinning. Native
+Goals remain separately user-selected. Validate source, package and disposable
+native behavior independently before enabling this change.
+
+At cycle open the protected queue owner checks the full set of criterion IDs
+and definitions against the content-addressed review for the accepted objective.
+On close it checks every disposition and records a compact Stop decision bound
+to the exact queue bytes, generation, worker roster and native observation.
+Stop checks this projection under its native time budget. New queue events,
+expired capacity evidence and missing projections require reconciliation.
+After a paired roster and capacity observation on an open reviewed cycle,
+Stop directs the lead to reassess the current design and record a typed cycle
+close. A previous cycle's next action cannot stand in for this assessment.
+Keep tasks with unfulfilled prerequisites and their dependent work ineligible.
+A quiescent close with external criteria reports waiting and identifies the
+outstanding owner and revisit event. A later observation invalidates that
+end decision. When a native cycle lacks a current catalog, refresh its design
+review before dispatch. The arbiter settles simultaneous peer decisions before
+finalizing reports.
+
+A preliminary cycle with no units can enroll its first reviewed catalog on a
+quiescent resume. Raw designs can compare canonical candidates before a
+roadmap exists. Supported and unresolved items retain their canonical mappings.
+Before admitting a task or accepting its output, check the pinned criteria of
+its accepted prerequisites, including transitive and archived producers. A
+changed producer definition requires a reviewed replacement. Keep prior
+results and proposals available for inspection. A binding terminal peer
+decision during a queue write uses a lock shared with generation starts to
+fence only the observed generation. For a local no-progress decision, wait
+for the writer and compare the published progress before ending the turn.
+
+The source fixtures exercise missing and changed documents, catalog omissions,
+local work among external holds, repeated Stop, expiry of worker observations,
+report finalization and interruption. Qualification of the installed host uses
+a disposable project, a new native Codex thread, a real continuation action
+and an actual interrupt. Its result and the package installation are separate
+from long-interval timer and worker throughput evidence.
+
+#### Feature branch delivery and public reporting
+
+Reserve the literal progress-report and status actions before interpreting an
+inline implementation request. The former renders the eight-field report
+from observed activity. Neither action runs dispatch, changes a checkpoint
+or acknowledges a heartbeat. Start and resume identify the bound destination,
+current checkout and effective final-delivery permission. Delivery status uses
+the current task, its owner record, prior release and Git observations. Distinguish
+the original branch, any verified successor and the previous milestone.
+Report missing evidence and current holds. Reuse the final-delivery procedure
+after acceptance when the request covers it. Show the verified branch, commit,
+working directory, pending intended shared files and any unrelated PR inputs.
+Publication belongs to create-pr.
+
+The public action contract and paired checkout procedure are implemented.
+Disposable Git tests exercised the bound original and reconciled destinations,
+the successor branch after a squash, and final local delivery on the first
+release. The standalone contract and command-verifier regression suites passed.
+These source checks cover local behavior. Host installation and fresh-session
+observations are reported separately for each rollout.
+
 #### Explicit local milestone delivery
+
+Before delivery an owner can recover a drifted checkout using its verified
+manual checkpoint and an exact preservation sibling. Derive the destination
+from the resumed milestone receiver. Pin both feature tips and directory
+identities. The owner journals the verified copy before restoring overlapping
+tracked paths and uses a non-forced branch switch. Other edits stay in
+place. Recovery neither transfers the task nor grants a delivery allowance.
+
+Disposable owner tests exercise recorded-branch restoration, preservation of conflicting edits and staging, refusal on changed evidence, and interruption recovery.
+After supported takeover, the current owner supplies its own intent and manual checkpoint. The historical receiver continues to identify the recorded destination.
+
+A manual relocation uses the authenticated current owner and its verified
+checkpoint. The protected parent destination binding applies to all existing
+allocations. Isolated registrations retain their own directories, refs and
+indexes. Pin the recorded feature tip, checkout contents and paused queue in
+a recoverable handoff. Fence the old queue before enabling the destination.
+The move grants neither a milestone release nor a new dispatch allowance.
+The queue owner carries evidence of the actual revoked generation across a manual relocation. For a completed move it can recover that evidence from the exact fenced predecessor and its verified destination projection. The receiving checkout can use this evidence only for inactive cleanup after fresh reconciliation. The source release and the single-winner takeover retain their existing authorization checks. Disposable checkout tests exercise recovery of an earlier move, refusal of a foreign owner or changed queue, a new roster boundary, and adoption of the sealed queue.
+Disposable Git and queue tests exercise the paused move, retained merge stages, old-checkout fencing, and recovery after interruption. Existing same-session child grants can retain the immediately preceding parent authorization. Tests verify execution still requires ordinary authenticated child resumption.
+
+An explicit relocation binds a released task to one sibling worktree using
+the native commit owner's repository lock and atomic destination record.
+Retain the issued task bytes, release and draft proofs. Once the destination
+is bound, the old checkout cannot resume the release. Ordinary continuation
+verifies the delivered feature branch in the new directory, then adopts the
+sealed queue once. Archived history retains its original workspace family.
 
 During PREPARING_DELIVERY the lead stops ordinary dispatch and reconciles
 started work. Existing capacity, ownership and the frozen inventory limit
@@ -22694,7 +22850,8 @@ primary, as confirmed by current official subagent configuration documentation;
 managed admission remains twenty workers plus lead and uses the lower observed
 runtime ceiling until fresh activation proves otherwise.
 
-Keep eighteen registrations and explicit event ownership. Align observer reads
+Preserve native event coverage and explicit ownership. Use one shared Codex Stop
+registration for voluntary completion and Implement lifecycle fencing. Align observer reads
 with the canonical 2 MiB limit and typed read failures. Recognize bounded literal
 inspection before invocation identity checks while leaving downstream safeguards
 intact. Test adversarial executable/write forms and shared cancellation/Stop.
@@ -23451,9 +23608,9 @@ resurrect invalidated work, even when another process holds the state lock.
 Already queued context requires a fresh lead-state check. Filesystem failure or
 native timeout remains unconfirmed invalidation, not proof of cleanup.
 
-Register synchronous Interrupt, Stop and SessionEnd invalidators, and SessionStart
-only for startup/resume. They do not save checkpoints, decide shared Stop outcomes
-or exit the CLI. Compaction preserves active timing. New/resumed sessions require
+Register synchronous Interrupt and SessionEnd invalidators, and SessionStart
+only for startup/resume. The single shared Codex Stop arbiter decides whether
+to continue the current generation or fence it. Compaction preserves active timing. New/resumed sessions require
 explicit Implement continuation and a fresh monotonic deadline; persisted files
 never activate work. Live waits periodically check invalidation without holding
 the state lock. Crashed timers recover only after actual OS-lock release and a
@@ -23766,6 +23923,13 @@ the new queue, pipeline behavior or throughput.
 
 #### Implementation Evidence
 
+The design intake and canonical parser enumerate current records and qualified
+checks, preserve source locations and compute semantic definitions. Design-only
+import preserves the supplied text. The Implement task and ready queue bind
+the authorized scope at enrollment. The existing Codex Stop arbiter consumes
+the resulting cycle projection. Both hosts use the same private acceptance
+receipt to verify the integrated Git candidate during final local release.
+
 The local milestone procedure uses the installed commit owner to bind an
 independent baseline, verify the accepted branch delta, journal the
 fast-forward and retire exact task resources. Verified handoffs bind the
@@ -23827,6 +23991,30 @@ owners remain enforced. Preserved SDLC contracts and installed skills; no SDLC
 directory was deleted outside disposable test fixtures.
 
 #### Verification Evidence
+
+For AC-058 and AC-059, disposable tests cover a two-feature design with a
+one-feature plan, criterion-level selection, missing specifications, preservation
+of imported text, independent verification and scoped release. The native
+Codex fixture exercises premature voluntary Stop, planner return, interruption,
+bounded diagnosis and a brownfield candidate with both features verified.
+Static and disposable checks have separate proof boundaries from native host
+activation. Native Claude execution requires its own qualification.
+
+The criterion-level regression checks a Git candidate containing a stale feature
+and an independent ready feature. Final acceptance rejects the stale feature
+and its requirement while accepting the independent criterion. Dispatch tests
+also cover migrated record identities, ready alternative designs and retired
+requirements. An editorial soft wrap retains both the record and check
+fingerprints.
+
+For AC-057, two protected-store regressions reproduced a false no-progress
+stop after roster reconciliation and an unlabelled external wait. The repaired
+owner advanced to a current assessment, kept the original claim checks and
+reported the unfinished criterion, owner and revisit event. The mixed-scope
+test dispatched and accepted independent work with other criteria held.
+The native Codex fixture observed Stop request a roster and capacity refresh,
+then request current criterion coverage and continue to one reserved planner.
+The fixture also verified the planner return and native interruption.
 
 For AC-044 through AC-047, disposable Git and protected storage tests
 exercised local delivery, human staging, divergent histories, exact cleanup,
@@ -23960,7 +24148,7 @@ and active-session timing limit are explicit.
 
 #### Host-clock reporting revision evidence
 
-Every progress/status report now requires a fresh execution-host clock time,
+Every progress report requires a fresh execution-host clock time,
 zone label when available and numeric UTC offset, including brief updates and
 completion. Complete lead-accepted slices report immediately; the existing
 half-hour active-work cadence remains. Clock failures are explicit and
@@ -24818,6 +25006,14 @@ intermediate candidates have hashes and logs rather than complete source copies;
 the original baseline and final reviewed source remain available. Package parity,
 native cutover, sustained throughput and power-loss durability require their own
 observed evidence and are not inferred from these source tests.
+
+Disposable Git and owner tests exercise same-session relocation at a paused
+milestone, preserving staged, unstaged and untracked files. They check
+refusal of a locked or managed destination and recovery after interruption
+between branch switches. A Git release with four queued tasks resumes in
+the sibling with all four still ready. The archive store fixture verifies
+historical objects from the new workspace after the old session directory
+is gone. These checks use disposable checkouts and queues.
 
 <!-- /FEATURE: FEAT-099 -->
 

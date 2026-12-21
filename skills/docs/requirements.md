@@ -6151,8 +6151,8 @@ execution and a complete or explicitly partial final account.
   Missing or interrupted measurements and reboot discontinuities are unavailable,
   never zero. Concurrent task durations are not workflow elapsed or CPU usage.
 - AC-006: One deterministic projector serves saved Markdown/JSON and existing
-  SDLC and Implement status. Implement reports actual running workers separately
-  from reserved slots and retains its existing command syntax and continuation.
+  SDLC status and Implement progress reporting. Implement reports actual running workers
+  separately from reserved slots through its public progress-report action.
   Coherent snapshots fail to unavailable on contention. Status is
   read-only. Deduplicated automatic summaries cover phase/plan/result/wave,
   recovery, pause and terminal changes. Preserve sanitized reports through cleanup.
@@ -6482,11 +6482,19 @@ should switch to the new branch.
   Report the observed result of partial failures and retain recoverable work.
 - AC-007: Use Git and Python's standard library for ordinary branch creation.
   Respect existing workflow ownership and keep publication with its owner.
+- AC-008: From an independent task worktree, explicitly invoking
+  `$worktree --delete` after its PR merges removes that checkout and its
+  unchanged local branch. Preserve unknown local files, report their paths,
+  and accept recognized disposable artifacts. Preserve all remote refs.
+- AC-009: Report the primary checkout, its branch and the actual default-branch
+  checkout when creating a task. After deletion or successful replay, return
+  a copyable Codex /cd to the primary root and identify the local default
+  checkout, if any. Cleanup requires no additional directory-change confirmation.
 
 #### Negative Criteria
 
-- NC-001: Do not commit, push, delete branches, reset, rebase, autostash, bypass
-  hooks, silently change origins or overwrite ignored files.
+- NC-001: Branch creation must not commit, push, delete branches, reset,
+  rebase, autostash, bypass hooks, change origins or overwrite ignored files.
 - NC-002: Do not borrow publication grants, parse private owner schemas or claim
   concurrent-writer exclusion from state rechecks alone.
 
@@ -7604,7 +7612,7 @@ checkout. Codex and Claude preserve concurrent human edits and commits.
   coding results since the last report. Separate retries, planning and review.
   Stale or missing evidence stays unknown. Show depth only for explicit queue
   diagnostics. Task IDs carry parallel or serial labels. Done names the existing
-  accepted plan's completion unit, its total and evidenced complete, partial,
+  authorized objective's acceptance unit, its total and evidenced complete, partial,
   blocked, not-started and unassessed counts when known. Show known unfinished
   work separately from unassessed work and include the change since the last
   report. A completion percentage is available only for a current, fully assessed
@@ -7636,7 +7644,7 @@ checkout. Codex and Claude preserve concurrent human edits and commits.
   below; queue counts do not establish product completion. Status stays read-only
   and missing progress counts do not delay otherwise eligible work.
 
-- AC-016: Prefix each full progress/status report with Report time and a fresh
+- AC-016: Prefix each full progress report with Report time and a fresh
   reading of the user's laptop/workstation date, local time, time zone and UTC
   offset. If that clock is unavailable, label the limitation; never substitute
   a remote execution clock or reuse an earlier report timestamp. Help remains
@@ -7678,7 +7686,7 @@ checkout. Codex and Claude preserve concurrent human edits and commits.
   both histories. Only the fully qualified combined candidate receives product
   acceptance; unavailable ordinary hooks or owner operations remain holds.
 
-- AC-020: Keep the accepted plan authoritative and maintain a bounded queue of
+- AC-020: Use accepted plans as execution contracts for the authorized design and maintain a bounded queue of
   its task identities and immutable input, base, scope and acceptance references
   within the existing combined hook's protected session owner. Use a lightweight
   Python standard-library module and local JSON; add no service or full-plan
@@ -7761,8 +7769,9 @@ checkout. Codex and Claude preserve concurrent human edits and commits.
   queue admission, actual review and native dispatch are separate evidence.
 
 - AC-026: Pause, cancel, checkpoint and completion invalidate heartbeat state.
-  Codex Interrupt, Stop, SessionEnd and startup/resume invalidate stale state
-  without waiting for the timer or ordinary state lock; compaction preserves it.
+  Codex Interrupt, SessionEnd and startup/resume invalidate stale state
+  without waiting for the timer or ordinary state lock. Compaction preserves it.
+  The shared voluntary Stop decision follows AC-057.
   Stale context cannot authorize dispatch. Keep Claude heartbeat registration
   inactive until an equivalent supported interruption boundary is selected and
   observed. Install through the scoped owner and qualify at least three hours with
@@ -7899,8 +7908,9 @@ queue-managed dispatch; do not infer throughput or global native enforcement.
   buffer with eligible backlog is an orchestration failure. Paused or unavailable
   observations remain unknown; task throughput is separate from stable product
   acceptance units and their deltas.
-- AC-036: Preserve all eighteen native hook registrations and separate event
-  responsibilities. Project-spec observation uses the canonical 2 MiB document
+- AC-036: Preserve native event coverage and explicit event ownership. Codex
+  registers one synchronous Stop arbiter for the completion decision and the
+  Implement generation fence. Project-spec observation uses the canonical 2 MiB document
   limit and distinguishes oversized, unsafe, missing and undecodable files.
   Bounded literal source inspection is not helper execution; retain downstream
   write, scope, ownership, execution and Git protection.
@@ -7982,7 +7992,7 @@ queue-managed dispatch; do not infer throughput or global native enforcement.
   only after verified acquisition. Keep ordinary checkpoint rules unchanged.
 - AC-047: Suggest delivery at meaningful milestones, before major architectural
   changes or after three active development days of substantial new progress.
-  Use existing reporting opportunities. Only an explicit request starts delivery.
+  Use existing reporting opportunities. Only an explicit milestone request starts early delivery.
 - AC-048: Before local delivery, review each unfinished contribution against
   the candidate. Use up to four authorized read-only planners within current
   limits or lead review. Preserve each variant and its reviewed plan outside
@@ -7990,6 +8000,60 @@ queue-managed dispatch; do not infer throughput or global native enforcement.
   complete accepted work and independent restoration before branch movement
   and retirement. Recheck the bound contents at release and claim. Resume
   current plans with their original dependencies and budgets.
+
+- AC-050: In Implement, `progress-report [project-folder]` returns the timestamped
+  eight-field development report. `status [project-folder]` reports the recorded
+  and observed delivery checkout, branch and commit, final-delivery authority,
+  milestone or final result, blockers and PR handoff. Both are read-only.
+- AC-051: Record requested final delivery to the starting feature branch once.
+  After full acceptance verify scoped delivery there and report the local PR
+  handoff. Preserve independent edits, worktree binding and explicit limits.
+  Use `--deliver` for a requested resumable milestone.
+- AC-052: After verified paused milestone delivery, the owning session may
+  explicitly relocate the human checkout to a distinct registered sibling at
+  the exact delivered commit. Preserve the same task, allowances, drafts,
+  queue and immutable history. Require verified ownership at the new directory
+  before resumption. Refuse another repository, occupied destination or stale release.
+- AC-053: An explicitly authorized owner of a resumed task with a verified
+  manual checkpoint may restore its recorded feature branch in the original
+  checkout before milestone delivery. Require an independent, verified
+  sibling copy of pending edits and staging. Preserve both refs, isolated
+  work, the checkpoint and queue. Recover interruptions without overwriting
+  subsequent edits or accepting a different destination.
+
+- AC-054: The current owner can move a manually paused task's delivery checkout
+  to a separate sibling on its recorded feature tip before a milestone. Keep
+  open isolated slices, merge stages, reservations, queue history and budgets.
+  Verify the checkpoint and both checkout images, fence the old destination
+  and leave dispatch paused. Permit recovery of an interrupted handoff. The same owner can seal the relocated queue for takeover using its verified stopped generation and a fresh complete roster.
+
+- AC-055: At implementation start and continuation, review the assigned design in
+  the selected project's docs tree, including nested sources and prior slices.
+  Trace accepted criteria to their normative sources. Derive missing requirements
+  through the spec owner. Record changed, conflicting or inaccessible inputs and
+  continue unaffected work. Reporting and help remain observations.
+- AC-056: Whole-scope coverage drives planning, dispatch and voluntary exhaustion.
+  Each unfinished criterion needs current work or a specific evidenced external
+  prerequisite. Queue depth and a lead-declared list of eligible areas alone
+  cannot demonstrate exhaustion. Keep implementation proofs separate from
+  outstanding external qualification.
+- AC-057: On Codex, reconcile an ordinary voluntary Stop before disarming the
+  heartbeat. Continue an actionable lead turn with one concrete instruction.
+  Explicit stops, native interruption, terminal decisions and exhausted limits
+  retain precedence. A repeated decision without material progress reports the
+  coordination fault. After reconciliation, a stale cycle requires a current
+  assessment of the reviewed design, including independent eligible work and
+  blocked prerequisites. A quiescent assessment awaiting outside inputs reports
+  waiting with a revisit condition. Only fully verified criteria qualify as done.
+  No hook may wake an idle thread or create a native Goal.
+- AC-058: Account for all authorized features and their acceptance criteria,
+  including missing mappings, before declaring completion. Scoped maintenance
+  stays bounded. A supplied design or durable behavior uses the canonical pair.
+  Preserve human decisions and derive requirements through the specification owner.
+- AC-059: Final release requires current all-verified coverage bound to the
+  objective and delivered candidate. Externally blocked work can pause. Reuse
+  unchanged contract evidence on editorial changes and revalidate changed
+  criteria and their dependents. Both hosts require independent acceptance.
 
 #### History continuation boundary
 

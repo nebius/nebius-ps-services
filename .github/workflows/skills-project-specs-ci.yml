@@ -411,6 +411,7 @@ jobs:
           python -B global-context-management/scripts/test-claude-roles.py
           python -B worktree/scripts/test-worktree-manager.py WorktreeManagerTest.test_worktree_and_commit_share_selected_agent_lock
           python -B worktree/scripts/test_lead_workflow_install.py
+          python -B worktree/scripts/test_delete_task_worktree.py
           python -B global-context-management/scripts/test_preflight_hook_support.py
           python -B align-skill/scripts/test-validate-skill-structure.py
           python -B align-skill/scripts/test-skill-frontmatter.py
