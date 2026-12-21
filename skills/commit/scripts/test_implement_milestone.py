@@ -1263,6 +1263,7 @@ class MilestoneTests(unittest.TestCase):
         self.check_pending_queue_after_release(relocate=True)
 
     def check_pending_queue_after_release(self, *, relocate):
+        self.prepare_acceptance()
         store = tx._implement.milestone.queue_store(tx, self.root, self.session)
         generation = store.start("absent", "absent")["generation"]
 
