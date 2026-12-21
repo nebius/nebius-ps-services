@@ -64,7 +64,7 @@ Trace the next two model steps without losing track of which token is being read
 
 ### 14. What makes a long context expensive?
 
-Explain which costs grow with a longer prompt and distinguish three ways to change attention.
+Explain why longer prompts cost more and distinguish faster attention from changes to visibility or stored state.
 
 ### 15. Where cached prompt state lives
 
@@ -118,7 +118,7 @@ Choose between adding a replica, splitting a model and separating the two phases
 
 ### 26. Measuring the wait a reader experiences
 
-Read a request timeline and name a measurement that can distinguish a slow prompt from a slow stream.
+Read a request timeline and a workload heat map to choose which part of a serving system to measure or change.
 
 ### 27. Keeping a service responsive through change
 

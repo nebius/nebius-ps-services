@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 174" role="img" aria-labelledby="memory-budget-t memory-budget-d" font-family="system-ui, sans-serif">
+<title id="memory-budget-t">How an 80 GB worker divides its memory</title>
+<desc id="memory-budget-d">One 80 GB device holds 60 GB of resident weights and 6 GB for runtime use, leaving 14 GB for cache. At 2 GB per private request history, at most seven fit in this example.</desc>
+<rect x="5" y="5" width="300" height="39" rx="5" fill="#eef5f1" stroke="#627d7b"/>
+<text x="16" y="31" font-size="18" fill="#153d40" font-weight="700">80 GB of device memory</text>
+<rect x="5" y="52" width="222" height="29" rx="5" fill="#15535a" stroke="#627d7b"/>
+<rect x="229" y="52" width="21" height="29" rx="5" fill="#dfab6a" stroke="#627d7b"/>
+<rect x="252" y="52" width="53" height="29" rx="5" fill="#97c6bf" stroke="#627d7b"/>
+<rect x="5" y="90" width="300" height="77" rx="5" fill="#fff" stroke="#627d7b"/>
+<text x="15" y="111" font-size="16" fill="#153d40" font-weight="700">60 GB   Resident weights</text>
+<text x="15" y="134" font-size="16" fill="#153d40">  6 GB   Runtime and working memory</text>
+<text x="15" y="156" font-size="16" fill="#153d40" font-weight="700">14 GB   Room for KV blocks</text>
+</svg>

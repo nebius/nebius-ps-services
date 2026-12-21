@@ -1,5 +1,6 @@
 """Exercise the documented build and read-only check on an isolated textbook."""
 
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -58,6 +59,26 @@ class StandaloneBuildTest(unittest.TestCase):
                 self.assertIn(message, result.stderr)
                 self.assertEqual(self.page.read_bytes(), self.previous)
 
+    def test_additional_diagrams_follow_the_registered_lesson_and_order(self):
+        metadata = self.root / "reference/course.json"
+        original = json.loads(metadata.read_text())
+        figures = original["diagrams"]
+        index = next(i for i, figure in enumerate(figures) if figure["path"].endswith("/workload-shapes.svg"))
+        with self.subTest("reordered figures"):
+            reordered = figures.copy()
+            reordered[index - 1], reordered[index] = reordered[index], reordered[index - 1]
+            metadata.write_text(json.dumps({**original, "diagrams": reordered}))
+            result = self.run_builder()
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("misplaced diagram", result.stderr)
+            self.assertEqual(self.page.read_bytes(), self.previous)
+        with self.subTest("unregistered figure"):
+            metadata.write_text(json.dumps({**original, "diagrams": figures[:index] + figures[index + 1:]}))
+            result = self.run_builder()
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("inline diagrams", result.stderr)
+            self.assertEqual(self.page.read_bytes(), self.previous)
+
     def test_normal_edit_requires_rebuild(self):
         lesson = self.root / "COURSE.md"
         lesson.write_text(lesson.read_text().replace("### Practice", "A timetable example.\n\n### Practice", 1))
@@ -68,3 +89,25 @@ class StandaloneBuildTest(unittest.TestCase):
         self.assertIn(b"A timetable example.", self.page.read_bytes())
         checked = self.run_builder("--check")
         self.assertEqual(checked.returncode, 0, checked.stderr)
+
+    def test_figure_markers_in_code_are_literal(self):
+        lesson = self.root / "COURSE.md"
+        original = lesson.read_text()
+        diagram = json.loads((self.root / "reference/course.json").read_text())["diagrams"][0]
+        marker = f"![{diagram['caption']}]({diagram['path']})"
+        fenced = f"~~~markdown\n{marker}\n~~~"
+
+        lesson.write_text(original.replace(marker, fenced, 1))
+        result = self.run_builder()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("misplaced diagram", result.stderr)
+        self.assertEqual(self.page.read_bytes(), self.previous)
+
+        explanation = f"Write `{marker}` to include the figure."
+        lesson.write_text(original.replace(marker, f"{explanation}\n\n{fenced}\n\n{marker}", 1))
+        result = self.run_builder()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        page = self.page.read_text()
+        self.assertIn(f"<code>{marker}</code>", page)
+        self.assertIn(f'<code class="language-markdown">{marker}\n</code>', page)
+        self.assertEqual(page.count(f"<figcaption>{diagram['caption']}</figcaption>"), 1)

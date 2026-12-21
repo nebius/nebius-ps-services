@@ -3,7 +3,7 @@
 # Project Design
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-001 reqs=REQ-001 status=ready delivery=verified priority=P0 version=3 -->
+<!-- FEATURE: FEAT-001 reqs=REQ-001 status=ready delivery=verified priority=P0 version=4 -->
 ### FEAT-001: A prompt and its model from training to serving
 
 #### Requirements Covered
@@ -22,6 +22,11 @@ preparation, learning, adaptation, distributed training and evaluation.
 Trace one request through prefill and decoding. Group cache management,
 generation, quantization, scheduling and production decisions by mechanism.
 Use multimodal examples to identify which parts of the text workflow carry over.
+Compare the same causal example at training, prefill and decode. Connect a
+worked weight and cache budget to scheduling. Use a counted input/output
+heat map to test a workload-specific engine configuration against actual
+arrivals. Explain hardware, kernels, servers and deployment in their owning
+lessons, then transfer the reasoning to speech, embedding and diffusion jobs.
 
 #### Selected Option
 
@@ -72,24 +77,24 @@ publication review records the checks actually performed.
 
 #### Implementation Evidence
 
-The package contains 30 lessons in COURSE.md, 30 contextual SVGs, a glossary,
-primary references, a local builder and the generated offline index.html.
-All reader-facing assets are embedded in the HTML. The builder checks syllabus
-subjects and lesson identities against the registered order and verifies
-reader links and diagram label targets before replacing the previous edition.
+The 30 lessons compare the same prompt during training, prefill and decode.
+The hardware and serving lessons work through an 80 GB device budget and a
+100-request joint length distribution. Practice follows changes in cache
+demand, traffic mix and answer quality. The public references document the
+mechanisms and runtime choices. The renderer embeds 32 registered diagrams
+in lesson order in one offline HTML file. It recognizes each figure in its own
+Markdown paragraph and preserves image syntax inside code examples.
 
 #### Verification Evidence
 
-Technical and editorial reviewers passed the revised text. An independent
-source comparison matched the complete instruction and figures. The stale
-check, structure and lint checks passed. Playwright opened the file alone
-offline in headless Chrome at desktop and two phone widths and checked
-keyboard navigation, answers, labels and reflow. PUBLICATION-REVIEW.md
-identifies the artifact and records the scoped evidence.
-Three course-owned build regression tests cover syllabus drift, undeclared
-reading dependencies, and stale-output detection and recovery. Three offline
-browser cases passed on the revised diagrams, with each isolated copy
-requesting only its own HTML file.
+Separate technical and editorial reviews covered all lessons and checked the
+corrected examples against their figures and exercises. An independent source
+comparison matched the prose, glossary, references and all embedded SVGs.
+The deterministic rebuild, freshness check, structure check and builder
+regression tests passed. A regression test checks that a code example cannot
+satisfy the requirement for a figure. Offline headless Chrome passed all three
+viewport cases, including keyboard navigation, internal targets, diagram text bounds
+and small-screen reflow. PUBLICATION-REVIEW.md identifies the checked artifact.
 
 <!-- /FEATURE: FEAT-001 -->
 <!-- maintain-project-specs:design:end -->
