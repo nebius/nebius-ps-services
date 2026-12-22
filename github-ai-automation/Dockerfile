@@ -8,7 +8,7 @@ RUN test -n "$CODEX_VERSION" && test -n "$CODEX_INTEGRITY" \
     && npm install --global --ignore-scripts /tmp/codex.tgz \
     && npm cache clean --force && rm /tmp/codex.tgz
 
-FROM python:3.15-slim-bookworm@sha256:703fe652e2a2e47adbeaad9e7513221004a80f013c7c2e01a5ddccf2854c43cc
+FROM python:3.15-slim-bookworm@sha256:d774b04182cb28e408cc2857045ca7de23fcd4e813e901ea7c7038c0f43c8017
 RUN apt-get update && apt-get install --yes --no-install-recommends git ripgrep ca-certificates libatomic1 \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 agent && useradd --uid 10001 --gid 10001 --create-home agent
