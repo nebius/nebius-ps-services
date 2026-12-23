@@ -129,7 +129,7 @@ def _load_skill_support(group, anchor_file, declared_path, *, source_only=False)
 
 
 REQUIRED_AGENT_NAMES = ("repo_mapper", "test_strategist", "risk_reviewer")
-REQUIRED_MAX_CONCURRENT_THREADS_PER_SESSION = 16
+REQUIRED_MAX_CONCURRENT_THREADS_PER_SESSION = 30
 MANAGED_BEGIN = "<!-- BEGIN config-codex managed context -->"
 MANAGED_END = "<!-- END config-codex managed context -->"
 FORBIDDEN_MANAGED_CONTEXT_SNIPPETS = (

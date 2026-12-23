@@ -10,7 +10,8 @@ from __future__ import annotations
 from copy import deepcopy
 
 from ..apply_approval import digest
-from ..nebius.vpc import get_route
+from ..nebius.network_requests import route_in_table
+from ..nebius.services import VpcAccess
 from .ordinary_route_conversion import copy_inventory, slot, table_label
 from .ordinary_route_ownership import snapshot
 from .ordinary_route_policy import Policy, prefix
@@ -33,18 +34,17 @@ def validate(records: dict) -> None:
         before = record["predecessor"]
         if before is not None:
             from .ordinary_route_conversion import resolve
-            from .replacement_cloud import message_digest
 
             request = resolve(before["request"], {}, {})
             if (
                 set(before) != {"request", "snapshot"}
                 or before["request"]["type"] != "CreateRouteRequest"
-                or request.spec.destination.cidr != record["destination"]
+                or request.facts.destination != record["destination"]
                 or before["snapshot"]["destination"] != record["destination"]
-                or request.metadata.parent_id != before["snapshot"]["parent_id"]
-                or request.metadata.name != before["snapshot"]["name"]
-                or dict(request.metadata.labels) != before["snapshot"]["labels"]
-                or message_digest(request.spec) != before["snapshot"]["spec_sha256"]
+                or request.parent_id != before["snapshot"]["parent_id"]
+                or request.name != before["snapshot"]["name"]
+                or dict(request.facts.labels) != before["snapshot"]["labels"]
+                or request.facts.spec_sha256 != before["snapshot"]["spec_sha256"]
             ):
                 raise ValueError("Invalid enforced predecessor request")
 
@@ -70,16 +70,16 @@ def augment(plan: dict, observation: dict, previous: dict) -> dict:
                 rows = [
                     r
                     for r in observation["routes"][table]
-                    if r.spec.destination.cidr == destination
+                    if r.destination == destination
                 ]
                 if len(rows) > 1:
                     raise RuntimeError("Enforced predecessor route is ambiguous")
                 before = None
-                if rows and str(rows[0].metadata.id) not in plan["ownership"]:
+                if rows and rows[0].id not in plan["ownership"]:
                     route = rows[0]
                     before = {
                         "snapshot": snapshot(route),
-                        "request": copy_inventory((route,))[str(route.metadata.id)],
+                        "request": copy_inventory((route,))[route.id],
                     }
                 record = {
                     "subnet_id": subnet,
@@ -102,7 +102,7 @@ def augment(plan: dict, observation: dict, previous: dict) -> dict:
             continue
         table, subnet, destination = record["table_id"], record["subnet_id"], record["destination"]
         observed_subnet = observation["subnet_resources"].get(subnet)
-        if observed_subnet is None or str(observed_subnet.spec.route_table_id) != table:
+        if observed_subnet is None or observed_subnet.route_table_id != table:
             raise RuntimeError("Enforced source changed before predecessor restoration")
         before = record["predecessor"]
         if before is None:
@@ -110,9 +110,8 @@ def augment(plan: dict, observation: dict, previous: dict) -> dict:
         from .ordinary_route_conversion import resolve
         from .ordinary_route_plan import request_record
 
-        request = resolve(before["request"], {}, {})
-        request.metadata.parent_id = table
-        rows = [r for r in observation["routes"][table] if r.spec.destination.cidr == destination]
+        request = route_in_table(resolve(before["request"], {}, {}), table)
+        rows = [r for r in observation["routes"][table] if r.destination == destination]
         conversion_sources = plan.get("ha_conversion", {}).get("routes", {})
         copies = [
             copy_id for copy_id, copy in plan["conversions"].items() if subnet in copy["subnets"]
@@ -120,12 +119,12 @@ def augment(plan: dict, observation: dict, previous: dict) -> dict:
         if len(copies) > 1:
             raise RuntimeError("Enforced source has ambiguous restoration copies")
         if len(rows) > 1 or any(
-            str(r.metadata.id) not in plan["ownership"]
-            and str(r.metadata.id) not in conversion_sources
+            r.id not in plan["ownership"]
+            and r.id not in conversion_sources
             for r in rows
         ):
             raise RuntimeError("Enforced route drift blocks predecessor restoration")
-        replaces = str(rows[0].metadata.id) if rows else None
+        replaces = rows[0].id if rows else None
         if copies and replaces in conversion_sources:
             replaces = None
         if replaces and "retire-" + replaces not in plan["requests"]:
@@ -159,11 +158,11 @@ def committed(plan: dict, operations: dict) -> dict:
     return result
 
 
-def verify_restoration(sdk, plan: dict) -> None:
+def verify_restoration(services: VpcAccess, plan: dict) -> None:
     """Read only original route identities; names never confer authority."""
 
 
     for expected in plan.get("enforced_restoration_evidence", {}).values():
-        actual = get_route(sdk, route_id=expected["id"], policy=VM_HA_EXACT_READ)
+        actual = services.vpc.get_route(route_id=expected["id"], policy=VM_HA_EXACT_READ)
         if snapshot(actual) != expected:
             raise RuntimeError("Displaced predecessor changed; restoration is not authorized")

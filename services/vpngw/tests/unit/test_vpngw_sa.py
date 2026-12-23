@@ -9,11 +9,13 @@ import pytest
 from grpc import StatusCode
 from nebius.aio.service_error import RequestError
 from nebius.api.nebius.iam import v1 as iam_api
+from tests import observed
 
 from nebius_vpngw import vpngw_sa
 from nebius_vpngw.nebius import auth, iam, sdk
 from nebius_vpngw.nebius.auth import ensure_cli_access_token, get_cli_token
 from nebius_vpngw.nebius.client import NebiusClient
+from nebius_vpngw.nebius.errors import OperationUnavailable
 
 
 class _Wait:
@@ -48,15 +50,10 @@ def _resource(
     name: str,
     *,
     labels: dict[str, str] | None = None,
-) -> SimpleNamespace:
-    return SimpleNamespace(
-        metadata=SimpleNamespace(
-            id=resource_id,
-            parent_id=parent_id,
-            name=name,
-            labels=dict(labels or {}),
-        )
-    )
+) -> t.Any:
+    """A generated IAM read; the ``group`` id names a Group, others a Service Account."""
+    build = observed.group_message if resource_id == "group" else observed.service_account_message
+    return build(id=resource_id, parent_id=parent_id, name=name, labels=labels)
 
 
 def test_service_account_token_identity_repr_omits_token() -> None:
@@ -431,7 +428,8 @@ def test_terminal_iam_operation_failure_is_not_treated_as_completed(monkeypatch)
     monkeypatch.setattr(services[0], "create", create)
     with pytest.raises(RuntimeError, match="Failed to create") as caught:
         vpngw_sa.ensure_service_account_identity("gateway-runtime", None, "project-test", None)
-    assert caught.value.__cause__ is failure
+    assert isinstance(caught.value.__cause__, OperationUnavailable)
+    assert caught.value.__cause__.__cause__ is failure
     assert events == ["submitted", "accepted"]
     assert len(operation.sync_wait_calls) == 1
     assert operation.sync_wait_calls[0]["poll_iteration_timeout"] > 0

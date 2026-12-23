@@ -3,7 +3,7 @@ import hashlib
 import json
 
 import pytest
-from tests.support import REQUEST_ID, MemoryStore, admitted, general
+from tests.support import REQUEST_ID, MemoryStore, admitted, engineering, general
 
 from github_ai_automation import publication
 from github_ai_automation.bundle import package_skills
@@ -217,6 +217,7 @@ def test_bundle_requires_closure_and_excludes_hooks(tmp_path):
 
 def test_fragments_are_prepared_in_original_pr_with_explicit_bump(tmp_path):
     review = Review(
+        assessment=engineering(),
         verdict="pass",
         findings=[],
         reviewed_paths=["src/a.py"],

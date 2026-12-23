@@ -5,7 +5,8 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from .errors import NebiusIdentityError, NebiusReadUnavailable, nebius_request_error_code_is
+from .errors import FailureKind, NebiusIdentityError, NebiusReadUnavailable
+from .observations import Observed
 from .pagination import collect_nebius_pages, nebius_resource_id
 from .policy import WORKSTATION_READ, ReadPolicy
 
@@ -15,6 +16,8 @@ def field_text(owner: Any, field: str) -> str:
 
 
 def metadata_text(resource: Any, field: str) -> str:
+    if isinstance(resource, Observed):
+        return str(getattr(resource, field, "") or "")
     return field_text(getattr(resource, "metadata", None), field)
 
 
@@ -43,6 +46,7 @@ def get_by_id(
     return read_exact_id(
         lambda kwargs: resolve_response(service.get(request, **kwargs)),
         kind=kind,
+        service_name=getattr(service, "__service_name__", None),
         expected_id=expected_id,
         policy=policy,
     )
@@ -54,35 +58,26 @@ def read_exact_id(
     kind: str,
     expected_id: str,
     policy: ReadPolicy,
+    service_name: str | None = None,
 ) -> Any:
     """Read one object by id; it must come back with that same id.
 
-    Without a runner, every failure, ``NOT_FOUND`` included, raises
-    ``NebiusReadUnavailable``: a caller that holds an id cannot treat its
-    absence as an answer. ``TimeoutError`` propagates unwrapped: it means the
-    caller's own deadline (a ``ReadPolicy`` budget) expired, not that the read
-    failed. With a runner, everything the runner raises propagates unwrapped:
-    the runner is the error authority (it already retried what it treats as
-    transient and raised ``TimeoutError`` when its deadline ran out), and its
-    caller classifies the rest, for example by SDK ``RequestError`` code.
-    Either way an object that does come back with another id is a
-    ``NebiusIdentityError``. The id is ``metadata.id`` only, never a top-level
-    ``id``.
+    A required read raises even for verified absence. Only metadata.id
+    establishes the requested identity.
     """
 
-    try:
-        resource = policy.issue(read)
-    except TimeoutError:
-        raise
-    except Exception as error:
-        if policy.runner is not None:
-            raise
-        raise NebiusReadUnavailable(kind, cause=error) from error
+    resource = policy.issue(read, service=service_name, kind=kind, resource_id=expected_id)
     returned_id = getattr(getattr(resource, "metadata", None), "id", None)
     if not isinstance(returned_id, str) or not returned_id:
-        raise NebiusIdentityError(kind, "id-missing", response_missing=resource is None)
+        raise NebiusIdentityError(
+            kind,
+            "id-missing",
+            response_missing=resource is None,
+            service=service_name,
+            resource_id=expected_id,
+        )
     if returned_id != expected_id:
-        raise NebiusIdentityError(kind, "id")
+        raise NebiusIdentityError(kind, "id", service=service_name, resource_id=expected_id)
     return resource
 
 
@@ -98,6 +93,7 @@ def get_by_name_or_none(
     return read_exact_name(
         lambda kwargs: resolve_response(service.get_by_name(request, **kwargs)),
         kind=kind,
+        service_name=getattr(service, "__service_name__", None),
         project_id=project_id,
         name=name,
         policy=policy,
@@ -113,35 +109,41 @@ def read_exact_name(
     name: str,
     policy: ReadPolicy,
     allow_absence: bool,
+    service_name: str | None = None,
 ) -> Any | None:
     """Read one object by name; ``None`` only for a typed ``NOT_FOUND``.
 
     A found object must have a non-empty id, the requested name, and the
     requested project as its parent; ``NebiusIdentityError.field`` says which
-    check failed (checked in that order: id, name, parent). The id is
-    ``metadata.id`` only. ``TimeoutError`` (an expired caller deadline)
-    propagates unwrapped, and so does any other failure a runner raises, as in
-    ``get_by_id``; a typed ``NOT_FOUND`` is ``None`` when the caller allows absence.
+    check failed (checked in that order: id, name, parent).
     """
 
+    identity = f"{project_id}/{name}"
     try:
-        resource = policy.issue(read)
-    except TimeoutError:
-        raise
-    except Exception as error:
-        if allow_absence and nebius_request_error_code_is(error, "NOT_FOUND"):
+        resource = policy.issue(
+            read, service=service_name, kind=kind, action="get_by_name", resource_id=identity
+        )
+    except NebiusReadUnavailable as error:
+        if allow_absence and error.attempts and error.category is FailureKind.NOT_FOUND:
             return None
-        if policy.runner is not None:
-            raise
-        raise NebiusReadUnavailable(kind, cause=error) from error
+        raise
     identifier = getattr(getattr(resource, "metadata", None), "id", None)
     if not isinstance(identifier, str) or not identifier:
-        raise NebiusIdentityError(kind, "id-missing", response_missing=resource is None)
-    if metadata_text(resource, "name") != name:
-        raise NebiusIdentityError(kind, "name")
-    if metadata_text(resource, "parent_id") != project_id:
-        raise NebiusIdentityError(kind, "parent")
-    return resource
+        mismatch = "id-missing"
+    elif metadata_text(resource, "name") != name:
+        mismatch = "name"
+    elif metadata_text(resource, "parent_id") != project_id:
+        mismatch = "parent"
+    else:
+        return resource
+    raise NebiusIdentityError(
+        kind,
+        mismatch,
+        response_missing=resource is None,
+        action="get_by_name",
+        resource_id=identity,
+        service=service_name,
+    )
 
 
 def list_by_parent(
@@ -162,7 +164,11 @@ def list_by_parent(
                     request_type(parent_id=parent_id, page_size=page_size, page_token=token),
                     **kwargs,
                 )
-            )
+            ),
+            kind=context,
+            service=getattr(service, "__service_name__", None),
+            action="list",
+            resource_id=parent_id,
         ),
         context=context,
         item_identity=nebius_resource_id,

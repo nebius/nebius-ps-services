@@ -197,20 +197,28 @@ class TrustedRuntimeTests(unittest.TestCase):
 
     def test_heartbeat_group_is_closed_for_catalog_and_flat_hooks(self):
         state_relative = "implement/assets/hooks/implement_heartbeat_state.py"
+        queue_relative = "implement/assets/hooks/implement_ready_queue.py"
         context_relative = "global-context-management/assets/global_context_state.py.template"
         context = self.catalog / context_relative
         context.parent.mkdir(parents=True)
         shutil.copyfile(ROOT / context_relative, context)
         state = self.catalog / state_relative
         state.parent.mkdir(parents=True)
-        state.write_text("from global_context_state import resolve_root\nHEARTBEAT_FIXTURE = True\n")
+        queue = self.catalog / queue_relative
+        acceptance = queue.with_name("objective_acceptance.py")
+        shutil.copyfile(ROOT / "implement/assets/hooks/objective_acceptance.py", acceptance)
+        queue.write_text("QUEUE_FIXTURE = True\n")
+        state.write_text("from global_context_state import resolve_root\n"
+                         "from implement_ready_queue import QUEUE_FIXTURE\n"
+                         "HEARTBEAT_FIXTURE = QUEUE_FIXTURE\n")
         expected = ("git_environment", "agent_runtime", "task_state_permissions",
-                    "global_context_state", "implement_heartbeat_state")
+                    "global_context_state", "implement_ready_queue", "objective_acceptance", "implement_heartbeat_state")
         after = (f"assert tuple(result) == {expected!r}\n"
                  "assert result['implement_heartbeat_state'].HEARTBEAT_FIXTURE\n")
         poison = self.base / "ambient"
         poison.mkdir()
-        (poison / "implement_heartbeat_state.py").write_text(f"open({str(self.marker)!r}, 'w').close()\n")
+        for name in ("implement_heartbeat_state", "implement_ready_queue"):
+            (poison / (name + ".py")).write_text(f"open({str(self.marker)!r}, 'w').close()\n")
         environment = {"PYTHONPATH": str(poison)}
         for layout in ("catalog", "flat"):
             with self.subTest(layout=layout):
@@ -222,22 +230,29 @@ class TrustedRuntimeTests(unittest.TestCase):
                     shutil.copyfile(context, flat / "global_context_state.py")
                     target = flat / "implement_heartbeat_state.py"
                     shutil.copyfile(state, target)
+                    queue_target = flat / "implement_ready_queue.py"
+                    shutil.copyfile(queue, queue_target)
+                    shutil.copyfile(acceptance, flat / acceptance.name)
                     anchor = flat / "implement_dispatch_heartbeat.py"
                     anchor.write_text("# installed entry fixture\n")
                 else:
                     target, anchor = state, self.anchor
+                    queue_target = queue
                 arguments = dict(group="implement-heartbeat", anchor=anchor, env=environment)
                 result = self.run_group(after=after, **arguments)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertFalse(self.marker.exists())
-                original = target.read_bytes()
-                target.unlink()
-                self.assert_rejected(**arguments)
-                target.write_bytes(original)
-                target.chmod(0o666)
-                self.assert_rejected(**arguments)
-                target.chmod(0o644)
-                self.assert_rejected(before="sys.modules['implement_heartbeat_state'] = types.ModuleType('implement_heartbeat_state')", **arguments)
+                for member in (target, queue_target):
+                    with self.subTest(member=member.name):
+                        original = member.read_bytes()
+                        member.unlink()
+                        self.assert_rejected(**arguments)
+                        member.write_bytes(original)
+                        member.chmod(0o666)
+                        self.assert_rejected(**arguments)
+                        member.chmod(0o644)
+                        name = member.stem
+                        self.assert_rejected(before=f"sys.modules[{name!r}] = types.ModuleType({name!r})", **arguments)
 
     def test_transitive_groups_and_declared_local_edges(self):
         namespace = {}

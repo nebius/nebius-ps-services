@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import hashlib
 from urllib.parse import quote
 
 from ai_support.access.principals import member_candidates, reconcile_users
+from ai_support.access.roles import role_catalog
 from ai_support.domain import fail, identifier
 
 
@@ -97,27 +97,9 @@ class ProjectAccess:
         return page.response([(row[0], self.assignment_record(row[1:])) for row in rows])
 
     def roles(self, page):
-        rows = []
-        for role in self.domain.roles.values():
-            if role["scope"] != "project" or "project" not in role["assignable_scopes"]:
-                continue
-            key = hashlib.sha256(role["role_id"].encode()).digest()
-            if key > page.after:
-                rows.append(
-                    (
-                        key,
-                        {
-                            "tenant_id": None,
-                            "role_id": role["role_id"],
-                            "name": role["name"],
-                            "kind": "builtin",
-                            "scope": "project",
-                            "permissions": role["permissions"],
-                            "revision": 1,
-                        },
-                    )
-                )
-        return page.response(sorted(rows, key=lambda row: row[0]))
+        return role_catalog(
+            self.db, self.domain.registry, self.domain.roles, self.tenant, page, scope="project"
+        )
 
     def candidates(self, query, limit):
         return member_candidates(self.db, self.tenant, query, limit)
@@ -128,11 +110,12 @@ class ProjectAccess:
             "WHERE tenant_id=%s AND application_project_id=%s AND group_id=%s",
             (self.tenant, self.project, group),
         ).fetchall()
+        current = self.domain.current_roles(self.db, self.tenant, [role for (role,) in roles])
         return sorted(
             {
                 permission
                 for (role,) in roles
-                for permission in self.domain.roles.get(role, {}).get("permissions", [])
+                for permission in current.get(role, {}).get("permissions", [])
             }
         )
 
@@ -146,7 +129,7 @@ class ProjectAccess:
         ]
 
     def reconcile_users(self, users):
-        reconcile_users(self.db, self.domain.roles, self.tenant, users)
+        reconcile_users(self.db, self.domain, self.tenant, users)
 
     def preserve_administrator(self):
         # Called after the proposed removal, before the enclosing transaction
@@ -299,7 +282,9 @@ class ProjectAccess:
     def create_assignment(self, body, _resource=None):
         group = body["group_id"]
         self.owned_group(group)
-        role = self.domain.roles.get(body["role_id"])
+        role = self.domain.current_roles(self.db, self.tenant, [body["role_id"]]).get(
+            body["role_id"]
+        )
         if (
             body["scope"] != {"kind": "project", "application_project_id": self.project}
             or role is None
@@ -350,7 +335,7 @@ class ProjectAccess:
             "revoke_project_role_assignment",
             assignment,
             row[2] + 1,
-            self.domain.roles[row[1]]["permissions"],
+            self.domain.current_roles(self.db, self.tenant, [row[1]])[row[1]]["permissions"],
             removed=True,
             users=users,
         )

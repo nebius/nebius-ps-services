@@ -18,6 +18,7 @@ from ai_support.deployment_control import configuration_inputs as values
 from ai_support.deployment_control import configuration_model_control as control
 from ai_support.deployment_control import configuration_publication as publication
 from ai_support.deployment_control import configuration_verification as verification
+from ai_support.deployment_control import controller_authority
 
 
 @pytest.fixture
@@ -40,12 +41,13 @@ def template():
     fixture = plan()["fixture_manifest"]
     fixture.update(request_sha256=values.digest(request), response_sha256=values.digest(response))
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "profile": values.MODEL_PROFILE,
         "fixture_manifest": fixture,
         "grant_expires_at": values.utc(NOW + timedelta(seconds=60)),
         "budget_deadline": values.utc(NOW + timedelta(seconds=40)),
         "max_tokens": 10,
+        "max_model_calls": 7,
         "max_cost_microunits": 0,
         "request_base64": base64.b64encode(request).decode(),
         "response_base64": base64.b64encode(response).decode(),
@@ -63,6 +65,71 @@ def operation():
             }
         },
     }
+
+
+@pytest.mark.parametrize("maximum", [1, 10000])
+def test_signed_v2_model_call_ceiling_survives_exact_plan_derivation(
+    facts_only_dependencies, maximum
+):
+    original = {**template(), "schema_version": 2, "max_model_calls": maximum}
+    raw = control._derive_plan(canonical_json(original), operation(), NOW)
+    derived = verification._plan(raw)
+    assert derived["schema_version"] == 2
+    assert derived["budget"]["max_model_calls"] == maximum
+    assert raw == canonical_json(derived)
+    changed = copy.deepcopy(original)
+    changed["max_model_calls"] = 2 if maximum == 1 else 9999
+    other = control._derive_plan(canonical_json(changed), operation(), NOW)
+    assert values.digest(raw) != values.digest(other)
+
+
+@pytest.mark.parametrize("maximum", [None, True, False, 1.5, 0, -1, 10001, "1"])
+def test_template_requires_exact_bounded_model_call_ceiling(facts_only_dependencies, maximum):
+    value = template()
+    if maximum is None:
+        del value["max_model_calls"]
+    else:
+        value["max_model_calls"] = maximum
+    with pytest.raises(ValueError):
+        control._template(canonical_json(value))
+
+
+@pytest.mark.parametrize("version", [1, True, "2", 3])
+def test_current_template_accepts_only_exact_v2(facts_only_dependencies, version):
+    value = template()
+    value["schema_version"] = version
+    if version == 1:
+        del value["max_model_calls"]
+    with pytest.raises(ValueError):
+        control._template(canonical_json(value))
+
+
+def test_authenticated_template_refuses_replaced_ceiling_without_new_original_hash(
+    facts_only_dependencies,
+):
+    value = template()
+    raw = canonical_json(value)
+    digest = values.digest(raw)
+    profile = SimpleNamespace(template_artifact_id="template", template_sha256=digest)
+    manifest = {
+        "artifacts": [
+            {"artifact_id": "template", "kind": "policy", "digest_kind": "blob", "digest": digest}
+        ]
+    }
+    imported = SimpleNamespace(
+        loader_inputs=SimpleNamespace(
+            transport_bytes=canonical_json(
+                {"bytes": {"raw_manifest": base64.b64encode(canonical_json(manifest)).decode()}}
+            )
+        ),
+        record={"payload_digests": [digest]},
+        artifact_bytes_by_id=(("template", raw),),
+    )
+    assert control._authenticated_template(imported, profile) == raw
+    value["max_model_calls"] += 1
+    imported.artifact_bytes_by_id = (("template", canonical_json(value)),)
+    with pytest.raises(ValueError):
+        control._authenticated_template(imported, profile)
 
 
 def test_plan_derives_actual_operation_and_retains_original_absolute_bounds(
@@ -122,9 +189,13 @@ def test_execution_duration_is_strict_selected_setting(facts_only_dependencies, 
         )
 
 
-def test_existing_plan_is_returned_without_rebasing_or_rederiving(monkeypatch):
-    raw = canonical_json(plan())
+@pytest.mark.parametrize("maximum", [1, 10000])
+def test_existing_plan_is_returned_without_rebasing_or_rederiving(monkeypatch, maximum):
     original = operation()
+    value = plan()
+    value["operation_id"] = original["record"]["operation_id"]
+    value["budget"]["max_model_calls"] = maximum
+    raw = canonical_json(value)
     imported = SimpleNamespace(
         record={"deployment_id": "d", "environment_id": "e"}, canonical_bytes=b"import"
     )
@@ -156,12 +227,19 @@ def test_existing_plan_is_returned_without_rebasing_or_rederiving(monkeypatch):
     changed["context"]["project_revision"]["settings"]["deadline_seconds"] = 21
     with pytest.raises(ValueError, match="plan_changed"):
         control._store_plan(Connection(), imported=imported, profile=profile, operation=changed)
+    # A matching historical hash still cannot enter current admission.
+    value["schema_version"] = 1
+    del value["budget"]["max_model_calls"]
+    historical = canonical_json(value)
+    row = (historical, values.digest(historical), *row[2:])
+    with pytest.raises(ValueError):
+        control._store_plan(Connection(), imported=imported, profile=profile, operation=original)
 
 
 def test_control_refuses_caller_objects_instead_of_actual_owners():
     with pytest.raises(ValueError):
         control.ModelQualificationControl(
-            {}, "unused", "d", "e", domain=object(), profile=object(), coordination_owner=object()
+            object(), domain=object(), profile=object(), coordination_owner=object()
         )
 
 
@@ -179,7 +257,9 @@ def test_actual_dispatch_path_refuses_before_fixture_binding_or_children(
     raw = canonical_json(changed)
     record_value = issuing_record(original).record
     record_value.update(
-        import_sha256=values.digest(b"import"), fixture_manifest=plan()["fixture_manifest"]
+        profile=values.MODEL_PROFILE,
+        import_sha256=values.digest(b"import"),
+        fixture_manifest=plan()["fixture_manifest"],
     )
     record = values.CanonicalRecord(canonical_json(record_value))
     status = state()
@@ -195,7 +275,7 @@ def test_actual_dispatch_path_refuses_before_fixture_binding_or_children(
         verification._ATTEMPT_TOKEN,
         connection=db,
         binding=binding,
-        admission=object(),
+        invocation=object(),
         raw_plan=raw,
         plan=verification.ModelProbePlan(
             SimpleNamespace(canonical_bytes=b"import"),
@@ -215,7 +295,9 @@ def test_actual_dispatch_path_refuses_before_fixture_binding_or_children(
         "ai_support.model_configurations.qualification_fixture",
         SimpleNamespace(execute_and_observe=lambda *_args, **_kwargs: effects.append("children")),
     )
-    monkeypatch.setattr(publication, "_transaction", lambda *_: nullcontext())
+    monkeypatch.setattr(
+        verification.VerificationAttemptOwner, "_transaction", lambda *_: nullcontext()
+    )
     monkeypatch.setattr(publication, "_lease_current", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(verification, "_guard", lambda *_: None)
     monkeypatch.setattr(verification, "reserve_verification", lambda *_args, **_kwargs: reservation)
@@ -230,6 +312,12 @@ def test_actual_dispatch_path_refuses_before_fixture_binding_or_children(
         return SimpleNamespace(check=lambda _now: None)
 
     coordination = SimpleNamespace(publication_lease=lease)
+    owner._invocation = SimpleNamespace(controller=SimpleNamespace(_coordination=coordination))
+
+    async def fixture_lease(_invocation):
+        return await lease()
+
+    monkeypatch.setattr(controller_authority, "_publication_lease", fixture_lease)
     expected = "plan_changed"
     if fault == "expired_after_wait":
         claim = values.CanonicalRecord(
@@ -268,58 +356,6 @@ def test_actual_dispatch_path_refuses_before_fixture_binding_or_children(
         assert effects == []
     finally:
         verification._ATTEMPTS.discard(owner)
-
-
-def test_cancel_during_review_does_not_start_original_verifier(monkeypatch):
-    cancelled = threading.Event()
-    original = SimpleNamespace(
-        raw_registry=b"registry",
-        raw_permission_catalog=b"permissions",
-        raw_tenant_budget_policy=b"budget",
-    )
-    capture = (
-        {},
-        {"prior_desired_commit_sha": None},
-        {},
-        {"deployment_id": "d", "environment_id": "e"},
-        "a" * 64,
-        {},
-        {},
-    )
-    calls = []
-    monkeypatch.setattr(publication, "capture_originals", lambda *_a, **_k: capture)
-    monkeypatch.setattr(publication, "_transaction", lambda *_: nullcontext())
-    monkeypatch.setattr(publication, "_guard", lambda *_: None)
-    monkeypatch.setattr(publication, "_head", lambda *_: None)
-
-    async def review(**_kwargs):
-        calls.append("review")
-        cancelled.set()
-        return object()
-
-    monkeypatch.setattr(publication, "read_configuration_review_evidence", review)
-    monkeypatch.setattr(
-        publication,
-        "verify_originals",
-        lambda *_a, **_k: pytest.fail("Verifier started after cancellation"),
-    )
-    db = SimpleNamespace(execute=lambda *_: SimpleNamespace(fetchone=lambda: None))
-    with pytest.raises(ValueError, match="configuration_cancelled"):
-        asyncio.run(
-            publication.import_revision(
-                db,
-                {},
-                operation_id="o",
-                review_evidence_id="r",
-                evidence_artifact_id="e",
-                original=original,
-                model_profile_id="m",
-                expected_prior_generation=None,
-                coordination_owner=object(),
-                cancel_event=cancelled,
-            )
-        )
-    assert calls == ["review"]
 
 
 def test_original_verifier_thread_is_responsive_and_joined_on_request_cancellation(monkeypatch):
@@ -401,6 +437,7 @@ def test_original_verifier_facades_receive_same_event_outside_signed_inputs(
         raw_registry=b"registry",
         raw_permission_catalog=b"permissions",
         raw_tenant_budget_policy=b"budget",
+        raw_global_budget_policy=b"global-budget",
         artifact_root=object(),
     )
     observed = SimpleNamespace(
@@ -481,7 +518,7 @@ def test_task_creation_rejection_closes_coroutine_before_allocation(monkeypatch,
             verification._ATTEMPT_TOKEN,
             connection=object(),
             binding={},
-            admission=object(),
+            invocation=object(),
             raw_plan=raw,
             plan=verification.ModelProbePlan(
                 object(), trial.manifest_bytes, b"request", canonical_json({"deadline_seconds": 10})
@@ -536,7 +573,7 @@ def test_task_creation_rejection_closes_coroutine_before_allocation(monkeypatch,
 
 
 @pytest.mark.parametrize("phase", ["issue", "claim"])
-def test_cancel_during_lease_does_not_debit_or_claim(monkeypatch, phase):
+def test_missing_policy_or_cancelled_lease_does_not_debit_or_claim(monkeypatch, phase):
     from tests.unit.test_configuration_verification import issuing_record, state
 
     cancelled = threading.Event()
@@ -554,7 +591,7 @@ def test_cancel_during_lease_does_not_debit_or_claim(monkeypatch, phase):
         verification._ATTEMPT_TOKEN,
         connection=db,
         binding=binding,
-        admission=object(),
+        invocation=object(),
         raw_plan=raw,
         plan=verification.ModelProbePlan(object(), trial.manifest_bytes, b"request", b"{}"),
         trial=trial,
@@ -563,7 +600,9 @@ def test_cancel_during_lease_does_not_debit_or_claim(monkeypatch, phase):
         original_operation={},
     )
     owner._admit_current_operation = lambda _db: None
-    monkeypatch.setattr(publication, "_transaction", lambda *_: nullcontext())
+    monkeypatch.setattr(
+        verification.VerificationAttemptOwner, "_transaction", lambda *_: nullcontext()
+    )
     monkeypatch.setattr(verification, "_read_verification_plan", lambda *_a, **_k: raw)
 
     async def lease():
@@ -571,8 +610,20 @@ def test_cancel_during_lease_does_not_debit_or_claim(monkeypatch, phase):
         return object()
 
     coordinator = SimpleNamespace(publication_lease=lease)
+    owner._invocation = SimpleNamespace(controller=SimpleNamespace(_coordination=coordinator))
+    from ai_support.deployment_control import controller_authority
+
+    async def fixture_lease(_invocation):
+        return await lease()
+
+    monkeypatch.setattr(controller_authority, "_publication_lease", fixture_lease)
     try:
-        with pytest.raises(ValueError, match="configuration_cancelled"):
+        expected = (
+            "configuration_current_policy_unavailable"
+            if phase == "issue"
+            else "configuration_cancelled"
+        )
+        with pytest.raises(ValueError, match=expected):
             if phase == "issue":
                 asyncio.run(
                     verification.issue_verification(
@@ -598,6 +649,6 @@ def test_cancel_during_lease_does_not_debit_or_claim(monkeypatch, phase):
                         cancel_event=cancelled,
                     )
                 )
-        assert len(db_calls) == (1 if phase == "issue" else 0)
+        assert db_calls == []
     finally:
         verification._ATTEMPTS.discard(owner)

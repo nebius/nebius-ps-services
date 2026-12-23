@@ -101,7 +101,7 @@ def test_boundary_route_role_and_mirror_alignment():
         assert (ROOT / relative).read_bytes() == (
             CONTRACTS / "schemas/domain.schema.json"
         ).read_bytes()
-    assert (ROOT / "src/ai_support/data/human-access.json").read_bytes() == (
+    assert (ROOT / "src/ai_support/data/current-human-access.json").read_bytes() == (
         CONTRACTS / "human-access.json"
     ).read_bytes()
 

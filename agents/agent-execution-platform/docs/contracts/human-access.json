@@ -308,6 +308,21 @@
       "key": "project.runs.resume",
       "scope": "project",
       "custom_assignable": true
+    },
+    {
+      "key": "project.knowledge.manage",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.knowledge.import",
+      "scope": "project",
+      "custom_assignable": true
+    },
+    {
+      "key": "project.knowledge.read",
+      "scope": "project",
+      "custom_assignable": true
     }
   ],
   "builtin_roles": [
@@ -2413,6 +2428,16 @@
       "permission_match": "all"
     },
     {
+      "path": "/v1/tenants/{tenant_id}/foundation/scope",
+      "method": "get",
+      "operation_id": "get_tenant_extension_scope",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.tools.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
       "path": "/v1/tenants/{tenant_id}/foundation",
       "method": "post",
       "operation_id": "install_tenant_extension",
@@ -2426,6 +2451,16 @@
       "path": "/v1/tenants/{tenant_id}/foundation/{id}",
       "method": "get",
       "operation_id": "get_tenant_extension",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.tools.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/foundation/{id}/evidence/{evidence_id}",
+      "method": "get",
+      "operation_id": "get_tenant_extension_qualification_evidence",
       "scope": "tenant",
       "permissions": [
         "tenant.tools.manage"
@@ -2523,6 +2558,18 @@
       "permission_match": "all"
     },
     {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/scope",
+      "method": "get",
+      "operation_id": "get_project_extension_scope",
+      "scope": "project",
+      "permissions": [
+        "project.tools.read",
+        "project.tools.install",
+        "project.tools.manage"
+      ],
+      "permission_match": "any"
+    },
+    {
       "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools",
       "method": "post",
       "operation_id": "install_project_extension",
@@ -2536,6 +2583,16 @@
       "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/{id}",
       "method": "get",
       "operation_id": "get_project_extension",
+      "scope": "project",
+      "permissions": [
+        "project.tools.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/{id}/evidence/{evidence_id}",
+      "method": "get",
+      "operation_id": "get_project_extension_qualification_evidence",
       "scope": "project",
       "permissions": [
         "project.tools.read"
@@ -2836,7 +2893,8 @@
       "operation_id": "activate_project_agent",
       "scope": "project",
       "permissions": [
-        "project.agents.manage"
+        "project.agents.manage",
+        "project.agents.read"
       ],
       "permission_match": "all"
     },
@@ -2846,7 +2904,8 @@
       "operation_id": "disable_project_agent",
       "scope": "project",
       "permissions": [
-        "project.agents.manage"
+        "project.agents.manage",
+        "project.agents.read"
       ],
       "permission_match": "all"
     },
@@ -3183,6 +3242,16 @@
       "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/repositories/{id}",
       "method": "get",
       "operation_id": "get_repository",
+      "scope": "project",
+      "permissions": [
+        "project.repositories.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/repositories/{repository_id}/resolve",
+      "method": "post",
+      "operation_id": "resolve_repository",
       "scope": "project",
       "permissions": [
         "project.repositories.read"
@@ -4207,6 +4276,70 @@
       "scope": "project",
       "permissions": [
         "project.specifications.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/{id}/credentials/catalog-checks",
+      "method": "post",
+      "operation_id": "check_project_model_catalog",
+      "scope": "project",
+      "permissions": [
+        "project.models.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/{id}/credentials/catalog-checks/{operation_key}",
+      "method": "get",
+      "operation_id": "get_project_model_catalog_operation",
+      "scope": "project",
+      "permissions": [
+        "project.models.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/agent-administration/mandatory-duty-policy",
+      "method": "get",
+      "operation_id": "get_mandatory_duty_policy",
+      "permissions": [
+        "project.agents.read"
+      ],
+      "permission_match": "all",
+      "scope": "project"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/agent-administration/mandatory-duty-policy",
+      "method": "post",
+      "operation_id": "write_mandatory_duty_policy",
+      "permissions": [
+        "tenant.agent.manage",
+        "project.agents.read"
+      ],
+      "permission_match": "all",
+      "scope": "project"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/agents/{agent_definition_id}/mandatory-duty-assignments",
+      "method": "post",
+      "operation_id": "write_mandatory_duty_assignment",
+      "permissions": [
+        "tenant.agent.manage",
+        "project.agents.read"
+      ],
+      "permission_match": "all",
+      "scope": "project"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/agents/{id}/activation-invocations/{invocation_id}",
+      "method": "get",
+      "operation_id": "get_agent_activation_invocation",
+      "scope": "project",
+      "permissions": [
+        "project.agents.read"
       ],
       "permission_match": "all"
     }

@@ -1,6 +1,7 @@
 """Reopen accepted provisioning journals written by the release before the typed client."""
 
 import base64
+import hashlib
 import subprocess
 import sys
 from pathlib import Path
@@ -13,10 +14,10 @@ from nebius.api.nebius.vpc import v1 as vpc
 
 from nebius_vpngw.deploy.provisioning_journal import ProvisioningJournal
 from nebius_vpngw.deploy.provisioning_plan import Request
-from nebius_vpngw.deploy.replacement_cloud import Cloud, effect_key, message_digest
+from nebius_vpngw.deploy.replacement_cloud import Cloud, effect_key
 from nebius_vpngw.deploy.vm_ha_cloud import vm_ha_request_kwargs
+from nebius_vpngw.nebius.client import CliProfile, NebiusClient
 from nebius_vpngw.nebius.identities import IdempotencyKey
-from nebius_vpngw.nebius.mutations import message_bytes
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "accepted_journals"
 BASELINES = {
@@ -64,7 +65,10 @@ def reopen(label: str, root: Path) -> None:
     lookup = service.operation_service.return_value.get
     lookup.return_value.wait.return_value = operation
 
+    transport = SimpleNamespace(sync_close=Mock())
     with (
+        patch("nebius_vpngw.nebius.sdk.build_operator_sdk_client", return_value=transport),
+        NebiusClient.open(CliProfile()) as client,
         patch.object(module, service_name, return_value=service) as factory,
         ProvisioningJournal("project-a", "gateway", root=root) as journal,
     ):
@@ -74,13 +78,14 @@ def reopen(label: str, root: Path) -> None:
         assert record["status"] == "accepted"
         recipe = Request.parse(transaction["plan"]["requests"][0])
         request = recipe.resolve({}, bootstrap="synthetic bootstrap" if recipe.guest else None)
-        assert message_bytes(request) == base64.b64decode(serialized)
-        assert message_digest(request) == record["request_sha256"]
+        assert base64.b64decode(request.protobuf) == base64.b64decode(serialized)
+        assert request.sha256 == hashlib.sha256(base64.b64decode(serialized)).hexdigest()
+        assert request.sha256 == record["request_sha256"]
         [(header, value)] = vm_ha_request_kwargs(key)["metadata"]
         assert header == "x-idempotency-key" and type(value) is IdempotencyKey
         assert value == wire_key
         cloud = Cloud(
-            object(),
+            client,
             journal,
             operation_scope=transaction["execution_id"],
             restore_request=lambda record: request,
@@ -89,7 +94,8 @@ def reopen(label: str, root: Path) -> None:
         journal.verified(recipe, request)
         journal.complete()
 
-    factory.assert_called_once()
+    transport.sync_close.assert_called_once_with()
+    factory.assert_called_once_with(transport)
     with ProvisioningJournal("project-a", "gateway", root=root) as reopened:
         assert reopened.state["bindings"][label]["resource_id"] == f"created-{label}"
         record = reopened.state["transaction"]["operations"][key]

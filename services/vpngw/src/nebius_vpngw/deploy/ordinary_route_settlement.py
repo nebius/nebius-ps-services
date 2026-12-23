@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..apply_approval import digest
+from ..nebius.services import CloudServices
 from .apply_plan import CommandPlan
 from .ordinary_route_conversion import resolve, retires_emptied_source
 from .ordinary_route_execute import _admit, recover_lost_creations
@@ -61,14 +62,13 @@ def refused(transaction: dict | None) -> bool:
     return True
 
 
-def name_held_before(sdk: Any, transaction: dict) -> bool:
+def name_held_before(services: CloudServices, transaction: dict) -> bool:
     """Each refused private-table name belongs to a table the plan observed.
 
     The plan observed that table before its first submission and table names
     are unique per project, so the refused creation never created a table.
     Anything else, including a name nobody holds now, proves nothing.
     """
-    from ..nebius.vpc import get_route_table_by_name
 
     plan = transaction["plan"]
     observed = (
@@ -80,10 +80,10 @@ def name_held_before(sdk: Any, transaction: dict) -> bool:
         if record["failure"]["code"] != "ALREADY_EXISTS":
             continue
         metadata = record["request_metadata"]["metadata"]
-        table = get_route_table_by_name(
-            sdk, project_id=metadata["parent_id"], name=metadata["name"]
+        table = services.vpc.get_route_table_by_name(
+            project_id=metadata["parent_id"], name=metadata["name"]
         )
-        if table is None or table.metadata.id not in observed:
+        if table is None or table.id not in observed:
             return False
     return True
 
@@ -137,13 +137,13 @@ def require_original(parent: dict, original: dict, current: dict) -> None:
             raise ReplanRejected("Route settlement changed an original request or outcome")
 
 
-def settle_submitted(sdk: Any, journal, *, observe) -> None:
+def settle_submitted(services: CloudServices, journal, *, observe) -> None:
     """Requires the locked route owner and approval from its coordinating caller."""
     if journal._lock is None:
         raise RuntimeError("Route settlement requires its active owner")
     transaction = journal.state["transaction"]
     plan = transaction["plan"]
-    cloud = Cloud(sdk, journal)
+    cloud = Cloud(services, journal)
     cloud.restore_request = lambda operation: resolve(
         plan["requests"][operation["label"]], plan, cloud.records
     )
@@ -175,7 +175,7 @@ def settle_submitted(sdk: Any, journal, *, observe) -> None:
 @dataclass
 class Pending:
     journal: Any
-    sdk: Any
+    services: CloudServices
     observe: Any
     path: Any
     original: dict
@@ -222,12 +222,14 @@ class Pending:
 
         save()
         self.journal.archive()
-        settle_submitted(self.sdk, self.journal, observe=self.observe)
+        settle_submitted(self.services, self.journal, observe=self.observe)
         record["phase"] = "complete"
         save()
 
 
-def inspect(command, journal, parent: dict, current: dict, *, sdk, observe) -> Pending | None:
+def inspect(
+    command, journal, parent: dict, current: dict, *, services: CloudServices, observe
+) -> Pending | None:
     from .operator_guest import read_file
 
     transaction = current["transaction"]
@@ -268,5 +270,5 @@ def inspect(command, journal, parent: dict, current: dict, *, sdk, observe) -> P
     original = saved["original"] if saved is not None else current
     require_original(parent, original, current)
     journal.state = current
-    _admit(Cloud(sdk, journal), transaction["plan"], observe, uncertain=True)
-    return Pending(journal, sdk, observe, path, original, current, saved)
+    _admit(Cloud(services, journal), transaction["plan"], observe, uncertain=True)
+    return Pending(journal, services, observe, path, original, current, saved)

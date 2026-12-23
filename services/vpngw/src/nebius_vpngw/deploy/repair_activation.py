@@ -147,7 +147,7 @@ def bind_ha(owner: Any) -> tuple[Any, Any, Any]:
     manager._vm_ha_route_targets = tuple(
         VMHARouteTarget.model_validate(item) for item in observed["route_targets"]
     )
-    binding = manager._build_vm_ha_runtime_binding(owner.cloud.sdk, plan.gateway_group)
+    binding = manager._build_vm_ha_runtime_binding(owner.cloud.services, plan.gateway_group)
     members = manager.build_vm_ha_lifecycle_members(plan.gateway_group, admission.targets)
     store = VMHALifecycleStore(admission.path)
     if not owner.context.get("lifecycle_bound"):
@@ -278,7 +278,7 @@ def bind_ha(owner: Any) -> tuple[Any, Any, Any]:
     manager._vm_ha_effect_prefixes = plan.gateway.get("local_prefixes")
     # Recheck current Compute and allocation authority with the persisted route
     # observation attached, before publishing either member's runtime config.
-    binding = manager._build_vm_ha_runtime_binding(owner.cloud.sdk, plan.gateway_group)
+    binding = manager._build_vm_ha_runtime_binding(owner.cloud.services, plan.gateway_group)
     return binding, journal, admission.credential_plan
 
 

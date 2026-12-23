@@ -30,8 +30,10 @@ Use qualitative outcomes when quantitative evidence is absent.
 
 Lead with a concise professional introduction and selected strengths. Use clear
 project boundaries, readable summaries and deeper evidence where useful. Add
-contents, a separate cover, a skills summary or closing contact section only
+contents, a skills summary or closing contact section only
 when they improve the reader's journey or are explicitly requested.
+
+Use a separate cover only on explicit request.
 
 Show process and results through relevant diagrams, photographs, screenshots,
 tables or charts when permitted. Images alone are not a case study; explain

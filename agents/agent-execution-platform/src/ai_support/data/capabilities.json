@@ -1,0 +1,429 @@
+{
+  "schema_version": 1,
+  "status": "design-candidate-not-deployed",
+  "role_catalog": "support-agent-skills/catalog.json",
+  "pin_authority": "ReleaseManifest",
+  "runtime_registry_definition": "RegistryBundle",
+  "skills": [
+    {
+      "skill_id": "support-code-fix",
+      "entrypoint": "skills/support-code-fix/SKILL.md",
+      "depends_on_skill_ids": [],
+      "content_kind": "instruction_only"
+    },
+    {
+      "skill_id": "support-code-review",
+      "entrypoint": "skills/support-code-review/SKILL.md",
+      "depends_on_skill_ids": [],
+      "content_kind": "instruction_only"
+    },
+    {
+      "skill_id": "support-compute-troubleshooting",
+      "entrypoint": "skills/support-compute-troubleshooting/SKILL.md",
+      "depends_on_skill_ids": [
+        "support-diagnosis"
+      ],
+      "content_kind": "instruction_only"
+    },
+    {
+      "skill_id": "support-diagnosis",
+      "entrypoint": "skills/support-diagnosis/SKILL.md",
+      "depends_on_skill_ids": [],
+      "content_kind": "instruction_only"
+    },
+    {
+      "skill_id": "support-evidence-query",
+      "entrypoint": "skills/support-evidence-query/SKILL.md",
+      "depends_on_skill_ids": [],
+      "content_kind": "instruction_only"
+    },
+    {
+      "skill_id": "support-general-troubleshooting",
+      "entrypoint": "skills/support-general-troubleshooting/SKILL.md",
+      "depends_on_skill_ids": [
+        "support-diagnosis"
+      ],
+      "content_kind": "instruction_only"
+    },
+    {
+      "skill_id": "support-gpu-performance-troubleshooting",
+      "entrypoint": "skills/support-gpu-performance-troubleshooting/SKILL.md",
+      "depends_on_skill_ids": [
+        "support-diagnosis"
+      ],
+      "content_kind": "instruction_only"
+    },
+    {
+      "skill_id": "support-knowledge-research",
+      "entrypoint": "skills/support-knowledge-research/SKILL.md",
+      "depends_on_skill_ids": [],
+      "content_kind": "instruction_only"
+    },
+    {
+      "skill_id": "support-network-troubleshooting",
+      "entrypoint": "skills/support-network-troubleshooting/SKILL.md",
+      "depends_on_skill_ids": [
+        "support-diagnosis"
+      ],
+      "content_kind": "instruction_only"
+    },
+    {
+      "skill_id": "support-orchestration",
+      "entrypoint": "skills/support-orchestration/SKILL.md",
+      "depends_on_skill_ids": [],
+      "content_kind": "instruction_only"
+    },
+    {
+      "skill_id": "support-repo-map",
+      "entrypoint": "skills/support-repo-map/SKILL.md",
+      "depends_on_skill_ids": [],
+      "content_kind": "instruction_only"
+    },
+    {
+      "skill_id": "support-risk-review",
+      "entrypoint": "skills/support-risk-review/SKILL.md",
+      "depends_on_skill_ids": [],
+      "content_kind": "instruction_only"
+    },
+    {
+      "skill_id": "support-storage-troubleshooting",
+      "entrypoint": "skills/support-storage-troubleshooting/SKILL.md",
+      "depends_on_skill_ids": [
+        "support-diagnosis"
+      ],
+      "content_kind": "instruction_only"
+    },
+    {
+      "skill_id": "support-test-strategy",
+      "entrypoint": "skills/support-test-strategy/SKILL.md",
+      "depends_on_skill_ids": [],
+      "content_kind": "instruction_only"
+    },
+    {
+      "skill_id": "support-triage",
+      "entrypoint": "skills/support-triage/SKILL.md",
+      "depends_on_skill_ids": [],
+      "content_kind": "instruction_only"
+    },
+    {
+      "skill_id": "support-verification",
+      "entrypoint": "skills/support-verification/SKILL.md",
+      "depends_on_skill_ids": [],
+      "content_kind": "instruction_only"
+    },
+    {
+      "skill_id": "support-context-management",
+      "entrypoint": "skills/support-context-management/SKILL.md",
+      "depends_on_skill_ids": [],
+      "content_kind": "instruction_only"
+    }
+  ],
+  "server_families": [
+    {
+      "server_id": "support-knowledge",
+      "owner_component": "knowledge",
+      "deployment": "hosted_http",
+      "qualification_status": "not-run"
+    },
+    {
+      "server_id": "support-diagnostics",
+      "owner_component": "sites",
+      "deployment": "hosted_http",
+      "qualification_status": "not-run"
+    },
+    {
+      "server_id": "support-agent-control",
+      "owner_component": "api",
+      "deployment": "hosted_http",
+      "qualification_status": "not-run"
+    },
+    {
+      "server_id": "grafana",
+      "owner_component": "mcp",
+      "deployment": "hosted_http",
+      "qualification_status": "not-run"
+    },
+    {
+      "server_id": "github",
+      "owner_component": "github-mcp",
+      "deployment": "managed_stdio",
+      "qualification_status": "not-run"
+    },
+    {
+      "server_id": "rovo",
+      "owner_component": "mcp",
+      "deployment": "hosted_http",
+      "qualification_status": "not-run"
+    },
+    {
+      "server_id": "slack",
+      "owner_component": "mcp",
+      "deployment": "hosted_http",
+      "qualification_status": "not-run"
+    },
+    {
+      "server_id": "documentation",
+      "owner_component": "external",
+      "deployment": "hosted_http",
+      "qualification_status": "not-run"
+    },
+    {
+      "server_id": "tavily",
+      "owner_component": "mcp",
+      "deployment": "hosted_http",
+      "qualification_status": "not-run"
+    },
+    {
+      "server_id": "nebius-docs",
+      "owner_component": "mcp",
+      "deployment": "hosted_http",
+      "qualification_status": "not-run"
+    },
+    {
+      "server_id": "support-memory-read",
+      "owner_component": "memory",
+      "deployment": "hosted_http",
+      "qualification_status": "not-run"
+    },
+    {
+      "server_id": "support-memory-submit",
+      "owner_component": "memory",
+      "deployment": "hosted_http",
+      "qualification_status": "not-run"
+    },
+    {
+      "server_id": "victoriametrics",
+      "owner_component": "mcp",
+      "deployment": "hosted_http",
+      "qualification_status": "not-run"
+    }
+  ],
+  "tool_profiles": [
+    {
+      "profile_id": "agent-control",
+      "resolution": "exact-reviewed-release-definitions",
+      "root_only": true,
+      "consumer_class": "agent_role"
+    },
+    {
+      "profile_id": "diagnostics",
+      "resolution": "exact-reviewed-release-definitions",
+      "root_only": false,
+      "consumer_class": "agent_role"
+    },
+    {
+      "profile_id": "documentation",
+      "resolution": "exact-reviewed-release-definitions",
+      "root_only": false,
+      "consumer_class": "agent_role"
+    },
+    {
+      "profile_id": "knowledge",
+      "resolution": "exact-reviewed-release-definitions",
+      "root_only": false,
+      "consumer_class": "agent_role"
+    },
+    {
+      "profile_id": "repository-read",
+      "resolution": "exact-reviewed-release-definitions",
+      "root_only": false,
+      "consumer_class": "agent_role"
+    },
+    {
+      "profile_id": "sandbox-files",
+      "resolution": "exact-reviewed-release-definitions",
+      "root_only": false,
+      "consumer_class": "agent_role"
+    },
+    {
+      "profile_id": "sandbox-tests",
+      "resolution": "exact-reviewed-release-definitions",
+      "root_only": false,
+      "consumer_class": "agent_role"
+    },
+    {
+      "profile_id": "source-read",
+      "resolution": "exact-reviewed-release-definitions",
+      "root_only": false,
+      "consumer_class": "agent_role"
+    },
+    {
+      "profile_id": "telemetry",
+      "resolution": "exact-reviewed-release-definitions",
+      "root_only": false,
+      "consumer_class": "agent_role"
+    },
+    {
+      "profile_id": "public-web",
+      "resolution": "exact-reviewed-release-definitions",
+      "root_only": false,
+      "consumer_class": "agent_role"
+    },
+    {
+      "profile_id": "public-web-research",
+      "resolution": "exact-reviewed-release-definitions",
+      "root_only": false,
+      "consumer_class": "agent_role"
+    },
+    {
+      "profile_id": "memory-read",
+      "resolution": "exact-reviewed-release-definitions",
+      "root_only": false,
+      "consumer_class": "agent_role"
+    },
+    {
+      "profile_id": "memory-submit",
+      "resolution": "exact-reviewed-release-definitions",
+      "root_only": false,
+      "consumer_class": "external_contributor"
+    },
+    {
+      "profile_id": "task-context",
+      "resolution": "exact-reviewed-release-definitions",
+      "root_only": false,
+      "consumer_class": "agent_role"
+    },
+    {
+      "profile_id": "evidence-artifacts",
+      "resolution": "exact-reviewed-release-definitions",
+      "root_only": false,
+      "consumer_class": "agent_role"
+    }
+  ],
+  "administration": {
+    "providers": [
+      "github",
+      "gitlab"
+    ],
+    "configuration_authority": "private-git",
+    "activation_owner": "lifecycle-jobs",
+    "agent_registration_allowed": false,
+    "inventory": "all-catalogued-including-unadmitted",
+    "availability_authority": "postgresql-with-recovery-journal",
+    "credential_backend": "kubernetes-secrets",
+    "connection_metadata_backend": "postgresql",
+    "candidate_admission": "private-quarantine-maintainer-review-signed-release"
+  },
+  "memory_interfaces": [
+    {
+      "server_id": "support-memory-read",
+      "component": "memory-read-mcp",
+      "audience": "https://memory-read.example.com/mcp",
+      "runtime_identity": "memory-read-mcp",
+      "credential_binding": "memory-read-credential",
+      "profile_id": "memory-read",
+      "capability": "memory:read",
+      "quota_profile": "memory-read-quota",
+      "tools": [
+        {
+          "name": "search_memory",
+          "input_definition": "SearchRequest",
+          "output_definition": "EvidencePack",
+          "operation_id": "search_memory",
+          "read_only_hint": true
+        },
+        {
+          "name": "get_memory",
+          "input_definition": "MemoryFetchRequest",
+          "output_definition": "Memory",
+          "operation_id": "fetch_memory",
+          "read_only_hint": true
+        },
+        {
+          "name": "query_memory_relationships",
+          "input_definition": "GraphQuery",
+          "output_definition": "GraphResult",
+          "operation_id": "query_memory_relationships",
+          "read_only_hint": true
+        }
+      ]
+    },
+    {
+      "server_id": "support-memory-submit",
+      "component": "memory-submit-mcp",
+      "audience": "https://memory-submit.example.com/mcp",
+      "runtime_identity": "memory-submit-mcp",
+      "credential_binding": "memory-submit-credential",
+      "profile_id": "memory-submit",
+      "capability": "memory:submit",
+      "quota_profile": "memory-submit-quota",
+      "tools": [
+        {
+          "name": "submit_memory_candidate",
+          "input_definition": "MemorySubmissionToolInput",
+          "output_definition": "MemoryIngestionReceipt",
+          "operation_id": "submit_memory_candidate",
+          "read_only_hint": false
+        },
+        {
+          "name": "get_ingestion_status",
+          "input_definition": "MemoryResourceRequest",
+          "output_definition": "MemoryIngestionReceipt",
+          "operation_id": "get_ingestion_status",
+          "read_only_hint": true
+        }
+      ]
+    }
+  ],
+  "context_interfaces": [
+    {
+      "server_id": "support-agent-control",
+      "component": "api",
+      "profile_id": "task-context",
+      "capability": "task:context",
+      "tools": [
+        {
+          "name": "get_task_context",
+          "input_definition": "TaskContextRequest",
+          "output_definition": "TaskContextResult",
+          "operation_id": "get_task_context",
+          "read_only_hint": true,
+          "effect_class": "passive_read"
+        },
+        {
+          "name": "propose_task_working_state",
+          "input_definition": "TaskWorkingStateToolInput",
+          "output_definition": "TaskWorkingStateReceipt",
+          "operation_id": "propose_task_working_state",
+          "read_only_hint": false,
+          "effect_class": "control"
+        },
+        {
+          "name": "list_task_observations",
+          "input_definition": "TaskObservationListInput",
+          "output_definition": "TaskObservationPage",
+          "operation_id": "list_task_observations",
+          "read_only_hint": true,
+          "effect_class": "passive_read"
+        }
+      ]
+    },
+    {
+      "server_id": "support-knowledge",
+      "component": "knowledge",
+      "profile_id": "evidence-artifacts",
+      "capability": "evidence:read",
+      "tools": [
+        {
+          "name": "search_evidence_artifact",
+          "input_definition": "EvidenceArtifactSearchRequest",
+          "output_definition": "EvidenceArtifactResponse",
+          "operation_id": "search_evidence_artifact",
+          "read_only_hint": true,
+          "effect_class": "passive_read"
+        },
+        {
+          "name": "get_evidence_artifact_excerpt",
+          "input_definition": "EvidenceArtifactExcerptRequest",
+          "output_definition": "EvidenceArtifactResponse",
+          "operation_id": "get_evidence_artifact_excerpt",
+          "read_only_hint": true,
+          "effect_class": "passive_read"
+        }
+      ]
+    }
+  ],
+  "hosted_extensions_policy": "extensions.json",
+  "catalog_scope": "curated-first-party",
+  "agent_template_catalog": "agent-templates.json"
+}

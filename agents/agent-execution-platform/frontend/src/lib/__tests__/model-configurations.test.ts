@@ -173,20 +173,12 @@ it("accepts an exact historical saved receipt without claiming it is the current
     modelConfigurationFields(modelRecord()),
   );
   const saved = modelRecord();
-  expect(
-    validateModelConfigurationSaved(
-      saved,
-      modelScope,
-      body,
-      saved.environment_id,
-    ),
-  ).toBe(saved);
+  expect(validateModelConfigurationSaved(saved, modelScope, body)).toBe(saved);
   expect(() =>
     validateModelConfigurationSaved(
       { ...saved, revision: 2 },
       modelScope,
       body,
-      saved.environment_id,
     ),
   ).toThrow();
   expect(() =>
@@ -194,7 +186,6 @@ it("accepts an exact historical saved receipt without claiming it is the current
       { ...saved, environment_id: "other" },
       modelScope,
       body,
-      saved.environment_id,
     ),
   ).toThrow();
   expect(() =>
@@ -202,7 +193,6 @@ it("accepts an exact historical saved receipt without claiming it is the current
       { ...saved, active_revision: 1 },
       modelScope,
       body,
-      saved.environment_id,
     ),
   ).toThrow();
   expect(() =>
@@ -210,7 +200,6 @@ it("accepts an exact historical saved receipt without claiming it is the current
       { ...saved, settings: { ...saved.settings, max_output_tokens: 99 } },
       modelScope,
       body,
-      saved.environment_id,
     ),
   ).toThrow();
 });

@@ -1,3 +1,12 @@
+export type CaseJiraJSONValue =
+  | null
+  | boolean
+  | string
+  | number
+  | CaseJiraJSONValue[]
+  | {
+      [key: string]: CaseJiraJSONValue;
+    };
 export interface paths {
   "/v1/cases": {
     parameters: {
@@ -3803,7 +3812,10 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** test tenant extension */
+    /**
+     * Qualify tenant instruction-only extension content
+     * @description Require the exact current validated candidate, manifest digest and server policy revision. Admit one original-worker testing claim with a maximum 300-second deadline. Independently re-read the retained ZIP without transformation; successful qualification appends ready_to_activate with one scoped evidence ID and the raw ZIP digest. No activation or execution occurs. Same-key retries return the original historical 202 testing receipt without new inspection or deadline extension.
+     */
     post: operations["test_tenant_extension"];
     delete?: never;
     options?: never;
@@ -3977,7 +3989,10 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** test project extension */
+    /**
+     * Qualify project instruction-only extension content
+     * @description Require the exact current validated candidate, manifest digest and server policy revision. Admit one original-worker testing claim with a maximum 300-second deadline. Independently re-read the retained ZIP without transformation; successful qualification appends ready_to_activate with one scoped evidence ID and the raw ZIP digest. No activation or execution occurs. Same-key retries return the original historical 202 testing receipt without new inspection or deadline extension.
+     */
     post: operations["test_project_extension"];
     delete?: never;
     options?: never;
@@ -4442,7 +4457,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** activate project agent */
+    /** admit agent activation invocation */
     post: operations["activate_project_agent"];
     delete?: never;
     options?: never;
@@ -4956,7 +4971,7 @@ export interface paths {
     put?: never;
     /**
      * Record bounded authenticated resource observations
-     * @description Authenticate source/incarnation and assigned scope before recording. Runner guards may attest only their current runtime container; workspace reports are advisory. Node/ancestor/volume authority requires a qualified observer binding. Derive receive time/freshness server-side; identical batch/sequence and digest returns the durable receipt, changed digest conflicts. This route cannot grant capacity or release reservations.
+     * @description Authenticate source/incarnation and assigned scope before recording. Runner guards may attest only their current runtime container; workspace reports are advisory. Node/ancestor/volume authority requires a qualified observer binding. Derive receive time/freshness server-side; identical batch/sequence and digest returns the durable receipt, changed digest conflicts. This route cannot grant capacity or release reservations. Require the current closed envelope including metric_coverage and condition_coverage; empty arrays provide point ingestion only. Proofs join original observation identity, current registered scope/method and qualified source-clock correlation. Preserve complete original proof bytes and first-receive pins on exact replay; changed proof content under an existing identity conflicts. Current service authorization and registration revocation checks precede replay. The unchanged response attests ingestion only, never continuous safety or recovery eligibility.
      */
     post: operations["record_resource_observations"];
     delete?: never;
@@ -6840,10 +6855,365 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/tenants/{tenant_id}/projects/{application_project_id}/repositories/{repository_id}/resolve": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Preview exact repository refs without allocating a Run or workspace
+     * @description Read-only bounded provider observation. Require current source/read rights before and after IO; expected revision must match. No Run, checkout, budget reservation, receipt or execution grant is created. Repository execution remains unavailable until its runtime owners are qualified.
+     */
+    post: operations["resolve_repository"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/{id}/credentials/catalog-checks": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Observe the catalog with the exact staged model credential
+     * @description Explicit project catalog observation using exactly one immutable staged credential operation. The owner derives and pins its generation and Secret UID; the browser supplies no Secret location, key, URL, header or provider-project override. Both current project.models.manage and project.credentials.manage are required. This is not an inference probe or credential verification.
+     */
+    post: operations["check_project_model_catalog"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/{id}/credentials/catalog-checks/{operation_key}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Recover a catalog check by its original operation key
+     * @description Database-only lookup for the original principal and connection. Requires both current model and credential management permissions. Returns the existing operation without credential access or provider requests.
+     */
+    get: operations["get_project_model_catalog_operation"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/scope": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read current extension scope revision */
+    get: operations["get_project_extension_scope"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/tenants/{tenant_id}/foundation/scope": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read current extension scope revision */
+    get: operations["get_tenant_extension_scope"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/{id}/evidence/{evidence_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get project instruction-only extension qualification evidence
+     * @description Read bounded historical evidence for this exact installation under current scoped authorization. No query parameters. Evidence grants no activation, runtime or current-retention authority and exposes no storage location, provider version, content or private inventory.
+     */
+    get: operations["get_project_extension_qualification_evidence"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/tenants/{tenant_id}/foundation/{id}/evidence/{evidence_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get tenant instruction-only extension qualification evidence
+     * @description Read bounded historical evidence for this exact installation under current scoped authorization. No query parameters. Evidence grants no activation, runtime or current-retention authority and exposes no storage location, provider version, content or private inventory.
+     */
+    get: operations["get_tenant_extension_qualification_evidence"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/tenants/{tenant_id}/projects/{application_project_id}/agent-administration/mandatory-duty-policy": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read mandatory duty policy */
+    get: operations["get_mandatory_duty_policy"];
+    put?: never;
+    /** Publish or withdraw mandatory duty policy */
+    post: operations["write_mandatory_duty_policy"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/tenants/{tenant_id}/projects/{application_project_id}/agents/{agent_definition_id}/mandatory-duty-assignments": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Publish authored mandatory-duty assignment */
+    post: operations["write_mandatory_duty_assignment"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/tenants/{tenant_id}/projects/{application_project_id}/agents/{id}/activation-invocations/{invocation_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** read agent activation invocation receipt and head */
+    get: operations["get_agent_activation_invocation"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    AgentInvocationReceipt: {
+      /** @constant */
+      schema_version: 1;
+      invocation_id: string;
+      agent_definition_id: string;
+      revision: number;
+      candidate_digest: string;
+      /** @constant */
+      state: "pending";
+      /** Format: date-time */
+      expires_at: string;
+    };
+    AgentInvocationPublicHead: {
+      revision: number;
+      /** @enum {string} */
+      state: "pending" | "applied" | "rejected" | "expired" | "canceled";
+      cancellation_generation: number;
+      result_version_id: string | null;
+      result_version_sha256: string | null;
+      /** Format: date-time */
+      updated_at: string;
+    } & (unknown & unknown);
+    AgentInvocationView: {
+      receipt: components["schemas"]["AgentInvocationReceipt"];
+      head: components["schemas"]["AgentInvocationPublicHead"];
+    };
+    CaseJiraQualification: {
+      /** @constant */
+      schema_version: 1;
+      /** @constant */
+      kind: "case_jira_qualification";
+      qualification_id: string;
+      qualification_digest: string;
+      configuration_digest: string;
+      release_manifest_digest: string;
+      qualification_generation: number;
+      tenant_id: string;
+      application_project_id: string;
+      deployment_id: string;
+      environment_id: string;
+      recovery_generation: string;
+      verification_id: string;
+      publisher_registration_id: string;
+      destination: components["schemas"]["CaseJiraDestination"];
+      execution: components["schemas"]["CaseJiraExecution"];
+      scope: components["schemas"]["CaseJiraScope"];
+      capability: components["schemas"]["CaseJiraCapability"];
+      verification_artifact: components["schemas"]["Artifact"];
+      publisher_registration_revision: number;
+      /** Format: date-time */
+      observed_at: string;
+      /** Format: date-time */
+      published_at: string;
+      /** Format: date-time */
+      expires_at: string;
+    };
+    CaseJiraQualificationHead: {
+      /** @constant */
+      schema_version: 1;
+      /** @constant */
+      kind: "case_jira_qualification_head";
+      tenant_id: string;
+      application_project_id: string;
+      deployment_id: string;
+      environment_id: string;
+      destination_binding_id: string;
+      recovery_generation: string;
+      revision: number;
+      scope_generation: number;
+      capability_generation: number;
+      qualification_generation: number;
+      scope_digest: string;
+      capability_digest: string;
+      qualification_id: string | null;
+      qualification_digest: string | null;
+      /** Format: date-time */
+      updated_at: string;
+    } & unknown;
+    CaseJiraAuthoritySnapshot: {
+      principal_id: string;
+      audience_id: string;
+      producer_registration_id: string;
+      recovery_generation: string;
+      policy_id: string;
+      principal_authorization_revision: number;
+      tenant_authorization_revision: number;
+      project_authorization_revision: number;
+      cancellation_generation: number;
+      effect_admission_generation: number;
+      audience_digest: string;
+      c10_head_digest: string;
+      c10_observation_digest: string;
+      producer_enrollment_digest: string;
+      policy_digest: string;
+      source_binding_id: string | null;
+      source_binding_revision: number | null;
+      source_binding_digest: string | null;
+      principal_grant_digest: string | null;
+      audience_grant_digest: string | null;
+      source_expires_at: string | null;
+      producer_registration_revision: number;
+      /** Format: date-time */
+      producer_enrollment_expires_at: string;
+    } & unknown;
+    CaseJiraPayload: {
+      /** @constant */
+      schema_version: 1;
+      /** @constant */
+      kind: "case_jira_payload";
+      operation_id: string;
+      create_arguments: {
+        [key: string]: components["schemas"]["CaseJiraJSONValue"];
+      };
+      readback_arguments: {
+        [key: string]: components["schemas"]["CaseJiraJSONValue"];
+      };
+    };
+    CaseJiraOperationBinding: {
+      /** @constant */
+      schema_version: 1;
+      /** @constant */
+      owner_kind: "case_jira";
+      /** @constant */
+      operation: "jira_create";
+      operation_id: string;
+      input_digest: string;
+      decision_digest: string;
+      receipt_digest: string;
+      projection_digest: string;
+      event_digest: string;
+      policy_digest: string;
+      action_template_digest: string;
+      qualification_id: string;
+      qualification_digest: string;
+      payload_manifest_id: string;
+      payload_digest: string;
+      tenant_id: string;
+      application_project_id: string;
+      case_id: string;
+      workflow_binding_id: string;
+      command_id: string;
+      policy_id: string;
+      action_template_id: string;
+      destination_binding_id: string;
+      /** @constant */
+      generation: 1;
+      /** @constant */
+      transition_sequence: 1;
+      qualification_generation: number;
+      authority: components["schemas"]["CaseJiraAuthoritySnapshot"];
+      /** Format: date-time */
+      expires_at: string;
+    };
+    CaseJiraCandidate: {
+      binding: components["schemas"]["CaseJiraOperationBinding"];
+      binding_digest: string;
+      payload: components["schemas"]["CaseJiraPayload"];
+    };
+    CaseJiraOperation: {
+      /** @constant */
+      schema_version: 1;
+      /** @constant */
+      kind: "case_jira_operation";
+      binding: components["schemas"]["CaseJiraOperationBinding"];
+      binding_digest: string;
+      /** Format: date-time */
+      committed_at: string;
+      operation_digest: string;
+    };
     CacheWriteUsage: {
       /** @enum {unknown} */
       billing_class: "30m" | "12h" | "5m" | "1h" | "provider_managed";
@@ -6995,6 +7365,137 @@ export interface components {
       request_digest: string;
       prepared_request_digest: string;
       caching: components["schemas"]["ResolvedPromptCache"] | null;
+    };
+    RepositoryResolveRequest: {
+      expected_revision: number;
+      base_ref: components["schemas"]["RepositorySourceRef"];
+      target_ref?: components["schemas"]["RepositoryTargetRef"];
+    };
+    RepositoryResolveResponse: {
+      repository_id: string;
+      repository_revision: number;
+      /** @enum {unknown} */
+      object_format: "sha1" | "sha256";
+      base_commit: string;
+      base_tree: string;
+      target_commit?: string;
+    } & (unknown & unknown);
+    RunRepositorySelection: {
+      repository_id: string;
+      repository_revision: number;
+      base_ref: components["schemas"]["RepositorySourceRef"];
+      expected_base_commit: string;
+      /** @enum {unknown} */
+      mode: "inspect" | "propose_changes";
+      target_ref?: components["schemas"]["RepositoryTargetRef"];
+      expected_target_commit?: string;
+    } & unknown;
+    /** @description Server-owned immutable Run input. Entries have unique repository IDs; resolved commits equal the submitted expectations. The digest binds canonical manifest content excluding the digest field itself. No credentials or filesystem paths. */
+    RepositoryManifest: {
+      repository_manifest_id: string;
+      manifest_digest: string;
+      tenant_id: string;
+      application_project_id: string;
+      environment_id: string;
+      run_id: string;
+      entries: components["schemas"]["RepositoryManifestEntry"][];
+    };
+    /** @description Internal controller-owned attempt. Workspace identity is opaque, never a filesystem path. Removal requires independent quiescence and retained evidence; unknown cleanup retains custody. */
+    RepositoryCheckout: {
+      checkout_id: string;
+      repository_manifest_id: string;
+      repository_manifest_digest: string;
+      repository_id: string;
+      assignment_digest: string;
+      binding: components["schemas"]["Binding"];
+      attempt_id: string;
+      base_commit: string;
+      base_tree: string;
+      local_branch: components["schemas"]["RepositoryTargetRef"];
+      execution_workspace_id: string;
+      /** @enum {unknown} */
+      cleanup_state:
+        "active" | "cleanup_pending" | "cleanup_unknown" | "removed";
+    };
+    TaskAssignment: {
+      binding: components["schemas"]["Binding"];
+      task_group_id: string;
+      assignment_digest: string;
+      effective_bundle_digest: string;
+      dependencies: string[];
+      objective: string;
+      /** @description Existing immutable Run manifest. The assignment digest binds its exact manifest digest and only the admitted repository entries and claims. */
+      repository_manifest_id: string | null;
+      write_claims: string[];
+      conflict_domains: string[];
+      acceptance_ids: string[];
+      result_schema: string;
+      budget_reservation_id: string;
+    };
+    RepositoryTaskResult: {
+      repository_id: string;
+      assignment_digest: string;
+      base_commit: string;
+      proposed_commit: string | null;
+      proposed_tree: string | null;
+      changed_paths: string[];
+      artifact_digest: string;
+      validation_evidence_ids: string[];
+      writer_quiescence_receipt_id: string;
+      /** @enum {unknown} */
+      outcome: "change" | "verified_no_change";
+      checkout_id: string;
+    } & unknown;
+    RepositoryIntegration: {
+      repository_id: string;
+      run_id: string;
+      target_id: string;
+      base_commit: string;
+      expected_previous_head: string;
+      accepted_head: string | null;
+      lease_epoch: number;
+      ordered_result_ids: string[];
+      validation_evidence_ids: string[];
+      /** @enum {unknown} */
+      state:
+        | "pending"
+        | "verifying"
+        | "integrating"
+        | "accepted"
+        | "conflict"
+        | "partial"
+        | "failed"
+        | "reconciliation_required";
+      repository_manifest_id: string;
+    };
+    ActionTemplate: {
+      template_id: string;
+      version: number;
+      owner: string;
+      parameter_schema_digest: string;
+      executor_id: string;
+      allowed_target_types: string[];
+      precondition_ids: string[];
+      verification_criterion_ids: string[];
+      /** @enum {string} */
+      remote_idempotency: "key" | "fenced_executor" | "reconcile_only";
+      readback_adapter_id: string;
+      max_duration_seconds: number;
+      compensation_template_id: string | null;
+      /** @enum {unknown} */
+      effect_class:
+        | "passive_read"
+        | "sensitive_read"
+        | "active_read"
+        | "active_diagnostic"
+        | "mutation"
+        | "access_change"
+        | "destructive"
+        | "publication";
+      /** @enum {unknown} */
+      approval_requirement:
+        "task_scope" | "human_gated" | "prohibited" | "service_policy";
+      permission_contract_digest: string;
     };
     DecisionTaskResult: components["schemas"]["TaskResult"] & {
       specialist_assessment?: components["schemas"]["SpecialistAssessment"] & {
@@ -7893,19 +8394,6 @@ export interface components {
       negative_findings: string[];
       uncertainties: string[];
     };
-    RepositoryTaskResult: {
-      repository_id: string;
-      assignment_digest: string;
-      base_commit: string;
-      proposed_commit: string | null;
-      proposed_tree: string | null;
-      changed_paths: string[];
-      artifact_digest: string;
-      validation_evidence_ids: string[];
-      writer_quiescence_receipt_id: string;
-      /** @enum {unknown} */
-      outcome: "change" | "verified_no_change";
-    } & unknown;
     ModelBindingReference: {
       binding_id: string;
       binding_digest: string;
@@ -8072,6 +8560,7 @@ export interface components {
       max_children: number;
       max_parallel_children: number;
       max_model_steps: number;
+      max_model_calls: number;
     };
     DiagnosticMeasurement: {
       metric: string;
@@ -8246,6 +8735,7 @@ export interface components {
       api_schema_digest: string;
       runtime_event_schema_digest: string;
       ui_contract_digest: string;
+      mandatory_duty_policy_sha256: string;
     };
     SessionView: {
       principal_display_name: string;
@@ -8333,6 +8823,9 @@ export interface components {
           | "project.automations.manage"
           | "project.runs.pause"
           | "project.runs.resume"
+          | "project.knowledge.manage"
+          | "project.knowledge.import"
+          | "project.knowledge.read"
         )[];
       } | null;
       contract_identity: components["schemas"]["ContractIdentity"];
@@ -8713,6 +9206,7 @@ export interface components {
       authentication_profile_id: string;
       identity_binding:
         components["schemas"]["IntegrationIdentityBinding"] | null;
+      native_connection_request_sha256?: string;
     } & (unknown & unknown & unknown & unknown & unknown & unknown);
     RoleBinding: {
       role_id: string;
@@ -8750,14 +9244,15 @@ export interface components {
         | "telemetry"
         | "site"
         | "mcp"
-        | "gitlab";
-      endpoint: string;
+        | "gitlab"
+        | "smtp";
+      endpoint: string | null;
       secret_refs: components["schemas"]["SecretRef"][];
       scope_profile_id: string;
       capability_profile_id: string;
       residency: string;
       workload_identity_binding_id?: string;
-    } & unknown;
+    } & (unknown & unknown);
     CapabilityServiceBinding: components["schemas"]["ServiceBinding"] & {
       /** @enum {unknown} */
       kind?:
@@ -9211,6 +9706,7 @@ export interface components {
       target: components["schemas"]["ServiceTarget"];
       smtp_profile: components["schemas"]["SmtpSubmissionProfile"] | null;
     } & (unknown &
+      unknown &
       unknown &
       unknown &
       unknown &
@@ -9934,6 +10430,9 @@ export interface components {
         | "project.automations.manage"
         | "project.runs.pause"
         | "project.runs.resume"
+        | "project.knowledge.manage"
+        | "project.knowledge.import"
+        | "project.knowledge.read"
       )[];
       revision: number;
     } & (unknown & unknown & unknown & unknown & unknown);
@@ -9995,6 +10494,9 @@ export interface components {
         | "project.automations.manage"
         | "project.runs.pause"
         | "project.runs.resume"
+        | "project.knowledge.manage"
+        | "project.knowledge.import"
+        | "project.knowledge.read"
       )[];
       /** @enum {unknown} */
       scope: "tenant" | "project";
@@ -10048,6 +10550,13 @@ export interface components {
         | "project.models.use"
         | "tenant.models.manage"
         | "tenant.credentials.manage"
+        | "project.repositories.read"
+        | "project.repositories.write"
+        | "project.repositories.merge"
+        | "project.builds.execute"
+        | "project.artifacts.read"
+        | "project.artifacts.publish"
+        | "project.releases.publish"
         | "project.workspaces.read"
         | "project.workspaces.create"
         | "project.workspaces.write"
@@ -10064,6 +10573,9 @@ export interface components {
         | "project.automations.manage"
         | "project.runs.pause"
         | "project.runs.resume"
+        | "project.knowledge.manage"
+        | "project.knowledge.import"
+        | "project.knowledge.read"
       )[];
     };
     AccessAuditEventPage: {
@@ -10131,6 +10643,9 @@ export interface components {
         | "project.automations.manage"
         | "project.runs.pause"
         | "project.runs.resume"
+        | "project.knowledge.manage"
+        | "project.knowledge.import"
+        | "project.knowledge.read"
       )[];
       expected_revision: number;
       /** @enum {unknown} */
@@ -10966,6 +11481,8 @@ export interface components {
         | "review"
         | "verification";
     } & (unknown & unknown);
+    RepositorySourceRef: string;
+    RepositoryTargetRef: string;
     RunCreate: {
       objective: string;
       /** @enum {unknown} */
@@ -10978,6 +11495,8 @@ export interface components {
       model_bindings: components["schemas"]["RequestedModelBinding"][] &
         (unknown & unknown & unknown);
       workspace: components["schemas"]["WorkspaceRunInput"] | null;
+      /** @description Explicit repository selections. Omission means none; repository IDs must be unique even when selection fields differ. Current authority and immutable ref expectations are checked by Run admission. */
+      repositories?: components["schemas"]["RunRepositorySelection"][];
     } & (unknown & unknown);
     TaskGroup: {
       task_group_id: string;
@@ -11036,6 +11555,7 @@ export interface components {
       state:
         | "uploaded"
         | "validating"
+        | "validated"
         | "building"
         | "testing"
         | "ready_to_activate"
@@ -11064,10 +11584,57 @@ export interface components {
       display_name: string;
       version: string | null;
       component_ids: string[];
-    } & (unknown & unknown);
+    } & (unknown & unknown & unknown & unknown & unknown & unknown);
     ExtensionInstallationPage: {
       items: components["schemas"]["ExtensionInstallation"][];
       next_cursor: string | null;
+      scope_revision: number;
+    };
+    HookManifest: {
+      /** @constant */
+      schema_version: 1;
+      hook_id: string;
+      events: (
+        | "session-start"
+        | "before-model"
+        | "before-tool"
+        | "after-tool"
+        | "checkpoint"
+        | "session-end"
+      )[];
+      /** @enum {unknown} */
+      mode: "blocking" | "observational";
+      entrypoint: string;
+      dependency_bundle_digest: string;
+      timeout_ms: number;
+      max_output_bytes: number;
+      max_retries: number;
+      /** @constant */
+      max_recursion_depth: 0;
+      eligible_role_ids: string[];
+      input_schema_digest: string;
+      /** @constant */
+      network_policy: "mediated-only";
+      /** @constant */
+      external_effects: "domain-owner-only";
+      /** @constant */
+      retry_policy: "reconcile-before-retry";
+    };
+    ExtensionPackage: {
+      /** @constant */
+      schema_version: 1;
+      namespace: string;
+      name: string;
+      version: string;
+      source: components["schemas"]["ExtensionSource"];
+      artifact_digest: string;
+      provenance_artifact_id: string;
+      dependency_inventory_artifact_id: string;
+      components: (
+        | components["schemas"]["SkillDefinition"]
+        | components["schemas"]["MCPServerDefinition"]
+        | components["schemas"]["HookManifest"]
+      )[];
     };
     FoundationInstallRequest: {
       source: components["schemas"]["ExtensionSource"];
@@ -11075,12 +11642,13 @@ export interface components {
       kind: "mcp" | "skill" | "hook" | "plugin";
       access: components["schemas"]["ExtensionAccess"];
       expected_scope_revision: number;
-    } & {
+      external_manifest?: components["schemas"]["ExtensionPackage"];
+    } & ({
       access: {
         credential_connection_ids?: unknown;
         destination_binding_ids?: unknown;
       };
-    };
+    } & unknown);
     ExtensionLifecycleCommand: {
       expected_revision: number;
     };
@@ -11109,7 +11677,8 @@ export interface components {
       kind: "mcp" | "skill" | "hook" | "plugin";
       access: components["schemas"]["ExtensionAccess"];
       expected_scope_revision: number;
-    };
+      external_manifest?: components["schemas"]["ExtensionPackage"];
+    } & unknown;
     EffectiveExtensionBundle: {
       bundle_digest: string;
       tenant_id: string;
@@ -11570,7 +12139,23 @@ export interface components {
       expected_revision: number;
       candidate_digest: string;
     };
-    /** @description Safe model operation metadata. For kind=credentials, accepted/reconciliation_required/succeeded/failed describe staging only; succeeded proves exact material staged, never provider qualification, activation or promotion. Preserve connection state, active revision and promoted credential generation; proposed generations remain journal-only. Failed or expired eligibility never proves custody absence or permits replay. */
+    /** @description Sanitized historical catalog endpoint observation only. Never credential validity, provider identity/billing, inference access, model compatibility or activation evidence. Discovered IDs confer no model profile or capability. */
+    ModelCatalogObservation: {
+      /** @enum {unknown} */
+      outcome: "observed" | "http_rejected" | "unknown" | "not_sent";
+      attempted_sends: number;
+      http_status: number | null;
+      model_ids: string[];
+      /** @constant */
+      credential_access: "unverified";
+      /** @constant */
+      identity_and_billing: "unverified";
+      /** @constant */
+      runtime_qualification: "required";
+      /** @constant */
+      credential_promotion: "not_performed";
+    } & (unknown & unknown & unknown);
+    /** @description Safe model operation metadata. For kind=credentials, accepted/reconciliation_required/succeeded/failed describe staging only; succeeded proves exact material staged, never provider qualification, activation or promotion. Preserve connection state, active revision and promoted credential generation; proposed generations remain journal-only. Failed or expired eligibility never proves custody absence or permits replay. For kind=catalog_check, success means a bounded catalog observation only; all credential access, identity/billing and runtime qualification remain unverified or required. Exact source staging operation/generation are retained without Secret locators. Null catalog_observation means no completed observation. */
     ModelConnectionOperation: {
       operation_id: string;
       tenant_id: string;
@@ -11586,7 +12171,8 @@ export interface components {
         | "activate"
         | "credentials"
         | "disable"
-        | "disconnect";
+        | "disconnect"
+        | "catalog_check";
       /** @enum {string} */
       state:
         | "accepted"
@@ -11597,7 +12183,11 @@ export interface components {
       blocking_codes: string[];
       /** Format: date-time */
       created_at: string;
-    } & (unknown & unknown);
+      catalog_source_operation_id?: string;
+      staged_credential_generation?: number;
+      catalog_observation?:
+        components["schemas"]["ModelCatalogObservation"] | null;
+    } & (unknown & unknown & unknown);
     ModelConnectionProbe: {
       expected_revision: number;
       candidate_digest: string;
@@ -11803,9 +12393,44 @@ export interface components {
       limit: number | null;
       available: number | null;
     } & (unknown & unknown & unknown & unknown);
+    /** @description Original source evidence for one observation and exact registered method. Require start < end and conservative clock conversion; metric-specific nullability and recomputed growth bounds are semantic joins. Point values never establish continuous coverage. */
+    MetricCoverage: {
+      observation_id: string;
+      method_id: string;
+      clock_correlation_id: string;
+      source_clock_id: string;
+      source_start_ms: number;
+      source_end_ms: number;
+      coverage_complete: boolean;
+      max_usage: number | null;
+      min_available: number | null;
+      effective_limit: number | null;
+      initial_value: number | null;
+      terminal_value: number | null;
+      evidence_sha256: string;
+    };
+    /** @description Complete qualified condition history joins the original observation and condition. Clear requires complete coverage and unchanged nonnull ordered counters without reset/wrap/gaps; unchanged counters alone do not prove absence of a persistent condition. */
+    ConditionCoverage: {
+      observation_id: string;
+      condition_id: string;
+      method_id: string;
+      clock_correlation_id: string;
+      source_clock_id: string;
+      source_start_ms: number;
+      source_end_ms: number;
+      coverage_complete: boolean;
+      /** @enum {string} */
+      status: "clear" | "present" | "unknown";
+      initial_counter: number | null;
+      terminal_counter: number | null;
+      evidence_sha256: string;
+    };
+    /** @description One current closed envelope. Both proof arrays are required; empty arrays attest point ingestion only. Replay binds all original batch/proof bytes and preserves first-receive custody; it grants no new freshness, capacity, dispatch or reservation release. */
     ResourceObservationBatch: {
       batch_id: string;
       observations: components["schemas"]["ResourceObservation"][];
+      metric_coverage: components["schemas"]["MetricCoverage"][];
+      condition_coverage: components["schemas"]["ConditionCoverage"][];
     };
     ResourceObservationReceipt: {
       batch_id: string;
@@ -13033,6 +13658,7 @@ export interface components {
       max_parallel_children: number;
       max_model_steps: number;
       max_duration_ms: number;
+      max_model_calls: number;
     };
     /** @description Current-authorized, bounded choices from one immutable startup profile. Sorted by profile_id. projection_sha256 binds canonical JSON of this complete scoped response excluding that field. Declared configuration identity and content hashes do not prove signed or active configuration. No default or generation is inferred. */
     AgentAuthoringOptions: {
@@ -13301,6 +13927,253 @@ export interface components {
         }[];
       };
     };
+    /** @description Explicit project catalog observation using exactly one immutable staged credential operation. The owner derives and pins its generation and Secret UID; the browser supplies no Secret location, key, URL, header or provider-project override. Both current project.models.manage and project.credentials.manage are required. This is not an inference probe or credential verification. */
+    ProjectModelCatalogCheck: {
+      expected_revision: number;
+      candidate_digest: string;
+      credential_operation_id: string;
+    };
+    ExtensionScopeView: {
+      tenant_id: string;
+      application_project_id: string | null;
+      scope_revision: number;
+    };
+    /** @description Historical server-owned qualification of one scoped instruction-only candidate and retained ZIP. This is not runtime, activation or current-retention authority. */
+    ExtensionQualificationEvidence: {
+      evidence_id: string;
+      tenant_id: string;
+      application_project_id: string | null;
+      installation_id: string;
+      validated_revision: number;
+      testing_revision: number;
+      qualified_revision: number;
+      package_digest: string;
+      bundle_digest: string;
+      inventory_digest: string;
+      order_digest: string;
+      file_count: number;
+      skill_count: number;
+      policy_revision: number;
+      /** @constant */
+      profile: "instruction-only-v1";
+      /** @constant */
+      scope: "instruction-only-content-qualification";
+      /** @constant */
+      qualified_for_runtime: false;
+      /** @constant */
+      checks: [
+        "carrier_custody",
+        "archive_structure",
+        "complete_inventory",
+        "instruction_text",
+        "entrypoints",
+        "dependency_order",
+      ];
+      /** @constant */
+      not_applicable_checks: [
+        "mcp_discovery",
+        "script_execution",
+        "hook_events",
+      ];
+      /** Format: date-time */
+      created_at: string;
+    };
+    PolicyPublicationReceipt: {
+      publication_id: string;
+      tenant_id: string;
+      application_project_id: string;
+      /** @constant */
+      policy_id: "mandatory-duty-assignment-v1";
+      /** @constant */
+      policy_revision: 1;
+      policy_sha256: string;
+      head_revision: number;
+      /** @enum {string} */
+      state_at_commit: "published" | "withdrawn";
+      publisher_principal_id: string;
+      /** Format: date-time */
+      recorded_at: string;
+    } & (unknown & unknown);
+    MandatoryDutyPolicyView: {
+      original: components["schemas"]["PolicyPublicationReceipt"] & {
+        /** @constant */
+        head_revision?: 1;
+        /** @constant */
+        state_at_commit?: "published";
+      };
+      head_revision: number;
+      /** @enum {string} */
+      current_state: "published" | "withdrawn";
+      /** Format: date-time */
+      observed_at: string;
+    } & (unknown & unknown);
+    MandatoryDutyPolicyCommand: {
+      /** @enum {string} */
+      action: "publish" | "withdraw";
+      expected_head_revision: number;
+      expected_policy_sha256: string;
+    } & (unknown & unknown);
+    MandatoryDutyAgentReference: {
+      agent_definition_id: string;
+      revision: number;
+      candidate_digest: string;
+    };
+    MandatoryDutyAssignmentCommand: {
+      expected_assignment_revision: number;
+      root_revision: number;
+      root_candidate_digest: string;
+      expected_policy_publication_id: string;
+      expected_policy_head_revision: number;
+      expected_policy_sha256: string;
+      reviewer: components["schemas"]["MandatoryDutyAgentReference"];
+      verifier: components["schemas"]["MandatoryDutyAgentReference"];
+    };
+    MandatoryDutyAuthoredReference: {
+      agent_definition_id: string;
+      revision: number;
+      candidate_digest: string;
+      author_principal_id: string;
+    };
+    MandatoryDutyAssignmentReceipt: {
+      assignment_id: string;
+      tenant_id: string;
+      application_project_id: string;
+      assignment_revision: number;
+      root: components["schemas"]["MandatoryDutyAuthoredReference"];
+      reviewer: components["schemas"]["MandatoryDutyAuthoredReference"];
+      verifier: components["schemas"]["MandatoryDutyAuthoredReference"];
+      policy_publication_id: string;
+      /** @constant */
+      policy_head_revision: 1;
+      policy_sha256: string;
+      publisher_principal_id: string;
+      /** Format: date-time */
+      recorded_at: string;
+      /** @constant */
+      state: "assigned_intent";
+    };
+    CaseJiraDestination: {
+      destination_binding_id: string;
+      integration_profile_id: string;
+      connection_id: string;
+      authentication_profile_id: string;
+      identity_id: string;
+      scope_profile_id: string;
+      capability_profile_id: string;
+      residency: string;
+      service_binding_digest: string;
+      integration_profile_digest: string;
+      authentication_profile_digest: string;
+      identity_intent_digest: string;
+      connection_generation: number;
+      authorization_generation: number;
+      credential_generation: number;
+      identity_generation: number;
+    };
+    CaseJiraExecution: {
+      action_template_id: string;
+      mcp_server_id: string;
+      protocol_revision: string;
+      create_tool_id: string;
+      readback_tool_id: string;
+      writer_route_id: string;
+      readback_adapter_id: string;
+      action_template_digest: string;
+      mcp_server_digest: string;
+      tool_schema_digest: string;
+      create_tool_digest: string;
+      readback_tool_digest: string;
+      create_input_schema_digest: string;
+      create_output_schema_digest: string;
+      readback_input_schema_digest: string;
+      readback_output_schema_digest: string;
+    };
+    CaseJiraScope: {
+      generation: number;
+      digest: string;
+      site_id: string;
+      project_id: string;
+      issue_type_id: string;
+    };
+    CaseJiraJSONValue: CaseJiraJSONValue;
+    CaseJiraPath: string[];
+    CaseJiraReviewedField: {
+      create_path: components["schemas"]["CaseJiraPath"];
+      item_path: components["schemas"]["CaseJiraPath"];
+    };
+    CaseJiraMapping: {
+      create_site_path: components["schemas"]["CaseJiraPath"];
+      create_project_path: components["schemas"]["CaseJiraPath"];
+      create_issue_type_path: components["schemas"]["CaseJiraPath"];
+      create_summary_path: components["schemas"]["CaseJiraPath"];
+      create_correlation_path: components["schemas"]["CaseJiraPath"];
+      create_result_issue_id_path: components["schemas"]["CaseJiraPath"];
+      readback_correlation_argument_path: components["schemas"]["CaseJiraPath"];
+      readback_items_path: components["schemas"]["CaseJiraPath"];
+      readback_total_count_path: components["schemas"]["CaseJiraPath"];
+      readback_next_cursor_path: components["schemas"]["CaseJiraPath"];
+      item_issue_id_path: components["schemas"]["CaseJiraPath"];
+      item_site_path: components["schemas"]["CaseJiraPath"];
+      item_project_path: components["schemas"]["CaseJiraPath"];
+      item_issue_type_path: components["schemas"]["CaseJiraPath"];
+      item_summary_path: components["schemas"]["CaseJiraPath"];
+      item_correlation_path: components["schemas"]["CaseJiraPath"];
+      reviewed_fields: components["schemas"]["CaseJiraReviewedField"][];
+    };
+    CaseJiraLimits: {
+      /** @constant */
+      create_calls: 1;
+      read_calls: number;
+      reconciliation_entries: number;
+      create_timeout_seconds: number;
+      read_entry_timeout_seconds: number;
+      reconciliation_window_seconds: number;
+      payload_bytes: number;
+      observation_bytes: number;
+      active_transports: number;
+      active_creates: number;
+      unresolved_actions: number;
+      submitted_creates_per_window: number;
+      /** @constant */
+      submission_window_seconds: 60;
+      /** @constant */
+      reserved_tool_calls: 7;
+      /** @constant */
+      reserved_model_calls: 0;
+      /** @constant */
+      reserved_model_tokens: 0;
+    };
+    CaseJiraCost: {
+      /** @enum {unknown} */
+      kind: "zero_cost" | "bounded_cost";
+      worst_case_cost_microunits: number;
+      pricing_artifact: components["schemas"]["Artifact"];
+    } & unknown;
+    CaseJiraCapability: {
+      generation: number;
+      digest: string;
+      create_static_arguments: {
+        [key: string]: components["schemas"]["CaseJiraJSONValue"];
+      };
+      readback_static_arguments: {
+        [key: string]: components["schemas"]["CaseJiraJSONValue"];
+      };
+      mapping: components["schemas"]["CaseJiraMapping"];
+      limits: components["schemas"]["CaseJiraLimits"];
+      cost: components["schemas"]["CaseJiraCost"];
+    };
+    RepositoryManifestEntry: {
+      selection: components["schemas"]["RunRepositorySelection"];
+      repository_resource_id: string;
+      repository_resource_revision: number;
+      connection_id: string;
+      connection_revision: number;
+      /** @enum {unknown} */
+      object_format: "sha1" | "sha256";
+      base_commit: string;
+      base_tree: string;
+      target_commit?: string;
+    } & (unknown & unknown & unknown & unknown & unknown);
   };
   responses: {
     /** @description invalid_input; invalid_cursor; authentication_flow_failed */
@@ -24262,7 +25135,7 @@ export interface operations {
       };
     };
     responses: {
-      /** @description Committed resource; subsequent work progresses durably. Current authorization required. */
+      /** @description Original committed testing revision; read the installation for its current result. Current authorization is required for every retry. */
       202: {
         headers: {
           "Cache-Control"?: "no-store";
@@ -24847,7 +25720,7 @@ export interface operations {
       };
     };
     responses: {
-      /** @description Committed resource; subsequent work progresses durably. Current authorization required. */
+      /** @description Original committed testing revision; read the installation for its current result. Current authorization is required for every retry. */
       202: {
         headers: {
           "Cache-Control"?: "no-store";
@@ -26312,8 +27185,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description Authorized metadata or durable operation receipt; no credential values. */
-      200: {
+      /** @description Immutable pending activation invocation receipt. Active state and revision remain unchanged. */
+      202: {
         headers: {
           "Cache-Control"?: "no-store";
           /** @description Server-issued correlation; no credential, raw path identifier or payload. */
@@ -26327,7 +27200,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["AgentDefinition"];
+          "application/json": components["schemas"]["AgentInvocationReceipt"];
         };
       };
       400: components["responses"]["Problem400"];
@@ -26405,10 +27278,7 @@ export interface operations {
   };
   get_project_agent_defaults: {
     parameters: {
-      query?: {
-        limit?: number;
-        cursor?: string;
-      };
+      query?: never;
       header?: never;
       path: {
         tenant_id: string;
@@ -33410,6 +34280,521 @@ export interface operations {
       410: components["responses"]["Problem410"];
       413: components["responses"]["Problem413"];
       415: components["responses"]["Problem415"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  resolve_repository: {
+    parameters: {
+      query?: never;
+      header: {
+        "X-CSRF-Token": string;
+        /** @description SHA-256 of canonical ContractIdentity returned by session bootstrap. Preserve current authentication, authorization and required Origin/CSRF checks. Missing or malformed required identity returns HTTP 422 invalid_input; a well-formed but mismatched release/API/event/UI identity returns HTTP 409 contract_mismatch before mutation effects. Offer reload and fresh session bootstrap without automatic mutation replay. Idempotent receipt lookup still requires current authorization. */
+        "X-AEP-Contract-Identity": string;
+      };
+      path: {
+        tenant_id: string;
+        application_project_id: string;
+        repository_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RepositoryResolveRequest"];
+      };
+    };
+    responses: {
+      /** @description Observed repository revision and immutable object identities; no admission grant. */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RepositoryResolveResponse"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      409: components["responses"]["Problem409"];
+      410: components["responses"]["Problem410"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  check_project_model_catalog: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Sole transport retry identity, scoped to authenticated tenant/principal, operationId and canonical target path. Preserve for retry; body client_request_id is not accepted. */
+        "Idempotency-Key": string;
+        "X-CSRF-Token": string;
+        /** @description SHA-256 of canonical ContractIdentity returned by session bootstrap. Preserve current authentication, authorization and required Origin/CSRF checks. Missing or malformed required identity returns HTTP 422 invalid_input; a well-formed but mismatched release/API/event/UI identity returns HTTP 409 contract_mismatch before mutation effects. Offer reload and fresh session bootstrap without automatic mutation replay. Idempotent receipt lookup still requires current authorization. */
+        "X-AEP-Contract-Identity": string;
+      };
+      path: {
+        tenant_id: string;
+        application_project_id: string;
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ProjectModelCatalogCheck"];
+      };
+    };
+    responses: {
+      /** @description Accepted catalog-check operation. Admission sends no credential upstream; only the designated gateway may claim and execute the bounded operation. Successful observation does not verify credential access, identity, qualification or promotion. */
+      202: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          /** @description Last instant for automatic same-key retries; retain original admission deadline and receipt beyond this per retention policy. */
+          "Idempotency-Key-Expires-At"?: string;
+          /** @description Canonical relative same-owner model-connection operation URL, bound to this exact operation ID. Safe metadata action, never a redirect or permission to replay a secret. Validate tenant/project scope before navigation. */
+          Location?: string;
+          /** @description Minimum suggested status-poll delay in seconds; polling never reissues the command. */
+          "Retry-After"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ModelConnectionOperation"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      /** @description conflict; stale_version; closed_generation; reconciliation_required; contract_mismatch */
+      409: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          /** @description Exact existing operation metadata when a retained sender prevents a new check. No automatic resend or new provider request is authorized. */
+          Location?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Error"] & {
+            /** @constant */
+            status?: 409;
+            /** @enum {unknown} */
+            code?:
+              | "conflict"
+              | "stale_version"
+              | "closed_generation"
+              | "reconciliation_required"
+              | "contract_mismatch";
+          };
+        };
+      };
+      410: components["responses"]["Problem410"];
+      413: components["responses"]["Problem413"];
+      415: components["responses"]["Problem415"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  get_project_model_catalog_operation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenant_id: string;
+        application_project_id: string;
+        id: string;
+        /** @description Original secret-ingress Idempotency-Key, scoped to the authenticated initiating principal and exact owner/connection. Safe opaque correlation, never credential material. */
+        operation_key: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Authorized metadata or durable operation receipt; no credential values. */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          /** @description Canonical relative same-owner model-connection operation URL, bound to this exact operation ID. Safe metadata action, never a redirect or permission to replay a secret. Validate tenant/project scope before navigation. */
+          Location?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ModelConnectionOperation"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      409: components["responses"]["Problem409"];
+      410: components["responses"]["Problem410"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  get_project_extension_scope: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenant_id: string;
+        application_project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Authorized bounded projection */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExtensionScopeView"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      409: components["responses"]["Problem409"];
+      410: components["responses"]["Problem410"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  get_tenant_extension_scope: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenant_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Authorized bounded projection */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExtensionScopeView"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      409: components["responses"]["Problem409"];
+      410: components["responses"]["Problem410"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  get_project_extension_qualification_evidence: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenant_id: string;
+        application_project_id: string;
+        id: string;
+        evidence_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Authorized historical instruction-only qualification metadata */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExtensionQualificationEvidence"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      409: components["responses"]["Problem409"];
+      410: components["responses"]["Problem410"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  get_tenant_extension_qualification_evidence: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenant_id: string;
+        id: string;
+        evidence_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Authorized historical instruction-only qualification metadata */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExtensionQualificationEvidence"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      409: components["responses"]["Problem409"];
+      410: components["responses"]["Problem410"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  get_mandatory_duty_policy: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenant_id: string;
+        application_project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Authorized metadata or durable operation receipt; no credential values. */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MandatoryDutyPolicyView"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      409: components["responses"]["Problem409"];
+      410: components["responses"]["Problem410"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  write_mandatory_duty_policy: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Sole transport retry identity, scoped to authenticated tenant/principal, operationId and canonical target path. Preserve for retry; body client_request_id is not accepted. */
+        "Idempotency-Key": string;
+        "X-CSRF-Token": string;
+        /** @description SHA-256 of canonical ContractIdentity returned by session bootstrap. Preserve current authentication, authorization and required Origin/CSRF checks. Missing or malformed required identity returns HTTP 422 invalid_input; a well-formed but mismatched release/API/event/UI/mandatory-duty-policy identity returns HTTP 409 contract_mismatch before mutation effects. Offer reload and fresh session bootstrap without automatic mutation replay. Idempotent receipt lookup still requires current authorization. */
+        "X-AEP-Contract-Identity": string;
+      };
+      path: {
+        tenant_id: string;
+        application_project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MandatoryDutyPolicyCommand"];
+      };
+    };
+    responses: {
+      /** @description Authorized metadata or durable operation receipt; no credential values. */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          /** @description Last instant for automatic same-key retries; retain original admission deadline and receipt beyond this per retention policy. */
+          "Idempotency-Key-Expires-At"?: string;
+          /** @description Same-surface status URL for x-status-operation; resolve only against configured origin, never a caller-supplied host. */
+          Location?: string;
+          /** @description Minimum suggested status-poll delay in seconds; polling never reissues the command. */
+          "Retry-After"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PolicyPublicationReceipt"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      409: components["responses"]["Problem409"];
+      410: components["responses"]["Problem410"];
+      413: components["responses"]["Problem413"];
+      415: components["responses"]["Problem415"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  write_mandatory_duty_assignment: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Sole transport retry identity, scoped to authenticated tenant/principal, operationId and canonical target path. Preserve for retry; body client_request_id is not accepted. */
+        "Idempotency-Key": string;
+        "X-CSRF-Token": string;
+        /** @description SHA-256 of canonical ContractIdentity returned by session bootstrap. Preserve current authentication, authorization and required Origin/CSRF checks. Missing or malformed required identity returns HTTP 422 invalid_input; a well-formed but mismatched release/API/event/UI/mandatory-duty-policy identity returns HTTP 409 contract_mismatch before mutation effects. Offer reload and fresh session bootstrap without automatic mutation replay. Idempotent receipt lookup still requires current authorization. */
+        "X-AEP-Contract-Identity": string;
+      };
+      path: {
+        tenant_id: string;
+        application_project_id: string;
+        agent_definition_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MandatoryDutyAssignmentCommand"];
+      };
+    };
+    responses: {
+      /** @description Authorized metadata or durable operation receipt; no credential values. */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          /** @description Last instant for automatic same-key retries; retain original admission deadline and receipt beyond this per retention policy. */
+          "Idempotency-Key-Expires-At"?: string;
+          /** @description Same-surface status URL for x-status-operation; resolve only against configured origin, never a caller-supplied host. */
+          Location?: string;
+          /** @description Minimum suggested status-poll delay in seconds; polling never reissues the command. */
+          "Retry-After"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MandatoryDutyAssignmentReceipt"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      409: components["responses"]["Problem409"];
+      410: components["responses"]["Problem410"];
+      413: components["responses"]["Problem413"];
+      415: components["responses"]["Problem415"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  get_agent_activation_invocation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenant_id: string;
+        application_project_id: string;
+        id: string;
+        invocation_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Immutable receipt and public current head. No resolution or expiry write. */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AgentInvocationView"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      409: components["responses"]["Problem409"];
+      410: components["responses"]["Problem410"];
       422: components["responses"]["Problem422"];
       429: components["responses"]["Problem429"];
       500: components["responses"]["Problem500"];

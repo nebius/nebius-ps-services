@@ -55,6 +55,13 @@ A captured, positively quiescent storage refusal before send also survives
 authority loss as a blocked no-send result. Its transfer slot remains held until
 the owning process removes its spool; unknown remote outcomes stay retained.
 
+The reader reconstructs the write intent from the original scope, user, upload,
+artifact and declared bytes. It matches the selected storage version to the scan
+input, then verifies the terminal verdict, scanner profile and observed runtime.
+If a start handle exists it must name that same run. The scan deadline belongs
+to the original attempt. Reading a committed file checks the retained evidence
+without starting another scan or extending admission.
+
 PostgreSQL stores canonical complete manifest bytes, digest and immutable file
 references with head CAS, receipt, audit and accounting in one transaction.
 Publication performs no S3 write. Each retained original and manifest is charged
@@ -68,6 +75,13 @@ reference, fetch the exact verified object version into reserved local storage,
 and recheck access after remote I/O and during delivery. The response owner bounds
 socket backpressure and releases the spool even when header delivery fails before
 body iteration. Responses are attachments with `no-store` and `nosniff`.
+
+Downloads and internal Markdown reads require a published reference to the
+same file and artifact. Compare the source at transfer preparation and each
+subsequent access check. The returned custody must match the selected version
+and operation. Seal the local copy using the original size and digest. If
+these checks fail, withhold the affected bytes and preserve the transfer
+owner's cleanup and reservation rules.
 
 ## Recovery and collection
 
@@ -115,8 +129,11 @@ AEP_UPLOAD_SCANNER_BINDING=/absolute/path/private-scanner-binding.json \
 
 Missing explicit scanner input skips this opt-in suite before fixture creation.
 Qualification requires all selected cases to execute without skips. Tests never
-pull or build images. Fixture identities, versioned empty storage and protected
-bindings are separate from the product workflow. The native cases exercise actual
+pull or build images. Each native trial gets a fresh, independently checked empty
+object namespace on the module-scoped versioned server. Prior trials' retained
+originals remain outside its inventory; no cleanup pre-satisfies retention.
+Fixture identities, storage namespaces and protected bindings are separate from
+the product workflow. The native cases exercise actual
 HTTPS/PostgreSQL/S3/scanner publication and download, logout during an open body,
 and scanner rejection. Independent SQL observes durable state. A bounded pinned
 `mc admin trace --call s3` observer confirms positive upload writes and zero

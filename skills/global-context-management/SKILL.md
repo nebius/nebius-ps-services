@@ -183,7 +183,10 @@ revision, effects and remaining budget, then recheck current permissions.
    A repeat failure returns to its causal owner without resetting repair budgets.
 
 Coordinate affected consumers before in-place installation, including shared
-runtime changes. Defer activation when safe coordination cannot be established.
+runtime changes. Use install-plugins' active-consumer assessment to establish
+actual overlap before deferring; active work alone is not a conflict. Defer only
+the affected stage when safe coordination cannot be established, identifying the
+dependency or missing evidence and next safe action.
 Rollback only owned candidate bytes that still match the reviewed change;
 preserve concurrent edits and failed evidence. The reference owns detailed
 checkpoint, activation, rollback and executable qualification rules.

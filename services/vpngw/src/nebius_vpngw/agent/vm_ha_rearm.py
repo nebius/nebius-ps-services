@@ -20,7 +20,7 @@ import yaml
 from nebius_vpngw.agent.vm_ha.runtime import (
     _live_peer_binding_from_mtls,
     begin_runtime_identity_preflight,
-    build_identity_bound_sdk,
+    build_identity_bound_client,
     record_runtime_identity_migration_required,
     runtime_identity_binding_is_explicit,
     validate_installed_credential_bundle,
@@ -41,6 +41,7 @@ from nebius_vpngw.deploy.vm_ha_cloud import (
     compute_observation,
 )
 from nebius_vpngw.nebius.client import NebiusClient
+from nebius_vpngw.nebius.services import CloudServices
 from nebius_vpngw.schema import VMHARuntimeBinding, VMHARuntimeNodeBinding
 
 from .vm_ha.auto_healing import (
@@ -233,14 +234,14 @@ class SDKRearmCloudPort:
 
     def __init__(
         self,
-        sdk: Any,
+        client: CloudServices,
         *,
         journal: VMHACloudOperationJournal,
         binding: VMHARuntimeBinding | None = None,
         state_dir: Path | None = None,
     ) -> None:
         self.journal = journal
-        self.calls = NebiusSDKCloudClient(sdk, operation_journal=journal)
+        self.calls = NebiusSDKCloudClient(client, operation_journal=journal)
         self.binding = binding
         self.state_dir = state_dir
 
@@ -1636,13 +1637,13 @@ class RearmRuntime:
 @dataclass
 class DefaultRearmRuntime:
     runtime: RearmRuntime
-    sdk: NebiusClient
+    client: NebiusClient
 
     def step(self) -> dict[str, object]:
         return self.runtime.step()
 
     def close(self) -> None:
-        self.sdk.close()
+        self.client.close()
 
 
 def _read_config(path: Path) -> dict[str, Any]:
@@ -1659,7 +1660,6 @@ def build_default_rearm_runtime(
     *,
     config_path: Path = CONFIG_PATH,
     state_dir: Path = STATE_DIR,
-    sdk_factory: Callable[..., Any] | None = None,
     clock: Callable[[], float] = time.time,
 ) -> DefaultRearmRuntime:
     current_boot_id = _boot_id()
@@ -1676,26 +1676,16 @@ def build_default_rearm_runtime(
         )
         raise RuntimeError("VM-HA runtime credential identity is migration-required")
     credential_bundle = validate_installed_credential_bundle(binding, local)
-    if sdk_factory is None:
-        sdk = build_identity_bound_sdk(
-            binding=binding,
-            local=local,
-            credential_bundle=credential_bundle,
-            state_dir=state_dir,
-            boot_id=current_boot_id,
-        )
-    else:
-        sdk = build_identity_bound_sdk(
-            binding=binding,
-            local=local,
-            credential_bundle=credential_bundle,
-            state_dir=state_dir,
-            boot_id=current_boot_id,
-            factory=sdk_factory,
-        )
+    client = build_identity_bound_client(
+        binding=binding,
+        local=local,
+        credential_bundle=credential_bundle,
+        state_dir=state_dir,
+        boot_id=current_boot_id,
+    )
     try:
         journal = VMHACloudOperationJournal(state_dir / REARM_OPERATION_PATH.name)
-        cloud = SDKRearmCloudPort(sdk.sdk, journal=journal, binding=binding, state_dir=state_dir)
+        cloud = SDKRearmCloudPort(client, journal=journal, binding=binding, state_dir=state_dir)
 
         def live_peer_binding() -> VMHARuntimeNodeBinding:
             return _live_peer_binding_from_mtls(
@@ -1714,9 +1704,9 @@ def build_default_rearm_runtime(
             clock=clock,
             peer_binding_provider=live_peer_binding,
         )
-        return DefaultRearmRuntime(runtime, sdk)
+        return DefaultRearmRuntime(runtime, client)
     except Exception:
-        sdk.close()
+        client.close()
         raise
 
 

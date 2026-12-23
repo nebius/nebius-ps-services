@@ -35,8 +35,10 @@ from .deploy.vm_ha_cloud import (
 from .nebius import iam
 from .nebius.auth import VMHACredentialIdentityError
 from .nebius.client import NebiusClient
+from .nebius.observations import ObservedAuthorizedKey
 from .nebius.pagination import NebiusPaginationError
 from .nebius.policy import ReadPolicy
+from .nebius.services import CloudServices
 from .vm_ha_credentials import (
     VM_HA_CREDENTIAL_MAX_BYTES,
     CredentialPurpose,
@@ -646,7 +648,9 @@ def _write_journal(path: Path, value: Mapping[str, object]) -> None:
     _atomic_private_write(path, payload, replace=True)
 
 
-def _reread_authorized_key(client: NebiusClient, service_account_id: str) -> tuple[Any, ...]:
+def _reread_authorized_key(
+    client: CloudServices, service_account_id: str
+) -> tuple[ObservedAuthorizedKey, ...]:
     """Observe an expected key within the existing budget; never replay creation."""
 
     def request_kwargs() -> dict[str, Any]:
@@ -666,7 +670,7 @@ def _reread_authorized_key(client: NebiusClient, service_account_id: str) -> tup
         with vm_ha_observation_budget(clock=time.monotonic):
             delay = 0.2
             while True:
-                items = client.cloud.iam.list_service_account_keys(
+                items = client.iam.list_service_account_keys(
                     service_account_id, policy=ReadPolicy(request_kwargs=request_kwargs)
                 )
                 vm_ha_observation_remaining()  # Late evidence grants no authority.
@@ -687,7 +691,7 @@ def _reread_authorized_key(client: NebiusClient, service_account_id: str) -> tup
 
 
 def _require_exact_key(
-    item: Any,
+    item: ObservedAuthorizedKey,
     *,
     project_id: str,
     service_account_id: str,
@@ -696,26 +700,24 @@ def _require_exact_key(
     public_key: str,
     expected_key_id: str | None = None,
 ) -> str:
-    key_id, parent_id, name, actual_labels, account_id, data, description, has_expiry = (
-        iam.authorized_key_identity(item)
-    )
+    key_id = item.id
     if (
         not key_id
         or (expected_key_id is not None and key_id != expected_key_id)
-        or parent_id != project_id
-        or name != key_name
-        or actual_labels != dict(labels)
-        or account_id != service_account_id
-        or data != public_key.strip()
-        or description != _key_description(labels)
-        or has_expiry
+        or item.parent_id != project_id
+        or item.name != key_name
+        or dict(item.labels) != dict(labels)
+        or item.service_account_id != service_account_id
+        or item.public_key.strip() != public_key.strip()
+        or item.description != _key_description(labels)
+        or item.expires
     ):
         raise VMHAManagedCredentialError("managed authorized key has foreign identity or data")
     return key_id
 
 
 def _reconcile_authorized_key(
-    client: NebiusClient,
+    client: CloudServices,
     *,
     action: Literal["create", "reuse"],
     project_id: str,
@@ -730,9 +732,7 @@ def _reconcile_authorized_key(
     items = (
         _reread_authorized_key(client, service_account_id)
         if completed is not None or action == "reuse"
-        else client.cloud.iam.list_service_account_keys(
-            service_account_id, policy=_KEY_INVENTORY_READ
-        )
+        else client.iam.list_service_account_keys(service_account_id, policy=_KEY_INVENTORY_READ)
     )
     if len(items) > 1:
         raise VMHAManagedCredentialError("managed service account has unexpected authorized keys")
@@ -991,7 +991,7 @@ def _inspect_authorized_key(
         items = (
             _reread_authorized_key(client, service_account_id)
             if expected_key_id is not None or mode == "reuse"
-            else client.cloud.iam.list_service_account_keys(
+            else client.iam.list_service_account_keys(
                 service_account_id, policy=_KEY_INVENTORY_READ
             )
         )

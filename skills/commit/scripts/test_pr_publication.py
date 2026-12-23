@@ -1111,6 +1111,20 @@ class ReviewAllocationTests(fixture.TransactionFixture):
         self.assertEqual(completion["checkout"], "refs/heads/" + original)
         self.run_helper(*self.task_args("finish"), "--outcome", "completed")
 
+    def test_ordinary_merge_refreshes_linked_default_after_private_review(self):
+        other = self.base / "checked-out default"
+        git(self.root, "worktree", "add", str(other), "trunk")
+        self.run_helper(*self.task_args("open-review"), "--branch", self.alias)
+        git(self.root, "push", "origin", self.initial_head + ":refs/heads/trunk")
+        self.run_helper(*self.task_args("complete-checkout"), "--mode", "record-merge",
+                        "--merged-target", self.alias, "--result-sha", self.initial_head)
+        completion = self.run_helper(*self.task_args("complete-checkout"), "--mode", "finalize")
+        self.assertEqual(completion["updates"]["refs/heads/trunk"]["status"], "fast-forwarded")
+        self.assertEqual(git(other, "rev-parse", "HEAD"), self.initial_head)
+        self.assertEqual((other / "contribution.txt").read_text(), "contribution\n")
+        self.assertEqual(git(other, "status", "--porcelain"), "")
+        self.run_helper(*self.task_args("finish"), "--outcome", "completed")
+
     def test_dirty_parent_blocks_its_own_switch_but_never_discards_edits(self):
         self.run_helper(*self.task_args("open-review"), "--branch", self.alias)
         (self.root / "user.txt").write_text("keep this\n")

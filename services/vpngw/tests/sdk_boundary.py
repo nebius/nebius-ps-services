@@ -11,8 +11,30 @@ from __future__ import annotations
 from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import patch
 
-from nebius_vpngw.nebius.mutations import Mutation
+from nebius_vpngw.nebius.client import CliProfile, NebiusClient
+from nebius_vpngw.nebius.mutations import MUTATIONS, AcceptedOperation, LiveOperations, Mutation
+
+# Test-owned live operation state, standing in for a client that never closes.
+_ISSUER = LiveOperations(lambda: None)
+
+
+def issued(response: Any, request_name: str = "StopInstanceRequest") -> AcceptedOperation:
+    """The adapter's accepted value over a fake provider ``response``.
+
+    Feature code only ever holds such values; operation helpers refuse raw
+    provider objects.
+    """
+    return _ISSUER.accepted(MUTATIONS[request_name], response)
+
+
+def cloud_client(sdk: object | None = None) -> NebiusClient:
+    """Use the real service groups with an offline transport and no credentials."""
+    if sdk is None:
+        sdk = SimpleNamespace(sync_close=lambda: None)
+    with patch("nebius_vpngw.nebius.sdk.build_operator_sdk_client", return_value=sdk):
+        return NebiusClient.open(CliProfile())
 
 
 class _Service:

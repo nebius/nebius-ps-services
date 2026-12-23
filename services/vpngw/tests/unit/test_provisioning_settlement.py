@@ -6,10 +6,11 @@ import pytest
 from nebius.api.nebius.compute import v1 as compute
 from test_provisioning_execute import bootstrap, cloud_fixture, parent
 from test_provisioning_journal import operation, plan
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy.provisioning_execute import execute, settle_submitted
 from nebius_vpngw.deploy.provisioning_journal import ProvisioningJournal
-from nebius_vpngw.deploy.replacement_cloud import message_digest
+from nebius_vpngw.nebius.mutations import message_digest
 
 
 @pytest.fixture
@@ -28,7 +29,7 @@ def prefix(tmp_path, monkeypatch):
 
             patch.setattr(child, "verified", interrupted)
             with pytest.raises(TimeoutError):
-                execute(object(), child, command, desired, bootstrap=bootstrap)
+                execute(cloud_client(), child, command, desired, bootstrap=bootstrap)
     return NS(
         command=command,
         child=child,
@@ -71,9 +72,9 @@ def test_settles_original_disk_only_and_keeps_compute_unsubmitted(prefix, monkey
         ),
     )
     with item.command, item.child:
-        settle_submitted(object(), item.child, item.command)
+        settle_submitted(cloud_client(), item.child, item.command)
         before = item.child.path.read_bytes()
-        settle_submitted(object(), item.child, item.command)
+        settle_submitted(cloud_client(), item.child, item.command)
         assert before == item.child.path.read_bytes()
     assert item.child.snapshot()["transaction"]["phase"] == "pending"
     assert item.child.snapshot()["transaction"]["verified"] == ["disk"]
@@ -89,7 +90,7 @@ def test_changed_created_disk_refuses_settlement_before_receipt_or_compute(prefi
     item.resources["disk-created"].spec.size_gibibytes = 1
     before = item.child.path.read_bytes(), list(item.submissions)
     with item.command, item.child, pytest.raises(RuntimeError, match="Created resource differs"):
-        settle_submitted(object(), item.child, item.command)
+        settle_submitted(cloud_client(), item.child, item.command)
     assert before == (item.child.path.read_bytes(), item.submissions)
 
 
@@ -106,16 +107,16 @@ def test_compute_prefix_requires_its_guest_owner_instead_of_being_abandoned(pref
         with monkeypatch.context() as patch:
             patch.setattr(item.child, "verified", interrupted)
             with pytest.raises(TimeoutError):
-                execute(object(), item.child, item.command, item.desired, bootstrap=bootstrap)
+                execute(cloud_client(), item.child, item.command, item.desired, bootstrap=bootstrap)
         before = item.child.path.read_bytes(), list(item.submissions)
         with item.child, pytest.raises(ValueError, match="guest owner"):
-            settle_submitted(object(), item.child, item.command)
+            settle_submitted(cloud_client(), item.child, item.command)
     assert before == (item.child.path.read_bytes(), item.submissions)
 
 
 def test_settlement_requires_both_original_owner_locks(prefix):
     item = prefix
     with pytest.raises(ValueError, match="active owner"):
-        settle_submitted(object(), item.child, item.command)
+        settle_submitted(cloud_client(), item.child, item.command)
     with item.child, pytest.raises(RuntimeError, match="active command writer"):
-        settle_submitted(object(), item.child, item.command)
+        settle_submitted(cloud_client(), item.child, item.command)

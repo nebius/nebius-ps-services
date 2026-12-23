@@ -37,7 +37,10 @@ or launch failure is an operational error, never a passing policy rejection.
 Inputs and the executable snapshot are removed only after both the direct child
 is reaped and its process group is absent. If bounded cleanup cannot establish
 both conditions, the verifier reports an operational failure and retains private
-directory custody and the actual process handle for the owning caller.
+directory custody and the actual process handle for the owning caller. The manifest
+facade propagates that same pending-cleanup exception without replacing it with a
+generic diagnostic; ordinary verifier errors retain their existing sanitized
+messages. This preserves unresolved ownership and never establishes cleanup success.
 
 Every verification entry point requires the operation's `threading.Event` as
 `cancel_event`. Callers forward that same object through nested verification;

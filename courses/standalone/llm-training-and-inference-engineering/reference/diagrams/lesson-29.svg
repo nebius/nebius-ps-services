@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-29-t fig-29-d" font-family="system-ui, sans-serif">
+<title id="fig-29-t">What gets refined or extended?</title>
+<desc id="fig-29-d">Text decoding. Append a token to a growing sequence. Latent diffusion. Refine a noisy representation over steps.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Text decoding</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Append a token to a growing</text>
+<text x="15" y="73" font-size="17" fill="#24343d">sequence.</text>
+<rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">Latent diffusion</text>
+<text x="15" y="144" font-size="17" fill="#24343d">Refine a noisy representation</text>
+<text x="15" y="165" font-size="17" fill="#24343d">over steps.</text>
+</svg>

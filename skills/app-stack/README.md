@@ -1,5 +1,11 @@
 # App Stack
 
+## Using this skill
+
+Open the application design in the task worktree and run `$app-stack` with its workload
+and operational constraints. Record the chosen components and their tradeoffs in the
+project design.
+
 `app-stack` selects the smallest justified technology stack for an application
 and coordinates matching specialist skills when implementation is requested.
 It is implicitly invokable because advisory selection is read-only and its

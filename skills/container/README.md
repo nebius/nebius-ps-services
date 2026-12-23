@@ -1,5 +1,11 @@
 # Container
 
+## Using this skill
+
+In the task worktree containing the Dockerfile or Compose project, run `$container` with
+the workload and target platform. Build the reviewed image and exercise the documented
+container entry point.
+
 `container` owns container engineering from repository source through a
 validated OCI image and documented runtime contract.
 

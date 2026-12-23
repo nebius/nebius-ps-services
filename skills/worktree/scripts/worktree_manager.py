@@ -1176,6 +1176,10 @@ def inspect_managed_anchor(*, cwd: Path) -> dict[str, Any]:
             raise WorktreeError("delivery checkout remains owned by its coordinator")
         return {"action": "anchor-inspect", "status": "unmanaged", "delivery": destination}
     record = _find_record(primary, current_root, name=None, current_cwd=cwd)
+    if record.branch and not any(_read_config(primary, record.branch, key) is not None
+                                 for key in CONFIG_FIELDS):
+        publication_guard(cwd=cwd, action="create-branch")
+        return {"action": "anchor-inspect", "status": "unmanaged"}
     managed = _managed_from_record(primary, record)
     manifest = load_manifest(primary, managed.name)
     assert manifest is not None
@@ -1216,8 +1220,26 @@ def inspect_managed_anchor(*, cwd: Path) -> dict[str, Any]:
     }
 
 
+def check_execution_ownership(root: Path, *, switching: bool = False) -> None:
+    helper = Path(__file__).resolve().parents[2] / "commit/scripts/commit_transaction.py"
+    command = [sys.executable, "-B", str(helper), "checkout-ownership", "--repo-root", str(root)]
+    if switching:
+        command.append("--switching")
+    result = subprocess.run(command, cwd=root, capture_output=True, text=True)
+    if result.returncode:
+        raise WorktreeError("The native execution owner could not verify this checkout")
+    try:
+        ownership = json.loads(result.stdout)
+    except ValueError as error:
+        raise WorktreeError("The native execution owner returned an invalid response") from error
+    if isinstance(ownership, dict) and ownership.get("status") == "owned" and isinstance(ownership.get("owner"), str):
+        raise WorktreeError(f"This checkout belongs to {ownership['owner']}")
+    if ownership != {"status": "available"}:
+        raise WorktreeError("The native execution owner could not classify this checkout")
+
+
 def publication_guard(*, cwd: Path, action: str) -> dict[str, Any]:
-    if action not in {"push", "create-pr"}:
+    if action not in {"push", "create-pr", "create-branch", "switch-branch", "update-branch", "delete-task"}:
         raise WorktreeError("publication guard action is invalid")
     primary, current_root = discover_repository(cwd)
     record = next(
@@ -1231,6 +1253,9 @@ def publication_guard(*, cwd: Path, action: str) -> dict[str, Any]:
     if record is None:
         raise WorktreeError("current linked worktree is not registered")
 
+    if record.locked is not None or record.prunable is not None or record.detached:
+        raise WorktreeError("Checkout registration is locked, prunable or detached")
+    check_execution_ownership(current_root, switching=action in {"switch-branch", "delete-task"})
     destination = _delivery_checkout(primary, current_root)
     if destination is not None and destination["status"] != "released":
         raise WorktreeError("delivery checkout remains owned; finish automatic delivery first")
@@ -1822,7 +1847,7 @@ def task_lease_release(
 
 def _remove_local_branch(primary: Path, branch: str, *, expected_head: str) -> str:
     ref = f"refs/heads/{branch}"
-    _run(["git", "update-ref", "-d", ref, expected_head], cwd=primary)
+    _run(["git", "update-ref", "--no-deref", "-d", ref, expected_head], cwd=primary)
     _run(
         ["git", "config", "--local", "--remove-section", f"branch.{branch}"],
         cwd=primary,
@@ -3425,7 +3450,8 @@ def _parser() -> argparse.ArgumentParser:
         "publication-guard", help="internal: block direct managed-child publication"
     )
     publication_guard_parser.add_argument(
-        "--publication-action", required=True, choices=("push", "create-pr")
+        "--publication-action", required=True,
+        choices=("push", "create-pr", "create-branch", "switch-branch", "update-branch")
     )
 
     task_acquire = subparsers.add_parser(

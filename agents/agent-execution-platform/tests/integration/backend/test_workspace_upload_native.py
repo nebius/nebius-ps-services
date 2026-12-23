@@ -8,13 +8,14 @@ and version listings observe durable results; neither precreates product records
 import hashlib
 import json
 import os
+import secrets
 import stat
 import subprocess
 import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import pytest
@@ -46,6 +47,10 @@ def native(database, objects):
     info = path.lstat()
     assert path.is_absolute() and stat.S_ISREG(info.st_mode) and not info.st_mode & 0o077
     binding, observer, image_id = objects
+    # The server is module-scoped; retained originals from earlier trials must
+    # remain outside this trial's object inventory without deleting evidence.
+    binding = replace(binding, namespace=binding.namespace + "/trial-" + secrets.token_hex(16))
+    assert not versions(observer, binding)
     settings = {
         "workspace_upload_profile": "private-text-v1",
         "workspace_object_store": asdict(binding),

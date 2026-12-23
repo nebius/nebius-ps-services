@@ -1285,6 +1285,177 @@ def test_native_manual_switch_preserves_unrelated_connection_and_reconciliation(
     assert unrelated_bgp_evidence(nodes) == unrelated_bgp
 
 
+def configure_frr(endpoint, commands):
+    args = ["vtysh", "-c", "configure terminal"]
+    for command in commands:
+        args.extend(["-c", command])
+    endpoint.command(*args)
+
+
+def bgp_routes(endpoint, prefix):
+    routes = json.loads(endpoint.command("ip", "-j", "-4", "route", "show", "table", "main").stdout)
+    return [r for r in routes if r.get("dst") in {prefix, f"{prefix}/32"}]
+
+
+@pytest.mark.parametrize("native_paths", ["bgp"], indirect=True)
+def test_bgp_failback_restores_policy_before_preferred_coverage(native_paths):
+    """#335: release an override while the preferred peer withholds routes."""
+    nodes = native_paths[0]
+    gateway, peer, _ = nodes
+    before = identities(gateway)
+    unrelated_bgp = unrelated_bgp_evidence(nodes)
+    outcome = json.loads(drive(gateway, "failover"))
+    assert outcome == {"selected": {"site": "backup"}, "result": "verified", "phase": "succeeded"}
+    running = peer.command("vtysh", "-c", "show running-config").stdout
+    original = next(
+        line.split()[3]
+        for line in running.splitlines()
+        if line.strip().startswith("neighbor 169.254.1.1 route-map") and line.endswith(" out")
+    )
+
+    def peer_receives_on_preferred():
+        received = json.loads(
+            peer.command(
+                "vtysh", "-c", "show bgp ipv4 unicast neighbors 169.254.1.1 routes json"
+            ).stdout
+        )
+        return "10.200.1.1/32" in received.get("routes", {})
+
+    # The override withdrew local prefixes from the preferred session. The remote
+    # peer then withholds the required route there until those exports return.
+    wait_until(lambda: not peer_receives_on_preferred())
+    configure_frr(
+        peer,
+        [
+            "route-map FIXTURE-WITHHOLD deny 10",
+            "router bgp 65002",
+            "address-family ipv4 unicast",
+            "neighbor 169.254.1.1 route-map FIXTURE-WITHHOLD out",
+        ],
+    )
+    peer.command("vtysh", "-c", "clear bgp ipv4 unicast 169.254.1.1 soft out")
+
+    def preferred_routes_withheld():
+        received = json.loads(
+            gateway.command(
+                "vtysh", "-c", "show bgp ipv4 unicast neighbors 169.254.1.2 routes json"
+            ).stdout
+        )
+        return not received.get("routes")
+
+    wait_until(preferred_routes_withheld)
+    outcome = json.loads(drive(gateway, "failback", "preferred"))
+    assert outcome == {"selected": {}, "result": "verified", "phase": "succeeded"}
+    # Normal advertisements returned before any preferred-path route coverage.
+    wait_until(peer_receives_on_preferred)
+    [route] = bgp_routes(gateway, "10.200.2.1")
+    assert (route["dev"], route["gateway"]) == ("xfrm1", "169.254.2.2")
+    for source, target in [(gateway, peer), (peer, gateway)]:
+        source.command("ping", "-n", "-c", "3", "-W", "1", "-I", source.address, target.address)
+
+    # The peer now answers; native BGP returns without another tunnel command.
+    configure_frr(
+        peer,
+        [
+            "router bgp 65002",
+            "address-family ipv4 unicast",
+            f"neighbor 169.254.1.1 route-map {original} out",
+        ],
+    )
+    peer.command("vtysh", "-c", "clear bgp ipv4 unicast 169.254.1.1 soft out")
+    wait_until(lambda: [r["dev"] for r in bgp_routes(gateway, "10.200.2.1")] == ["xfrm0"])
+    assert drive(gateway, "health") == "healthy"
+    for source, target in [(gateway, peer), (peer, gateway)]:
+        source.command("ping", "-n", "-c", "3", "-W", "1", "-I", source.address, target.address)
+    assert {"preferred", "backup"}.issubset(identities(gateway))
+    assert identities(gateway)["unrelated"] == before["unrelated"]
+    assert unrelated_bgp_evidence(nodes) == unrelated_bgp
+
+
+@pytest.mark.parametrize("native_paths", ["bgp"], indirect=True)
+@pytest.mark.parametrize("drift", ["export-med", "down-peer-import", "call-deny"])
+def test_bgp_failback_rejects_drifted_installed_policy(native_paths, drift):
+    """#335 R8-3: repeated failback reads FRR's installed policy, not its last reload."""
+    gateway = native_paths[0][0]
+    outcome = json.loads(drive(gateway, "failover"))
+    assert outcome == {"selected": {"site": "backup"}, "result": "verified", "phase": "succeeded"}
+    outcome = json.loads(drive(gateway, "failback", "preferred"))
+    assert outcome == {"selected": {}, "result": "verified", "phase": "succeeded"}
+    running = gateway.command("vtysh", "-c", "show running-config").stdout
+    # The restored policy is verified while FRR still defines the unbound map.
+    assert "route-map ADVERTISE-NONE deny 10" in running.splitlines()
+    asn = next(line.split()[2] for line in running.splitlines() if line.startswith("router bgp "))
+    if drift == "export-med":
+        configure_frr(gateway, ["route-map ADVERTISE-PASSIVE permit 10", "set metric 7"])
+    elif drift == "call-deny":
+        # The bound export map calls a deny-all map; bindings and MED are unchanged.
+        configure_frr(
+            gateway,
+            ["route-map BLOCK deny 10", "route-map ADVERTISE-PASSIVE permit 10", "call BLOCK"],
+        )
+    else:
+        configure_frr(
+            gateway,
+            [
+                f"router bgp {asn}",
+                "neighbor 169.254.1.2 shutdown",
+                "address-family ipv4 unicast",
+                "neighbor 169.254.1.2 route-map SET-LOCAL-PREF-100 in",
+            ],
+        )
+
+        def preferred_down():
+            summary = json.loads(gateway.command("vtysh", "-c", "show bgp summary json").stdout)
+            return summary["ipv4Unicast"]["peers"]["169.254.1.2"]["state"] != "Established"
+
+        wait_until(preferred_down)
+
+    outcome = json.loads(drive(gateway, "failback", "preferred"))
+
+    assert outcome == {"selected": {}, "result": "unchanged-path-unverified", "phase": "failed"}
+
+
+def preferred_session_down(gateway):
+    summary = json.loads(gateway.command("vtysh", "-c", "show bgp summary json").stdout)
+    return summary["ipv4Unicast"]["peers"]["169.254.1.2"]["state"] != "Established"
+
+
+@pytest.mark.parametrize("native_paths", ["bgp"], indirect=True)
+@pytest.mark.parametrize("timing", ["initial", "repeated"])
+def test_bgp_failback_rejects_filtered_down_preferred_peer(native_paths, timing):
+    """#335 R8-3: an extra IPv4 filter on a down preferred peer blocks failback success."""
+    gateway = native_paths[0][0]
+    outcome = json.loads(drive(gateway, "failover"))
+    assert outcome == {"selected": {"site": "backup"}, "result": "verified", "phase": "succeeded"}
+    if timing == "repeated":
+        outcome = json.loads(drive(gateway, "failback", "preferred"))
+        assert outcome == {"selected": {}, "result": "verified", "phase": "succeeded"}
+    running = gateway.command("vtysh", "-c", "show running-config").stdout
+    asn = next(line.split()[2] for line in running.splitlines() if line.startswith("router bgp "))
+    configure_frr(
+        gateway,
+        [
+            "ip prefix-list BLOCK seq 5 deny 0.0.0.0/0 le 32",
+            f"router bgp {asn}",
+            "neighbor 169.254.1.2 shutdown",
+            "address-family ipv4 unicast",
+            "neighbor 169.254.1.2 prefix-list BLOCK out",
+        ],
+    )
+    wait_until(lambda: preferred_session_down(gateway))
+    if timing == "repeated":
+        outcome = json.loads(drive(gateway, "failback", "preferred"))
+        assert outcome == {"selected": {}, "result": "unchanged-path-unverified", "phase": "failed"}
+        return
+    # Reload is additive, so the filter survives normal-policy activation. The
+    # release keeps retrying under the original operation and never succeeds.
+    with pytest.raises(AssertionError, match="did not converge"):
+        drive(gateway, "failback", "preferred")
+    running = gateway.command("vtysh", "-c", "show running-config").stdout
+    assert "  neighbor 169.254.1.2 prefix-list BLOCK out" in running.splitlines()
+    assert "  neighbor 169.254.1.2 route-map ADVERTISE-ACTIVE out" in running.splitlines()
+
+
 def unrelated_bgp_evidence(nodes):
     """Prove Static connection effects preserve the other connection's BGP session."""
     gateway, _, peer = nodes

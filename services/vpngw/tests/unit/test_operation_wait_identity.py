@@ -14,6 +14,7 @@ from nebius.api.nebius.compute import v1 as compute
 from nebius.api.nebius.compute.v1.instance_service_pb2 import StopInstanceRequest
 from nebius.base.resolver import Constant
 from nebius.sdk import SDK
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy.provisioning_journal import ProvisioningJournal
 from nebius_vpngw.deploy.provisioning_plan import Request
@@ -22,9 +23,8 @@ from nebius_vpngw.deploy.vm_ha_cloud import (
     NebiusSDKCloudClient,
     VMHACloudOperationJournal,
 )
-from nebius_vpngw.nebius.client import NebiusClient
+from nebius_vpngw.nebius.client import CliProfile, NebiusClient
 from nebius_vpngw.nebius.operations import OperationIdentityError
-from nebius_vpngw.nebius.sdk import build_operator_sdk_client
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "accepted_journals"
 
@@ -43,7 +43,7 @@ def operation_handler(get):
 
 
 @contextmanager
-def local_sdk(monkeypatch, *handlers):
+def local_client(monkeypatch, *handlers):
     with ThreadPoolExecutor(max_workers=2) as workers:
         server = grpc.server(workers)
         server.add_generic_rpc_handlers(handlers)
@@ -61,11 +61,11 @@ def local_sdk(monkeypatch, *handlers):
                 options=[("nebius.insecure", True)],
             ),
         )
-        sdk = build_operator_sdk_client(explicit_token="local-fixture")
+        client = NebiusClient.open(CliProfile(explicit_token="local-fixture"))
         try:
-            yield sdk
+            yield client
         finally:
-            sdk.sync_close(timeout=2)
+            client.close()
             assert not [task for task in asyncio.all_tasks(loop) if not task.done()]
             loop.close()
             assert server.stop(0).wait(timeout=2)
@@ -93,13 +93,13 @@ def test_cold_receipt_validates_identity_after_sdk_poll(tmp_path, monkeypatch, o
             response.status.code = 0
         return response
 
-    with local_sdk(monkeypatch, operation_handler(get)) as sdk:
+    with local_client(monkeypatch, operation_handler(get)) as client:
         with ProvisioningJournal("project-a", "gateway", root=root) as journal:
             tx = journal.state["transaction"]
             recipe = Request.parse(tx["plan"]["requests"][0])
             request = recipe.resolve({}, bootstrap="synthetic bootstrap" if recipe.guest else None)
             cloud = Cloud(
-                sdk,
+                client,
                 journal,
                 operation_scope=tx["execution_id"],
                 restore_request=lambda _: request,
@@ -146,8 +146,8 @@ def test_interceptor_preserves_mutation_receipt_and_transient_get_retry(tmp_path
             ),
         },
     )
-    with local_sdk(monkeypatch, instance, operation_handler(get)) as sdk:
-        NebiusSDKCloudClient(sdk, operation_journal=journal).stop_instance("vm", "action")
+    with local_client(monkeypatch, instance, operation_handler(get)) as client:
+        NebiusSDKCloudClient(client, operation_journal=journal).stop_instance("vm", "action")
     assert stops == ["vm"]
     assert reads == ["accepted", "accepted"]
     assert journal.load() is None
@@ -171,7 +171,7 @@ def test_destroy_rejects_wait_error_carrying_foreign_terminal_result(monkeypatch
     service = SimpleNamespace(operation_service=lambda: endpoint)
     backend = object.__new__(NebiusDestroyBackend)
     backend.vm_manager = VMManager
-    backend.client = NebiusClient(lambda: SimpleNamespace(sync_close=lambda: None))
+    backend.client = cloud_client()
     monkeypatch.setattr(compute, "InstanceServiceClient", lambda _sdk: service)
     with pytest.raises(OperationIdentityError, match="identity changed"):
         if predecessor:

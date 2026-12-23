@@ -39,20 +39,124 @@ tests, or code quality. A parent-owned create-pr/review-pr call may delegate
 analysis of that frozen complete diff here; accept it read-only and return
 findings without routing back to the parent or taking over GitHub readiness.
 
-## Evidence Standard
+## Intent and scope
 
-- Base findings on observed code, repository documentation, tests, CI
-  configuration, logs, or reproducible reasoning.
-- When something cannot be verified, say so and state the assumption or
-  confidence level.
-- Do not claim the code is secure, correct, reliable, production-ready, or
-  bug-free beyond the evidence reviewed.
-- Do not assume dependency, framework, runtime, or language behavior when that
-  assumption is material. Check repository evidence or authoritative
-  documentation.
-- Treat generated files, lockfiles, build scripts, CI workflows, release
-  scripts, dependency manifests, and permission changes as reviewable when
-  they affect runtime behavior.
+Read the original request, problem, plan, acceptance criteria and relevant
+decisions supplied by the user or parent. For each affected project locate the
+root, applicable trusted instructions (including `AGENTS.md`), accepted
+`docs/requirements.md`, `docs/design.md`, project docs and existing tests
+when available. Use the accepted base to understand existing users. Compare
+candidate changes to that baseline. A matching edit to a test or document alone
+cannot establish approval for changed behavior.
+
+Before evaluating the implementation, summarize the actor, problem, goal,
+observable acceptance check and preserved contract. Cite the basis. Label
+inference, conflicts and missing evidence. A clear requirement can suffice
+without every document. If ambiguity changes the verdict, ask one focused
+question or return it to the parent and continue independent checks.
+
+## Match the reviewed and tested versions
+
+Give each input a short key backed by a reproducible identity. Separate what
+changed from what was executed. Scope includes relevant modes, deletions,
+renames, test inputs, dependencies, generated files and configuration. Inspect
+manifests, lockfiles, permissions and build, CI or release scripts when they
+affect behavior. Record safe identifiers only. A branch name, dirty flag or file list alone is weak
+evidence.
+
+| Request | Freeze and validate |
+| --- | --- |
+| Staged | Pin HEAD or the empty base and the complete index manifest, for example a digest of `git ls-files --stage -z` from the root. Inspect `git diff --cached`. Test an isolated, verified materialization of that index. Exclude unstaged corrections and untracked overrides. |
+| Unstaged | Compare the index with tracked worktree bytes. Identify the actual worktree tested, including staged context. Attribute only the requested delta. |
+| All local changes or selected files | Pin the comparison point and a manifest of paths, types, modes and content hashes for relevant tracked and in-scope untracked inputs. Record exclusions and any out-of-scope dependencies. |
+| Branch, commit or delegated diff | Record exact base and head IDs, comparison method and resolved merge base if used. Validate the requested tree. A synthetic merge, CI build or installed copy has its own identity. |
+| Patch or supplied snapshots | Pin content digests and the intended base. For execution verify the resulting tree or provided complete candidate. A fragment supports inspection only. |
+
+For a trusted ordinary index, one option is `git checkout-index --all` with
+`--prefix` set to a new private directory ending in a slash. Omit `-u`.
+Verify the export against the frozen entries before running anything. Consider
+unmerged stages, intent-to-add entries, sparse paths, submodules, links,
+line endings, filters and missing dependencies. Never run untrusted filters.
+Confirm the test resolves code and dependencies from the intended locations,
+including imports, built artifacts and caches. A matching checkout may be
+used only when equivalence of all relevant inputs is demonstrated.
+
+Use trusted tools. Run untrusted candidate code only in permitted isolation
+without operator credentials, private homes, live access or writable trusted
+paths. A temporary directory alone offers no such protection. Never stash,
+reset, stage, switch branches or overwrite edits to manufacture equivalence.
+Use no-write checks and remove only exact owned temporary artifacts. Preserve
+the original index and worktree in report-only mode, including pre-existing
+dirty and untracked inputs. Never undo concurrent changes.
+
+For every result give the target key, actual tested key, method, conditions,
+outcome and limit. Identify any test-only overlay separately. Compare matching
+conditions and recheck identities around each check and at handoff. On drift,
+discard affected conclusions, preserve earlier evidence with its old identity
+and review the new scope if authorized. A changed delegated base or head needs
+a fresh complete review from the parent. If a safe exact test is unavailable,
+report the gap and smallest resolving check. Keep unrelated runs diagnostic.
+Never claim the target passed or auto-fix from mismatched evidence.
+
+## Investigate and compare
+
+Use `research` read-only for significant technical choices, unfamiliar
+technologies and disputed claims. Frame the question and which result could
+change the judgment. Check pinned versions, repository wrappers and existing
+constraints. Verify material technical assumptions against applicable primary
+sources. Cite decisive evidence with version and applicability. Reuse parent
+research for the same question, versions and constraints. Keep routine local
+facts local. Never send private code or data in a query, install integrations
+or expand network access. In isolation use only trusted supplied evidence.
+If the skill or evidence is unavailable, disclose that limit, use permitted
+primary evidence directly where sufficient and leave unsupported claims open.
+
+Compare the baseline, proposal and simplest viable alternative against the same
+acceptance, safety, maintainability, compatibility, failure and cost criteria.
+Respect mandatory constraints first. Prefer the author's solution on a tie.
+State the decisive trade-off or why there is no viable alternative. Recommend
+a separate design assessment for significant architectural decisions. Keep
+security-specific work, cross-project repairs and publication with their owners.
+
+## Trace and challenge
+
+1. Start at the changed implementation and identify affected contracts. Trace
+   upstream through unchanged callers, adapters, registration and entry points.
+   Follow concrete inputs downstream through dependencies, storage, outputs
+   and consumers. Check actual types, fields, return values and errors. Search
+   other projects, generated clients and operational scripts where relevant.
+   For each affected project state the contract, result and coverage gap.
+   Give a separate integration result for each shared path.
+2. Compare supported APIs, CLI output and exit codes, configuration defaults,
+   serialized formats and persisted data. Exercise upgrades, mixed versions
+   and rollback where supported. Distinguish an approved break from accidental
+   loss. Identify the affected consumer and migration decision. Never infer
+   permission to add an alias or shim.
+3. At each side effect, consider interruption before and after it, including
+   success with a lost acknowledgement. Trace retry identity, duplicate or
+   concurrent delivery, persisted progress, restart, reconciliation, rollback
+   and cleanup through the final user-visible state. Name any untested path.
+4. Seek counterevidence for every material concern. Show a reachable trigger
+   and violated expectation. Try guards, validation, intentional exceptions
+   and alternate dispatch. Compare identical inputs on the base and candidate.
+   Can a supported version, correct setup or existing test refute the claim?
+   Check whether the remedy breaks another caller or invariant.
+5. Prefer a focused reproduction with a discriminating control. A conclusive
+   static trace can establish a defect when execution is unavailable. Cite
+   the path and state what was untested. Static proof alone cannot authorize
+   an edit. Compare base-pass/candidate-fail for a proposed regression and
+   base-fail/candidate-pass for a claimed fix. Treat an existing failure as
+   baseline unless the change demonstrably creates a new reachable failure
+   or worsens its impact. Without a credible comparison, mark attribution
+   unknown. Do not turn an unrelated baseline issue into a change request.
+   Omit disproved allegations. Report unresolved hypotheses separately with
+   the missing evidence, never as counted defects or invented blockers.
+
+For performance claims require comparable measurements on identified versions.
+Record workload, scale, environment, units, repetitions, variation and effect
+against a baseline or budget. Quantified operation counts establish only those
+counts. Never infer latency from complexity, an isolated timing or noisy runs.
+Label unmeasured risks as hypotheses and propose the smallest useful benchmark.
 
 ## Severity Rubric
 
@@ -99,7 +203,7 @@ Mark `Auto-fix: Gated` when any of these apply:
 - the remedy performs destructive work, writes to external systems, changes
   deployment or production behavior, or requires a broad rewrite
 - focused proof is unavailable or the change cannot be made without absorbing
-  unrelated dirty work
+  unrelated dirty work or targeting a different snapshot
 
 Do not convert a gated finding into a safe fix because it is urgent. Record the
 decision, owner, or additional evidence required to proceed.
@@ -120,6 +224,12 @@ finding. If a safe negative control cannot be established, do not edit the
 implementation. Reclassify the remediation as `Auto-fix: Gated` and use `Not
 reproduced` or `Deferred` with the missing evidence.
 
+Bind the negative control and repaired run to the same test, relevant inputs
+and environment. Identify the original candidate plus any test-only change,
+then the minimal repair delta. A successful worktree repair does not change a
+staged snapshot or earlier commit. Recheck the final combined state for
+interactions between fixes.
+
 After each attempted fix:
 
 - rerun the same finding-specific proof and require the expected green result
@@ -133,11 +243,15 @@ After all attempted fixes:
   behavior and direct consumers
 - run configured syntax, lint, and type checks scoped to changed files when
   those checks are available
-- run `git diff --check` for a repository diff
+- check whitespace on the exact reviewed snapshot
 - review only the code-review-touched diff for new regressions, unintended
   files, and unrelated dirty-worktree absorption
 - prefer validator no-write and no-cache settings, then remove only exact
   task-created caches, reports, or generated artifacts and confirm none remain
+
+Outside Git, compare the preserved original with the repaired files and run
+scoped file checks for whitespace and syntax. Record any missing coverage.
+Do not initialize a repository in the supplied directory.
 
 Choose checks with documented exit semantics before execution. Plain
 `git diff --check` covers unstaged tracked changes; `git diff --cached --check`
@@ -179,13 +293,16 @@ separate explicit alignment workflow.
 ## Finding Ledger And Disposition
 
 Complete the initial ledger before remediation. Preserve every initial finding
-through the final report, including fixed and unconfirmed items. Give each
+through the final report, including later changes in confidence. Correct any
+retracted claim explicitly and exclude it from confirmed counts. Give each
 finding:
 
 - a stable ID, title, P0/P1/P2/P3/Nit priority, confidence, and merge or release
   blocking status
 - scope attribution: introduced, baseline, unknown, or out of scope
-- evidence, impact, smallest remediation, and proof test
+- location, expected and actual behavior, causal path, impact, supporting and
+  contrary evidence, smallest remediation and material alternative considered
+- version-linked observed validation, limitations and proposed proof test
 - `Auto-fix: Safe` or `Auto-fix: Gated`, with a reason
 - final disposition: `Fixed`, `Needs decision`, `Needs owner review`,
   `Deferred`, or `Not reproduced`
@@ -215,20 +332,6 @@ Request changes when any of these are present:
   clear provenance, or impossible to understand safely from the available
   context.
 
-## Review Map
-
-Before line review, map enough context to avoid shallow findings:
-
-- Scope: changed files, public interfaces, callers, downstream consumers,
-  configuration, tests, docs, and ownership boundaries.
-- Intent: prompt, issue, PR description, commit messages, tests, design notes,
-  or nearby documentation that explain the goal.
-- Risk areas: security boundaries, data loss risk, concurrency, migrations,
-  external integrations, user-facing behavior, irreversible operations,
-  performance hot paths, and deployment or rollback paths.
-- Validation: tests, linters, type checks, builds, CI status, or local checks
-  that are relevant and safe to inspect or run.
-
 ## Correctness And Edge Cases
 
 Check whether:
@@ -243,6 +346,16 @@ Check whether:
 - callers and downstream consumers still receive valid behavior
 
 ## Tests And Verification
+
+For a changed interface, exercise the actual caller and implementation together
+on the reviewed version. Substitute only unrelated outer effects. Assert the
+observable result and important failure behavior. Inspect what the tests
+actually call and assert, including fixture shape, skips and mocks. A mocked
+verifier can accept a raw client even when the real verifier needs a services
+object. Show the check detects the bug using a known failing revision, an
+existing negative case or an authorized isolated control. Never inject faults
+into the reviewed checkout. If real interaction cannot run, identify the gap,
+describe the needed integration test and limit the conclusion accordingly.
 
 Check whether:
 
@@ -327,7 +440,9 @@ Primary questions:
 
 ## Findings To Escalate
 
-Treat these as high-priority review findings:
+Investigate these signals. Escalate only when the trace shows concrete risk
+or a violated contract. Judge priority by impact. File size, indirection and
+style alone do not establish a defect:
 
 - A likely bug, broken contract, or realistic regression path.
 - A missing critical test for behavior that changed.
@@ -361,8 +476,8 @@ Treat these as high-priority review findings:
 
 Prefer remedies that reduce risk and remove conceptual load:
 
-- Fix the smallest behavior path that proves the bug, then add or adjust the
-  test that would have caught it.
+- Establish the failing proof first, then fix the smallest causal path and
+  rerun that proof.
 - Add a boundary, negative, or failure-path test when the implementation risk
   is real and the current suite would not fail.
 - Move ownership so the feature becomes a natural extension of an existing
@@ -387,7 +502,9 @@ Prefer remedies that reduce risk and remove conceptual load:
 
 ## Approval Bar
 
-Do not approve merely because behavior seems correct. The bar for approval is:
+Apply the bar below to demonstrated risks. An optional simplification cannot
+block approval. Missing critical evidence calls for a qualified decision or
+a context blocker, without inventing a code defect.
 
 - no likely bug, regression, broken contract, unsafe data path, or critical
   missing test
@@ -403,7 +520,9 @@ Do not approve merely because behavior seems correct. The bar for approval is:
 - no architecture-boundary leak or avoidable canonical-helper duplication
 - no missed decomposition that would materially improve maintainability
 
-Use these review decisions:
+Use these review decisions for the inspected scope. Report any failed
+mandatory check separately from defect attribution. A local decision never
+grants permission to publish or merge.
 
 - Approve: no blocking finding found in the reviewed scope.
 - Request changes: one or more P0/P1 blockers, critical missing tests, or
@@ -424,7 +543,8 @@ Useful phrasing:
   prove it with `<test>`.
 - This change has no test that would fail for `<failure mode>`. That makes the
   regression risk hard to accept.
-- This pushes the file past 1k lines. Can we decompose this first?
+- This duplicates the retry policy in two callers. Can both use the existing
+  policy so they keep the same timeout?
 - This adds another special-case branch into an already busy flow. Can we move
   this behind its own abstraction?
 - This works, but it makes the surrounding code more tangled. Keep the behavior
@@ -458,3 +578,20 @@ Prioritize findings in this order:
 
 Prefer a smaller number of high-conviction comments over a long list of
 cosmetic notes.
+
+## Evidence behind the checks
+
+- [Git comparisons](https://git-scm.com/docs/git-diff),
+  [index entries](https://git-scm.com/docs/git-ls-files),
+  [index export](https://git-scm.com/docs/git-checkout-index) and
+  [checkout conversions](https://git-scm.com/docs/gitattributes) explain why
+  snapshots can differ.
+- [Google review guidance](https://google.github.io/eng-practices/review/reviewer/looking-for.html)
+  covers context and test sensitivity. Its [review standard](https://google.github.io/eng-practices/review/reviewer/standard.html)
+  explains how to choose between sound designs.
+- [Python mock guidance](https://docs.python.org/3.12/library/unittest.mock.html#autospeccing)
+  illustrates why isolated tests can miss interface errors.
+- [API compatibility](https://google.aip.dev/180),
+  [safe retries](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/)
+  and [benchmark stability](https://pyperf.readthedocs.io/en/latest/run_benchmark.html)
+  illustrate the checks. The project's accepted contract determines applicability.

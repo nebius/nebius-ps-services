@@ -16,6 +16,7 @@ import math
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from enum import Enum
+from typing import TypeVar
 
 from ..nebius.identities import ActionOperationId, CloudOperationId
 from ..schema import VMHARouteTarget
@@ -1066,13 +1067,16 @@ def execute_route_plan(
     )
 
 
+_Route = TypeVar("_Route")
+
+
 def owned_route_snapshots(
-    routes: Iterable[object],
+    routes: Iterable[_Route],
     *,
     ownership_by_route_id: Mapping[str, ManagedRouteOwnership],
-    route_id: Callable[[object], str],
-    route_prefix: Callable[[object], str | None],
-    route_allocation_id: Callable[[object], str | None],
+    route_id: Callable[[_Route], str],
+    route_prefix: Callable[[_Route], str | None],
+    route_allocation_id: Callable[[_Route], str | None],
 ) -> tuple[ManagedRouteSnapshot, ...]:
     """Normalize only routes present in the explicit management ledger."""
 
@@ -1098,14 +1102,14 @@ def owned_route_snapshots(
 
 
 def route_observation_snapshots(
-    routes: Iterable[object],
+    routes: Iterable[_Route],
     *,
     ownership_by_route_id: Mapping[str, ManagedRouteOwnership],
-    route_id: Callable[[object], str],
-    route_prefix: Callable[[object], str | None],
-    route_allocation_id: Callable[[object], str | None],
-    route_next_hop: Callable[[object], str],
-    route_rollback: Callable[[object, VMHARouteTarget], RouteRollbackSnapshot],
+    route_id: Callable[[_Route], str],
+    route_prefix: Callable[[_Route], str | None],
+    route_allocation_id: Callable[[_Route], str | None],
+    route_next_hop: Callable[[_Route], str],
+    route_rollback: Callable[[_Route, VMHARouteTarget], RouteRollbackSnapshot],
     route_target: VMHARouteTarget,
 ) -> tuple[ManagedRouteSnapshot | RouteOccupancySnapshot, ...]:
     """Normalize every route as mutable ledger ownership or read-only occupancy."""

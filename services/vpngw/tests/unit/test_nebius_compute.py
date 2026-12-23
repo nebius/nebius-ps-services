@@ -5,9 +5,10 @@ import grpc
 import pytest
 from nebius.aio.service_error import RequestError
 from nebius.api.nebius.compute import v1
+from tests import observed
 
-from nebius_vpngw.nebius import compute
-from nebius_vpngw.nebius.errors import NebiusIdentityError
+from nebius_vpngw.nebius import compute, observations
+from nebius_vpngw.nebius.errors import NebiusIdentityError, NebiusReadUnavailable
 from nebius_vpngw.nebius.policy import WORKSTATION_EXACT_READ, ReadPolicy
 
 
@@ -19,10 +20,10 @@ def test_instance_name_accepts_only_typed_absence_and_can_propagate_it(monkeypat
     arguments = dict(project_id="project-a", name="gateway", policy=WORKSTATION_EXACT_READ)
 
     assert compute.get_instance_by_name(object(), **arguments) is None
-    with pytest.raises(RequestError) as caught:
+    with pytest.raises(NebiusReadUnavailable) as caught:
         compute.get_instance_by_name(object(), **arguments, allow_absence=False)
 
-    assert caught.value is missing
+    assert caught.value.__cause__ is missing
     assert service.get_by_name.call_count == 2
     assert service.get_by_name.call_args.args[0].parent_id == "project-a"
     assert service.get_by_name.call_args.args[0].name == "gateway"
@@ -31,7 +32,7 @@ def test_instance_name_accepts_only_typed_absence_and_can_propagate_it(monkeypat
 def test_authority_runner_owns_compute_service_construction_and_wait(monkeypatch):
     sdk = object()
     service = Mock()
-    value = SimpleNamespace(metadata=SimpleNamespace(id="compute-a"))
+    value = observed.instance_message(id="compute-a")
     service.get.return_value.wait.return_value = value
     unavailable = RequestError(SimpleNamespace(code=grpc.StatusCode.UNAVAILABLE))
     factory = Mock(side_effect=[unavailable, service])
@@ -50,7 +51,7 @@ def test_authority_runner_owns_compute_service_construction_and_wait(monkeypatch
 
     assert (
         compute.get_instance(sdk, instance_id="compute-a", policy=ReadPolicy(runner=runner))
-        is value
+        == observations.instance(value)
     )
     assert [call.args for call in factory.call_args_list] == [(sdk,), (sdk,)]
     assert delays == [0.1]
@@ -66,18 +67,17 @@ def test_authority_runner_owns_compute_service_construction_and_wait(monkeypatch
 @pytest.mark.parametrize("parent", [None, "project-public-images"])
 def test_latest_image_reads_exact_family_with_explicit_or_implicit_parent(monkeypatch, parent):
     service = Mock()
-    image = SimpleNamespace(
-        metadata=SimpleNamespace(id="computeimage-a", parent_id="project-public-images"),
-        spec=SimpleNamespace(image_family="ubuntu24.04-driverless"),
-    )
+    image = observed.image_message(id="computeimage-a", parent_id="project-public-images")
     service.get_latest_by_family.return_value.wait.return_value = image
     monkeypatch.setattr(v1, "ImageServiceClient", lambda _sdk: service)
 
-    assert (
-        compute.get_latest_image_by_family(
-            object(), family="ubuntu24.04-driverless", parent_id=parent
-        )
-        is image
+    found = compute.get_latest_image_by_family(
+        object(), family="ubuntu24.04-driverless", parent_id=parent
+    )
+    assert (found.id, found.parent_id, found.image_family) == (
+        "computeimage-a",
+        "project-public-images",
+        "ubuntu24.04-driverless",
     )
     request = service.get_latest_by_family.call_args.args[0]
     assert request.image_family == "ubuntu24.04-driverless"
@@ -92,7 +92,7 @@ def test_latest_image_reads_exact_family_with_explicit_or_implicit_parent(monkey
 
 def test_disk_inventory_uses_supported_page_size_and_recomputes_options_between_pages(monkeypatch):
     service = Mock()
-    disk = SimpleNamespace(metadata=SimpleNamespace(id="disk-a"))
+    disk = observed.disk_message(id="disk-a", parent_id="project-a")
     service.list.side_effect = [
         SimpleNamespace(items=[], next_page_token="next"),
         SimpleNamespace(items=[disk], next_page_token=""),
@@ -102,7 +102,7 @@ def test_disk_inventory_uses_supported_page_size_and_recomputes_options_between_
 
     assert compute.list_disks(
         object(), project_id="project-a", policy=ReadPolicy(request_kwargs=options)
-    ) == (disk,)
+    ) == (observations.disk(disk),)
     calls = service.list.call_args_list
     assert [call.args[0].page_size for call in calls] == [500, 500]
     assert [call.args[0].parent_id for call in calls] == ["project-a", "project-a"]

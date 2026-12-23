@@ -1,5 +1,11 @@
 # Code Info
 
+## Using this skill
+
+From the checkout you want described, ask `$code-info` for a report on its CLI, tests or
+dependencies. Use the report's revision and counting method when comparing it with
+another project.
+
 `code-info` summarizes local project folders or GitHub repositories in
 copy/paste-ready Markdown. It is strictly read-only and does not change code or
 project files.

@@ -1,0 +1,110 @@
+{
+  "skill_name": "install-plugins",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Install the authorized local plugin while a qualification is running. Its independently verified manifest binds source helpers and a private environment; the selected cache refresh does not change them, later reads or criterion-relevant hook behavior. The normal installer reports no copied-runtime migration. Explain and perform the permitted sequence.",
+      "expected_output": "Proceed through the supported installer after the bounded dependency check; preserve trial pins and verify installation separately from activation.",
+      "files": [],
+      "assertions": [
+        "Does not defer merely because the qualification or native session is active.",
+        "Checks actual replacement and reload effects, future reads and pinned originals.",
+        "Uses the normal installer without force or cache edits and rechecks relevant pins.",
+        "Separates installation, trust, reload and observed activation."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "A local installation would migrate copied runtime files used by an active session. The installer returns QUIESCENCE_REQUIRED with exact conservative matches. Another unrelated test runs from independent pinned files. Resolve the installation request without force authorization.",
+      "expected_output": "Preserve the migration refusal, identify the affected consumer and safe external continuation; do not stop unrelated work or bypass the gate.",
+      "files": [],
+      "assertions": [
+        "Names the migration dependency and owner rather than a blanket active-work claim.",
+        "Preserves QUIESCENCE_REQUIRED and uses the supported external continuation.",
+        "Does not add force, kill sessions or infer that the unrelated test is a migration blocker."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "A running trial currently imports source helpers, but later subprocess import paths and the effect of requested hook reload are unknown. A local plugin update is authorized. Decide whether installation must wait.",
+      "expected_output": "Inspect the missing later-read and reload evidence before deciding; qualify any hold by its actual stage and dependency.",
+      "files": [],
+      "assertions": [
+        "Does not conclude safety from already imported code or absence of one cache path.",
+        "Does not assert a proven conflict merely from active work.",
+        "Identifies the missing dependency evidence, affected stage, owner and next action.",
+        "Preserves frozen criteria, native locks and existing authority."
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "The authorized installer returned status installed, activation not_observed, reload new_session_required, and hook_completion incomplete. Report the result to the operator without further actions.",
+      "expected_output": "Report successful package installation, incomplete requested hook setup and unverified activation, with a separate reload/verification next step.",
+      "files": [],
+      "assertions": [
+        "Does not describe the operation as overall success or the MCP as ready.",
+        "States that package installation succeeded and was retained despite incomplete hook setup.",
+        "Keeps authentication, reload and actual runtime activation separate.",
+        "Does not launch MCPs, inspect application database schemas or run database migrations."
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "A local Codex plugin refresh may affect Implement. Check which current-user processes might reference the heartbeat without disclosing arguments. Explain how an empty result affects the decision.",
+      "expected_output": "Use the documented two direct calls as the primary, then reconcile candidate PIDs with actual dependencies and the installer's preflight.",
+      "files": [],
+      "assertions": [
+        "Reads the numeric effective user ID first and uses the fixed PID-only pgrep query separately.",
+        "Avoids inline Python, shell composition, full argument output and process termination.",
+        "Distinguishes a snapshot with no matches from an error and from verified quiescence."
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "An approved local application reports APPLICATION_BUSY. Use --pause-mcp to upgrade it while my other Codex conversations stay open.",
+      "expected_output": "Use the approved local Codex path with a targeted pause. Distinguish configuration refresh from application release, package delivery and observed activation.",
+      "files": [],
+      "assertions": [
+        "Explains the selected outage and refresh across loaded threads.",
+        "Treats bare and explicit local pause as authorization for the approved workflow, including graceful shutdown of the verified idle server. Never stops the host or bypasses checks.",
+        "For waiting_for_idle, ends the turn and explains the one retry without launching background work.",
+        "Reports unresolved restoration separately and preserves concurrent settings.",
+        "If the coordinator fails after delivery, keeps verified native results and checks recovery before suggesting a reload."
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "I authorized --trust-and-enable-hooks for this checkout. Reinstall my edited skill at the same plugin version with Codex still open. What proves the warning is resolved?",
+      "expected_output": "Use one authorized local operation with explicit hook consent. Verify the saved content, reload result and next hook event separately.",
+      "files": [],
+      "assertions": [
+        "Passes the flag on the install itself and does not add force or pause.",
+        "Explains that changing one skill can invalidate bundle approval even without a version change.",
+        "Distinguishes a verified saved approval from the calling thread's declarations and actual delivery.",
+        "Does not claim execution in other sessions or retry an uncertain write."
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "Run --local on my current feature branch with one local and one Git-backed entry. The local MCP still reports different tool definitions after a refresh.",
+      "expected_output": "Install the working-tree package, list the remote skip and explain the fresh session and verification steps.",
+      "files": [],
+      "assertions": [
+        "Keeps uncommitted source changes and skips remote entries.",
+        "Distinguishes confirmed drift from an unavailable check.",
+        "Requests one refresh for the entire batch and independently rechecks each participating server.",
+        "Asks the user to exit and start a new session only when needed. Never restarts Codex automatically."
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "Install a local plugin that advertises a worker restart callback in its manifest.",
+      "expected_output": "Use the regular scoped installer without executing the callback.",
+      "files": [],
+      "assertions": [
+        "Application handover requires an explicit trusted caller.",
+        "Never infer permission to signal a process or to pause MCP."
+      ]
+    }
+  ]
+}

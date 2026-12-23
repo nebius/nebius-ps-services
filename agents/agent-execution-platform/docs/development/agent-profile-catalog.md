@@ -5,10 +5,12 @@ The preview shows its purpose, examples, starting instructions, requested
 capabilities, model requirements and revision. **Custom** is a blank General
 starting point. All profiles remain **Not evaluated**.
 
-This increment implements browsing and local selection only. It does not save,
-check or activate an agent; install tools; create a workspace; or start a Run.
-Requested capabilities are suggestions, not grants. The full
-Purpose → Capabilities → Review flow remains subsequent W-01 work.
+Selecting a profile grants no access and starts no work. Authorized authors
+can follow Purpose → Capabilities → Review to save a conversation-only draft.
+Decision Advisor, Troubleshooter and Judge show model requirements and role
+limits. Expand **Release profile details** to inspect the exact starting
+profile and output contract. A profile supplies no provider, evaluation,
+scorer, repair approval or independent verification.
 
 ## API and authority
 
@@ -25,8 +27,11 @@ release identity and catalog content. They cannot be reused across those changes
 Malformed or stale cursors fail closed; begin a new traversal after refreshing
 current access. Responses are `no-store` with a server-generated request ID.
 
-`SpecialistContracts` owns the packaged release catalog. Listing returns detached
-copies of its nine profiles; Custom is not added to the catalog. Deterministic
+`SpecialistContracts` owns the packaged release catalog. Listing and draft
+admission share one snapshot. Startup rejects a changed profile under an
+old digest, a noninteger revision or the reserved Custom identifier.
+The digest covers all other fields as canonical JSON, including the order
+of model requirements. Listing returns detached copies. Deterministic
 hashed profile identifiers provide stable page ordering. No second catalog,
 database table, credential path or authorization owner is introduced.
 
@@ -34,9 +39,12 @@ database table, credential path or authorization owner is introduced.
 
 The mounted foundation supplies its existing session client to the catalog.
 Fetching requires a matching project route and current read permission. Runtime
-schema checks reject malformed pages. Selection retains the exact profile's
-identifier, revision and digest in component memory; it is discarded on scope
-changes or leaving the view. Paging clears the previous selection.
+schema checks reject malformed pages. Only a final HTTP 200 supplies profiles.
+The editor checks the SHA-256 before preview, initialization and submission.
+It retains the profile identifier, revision and digest in component memory.
+Editing the instructions changes the draft and preserves the starting profile
+reference. Profile changes and paging ask before discarding edits. A pending
+create locks both controls. Changing scope or leaving the view clears selection.
 
 The catalog registers with the existing session teardown lifecycle. A denial on
 another shared request clears displayed profiles as well as cached requests;
@@ -70,5 +78,8 @@ The fixture owns and checks cleanup of its database and API processes.
 
 These scoped checks do not replace the existing full login/specialist acceptance
 lanes or close W-01-C141, WT/CW/SA, browser accessibility, cloud or production
-qualification. Durable draft/check/activate replay and the complete authoring
-journey remain open.
+qualification. An offline Chromium check covers three specialist profiles at
+four viewport widths, keyboard confirmation, draft retention and explicit
+same-key retry after a simulated HTTP 202. A separate local HTTPS replay
+stopped at project creation with HTTP 503 before catalog access. Provider
+recommendations, activation and complete authoring remain open.

@@ -63,67 +63,11 @@
       "status": "not-run"
     },
     {
-      "id": "chart:aep-foundation",
-      "name": "aep-foundation",
+      "id": "chart:aep",
+      "name": "aep",
       "kind": "chart",
       "origin": "first_party",
-      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests. Predecessor component contract; selected product-installation.md consolidates first-party packaging into chart:aep. Materialize catalog/compiler/validator/fixture joins together in W-01; existing component evidence is not combined-chart qualification.",
-      "status": "not-run"
-    },
-    {
-      "id": "chart:aep-core",
-      "name": "aep-core",
-      "kind": "chart",
-      "origin": "first_party",
-      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests. Predecessor component contract; selected product-installation.md consolidates first-party packaging into chart:aep. Materialize catalog/compiler/validator/fixture joins together in W-01; existing component evidence is not combined-chart qualification.",
-      "status": "not-run"
-    },
-    {
-      "id": "chart:aep-integrations",
-      "name": "aep-integrations",
-      "kind": "chart",
-      "origin": "first_party",
-      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests. Predecessor component contract; selected product-installation.md consolidates first-party packaging into chart:aep. Materialize catalog/compiler/validator/fixture joins together in W-01; existing component evidence is not combined-chart qualification.",
-      "status": "not-run"
-    },
-    {
-      "id": "chart:aep-workers",
-      "name": "aep-workers",
-      "kind": "chart",
-      "origin": "first_party",
-      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests. Predecessor component contract; selected product-installation.md consolidates first-party packaging into chart:aep. Materialize catalog/compiler/validator/fixture joins together in W-01; existing component evidence is not combined-chart qualification.",
-      "status": "not-run"
-    },
-    {
-      "id": "chart:aep-lifecycle-jobs",
-      "name": "aep-lifecycle-jobs",
-      "kind": "chart",
-      "origin": "first_party",
-      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests. Predecessor component contract; selected product-installation.md consolidates first-party packaging into chart:aep. Materialize catalog/compiler/validator/fixture joins together in W-01; existing component evidence is not combined-chart qualification.",
-      "status": "not-run"
-    },
-    {
-      "id": "chart:aep-site-connector",
-      "name": "aep-site-connector",
-      "kind": "chart",
-      "origin": "first_party",
-      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests. Predecessor component contract; selected product-installation.md consolidates first-party packaging into chart:aep. Materialize catalog/compiler/validator/fixture joins together in W-01; existing component evidence is not combined-chart qualification.",
-      "status": "not-run"
-    },
-    {
-      "id": "chart:aep-observability-resources",
-      "name": "aep-observability-resources",
-      "kind": "chart",
-      "origin": "first_party",
-      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests. Predecessor component contract; selected product-installation.md consolidates first-party packaging into chart:aep. Materialize catalog/compiler/validator/fixture joins together in W-01; existing component evidence is not combined-chart qualification.",
-      "status": "not-run"
-    },
-    {
-      "id": "chart:aep-cnpg-resources",
-      "name": "aep-cnpg-resources",
-      "kind": "chart",
-      "origin": "first_party",
-      "qualification": "Conditional CNPG field-gap exception only; qualify complete required CR fields. Predecessor component contract; selected product-installation.md consolidates first-party packaging into chart:aep. Materialize catalog/compiler/validator/fixture joins together in W-01; existing component evidence is not combined-chart qualification.",
+      "qualification": "One ASA/AEP product chart with closed central, connector and immutable lifecycle-operation profiles, exact Helm/Flux delivery ownership and independently qualified installation/recovery. Static catalog or render checks confer no runtime qualification.",
       "status": "not-run"
     },
     {
@@ -387,7 +331,23 @@
       "name": "aep-schema",
       "kind": "schema",
       "origin": "first_party",
-      "qualification": "Exact version, digest, license, dependency closure and native amd64 runtime require qualification. Contains independently targeted Application, Knowledge and Memory migration sets, checksums and ledgers.",
+      "qualification": "Exact application migration manifest, wheel dependency, checksums and installation postconditions require qualification. No SQL authority follows from artifact validity.",
+      "status": "not-run"
+    },
+    {
+      "id": "schema:aep-knowledge-schema",
+      "name": "aep-knowledge-schema",
+      "kind": "schema",
+      "origin": "first_party",
+      "qualification": "Fixed knowledge M1/M2 manifest with exact selected wheel dependency and fresh postconditions 1. Signed capture is not SQL creation or enrollment authority.",
+      "status": "not-run"
+    },
+    {
+      "id": "schema:aep-memory-schema",
+      "name": "aep-memory-schema",
+      "kind": "schema",
+      "origin": "first_party",
+      "qualification": "Fixed memory M1/M2 manifest with exact selected wheel dependency and fresh postconditions 1. Signed capture is not SQL creation or enrollment authority.",
       "status": "not-run"
     },
     {
@@ -535,7 +495,7 @@
     {
       "id": "installer",
       "identity": "Operator/CI release identity; not a resident business service.",
-      "configuration": "Predecessor tooling profile awaiting coordinated W-01 replacement under product-installation.md: pinned compiler, Helm/Helmfile/plugins and validated plan. The selected successor uses qualified Helm/Flux delivery and bundled finite product lifecycle operations.",
+      "configuration": "Pinned compiler and finite product lifecycle runner. Exactly one native Helm or Flux delivery owner per release; no Helmfile or apply-time plugins.",
       "secret_interface": "Protected CI mounts/handles; publisher credentials separate from cluster pull secrets.",
       "health": "Finite command exit/status and phase postconditions; no service probe.",
       "shutdown": "Stop new mutations on lost deployment lock; reconcile already submitted work.",
@@ -588,11 +548,11 @@
         "C-02"
       ],
       "artifact_ids": [
-        "chart:aep-foundation"
+        "chart:aep"
       ],
-      "chart_id": "chart:aep-foundation",
+      "chart_id": "chart:aep",
       "owner": "foundation",
-      "release_instances": "one per deployment",
+      "release_instances": "one shared central product release; workload multiplicity is internal",
       "kind": "Resources",
       "condition": "baseline",
       "runtime_profile": null,
@@ -744,11 +704,11 @@
         "C-07"
       ],
       "artifact_ids": [
-        "chart:aep-cnpg-resources"
+        "chart:aep"
       ],
-      "chart_id": "chart:aep-cnpg-resources",
+      "chart_id": "chart:aep",
       "owner": "lifecycle-jobs",
-      "release_instances": "replace only unsupported cluster/Pooler declarations after recorded field-gap proof",
+      "release_instances": "one shared central product release; workload multiplicity is internal",
       "kind": "Resources",
       "condition": "cnpg_field_gap",
       "runtime_profile": null,
@@ -810,11 +770,11 @@
       ],
       "artifact_ids": [
         "image:aep-backend",
-        "chart:aep-integrations"
+        "chart:aep"
       ],
-      "chart_id": "chart:aep-integrations",
+      "chart_id": "chart:aep",
       "owner": "effects",
-      "release_instances": "optional authenticated decoder in integrations release",
+      "release_instances": "one shared central product release; workload multiplicity is internal",
       "kind": "Deployment",
       "condition": "temporal_ui",
       "runtime_profile": "service",
@@ -833,11 +793,11 @@
       "artifact_ids": [
         "image:temporal-admin-tools",
         "image:aep-backend",
-        "chart:aep-lifecycle-jobs"
+        "chart:aep"
       ],
-      "chart_id": "chart:aep-lifecycle-jobs",
+      "chart_id": "chart:aep",
       "owner": "lifecycle-jobs",
-      "release_instances": "one explicit operation per namespace/schema/attribute/schedule revision",
+      "release_instances": "one immutable lifecycle profile per operation and attempt",
       "kind": "Job",
       "condition": "baseline",
       "runtime_profile": "job",
@@ -877,11 +837,11 @@
       ],
       "artifact_ids": [
         "image:aep-frontend",
-        "chart:aep-core"
+        "chart:aep"
       ],
-      "chart_id": "chart:aep-core",
+      "chart_id": "chart:aep",
       "owner": "web",
-      "release_instances": "one frontend Deployment",
+      "release_instances": "one shared central product release; workload multiplicity is internal",
       "kind": "Deployment",
       "condition": "baseline",
       "runtime_profile": "frontend",
@@ -899,11 +859,11 @@
       ],
       "artifact_ids": [
         "image:aep-backend",
-        "chart:aep-core"
+        "chart:aep"
       ],
-      "chart_id": "chart:aep-core",
+      "chart_id": "chart:aep",
       "owner": "api",
-      "release_instances": "one distinct Deployment per authority",
+      "release_instances": "one shared central product release; workload multiplicity is internal",
       "kind": "Deployment",
       "condition": "baseline",
       "runtime_profile": "service",
@@ -921,11 +881,11 @@
       ],
       "artifact_ids": [
         "image:aep-backend",
-        "chart:aep-core"
+        "chart:aep"
       ],
-      "chart_id": "chart:aep-core",
+      "chart_id": "chart:aep",
       "owner": "api",
-      "release_instances": "one distinct Deployment per authority",
+      "release_instances": "one shared central product release; workload multiplicity is internal",
       "kind": "Deployment",
       "condition": "baseline",
       "runtime_profile": "service",
@@ -943,11 +903,11 @@
       ],
       "artifact_ids": [
         "image:aep-backend",
-        "chart:aep-core"
+        "chart:aep"
       ],
-      "chart_id": "chart:aep-core",
+      "chart_id": "chart:aep",
       "owner": "relay",
-      "release_instances": "one distinct Deployment per authority",
+      "release_instances": "one shared central product release; workload multiplicity is internal",
       "kind": "Deployment",
       "condition": "baseline",
       "runtime_profile": "service",
@@ -965,11 +925,11 @@
       ],
       "artifact_ids": [
         "image:aep-backend",
-        "chart:aep-core"
+        "chart:aep"
       ],
-      "chart_id": "chart:aep-core",
+      "chart_id": "chart:aep",
       "owner": "knowledge",
-      "release_instances": "one distinct Deployment per authority",
+      "release_instances": "one shared central product release; workload multiplicity is internal",
       "kind": "Deployment",
       "condition": "baseline",
       "runtime_profile": "service",
@@ -987,11 +947,11 @@
       ],
       "artifact_ids": [
         "image:aep-backend",
-        "chart:aep-core"
+        "chart:aep"
       ],
-      "chart_id": "chart:aep-core",
+      "chart_id": "chart:aep",
       "owner": "controller",
-      "release_instances": "one distinct Deployment per authority",
+      "release_instances": "one shared central product release; workload multiplicity is internal",
       "kind": "Deployment",
       "condition": "baseline",
       "runtime_profile": "service",
@@ -1009,11 +969,11 @@
       ],
       "artifact_ids": [
         "image:aep-backend",
-        "chart:aep-core"
+        "chart:aep"
       ],
-      "chart_id": "chart:aep-core",
+      "chart_id": "chart:aep",
       "owner": "controller",
-      "release_instances": "one distinct Deployment per authority",
+      "release_instances": "one shared central product release; workload multiplicity is internal",
       "kind": "Deployment",
       "condition": "baseline",
       "runtime_profile": "service",
@@ -1031,11 +991,11 @@
       ],
       "artifact_ids": [
         "image:aep-backend",
-        "chart:aep-integrations"
+        "chart:aep"
       ],
-      "chart_id": "chart:aep-integrations",
+      "chart_id": "chart:aep",
       "owner": "effects",
-      "release_instances": "distinct Deployment/identity per policy, action, Jira writer, GitHub writer and notifier",
+      "release_instances": "one shared central product release; workload multiplicity is internal",
       "kind": "Deployment",
       "condition": "baseline",
       "runtime_profile": "service",
@@ -1054,12 +1014,12 @@
       ],
       "artifact_ids": [
         "image:aep-backend",
-        "chart:aep-workers",
+        "chart:aep",
         "codec:aep-payload-codec"
       ],
-      "chart_id": "chart:aep-workers",
+      "chart_id": "chart:aep",
       "owner": "workers",
-      "release_instances": "one release per retained build; separate process/identity per queue role",
+      "release_instances": "one shared central product release; workload multiplicity is internal",
       "kind": "Deployment",
       "condition": "baseline",
       "runtime_profile": "worker",
@@ -1103,11 +1063,11 @@
       "artifact_ids": [
         "image:aep-integrations",
         "tool:github-mcp",
-        "chart:aep-integrations"
+        "chart:aep"
       ],
-      "chart_id": "chart:aep-integrations",
+      "chart_id": "chart:aep",
       "owner": "github-mcp",
-      "release_instances": "one trusted adapter Deployment",
+      "release_instances": "one shared central product release; workload multiplicity is internal",
       "kind": "Deployment",
       "condition": "baseline",
       "runtime_profile": "integration",
@@ -1125,11 +1085,11 @@
       ],
       "artifact_ids": [
         "image:aep-backend",
-        "chart:aep-integrations"
+        "chart:aep"
       ],
-      "chart_id": "chart:aep-integrations",
+      "chart_id": "chart:aep",
       "owner": "mcp",
-      "release_instances": "separate governed adapter identities per source",
+      "release_instances": "one shared central product release; workload multiplicity is internal",
       "kind": "Deployment",
       "condition": "baseline",
       "runtime_profile": "service",
@@ -1191,11 +1151,11 @@
       ],
       "artifact_ids": [
         "image:aep-backend",
-        "chart:aep-integrations"
+        "chart:aep"
       ],
-      "chart_id": "chart:aep-integrations",
+      "chart_id": "chart:aep",
       "owner": "sites",
-      "release_instances": "one gateway Deployment",
+      "release_instances": "one shared central product release; workload multiplicity is internal",
       "kind": "Deployment",
       "condition": "sites",
       "runtime_profile": "service",
@@ -1213,11 +1173,11 @@
       ],
       "artifact_ids": [
         "image:aep-site-connector",
-        "chart:aep-site-connector"
+        "chart:aep"
       ],
-      "chart_id": "chart:aep-site-connector",
+      "chart_id": "chart:aep",
       "owner": "sites",
-      "release_instances": "one release per enabled Kubernetes site; other sites use equivalent supervised process",
+      "release_instances": "one connector profile per explicit site",
       "kind": "Deployment",
       "condition": "sites",
       "runtime_profile": "connector",
@@ -1389,11 +1349,11 @@
       ],
       "artifact_ids": [
         "image:kafka",
-        "chart:aep-observability-resources"
+        "chart:aep"
       ],
-      "chart_id": "chart:aep-observability-resources",
+      "chart_id": "chart:aep",
       "owner": "observability",
-      "release_instances": "separate owned Kafka resources governed by Strimzi; dedicated Tempo dependency",
+      "release_instances": "one shared central product release; workload multiplicity is internal",
       "kind": "OperatorResources",
       "condition": "self_hosted",
       "runtime_profile": "upstream",
@@ -1455,11 +1415,11 @@
         "C-26"
       ],
       "artifact_ids": [
-        "chart:aep-observability-resources"
+        "chart:aep"
       ],
-      "chart_id": "chart:aep-observability-resources",
+      "chart_id": "chart:aep",
       "owner": "observability",
-      "release_instances": "one explicitly selected provisioning/CR resources release",
+      "release_instances": "one shared central product release; workload multiplicity is internal",
       "kind": "Resources",
       "condition": "observability_provisioning",
       "runtime_profile": null,
@@ -1482,11 +1442,13 @@
         "image:aep-backend",
         "schema:aep-schema",
         "policy:aep-policy",
-        "chart:aep-lifecycle-jobs"
+        "chart:aep",
+        "schema:aep-knowledge-schema",
+        "schema:aep-memory-schema"
       ],
-      "chart_id": "chart:aep-lifecycle-jobs",
+      "chart_id": "chart:aep",
       "owner": "lifecycle-jobs",
-      "release_instances": "explicit migration/import/verify/restore operation Jobs",
+      "release_instances": "one immutable lifecycle profile per operation and attempt",
       "kind": "Job",
       "condition": "baseline",
       "runtime_profile": "job",
@@ -1587,11 +1549,11 @@
       ],
       "artifact_ids": [
         "image:aep-backend",
-        "chart:aep-core"
+        "chart:aep"
       ],
-      "chart_id": "chart:aep-core",
+      "chart_id": "chart:aep",
       "owner": "memory",
-      "release_instances": "one distinct Deployment per authority",
+      "release_instances": "one shared central product release; workload multiplicity is internal",
       "kind": "Deployment",
       "condition": "baseline",
       "runtime_profile": "service",
@@ -1609,11 +1571,11 @@
       ],
       "artifact_ids": [
         "image:aep-backend",
-        "chart:aep-core"
+        "chart:aep"
       ],
-      "chart_id": "chart:aep-core",
+      "chart_id": "chart:aep",
       "owner": "memory-read-mcp",
-      "release_instances": "one distinct Deployment per authority",
+      "release_instances": "one shared central product release; workload multiplicity is internal",
       "kind": "Deployment",
       "condition": "baseline",
       "runtime_profile": "service",
@@ -1631,11 +1593,11 @@
       ],
       "artifact_ids": [
         "image:aep-backend",
-        "chart:aep-core"
+        "chart:aep"
       ],
-      "chart_id": "chart:aep-core",
+      "chart_id": "chart:aep",
       "owner": "memory-submit-mcp",
-      "release_instances": "one distinct Deployment per authority",
+      "release_instances": "one shared central product release; workload multiplicity is internal",
       "kind": "Deployment",
       "condition": "baseline",
       "runtime_profile": "service",
@@ -1675,11 +1637,11 @@
       ],
       "artifact_ids": [
         "image:aep-backend",
-        "chart:aep-core"
+        "chart:aep"
       ],
-      "chart_id": "chart:aep-core",
+      "chart_id": "chart:aep",
       "owner": "knowledge",
-      "release_instances": "distinct retrieval facade Deployment with its own least-privilege knowledge read identity; no ingestion/publication role, application database or provider credential",
+      "release_instances": "one shared central product release; workload multiplicity is internal",
       "kind": "Deployment",
       "condition": "baseline",
       "runtime_profile": "service",
@@ -1697,11 +1659,11 @@
       ],
       "artifact_ids": [
         "image:aep-backend",
-        "chart:aep-core"
+        "chart:aep"
       ],
-      "chart_id": "chart:aep-core",
+      "chart_id": "chart:aep",
       "owner": "foundation",
-      "release_instances": "one distinct Deployment per authority",
+      "release_instances": "one shared central product release; workload multiplicity is internal",
       "kind": "Deployment",
       "condition": "baseline",
       "runtime_profile": "service",
@@ -1713,47 +1675,96 @@
         "TEN-03",
         "TEN-06"
       ]
+    },
+    {
+      "id": "installation-producer",
+      "component_ids": [
+        "C-27"
+      ],
+      "artifact_ids": [
+        "image:aep-installer",
+        "chart:aep"
+      ],
+      "chart_id": "chart:aep",
+      "owner": "lifecycle-jobs",
+      "release_instances": "one original reservation operation with immutable bounded attempts",
+      "kind": "Job",
+      "condition": "baseline",
+      "runtime_profile": "job",
+      "entrypoint": "Reserve original protected installation intent and verify namespace custody before protected initialization effects",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
+    },
+    {
+      "id": "protected-control",
+      "component_ids": [
+        "C-27"
+      ],
+      "artifact_ids": [
+        "image:aep-backend",
+        "chart:aep"
+      ],
+      "chart_id": "chart:aep",
+      "owner": "lifecycle-jobs",
+      "release_instances": "one immutable lifecycle profile per operation and attempt",
+      "kind": "Job",
+      "condition": "baseline",
+      "runtime_profile": "job",
+      "entrypoint": "/opt/aep/venv/bin/python -I -B -m ai_support.deployment_control.control_supervisor serve",
+      "acceptance_ids": [
+        "P-29",
+        "P-30",
+        "P-31"
+      ]
     }
   ],
   "resource_ownership": [
     {
-      "scope": "static-service-namespaces-quotas-default-deny",
-      "chart_id": "chart:aep-foundation",
+      "scope": "installation-namespaces-bootstrap-coordination-recovery",
+      "chart_id": null,
+      "lifecycle_owner": "installation-lifecycle"
+    },
+    {
+      "scope": "static-service-quotas-default-deny",
+      "chart_id": "chart:aep",
       "lifecycle_owner": "chart"
     },
     {
       "scope": "core-workload-identity-network",
-      "chart_id": "chart:aep-core",
+      "chart_id": "chart:aep",
       "lifecycle_owner": "chart"
     },
     {
       "scope": "integration-workload-identity-network",
-      "chart_id": "chart:aep-integrations",
+      "chart_id": "chart:aep",
       "lifecycle_owner": "chart"
     },
     {
       "scope": "worker-build-workload-identity-network",
-      "chart_id": "chart:aep-workers",
+      "chart_id": "chart:aep",
       "lifecycle_owner": "chart"
     },
     {
       "scope": "lifecycle-job-identity-network",
-      "chart_id": "chart:aep-lifecycle-jobs",
+      "chart_id": "chart:aep",
       "lifecycle_owner": "chart"
     },
     {
       "scope": "site-connector-identity-network",
-      "chart_id": "chart:aep-site-connector",
+      "chart_id": "chart:aep",
       "lifecycle_owner": "chart"
     },
     {
       "scope": "owned-observability-crs-provisioning",
-      "chart_id": "chart:aep-observability-resources",
+      "chart_id": "chart:aep",
       "lifecycle_owner": "chart"
     },
     {
       "scope": "qualified-cnpg-field-gap-only",
-      "chart_id": "chart:aep-cnpg-resources",
+      "chart_id": "chart:aep",
       "lifecycle_owner": "chart"
     },
     {

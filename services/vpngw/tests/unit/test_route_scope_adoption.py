@@ -7,6 +7,7 @@ from dataclasses import replace
 
 import pytest
 from test_vm_ha_lifecycle import _missing_standby_state
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy.apply_diagnostics import PreparationBlocked
 from nebius_vpngw.deploy.vm_ha_lifecycle import VMHALifecycleStatus, _validate_successor
@@ -376,17 +377,16 @@ class TestRetainedRouteObservation:
 
         monkeypatch.setattr(v1, "RouteServiceClient", Client)
         monkeypatch.setattr(v1, "ListRoutesRequest", Request)
-        return route_manager.NebiusSDKRouteBackend(object())
+        return route_manager.NebiusSDKRouteBackend(cloud_client())
 
     @staticmethod
     def _page(table, *route_ids, next_page_token=""):
         from types import SimpleNamespace
 
+        from tests import observed
+
         return SimpleNamespace(
-            items=[
-                SimpleNamespace(metadata=SimpleNamespace(id=route, parent_id=table))
-                for route in route_ids
-            ],
+            items=[observed.route_message(id=route, parent_id=table) for route in route_ids],
             next_page_token=next_page_token,
         )
 
@@ -419,7 +419,7 @@ class TestRetainedRouteObservation:
 
         rows = _vm_ha_retained_route_rows(
             backend,
-            lambda route, table: {"route": route.metadata.id, "route_table_id": table},
+            lambda route, table: {"route": route.id, "route_table_id": table},
             retained_route_tables=("table-gone", "table-kept"),
             observed_tables=(),
         )
@@ -491,7 +491,7 @@ def test_destroyed_lifecycle_table_journal_is_history_not_authority(monkeypatch)
             generation=SimpleNamespace(logical_manifests=manifests),
         ),
     )
-    monkeypatch.setattr(inventory, "list_subnets_on", lambda *_a, **_k: ())
+    monkeypatch.setattr("nebius_vpngw.nebius.vpc.list_subnets_on", lambda *_a, **_k: ())
     import nebius_vpngw.deploy.vm_ha_routes as vm_ha_routes
 
     monkeypatch.setattr(
@@ -504,14 +504,14 @@ def test_destroyed_lifecycle_table_journal_is_history_not_authority(monkeypatch)
         _vm_ha_journal=SimpleNamespace(
             state=SimpleNamespace(status=VMHALifecycleStatus.DESTROYED, transaction=None)
         ),
-        _resolve_gateway_network=lambda *_a, **_k: (None, "network", "network", None),
+        _resolve_gateway_network=lambda *_a, **_k: (None, "network", "network"),
         _gateway_subnet_settings=lambda _spec: {"name": "gateway-subnet"},
     )
     # The destroyed gate must ignore the saved journal entirely. Plain VM-HA
     # still observes its tables (REQ-048), but the old enforced history
     # neither audits, nor demands its retained subnet, nor resumes.
     assert inventory.observe(
-        manager, None, spec, ["10.0.0.0/8"], allocation="vpcallocation-retained"
+        manager, cloud_client(), spec, ["10.0.0.0/8"], allocation="vpcallocation-retained"
     ) == {"targets": (), "plan": None, "audit": None, "sources": {}}
 
 

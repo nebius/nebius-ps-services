@@ -69,9 +69,11 @@ class NativeProfiles:
 
     def select(self):
         return (
-            "SELECT h.page_key,r.record FROM aep.native_profile_heads h "
+            "SELECT h.page_key,CASE WHEN d.operation_id IS NULL THEN r.record "
+            "ELSE r.record || jsonb_build_object('state','disabled') END FROM aep.native_profile_heads h "
             "JOIN aep.native_profile_revisions r USING "
             "(tenant_id,application_project_id,profile_id,environment_id,revision) "
+            "LEFT JOIN aep.native_profile_disablements d USING(tenant_id,application_project_id,profile_id) "
             "WHERE h.tenant_id=%s AND h.application_project_id=%s "
         )
 
@@ -108,11 +110,17 @@ class NativeProfiles:
             return
         row = self.db.execute(
             "SELECT record FROM aep.credential_connections WHERE tenant_id=%s "
-            "AND application_project_id=%s AND connection_id=%s",
+            "AND application_project_id=%s AND connection_id=%s FOR UPDATE",
             (self.tenant, self.project, value["connection_id"]),
         ).fetchone()
         if row is None:
             fail(404)
+        if self.db.execute(
+            "SELECT 1 FROM aep.connection_disconnections WHERE tenant_id=%s "
+            "AND application_project_id=%s AND connection_id=%s",
+            (self.tenant, self.project, value["connection_id"]),
+        ).fetchone():
+            fail(409)
         connection = row[0]
         if (
             connection["tenant_id"] != self.tenant
@@ -152,6 +160,12 @@ class NativeProfiles:
             if previous[0] != value["expected_revision"] or previous[0] == MAX_REVISION:
                 fail(409)
             if previous[1] != configuration["environment_id"]:
+                fail(409)
+            if self.db.execute(
+                "SELECT 1 FROM aep.native_profile_disablements WHERE tenant_id=%s "
+                "AND application_project_id=%s AND profile_id=%s",
+                (self.tenant, self.project, identity),
+            ).fetchone():
                 fail(409)
             revision = previous[0] + 1
         self.connection(configuration, identity)
@@ -237,10 +251,6 @@ def install_routes(app, domain, *, body, query, output, admitted_response, origi
         with domain.session(request, project, tenant, content=True) as (db, session, _):
             key = domain.mutation(request, session, "project.integrations.manage", origin)
             require(session, "project.credentials.manage")
-            if len(request.headers.getlist("idempotency-key")) != 1 or not re.fullmatch(
-                r"[A-Za-z0-9_-]{16,128}", key
-            ):
-                fail(422)
             service = NativeProfiles(db, domain, session)
             result = domain.admitted(
                 db,
@@ -302,3 +312,41 @@ def install_routes(app, domain, *, body, query, output, admitted_response, origi
         ):
             require(session, "project.integrations.manage")
             return output("NativeIntegrationProfile", NativeProfiles(db, domain, session).get(id))
+
+    @app.post(base + "/{id}/disable", operation_id="disable_nativeintegrationprofile")
+    async def disable(request: Request, tenant_id: str, application_project_id: str, id: str):
+        query(request)
+        validate_identity(id)
+        value = await body(request, "NativeResourceCommand")
+        validate_revision(value["expected_revision"])
+
+        def command():
+            from ai_support.native_profiles.disablement import (
+                OPERATION,
+                authorize_operation,
+                current_authority,
+                disable_profile,
+            )
+
+            with domain.session(request, application_project_id, tenant_id, content=True) as (
+                db,
+                session,
+                _,
+            ):
+                key = domain.mutation(request, session, "project.integrations.manage", origin)
+                require(session, "project.credentials.manage")
+                service = NativeProfiles(db, domain, session)
+                result = domain.admitted(
+                    db,
+                    session,
+                    key,
+                    OPERATION,
+                    request.url.path,
+                    value,
+                    lambda _: disable_profile(service, request, id, value),
+                    validate_after_lock=lambda: current_authority(service, request),
+                )
+                authorize_operation(service, request, result[1])
+            return admitted_response(result)
+
+        return await run_in_threadpool(command)

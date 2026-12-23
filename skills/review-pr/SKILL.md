@@ -1,6 +1,6 @@
 ---
 name: review-pr
-description: "Use only when explicitly asked to review a GitHub PR by --pr, number, URL, branch, or a bounded exact-label batch: coordinate code-review, safe repairs, checks and linked-issue assessment. Plain review never merges; combined review-and-merge delegates to merge-pr. For retained historical workflow bindings, inspect and report in chat only."
+description: "Use only when explicitly asked to review a GitHub PR by --pr, number, URL, branch, or a bounded exact-label batch: assess intent, research solutions, verify implementation and coordinate safe repairs, checks and linked issues. Plain review never merges; combined review-and-merge delegates to merge-pr. For retained historical workflow bindings, inspect and report in chat only."
 disable-model-invocation: true
 ---
 
@@ -53,7 +53,7 @@ Selection flags do not widen lifecycle authority.
 
 ## Agent Compatibility
 
-Use `$review-pr` in Codex, `/review-pr` in Claude Code, or
+Use `$skills:review-pr` in the Codex plugin, `$review-pr` in Codex, `/review-pr` in Claude Code, or
 `/skills:review-pr` in the Claude plugin. Dollar-prefixed skill examples
 refer to the same named skill on either host; use the native invocation syntax.
 Preserve the declared invocation policy, approvals and workflow ownership.
@@ -131,6 +131,10 @@ Do not load unrelated skills just because they exist.
 
 Route selectively like this:
 
+- `research`: required for significant technical decisions. Use
+  `system-design-rules` for architecture and `apply-security` for security risks.
+- `github-issues`: advise independently on linked issues. Use `troubleshoot`
+  for failed validation and `design` for contract-changing remediation.
 - `code-review`: always owns nested read-only analysis of the frozen complete
   base/head diff and affected callers/tests. Reuse analysis only from the same
   root operation at unchanged exact head/base; review-pr always refreshes
@@ -175,7 +179,9 @@ on an open PR. Use read-only observation or an already-authorized narrow
 completion capability; unavailable completion effects stay pending without a
 local bypass. A closure-only request uses only an existing authorized narrow
 completion capability, never broader `process` or a local bypass. For other
-selections, a read-only request dispatches `review`; an explicitly authorized full
+selections, use hosted `review` only with comment and label authority. Strict
+report-only requests use non-mutating observation and return a draft in chat.
+Never dispatch `review` or `process` for them. An explicitly authorized full
 lifecycle dispatches `process`. Never publish a local merge attestation or call
 the broker separately. In the isolated hosted agent, return findings and
 contribution/spec assessments through the supplied schema only. The controller
@@ -220,7 +226,12 @@ first; repair proven defects, then reconcile canonical specs before final review
    edits may permit repair. Missing branch-write access does not block an
    unchanged candidate; unknown evidence is not denial. Assess status-write
    permission separately and preserve enrolled credential ownership.
-3. Delegate complete frozen base-to-head diff analysis to nested read-only
+3. Follow the contribution assessment in order. Establish intent from complete
+   paginated PR, discussion and issue evidence. Separate accepted scope from
+   inference. Ask one material question if needed and continue independent work.
+   Use `$research` for significant decisions. Compare viable solutions fairly,
+   preserving equivalent contributor choices. Missing essential evidence makes
+   the decision inconclusive. Delegate complete frozen base-to-head diff analysis to nested read-only
    code-review (or reuse same-operation exact-head/base analysis). Inspect specs,
    fresh review comments, unresolved threads, checks and conflicts. For dependency
    updates, including major versions and Docker, review
@@ -236,7 +247,9 @@ first; repair proven defects, then reconcile canonical specs before final review
    Use only the returned execution root and exact PR head/base. Never copy caller
    dirt or local-only commits, switch the caller, or fall back to it if allocation
    fails. Candidate tests still require restricted execution separate from trusted
-   owner state. Then classify findings and implement safe, supported repairs
+   owner state. Trace callers outside the diff. Compare base and candidate,
+   including recovery, attribution and the cross-project integration matrix.
+   Then classify findings and implement safe, supported repairs
    when authorized and writable. Stop for semantic ambiguity, unsafe changes, unresolved human
    objections or unavailable validation. Do not guess a product decision.
 5. Delegate private-workspace checkout, commits, base synchronization and pushes
@@ -250,7 +263,11 @@ first; repair proven defects, then reconcile canonical specs before final review
    or blocked outcomes with evidence. Run relevant checks, then re-review the complete final diff and fresh remote
    head/base after each repair. No earlier review survives a changed head or base.
    A newly discovered unsafe finding stops the loop and returns a blocker.
-7. For an ordinary completion caller, require no unresolved findings, passing
+7. Refresh both revisions and human decisions before publication. Use the
+   [review template](assets/review-template.md) and repeated-review rules in
+   contribution assessment. Keep advice separate from required findings and
+   the passing attestation. Never publish on a strict report-only request.
+   For an ordinary completion caller, require no unresolved defects, passing
    validation/CI and no outstanding human requested changes or threads. Follow
    the Actions protocol reference from the installed merge-pr skill to post a
    structured COMMENT review on the exact head. Record its review ID, head/base
@@ -312,7 +329,7 @@ URLs, customer data, raw logs, or one-off local state.
   branch instead.
 - Use sibling skills selectively by changed surface; do not turn every PR review
   into a full-repo multi-skill pass.
-- Do not claim a PR is ready if checks are failing, conflicts remain, or review
+- Do not claim a PR is ready if mandatory checks are failing, conflicts remain, or review
   blockers are unresolved.
 - Do not claim conflicts are resolved unless the conflict-resolution commit was
   pushed to the PR branch or GitHub confirms the branch is mergeable after the
@@ -344,7 +361,9 @@ URLs, customer data, raw logs, or one-off local state.
 
 When using this skill:
 
-1. Review the PR against the base branch, or perform the selected terminal audit.
+1. Report intent, solution trade-offs and implementation evidence separately,
+   or perform the selected terminal audit. Distinguish local, CI, integration
+   and applicable live results. A failed mandatory gate prevents readiness.
 2. Identify whether the PR branch is same-repository, forked, writable, and
    safe to update.
    Report the preflight actor/identity, eligible/denied/unknown result and basis,

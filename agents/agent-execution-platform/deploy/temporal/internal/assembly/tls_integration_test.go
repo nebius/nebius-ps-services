@@ -18,10 +18,15 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/nebius/nebius-ps-services/agents/agent-execution-platform/deploy/temporal/internal/access"
+	commonpb "go.temporal.io/api/common/v1"
+	deploymentpb "go.temporal.io/api/deployment/v1"
+	enumspb "go.temporal.io/api/enums/v1"
+	taskqueuepb "go.temporal.io/api/taskqueue/v1"
 	workflowservice "go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/server/common/authorization"
 	"go.temporal.io/server/common/config"
@@ -29,16 +34,20 @@ import (
 	"go.temporal.io/server/common/metrics"
 	"go.temporal.io/server/common/namespace"
 	"go.temporal.io/server/common/rpc/encryption"
+	rpcinterceptor "go.temporal.io/server/common/rpc/interceptor"
 	"go.temporal.io/server/service/frontend"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/peer"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 )
 
-// These tests establish an in-memory TLS/provider/interceptor join. They do not
-// construct a Temporal server, start a listener or qualify its service wiring.
+// Provider tests use in-memory TLS. The poll test also starts an exactly owned
+// loopback gRPC listener. Neither constructs a Temporal server or a worker.
 type tlsTestCA struct {
 	cert *x509.Certificate
 	key  *ecdsa.PrivateKey
@@ -312,5 +321,198 @@ func TestFrontendTLSProviderAndInterceptor(t *testing.T) {
 				})
 			}
 		}
+	}
+}
+
+// Handlers only observe which real TLS peer reached them; they supply no identity
+// or authorization to the interceptor and do not implement Temporal polling.
+type tlsPollHandlers struct {
+	workflowservice.UnimplementedWorkflowServiceServer
+	calls atomic.Int64
+	peers chan string
+}
+
+func (h *tlsPollHandlers) observe(ctx context.Context) {
+	h.calls.Add(1)
+	digest := ""
+	if p, ok := peer.FromContext(ctx); ok {
+		if info, ok := p.AuthInfo.(credentials.TLSInfo); ok && info.State.HandshakeComplete && len(info.State.VerifiedChains) > 0 && len(info.State.PeerCertificates) > 0 {
+			digest = tlsLeafHash(info.State.PeerCertificates[0].Raw)
+		}
+	}
+	h.peers <- digest
+}
+func (h *tlsPollHandlers) PollWorkflowTaskQueue(ctx context.Context, _ *workflowservice.PollWorkflowTaskQueueRequest) (*workflowservice.PollWorkflowTaskQueueResponse, error) {
+	h.observe(ctx)
+	return &workflowservice.PollWorkflowTaskQueueResponse{}, nil
+}
+func (h *tlsPollHandlers) PollActivityTaskQueue(ctx context.Context, _ *workflowservice.PollActivityTaskQueueRequest) (*workflowservice.PollActivityTaskQueueResponse, error) {
+	h.observe(ctx)
+	return &workflowservice.PollActivityTaskQueueResponse{}, nil
+}
+
+func tlsWorkerGate(t *testing.T, firstLeaf, secondLeaf tlsTestLeaf) *access.Gate {
+	t.Helper()
+	binding := func(id string, leaf tlsTestLeaf) any {
+		return map[string]any{
+			"workload_id": id, "role": "worker", "namespace": "fixture-namespace",
+			"san": map[string]string{"kind": "dns", "value": id + ".fixture.invalid"}, "certificate_sha256": tlsLeafHash(leaf.der),
+			"worker_deployment_name": id + "-deployment", "worker_build_id": id + "-build", "release_digest": strings.Repeat("b", 64),
+		}
+	}
+	raw, err := json.Marshal(map[string]any{"schema_version": 1, "policy_id": "tls-poll-fixture", "deployment_id": "tls-fixture", "environment_id": "test", "bindings": []any{binding("worker-a", firstLeaf), binding("worker-b", secondLeaf)}})
+	if err != nil {
+		t.Fatal("synthetic policy encoding failed")
+	}
+	policy, err := access.Parse(raw, tlsLeafHash(raw))
+	if err != nil {
+		t.Fatal("synthetic policy rejected")
+	}
+	return access.New(policy)
+}
+
+func TestWorkerPollLoopbackTLS(t *testing.T) {
+	ca := newTLSCA(t)
+	serverLeaf := issueTLSLeaf(t, ca, "server.fixture.invalid", x509.ExtKeyUsageServerAuth)
+	firstLeaf := issueTLSLeaf(t, ca, "worker-a.fixture.invalid", x509.ExtKeyUsageClientAuth)
+	secondLeaf := issueTLSLeaf(t, ca, "worker-b.fixture.invalid", x509.ExtKeyUsageClientAuth)
+	unapprovedLeaf := issueTLSLeaf(t, ca, "unapproved.fixture.invalid", x509.ExtKeyUsageClientAuth)
+	roots := x509.NewCertPool()
+	roots.AddCert(ca.cert)
+	gate := tlsWorkerGate(t, firstLeaf, secondLeaf)
+	interceptor := tlsTestInterceptor(gate)
+	serverTLS := &tls.Config{Certificates: []tls.Certificate{serverLeaf.cert}, ClientCAs: roots, ClientAuth: tls.RequireAndVerifyClientCert, MinVersion: tls.VersionTLS12}
+	// Match the native frontend ordering: service-error conversion wraps authorization.
+	serviceErrors := rpcinterceptor.NewServiceErrorInterceptor(func() int { return 4096 }, metrics.NoopMetricsHandler, log.NewNoopLogger())
+	server := grpc.NewServer(grpc.Creds(credentials.NewTLS(serverTLS)), grpc.ChainUnaryInterceptor(serviceErrors.Intercept, interceptor.Intercept))
+	handlers := &tlsPollHandlers{peers: make(chan string, 128)}
+	workflowservice.RegisterWorkflowServiceServer(server, handlers)
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal("loopback listener failed")
+	}
+	address := listener.Addr().String()
+	done := make(chan error, 1)
+	go func() { done <- server.Serve(listener) }()
+	t.Cleanup(func() {
+		server.Stop()
+		listener.Close()
+		select {
+		case err := <-done:
+			if err != nil && !errors.Is(err, grpc.ErrServerStopped) {
+				t.Error("loopback server cleanup failed")
+			}
+		case <-time.After(3 * time.Second):
+			t.Error("loopback server did not join")
+		}
+		probe, err := net.DialTimeout("tcp", address, 100*time.Millisecond)
+		if err == nil {
+			probe.Close()
+			t.Error("owned loopback listener remained reachable")
+		}
+	})
+	for _, version := range []struct {
+		name  string
+		value uint16
+	}{{"TLS12", tls.VersionTLS12}, {"TLS13", tls.VersionTLS13}} {
+		t.Run(version.name, func(t *testing.T) {
+			clients := map[string]workflowservice.WorkflowServiceClient{}
+			for name, leaf := range map[string]tlsTestLeaf{"worker-a": firstLeaf, "worker-b": secondLeaf, "unapproved": unapprovedLeaf} {
+				conn, err := grpc.NewClient(address, grpc.WithTransportCredentials(credentials.NewTLS(&tls.Config{RootCAs: roots, ServerName: "server.fixture.invalid", Certificates: []tls.Certificate{leaf.cert}, MinVersion: version.value, MaxVersion: version.value})))
+				if err != nil {
+					t.Fatal("loopback client construction failed")
+				}
+				t.Cleanup(func() {
+					if err := conn.Close(); err != nil {
+						t.Error("loopback client cleanup failed")
+					}
+				})
+				clients[name] = workflowservice.NewWorkflowServiceClient(conn)
+			}
+			for _, method := range []string{"workflow", "activity"} {
+				for _, name := range []string{"matched_a", "matched_b", "spoof_identity", "spoof_deployment", "spoof_build", "spoof_all", "missing_options", "unversioned", "legacy_conflict", "nested_unknown", "wrong_namespace", "unapproved_peer", "sticky"} {
+					if name == "sticky" && method != "workflow" {
+						continue
+					}
+					t.Run(method+"/"+name, func(t *testing.T) {
+						id := "worker-a"
+						client := clients[id]
+						expectedLeaf := firstLeaf
+						if name == "matched_b" {
+							id = "worker-b"
+							client = clients[id]
+							expectedLeaf = secondLeaf
+						}
+						options := &deploymentpb.WorkerDeploymentOptions{DeploymentName: id + "-deployment", BuildId: id + "-build", WorkerVersioningMode: enumspb.WORKER_VERSIONING_MODE_VERSIONED}
+						legacy := &commonpb.WorkerVersionCapabilities{BuildId: id + "-build", DeploymentSeriesName: id + "-deployment", UseVersioning: true}
+						queue := &taskqueuepb.TaskQueue{Name: "fixture-queue", Kind: enumspb.TASK_QUEUE_KIND_NORMAL}
+						namespace := "fixture-namespace"
+						switch name {
+						case "spoof_identity":
+							id = "worker-b"
+						case "spoof_deployment":
+							options.DeploymentName = "worker-b-deployment"
+						case "spoof_build":
+							options.BuildId = "worker-b-build"
+						case "spoof_all":
+							id = "worker-b"
+							options.DeploymentName = "worker-b-deployment"
+							options.BuildId = "worker-b-build"
+							legacy.DeploymentSeriesName = "worker-b-deployment"
+							legacy.BuildId = "worker-b-build"
+						case "missing_options":
+							options = nil
+						case "unversioned":
+							options.WorkerVersioningMode = enumspb.WORKER_VERSIONING_MODE_UNVERSIONED
+						case "legacy_conflict":
+							legacy.BuildId = "worker-b-build"
+						case "nested_unknown":
+							options.ProtoReflect().SetUnknown([]byte{0xa0, 0x06, 0x01})
+						case "wrong_namespace":
+							namespace = "foreign"
+						case "unapproved_peer":
+							client = clients["unapproved"]
+						case "sticky":
+							queue.Name = "fixture-sticky"
+							queue.Kind = enumspb.TASK_QUEUE_KIND_STICKY
+							queue.NormalName = "fixture-queue"
+						}
+						ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+						defer cancel()
+						ctx = metadata.NewOutgoingContext(ctx, metadata.Pairs("authorization", "Bearer synthetic-forged", "workload-id", "worker-b", "worker-build-id", "worker-b-build"))
+						before := handlers.calls.Load()
+						var request proto.Message
+						var callErr error
+						if method == "workflow" {
+							r := &workflowservice.PollWorkflowTaskQueueRequest{Namespace: namespace, Identity: id, TaskQueue: queue, DeploymentOptions: options, WorkerVersionCapabilities: legacy, BinaryChecksum: legacy.BuildId}
+							request = r
+						} else {
+							request = &workflowservice.PollActivityTaskQueueRequest{Namespace: namespace, Identity: id, TaskQueue: queue, DeploymentOptions: options, WorkerVersionCapabilities: legacy}
+						}
+						original := proto.Clone(request)
+						switch r := request.(type) {
+						case *workflowservice.PollWorkflowTaskQueueRequest:
+							_, callErr = client.PollWorkflowTaskQueue(ctx, r)
+						case *workflowservice.PollActivityTaskQueueRequest:
+							_, callErr = client.PollActivityTaskQueue(ctx, r)
+						}
+						allowed := name == "matched_a" || name == "matched_b" || name == "sticky"
+						if allowed {
+							if callErr != nil || handlers.calls.Load() != before+1 {
+								t.Fatalf("matching TLS poll did not reach handler: %v", callErr)
+							}
+							if observed := <-handlers.peers; observed != tlsLeafHash(expectedLeaf.der) {
+								t.Fatal("handler observed wrong verified peer")
+							}
+						} else if status.Code(callErr) != codes.PermissionDenied || handlers.calls.Load() != before {
+							t.Fatalf("unbound TLS poll was not denied before handler: %v", callErr)
+						}
+						if !proto.Equal(request, original) {
+							t.Fatal("poll request mutated")
+						}
+					})
+				}
+			}
+		})
 	}
 }

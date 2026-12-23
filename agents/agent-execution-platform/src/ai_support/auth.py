@@ -17,6 +17,7 @@ from starlette.responses import RedirectResponse
 
 from ai_support.db.transaction import tenant_transaction
 from ai_support.domain import COOKIE, fail, identifier
+from ai_support.human_leases import HumanLeaseError, publish_created_oidc_session
 from ai_support.login_connections import derive_callback, public_options, require_login_ready
 from ai_support.login_credentials import CredentialBinding, SecretLocation
 from ai_support.login_freshness import OidcEvidence, ReauthenticationBinding, make_oidc_proof
@@ -28,6 +29,7 @@ from ai_support.login_identity import (
 from ai_support.oidc_jwks import JWKSCache
 from ai_support.oidc_profile import OIDCProfile
 from ai_support.security import digest, seal, unseal
+from ai_support.session_activity import issue_activity
 
 TRANSACTION_COOKIE = "__Host-aep-login"
 SENSITIVE = "sensitive_reauthentication"
@@ -63,6 +65,24 @@ def cookie(response, name, value, age):
     response.set_cookie(
         name, value, max_age=age, secure=True, httponly=True, samesite="lax", path="/"
     )
+
+
+def _session_times(signed_exp, validated_at):
+    """Preserve the verified integer token ceiling without float or endpoint overflow."""
+    if type(signed_exp) is not int:
+        fail(400)
+    try:
+        token_expires = datetime(1970, 1, 1, tzinfo=UTC) + timedelta(seconds=signed_exp)
+    except (ValueError, OverflowError):
+        fail(400)
+    if token_expires <= validated_at:
+        fail(400)
+    expires = (
+        token_expires
+        if token_expires - validated_at <= timedelta(seconds=3600)
+        else validated_at + timedelta(seconds=3600)
+    )
+    return token_expires, expires
 
 
 class Authentication:
@@ -524,14 +544,7 @@ class Authentication:
                 if active != configuration:
                     fail(401)
                 now = datetime.now(UTC)
-                try:
-                    expires = datetime.fromtimestamp(
-                        min(claims["exp"], now.timestamp() + 3600), UTC
-                    )
-                except (ValueError, OverflowError, OSError):
-                    fail(400)
-                if expires <= now:
-                    fail(400)
+                token_expires, expires = _session_times(claims["exp"], now)
                 self.ready(tenant, provider, active, now=now)
                 self.check_transaction(
                     transaction,
@@ -600,6 +613,18 @@ class Authentication:
                         ),
                     ),
                 )
+                issue_activity(db, tenant, digest(bearer), now, expires)
+                try:
+                    publish_created_oidc_session(
+                        db,
+                        self.domain,
+                        session_hash=digest(bearer),
+                        source_transaction_hash=digest(state),
+                        source_purpose=transaction["purpose"],
+                        original_id_token_expires_at=token_expires,
+                    )
+                except HumanLeaseError as error:
+                    fail(400 if error.code == "expired" else 503)
             result = RedirectResponse("/", status_code=303)
             result.delete_cookie(
                 TRANSACTION_COOKIE, path="/", secure=True, httponly=True, samesite="lax"

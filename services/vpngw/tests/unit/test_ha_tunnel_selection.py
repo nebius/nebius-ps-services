@@ -680,6 +680,38 @@ def test_unchanged_failback_requires_fresh_active_evidence(tmp_path, mode, failu
     assert effects.calls == []
 
 
+@pytest.mark.parametrize("mode", ["static", "bgp"])
+def test_unchanged_verification_discards_sample_after_authority_loss(tmp_path, mode):
+    """R8-5: active authority must still hold after each unchanged observation."""
+    effects = Effects()
+    path = tmp_path / "state"
+    selector = TunnelController(config(mode), path, effects)
+    operation_id = selector.request("failback", "preferred", AUTH, 100)
+    selector.tick(AUTH, 101)
+    assert selector.state["operation"]["phase"] == "verify-unchanged"
+    assert selector.state["operation"]["successes"] == 1
+    verify = effects.verify
+    calls = []
+    # BGP health is sampled once before the operation's own observation.
+    operation_call = 2 if mode == "bgp" else 1
+
+    def fenced_during_observation(policy, target):
+        calls.append(target)
+        observed = verify(policy, target)
+        if len(calls) == operation_call:
+            effects.active = lambda authority: False
+        return observed
+
+    effects.verify = fenced_during_observation
+    selector.tick(AUTH, 102)
+    operation = read_state(path)["operation"]
+    assert operation["id"] == operation_id
+    assert operation["phase"] == "verify-unchanged"
+    assert operation["successes"] == 0
+    assert len(calls) == operation_call
+    assert effects.calls == []
+
+
 def test_consumed_episode_rejects_healthy_manual_switch_without_fencing(tmp_path):
     effects = Effects()
     selector = TunnelController(config(), tmp_path / "state", effects)
@@ -1792,6 +1824,40 @@ def test_completed_unnamed_retry_does_not_toggle_path(tmp_path):
         selector.tick(AUTH, now)
     assert selector.state["selected"] == {"site": "backup"}
     assert submit_request(cfg, tmp_path, payload, now=106)["operation_id"] == first["operation_id"]
+    assert read_request(tmp_path) is None
+
+
+@pytest.mark.parametrize("target", [None, "preferred"])
+def test_completed_static_failback_retry_reports_same_operation(tmp_path, target):
+    """#335 keeps the Static completed-retry contract; only BGP failback re-verifies."""
+    from dataclasses import asdict
+
+    from nebius_vpngw.agent.vm_ha.tunnel_requests import read_request, submit_request
+    from nebius_vpngw.agent.vm_ha.tunnel_runtime import ControllerTunnelRuntime
+
+    cfg = request_config()
+    cfg["connections"][0]["routing_mode"] = "static"
+    effects = Effects()
+    runtime = object.__new__(ControllerTunnelRuntime)
+    runtime.state_dir = tmp_path
+    now = [100]
+    runtime.clock = lambda: now[0]
+    path = tmp_path / "tunnel-selection.json"
+    for verb, name in (("failover", "backup"), ("failback", target)):
+        payload = {"authority": asdict(AUTH), "verb": verb, "target": name}
+        receipt = submit_request(cfg, tmp_path, payload, now=now[0])
+        for _ in range(6):
+            now[0] += 1
+            selector = TunnelController(cfg, path, effects)
+            runtime._consume_request(selector, AUTH)
+            selector.tick(AUTH, now[0])
+        assert selector.state["operation"]["id"] == receipt["operation_id"]
+        assert selector.state["operation"]["phase"] == "succeeded"
+    assert selector.state["selected"].get("site", "preferred") == "preferred"
+    assert submit_request(cfg, tmp_path, payload, now=now[0]) == {
+        "operation_id": receipt["operation_id"],
+        "result": "succeeded",
+    }
     assert read_request(tmp_path) is None
 
 

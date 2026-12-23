@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ast
 import re
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -34,6 +35,43 @@ PROVIDER_TYPE = re.compile(
     r"ServiceAccount|Group|GroupMembership|AccessPermit|AuthPublicKey|NetworkInterface)Spec|"
     r"Rule(?:AccessAction|Protocol|Type|Ingress|Egress))"
 )
+RETIRED_HANDLES = frozenset({"sdk", "_sdk", "_require_sdk", "_provider", "over", "sdk_factory"})
+
+
+RAW_CLASSIFIERS = frozenset(
+    {
+        "_request_status",
+        "is_sdk_error",
+        "is_transport_error",
+        "nebius_request_error_code",
+        "nebius_request_error_code_is",
+        "is_nebius_request_error",
+        "_cloud_error_code",
+        "_cloud_error_cause",
+        "_is_gateway_read_error",
+    }
+)
+
+
+def _transport_helpers(root: Path) -> set[str]:
+    """Track functions accepting an SDK or generated service, including nested modules."""
+    helpers = set()
+    for path in root.rglob("*.py"):
+        relative = path.relative_to(root).with_suffix("")
+        if relative.name == "__init__":
+            relative = relative.parent
+        module = ".".join(("nebius", *relative.parts))
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in tree.body:
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            args = [*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs]
+            if any(arg.arg in {"sdk", "service", "endpoint"} for arg in args):
+                helpers.add(f"{module}.{node.name}")
+    return helpers
+
+
+TRANSPORT_HELPERS = _transport_helpers(NEBIUS_DIR)
 SDK_ONLY_MEMBERS = frozenset(
     {
         "get_authorization_provider",
@@ -73,9 +111,7 @@ GRPC_CHANNEL_FACTORIES = frozenset(
 GRPC_BINDINGS = frozenset({"unary_unary", "unary_stream", "stream_unary", "stream_stream"})
 SDK_FACTORIES = frozenset(
     {
-        "_build_sdk_client",
         "_get_client",
-        "_get_nebius_client",
         "_init_client",
         "allocation_service",
         "build_credentials_file_sdk",
@@ -154,8 +190,14 @@ def _is_sdk_module(module: str) -> bool:
 def _absolute_imports(node: ast.AST) -> list[tuple[str, str]]:
     if isinstance(node, ast.Import):
         return [(item.name, item.asname or item.name.split(".")[0]) for item in node.names]
-    if isinstance(node, ast.ImportFrom) and not node.level and node.module:
-        return [(f"{node.module}.{item.name}", item.asname or item.name) for item in node.names]
+    if isinstance(node, ast.ImportFrom) and node.module:
+        module = node.module
+        if node.level:
+            # Relative imports of our adapter must not be mistaken for the vendor SDK.
+            if module != "nebius" and not module.startswith("nebius."):
+                return []
+            module = f"nebius_vpngw.{module}"
+        return [(f"{module}.{item.name}", item.asname or item.name) for item in node.names]
     return []
 
 
@@ -315,9 +357,28 @@ class SourceAudit:
             return problems
         return []
 
+    def _exception_receiver(self, receiver: ast.AST) -> bool:
+        binding = _identifier(receiver)
+        if binding in {"exc", "error", "err", "cause", "__cause__", "provider_error"}:
+            return True
+        while receiver in self.parents:
+            receiver = self.parents[receiver]
+            if isinstance(receiver, ast.ExceptHandler) and receiver.name == binding:
+                return True
+        return False
+
+    def _raw_error_access(self, receiver: ast.AST, name: str | None) -> bool:
+        if name in RAW_CLASSIFIERS or name == "service_errors":
+            return True
+        return name in {"status", "details"} and self._exception_receiver(receiver)
+
     def _reflected_member(self, receiver: ast.AST, member: ast.AST) -> list[tuple[str, str]]:
         name = _literal_text(member)
-        if name and PROVIDER_TYPE.fullmatch(name):
+        if name and self._raw_error_access(receiver, name):
+            return [("raw classifier", name)]
+        if name in RETIRED_HANDLES:
+            return [("raw handle", name)]
+        if name and (name in PROTOBUF_TOKENS or PROVIDER_TYPE.fullmatch(name)):
             return [("provider type", name)]
         if name:
             qualified = f"{self._resolved_name(receiver)}.{name}"
@@ -340,6 +401,15 @@ class SourceAudit:
     def violations(self) -> list[Violation]:
         problems = []
         for node in ast.walk(self.tree):
+            if isinstance(node, ast.ImportFrom) and node.module:
+                module = node.module.removeprefix("nebius_vpngw.")
+                for alias in node.names:
+                    if alias.name in RAW_CLASSIFIERS:
+                        problems.append(Violation("raw classifier", alias.name, node.lineno))
+                    if f"{module}.{alias.name}" in TRANSPORT_HELPERS:
+                        problems.append(Violation("raw helper", alias.name, node.lineno))
+            if isinstance(node, ast.arg) and node.arg in {"sdk", "sdk_factory"}:
+                problems.append(Violation("raw handle", node.arg, node.lineno))
             if self.relative_path == ROUTE_MANAGER_PATH:
                 if isinstance(node, ast.ImportFrom) and node.module and "_pb2_grpc" in node.module:
                     problems.append(Violation("generated gRPC import", node.module, node.lineno))
@@ -355,8 +425,15 @@ class SourceAudit:
                 if imported in GRPC_CHANNEL_FACTORIES:
                     problems.append(Violation("gRPC channel", imported, node.lineno))
             if isinstance(node, ast.Call):
+                if isinstance(node.func, ast.Attribute) and node.func.attr == "code":
+                    if self._exception_receiver(node.func.value):
+                        problems.append(Violation("raw classifier", "code", node.lineno))
                 for kind, name in self._reflection(node):
                     problems.append(Violation(kind, name, node.lineno))
+            if isinstance(node, ast.Subscript) and _identifier(node.value) == "__dict__":
+                member = _literal_text(node.slice)
+                if member in RETIRED_HANDLES:
+                    problems.append(Violation("raw handle", member, node.lineno))
             if not isinstance(node, (ast.Attribute, ast.Name)) or not isinstance(
                 node.ctx, ast.Load
             ):
@@ -369,6 +446,14 @@ class SourceAudit:
                 problems.append(Violation("gRPC channel", qualified, node.lineno))
             if not isinstance(node, ast.Attribute):
                 continue
+            if self._raw_error_access(node.value, name):
+                problems.append(Violation("raw classifier", name, node.lineno))
+            if name in RETIRED_HANDLES or (
+                name == "cloud" and _identifier(node.value) in {"client", "_client"}
+            ):
+                problems.append(Violation("raw handle", name, node.lineno))
+            if qualified.removeprefix("nebius_vpngw.") in TRANSPORT_HELPERS:
+                problems.append(Violation("raw helper", name, node.lineno))
             if name in GRPC_BINDINGS:
                 problems.append(Violation("gRPC binding", name, node.lineno))
             if name == "wait" and self._known_handle(node.value, self.handles):
@@ -376,6 +461,24 @@ class SourceAudit:
             if (name in RPC_MEMBERS or name in STUB_MEMBERS) and self._raw_rpc(node):
                 problems.append(Violation("raw RPC", name, node.lineno))
         return problems
+
+
+def test_nested_transport_helpers_keep_their_full_module_path(tmp_path, monkeypatch):
+    nested = tmp_path / "vpc" / "internal"
+    nested.mkdir(parents=True)
+    (nested / "__init__.py").write_text("def lookup(service): pass\n", encoding="utf-8")
+    (nested / "reads.py").write_text("async def fetch(*, endpoint): pass\n", encoding="utf-8")
+    monkeypatch.setitem(globals(), "TRANSPORT_HELPERS", _transport_helpers(tmp_path))
+
+    audit = SourceAudit(
+        "from nebius_vpngw.nebius.vpc.internal import lookup as call\n"
+        "from ..nebius.vpc.internal import reads as readers\n"
+        "readers.fetch()\n"
+    )
+    assert {(v.kind, v.name) for v in audit.violations()} == {
+        ("raw helper", "lookup"),
+        ("raw helper", "fetch"),
+    }
 
 
 def test_only_nebius_package_dispatches_nebius_sdk_operations():
@@ -396,6 +499,9 @@ def test_only_nebius_package_dispatches_nebius_sdk_operations():
 @pytest.mark.parametrize(
     ("source", "kind", "name"),
     [
+        ('getattr(message, "HasField", None)', "provider type", "HasField"),
+        ('client.__dict__["_sdk"]', "raw handle", "_sdk"),
+        ('getattr(pkg.mutations, "MUTATIONS")', "provider type", "MUTATIONS"),
         ("import nebius.sdk as vendor", "SDK import", "nebius.sdk"),
         ("import os, nebius", "SDK import", "nebius"),
         (
@@ -427,8 +533,35 @@ def test_only_nebius_package_dispatches_nebius_sdk_operations():
             "provider type",
             "AuthPublicKeySpec",
         ),
+        (
+            "from ..nebius.errors import nebius_request_error_code as status",
+            "raw classifier",
+            "nebius_request_error_code",
+        ),
+        ("codes = [errors._request_status]", "raw classifier", "_request_status"),
+        ("return_value = exc.__cause__.status.code.name", "raw classifier", "status"),
+        ("getattr(error, 'sta' + 'tus').message", "raw classifier", "status"),
+        ("provider_error.code()", "raw classifier", "code"),
+        ("status.service_errors", "raw classifier", "service_errors"),
         ("callback = service.operation_service", "raw RPC", "operation_service"),
         ("service.list_by_account(request)", "raw RPC", "list_by_account"),
+        ("saved = owner.sdk", "raw handle", "sdk"),
+        ("client.cloud.compute", "raw handle", "cloud"),
+        ("getattr(owner, '_s' + 'dk')", "raw handle", "_sdk"),
+        ("def inject(sdk: Any): pass", "raw handle", "sdk"),
+        ("getattr(owner, '_require_sdk')()", "raw handle", "_require_sdk"),
+        ("from ..nebius.services import CloudServices as C\nwrap = C.over", "raw handle", "over"),
+        ("from ..nebius.vpc import get_route as read", "raw helper", "get_route"),
+        (
+            "from nebius_vpngw.nebius import compute as c\nreads = {'vm': c.get_instance}",
+            "raw helper",
+            "get_instance",
+        ),
+        (
+            "try: call()\nexcept Exception as failure: failure.status.code",
+            "raw classifier",
+            "status",
+        ),
         ("sdk.whoami()", "raw RPC", "whoami"),
         ("self.sdk.compute.instances.delete(request)", "raw RPC", "delete"),
         ("callback = raw_client.update", "raw RPC", "update"),
@@ -527,8 +660,7 @@ def test_unqualified_get_outside_the_route_manager_requires_sdk_evidence():
 
 def test_package_wrappers_journal_descriptors_and_local_mappings_are_allowed():
     source = """
-from ..nebius import sdk
-from ..nebius.allocations import get_allocation
+from ..nebius.client import NebiusClient, CliProfile
 from nebius_vpngw.nebius.mutations import MUTATIONS
 from grpc import StatusCode
 
@@ -541,50 +673,42 @@ record = {'request_type': 'CreateInstanceRequest'}
 verb = record.get('request_type')
 raw = {'value': 1}
 value = raw.get('value')
-client = sdk.build_operator_sdk_client(explicit_token=None)
-allocation = get_allocation(client, allocation_id='allocation')
+client = NebiusClient.open(CliProfile())
+allocation = client.vpc.get_allocation(allocation_id='allocation')
 mutation = MUTATIONS[verb]
-submit = mutation.bind(client)
-operation = submit(request)
-sdk.close_sdk(client)
+operation = client.operations.submit(request)
+client.close()
 """
     assert SourceAudit(source).violations() == []
 
 
 # --- SDK ownership: every owner outside the package is pinned ---------------------
 #
-# ``NebiusClient`` is the owner the package offers. The raw factories remain for
-# owners not yet migrated. A new SDK owner anywhere outside ``nebius/`` must be
-# added here deliberately, with its one-owner-per-thread/worker reasoning.
-SDK_OWNER_REFERENCES = frozenset(
+# All SDKs are owned by ``NebiusClient``. Raw factories stay inside ``nebius/``.
+# Each new construction site outside ``nebius/`` must be added here deliberately.
+RAW_SDK_FACTORY_REFERENCES = frozenset(
     {
         "build_credentials_file_sdk",
         "build_operator_sdk_client",
         "build_route_read_sdk",
-        "for_gateway",
-        "for_operator",
-        "for_route_reads",
     }
 )
-PINNED_SDK_OWNERS = frozenset(
+PINNED_SDK_OWNERS = Counter(
     {
-        # NebiusClient owners.
-        ("agent/ordinary_cloud_routes.py", "__init__", "for_gateway"),
-        ("agent/vm_ha/runtime.py", "build_identity_bound_sdk", "for_gateway"),
-        ("deploy/route_manager.py", "_open_read_client", "for_route_reads"),
-        ("deploy/vm_manager.py", "_get_nebius_client", "for_operator"),
-        ("support_bundle/worker.py", "cloud", "for_operator"),
-        ("vpngw_sa.py", "_init_client", "for_operator"),
-        # The gateway factory passed into NebiusClient.for_gateway by the controller.
-        ("agent/vm_ha/runtime.py", "build_identity_bound_sdk", "build_credentials_file_sdk"),
-        ("agent/vm_ha/runtime.py", "build_runtime_ports", "build_credentials_file_sdk"),
-        # Scoped raw-factory owners that close in their own finally block.
-        ("vm_ha_credentials.py", "preflight_vm_ha_credentials", "build_credentials_file_sdk"),
+        ("agent/ordinary_cloud_routes.py", "__init__", "NebiusClient.open"): 1,
+        # The no-boot-ID branch returns before the identity-bound branch.
+        ("agent/vm_ha/runtime.py", "build_identity_bound_client", "NebiusClient.open"): 2,
+        ("deploy/ordinary_route_rollback.py", "restore", "NebiusClient.open"): 1,
+        ("deploy/route_manager.py", "_open_read_client", "NebiusClient.open"): 1,
+        ("deploy/vm_manager.py", "_get_client", "NebiusClient.open"): 1,
+        ("support_bundle/worker.py", "cloud", "NebiusClient.open"): 1,
+        ("vm_ha_credentials.py", "_preflight_one", "NebiusClient.open"): 1,
+        ("vpngw_sa.py", "_init_client", "NebiusClient.open"): 1,
     }
 )
 
 
-def _sdk_owner_sites(source: str, relative: str) -> set[tuple[str, str, str]]:
+def _sdk_owner_sites(source: str, relative: str) -> Counter[tuple[str, str, str]]:
     tree = ast.parse(source)
     parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
 
@@ -595,43 +719,64 @@ def _sdk_owner_sites(source: str, relative: str) -> set[tuple[str, str, str]]:
                 return node.name
         return "<module>"
 
-    sites: set[tuple[str, str, str]] = set()
+    client_names = {"NebiusClient"}
     for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                if alias.name == "NebiusClient" and alias.asname:
+                    client_names.add(alias.asname)
+
+    sites: Counter[tuple[str, str, str]] = Counter()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.alias) and node.name in RAW_SDK_FACTORY_REFERENCES:
+            sites[relative, enclosing(node), node.name] += 1
         if isinstance(node, (ast.Name, ast.Attribute)) and isinstance(node.ctx, ast.Load):
-            if _identifier(node) in SDK_OWNER_REFERENCES:
-                sites.add((relative, enclosing(node), _identifier(node)))
-        if isinstance(node, ast.Call) and _identifier(node.func) == "NebiusClient":
-            sites.add((relative, enclosing(node), "NebiusClient"))
+            if (
+                isinstance(node, ast.Attribute)
+                and node.attr == "open"
+                and _identifier(node.value) in client_names
+            ):
+                sites[relative, enclosing(node), "NebiusClient.open"] += 1
+            if _identifier(node) in RAW_SDK_FACTORY_REFERENCES:
+                sites[relative, enclosing(node), _identifier(node)] += 1
+        if isinstance(node, ast.Call) and _identifier(node.func) in client_names:
+            sites[relative, enclosing(node), "NebiusClient"] += 1
     return sites
 
 
 def test_sdk_owners_outside_the_package_are_exactly_the_pinned_set():
-    found: set[tuple[str, str, str]] = set()
+    found: Counter[tuple[str, str, str]] = Counter()
     for path in sorted(PACKAGE_ROOT.rglob("*.py")):
         if path.is_relative_to(NEBIUS_DIR):
             continue
         relative = path.relative_to(PACKAGE_ROOT).as_posix()
-        found |= _sdk_owner_sites(path.read_text(encoding="utf-8"), relative)
+        found.update(_sdk_owner_sites(path.read_text(encoding="utf-8"), relative))
     assert found == PINNED_SDK_OWNERS
 
 
 def test_sdk_owner_audit_detects_new_clients_and_factory_references():
     source = """
-from .nebius.client import NebiusClient
+from .nebius.client import CliProfile, NebiusClient as Client
+from .nebius.sdk import build_credentials_file_sdk as raw_gateway
 from .nebius.sdk import build_route_read_sdk
 
 def handler(token):
-    owned = NebiusClient(lambda: build_route_read_sdk(explicit_token=token))
-    return owned, NebiusClient.for_operator(explicit_token=token)
+    owned = Client(lambda: build_route_read_sdk(explicit_token=token))
+    Client.open(CliProfile(explicit_token=token))
+    return owned, Client.open(CliProfile(explicit_token=token))
 
-def annotated(client: NebiusClient) -> NebiusClient:
+def annotated(client: Client) -> Client:
     return client
 """
-    assert _sdk_owner_sites(source, "x.py") == {
-        ("x.py", "handler", "NebiusClient"),
-        ("x.py", "handler", "build_route_read_sdk"),
-        ("x.py", "handler", "for_operator"),
-    }
+    assert _sdk_owner_sites(source, "x.py") == Counter(
+        {
+            ("x.py", "<module>", "build_credentials_file_sdk"): 1,
+            ("x.py", "<module>", "build_route_read_sdk"): 1,
+            ("x.py", "handler", "NebiusClient"): 1,
+            ("x.py", "handler", "build_route_read_sdk"): 1,
+            ("x.py", "handler", "NebiusClient.open"): 2,
+        }
+    )
 
 
 @pytest.mark.parametrize(
@@ -648,7 +793,7 @@ def test_destroy_and_enrollment_use_typed_client_transport(relative):
     source = (PACKAGE_ROOT / relative).read_text(encoding="utf-8")
     tree = ast.parse(source)
     legacy_references = {
-        "_get_client",
+        "_build_sdk_client",
         "allocation_service",
         "authorized_key_service",
         "bind",
@@ -678,7 +823,7 @@ def test_destroy_and_enrollment_use_typed_client_transport(relative):
                 )
         if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Load):
             if node.attr == "submit":
-                assert _dotted_name(node).endswith(".cloud.operations.submit"), (
+                assert _dotted_name(node).endswith(".operations.submit"), (
                     f"{relative}:{node.lineno} binds submission outside the typed client"
                 )
             assert node.attr not in legacy_references, (
@@ -688,3 +833,332 @@ def test_destroy_and_enrollment_use_typed_client_transport(relative):
             assert not {name.name for name in node.names} & (
                 legacy_references | {"accepted_operation"}
             ), f"{relative}:{node.lineno} imports legacy transport"
+
+
+# --- Provider message handling: features hold prepared requests and facts ------
+#
+# Generated messages are decoded, edited, cloned and serialized inside
+# ``nebius/``. Every resource family has moved (#312 phase 03), so no feature
+# module may name a provider message token: any new site fails this audit.
+PROTOBUF_TOKENS = frozenset(
+    {
+        "ByteSize",
+        "ClearField",
+        "CopyFrom",
+        "DESCRIPTOR",
+        "HasField",
+        "ListFields",
+        "MergeFrom",
+        "MUTATIONS",
+        "MergeFromString",
+        "MessageToDict",
+        "ParseDict",
+        "ProviderSource",
+        "ParseFromString",
+        "SerializeToString",
+        "__pb2_message__",
+        "_source",
+        "clone_nebius_sdk_message",
+        "message_bytes",
+        "new_request",
+        "source_message",
+        "transitional_message",
+    }
+)
+PINNED_PROTOBUF_SITES: Counter[tuple[str, str]] = Counter()
+
+
+def _protobuf_sites(source: str, relative: str) -> Counter[tuple[str, str]]:
+    found: Counter[tuple[str, str]] = Counter()
+    for node in ast.walk(ast.parse(source)):
+        name = None
+        if isinstance(node, ast.Attribute):
+            name = node.attr
+        elif isinstance(node, ast.Name):
+            name = node.id
+        elif isinstance(node, ast.alias):
+            # An alias must not hide the imported symbol, including a re-export.
+            name = node.name
+            if node.asname in PROTOBUF_TOKENS:
+                found[relative, node.asname] += 1
+        elif isinstance(node, ast.keyword):
+            name = node.arg
+        elif isinstance(node, ast.ImportFrom) and (node.module or "").startswith("google.protobuf"):
+            found[relative, "google.protobuf"] += 1
+        if name in PROTOBUF_TOKENS:
+            found[relative, name] += 1
+    return found
+
+
+def test_provider_message_handling_outside_the_package_is_exactly_the_pinned_set():
+    found: Counter[tuple[str, str]] = Counter()
+    for path in sorted(PACKAGE_ROOT.rglob("*.py")):
+        if path.is_relative_to(NEBIUS_DIR):
+            continue
+        relative = path.relative_to(PACKAGE_ROOT).as_posix()
+        found.update(_protobuf_sites(path.read_text(encoding="utf-8"), relative))
+    assert found == PINNED_PROTOBUF_SITES
+
+
+@pytest.mark.parametrize(
+    "source,token",
+    [
+        ("from google.protobuf.json_format import ParseDict", "google.protobuf"),
+        ("request.__pb2_message__.ParseFromString(data)", "__pb2_message__"),
+        ("copy = clone_nebius_sdk_message(instance.spec)", "clone_nebius_sdk_message"),
+        ("raw = request.SerializeToString(deterministic=True)", "SerializeToString"),
+        ("request = MUTATIONS[name].new_request(id=identifier)", "new_request"),
+        ("from ..nebius.prepared import message as transitional_message", "transitional_message"),
+        ("raw = allocation._source", "_source"),
+        ("copy = replace(allocation, _source=other)", "_source"),
+        ("from ..nebius.observations import source_message", "source_message"),
+        (
+            "from ..nebius.observations import source_message as read\nraw = read(observed)",
+            "source_message",
+        ),
+        (
+            "from ..nebius.operations import MUTATIONS as registry\nraw = registry[name].restore(encoded)",
+            "MUTATIONS",
+        ),
+        ("ProviderSource(protobuf)", "ProviderSource"),
+    ],
+)
+def test_provider_message_audit_detects_feature_side_codecs(source, token):
+    assert _protobuf_sites(source, "deploy/example.py")["deploy/example.py", token] >= 1
+
+
+# --- Mutation registry and prepared codecs: features see values and strings --
+#
+# The registry binds each request name to its SDK service, request class and
+# decoder. Features select behaviour from ``request_method`` and
+# ``request_resource`` strings and hold ``PreparedRequest`` values; they never
+# import the registry or a codec, nor reach a binding indirectly through an
+# accepted operation's ``.mutation``.
+FEATURE_IMPORTS = {
+    "mutations": frozenset({"AcceptedOperation", "request_method", "request_resource"}),
+    "prepared": frozenset(
+        {
+            "PreparedRequest",
+            "decode",
+            "describe",
+            "journal_summary",
+            "plan_record",
+            "readback_matches",
+            "restore_summary",
+            "review",
+            "user_data",
+        }
+    ),
+}
+BINDING_MEMBERS = frozenset(
+    {"check_service", "new_request", "request_class", "restore", "service", "service_name"}
+)
+
+
+REGISTRY_MODULES = frozenset({"mutations", "prepared"})
+BINDING_SOURCES = frozenset({"mutation", "binding"})
+DYNAMIC_IMPORTS = frozenset({"__import__", "builtins.__import__", "importlib.import_module"})
+
+
+def _registry_module(dotted: str) -> str | None:
+    """Name the registry module that an import path or package attribute denotes."""
+    last = dotted.rsplit(".", 1)[-1]
+    if last in REGISTRY_MODULES and (dotted == last or dotted.endswith(f"nebius.{last}")):
+        return last
+    return None
+
+
+def _binding_source(value: ast.AST) -> bool:
+    """Whether an expression yields a registry binding, not a string or a value."""
+    if isinstance(value, ast.Attribute):
+        return value.attr in BINDING_SOURCES
+    if isinstance(value, ast.Subscript):
+        return "MUTATIONS" in _dotted_name(value.value)
+    if isinstance(value, ast.Call):
+        callee = _dotted_name(value.func)
+        return callee.endswith(("MUTATIONS.get", "mutation_for_class"))
+    return False
+
+
+def _registry_aliases(tree: ast.AST) -> tuple[dict[str, str], set[str]]:
+    """Collect names bound to a registry module, and names holding a binding."""
+    modules: dict[str, str] = {}
+    bindings: set[str] = set()
+    aliases: dict[str, set[str]] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            for alias in node.names:
+                module = _registry_module(f"{base}.{alias.name}" if base else alias.name)
+                if module is not None and (base.endswith("nebius") or base == ""):
+                    modules[alias.asname or alias.name] = module
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                module = _registry_module(alias.name)
+                if module is not None and alias.asname:
+                    modules[alias.asname] = module
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None:
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                if not isinstance(target, ast.Name):
+                    continue
+                if _binding_source(node.value):
+                    bindings.add(target.id)
+                elif isinstance(node.value, ast.Name):
+                    aliases.setdefault(node.value.id, set()).add(target.id)
+                elif isinstance(node.value, ast.Attribute):
+                    module = _registry_module(_dotted_name(node.value))
+                    if module is not None:
+                        modules[target.id] = module
+
+    # An import can follow a function definition. Resolve assignment chains
+    # after collecting all direct imports and bindings, even across cycles.
+    pending = list(modules.keys() | bindings)
+    while pending:
+        source = pending.pop()
+        for target in aliases.get(source, ()):
+            if source in modules and target not in modules:
+                modules[target] = modules[source]
+                pending.append(target)
+            if source in bindings and target not in bindings:
+                bindings.add(target)
+                pending.append(target)
+    return modules, bindings
+
+
+def _registry_sites(source: str, relative: str) -> list[str]:
+    found = []
+    tree = ast.parse(source)
+    modules, bindings = _registry_aliases(tree)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module:
+            module = node.module.rsplit(".", 1)[-1]
+            if node.module.endswith(("nebius.mutations", "nebius.prepared")) or (
+                node.level and node.module in {"nebius.mutations", "nebius.prepared"}
+            ):
+                for alias in node.names:
+                    if alias.name not in FEATURE_IMPORTS[module]:
+                        found.append(f"{relative}:{node.lineno} imports {module}.{alias.name}")
+        elif isinstance(node, ast.Call):
+            callee = _dotted_name(node.func)
+            if callee in DYNAMIC_IMPORTS or callee.endswith("import_module"):
+                for argument in node.args:
+                    text = _literal_text(argument) or ""
+                    if "nebius.mutations" in text or "nebius.prepared" in text:
+                        found.append(f"{relative}:{node.lineno} loads a registry module")
+        elif isinstance(node, ast.Attribute):
+            receiver = _dotted_name(node.value)
+            last = receiver.rsplit(".", 1)[-1]
+            module = modules.get(receiver) or (
+                _registry_module(receiver) if "." in receiver else None
+            )
+            if module is not None and node.attr not in FEATURE_IMPORTS[module]:
+                found.append(f"{relative}:{node.lineno} reaches {module}.{node.attr}")
+            elif node.attr in {"request_class", "check_service", "service_name"}:
+                found.append(f"{relative}:{node.lineno} reads binding member {node.attr}")
+            elif node.attr in BINDING_MEMBERS:
+                if last in BINDING_SOURCES or receiver in bindings or "MUTATIONS" in receiver:
+                    found.append(f"{relative}:{node.lineno} reaches {receiver}.{node.attr}")
+        elif isinstance(node, ast.Subscript) and _dotted_name(node.value).endswith("MUTATIONS"):
+            found.append(f"{relative}:{node.lineno} indexes the mutation registry")
+    return found
+
+
+def test_features_reach_no_registry_binding_or_prepared_codec():
+    found = []
+    for path in sorted(PACKAGE_ROOT.rglob("*.py")):
+        if path.is_relative_to(NEBIUS_DIR):
+            continue
+        relative = path.relative_to(PACKAGE_ROOT).as_posix()
+        found.extend(_registry_sites(path.read_text(encoding="utf-8"), relative))
+    assert found == []
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "from ..nebius.mutations import MUTATIONS",
+        "from nebius_vpngw.nebius.mutations import mutation_for_class",
+        "from ..nebius.mutations import MutationRequest",
+        "from ..nebius.prepared import message",
+        "from ..nebius.prepared import as_prepared",
+        "request_class = accepted.mutation.request_class",
+        "raw = accepted.mutation.restore(record['protobuf'])",
+        "service = reference.mutation.service(sdk)",
+        "raw = binding.restore(encoded)",
+        "method = MUTATIONS[name].method",
+        "name = operation.mutation.service_name",
+        "from ..nebius import prepared as codec\nraw = codec.message(prepared_value)",
+        "from .. import nebius\nraw = nebius.prepared.message(prepared_value)",
+        "import nebius_vpngw.nebius.prepared as codec\nraw = codec.message(value)",
+        "from ..nebius import mutations as registry\nbinding = registry.MUTATIONS['StopInstanceRequest']",
+        "from ..nebius import mutations as registry\nregistry.mutation_for_class(kind)",
+        "descriptor = accepted.mutation\nraw = descriptor.restore(encoded)",
+        "descriptor = accepted.mutation\nsecond = descriptor\nraw = second.restore(encoded)",
+        "from ..nebius import prepared as codec\nreader = codec\nraw = reader.message(request)",
+        "import nebius_vpngw.nebius.prepared\n"
+        "reader = nebius_vpngw.nebius.prepared\nraw = reader.message(request)",
+        "import nebius_vpngw.nebius.mutations\n"
+        "module = nebius_vpngw.nebius.mutations\nregistry = module\nregistry.mutation_for_class(kind)",
+        "from ..nebius import prepared as codec\nreader: object = codec\nnext_reader = reader\nraw = next_reader.message(request)",
+        "def read():\n    alias = module\n    return alias.message(req)\nfrom ..nebius import prepared as module",
+        "descriptor = MUTATIONS.get(name)\nraw = descriptor.restore(encoded)",
+        "binding = MUTATIONS[name]\nraw = binding.new_request()",
+        "import importlib\nregistry = importlib.import_module('nebius_vpngw.nebius.mutations')",
+        "__import__('nebius_vpngw.nebius.prepared')",
+    ],
+)
+def test_registry_audit_detects_direct_and_indirect_binding_access(source):
+    assert _registry_sites(source, "deploy/example.py")
+
+
+def test_registry_audit_admits_strings_and_unrelated_restores():
+    source = """
+from ..nebius.mutations import AcceptedOperation, request_method, request_resource
+from ..nebius.prepared import PreparedRequest, restore_summary
+method = request_method(recipe.type)
+quarantine.restore(boot_protection=guard)
+if pending.mutation.rollback is None:
+    pass
+descriptor = pending.mutation
+label = descriptor.rollback
+snapshot = archive.restore(encoded)
+"""
+    assert _registry_sites(source, "deploy/example.py") == []
+
+
+def test_registry_audit_admits_allowed_aliases():
+    source = """
+import nebius_vpngw.nebius.prepared
+from ..nebius import prepared as codec
+from ..nebius import mutations as registry
+reader = codec
+summary = reader.journal_summary(request)
+method = registry.request_method(name)
+other = quarantine
+other.restore(encoded)
+module = nebius_vpngw.nebius.prepared
+facts = module.describe(request)
+external = unrelated.prepared
+external.message(request)
+"""
+    assert _registry_sites(source, "deploy/example.py") == []
+
+
+def test_observation_fields_need_no_provider_codec():
+    source = """
+allocation = services.vpc.get_allocation(allocation_id=identifier, policy=policy)
+if allocation.interface is not None and allocation.state == "ASSIGNED":
+    owner = (allocation.interface.instance_id, allocation.interface.name)
+evidence = services.vpc.get_allocation(allocation_id=identifier, retain_source=True)
+"""
+    assert _protobuf_sites(source, "deploy/example.py") == Counter()
+
+
+def test_prepared_request_facts_need_no_provider_codec():
+    source = """
+request = compute_requests.stop_instance(identifier)
+if request.request_type == "StopInstanceRequest" and request.resource_id == identifier:
+    cloud.mutate(label, request)
+"""
+    assert _protobuf_sites(source, "deploy/example.py") == Counter()

@@ -13,8 +13,9 @@ from .controller import trusted_runtime
 from .evaluation import assess
 from .github import GitHub
 from .policy import policy_digest, read_policy
+from .review_context import check_objections, refresh, snapshot_review
 from .source import baseline_context, snapshot
-from .stages import Stages, human_context
+from .stages import Stages
 
 
 class ReadOnlyGitHub(GitHub):
@@ -105,12 +106,30 @@ def shadow(api, root: Path, scratch: Path, number: int, env, image_receipt):
         runtime_image=env.get("AI_AUTOMATION_AGENT_IMAGE", ""),
         model=env.get("TF_MODEL_REVIEW", ""),
     )
+
+    def report(code, values):
+        return {
+            "schema": "qualification-shadow/v1",
+            "candidate": candidate.model_dump(),
+            "producer": producer.model_dump(),
+            "code": code,
+            "evidence_sha256": digest(values),
+            "github_writes": False,
+            "live_qualified": False,
+            "protected_effects_qualified": False,
+        }
+
+    try:
+        review_context = snapshot_review(api, candidate, pr)
+    except Blocked as exc:
+        return report("REVIEW_CONTEXT_UNAVAILABLE", {"gap": exc.code})
     context = json.dumps(
         {
             "candidate": candidate.model_dump(),
             "changed_paths": paths,
             "diff": (scratch / "candidate/diff.txt").read_text(errors="replace"),
-            "rationale_and_discussion": human_context(api, number, pr),
+            **review_context,
+            "permitted_capabilities": ["assess"],
             "accepted_baseline": baseline_context(candidate, scratch / "candidate", paths),
         }
     )
@@ -140,17 +159,13 @@ def shadow(api, root: Path, scratch: Path, number: int, env, image_receipt):
         digest(context),
     )
     result = assess(stages, context, paths, source, root)
-    if api.candidate(number)[0] != candidate:
+    current, pr = api.candidate(number)
+    if current != candidate:
         raise Blocked("PR_SNAPSHOT_CHANGED")
-    # Public output contains identities and fixed codes, never raw model prose,
-    # secrets, patches or a production admission/continuation envelope.
-    return {
-        "schema": "qualification-shadow/v1",
-        "candidate": candidate.model_dump(),
-        "producer": producer.model_dump(),
-        "code": result["code"],
-        "evidence_sha256": digest(evidence.values),
-        "github_writes": False,
-        "live_qualified": False,
-        "protected_effects_qualified": False,
-    }
+    try:
+        refresh(api, candidate, pr, review_context["decisions_sha256"])
+        if result["code"] == "REVIEW_COMPLETE":
+            check_objections(review_context)
+    except Blocked as exc:
+        return report(exc.code, evidence.values)
+    return report(result["code"], evidence.values)

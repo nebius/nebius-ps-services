@@ -18,24 +18,33 @@ from nebius_vpngw.config_loader import GatewayGroupSpec
 
 from ..nebius.allocations import delete_allocation_request
 from ..nebius.client import NebiusClient
-from ..nebius.errors import NebiusIdentityError
+from ..nebius.compute_requests import delete_disk, delete_instance
+from ..nebius.errors import FailureKind, NebiusIdentityError, failure_kind
 from ..nebius.identities import ActionOperationId, CloudOperationId, CloudOperationIdError
-from ..nebius.mutations import MUTATIONS, AcceptedOperation, MutationRequest
+from ..nebius.mutations import AcceptedOperation
+from ..nebius.network_requests import delete_route
+from ..nebius.observations import (
+    Observed,
+    ObservedAllocation,
+    ObservedDisk,
+    ObservedInstance,
+    ObservedRoute,
+)
 from ..nebius.operations import (
     OperationIdentityError,
     OperationOutcome,
     OperationRef,
+    accepted_resource_id,
     operation_outcome,
-    operation_resource_id,
     wait_for_terminal_outcome,
 )
 from ..nebius.operations import operation_id as accepted_id
 from ..nebius.policy import ReadPolicy
+from ..nebius.prepared import PreparedRequest
 from ..nebius.vpc import Scope
 from .vm_ha_cloud import (
     VM_HA_EXACT_READ,
     allocation_observation,
-    nebius_request_error_code_is,
     operation_status_lookup_unsupported,
     vm_ha_idempotency_key,
     vm_ha_request_kwargs,
@@ -87,25 +96,20 @@ def _digest(value: object) -> str:
     return hashlib.sha256(_canonical_json(value).encode("utf-8")).hexdigest()
 
 
-def _resource_id(resource: object | None) -> str:
-    if resource is None:
-        return ""
-    value = getattr(resource, "id", None) or getattr(
-        getattr(resource, "metadata", None), "id", None
-    )
-    return str(value or "")
+def _resource_id(resource: Observed | None) -> str:
+    return "" if resource is None else resource.id
 
 
-def _resource_name(resource: object | None) -> str:
-    return str(getattr(getattr(resource, "metadata", None), "name", "") or "")
+def _resource_name(resource: Observed | None) -> str:
+    return "" if resource is None else resource.name
 
 
-def _resource_parent_id(resource: object | None) -> str:
-    return str(getattr(getattr(resource, "metadata", None), "parent_id", "") or "")
+def _resource_parent_id(resource: Observed | None) -> str:
+    return "" if resource is None else resource.parent_id
 
 
-def _resource_revision(resource: object | None) -> str:
-    return str(getattr(getattr(resource, "metadata", None), "resource_version", "") or "")
+def _resource_revision(resource: Observed | None) -> str:
+    return "" if resource is None else str(resource.resource_version or "")
 
 
 @dataclass(frozen=True)
@@ -1418,7 +1422,7 @@ class NebiusDestroyBackend:
         resolved_predecessor_effect: str | None = None,
         resolved_predecessor_resource_id: str | None = None,
     ) -> None:
-        client_factory = getattr(vm_manager, "_get_nebius_client", None)
+        client_factory = getattr(vm_manager, "_get_client", None)
         if not callable(client_factory):
             raise RuntimeError("Destroy requires a Nebius VM manager")
         client: NebiusClient | None = client_factory()
@@ -1436,11 +1440,11 @@ class NebiusDestroyBackend:
 
     @staticmethod
     def _not_found(error: BaseException) -> bool:
-        return nebius_request_error_code_is(error, "NOT_FOUND")
+        return failure_kind(error) is FailureKind.NOT_FOUND
 
-    def _get_instance_by_name(self, name: str) -> object | None:
+    def _get_instance_by_name(self, name: str) -> ObservedInstance | None:
         try:
-            return self.client.cloud.compute.get_instance_by_name(
+            return self.client.compute.get_instance_by_name(
                 project_id=self.project_id, name=name, policy=VM_HA_EXACT_READ
             )
         except NebiusIdentityError:
@@ -1448,9 +1452,9 @@ class NebiusDestroyBackend:
         except Exception as error:
             raise RuntimeError(f"Compute {name} could not be classified") from error
 
-    def _get_instance_by_id(self, resource_id: str) -> object | None:
+    def _get_instance_by_id(self, resource_id: str) -> ObservedInstance | None:
         try:
-            return self.client.cloud.compute.get_instance(
+            return self.client.compute.get_instance(
                 instance_id=resource_id, policy=VM_HA_EXACT_READ
             )
         except Exception as error:
@@ -1458,9 +1462,9 @@ class NebiusDestroyBackend:
                 return None
             raise RuntimeError("Compute identity could not be classified") from error
 
-    def _get_disk_by_name(self, name: str) -> object | None:
+    def _get_disk_by_name(self, name: str) -> ObservedDisk | None:
         try:
-            return self.client.cloud.compute.get_disk_by_name(
+            return self.client.compute.get_disk_by_name(
                 project_id=self.project_id, name=name, policy=VM_HA_EXACT_READ
             )
         except NebiusIdentityError:
@@ -1468,17 +1472,17 @@ class NebiusDestroyBackend:
         except Exception as error:
             raise RuntimeError(f"Disk {name} could not be classified") from error
 
-    def _get_disk_by_id(self, resource_id: str) -> object | None:
+    def _get_disk_by_id(self, resource_id: str) -> ObservedDisk | None:
         try:
-            return self.client.cloud.compute.get_disk(disk_id=resource_id, policy=VM_HA_EXACT_READ)
+            return self.client.compute.get_disk(disk_id=resource_id, policy=VM_HA_EXACT_READ)
         except Exception as error:
             if self._not_found(error):
                 return None
             raise RuntimeError("Disk identity could not be classified") from error
 
-    def _get_allocation_by_name(self, name: str) -> object | None:
+    def _get_allocation_by_name(self, name: str) -> ObservedAllocation | None:
         try:
-            return self.client.cloud.vpc.get_allocation_by_name(
+            return self.client.vpc.get_allocation_by_name(
                 project_id=self.project_id, name=name, policy=VM_HA_EXACT_READ
             )
         except NebiusIdentityError:
@@ -1486,9 +1490,9 @@ class NebiusDestroyBackend:
         except Exception as error:
             raise RuntimeError(f"Allocation {name} could not be classified") from error
 
-    def _get_allocation_by_id(self, resource_id: str) -> object | None:
+    def _get_allocation_by_id(self, resource_id: str) -> ObservedAllocation | None:
         try:
-            return self.client.cloud.vpc.get_allocation(
+            return self.client.vpc.get_allocation(
                 allocation_id=resource_id, policy=VM_HA_EXACT_READ
             )
         except Exception as error:
@@ -1496,19 +1500,19 @@ class NebiusDestroyBackend:
                 return None
             raise RuntimeError("Allocation identity could not be classified") from error
 
-    def _route_inventory(self) -> tuple[tuple[str, object], ...]:
-        tables = self.client.cloud.vpc.list_route_tables(
+    def _route_inventory(self) -> tuple[tuple[str, ObservedRoute], ...]:
+        tables = self.client.vpc.list_route_tables(
             project_id=self.project_id,
             page_size=1000,
             context="Destroy resource",
             policy=VM_HA_EXACT_READ,
         )
-        rows: list[tuple[str, object]] = []
+        rows: list[tuple[str, ObservedRoute]] = []
         for table in tables:
             table_id = _resource_id(table)
             if not table_id:
                 raise RuntimeError("Route table inventory contains an identity-less table")
-            routes = self.client.cloud.vpc.list_routes_in(
+            routes = self.client.vpc.list_routes_in(
                 route_table_id=table_id,
                 list_context="Destroy resource",
                 policy=VM_HA_EXACT_READ,
@@ -1517,22 +1521,16 @@ class NebiusDestroyBackend:
         return tuple(rows)
 
     @staticmethod
-    def _route_allocation_id(route: object) -> str:
-        spec = getattr(route, "spec", None)
-        next_hop = getattr(spec, "next_hop", None) if spec is not None else None
-        allocation = getattr(next_hop, "allocation", None) if next_hop is not None else None
-        return str(getattr(allocation, "id", "") or "")
+    def _route_allocation_id(route: ObservedRoute) -> str:
+        return route.next_hop.allocation_id or ""
 
     @staticmethod
-    def _route_labels(route: object) -> dict[str, str]:
-        labels = getattr(getattr(route, "metadata", None), "labels", {}) or {}
-        if not isinstance(labels, t.Mapping) or any(
-            not isinstance(key, str) or not isinstance(value, str) for key, value in labels.items()
-        ):
-            raise RuntimeError("Route labels are malformed")
-        return dict(labels)
+    def _route_labels(route: ObservedRoute) -> dict[str, str]:
+        return dict(route.labels)
 
-    def _ha_route_is_owned(self, route: object, route_table_id: str, allocation_id: str) -> bool:
+    def _ha_route_is_owned(
+        self, route: ObservedRoute, route_table_id: str, allocation_id: str
+    ) -> bool:
         state = self.lifecycle_state
         if state is None:
             return False
@@ -1574,39 +1572,24 @@ class NebiusDestroyBackend:
         _compute, _disks, private_allocations, _public = self._ha_expected_ids()
         if allocation_id not in {value for value in private_allocations.values() if value}:
             return False
-        metadata = getattr(route, "metadata", None)
-        name = str(getattr(metadata, "name", "") or "")
-        spec = getattr(route, "spec", None)
-        destination = getattr(spec, "destination", None) if spec is not None else None
-        cidr = str(getattr(destination, "cidr", "") or "")
+        name = route.name
+        cidr = route.destination
         if not cidr:
             return False
         return name == f"vpngw-{cidr.replace('/', '-')}"[:63]
 
     @staticmethod
-    def _instance_boot_disk_id(instance: object | None) -> str:
-        spec = getattr(instance, "spec", None)
-        boot = getattr(spec, "boot_disk", None) if spec is not None else None
-        existing = getattr(boot, "existing_disk", None) if boot is not None else None
-        return str(getattr(existing, "id", "") or getattr(boot, "disk_id", "") or "")
+    def _instance_boot_disk_id(instance: ObservedInstance | None) -> str:
+        return instance.boot_disk_id if instance is not None else ""
 
     @staticmethod
-    def _instance_allocations(instance: object | None) -> tuple[tuple[str, str], ...]:
-        interfaces = list(getattr(getattr(instance, "spec", None), "network_interfaces", []) or [])
+    def _instance_allocations(instance: ObservedInstance | None) -> tuple[tuple[str, str], ...]:
+        interfaces = instance.interfaces if instance is not None else ()
         values: list[tuple[str, str]] = []
         for index, interface in enumerate(interfaces):
-            name = str(getattr(interface, "name", "") or f"eth{index}")
-            primary = str(
-                getattr(getattr(interface, "ip_address", None), "allocation_id", "") or ""
-            )
-            public = str(
-                getattr(
-                    getattr(interface, "public_ip_address", None),
-                    "allocation_id",
-                    "",
-                )
-                or ""
-            )
+            name = interface.name or f"eth{index}"
+            primary = interface.primary_allocation_id
+            public = interface.public.allocation_id if interface.public is not None else ""
             if primary:
                 values.append((f"primary:{name}", primary))
             if public:
@@ -1614,15 +1597,10 @@ class NebiusDestroyBackend:
         return tuple(values)
 
     @staticmethod
-    def _allocation_shape(allocation: object) -> str:
-        from .vm_manager import _protobuf_field_present
-
-        spec = getattr(allocation, "spec", None)
-        private = _protobuf_field_present(spec, "ipv4_private")
-        public = _protobuf_field_present(spec, "ipv4_public")
-        if private == public:
-            return "unknown"
-        return "private" if private else "public"
+    def _allocation_shape(allocation: ObservedAllocation) -> str:
+        if allocation.private:
+            return "private"
+        return "public" if allocation.public else "unknown"
 
     def _ha_expected_ids(
         self,
@@ -1743,6 +1721,7 @@ class NebiusDestroyBackend:
         return authoritative
 
     def build_plan(self, config_digest: str) -> DestroyPlan:
+        by_name: Observed | None
         ha = self.spec.vm_ha is not None
         topology = (
             "vm-ha"
@@ -2035,7 +2014,9 @@ class NebiusDestroyBackend:
             enforced_restore=freeze_enforced_restore(self, routes, ha=ha),
         )
 
-    def _strict_resource(self, resource: DestroyResource) -> object | None:
+    def _strict_resource(self, resource: DestroyResource) -> t.Any:
+        observed: ObservedInstance | ObservedDisk | ObservedAllocation | None
+        by_name: ObservedInstance | ObservedDisk | ObservedAllocation | None
         if resource.kind == "compute":
             observed = self._get_instance_by_id(resource.resource_id)
             by_name = self._get_instance_by_name(resource.name)
@@ -2058,36 +2039,38 @@ class NebiusDestroyBackend:
             raise RuntimeError(f"{resource.kind} name binding changed for {resource.name}")
         if resource.kind in {"allocation", "public-allocation"}:
             expected_shape = "private" if resource.kind == "allocation" else "public"
-            if self._allocation_shape(observed) != expected_shape:
+            if (
+                not isinstance(observed, ObservedAllocation)
+                or self._allocation_shape(observed) != expected_shape
+            ):
                 raise RuntimeError(f"{resource.kind} shape changed for {resource.name}")
         return observed
 
     def _verify_table_tenants(self, table_id: str) -> None:
         """Prove which subnets a deletion affects, including on replay."""
         policy = ReadPolicy(request_kwargs=vm_ha_request_kwargs)
-        table = self.client.cloud.vpc.get_route_table(route_table_id=table_id, policy=policy)
+        table = self.client.vpc.get_route_table(route_table_id=table_id, policy=policy)
         scope = Scope(self.project_id)
-        if not scope.owns(table) or not table.spec.network_id:
+        if not scope.owns(table) or not table.network_id:
             raise RuntimeError("Destroy route table is outside the gateway project")
-        network_id = table.spec.network_id
-        network = self.client.cloud.vpc.get_network(network_id=network_id, policy=policy)
+        network_id = table.network_id
+        network = self.client.vpc.get_network(network_id=network_id, policy=policy)
         if not scope.owns(network):
             raise RuntimeError("Destroy route table network is outside the gateway project")
-        observation = self.client.cloud.vpc.observe_subnets(network_id=network_id, policy=policy)
+        observation = self.client.vpc.observe_subnets(network_id=network_id, policy=policy)
         consumers = observation.route_table_consumers(
-            table_id, default_route_table_id=network.status.default_route_table_id
+            table_id, default_route_table_id=network.default_route_table_id
         )
-        if consumers != set(table.status.assignment.subnets):
+        if consumers != set(table.assigned_subnet_ids):
             raise RuntimeError("Destroy route table assignments are unsettled")
-        self.client.cloud.vpc.verify_workload_tenants(
+        self.client.vpc.verify_workload_tenants(
             self.project_id,
-            (subnet for subnet in observation.subnets if subnet.metadata.id in consumers),
+            (subnet for subnet in observation.subnets if subnet.id in consumers),
             policy=policy,
         )
 
-    def _validate_route_identity(self, route: DestroyRoute, observed: object) -> None:
-        metadata = getattr(observed, "metadata", None)
-        parent_id = str(getattr(metadata, "parent_id", "") or "")
+    def _validate_route_identity(self, route: DestroyRoute, observed: ObservedRoute) -> None:
+        parent_id = observed.parent_id
         if (
             _resource_id(observed) != route.route_id
             or _resource_name(observed) != route.name
@@ -2104,12 +2087,10 @@ class NebiusDestroyBackend:
         if not owned:
             raise RuntimeError("Route ownership changed during destroy")
 
-    def _route_by_id(self, route: DestroyRoute) -> object | None:
+    def _route_by_id(self, route: DestroyRoute) -> ObservedRoute | None:
 
         try:
-            observed = self.client.cloud.vpc.get_route(
-                route_id=route.route_id, policy=VM_HA_EXACT_READ
-            )
+            observed = self.client.vpc.get_route(route_id=route.route_id, policy=VM_HA_EXACT_READ)
         except Exception as error:
             if self._not_found(error):
                 return None
@@ -2214,8 +2195,7 @@ class NebiusDestroyBackend:
             return None
 
         try:
-            request = MUTATIONS["DeleteInstanceRequest"].new_request(id=resource.resource_id)
-            return self._submit(request, operation_id)
+            return self._submit(delete_instance(resource.resource_id), operation_id)
         except OperationIdentityError:
             # An accepted response without a valid identity is never absence.
             raise
@@ -2232,8 +2212,7 @@ class NebiusDestroyBackend:
 
         self._verify_table_tenants(route.route_table_id)
         try:
-            request = MUTATIONS["DeleteRouteRequest"].new_request(id=route.route_id)
-            return self._submit(request, operation_id)
+            return self._submit(delete_route(route.route_id), operation_id)
         except OperationIdentityError:
             # An accepted response without a valid identity is never absence.
             raise
@@ -2250,9 +2229,9 @@ class NebiusDestroyBackend:
         if self.resource_absent(resource):
             return None
         if resource.kind == "compute":
-            request = MUTATIONS["DeleteInstanceRequest"].new_request(id=resource.resource_id)
+            request = delete_instance(resource.resource_id)
         elif resource.kind == "disk":
-            request = MUTATIONS["DeleteDiskRequest"].new_request(id=resource.resource_id)
+            request = delete_disk(resource.resource_id)
         elif resource.kind == "allocation":
             request = delete_allocation_request(resource.resource_id)
         else:
@@ -2267,9 +2246,9 @@ class NebiusDestroyBackend:
                 return None
             raise RuntimeError(f"{resource.kind} {resource.name} could not be deleted") from error
 
-    def _submit(self, request: MutationRequest, operation_id: str) -> AcceptedOperation:
+    def _submit(self, request: PreparedRequest, operation_id: str) -> AcceptedOperation:
         options = vm_ha_request_kwargs()
-        return self.client.cloud.operations.submit(
+        return self.client.operations.submit(
             request, idempotency_key=vm_ha_idempotency_key(operation_id), **options
         )
 
@@ -2297,7 +2276,7 @@ class NebiusDestroyBackend:
             "route": "DeleteRouteRequest",
         }
         try:
-            return self.client.cloud.operations.ref(bindings[kind], identifier)
+            return self.client.operations.ref(bindings[kind], identifier)
         except (KeyError, AttributeError) as error:
             raise RuntimeError("Destroy operation service binding is unavailable") from error
 
@@ -2335,7 +2314,7 @@ class NebiusDestroyBackend:
         if not callable(resolve):
             raise RuntimeError("VM-HA accepted operation resolver is unavailable")
         try:
-            reference = self.client.cloud.operations.ref(resolve(effect), cloud_operation_id)
+            reference = self.client.operations.ref(resolve(effect), cloud_operation_id)
             operation = reference.poll_once(ReadPolicy(request_kwargs=vm_ha_request_kwargs))
         except OperationIdentityError:
             raise
@@ -2347,7 +2326,7 @@ class NebiusDestroyBackend:
         return PredecessorOperationResolution(
             cloud_operation_id=cloud_operation_id,
             succeeded=outcome is OperationOutcome.SUCCEEDED,
-            resource_id=operation_resource_id(operation, identify_resource=_resource_id),
+            resource_id=accepted_resource_id(operation),
         )
 
     def _verification_observation(self, plan: DestroyPlan) -> str:

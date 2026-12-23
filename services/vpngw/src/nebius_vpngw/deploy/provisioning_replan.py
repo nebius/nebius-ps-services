@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..apply_approval import digest
+from ..nebius.services import CloudServices
 from . import package_reservation, provisioning_retirement
 from .apply_plan import CommandPlan, Progress
 from .credential_enrollment import EnrollmentJournal
@@ -28,9 +29,10 @@ ACTION = "archive-provisioning-prefix-predecessor"
 SCHEMA = "nebius-vpngw.provisioning-settlement.v1"
 
 
-def observe_prerequisites(journal, previous, owners, *, sdk, ssh_observe, credential_observe):
+def observe_prerequisites(
+    journal, previous, owners, *, services: CloudServices, ssh_observe, credential_observe
+):
     """Prove no guest writer exists and every completed prerequisite still holds."""
-    from ..nebius.compute import get_instance_by_name
     from ..nebius.errors import NebiusIdentityError
     from .provisioning_trust import selection
     from .vm_ha_cloud import VM_HA_EXACT_READ
@@ -40,8 +42,8 @@ def observe_prerequisites(journal, previous, owners, *, sdk, ssh_observe, creden
     absent = sorted({recipe.guest for recipe in requests_from_plan(plan) if recipe.guest})
     for name in absent:
         try:
-            instance = get_instance_by_name(
-                sdk, project_id=journal.project, name=name, policy=VM_HA_EXACT_READ
+            instance = services.compute.get_instance_by_name(
+                project_id=journal.project, name=name, policy=VM_HA_EXACT_READ
             )
         except NebiusIdentityError as error:
             raise ReplanRejected(
@@ -189,7 +191,7 @@ class Settlement:
     def resumed(self):
         return self.record is not None
 
-    def execute(self, *, sdk, refresh) -> None:
+    def execute(self, *, services: CloudServices, refresh) -> None:
         with ExitStack() as stack:
             try:
                 stack.enter_context(self.journal)
@@ -238,7 +240,7 @@ class Settlement:
                 if self.snapshots[name] is not None:
                     owner.archive()
             child = self.owners["provisioning"]
-            settle_submitted(sdk, child, self.journal)
+            settle_submitted(services, child, self.journal)
             provisioning_retirement.seal(child, child.snapshot(), self.proof)
             self.journal.retire_settled(self.predecessor, self.proof)
             record["phase"] = "complete"

@@ -112,6 +112,7 @@ def read_allowance(
     resource = read_exact_name(
         read,
         kind="Quota allowance",
+        service_name=getattr(QuotaAllowanceServiceClient, "__service_name__", None),
         project_id=parent_id,
         name=name,
         policy=policy,

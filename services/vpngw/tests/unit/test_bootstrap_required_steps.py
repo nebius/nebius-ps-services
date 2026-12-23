@@ -12,6 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
+from tests import observed
 
 from nebius_vpngw import ingress_policy
 from nebius_vpngw.deploy.ordinary_apply import UFW_ORDERING_PATH
@@ -38,7 +39,7 @@ def test_bootstrap_ingress_survives_pinned_host_key_enrollment(vm_ha):
     assert ufw["content"].encode() == canonical.read_bytes()
     assert ufw["owner"] == "root:root" and ufw["permissions"] == "0644"
     assert "network-online" not in ufw["content"] and "cloud-init" not in ufw["content"]
-    instance = SimpleNamespace(spec=SimpleNamespace(cloud_init_user_data=rendered))
+    instance = observed.instance(user_data=rendered)
     assert recover_product_host_key(instance, path=VM_HA_SSH_HOST_KEY_PATH) == identity.private_key
     script = files[str(ingress_policy.EXECUTABLE)]
     assert script["encoding"] == "gz+b64"

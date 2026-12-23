@@ -764,7 +764,7 @@ wheels = [
 
 [[package]]
 name = "nebius"
-version = "0.3.40"
+version = "0.3.101"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
@@ -777,9 +777,9 @@ dependencies = [
     { name = "pyjwt" },
     { name = "pyyaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/34/a5/22a278a1edee970834a524696cc949611d1be13a733783eaf28d194d9ccd/nebius-0.3.40.tar.gz", hash = "sha256:07fc89ec7bf5f34ee949d20041481c4daf7d0d69e2a53d39d436f42738cf0acc", size = 847427, upload-time = "2026-03-03T11:13:15.832Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/02/14/0b8b8bf6e8dcd03a6bdb6aa07def1e2765b9f3f1c717e1e221fef6924c15/nebius-0.3.101.tar.gz", hash = "sha256:dc82c5a7a247502e48e6e9adb7a5f35d529983545caf327f21d647795be9448c", size = 966952, upload-time = "2026-07-23T09:33:35.658Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/01/59/d30e9a9599dde29f0079b96d41cfdc11dcdf24588bae03ff32be02e535a6/nebius-0.3.40-py3-none-any.whl", hash = "sha256:39d9b8874c15de1b2c02230f5971b6267821fd4f8c2d1f8acc68c1900eef6e9a", size = 1191504, upload-time = "2026-03-03T11:13:13.883Z" },
+    { url = "https://files.pythonhosted.org/packages/a3/78/f2959b586a1a3c0081bb700fc3a105704672bc16c38aaf34d11871aba553/nebius-0.3.101-py3-none-any.whl", hash = "sha256:110163f6a6399c1d33e5c7f0deb85a7fe6115952f5166fee6ea69be5e824f140", size = 1325936, upload-time = "2026-07-23T09:33:33.586Z" },
 ]
 
 [[package]]
@@ -820,7 +820,7 @@ requires-dist = [
     { name = "click", specifier = ">=8.3.0,<8.4.0" },
     { name = "cryptography", specifier = ">=50.0.0,<51.0.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.19.0,<2.0.0" },
-    { name = "nebius", specifier = ">=0.3.40,<0.4.0" },
+    { name = "nebius", specifier = ">=0.3.101,<0.4.0" },
     { name = "packaging", specifier = ">=24.2,<27.0" },
     { name = "paramiko", specifier = ">=5.0.0,<6.0.0" },
     { name = "pydantic", specifier = ">=2.12.0,<3.0.0" },

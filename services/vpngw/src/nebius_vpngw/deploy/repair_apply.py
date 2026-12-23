@@ -312,9 +312,9 @@ class Coordinator:
         if self.context["intent"] != state.digest(admission.intent):
             raise RuntimeError("Repair continuation differs from the confirmed target intent")
         self.context.setdefault("staged", {})
-        sdk = admission.manager._build_sdk_client(admission.plan.gateway_group.region)
+        services = admission.manager._get_client()
         self.cloud = RetainedCloud(
-            sdk,
+            services,
             CloudJournal(admission.root, operation=self.operation, intent=admission.intent),
             admission.bindings,
         )
@@ -577,7 +577,7 @@ class Coordinator:
                 ):
                     raise RuntimeError("Repair predecessor boot guard lacks settlement proof")
                 previous = RetainedCloud(
-                    self.cloud.sdk,
+                    self.cloud.services,
                     CloudJournal(
                         self.admission.root, operation=current["id"], intent=current["intent"]
                     ),

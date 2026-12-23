@@ -1,5 +1,11 @@
 # AI Agent Design
 
+## Using this skill
+
+In the task worktree containing the agent design, run `$ai-agent-design` with the user
+journey and allowed tools. Review the proposed authority, decision and evaluation
+boundaries before selecting the model stack.
+
 `ai-agent-design` is an implicitly invokable, provider-neutral design skill for
 production AI-agent subsystems. It applies agent-specific patterns, policies,
 and contracts, then uses `ai-stack` for workload-driven component and

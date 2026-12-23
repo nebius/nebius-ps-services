@@ -1,5 +1,6 @@
 """Closed reservation declarations never become verification or credential authority."""
 
+import copy
 import hashlib
 from types import SimpleNamespace
 
@@ -54,6 +55,40 @@ def reserve(value):
     )
     result = service.create(value, pins)
     return result, db.calls
+
+
+def disconnected_reservation():
+    (_, record, _), _ = reserve(configuration())
+    return {
+        **record,
+        "state": "disconnected",
+        "authorization_generation": 2,
+        "blocking_codes": ["connection_disconnected"],
+    }
+
+
+def test_packaged_contract_accepts_never_enrolled_disconnected_reservation():
+    record = disconnected_reservation()
+    assert ContractRegistry().validate("CredentialConnection", record) == record
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"generation": 2},
+        {"authorization_generation": 1},
+        {"credential_generation": 1},
+        {"credential_ref": "unresolved-material"},
+        {"granted_scopes": ["read"]},
+        {"refresh_supported": True},
+        {"blocking_codes": []},
+    ],
+)
+def test_packaged_disconnected_reservation_does_not_infer_enrollment(changes):
+    with pytest.raises(ValueError, match="Contract rejected"):
+        ContractRegistry().validate(
+            "CredentialConnection", {**disconnected_reservation(), **changes}
+        )
 
 
 @pytest.mark.parametrize("kind", ["mcp", "git", "provider_api", "oci_registry", "helm_repository"])
@@ -176,9 +211,30 @@ def smtp_configuration(auth_profile="smtp_password", kind="password", **authenti
 )
 def test_smtp_references_remain_only_metadata(top, nested):
     value = smtp_configuration(top, nested)
+    before = copy.deepcopy(value)
     (_, record, _), calls = reserve(value)
     assert record["smtp_profile"] == value["smtp_profile"]
     assert record["credential_ref"] is record["expires_at"] is None
+    assert record["state"] == "reserved" and len(calls) == 3
+    assert value == before
+    if nested == "oauth":
+        assert (
+            record["connection_id"]
+            != value["smtp_profile"]["authentication"]["oauth_connection_id"]
+        )
+
+
+@pytest.mark.parametrize("top,nested", [("smtp_password", "password"), ("service_oauth", "oauth")])
+def test_empty_smtp_display_name_preserves_original_canonical_reservation(top, nested):
+    value = smtp_configuration(top, nested)
+    value["smtp_profile"]["display_name"] = ""
+    before = copy.deepcopy(value)
+    (status, record, _), calls = reserve(value)
+    assert status == 201 and value == before
+    assert record["smtp_profile"] == before["smtp_profile"]
+    assert canonical_json(before) in calls[0][1]
+    assert record["credential_ref"] is record["credential_generation"] is None
+    assert record["expires_at"] is record["verified_provider_tenant"] is None
     assert record["state"] == "reserved" and len(calls) == 3
 
 
@@ -216,9 +272,11 @@ def test_smtp_expiry_is_a_calendar_timestamp(timestamp):
 @pytest.mark.parametrize(
     "timestamp",
     [
+        "2000-02-29T00:00:00Z",
         "2032-02-29T00:00:00Z",
         "2030-01-01t00:00:00z",
         "2030-01-01T00:00:00.123+01:30",
+        "2030-01-01T00:00:00." + "1" * 600 + "Z",
     ],
 )
 def test_valid_smtp_expiry_does_not_verify_or_expire_the_reservation(timestamp):

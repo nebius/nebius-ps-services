@@ -7,6 +7,8 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
+from tests import observed
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy.ssh_policy import VMHASSHTrustScope
 from nebius_vpngw.deploy.vm_ha_lifecycle import VMHALifecycleStatus
@@ -383,15 +385,13 @@ def test_ordinary_cloud_recovery_is_bound_to_the_discovered_compute(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     manager = VMManager(project_id="project-test", region="eu-west1")
-    vm = SimpleNamespace(
-        spec=SimpleNamespace(
-            cloud_init_user_data=(
-                "#cloud-config\n"
-                "write_files:\n"
-                "  - path: /etc/ssh/vpngw_host_key\n"
-                "runcmd:\n"
-                "  - HostKey /etc/ssh/vpngw_host_key\n"
-            )
+    vm = observed.instance(
+        user_data=(
+            "#cloud-config\n"
+            "write_files:\n"
+            "  - path: /etc/ssh/vpngw_host_key\n"
+            "runcmd:\n"
+            "  - HostKey /etc/ssh/vpngw_host_key\n"
         )
     )
     checked: list[str] = []
@@ -429,8 +429,9 @@ def test_vm_ha_migration_recovers_the_retained_ordinary_host_identity(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     manager = VMManager(project_id="project-test", region="eu-west1")
-    retained = object()
-    reread = object()
+    # Unmarked: neither read carries a provisioning marker in its user data.
+    retained = observed.instance(id="compute-0", name="gateway-0", resource_version=7)
+    reread = observed.instance(id="compute-0", name="gateway-0", resource_version=7)
     signature = (
         "compute-0",
         "gateway-0",
@@ -452,7 +453,7 @@ def test_vm_ha_migration_recovers_the_retained_ordinary_host_identity(
             )
         ),
     )
-    monkeypatch.setattr(manager, "_build_sdk_client", lambda _region: object())
+    monkeypatch.setattr(manager, "_get_client", lambda: cloud_client())
     monkeypatch.setattr(
         manager,
         "_vm_ha_ssh_member_signature",
@@ -524,8 +525,9 @@ def test_vm_ha_reproves_unmarked_retained_active_through_lifecycle(
     lifecycle_status: VMHALifecycleStatus,
 ) -> None:
     manager = VMManager(project_id="project-test", region="eu-west1")
-    retained = object()
-    reread = object()
+    # Unmarked: neither read carries a provisioning marker in its user data.
+    retained = observed.instance(id="compute-0", name="gateway-0", resource_version=7)
+    reread = observed.instance(id="compute-0", name="gateway-0", resource_version=7)
     signature = (
         "compute-0",
         "gateway-0",
@@ -573,7 +575,7 @@ def test_vm_ha_reproves_unmarked_retained_active_through_lifecycle(
             ),
         )
     )
-    monkeypatch.setattr(manager, "_build_sdk_client", lambda _region: object())
+    monkeypatch.setattr(manager, "_get_client", lambda: cloud_client())
     monkeypatch.setattr(
         manager,
         "_vm_ha_ssh_member_signature",
@@ -623,7 +625,7 @@ def test_invalid_enrollment_anchors_block_before_recreate_or_allocation() -> Non
     existing = SimpleNamespace()
 
     with (
-        patch.object(manager, "_build_sdk_client", return_value=object()),
+        patch.object(manager, "_get_client", return_value=cloud_client()),
         patch.object(manager, "_optional_cloud", return_value=None),
         patch.object(
             manager,
@@ -680,7 +682,7 @@ def test_vm_ha_member_snapshot_change_blocks_first_cloud_mutation(
     )
 
     with (
-        patch.object(manager, "_build_sdk_client", return_value=object()),
+        patch.object(manager, "_get_client", return_value=cloud_client()),
         patch.object(manager, "_optional_cloud", return_value=None),
         patch.object(manager, "_discover_vm_ha_members", side_effect=(initial, current)),
         patch.object(manager, "verify_vm_ha_existing_identities"),

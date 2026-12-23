@@ -6,9 +6,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from .mutations import MUTATIONS, clone_nebius_sdk_message
+from . import observations
+from .mutations import MUTATIONS, message_digest
+from .observations import ObservedSecurityGroup, ObservedSecurityRule, source_message
 from .pagination import EvidencePage, collect_nebius_pages, nebius_resource_id
 from .policy import WORKSTATION_READ, ReadPolicy
+from .prepared import PreparedRequest
 from .reads import get_by_id, list_by_parent, resolve_response
 
 
@@ -21,37 +24,53 @@ def security_rule_service(sdk: Any) -> Any:
 
 
 def get_security_group(
-    service: Any, *, group_id: str, policy: ReadPolicy = WORKSTATION_READ
-) -> Any:
+    service: Any,
+    *,
+    group_id: str,
+    policy: ReadPolicy = WORKSTATION_READ,
+    retain_source: bool = False,
+) -> ObservedSecurityGroup:
     from nebius.api.nebius.vpc.v1 import GetSecurityGroupRequest
 
-    return get_by_id(
-        service,
-        GetSecurityGroupRequest(id=group_id),
-        kind="Security Group",
-        expected_id=group_id,
-        policy=policy,
+    return observations.security_group(
+        get_by_id(
+            service,
+            GetSecurityGroupRequest(id=group_id),
+            kind="Security Group",
+            expected_id=group_id,
+            policy=policy,
+        ),
+        retain_source=retain_source,
     )
 
 
-def get_security_rule(service: Any, *, rule_id: str, policy: ReadPolicy = WORKSTATION_READ) -> Any:
+def get_security_rule(
+    service: Any,
+    *,
+    rule_id: str,
+    policy: ReadPolicy = WORKSTATION_READ,
+    retain_source: bool = False,
+) -> ObservedSecurityRule:
     from nebius.api.nebius.vpc.v1 import GetSecurityRuleRequest
 
-    return get_by_id(
-        service,
-        GetSecurityRuleRequest(id=rule_id),
-        kind="Security Rule",
-        expected_id=rule_id,
-        policy=policy,
+    return observations.security_rule(
+        get_by_id(
+            service,
+            GetSecurityRuleRequest(id=rule_id),
+            kind="Security Rule",
+            expected_id=rule_id,
+            policy=policy,
+        ),
+        retain_source=retain_source,
     )
 
 
 def list_security_groups(
     service: Any, *, project_id: str, context: str, page_size: int, policy: ReadPolicy
-) -> tuple[Any, ...]:
+) -> tuple[ObservedSecurityGroup, ...]:
     from nebius.api.nebius.vpc.v1 import ListSecurityGroupsRequest
 
-    return list_by_parent(
+    listed = list_by_parent(
         service,
         ListSecurityGroupsRequest,
         parent_id=project_id,
@@ -59,14 +78,15 @@ def list_security_groups(
         page_size=page_size,
         policy=policy,
     )
+    return tuple(observations.security_group(item) for item in listed)
 
 
 def list_security_groups_on(
     service: Any, *, network_id: str, policy: ReadPolicy
-) -> tuple[Any, ...]:
+) -> tuple[ObservedSecurityGroup, ...]:
     from nebius.api.nebius.vpc.v1 import ListSecurityGroupsByNetworkRequest
 
-    return collect_nebius_pages(
+    listed = collect_nebius_pages(
         lambda token: policy.issue(
             lambda options: resolve_response(
                 service.list_by_network(
@@ -75,11 +95,16 @@ def list_security_groups_on(
                     ),
                     **options,
                 )
-            )
+            ),
+            kind="Security Group",
+            action="list",
+            service=getattr(service, "__service_name__", None),
+            resource_id=network_id,
         ),
         context="Default Security Group",
         item_identity=nebius_resource_id,
     )
+    return tuple(observations.security_group(item) for item in listed)
 
 
 def _rule_page(
@@ -93,7 +118,11 @@ def _rule_page(
                 ListSecurityRulesRequest(parent_id=group_id, page_size=page_size, page_token=token),
                 **options,
             )
-        )
+        ),
+        kind="Security Rule",
+        action="list",
+        service=getattr(service, "__service_name__", None),
+        resource_id=group_id,
     )
 
 
@@ -104,14 +133,16 @@ def list_security_rules(
     context: str,
     policy: ReadPolicy,
     page_size: int = 1000,
-) -> tuple[Any, ...]:
-    return collect_nebius_pages(
+    retain_source: bool = False,
+) -> tuple[ObservedSecurityRule, ...]:
+    listed = collect_nebius_pages(
         lambda token: _rule_page(
             service, group_id=group_id, page_size=page_size, token=token, policy=policy
         ),
         context=context,
         item_identity=nebius_resource_id,
     )
+    return tuple(observations.security_rule(item, retain_source=retain_source) for item in listed)
 
 
 def security_rule_evidence(service: Any, *, group_id: str, policy: ReadPolicy) -> EvidencePage:
@@ -121,42 +152,61 @@ def security_rule_evidence(service: Any, *, group_id: str, policy: ReadPolicy) -
     )
 
 
-def create_security_group_request(project_id: str, name: str, *, network_id: str) -> Any:
+def create_security_group_request(
+    project_id: str, name: str, *, network_id: str
+) -> PreparedRequest:
     from nebius.api.nebius.common.v1 import ResourceMetadata
     from nebius.api.nebius.vpc.v1 import SecurityGroupSpec
 
-    return MUTATIONS["CreateSecurityGroupRequest"].new_request(
-        metadata=ResourceMetadata(parent_id=project_id, name=name),
-        spec=SecurityGroupSpec(network_id=network_id),
+    return PreparedRequest(
+        MUTATIONS["CreateSecurityGroupRequest"].new_request(
+            metadata=ResourceMetadata(parent_id=project_id, name=name),
+            spec=SecurityGroupSpec(network_id=network_id),
+        )
     )
 
 
-def create_security_rule_request(group_id: str, name: str, *, spec: Any) -> Any:
+def create_security_rule_request(
+    group_id: str, name: str, *, manifest: Mapping[str, Any]
+) -> PreparedRequest:
+    """A rule creation whose spec is the persisted rule manifest, exactly."""
     from nebius.api.nebius.common.v1 import ResourceMetadata
 
-    return MUTATIONS["CreateSecurityRuleRequest"].new_request(
-        metadata=ResourceMetadata(parent_id=group_id, name=name), spec=spec
+    return PreparedRequest(
+        MUTATIONS["CreateSecurityRuleRequest"].new_request(
+            metadata=ResourceMetadata(parent_id=group_id, name=name), spec=_spec(manifest)
+        )
     )
 
 
-def delete_security_group_request(group_id: str) -> Any:
-    return MUTATIONS["DeleteSecurityGroupRequest"].new_request(id=group_id)
+def delete_security_group_request(group_id: str) -> PreparedRequest:
+    return PreparedRequest(MUTATIONS["DeleteSecurityGroupRequest"].new_request(id=group_id))
 
 
-def delete_security_rule_request(rule_id: str) -> Any:
-    return MUTATIONS["DeleteSecurityRuleRequest"].new_request(id=rule_id)
+def delete_security_rule_request(rule_id: str) -> PreparedRequest:
+    return PreparedRequest(MUTATIONS["DeleteSecurityRuleRequest"].new_request(id=rule_id))
 
 
-def security_rule_spec_from_manifest(specification: Mapping[str, Any]) -> Any:
+def _spec(manifest: Mapping[str, Any]) -> Any:
     from google.protobuf.json_format import ParseDict  # type: ignore[import-untyped]
     from nebius.api.nebius.vpc.v1 import SecurityRuleSpec
 
     spec = SecurityRuleSpec()
-    ParseDict(specification, spec.__pb2_message__)
+    ParseDict(manifest, spec.__pb2_message__)
     return spec
 
 
-def deny_ipv4_egress_spec(*, priority: int, destination_cidrs: tuple[str, ...]) -> Any:
+def _manifest(spec: Any) -> dict[str, Any]:
+    return _manifest_of(spec.__pb2_message__)
+
+
+def security_rule_manifest_sha256(manifest: Mapping[str, Any]) -> str:
+    """The digest a rule created from ``manifest`` reads back with as its spec."""
+    return message_digest(_spec(manifest))
+
+
+def deny_ipv4_egress_manifest(*, priority: int, destination_cidrs: tuple[str, ...]) -> dict:
+    """A stateless rule denying all IPv4 egress to ``destination_cidrs``, as a manifest."""
     from nebius.api.nebius.vpc.v1 import (
         RuleAccessAction,
         RuleEgress,
@@ -165,12 +215,14 @@ def deny_ipv4_egress_spec(*, priority: int, destination_cidrs: tuple[str, ...]) 
         SecurityRuleSpec,
     )
 
-    return SecurityRuleSpec(
-        access=RuleAccessAction.DENY,
-        priority=priority,
-        protocol=RuleProtocol.ANY,
-        type=RuleType.STATELESS,
-        egress=RuleEgress(destination_cidrs=list(destination_cidrs)),
+    return _manifest(
+        SecurityRuleSpec(
+            access=RuleAccessAction.DENY,
+            priority=priority,
+            protocol=RuleProtocol.ANY,
+            type=RuleType.STATELESS,
+            egress=RuleEgress(destination_cidrs=list(destination_cidrs)),
+        )
     )
 
 
@@ -181,27 +233,57 @@ class TCPIngressRule:
     stateful_or_unspecified: bool
 
 
-def tcp_ingress_rule(spec: Any) -> TCPIngressRule | None:
-    from nebius.api.nebius.vpc.v1 import RuleAccessAction, RuleProtocol, RuleType
+def _known(name: str, enum: str) -> str:
+    """A rule enum name; a number this SDK does not define fails as the SDK getter did."""
+    if name.lstrip("-").isdecimal():
+        raise ValueError(f"{int(name)} is not a valid {enum}")
+    return name
 
-    if not spec.__pb2_message__.HasField("ingress") or spec.protocol not in {
-        RuleProtocol.ANY,
-        RuleProtocol.TCP,
+
+def tcp_ingress_rule(rule: ObservedSecurityRule) -> TCPIngressRule | None:
+    """How an ingress rule treats TCP, or ``None`` when it never matches TCP ingress."""
+    if rule.ingress_destination_ports is None or _known(rule.protocol, "RuleProtocol") not in {
+        "ANY",
+        "TCP",
     }:
         return None
     return TCPIngressRule(
-        destination_ports=tuple(spec.ingress.destination_ports),
-        allows_access=spec.access == RuleAccessAction.ALLOW,
-        stateful_or_unspecified=spec.type in {RuleType.STATEFUL, RuleType.RULE_TYPE_UNSPECIFIED},
+        destination_ports=rule.ingress_destination_ports,
+        allows_access=_known(rule.access, "RuleAccessAction") == "ALLOW",
+        stateful_or_unspecified=_known(rule.rule_type, "RuleType")
+        in {"STATEFUL", "RULE_TYPE_UNSPECIFIED"},
     )
 
 
-def narrow_tcp_ingress_spec(spec: Any, *, port: int, force_stateful: bool) -> Any:
-    from nebius.api.nebius.vpc.v1 import RuleProtocol, RuleType
+def narrowed_tcp_ingress_manifest(
+    rule: ObservedSecurityRule, *, port: int, force_stateful: bool
+) -> dict[str, Any]:
+    """The exact read rule narrowed to TCP ``port``, as a manifest.
 
-    narrowed = clone_nebius_sdk_message(spec)
+    Every other field of the read, unknown ones aside, is kept as read.
+    """
+    from nebius.api.nebius.vpc.v1 import RuleProtocol, RuleType, SecurityRuleSpec
+
+    current = source_message(rule).spec
+    narrowed = SecurityRuleSpec(type(current).FromString(current.SerializeToString()))
     if force_stateful:
         narrowed.type = RuleType.STATEFUL
     narrowed.protocol = RuleProtocol.TCP
-    narrowed.ingress.destination_ports = [port]
-    return narrowed
+    ingress = narrowed.ingress
+    if ingress is None:
+        raise ValueError("Only an ingress rule can be narrowed to a TCP port")
+    ingress.destination_ports = [port]
+    return _manifest(narrowed)
+
+
+def spec_matches_document(
+    resource: ObservedSecurityGroup | ObservedSecurityRule, document: Mapping[str, Any]
+) -> bool:
+    """True when the exact read's spec renders as ``document`` (a recorded request spec)."""
+    return _manifest_of(source_message(resource).spec) == dict(document)
+
+
+def _manifest_of(protobuf: Any) -> dict[str, Any]:
+    from google.protobuf.json_format import MessageToDict  # type: ignore[import-untyped]
+
+    return dict(MessageToDict(protobuf, preserving_proto_field_name=True))

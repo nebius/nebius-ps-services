@@ -257,7 +257,7 @@
         "E19"
       ],
       "review_status": "selected-for-implementation",
-      "assessment": "Keep current rights and complete derivative lineage; test selective ANN recall, source completeness and denial-preserving restore."
+      "assessment": "Keep current rights and complete derivative lineage; selective ANN recall, source completeness and denial-preserving restore remain qualification obligations. Accepted bounded Semantic, Knowledge, Retrieval and Memory components are composed with the shared schema. Knowledge profile selection verifies explicit model-call limits through offline references; supplied records/digests do not prove authentic custody, current authority, ingestion, enrollment, serving, accounting or runtime. Historical component counts are separate overlapping evidence; full-feature delivery remains unassessed."
     },
     {
       "contract": "behavior/local-operator-journal.md",
@@ -288,7 +288,7 @@
         "E17"
       ],
       "review_status": "selected-for-implementation",
-      "assessment": "Retain write-only credentials and pinned effective models; native Messages remains disabled until typed conformance exists."
+      "assessment": "Retain write-only credentials and pinned effective models; native Messages remains disabled until typed conformance exists. Shared model-call policy/schema propagation and authored project-purpose defaults API/storage are implemented. Ordinary migration 63 and installation postconditions 13 preserve migrations 1\u201362; exact immutable JSON insertion and complete column/CHECK verification pass scoped local fixture checks. The accepted defaults selection has 407 cases, and subsequent combined-source integration has 568 focused unit cases; these are separate overlapping selections. Current accounting, verification-grant production, fresh combined installed proof, provider/activation/Run and full-feature/runtime qualification remain open."
     },
     {
       "contract": "behavior/nebius-workload-identity.md",
@@ -381,7 +381,7 @@
         "E20"
       ],
       "review_status": "selected-for-implementation",
-      "assessment": "Keep exact digest/signature closure, explicit resources and separate credentials; no tag-based or private-data publication."
+      "assessment": "Keep exact digest/signature closure, explicit resources and separate credentials; no tag-based or private-data publication. Accepted domain-installation-custody preparation retains separate original schema/database phases; application M66/postconditions 16 and Knowledge/Memory M1-M2/postconditions 1 remain distinct. application-service-database-binding prepares inert application-only logins and finite pools, not service privileges. Original enrollment, signed runtime publication, activation and whole-installation qualification remain open; bounded source/local installed evidence supplies no full-feature acceptance."
     },
     {
       "contract": "behavior/platform-and-agents.md",
@@ -397,7 +397,7 @@
         "E33"
       ],
       "review_status": "selected-for-implementation",
-      "assessment": "Keep configured agents and standalone Runs primary; support cases optional; dedicated Pod per admitted epoch."
+      "assessment": "Keep configured agents and standalone Runs primary; support cases optional; dedicated Pod per admitted epoch. Shared model-call policy/schema propagation and project-defaults wire boundaries are implemented in an isolated candidate. Current accounting, forward migration, verification-grant production and defaults API/storage integration remain gates; no runtime qualification or full-feature acceptance."
     },
     {
       "contract": "behavior/public-web-research.md",
@@ -494,7 +494,7 @@
         "E18"
       ],
       "review_status": "selected-for-implementation",
-      "assessment": "Keep composite project ownership, RLS and finite disjoint budgets; namespace creation cannot multiply capacity."
+      "assessment": "Keep composite project ownership, RLS and finite disjoint budgets; namespace creation cannot multiply capacity. Shared model-call contracts and authored defaults have bounded implemented evidence. domain-enrollment is a selected, unimplemented owner for genuine installation originals, finite closure capacity and complete writer guards. domain-installation-custody is a separate accepted preparation boundary. Cross-domain assembly, current spending, verification-grant production and runtime qualification remain open."
     },
     {
       "contract": "behavior/troubleshooting-method.md",
@@ -525,7 +525,7 @@
         "E33"
       ],
       "review_status": "selected-for-implementation",
-      "assessment": "Keep durable commands, effect receipts and unknown-outcome reconciliation; test real concurrent failover and rollover."
+      "assessment": "Keep durable commands, effect receipts and unknown-outcome reconciliation; test real concurrent failover and rollover. application-service-database-binding and worker-purpose-credentials document accepted inert SQL identity and finite Pod-local preparation. Original M65 registration and M66 assignment storage are bounded local contributions. New-purpose enrollment/current-reader closure, service functions, listeners, effect dispatch and full runtime qualification remain unfinished; the selected initial Case historical reader is not delivered by this integration."
     },
     {
       "contract": "behavior/git-repositories-and-artifact-registries.md",
@@ -617,7 +617,7 @@
         "E37"
       ],
       "review_status": "selected-for-implementation",
-      "assessment": "Edition 1.41 materializes common specialist inputs/results, exact helper scope and independently pinned agent/duty models. Purpose-default management, native/scorer adapters, measured fitness and runtime qualification remain open."
+      "assessment": "Edition 1.41 materializes common specialist inputs/results, exact helper scope and independently pinned agent/duty models. Mandatory-duty policy GET requires project.agents.read; policy and assignment POST require tenant.agent.manage AND project.agents.read. Accepted immutable policy/assignment originals, current readers and M64/M66 catalog qualification retain bounded local proof. Authored defaults and duty assignments convey intent only; activation, native/scorer adapters, measured fitness, specialist execution and full runtime qualification remain open."
     },
     {
       "contract": "behavior/provider-neutral-platform.md",
@@ -749,6 +749,88 @@
       "evidence_document": "research/product-installation-2026-12-05.md",
       "review_status": "selected-for-implementation",
       "assessment": "Combined ASA/AEP chart, exclusive Helm/Flux delivery, finite product lifecycle and original installation inventory/recovery producer selected. Coherent catalog/compiler/schema/fixture materialization and both native delivery modes remain pending within the existing 190 slices; optional cxcli adapter follows. No runtime or slice-completion claim."
+    },
+    {
+      "contract": "behavior/semantic-admission-kernels.md",
+      "owner": "knowledge",
+      "delivery_package": "W-03",
+      "gates": [
+        "Q-KNOWLEDGE",
+        "Q-MEMORY",
+        "Q-AUTO"
+      ],
+      "evidence_ids": [
+        "DESIGN-CLOSURE-2026-11-25"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Accepted bounded component source is included in the seven-component shared-schema composition. That frozen composition passed 1,586 unit and 56 owner-only Context SQL cases with 24 new composition controls, and separate ordinary package/installed proof across 497 files and seven pure probes. Earlier component counts are overlapping historical evidence, not a new total. Subsequent defaults integration changes the source and requires fresh combined installed proof. Authenticated producers, current authority/accounting, durable integration and full-feature/runtime qualification remain unfinished; runtime qualification stays not-run. Calendar, Lineage and Temporal results remain unqualified; unchanged consumed schema definitions precede the new exact whole-schema pin."
+    },
+    {
+      "contract": "behavior/retrieval-planning-kernel.md",
+      "owner": "knowledge",
+      "delivery_package": "W-03",
+      "gates": [
+        "Q-KNOWLEDGE"
+      ],
+      "evidence_ids": [
+        "DESIGN-CLOSURE-2026-11-25"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Accepted bounded component source is included in the seven-component shared-schema composition. That frozen composition passed 1,586 unit and 56 owner-only Context SQL cases with 24 new composition controls, and separate ordinary package/installed proof across 497 files and seven pure probes. Earlier component counts are overlapping historical evidence, not a new total. Subsequent defaults integration changes the source and requires fresh combined installed proof. Authenticated producers, current authority/accounting, durable integration and full-feature/runtime qualification remain unfinished; runtime qualification stays not-run. Eligibility, tokenizer qualification, public-budget adaptation, durable assembly and refill custody remain outside the private planner."
+    },
+    {
+      "contract": "behavior/memory-admission-kernel.md",
+      "owner": "memory",
+      "delivery_package": "W-05",
+      "gates": [
+        "Q-MEMORY"
+      ],
+      "evidence_ids": [
+        "DESIGN-CLOSURE-2026-11-25"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Accepted bounded component source is included in the seven-component shared-schema composition. That frozen composition passed 1,586 unit and 56 owner-only Context SQL cases with 24 new composition controls, and separate ordinary package/installed proof across 497 files and seven pure probes. Earlier component counts are overlapping historical evidence, not a new total. Subsequent defaults integration changes the source and requires fresh combined installed proof. Authenticated producers, current authority/accounting, durable integration and full-feature/runtime qualification remain unfinished; runtime qualification stays not-run. Original expected-digest custody, producer/ingress authority, inbox accounting, model dispatch, publication and retention remain separate; extraction keeps its independent 1\u20131,000 ceiling."
+    },
+    {
+      "contract": "behavior/automation-admission-kernel.md",
+      "owner": "workers",
+      "delivery_package": "W-05",
+      "gates": [
+        "Q-AUTO"
+      ],
+      "evidence_ids": [
+        "DESIGN-CLOSURE-2026-11-25"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Accepted bounded component source is included in the seven-component shared-schema composition. That frozen composition passed 1,586 unit and 56 owner-only Context SQL cases with 24 new composition controls, and separate ordinary package/installed proof across 497 files and seven pure probes. Earlier component counts are overlapping historical evidence, not a new total. Subsequent defaults integration changes the source and requires fresh combined installed proof. Authenticated producers, current authority/accounting, durable integration and full-feature/runtime qualification remain unfinished; runtime qualification stays not-run. Original scheduling/receipt/hold producers, atomic deduplication/budgets, Run creation and Email remain separate; proposals reserve nothing and remain runtime-unqualified."
+    },
+    {
+      "contract": "behavior/email-submission-kernels.md",
+      "owner": "effects",
+      "delivery_package": "W-06",
+      "gates": [
+        "Q-SMTP"
+      ],
+      "evidence_ids": [
+        "DESIGN-CLOSURE-2026-11-25"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Accepted bounded component source is included in the seven-component shared-schema composition. That frozen composition passed 1,586 unit and 56 owner-only Context SQL cases with 24 new composition controls, and separate ordinary package/installed proof across 497 files and seven pure probes. Earlier component counts are overlapping historical evidence, not a new total. Subsequent defaults integration changes the source and requires fresh combined installed proof. Authenticated producers, current authority/accounting, durable integration and full-feature/runtime qualification remain unfinished; runtime qualification stays not-run. Original approval/current pins, durable journal CAS, TLS/transport and socket quiescence remain separate. Relay acceptance is not recipient delivery and automatic retry is denied."
+    },
+    {
+      "contract": "behavior/context-working-state-kernel.md",
+      "owner": "runner",
+      "delivery_package": "W-04",
+      "gates": [
+        "Q-AGENT-RUNTIME",
+        "Q-CONTEXT",
+        "Q-QUALITY"
+      ],
+      "evidence_ids": [
+        "DESIGN-CLOSURE-2026-11-25"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Accepted bounded component source is included in the seven-component shared-schema composition. That frozen composition passed 1,586 unit and 56 owner-only Context SQL cases with 24 new composition controls, and separate ordinary package/installed proof across 497 files and seven pure probes. Earlier component counts are overlapping historical evidence, not a new total. Subsequent defaults integration changes the source and requires fresh combined installed proof. Authenticated producers, current authority/accounting, durable integration and full-feature/runtime qualification remain unfinished; runtime qualification stays not-run. Owner-only fixture SQL does not provide genuine Run/TaskLaunch, head/epoch or delivered-input producers, numbered Context migration, authenticated ingress or ready context. Explicit model-call limits remain required."
     }
   ],
   "qualification_inputs": [

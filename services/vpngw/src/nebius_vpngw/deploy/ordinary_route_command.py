@@ -26,7 +26,7 @@ def _quota_review(manager: Any, local: dict, plan: dict, operations: dict | None
         return None  # Nothing to create: no quota read.
     return review(
         plan,
-        sdk=manager._get_client(),
+        services=manager._get_client(),
         tenant_id=str(getattr(manager, "tenant_id", None) or local.get("tenant_id") or ""),
         project_id=str(manager.project_id or ""),
         region=str(
@@ -606,42 +606,27 @@ def run(
 
 
 def _write_rollbacks(prepared: PreparedRoutes, directory: Any) -> None:
-    """Exact post-cutover CAS files; never overwrite later customer subnet edits."""
+    """Write revision-bound rollback commands after a verified cutover."""
     import os
+    import shlex
     from pathlib import Path
-
-    from google.protobuf.json_format import ParseDict  # type: ignore[import-untyped]
 
     from ..apply_lock import encode
     from .operator_keys import protected_directory
-    from .ordinary_route_conversion import readback_matches, resolve
-    from .vm_ha_cloud import clone_nebius_sdk_message
+    from .ordinary_route_rollback import document, rollback_request
 
     directory = Path(directory)
     protected_directory(directory)
     current = prepared.discovery.observe()
-    transaction = prepared.discovery.journal.transaction()
+    journal = prepared.discovery.journal
+    transaction = journal.transaction()
     if transaction is None or transaction["phase"] != "complete":
         raise RuntimeError("Rollback guidance requires verified route completion")
     for record in transaction["plan"]["requests"].values():
-        if record["type"] != "UpdateSubnetRequest":
+        if record["type"] != "UpdateSubnetRequest" or record.get("table_source") is None:
             continue
-        request = resolve(record, transaction["plan"], transaction["operations"])
-        observed = current["subnet_resources"][request.metadata.id]
-        if not readback_matches(observed, request):
-            raise RuntimeError("Subnet changed before rollback guidance could be recorded")
-        rollback = resolve(dict(record, table_source=None), transaction["plan"], {})
-        rollback.metadata = clone_nebius_sdk_message(observed.metadata)
-        frozen = ordinary_route_plan.request_record(rollback)
-        original = frozen["request"]
-        projected = type(request)()
-        ParseDict(original, projected.__pb2_message__)
-        if ordinary_route_plan.request_record(projected)["sha256"] != frozen["sha256"]:
-            raise RuntimeError(
-                "Subnet cutover is verified, but rollback JSON cannot preserve unknown cloud "
-                "fields; retain the completed route journal instead of applying a lossy update"
-            )
-        payload = encode(original)
+        observed = current["subnet_resources"][record["request"]["metadata"]["id"]]
+        payload = encode(document(rollback_request(record, transaction, observed)))
         path = directory / ("rollback-" + digest(payload.hex())[:32] + ".json")
         try:
             descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
@@ -661,9 +646,18 @@ def _write_rollbacks(prepared: PreparedRoutes, directory: Any) -> None:
                 stream.write(payload)
                 stream.flush()
                 os.fsync(stream.fileno())
-        import shlex
-
+        command = shlex.join(
+            [
+                "nebius-vpngw",
+                "add-routes-local",
+                "--rollback-file",
+                str(path),
+                "--project-id",
+                journal.project,
+                "--gateway",
+                journal.gateway,
+            ]
+        )
         print(
-            "Verified subnet cutover. To restore its prior table while the subnet is unchanged: nebius vpc subnet update --file "
-            + shlex.quote(str(path))
+            f"Verified subnet cutover. To restore its prior table while the subnet is unchanged: {command}"
         )

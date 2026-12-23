@@ -4,11 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..nebius.compute import get_instance
 from ..nebius.errors import NebiusIdentityError
 from ..nebius.vpc import Scope
 from .replacement import Journal
-from .replacement_cloud import Cloud, message_digest
+from .replacement_cloud import Cloud
 from .ssh_policy import (
     VM_HA_SSH_HOST_KEY_PATH,
     SSHHostKeyRecovery,
@@ -29,7 +28,7 @@ def resolve(manager: Any, journal: Journal, scope: Any) -> Any:
             transaction["results"].get(f"{index}:prepare", {}).get("compute_id")
             or member["compute_id"]
         )
-        instance = cloud.get_instance(identifier)
+        instance = cloud.get_instance(identifier, include_user_data=True)
         address = manager._vm_public_ip_from_object(instance)
         if not address:
             raise RuntimeError("Replacement recovery cannot establish a pinned SSH transport")
@@ -40,11 +39,13 @@ def resolve(manager: Any, journal: Journal, scope: Any) -> Any:
 
 def preview(manager: Any, instances: tuple, scope: Any) -> Any:
     observed = {}
-    sdk = manager._get_client()
+    services = manager._get_client()
 
     def get(identifier):
         try:
-            instance = get_instance(sdk, instance_id=identifier, policy=VM_HA_EXACT_READ)
+            instance = services.compute.get_instance(
+                instance_id=identifier, policy=VM_HA_EXACT_READ
+            )
         except NebiusIdentityError:
             raise RuntimeError(
                 "Replacement host identity belongs to a different deployment"
@@ -54,7 +55,7 @@ def preview(manager: Any, instances: tuple, scope: Any) -> Any:
         return instance
 
     for item in instances:
-        instance = manager._get_vm_by_name(sdk, item.hostname)
+        instance = manager._get_vm_by_name(services, item.hostname, include_user_data=True)
         if instance is None:
             raise RuntimeError("Replacement preview requires every retained member")
         address = manager._vm_public_ip_from_object(instance)
@@ -69,10 +70,10 @@ def _resolve_observed(manager: Any, scope: Any, observed: dict, get: Any, *, per
         result = {}
         for name in names:
             instance, _address = observed[name]
-            signature = message_digest(instance.spec)
+            signature = instance.fingerprint.spec_sha256
 
-            def unchanged(identifier=instance.metadata.id, signature=signature):
-                if message_digest(get(identifier).spec) != signature:
+            def unchanged(identifier=instance.id, signature=signature):
+                if get(identifier).fingerprint.spec_sha256 != signature:
                     raise RuntimeError("Replacement SSH recovery evidence changed")
 
             result[name] = SSHHostKeyRecovery(

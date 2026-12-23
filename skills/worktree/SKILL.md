@@ -1,6 +1,6 @@
 ---
 name: worktree
-description: "Requires explicit invocation to add, integrate, reuse, or remove full-repo linked Git worktrees with exact branch, commit, and cleanup checks. Not for push, PRs, publication, or parallel-agent orchestration."
+description: "Requires explicit invocation to manage linked Git worktrees. Use --delete inside a merged independent create-branch worktree to delete its checkout and local branch. Not for push, PRs, publication, or parallel-agent orchestration."
 disable-model-invocation: true
 ---
 
@@ -36,7 +36,8 @@ never permission to bypass a guard or claim unobserved behavior.
 
 Create parallel full-repository child worktrees from the exact current local
 feature branch, then serialize their proved commits back into that source
-branch without publishing child branches.
+branch without publishing child branches. After a separate task PR merges,
+`--delete` retires its independent task worktree and local branch.
 
 ## Implement Routing
 
@@ -55,7 +56,7 @@ state or use their commands as a fallback for new delivery.
 ## When To Use
 
 - The user explicitly invokes `$worktree`, `$worktree add`,
-  `$worktree integrate`, or `$worktree remove`.
+  `$worktree integrate`, `$worktree remove`, or `$worktree --delete`.
 - A monorepo developer wants separate linked checkouts for concurrent project
   work while retaining one local source branch for final publication.
 
@@ -65,7 +66,9 @@ state or use their commands as a fallback for new delivery.
 - Do not use from the default branch or detached HEAD. `add`, `remove`, restart,
   and active-attempt recovery require a clean primary checkout; only a fresh
   `integrate` may commit eligible primary dirt.
-- Do not use child worktrees for push or PR publication. Publish only the
+- Independent task deletion starts inside the task worktree. Its surviving
+  primary checkout may be dirty or on the default branch.
+- Do not use managed child worktrees for push or PR publication. Publish only the
   accumulated source branch through the standalone Git/PR skills.
 - Do not invoke these public actions implicitly as Implement's worker
   manager. Lead delivery uses existing authorized workspace boundaries; manual
@@ -81,6 +84,7 @@ state or use their commands as a fallback for new delivery.
 $worktree [add] [<task description>] [--project <repo-relative-directory>] [--reuse <exact-name>]
 $worktree integrate <generated-worktree-name> [--restart]
 $worktree remove <generated-worktree-name>
+$worktree --delete
 ```
 
 - When a task description is present, derive one public-safe task slug from it.
@@ -93,7 +97,8 @@ $worktree remove <generated-worktree-name>
   never creates a partial checkout or restricts changed paths. After successful
   creation or reuse, that returned directory becomes the operational directory
   for subsequent development commands.
-- `--reuse` and lifecycle actions require the exact generated name.
+- `--reuse`, `integrate` and `remove` take the generated managed-worktree name.
+- `--delete` takes no arguments. It selects the independent task worktree containing the invocation directory.
 
 ## Required Reads
 
@@ -263,6 +268,31 @@ $worktree remove <generated-worktree-name>
    claim, use its exact private `integration-preparation-abort` action; this
    removes no Git commit and preflight must be repeated from the retained heads.
 
+### Delete a merged independent task worktree
+
+1. Only an explicit `$worktree --delete` authorizes this action. From the
+   actual invocation directory, run the installed or primary checkout's
+   `python3 -B <skill-dir>/scripts/delete_task_worktree.py inspect`. Preserve
+   its primary, invocation path and token in the current session. On a ready
+   result, continue directly to cleanup. A refusal ends the action. Report all
+   returned working files, Git metadata paths and private Git refs.
+2. Use the returned `primary` as the **tool working directory**. Run
+   `python3 -B <skill-dir>/scripts/delete_task_worktree.py apply --invocation <invocation> --token <token>`
+   with those exact returned values as literal arguments. Use the helper from
+   the installed package or surviving primary. Keep this private invocation
+   available in the session for recovery. A retry uses the same primary,
+   invocation path and token, even if the directory has already been removed.
+3. On deletion and successful replay, report the PR, branch and deleted path.
+   Print the returned `codex_cd` on its own copyable line. It takes the user
+   to the original repository root in Codex. For a path containing control
+   characters, show the escaped primary path from the result instead. Use the primary root as the working
+   directory for subsequent commands. Complete deletion before printing the
+   command, without pausing for the user to change directory.
+   Identify the actual default-branch checkout and whether its history contains
+   the merge. If no such checkout is available or its history is unverified,
+   link to the merged PR on GitHub.
+   See [merge and file checks](references/independent-deletion.md).
+
 ### Remove
 
 1. Run from the clean primary checkout with the exact name:
@@ -347,6 +377,8 @@ $worktree remove <generated-worktree-name>
   working directory confirms that child identity.
 - `integrate`: the source checkout is clean at the exact validated two-parent
   merge SHA, durable proof is recorded, and the private candidate is absent.
+- `--delete`: the independent checkout, Git registration and expected local
+  ref are absent. Report the surviving directory and PR.
 - `remove`: the child worktree, local child ref, and manifest are absent; remote
   state is untouched.
 

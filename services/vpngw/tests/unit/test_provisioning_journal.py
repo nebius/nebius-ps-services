@@ -4,11 +4,12 @@ from types import SimpleNamespace
 
 import pytest
 from test_provisioning_plan import compute, disk
-from tests.sdk_boundary import serve
+from tests.sdk_boundary import cloud_client, serve
 
 from nebius_vpngw.deploy.provisioning_journal import ProvisioningJournal
 from nebius_vpngw.deploy.provisioning_plan import Request
-from nebius_vpngw.deploy.replacement_cloud import Cloud, message_digest
+from nebius_vpngw.deploy.replacement_cloud import Cloud
+from nebius_vpngw.nebius.mutations import message_digest
 
 
 def plan():
@@ -59,7 +60,7 @@ def test_interrupted_creation_retains_exact_request_and_key_without_private_data
 
     with ProvisioningJournal("project-a", "gateway", root=tmp_path / "state") as journal:
         journal.begin(desired, approval="e" * 64, execution_id="f" * 32)
-        cloud = Cloud(object(), journal, operation_scope="f" * 32)
+        cloud = Cloud(cloud_client(), journal, operation_scope="f" * 32)
         request = disk().resolve({})
         journal.stage(disk(), request)
         serve(monkeypatch, lambda *a, **kw: SimpleNamespace(wait=lambda: operation("new-disk")))
@@ -86,7 +87,7 @@ def test_interrupted_creation_retains_exact_request_and_key_without_private_data
     with ProvisioningJournal("project-a", "gateway", root=tmp_path / "state") as journal:
         journal.begin(desired, approval="e" * 64, execution_id="f" * 32)
         cloud = Cloud(
-            object(),
+            cloud_client(),
             journal,
             operation_scope="f" * 32,
             restore_request=lambda r: restore(journal, r),

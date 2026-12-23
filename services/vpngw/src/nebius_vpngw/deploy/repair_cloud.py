@@ -13,7 +13,7 @@ from typing import Any
 from .. import repair_guest
 from .. import repair_state as storage
 from ..nebius import compute_requests
-from ..nebius.mutations import message_digest
+from ..nebius.observations import ObservedInstance, ObservedSecurityRule
 from ..nebius.operations import (
     ResourceOperations,
     partition_resource_operations,
@@ -25,19 +25,35 @@ from ..nebius.security_groups import (
     create_security_rule_request,
     delete_security_group_request,
     delete_security_rule_request,
-    deny_ipv4_egress_spec,
-    narrow_tcp_ingress_spec,
-    security_rule_spec_from_manifest,
+    deny_ipv4_egress_manifest,
+    narrowed_tcp_ingress_manifest,
+    security_rule_manifest_sha256,
     tcp_ingress_rule,
 )
+from ..nebius.services import CloudServices
 from .repair_cloud_retry import RepairCloud
-from .replacement_cloud import resource_id
+from .replacement_cloud import ReceiptTypeError, effect_key, resource_id
 from .vm_ha_cloud import (
     VM_HA_EXACT_READ,
     InstanceCloudState,
     instance_cloud_state,
     vm_ha_request_kwargs,
     wait_vm_ha_operation,
+)
+
+# Repair receipt label families and the one request type each approves.
+REPAIR_RECEIPTS = (
+    ("repair-stop-", "StopInstanceRequest"),
+    ("repair-start-", "StartInstanceRequest"),
+    ("repair-quarantined-start-", "StartInstanceRequest"),
+    ("repair-owner-attach-", "UpdateInstanceRequest"),
+    ("repair-owner-detach-", "UpdateInstanceRequest"),
+    ("quarantine-group-", "CreateSecurityGroupRequest"),
+    ("quarantine-rule-", "CreateSecurityRuleRequest"),
+    ("quarantine-attach-", "UpdateInstanceRequest"),
+    ("quarantine-restore-", "UpdateInstanceRequest"),
+    ("quarantine-delete-rule-", "DeleteSecurityRuleRequest"),
+    ("quarantine-delete-group-", "DeleteSecurityGroupRequest"),
 )
 
 
@@ -75,8 +91,6 @@ class CloudJournal:
             or not isinstance(transaction["operations"], dict)
         ):
             raise RuntimeError("Repair cloud receipt belongs to another confirmed operation")
-        from .replacement_cloud import effect_key
-
         records = transaction["operations"]
         groups = {
             value.get("resource_id")
@@ -129,26 +143,56 @@ class CloudJournal:
                     "Repair cloud request points outside retained targets or owned quarantine"
                 )
 
+    def receipt_request_type(self, key: str, record: dict) -> str:
+        """The repair owner's label binding for one of its Cloud receipts.
+
+        Each repair label family approves one request type; a confirmed retry
+        keeps its base label's type. A destruction cleanup label names only a
+        quarantine resource ID, so its type is the deletion of the kind this
+        journal's own settled creation receipts record for that ID.
+        """
+        label = record["label"]
+        if key != effect_key(self.intent, 0, label, self.operation):
+            raise ReceiptTypeError("Repair receipt key does not bind its label")
+        base = re.sub(r"-repair-retry-[0-9]+$", "", label)
+        for prefix, kind in REPAIR_RECEIPTS:
+            if base.startswith(prefix) and len(base) > len(prefix):
+                return kind
+        if base.startswith("destroy-quarantine-"):
+            identifier = base.removeprefix("destroy-quarantine-")
+            created = set()
+            for value in self.state["transaction"]["operations"].values():
+                kind = value.get("request_type")
+                if (
+                    value.get("status") == "settled"
+                    and value.get("resource_id") == identifier
+                    and kind in {"CreateSecurityGroupRequest", "CreateSecurityRuleRequest"}
+                ):
+                    created.add(kind)
+            if created == {"CreateSecurityRuleRequest"}:
+                return "DeleteSecurityRuleRequest"
+            if created == {"CreateSecurityGroupRequest"}:
+                return "DeleteSecurityGroupRequest"
+        raise ReceiptTypeError("Repair receipt label has no approved request")
+
     def save(self) -> None:
         self.validate()
         storage.publish(self.path, self.state)
 
 
-def retained_binding(instance: Any) -> dict:
+def retained_binding(instance: ObservedInstance) -> dict:
     """Immutable infrastructure identity; excludes mutable HA alias ownership."""
-    from .vm_manager import VMManager
-
-    interfaces = list(instance.spec.network_interfaces)
+    interfaces = instance.interfaces
     result: dict[str, Any] = {
         "compute": resource_id(instance),
-        "project": str(instance.metadata.parent_id),
-        "disk": VMManager._instance_boot_disk_id(instance),
+        "project": instance.parent_id,
+        "disk": instance.boot_disk_id,
         "nics": [
             {
-                "name": str(nic.name),
-                "subnet": str(nic.subnet_id),
-                "private": str(nic.ip_address.allocation_id),
-                "public": str(nic.public_ip_address.allocation_id),
+                "name": nic.name,
+                "subnet": nic.subnet_id,
+                "private": nic.primary_allocation_id,
+                "public": nic.public.allocation_id if nic.public is not None else "",
             }
             for nic in sorted(interfaces, key=lambda item: item.name)
         ],
@@ -158,6 +202,7 @@ def retained_binding(instance: Any) -> dict:
         or not result["disk"]
         or not result["project"]
         or not interfaces
+        or any(nic.public is None for nic in interfaces)
         or any(not row["name"] or not row["subnet"] for row in result["nics"])
     ):
         raise RuntimeError("Repair requires complete existing VM, disk and NIC identities")
@@ -205,13 +250,15 @@ def settle_resource(
 
 
 class RetainedCloud:
-    def __init__(self, sdk: Any, journal: CloudJournal, bindings: dict[str, dict]):
-        self.sdk, self.journal, self.bindings = sdk, journal, bindings
-        self.owner = RepairCloud(sdk, journal, member_index=0, operation_scope=journal.operation)
+    def __init__(self, services: CloudServices, journal: CloudJournal, bindings: dict[str, dict]):
+        self.services, self.journal, self.bindings = services, journal, bindings
+        self.owner = RepairCloud(
+            services, journal, member_index=0, operation_scope=journal.operation
+        )
 
-    def require(self, name: str) -> Any:
+    def require(self, name: str, *, retain_source: bool = False) -> ObservedInstance:
         expected = self.bindings[name]
-        current = self.owner.get_instance(expected["compute"])
+        current = self.owner.get_instance(expected["compute"], retain_source=retain_source)
         if retained_binding(current) != expected:
             raise RuntimeError("Retained gateway identity changed during repair")
         return current
@@ -248,7 +295,7 @@ class RetainedCloud:
                     repair_progress.Wait.SETTLING, detail=f"member {member}: {message}"
                 )
 
-            identifier = self.require(name).metadata.id
+            identifier = self.require(name).id
             settled[name] = list(settle_resource(operations, identifier, progress=report))
         return settled
 
@@ -271,12 +318,12 @@ class RetainedCloud:
                 )
                 self.owner.mutate(
                     self.transition_label("repair-stop", name),
-                    compute_requests.STOP_INSTANCE.new_request(id=current.metadata.id),
+                    compute_requests.stop_instance(current.id),
                 )
-            self.owner.require_stopped(current.metadata.id)
+            self.owner.require_stopped(current.id)
         self.settle()
         for name in self.bindings:
-            self.owner.require_stopped(self.require(name).metadata.id)
+            self.owner.require_stopped(self.require(name).id)
 
     def start_guarded(self, name: str, *, boot_protection: dict) -> None:
 
@@ -293,10 +340,10 @@ class RetainedCloud:
         if instance_cloud_state(current) is InstanceCloudState.RUNNING:
             self.owner.settle()
             return
-        self.owner.require_stopped(current.metadata.id)
+        self.owner.require_stopped(current.id)
         self.owner.mutate(
             self.transition_label("repair-start", name),
-            compute_requests.START_INSTANCE.new_request(id=current.metadata.id),
+            compute_requests.start_instance(current.id),
         )
         if instance_cloud_state(self.require(name)) is not InstanceCloudState.RUNNING:
             raise RuntimeError("Guarded repair guest has not reached Running")
@@ -314,7 +361,7 @@ class RetainedCloud:
             self.owner.services.operations.for_resource("CreateAllocationRequest"), allocation_id
         )
         for member in self.bindings:
-            self.owner.require_stopped(self.require(member).metadata.id)
+            self.owner.require_stopped(self.require(member).id)
         expected = AllocationOwner(self.bindings[name]["compute"], nic_name)
         current_allocation = self.owner.services.vpc.get_allocation(
             allocation_id=allocation_id, policy=VM_HA_EXACT_READ
@@ -326,11 +373,11 @@ class RetainedCloud:
             raise RuntimeError("Repair shared allocation is attached outside the retained pair")
 
         def change(member: str, *, present: bool) -> None:
-            current = self.require(member)
-            self.owner.require_stopped(current.metadata.id)
+            current = self.require(member, retain_source=True)
+            self.owner.require_stopped(current.id)
             selected = [
                 nic
-                for nic in current.spec.network_interfaces
+                for nic in current.interfaces
                 if (
                     nic.name == nic_name
                     if present
@@ -349,21 +396,12 @@ class RetainedCloud:
                     if present
                     else [item for item in aliases if item != allocation_id]
                 )
-
-                def edit(_metadata: Any, spec: Any, *, interface=nic.name, desired=desired) -> None:
-                    interfaces = list(spec.network_interfaces)
-                    for candidate in interfaces:
-                        if candidate.name == interface:
-                            candidate.aliases = compute_requests.aliases(desired)
-                    spec.network_interfaces = interfaces
-
-                self.owner.update(
-                    current,
+                self.owner.mutate(
                     ("repair-owner-attach-" if present else "repair-owner-detach-")
                     + member
                     + "-"
                     + nic.name,
-                    edit,
+                    compute_requests.set_interface_aliases(current, nic.name, desired),
                 )
 
         for member in sorted(set(self.bindings) - {name}):
@@ -376,14 +414,16 @@ class RetainedCloud:
             raise RuntimeError("Repair shared allocation ownership did not verify")
 
 
-def management_rules(rules: tuple[Any, ...]) -> tuple[Any, ...]:
-    """Narrow existing stateful SSH access, retaining its deny ordering."""
+def management_rules(rules: tuple[ObservedSecurityRule, ...]) -> tuple[dict[str, Any], ...]:
+    """Narrow existing stateful SSH access, retaining its deny ordering.
+
+    Each rule must be an exact read; the result is rule manifests.
+    """
     ssh_port = 22
     result = []
     has_ssh_allow = False
     for rule in rules:
-        spec = rule.spec
-        ingress = tcp_ingress_rule(spec)
+        ingress = tcp_ingress_rule(rule)
         if ingress is None:
             continue
         if ingress.destination_ports and ssh_port not in ingress.destination_ports:
@@ -393,7 +433,7 @@ def management_rules(rules: tuple[Any, ...]) -> tuple[Any, ...]:
             # denied by the original egress policy. Never broaden it implicitly.
             continue
         result.append(
-            narrow_tcp_ingress_spec(spec, port=ssh_port, force_stateful=ingress.allows_access)
+            narrowed_tcp_ingress_manifest(rule, port=ssh_port, force_stateful=ingress.allows_access)
         )
         has_ssh_allow = has_ssh_allow or ingress.allows_access
     if not has_ssh_allow:
@@ -429,7 +469,7 @@ class Quarantine:
                 raise RuntimeError("Repair quarantine belongs to another retained target")
             return value
         current = self.cloud.require(self.name)
-        self.cloud.owner.require_stopped(current.metadata.id)
+        self.cloud.owner.require_stopped(current.id)
         return {
             "operation": self.cloud.journal.operation,
             "binding": self.cloud.bindings[self.name],
@@ -443,7 +483,7 @@ class Quarantine:
         value = self.inspect()
         if value["restored"]:
             raise RuntimeError("A retired quarantine cannot authorize another unguarded start")
-        self.cloud.owner.require_stopped(self.cloud.require(self.name).metadata.id)
+        self.cloud.owner.require_stopped(self.cloud.require(self.name).id)
         storage.publish(self.path, value)
         vpc = self.cloud.owner.services.vpc
         for index, nic in enumerate(value["original"]):
@@ -457,33 +497,27 @@ class Quarantine:
             value["groups"][nic["name"]] = identifier
             storage.publish(self.path, value)
             if nic["name"] not in value["rules"]:
-                predecessor: list[Any] = []
+                predecessor: list[ObservedSecurityRule] = []
                 for group in nic["effective_ids"]:
                     predecessor.extend(
                         vpc.list_security_rules(
                             group_id=group,
                             context="Repair original security rules",
                             policy=VM_HA_EXACT_READ,
+                            retain_source=True,
                         )
                     )
                 selected = management_rules(tuple(predecessor))
-                selected += (deny_ipv4_egress_spec(priority=1, destination_cidrs=("0.0.0.0/0",)),)
+                selected += (
+                    deny_ipv4_egress_manifest(priority=1, destination_cidrs=("0.0.0.0/0",)),
+                )
                 # Persist exact public rule bytes before any provider request;
                 # a retry never reselects from subsequently changed old groups.
-                from google.protobuf import json_format  # type: ignore[import-untyped]
-
-                value["rules"][nic["name"]] = [
-                    json_format.MessageToDict(
-                        spec.__pb2_message__, preserving_proto_field_name=True
-                    )
-                    for spec in selected
-                ]
+                value["rules"][nic["name"]] = list(selected)
                 storage.publish(self.path, value)
             for ordinal, specification in enumerate(value["rules"][nic["name"]]):
                 request = create_security_rule_request(
-                    identifier,
-                    f"repair-{ordinal}",
-                    spec=security_rule_spec_from_manifest(specification),
+                    identifier, f"repair-{ordinal}", manifest=specification
                 )
                 self.cloud.owner.mutate(f"quarantine-rule-{key}-{ordinal}", request)
         self._attach(value, restore=False)
@@ -499,7 +533,7 @@ class Quarantine:
         self.cloud.owner.settle()
         current = self.cloud.require(self.name)
         if not restore:
-            self.cloud.owner.require_stopped(current.metadata.id)
+            self.cloud.owner.require_stopped(current.id)
         before = capture(self.cloud.owner.services, current)
         desired = tuple(
             NICSecurityGroups(
@@ -521,18 +555,18 @@ class Quarantine:
             request = member_request(
                 current,
                 {
-                    "compute_id": current.metadata.id,
+                    "compute_id": current.id,
                     "before": [asdict(item) for item in before],
                     "desired": [asdict(item) for item in desired],
                 },
-                self.cloud.sdk,
+                self.cloud.services,
             )
             label = ("quarantine-restore-" if restore else "quarantine-attach-") + self.name
             self.cloud.owner.mutate(label, request)
         if capture(self.cloud.owner.services, self.cloud.require(self.name)) != desired:
             raise RuntimeError("Repair quarantine attachments did not match on every NIC")
 
-    def _rules(self, group: str) -> tuple[Any, ...]:
+    def _rules(self, group: str) -> tuple[ObservedSecurityRule, ...]:
         return self.cloud.owner.services.vpc.list_security_rules(
             group_id=group,
             context="Repair quarantine security rules",
@@ -550,10 +584,8 @@ class Quarantine:
                 raise RuntimeError("Repair quarantine has a permissive or changed attachment")
 
             actual = self._rules(nic.explicit_ids[0])
-            expected = []
-            for raw in value["rules"][nic.name]:
-                expected.append(message_digest(security_rule_spec_from_manifest(raw)))
-            if sorted(message_digest(rule.spec) for rule in actual) != sorted(expected):
+            expected = [security_rule_manifest_sha256(raw) for raw in value["rules"][nic.name]]
+            if sorted(rule.fingerprint.spec_sha256 for rule in actual) != sorted(expected):
                 raise RuntimeError("Repair quarantine policy differs from its exact rules")
 
     def restore(self, *, boot_protection: dict) -> None:
@@ -585,10 +617,10 @@ class Quarantine:
         if instance_cloud_state(current) is InstanceCloudState.RUNNING:
             self.cloud.owner.settle()
             return
-        self.cloud.owner.require_stopped(current.metadata.id)
+        self.cloud.owner.require_stopped(current.id)
         self.cloud.owner.mutate(
             self.cloud.transition_label("repair-quarantined-start", self.name),
-            compute_requests.START_INSTANCE.new_request(id=current.metadata.id),
+            compute_requests.start_instance(current.id),
         )
         self.verify(value)
 

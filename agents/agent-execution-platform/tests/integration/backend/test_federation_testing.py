@@ -235,6 +235,7 @@ def serve_tls(config_path):
     from starlette.responses import JSONResponse
 
     from ai_support.api import create_app
+    from ai_support.federation_drafts.disablement import FederationDisablement
     from ai_support.federation_drafts.testing import FederationTesting
 
     config = json.loads(Path(config_path).read_text())
@@ -271,6 +272,32 @@ def serve_tls(config_path):
             raise
 
     FederationTesting.start = observed_start
+    original_disable = FederationDisablement.disable
+
+    def observed_disable(owner, *args, **kwargs):
+        try:
+            return original_disable(owner, *args, **kwargs)
+        except Exception as exc:
+            diagnostic = {
+                "type": type(exc).__name__,
+                "status": getattr(exc, "status_code", None),
+                "sqlstate": getattr(exc, "sqlstate", None),
+                "frames": [
+                    {
+                        "file": Path(frame.filename).name,
+                        "line": frame.lineno,
+                        "function": frame.name,
+                    }
+                    for frame in traceback.extract_tb(exc.__traceback__)
+                ],
+            }
+            # Coordinates only; neither SQL arguments nor exception text is retained.
+            target = directory / "disable-diagnostic.json"
+            if not target.exists():
+                fixture.protected_file(target, json.dumps(diagnostic).encode())
+            raise
+
+    FederationDisablement.disable = observed_disable
 
     class TLSBridge(httpx.AsyncBaseTransport):
         def __init__(self):
@@ -371,6 +398,15 @@ def serve_tls(config_path):
             return JSONResponse({"error": "invalid_grant"}, 400)
         (directory / (code + ".json")).unlink()
         fixture.observe_token_request(directory)
+        # Declared issuer inputs apply only after the actual exchange checks.
+        # Record only the refusal type and request number, never code or token.
+        for failure, status, error in (
+            ("unavailable", 503, "temporarily_unavailable"),
+            ("disabled", 400, "invalid_grant"),
+        ):
+            if (directory / ("token-" + failure)).exists():
+                fixture.protected_file(directory / f"token-refusal-{len(prior)}", failure.encode())
+                return JSONResponse({"error": error}, status)
         return JSONResponse(
             {"id_token": issued["id_token"], "token_type": "Bearer", "expires_in": 600}
         )
@@ -397,21 +433,8 @@ def serve_tls(config_path):
     ).run(sockets=[listener])
 
 
-@pytest.fixture
-def trial(database, monkeypatch, request):
-    request.node.user_properties.append(
-        (
-            "fixture_container",
-            json.dumps(
-                {
-                    "id": database.container_id,
-                    "owner": database.owner,
-                    "volumes": database.volume_ids,
-                    "directory": str(database.directory),
-                }
-            ),
-        )
-    )
+def configure_tls_issuer(monkeypatch):
+    """Use the same loopback issuer and policy with or without a staged candidate."""
     write, popen = fixture.protected_file, fixture.subprocess.Popen
 
     def configure(path, content):
@@ -433,6 +456,24 @@ def trial(database, monkeypatch, request):
 
     monkeypatch.setattr(fixture, "protected_file", configure)
     monkeypatch.setattr(fixture.subprocess, "Popen", launch)
+
+
+@pytest.fixture
+def trial(database, monkeypatch, request):
+    request.node.user_properties.append(
+        (
+            "fixture_container",
+            json.dumps(
+                {
+                    "id": database.container_id,
+                    "owner": database.owner,
+                    "volumes": database.volume_ids,
+                    "directory": str(database.directory),
+                }
+            ),
+        )
+    )
+    configure_tls_issuer(monkeypatch)
     protocol = fixture.ProtocolFixture(database, federation_staging=True)
     protocol.tenant += getattr(request, "param", "")
     with protocol as p:

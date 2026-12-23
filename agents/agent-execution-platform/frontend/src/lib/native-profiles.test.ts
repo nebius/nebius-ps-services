@@ -245,7 +245,7 @@ it.each([
   { profile_id: "../bad" },
   { revision: 1.5 },
   { revision: Number.MAX_SAFE_INTEGER + 1 },
-  { state: "disabled" },
+  { state: "active" },
   { qualification_evidence_ref: "invented" },
   { configuration_review_evidence_ref: "invented" },
   { configuration_digest: "0".repeat(64) },
@@ -369,4 +369,20 @@ it("rejects repeated/foreign/oversized/empty cursor pages", () => {
       null,
     ),
   ).toEqual({ items: [one], next_cursor: "next" });
+});
+
+it("reads disabled projections but refuses revising them or treating them as save receipts", () => {
+  const candidate = { ...nativeRecord(), state: "disabled" as const };
+  expect(validateNativeProfile(candidate, nativeScope)).toEqual(candidate);
+  expect(() =>
+    nativeProfileSubmission(nativeProfileFields(candidate), candidate),
+  ).toThrow();
+  expect(() =>
+    validateNativeProfileSaved(
+      candidate,
+      201,
+      nativeScope,
+      nativeProfileSubmission(nativeProfileFields(nativeRecord())),
+    ),
+  ).toThrow();
 });

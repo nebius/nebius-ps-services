@@ -9,6 +9,8 @@ type ExpectedNames =
   | "AgentDefinitionCommand"
   | "AgentDefinition"
   | "AgentDefinitionPage"
+  | "AgentToolSetupWrite"
+  | "AgentToolSetupRecord"
   | "AgentProfileReference"
   | "AgentProfile"
   | "AgentProfilePage"

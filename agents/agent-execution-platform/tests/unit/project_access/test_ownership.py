@@ -84,7 +84,7 @@ def session():
 
 def test_project_access_journal_composite_ownership_and_append_only(session, connection):
     connection.execute.return_value.fetchone.return_value = None
-    migrate_access(connection, "application_runtime", sql.Identifier("aep", "schema_migrations"))
+    migrate_access(connection, sql.Identifier("aep", "schema_migrations"), "application_runtime")
     statements = [
         query.args[0].as_string() if isinstance(query.args[0], sql.Composable) else query.args[0]
         for query in connection.execute.call_args_list
@@ -168,7 +168,8 @@ def test_project_access_journal_composite_ownership_and_append_only(session, con
 
 def test_project_access_membership_readd_does_not_reuse_revision(session, connection):
     connection.execute.return_value.fetchall.return_value = []
-    domain = Mock(spec=["roles", "access_change"])
+    domain = Mock(spec=["roles", "current_roles", "access_change"])
+    domain.current_roles.return_value = {}
     domain.roles = {
         "project-reader": {"role_id": "project-reader", "scope": "project"},
         "tenant-reader": {"role_id": "tenant-reader", "scope": "tenant"},
@@ -234,8 +235,8 @@ def test_project_access_membership_readd_does_not_reuse_revision(session, connec
         assert "THEN 'active' ELSE 'awaiting_assignment' END" in reconcile.args[0]
         assert "p.access_state IN ('active','awaiting_assignment')" in reconcile.args[0]
         assert reconcile.args[1] == (
-            ["tenant-reader"],
-            ["project-reader"],
+            [],
+            [],
             "tenant-a",
             ["person-b"],
             False,
@@ -376,7 +377,7 @@ def test_project_access_foreign_group_rejected_before_membership_write(session, 
 @pytest.mark.parametrize("ledger", ["application_migrations", "custom_application_migrations"])
 def test_project_access_migration_replay_preserves_prior_versions(connection, ledger):
     connection.execute.return_value.fetchone.return_value = (3,)
-    migrate_access(connection, "application_runtime", sql.Identifier("aep", ledger))
+    migrate_access(connection, sql.Identifier("aep", ledger), "application_runtime")
     connection.execute.assert_called_once()
     statement = connection.execute.call_args.args[0].as_string()
     assert statement == f'SELECT version FROM "aep"."{ledger}" WHERE version=3'

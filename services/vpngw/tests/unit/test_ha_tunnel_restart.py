@@ -150,21 +150,30 @@ def test_historical_deadline_does_not_expire_completed_healthy_override(tmp_path
     assert selector.state["operation"]["phase"] == "succeeded"
 
 
-@pytest.mark.parametrize("health", [Health.DOWN, Health.UNKNOWN])
-def test_failback_waits_for_preferred_evidence_then_expired_cleanup(tmp_path, health):
+@pytest.mark.parametrize("health", [Health.DOWN, Health.UNKNOWN, Health.HEALTHY])
+@pytest.mark.parametrize("expired", [False, True])
+def test_failback_releases_override_without_preferred_evidence(tmp_path, health, expired):
     _, selector, effects, authority = restart_runtime(tmp_path)
     selector.state["selected"] = {"site": "backup"}
     selector.state["operation"].update(
-        verb="failback", requested_verb="failback", target="preferred"
+        verb="failback", requested_verb="failback", target="preferred", successes=1
     )
     selector._save()
+    before = deepcopy(selector.state["operation"])
     effects.health["preferred"] = health
-    selector.prepare_bgp_resume(authority, 100, revalidate=lambda: True)
-    assert selector.state["selected"] == {"site": "backup"}
-    selector.prepare_bgp_resume(authority, 130, revalidate=lambda: True)
+    selector.prepare_bgp_resume(authority, 130 if expired else 100, revalidate=lambda: True)
+    op = selector.state["operation"]
     assert selector.state["selected"] == {}
-    assert selector.state["operation"]["verb"] == "release"
-    assert selector.state["operation"]["phase"] == "activate"
+    assert selector.state["reasons"] == {"site": "restart-policy-restoration"}
+    assert op["successes"] == 0
+    assert op["phase"] == "activate"
+    assert all(op[k] == before[k] for k in ("id", "requested_verb", "deadline", "attempt_deadline"))
+    if expired:
+        assert op["verb"] == "release"
+        assert op["result"] == "target-failed-restoring-policy"
+    else:
+        assert op["verb"] == "failback"
+        assert op["result"] == "outstanding"
     assert effects.calls == []
 
 

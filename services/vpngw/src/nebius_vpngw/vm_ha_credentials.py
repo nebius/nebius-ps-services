@@ -12,12 +12,8 @@ from pathlib import Path
 from typing import Any, Literal
 
 from .nebius.auth import VMHACredentialIdentityError, identity_failure_reason
-from .nebius.iam import verify_sdk_service_account_profile
-from .nebius.sdk import (
-    build_credentials_file_sdk,
-    optional_sdk_closer,
-    read_service_account_credentials,
-)
+from .nebius.client import CredentialsFile, NebiusClient
+from .nebius.sdk import read_service_account_credentials
 
 VM_HA_CREDENTIAL_MAX_BYTES = 1024 * 1024
 VM_HA_CREDENTIAL_FILE_NAME = "nebius-credentials.json"
@@ -274,7 +270,6 @@ def _preflight_one(
     requested_service_account_name: str | None,
     expected_uid: int,
     reader_factory: Callable[[Path], Any],
-    sdk_factory: Callable[..., Any],
 ) -> VMHACredentialIdentity:
     payload = read_vm_ha_credential_source(path, expected_uid=expected_uid)
     declared_service_account_id, declared_key_id = credential_ids_from_payload(payload)
@@ -296,28 +291,29 @@ def _preflight_one(
     ):
         raise VMHACredentialIdentityError("file-changed")
 
-    sdk: Any | None = None
+    credentials = CredentialsFile(
+        str(path),
+        expected_service_account_id=declared_service_account_id,
+        expected_project_id=project_id,
+        expected_service_account_name=requested_service_account_name,
+    )
     try:
-        try:
-            sdk = sdk_factory(credentials_file_name=str(path))
-        except Exception as error:
-            raise VMHACredentialIdentityError(identity_failure_reason(error)) from None
-        _service_account_id, authenticated_project_id, service_account_name = (
-            verify_sdk_service_account_profile(
-                sdk,
-                expected_service_account_id=declared_service_account_id,
-                expected_project_id=project_id,
-                expected_service_account_name=requested_service_account_name,
-            )
-        )
+        client = NebiusClient.open(credentials)
+    except VMHACredentialIdentityError:
+        raise
+    except Exception as error:
+        raise VMHACredentialIdentityError(identity_failure_reason(error)) from None
+
+    try:
+        identity = client.verified_identity
     finally:
-        if sdk is not None:
-            close = optional_sdk_closer(sdk)
-            if close is not None:
-                try:
-                    close()
-                except Exception:
-                    raise VMHACredentialIdentityError("sdk-close-failed") from None
+        try:
+            client.close()
+        except Exception:
+            raise VMHACredentialIdentityError("sdk-close-failed") from None
+    if identity is None:
+        raise VMHACredentialIdentityError("binding-incomplete")
+    _, authenticated_project_id, service_account_name = identity
     if (
         hashlib.sha256(read_vm_ha_credential_source(path, expected_uid=expected_uid)).hexdigest()
         != digest
@@ -342,7 +338,6 @@ def preflight_vm_ha_credentials(
     requested_service_account_name: str | None = None,
     expected_uid: int | None = None,
     reader_factory: Callable[[Path], Any] = read_service_account_credentials,
-    sdk_factory: Callable[..., Any] = build_credentials_file_sdk,
     purpose: CredentialPurpose = "ha-controller",
 ) -> VMHACredentialSet:
     """Authenticate one managed source and project it onto both VM-HA nodes."""
@@ -359,7 +354,6 @@ def preflight_vm_ha_credentials(
         requested_service_account_name=requested_service_account_name,
         expected_uid=uid,
         reader_factory=reader_factory,
-        sdk_factory=sdk_factory,
     )
     return VMHACredentialSet(
         nodes=tuple(replace(identity, node_id=node) for node in normalized),

@@ -18,12 +18,13 @@ from ..config_loader import (
     VMHALogicalManifests,
     VMHAReadinessRecord,
 )
+from ..nebius.observations import ObservedInstance
 from ..schema import VMHARuntimeBinding
 from ..vm_ha_credentials import installed_vm_ha_credential_path
 from . import replacement_routes, security_groups
 from . import vm_ha_prepared_replacement as lifecycle
 from .replacement import Journal, Member, Plan, digest
-from .replacement_cloud import Cloud, message_digest, resource_id, single_nic_status
+from .replacement_cloud import Cloud, resource_id, single_nic_status
 from .replacement_ha_runtime import Runtime
 from .replacement_ordinary import OrdinaryReplacement, configuration_digest, groups
 from .vm_diff import VMSpec
@@ -32,7 +33,6 @@ from .vm_ha_cloud import (
     AllocationOwner,
     InstanceCloudState,
     allocation_observation,
-    clone_nebius_sdk_message,
     instance_cloud_state,
     network_interface_alias_allocation_ids,
 )
@@ -52,17 +52,13 @@ def policy(value: dict) -> dict:
     return result
 
 
-def spec_digest(instance: Any, shared: str) -> str:
-    spec = clone_nebius_sdk_message(instance.spec)
-    interfaces = list(spec.network_interfaces)
-    for nic in interfaces:
+def spec_digest(instance: ObservedInstance, shared: str) -> str:
+    """Bind the source spec apart from its public address and shared alias."""
+    for nic in instance.interfaces:
         aliases = network_interface_alias_allocation_ids(nic, description="replacement source")
         if set(aliases) - {shared}:
             raise RuntimeError("HA replacement source has an unrelated secondary allocation")
-        nic.aliases = []
-        nic.public_ip_address = None
-    spec.network_interfaces = interfaces
-    return message_digest(spec)
+    return instance.spec_sha256_without_addresses
 
 
 def installed_config(template: Any, value: dict) -> Any:
@@ -102,18 +98,20 @@ class HAReplacement(OrdinaryReplacement):
         self.store = VMHALifecycleStore(config_path)
         self.state: VMHALifecycleState | None = None
 
-    def _resource_member(self, original: VMHALifecycleMember, instance: Any) -> VMHALifecycleMember:
+    def _resource_member(
+        self, original: VMHALifecycleMember, instance: ObservedInstance
+    ) -> VMHALifecycleMember:
         nic = single_nic_status(instance)
-        specification = instance.spec.network_interfaces[0]
+        specification = instance.interfaces[0]
         return replace(
             original,
             compute_id=resource_id(instance),
-            compute_revision=str(instance.metadata.resource_version),
+            compute_revision=str(instance.resource_version),
             disk_id=self.manager._instance_boot_disk_id(instance),
             network_interface_name=nic.name,
             network_interface_subnet_id=specification.subnet_id,
-            primary_allocation_id=nic.ip_address.allocation_id,
-            public_allocation_id=nic.public_ip_address.allocation_id,
+            primary_allocation_id=nic.allocation_id,
+            public_allocation_id=nic.public_allocation_id,
             public_ip=self.manager._vm_public_ip_from_object(instance),
             alias_allocation_ids=tuple(
                 sorted(
@@ -127,7 +125,7 @@ class HAReplacement(OrdinaryReplacement):
     def owner(self, members: tuple) -> Any:
         assert self.state is not None
         owner = lifecycle.owner(members, self.state.allocation_id)
-        allocation = self.cloud_services.vpc.get_allocation(
+        allocation = self.services.vpc.get_allocation(
             allocation_id=self.state.allocation_id,
             policy=VM_HA_EXACT_READ,
         )
@@ -156,7 +154,7 @@ class HAReplacement(OrdinaryReplacement):
             security_group_ids=list(self.deployment.gateway_group.security_group_ids),
         )
         image = self.manager._resolve_boot_image_id(
-            self.sdk,
+            self.services,
             self.deployment.gateway_group,
             SimpleNamespace(boot_image=desired["disk_boot_image"]),
         )
@@ -169,7 +167,7 @@ class HAReplacement(OrdinaryReplacement):
         reader = Runtime.__new__(Runtime)
         reader.ports = self
         for old in self.state.members:
-            instance = self.manager._get_vm_by_name(self.sdk, old.instance_name)
+            instance = self.manager._get_vm_by_name(self.services, old.instance_name)
             if (
                 instance is None
                 or resource_id(instance) != old.compute_id
@@ -229,7 +227,7 @@ class HAReplacement(OrdinaryReplacement):
             ):
                 raise RuntimeError("HA replacement requires enabled, quiescent standby restoration")
             bindings.append(binding)
-            disk = self.manager._get_disk_by_id(self.sdk, old.disk_id)
+            disk = self.manager._get_disk_by_id(self.services, old.disk_id)
             if disk is None:
                 raise RuntimeError("HA source boot disk is unavailable")
             self.ssh._ssh_policy.identity_for(old.instance_name)
@@ -237,18 +235,17 @@ class HAReplacement(OrdinaryReplacement):
                 Member(
                     old.instance_name,
                     old.compute_id,
-                    instance.metadata.name,
-                    instance.metadata.resource_version,
+                    instance.name,
+                    instance.resource_version,
                     old.disk_id,
-                    disk.metadata.labels.get("nebius-vpngw-member") == old.instance_name
-                    and disk.metadata.labels.get("nebius-vpngw-resource-role")
+                    dict(disk.labels).get("nebius-vpngw-member") == old.instance_name
+                    and dict(disk.labels).get("nebius-vpngw-resource-role")
                     in {"boot", "candidate-boot"},
                     spec_digest(instance, self.state.allocation_id),
                     keys["digest"],
                     config["sha256"],
                     tuple(
-                        asdict(item)
-                        for item in security_groups.capture(self.cloud_services, instance)
+                        asdict(item) for item in security_groups.capture(self.services, instance)
                     ),
                     (observed.public_allocation_id,),
                     (observed.primary_allocation_id,),
@@ -257,7 +254,7 @@ class HAReplacement(OrdinaryReplacement):
                     tuple(
                         asdict(item)
                         for item in security_groups.desired(
-                            self.cloud_services,
+                            self.services,
                             instance,
                             self.deployment.gateway_group.security_group_ids,
                         )
@@ -282,7 +279,7 @@ class HAReplacement(OrdinaryReplacement):
         owner = self.owner(tuple(current))
         members.sort(key=lambda member: member.logical_name == owner.instance_name)
         routes = replacement_routes.inventory(
-            self.sdk,
+            self.services,
             self.manager.project_id,
             {identifier for member in members for identifier in member.primary_allocations},
             gateway=self.deployment.gateway_group.name,
@@ -403,7 +400,7 @@ class HAReplacement(OrdinaryReplacement):
             prepared = self.result(journal, "prepare", index)
             use_candidate = index < tx["member"] or candidate and index <= tx["member"]
             identifier = prepared["compute_id"] if use_candidate else item["compute_id"]
-            instance = Cloud(self.sdk, journal, member_index=index).get_instance(identifier)
+            instance = Cloud(self.services, journal, member_index=index).get_instance(identifier)
             result.append(self._resource_member(originals[item["logical_name"]], instance))
         return tuple(sorted(result, key=lambda item: item.instance_index))
 
@@ -419,8 +416,8 @@ class HAReplacement(OrdinaryReplacement):
             original = next(node for node in base.nodes if node.node_id == member.node_id)
             if original.nebius_credentials_sha256 is None:
                 raise RuntimeError("HA replacement runtime credential binding is incomplete")
-            instance = Cloud(self.sdk, journal).get_instance(member.compute_id)
-            address = str(ipaddress.ip_interface(single_nic_status(instance).ip_address.address).ip)
+            instance = Cloud(self.services, journal).get_instance(member.compute_id)
+            address = str(ipaddress.ip_interface(single_nic_status(instance).address).ip)
             nodes.append(
                 original.model_copy(
                     update={
@@ -471,18 +468,16 @@ class HAReplacement(OrdinaryReplacement):
                 "HA replacement requires the exact approved configuration and artifact"
             )
         member = self.member(journal)
-        cloud = Cloud(self.sdk, journal)
+        cloud = Cloud(self.services, journal)
         assert self.state is not None
         if step in {"prepare", "verify-prepared", "stop-old"}:
             old = cloud.get_instance(member["compute_id"])
             if spec_digest(old, self.state.allocation_id) != member["compute_sha256"]:
                 raise RuntimeError("HA source infrastructure changed before cutover")
-            security_groups.require_unchanged(
-                self.cloud_services, old, groups(member["security_groups"])
-            )
+            security_groups.require_unchanged(self.services, old, groups(member["security_groups"]))
             nic = single_nic_status(old)
-            if (nic.public_ip_address.allocation_id,) != tuple(member["public_allocations"]) or (
-                nic.ip_address.allocation_id,
+            if (nic.public_allocation_id,) != tuple(member["public_allocations"]) or (
+                nic.allocation_id,
             ) != tuple(member["primary_allocations"]):
                 raise RuntimeError("HA source allocation changed before cutover")
             if step != "stop-old" or cloud.completed("stop-old") is None:
@@ -536,7 +531,7 @@ class HAReplacement(OrdinaryReplacement):
 
     def execute(self, journal: Journal, *, step: str, effect_id: str) -> dict:
         member = self.member(journal)
-        cloud = Cloud(self.sdk, journal)
+        cloud = Cloud(self.services, journal)
         if step == "stop-old":
             if cloud.completed("stop-old") is None:
                 self._prepared(journal)
@@ -568,9 +563,7 @@ class HAReplacement(OrdinaryReplacement):
         if step == "activate":
             self._verify_allocations(journal)
             result = Runtime(self, journal).activate()
-            primary = single_nic_status(
-                cloud.get_instance(result["compute_id"])
-            ).ip_address.allocation_id
+            primary = single_nic_status(cloud.get_instance(result["compute_id"])).allocation_id
             replacement_routes.rebind(
                 cloud,
                 tuple(journal.state["transaction"]["plan"]["routes"]),
@@ -607,8 +600,8 @@ class HAReplacement(OrdinaryReplacement):
                 locked=False,
             )
         member = self.member(journal, index)
-        cloud = Cloud(self.sdk, journal, member_index=index)
-        primary = single_nic_status(cloud.get_instance(target.compute_id)).ip_address.allocation_id
+        cloud = Cloud(self.services, journal, member_index=index)
+        primary = single_nic_status(cloud.get_instance(target.compute_id)).allocation_id
         replacement_routes.rebind(
             cloud,
             tuple(journal.state["transaction"]["plan"]["routes"]),

@@ -58,6 +58,31 @@ Related contracts: [design](../design.md),
 [connection reservation backend](credential-connections.md),
 [native integration drafts](native-profile-drafts-ui.md).
 
+## Reviewed reservation disconnection
+
+The current-detail control reviews the saved connection, environment and both
+generations before sending `ConnectionCommand`. Unsaved create fields are excluded.
+It requires current credential-management permission; read permission separately
+controls whether the saved reservation can be displayed. Only the exact
+never-enrolled reserved projection can be reviewed.
+
+Confirmation requires HTTP 202, canonical Location and the succeeded disconnect
+operation bound to the saved tenant, project, environment and connection. The
+operation schema carries no generation fields: the submitted generations are
+bound by the command receipt and backend fence. The UI installs the disconnected
+projection and starts a new detail-read epoch; an older GET cannot restore the
+reserved state. Status refresh is a GET of the immutable operation and never
+resends the command. Switching reservations starts a separate control instance,
+while refreshing the same reservation retains its confirmed operation.
+
+Create and disconnect share one session uncertainty barrier. Unknown outcomes
+block fresh writes across navigation; request body and retry key stay only in the
+mounted control, and retries cannot extend the original server deadline. A denied
+retry or a disconnected detail read does not confirm an earlier unknown command.
+A fully validated late acknowledgement resolves only its own barrier without
+writing UI state in a departed view. No secret is submitted, and no provider
+revocation is claimed.
+
 ## Local browser evidence
 
 A subsequent frozen local administration browser trial passes ordinary login,
@@ -71,3 +96,13 @@ pass; source, dependencies and assets remain bound to the trial. The earlier
 selector timeout is retained. Controlled issuer/static-asset setup limits this
 proof to the local UI/API/storage journey; provider, activation, C-10 and complete
 slice qualification remain open.
+
+A separate frozen local disconnect trial confirms one reviewed HTTP 202 with saved
+generations while excluding an unsaved create field, followed by the exact
+operation GET and disconnected detail. Independent SQL confirms one fence and
+one audit/outbox/receipt, unchanged original reservation and native-profile
+history, and no effects from fresh duplicate or matching attachment refusals.
+The first fixture lacked a valid attachment prerequisite; its partial evidence is
+retained, and a fresh fixture passes the declared journey. Exact owned browser,
+API, container, volumes and runtime-directory cleanup is independently verified.
+This remains local never-enrolled metadata proof.

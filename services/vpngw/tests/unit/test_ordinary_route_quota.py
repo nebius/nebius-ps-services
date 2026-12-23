@@ -19,7 +19,7 @@ from typing import Any
 import grpc
 import pytest
 from nebius.api.nebius.vpc import v1 as vpc
-from tests.sdk_boundary import serve
+from tests.sdk_boundary import cloud_client, serve
 from tests.unit.test_nebius_quotas import (
     REGION,
     ROUTES,
@@ -55,6 +55,8 @@ from nebius_vpngw.deploy.ordinary_route_conversion import SOURCE_EMPTIED
 from nebius_vpngw.deploy.ordinary_route_execute import execute
 from nebius_vpngw.deploy.recovery import Invocation, RouteConversionBlocked, advice
 from nebius_vpngw.deploy.replacement_cloud import Cloud, CloudOperationRejected
+from nebius_vpngw.nebius.errors import SubmissionUncertain
+from nebius_vpngw.nebius.prepared import PreparedRequest
 
 APPROVAL = "2" * 64
 
@@ -119,7 +121,7 @@ def _manager(scene: NS) -> NS:
         tenant_id=TENANT,
         region=REGION,
         region_id=REGION,
-        _get_client=object,
+        _get_client=cloud_client,
         inspect_ordinary_targets=lambda names: {n: ("compute-1", "transport") for n in names},
         get_ha_instance=lambda _identifier: scene.cloud.compute,
     )
@@ -220,7 +222,7 @@ def test_nothing_is_read_unless_asked_and_a_no_op_plan_reads_nothing(scene):
 
     # Converted and retired: nothing left to create, no quota read, no lines.
     execute(
-        object(),
+        cloud_client(),
         scene.journal,
         _plan(_discovery(scene.cloud, scene.journal, isolate_tables=True)),
         approval=APPROVAL,
@@ -392,7 +394,7 @@ def test_a_subnet_attach_denied_is_typed_keeps_the_copies_and_resumes_after_the_
     scene.platform.reject["UpdateSubnetRequest"] = grpc.StatusCode.PERMISSION_DENIED
 
     with pytest.raises(RouteConversionBlocked) as denied:
-        execute(object(), scene.journal, plan, approval=APPROVAL, observe=discovery.observe)
+        execute(cloud_client(), scene.journal, plan, approval=APPROVAL, observe=discovery.observe)
 
     failure = first_failure(denied.value)
     assert (failure.phase, failure.predicate) == (
@@ -442,7 +444,7 @@ def test_a_denied_attach_shows_its_corrective_action(scene):
     discovery, plan = _first_attempt(scene)
     scene.platform.reject["UpdateSubnetRequest"] = grpc.StatusCode.PERMISSION_DENIED
     with pytest.raises(RouteConversionBlocked) as denied:
-        execute(object(), scene.journal, plan, approval=APPROVAL, observe=discovery.observe)
+        execute(cloud_client(), scene.journal, plan, approval=APPROVAL, observe=discovery.observe)
 
     recovery = advice(Invocation("apply"), denied.value)
 
@@ -469,7 +471,7 @@ def test_a_second_attach_denied_leaves_the_first_move_exact_and_resumes(scene):
     scene.platform.install(scene.patch.setattr)
 
     with pytest.raises(RouteConversionBlocked):
-        execute(object(), scene.journal, plan, approval=APPROVAL, observe=discovery.observe)
+        execute(cloud_client(), scene.journal, plan, approval=APPROVAL, observe=discovery.observe)
 
     # One subnet moved onto an identical copy; the other did not. The source
     # keeps its consumer, so nothing was retired.
@@ -503,7 +505,7 @@ def test_a_table_create_over_quota_is_typed_journaled_and_resumes_after_the_fix(
     scene.platform.install(scene.patch.setattr)
 
     with pytest.raises(RouteConversionBlocked) as exceeded:
-        execute(object(), scene.journal, plan, approval=APPROVAL, observe=discovery.observe)
+        execute(cloud_client(), scene.journal, plan, approval=APPROVAL, observe=discovery.observe)
 
     failure = first_failure(exceeded.value)
     assert (failure.phase, failure.predicate) == ("ordinary-route-execute", "route-table-quota")
@@ -575,7 +577,9 @@ def test_a_copy_name_another_table_holds_is_typed_unless_the_plan_observed_it(
 
     if holder != "stray":
         with pytest.raises(CloudOperationRejected) as kept:
-            execute(object(), scene.journal, plan, approval=APPROVAL, observe=discovery.observe)
+            execute(
+                cloud_client(), scene.journal, plan, approval=APPROVAL, observe=discovery.observe
+            )
         assert not isinstance(kept.value, RouteConversionBlocked)
         statuses = [op["status"] for op in scene.journal.transaction()["operations"].values()]
         assert sorted(statuses) == ["rejected", "settled"]
@@ -583,7 +587,7 @@ def test_a_copy_name_another_table_holds_is_typed_unless_the_plan_observed_it(
         return
 
     with pytest.raises(RouteConversionBlocked) as taken:
-        execute(object(), scene.journal, plan, approval=APPROVAL, observe=discovery.observe)
+        execute(cloud_client(), scene.journal, plan, approval=APPROVAL, observe=discovery.observe)
 
     failure = first_failure(taken.value)
     assert (failure.phase, failure.predicate) == (
@@ -621,7 +625,7 @@ def test_a_route_create_over_quota_is_typed_as_route_quota_and_resumes(scene):
     scene.platform.install(scene.patch.setattr)
 
     with pytest.raises(RouteConversionBlocked) as exceeded:
-        execute(object(), scene.journal, plan, approval=APPROVAL, observe=discovery.observe)
+        execute(cloud_client(), scene.journal, plan, approval=APPROVAL, observe=discovery.observe)
 
     assert first_failure(exceeded.value).predicate == "route-quota"
     assert scene.platform.kinds().count("CreateRouteTableRequest") == 2
@@ -644,7 +648,7 @@ def test_an_uncertain_failure_is_still_replayed_not_typed(scene):
     scene.platform.lose = "UpdateSubnetRequest"
 
     with pytest.raises(TimeoutError):
-        execute(object(), scene.journal, plan, approval=APPROVAL, observe=discovery.observe)
+        execute(cloud_client(), scene.journal, plan, approval=APPROVAL, observe=discovery.observe)
 
     _prepare(discovery).finish(APPROVAL)
     _assert_converted_and_retired(scene, before)
@@ -677,8 +681,8 @@ def test_a_replayed_create_refused_for_quota_stays_uncertain_and_resumes(
     before = _digests(scene.cloud, SHARED)
     scene.platform.fail = "CreateRouteTableRequest"
 
-    with pytest.raises(ConnectionError):
-        execute(object(), scene.journal, plan, approval=APPROVAL, observe=discovery.observe)
+    with pytest.raises(SubmissionUncertain):
+        execute(cloud_client(), scene.journal, plan, approval=APPROVAL, observe=discovery.observe)
     (record,) = scene.journal.transaction()["operations"].values()
     assert record["status"] == "intent" and record["submission_count"] == 1
 
@@ -687,8 +691,9 @@ def test_a_replayed_create_refused_for_quota_stays_uncertain_and_resumes(
     for _attempt in range(2):
         prepared = _prepare(discovery, enforced=selected == "pre-4a")
         assert prepared.pending is not None and prepared.preview == plan
-        with pytest.raises(type(status_error(grpc.StatusCode.RESOURCE_EXHAUSTED))) as refused:
+        with pytest.raises(SubmissionUncertain) as refused:
             prepared.finish(APPROVAL)
+        assert refused.value.code == "RESOURCE_EXHAUSTED"
         assert not isinstance(refused.value, (CloudOperationRejected, RouteConversionBlocked))
         (record,) = scene.journal.transaction()["operations"].values()
         assert record["status"] == "intent" and "failure" not in record
@@ -722,7 +727,7 @@ def test_other_effects_and_codes_keep_their_existing_classification(scene, reque
     scene.platform.reject[request_type] = code
 
     with pytest.raises(Exception) as raised:
-        execute(object(), scene.journal, plan, approval=APPROVAL, observe=discovery.observe)
+        execute(cloud_client(), scene.journal, plan, approval=APPROVAL, observe=discovery.observe)
 
     assert not isinstance(raised.value, RouteConversionBlocked)
     operations = scene.journal.transaction()["operations"].values()
@@ -731,10 +736,9 @@ def test_other_effects_and_codes_keep_their_existing_classification(scene, reque
         assert isinstance(raised.value, CloudOperationRejected)
         assert [op["status"] for op in operations if op["status"] != "settled"] == ["rejected"]
     else:
-        # Uncertain, exactly as before: the raw SDK error and an intent receipt.
-        assert "RESOURCE_EXHAUSTED" in repr(raised.value.__class__) + str(
-            getattr(getattr(raised.value, "status", None), "code", "")
-        )
+        # Uncertain, exactly as before. Retain the status and intent receipt.
+        assert isinstance(raised.value, SubmissionUncertain)
+        assert raised.value.code == "RESOURCE_EXHAUSTED"
         assert [op["status"] for op in operations if op["status"] != "settled"] == ["intent"]
 
 
@@ -758,13 +762,13 @@ class _Journal:
 def test_resource_exhausted_is_terminal_only_for_an_owner_that_opts_in(opt_in, monkeypatch):
     journal = _Journal()
     cloud = Cloud(
-        object(),
+        cloud_client(),
         journal,
         terminal_rejections={"CreateRouteTableRequest": frozenset({"RESOURCE_EXHAUSTED"})}
         if opt_in
         else None,
     )
-    request = vpc.CreateRouteTableRequest(metadata=NS_METADATA)
+    request = PreparedRequest(vpc.CreateRouteTableRequest(metadata=NS_METADATA))
 
     def submit(_request: Any, **_kwargs: Any) -> Any:
         raise status_error(grpc.StatusCode.RESOURCE_EXHAUSTED)
@@ -777,7 +781,7 @@ def test_resource_exhausted_is_terminal_only_for_an_owner_that_opts_in(opt_in, m
         assert record["status"] == "rejected"
         assert record["failure"] == {"kind": "request", "code": "RESOURCE_EXHAUSTED"}
     else:
-        with pytest.raises(type(status_error(grpc.StatusCode.RESOURCE_EXHAUSTED))):
+        with pytest.raises(SubmissionUncertain):
             cloud.mutate("create-table", request)
         (record,) = cloud.records.values()
         assert record["status"] == "intent"

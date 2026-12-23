@@ -1,5 +1,11 @@
 # Nebius infrastructure skill
 
+## Using this skill
+
+From the selected Nebius project context, ask `$nebius` about the specific service,
+region and operation. Use the documented limits and observed project state when choosing
+the next action.
+
 One reusable skill for designing, building and inspecting Nebius infrastructure. Start with
 [SKILL.md](SKILL.md), then load the relevant category; the
 [service catalog](references/service-catalog.md) distinguishes practical assets,

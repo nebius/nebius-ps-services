@@ -7,16 +7,20 @@ the canonical release verifier before rendering, ownership checks or apply.
 
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from hashlib import sha256
 from math import isfinite
 from pathlib import Path
-from re import fullmatch
 from types import MappingProxyType
 
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 
 from aep_deployment.foundation import compile_profile
+from aep_deployment.plan import (
+    protected_control_deployment_errors,
+    protected_control_packaging_errors,
+    resource_sharing_errors,
+)
 from aep_deployment.selection import select_workloads
 
 DATA = Path(__file__).parent / "data"
@@ -136,6 +140,8 @@ def _order(units, graph):
 def _catalogs(packaging, deployment):
     _validate(packaging, "packaging")
     _validate(deployment, "deployment")
+    if resource_sharing_errors(deployment):
+        raise ValueError("selection_resource_sharing")
     workloads = _index(packaging["workloads"], "id")
     families = _index(packaging["artifacts"], "id")
     units = _index(deployment["units"], "id")
@@ -167,9 +173,24 @@ def _catalogs(packaging, deployment):
             raise ValueError("selection_namespace_role")
         if (
             set(unit["needs"]) & set(unit["optional_needs"])
-            or (unit["kind"] in {"release", "job"}) != (unit["chart_id"] is not None)
+            or (unit["kind"] in {"release", "component", "connector", "operation"})
+            != (unit["chart_id"] is not None)
             or unit["chart_id"] is not None
             and unit["chart_id"] not in families
+        ):
+            raise ValueError("selection_recipe")
+        profile = {
+            "release": "upstream",
+            "component": "central",
+            "connector": "connector",
+            "operation": "lifecycle",
+        }.get(unit["kind"])
+        if (
+            unit["release_profile"] != profile
+            or (
+                profile in {"central", "connector", "lifecycle"} and unit["chart_id"] != "chart:aep"
+            )
+            or (profile == "upstream" and unit["chart_id"].startswith("chart:aep"))
         ):
             raise ValueError("selection_recipe")
         for workload_id in unit["workload_ids"]:
@@ -179,7 +200,7 @@ def _catalogs(packaging, deployment):
             if (
                 workload["kind"] == "Pod"
                 and workload["owner"] == "controller"
-                and unit["kind"] in {"release", "job"}
+                and unit["chart_id"] is not None
             ):
                 raise ValueError("selection_runtime_owner")
     for workload, owner in (
@@ -195,6 +216,10 @@ def _catalogs(packaging, deployment):
     ):
         raise ValueError("selection_runtime_owner")
     _order(units, {key: set(unit["needs"] + unit["optional_needs"]) for key, unit in units.items()})
+    if protected_control_packaging_errors(packaging) or protected_control_deployment_errors(
+        deployment
+    ):
+        raise ValueError("selection_protected_control")
     return workloads, units, excluded
 
 
@@ -261,17 +286,6 @@ MAX_VALUES_BYTES = 8 * 1024 * 1024
 
 
 @dataclass(frozen=True)
-class CandidateInstanceBinding:
-    selection: DeploymentSelection
-    instance: Mapping
-    artifact_closure_ids: tuple[str, ...]
-    authenticated: bool = False
-    instance_dependencies_verified: bool = False
-    qualified_for_apply: bool = False
-    qualified_for_runtime: bool = False
-
-
-@dataclass(frozen=True)
 class _BindingContext:
     selection: DeploymentSelection
     profile: dict
@@ -296,79 +310,6 @@ def _prepare_inputs(*, profile, raw_manifest, packaging_catalog_bytes, deploymen
         packaging=_decode(packaging_catalog_bytes, 1024 * 1024),
         deployment=_decode(deployment_catalog_bytes, 1024 * 1024),
     )
-
-
-def _coordinates(instance, recipe, profile):
-    spec = profile["spec"]
-    unit = recipe["id"]
-    if unit == "site-connector":
-        site = next(
-            (
-                row
-                for row in spec["installation"]["kubernetes_sites"]
-                if row["site_binding_id"] == instance["site_binding_id"]
-            ),
-            None,
-        )
-        if site is None or any(
-            instance[key] != site[key] for key in ("cluster_binding", "namespace", "release_name")
-        ):
-            raise ValueError("binding_site")
-    elif instance["site_binding_id"] is not None:
-        raise ValueError("binding_site")
-    elif instance["cluster_binding"] != spec["cluster_binding"]:
-        raise ValueError("binding_cluster")
-    if recipe["owner"] == "platform":
-        operator = next(
-            (row for row in spec["installation"]["operators"] if row["unit_id"] == unit), None
-        )
-        if operator is None or any(
-            instance[key] != operator[key]
-            for key in ("mode", "namespace", "release_name", "owner_id")
-        ):
-            raise ValueError("binding_operator")
-    elif unit != "site-connector":
-        expected = (
-            ""
-            if recipe["namespace_role"] == "none"
-            else spec["namespace_bindings"].get(recipe["namespace_role"])
-        )
-        if expected is None or instance["namespace"] != expected:
-            raise ValueError("binding_namespace")
-    if recipe["owner"] == "deployment" and instance["owner_id"] != profile["metadata"]["owner"]:
-        raise ValueError("binding_owner")
-    prefix = spec["project_execution"]["namespace_prefix"]
-    if (
-        instance["mode"] != "reference"
-        and instance["cluster_binding"] == spec["cluster_binding"]
-        and (instance["namespace"] == prefix or instance["namespace"].startswith(prefix + "-"))
-    ):
-        raise ValueError("binding_project_namespace")
-
-
-def _values(instance, recipe, values_bytes):
-    helm = recipe["kind"] in {"release", "job"}
-    if instance["mode"] == "reuse":
-        if recipe["owner"] != "platform" or not instance["ownership_evidence_ref"]:
-            raise ValueError("binding_reuse")
-    elif instance["mode"] != ("install" if helm or recipe["kind"] == "credential" else "reference"):
-        raise ValueError("binding_mode")
-    if helm:
-        if any(
-            fullmatch(r"[a-z0-9](?:[-a-z0-9]*[a-z0-9])?", instance[key]) is None
-            for key in ("namespace", "release_name")
-        ):
-            raise ValueError("binding_helm_name")
-        if type(values_bytes) is not bytes or not 0 < len(values_bytes) <= MAX_VALUES_BYTES:
-            raise ValueError("binding_values")
-        if sha256(values_bytes).hexdigest() != instance["values_digest"]:
-            raise ValueError("binding_values_digest")
-    elif (
-        instance["release_name"]
-        or instance["values_digest"] is not None
-        or values_bytes is not None
-    ):
-        raise ValueError("binding_non_helm_values")
 
 
 def _artifact_closure(bindings, manifest, deployment):
@@ -412,68 +353,160 @@ def _artifact_closure(bindings, manifest, deployment):
     return tuple(sorted(closures))
 
 
-def bind_candidate_instance(
+@dataclass(frozen=True, slots=True, repr=False)
+class CandidateReleaseBinding:
+    selection: DeploymentSelection
+    canonical_release: bytes
+    artifact_closure_ids: tuple[str, ...]
+    authenticated: bool = field(default=False, init=False)
+    qualified_for_apply: bool = field(default=False, init=False)
+    qualified_for_runtime: bool = field(default=False, init=False)
+
+    @property
+    def release(self):
+        return json.loads(self.canonical_release)
+
+
+def bind_candidate_release(
     *,
     profile,
     raw_manifest,
     packaging_catalog_bytes,
     deployment_catalog_bytes,
-    instance,
+    release,
+    steps,
     values_bytes,
+    worker_builds,
+    retained_manifest_bytes,
 ):
-    """Validate explicit candidate identities; never infer versions or grant authority.
-
-    No retained worker build, whole-plan dependency, live ownership, signature,
-    values semantics, renderer or apply claim follows from this pure result.
-    """
+    """Bind one actual release and its logical steps; no per-step Helm ownership."""
     context = _prepare_inputs(
         profile=profile,
         raw_manifest=raw_manifest,
         packaging_catalog_bytes=packaging_catalog_bytes,
         deployment_catalog_bytes=deployment_catalog_bytes,
     )
-    return _bind_instance(context, instance, values_bytes)
+    return _bind_release(
+        context, release, steps, values_bytes, worker_builds, retained_manifest_bytes
+    )
 
 
-def _bind_instance(context, instance, values_bytes):
-    selection = context.selection
-    _bounded_json(instance)
-    _validate(instance, "deployment-plan", "Instance")
-    # Detach caller-owned records before returning recursively immutable fields.
-    instance = json.loads(json.dumps(instance))
-    recipe = next((row for row in selection.recipes if row["id"] == instance["unit_id"]), None)
-    if recipe is None:
-        raise ValueError("binding_unit")
-    if (
-        instance["release_manifest_digest"] != selection.release_manifest_sha256
-        or instance["configuration_digest"] != selection.configuration_digest
+def _bind_release(context, release, steps, values_bytes, worker_builds, retained_manifest_bytes):
+    _bounded_json(release)
+    _bounded_json(steps)
+    _validate(release, "deployment-plan", "ProductRelease")
+    if type(steps) is not list or not 0 < len(steps) <= 500:
+        raise ValueError("binding_steps")
+    release = json.loads(json.dumps(release))
+    steps = json.loads(json.dumps(steps))
+    recipes = {row["id"]: row for row in context.selection.recipes}
+    selected_recipes = []
+    workloads = set()
+    for step in steps:
+        _validate(step, "deployment-plan", "LifecycleStep")
+        recipe = recipes.get(step["unit_id"])
+        if recipe is None or (
+            step["release_instance_id"] != release["release_instance_id"]
+            or recipe["release_profile"] != release["profile"]
+            or recipe["chart_id"] != release["chart_id"]
+            or step["phase"] != recipe["phase"]
+            or set(step["workload_ids"]) != set(recipe["workload_ids"])
+            or not set(recipe["postconditions"]) <= set(step["postcondition_ids"])
+        ):
+            raise ValueError("binding_step_recipe")
+        selected_recipes.append(recipe)
+        workloads.update(step["workload_ids"])
+    if release["profile"] != "central" and len(steps) != 1:
+        raise ValueError("binding_release_multiplicity")
+    spec = context.profile["spec"]
+    profile = release["profile"]
+    if profile == "connector":
+        site = next(
+            (
+                row
+                for row in spec["installation"]["kubernetes_sites"]
+                if row["site_binding_id"] == release["site_binding_id"]
+            ),
+            None,
+        )
+        if site is None or any(
+            release[key] != site[key] for key in ("cluster_binding", "namespace", "release_name")
+        ):
+            raise ValueError("binding_site")
+    else:
+        if (
+            release["site_binding_id"] is not None
+            or release["cluster_binding"] != spec["cluster_binding"]
+        ):
+            raise ValueError("binding_cluster")
+        if profile in {"central", "lifecycle"}:
+            if release["namespace"] != spec["namespace_bindings"]["control"]:
+                raise ValueError("binding_namespace")
+        else:
+            recipe = selected_recipes[0]
+            if recipe["owner"] == "platform":
+                operator = next(
+                    (
+                        row
+                        for row in spec["installation"]["operators"]
+                        if row["unit_id"] == recipe["id"]
+                    ),
+                    None,
+                )
+                if operator is None or any(
+                    release[key] != operator[key]
+                    for key in ("mode", "namespace", "release_name", "owner_id")
+                ):
+                    raise ValueError("binding_operator")
+            elif release["namespace"] != spec["namespace_bindings"][recipe["namespace_role"]]:
+                raise ValueError("binding_namespace")
+    if (profile != "upstream" or selected_recipes[0]["owner"] == "deployment") and (
+        release["owner_id"] != context.profile["metadata"]["owner"] or release["mode"] != "install"
     ):
-        raise ValueError("binding_digest")
-    if (recipe["id"] == "workers") != (instance["build_id"] is not None):
-        raise ValueError("binding_build")
-    if instance["instance_id"] in instance["needs"]:
-        raise ValueError("binding_self_dependency")
-    if not set(recipe["postconditions"]) <= set(instance["postcondition_ids"]):
-        raise ValueError("binding_postcondition")
-    _coordinates(instance, recipe, context.profile)
-    _values(instance, recipe, values_bytes)
+        raise ValueError("binding_owner")
+    if (release["mode"] == "reuse") != (release["ownership_evidence_ref"] is not None):
+        raise ValueError("binding_reuse")
+    prefix = spec["project_execution"]["namespace_prefix"]
+    if release["cluster_binding"] == spec["cluster_binding"] and (
+        release["namespace"] == prefix or release["namespace"].startswith(prefix + "-")
+    ):
+        raise ValueError("binding_project_namespace")
+    if type(values_bytes) is not bytes or not 0 < len(values_bytes) <= MAX_VALUES_BYTES:
+        raise ValueError("binding_values")
+    if sha256(values_bytes).hexdigest() != release["values_digest"]:
+        raise ValueError("binding_values_digest")
     required = {
         family
         for workload in context.packaging["workloads"]
-        if workload["id"] in recipe["workload_ids"]
+        if workload["id"] in workloads
         for family in workload["artifact_ids"]
     }
-    if instance["artifact_bindings"].keys() != required:
+    required.add(release["chart_id"])
+    if release["artifact_bindings"].keys() != required:
         raise ValueError("binding_artifact_set")
-    closure = _artifact_closure(instance["artifact_bindings"], context.manifest, context.deployment)
-    frozen = {
-        key: MappingProxyType(value)
-        if isinstance(value, dict)
-        else tuple(value)
-        if isinstance(value, list)
-        else value
-        for key, value in instance.items()
-    }
-    return CandidateInstanceBinding(
-        selection=selection, instance=MappingProxyType(frozen), artifact_closure_ids=closure
+    chart_id = release["artifact_bindings"][release["chart_id"]]
+    artifacts = _index(context.manifest["artifacts"], "artifact_id")
+    chart = artifacts.get(chart_id)
+    if chart is None or chart["kind"] != "chart" or release["source"]["artifact_id"] != chart_id:
+        raise ValueError("binding_chart_source")
+    if release["source"]["kind"] == "git":
+        descriptor = {
+            key: release["source"][key] for key in ("repository_binding_id", "commit", "chart_path")
+        }
+        if (
+            descriptor != chart.get("chart_source")
+            or descriptor["commit"] != chart["source_commit"]
+        ):
+            raise ValueError("binding_chart_source")
+    closure = _artifact_closure(release["artifact_bindings"], context.manifest, context.deployment)
+    if profile != "upstream":
+        from aep_deployment.product_chart import _verify_product_values
+
+        _verify_product_values(
+            context, release, steps, values_bytes, worker_builds, retained_manifest_bytes
+        )
+    return CandidateReleaseBinding(
+        selection=context.selection,
+        canonical_release=json.dumps(release, sort_keys=True).encode(),
+        artifact_closure_ids=closure,
     )

@@ -1,3 +1,5 @@
+import { useId } from "react";
+import { usePageFocus } from "./usePageFocus";
 import type {
   AccessContracts,
   AccessGroup,
@@ -49,9 +51,13 @@ export function GroupMembersView({
   onAdd,
   onRemove,
 }: Props) {
+  const summary = useId();
+  const { heading, requestFocus } = usePageFocus(page, busy, group.group_id);
   return (
-    <section aria-label="Group members">
-      <h3>Members of {group.name}</h3>
+    <section className="access-members" aria-label="Group members">
+      <h3 ref={heading} tabIndex={-1} aria-describedby={summary}>
+        Members of {group.name}
+      </h3>
       <p>
         Names may repeat; use the read-only person details to distinguish them.
         Existing members remain listed regardless of candidate eligibility.
@@ -64,7 +70,7 @@ export function GroupMembersView({
       <button type="button" disabled={busy || unavailable} onClick={onRefresh}>
         Refresh members
       </button>
-      <p>
+      <p id={summary}>
         {page
           ? `Showing ${page.items.length} members on this page. ${page.next_cursor ? "More members are available." : "End of this member page sequence."}`
           : "Member page not loaded."}
@@ -93,7 +99,10 @@ export function GroupMembersView({
       <button
         type="button"
         disabled={busy || unavailable || !page?.next_cursor}
-        onClick={onNext}
+        onClick={(event) => {
+          requestFocus(event.currentTarget);
+          onNext();
+        }}
       >
         Next members
       </button>

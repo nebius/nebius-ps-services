@@ -88,6 +88,15 @@ class WriteIntent:
     media_type: MediaType
 
 
+def valid_provider_version(value: object) -> bool:
+    return (
+        type(value) is str
+        and 1 <= len(value) <= 1024
+        and value != "null"
+        and all(33 <= ord(c) <= 126 for c in value)
+    )
+
+
 @dataclass(frozen=True, slots=True, repr=False, kw_only=True)
 class StorageVersion:
     storage_binding_id: str
@@ -104,18 +113,9 @@ class VerifiedCustody:
     bytes: int
     media_type: MediaType
 
-
-@dataclass(frozen=True, slots=True, repr=False, kw_only=True)
-class VerifiedSpool:
-    """API-owned O_RDONLY regular FD. Consumers use pread, preserving its offset.
-
-    The API seals input and owns closing/unlinking it. Adapters independently
-    validate content/descriptor identity and never close the supplied FD.
-    """
-
-    fd: int
-    sha256: str
-    bytes: int
+    @classmethod
+    def from_record(cls, value):
+        return cls(**{**value, "version": StorageVersion(**value["version"])})
 
 
 @dataclass(frozen=True, slots=True, repr=False, kw_only=True)
@@ -163,6 +163,10 @@ class ScanIntent:
     scanner_profile_digest: str
     image_digest: str
     deadline: datetime
+
+    @classmethod
+    def from_record(cls, value):
+        return cls(**{**value, "deadline": datetime.fromisoformat(value["deadline"])})
 
 
 @dataclass(frozen=True, slots=True, repr=False, kw_only=True)

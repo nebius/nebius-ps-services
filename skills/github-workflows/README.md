@@ -1,5 +1,11 @@
 # GitHub Workflows
 
+## Using this skill
+
+From the worktree containing the workflow, run `$github-workflows` with the expected
+trigger, permissions and checks. Inspect the workflow diff and verify it through the
+intended GitHub event.
+
 `github-workflows` creates, reviews, and standardizes GitHub Actions workflows
 for repository automation.
 

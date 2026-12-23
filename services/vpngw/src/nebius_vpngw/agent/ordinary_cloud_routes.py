@@ -7,7 +7,7 @@ import json
 import logging
 import os
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -24,13 +24,13 @@ from ..deploy.ordinary_route_discovery import Discovery, bound_subnets
 from ..deploy.ordinary_route_execute import execute
 from ..deploy.ordinary_route_plan import inspect
 from ..deploy.ordinary_route_policy import AbsenceObservations, Policy
-from ..deploy.replacement_cloud import message_digest
 from ..deploy.route_manager import RouteManager
 from ..deploy.vm_ha_cloud import VM_HA_EXACT_READ, vm_ha_observation_budget
 from ..ha_tunnel_policy import connection_policies
-from ..nebius.client import NebiusClient
-from ..nebius.compute import get_instance
+from ..nebius.client import CredentialsFile, NebiusClient
+from ..nebius.observations import ObservedSubnet
 from ..nebius.policy import ReadPolicy
+from ..nebius.services import CloudServices
 from ..vm_ha_credentials import credential_ids_from_payload, read_vm_ha_credential_source
 from . import ordinary
 from .enforced_routing import table_matches
@@ -112,17 +112,17 @@ def _output(argv) -> str:
 class _BoundManager:
     """Discovery adapter reads exact generated Compute IDs, never names alone."""
 
-    def __init__(self, sdk: Any, value: dict) -> None:
-        self.sdk, self.value, self.project_id = sdk, value, value["project"]
+    def __init__(self, services: CloudServices, value: dict) -> None:
+        self.services, self.value, self.project_id = services, value, value["project"]
         # The Compute read by the latest ``inspect_ordinary_targets``, for the
         # ``get_ha_instance`` that discovery makes right after it.
         self.inspected: tuple[str, Any] | None = None
 
-    def _get_client(self):
-        return self.sdk
+    def _get_client(self) -> CloudServices:
+        return self.services
 
     def _read_instance(self, identifier):
-        return get_instance(self.sdk, instance_id=identifier, policy=VM_HA_EXACT_READ)
+        return self.services.compute.get_instance(instance_id=identifier, policy=VM_HA_EXACT_READ)
 
     def get_ha_instance(self, identifier):
         # Discovery reads the gateway's Compute twice per pass: here, to prove
@@ -139,14 +139,14 @@ class _BoundManager:
         if tuple(names) != (guest["name"],):
             raise RuntimeError("Ordinary runtime route node changed")
         compute = self._read_instance(guest["compute_id"])
-        if compute.metadata.name != guest["name"]:
+        if compute.name != guest["name"]:
             raise RuntimeError("Ordinary runtime route Compute identity changed")
         self.inspected = (guest["compute_id"], compute)
         return {guest["name"]: (guest["compute_id"], "")}
 
 
 class RuntimeDiscovery(Discovery):
-    def __init__(self, sdk: Any, value: dict, cfg: dict, journal) -> None:
+    def __init__(self, services: CloudServices, value: dict, cfg: dict, journal) -> None:
         local = dict(cfg)
         local["gateway_group"] = {
             **cfg["gateway_group"],
@@ -156,7 +156,7 @@ class RuntimeDiscovery(Discovery):
         instance = SimpleNamespace(instance_index=0, hostname=value["node"])
         deployment = SimpleNamespace(iter_instance_configs=lambda: (instance,))
         super().__init__(
-            _BoundManager(sdk, value),
+            _BoundManager(services, value),
             deployment,
             local,
             journal,
@@ -174,16 +174,15 @@ class RuntimeDiscovery(Discovery):
         )
         self.value, self.cfg = value, cfg
 
-    def verify_workload_owners(self, sdk: Any, subnets: Iterable[Any], policy: ReadPolicy) -> None:
+    def verify_workload_owners(
+        self, services: CloudServices, subnets: Iterable[ObservedSubnet], policy: ReadPolicy
+    ) -> None:
         """The operator admitted these exact IDs. The gateway does not read workload IAM."""
         bound = bound_subnets(self.value["infrastructure"])
         for subnet in subnets:
-            if not subnet.metadata.parent_id:
+            if not subnet.parent_id:
                 raise RuntimeError("Runtime workload subnet has no owning project")
-            if (
-                subnet.metadata.parent_id != self.value["project"]
-                and subnet.metadata.id not in bound
-            ):
+            if subnet.parent_id != self.value["project"] and subnet.id not in bound:
                 raise RuntimeError("Cross-project workload subnet lacks an operator binding")
 
     def observe(self, *, completed=False) -> dict:
@@ -271,6 +270,15 @@ def encrypted_routes(cfg: dict, selected, *, output=None) -> None:
             raise RuntimeError("Destination encryption is unproven")
 
 
+def _observes_route(observed: dict, route_id: str) -> bool:
+    """True at the first observed route with ``route_id``, in any table."""
+    for rows in observed["routes"].values():
+        for route in rows:
+            if route.id == route_id:
+                return True
+    return False
+
+
 class OrdinaryCloudRoutes:
     def __init__(
         self,
@@ -278,19 +286,19 @@ class OrdinaryCloudRoutes:
         config_path: Path = ordinary.CONFIG,
         binding_path: Path = binding.PATH,
         root: Path = ROOT,
-        sdk_factory=NebiusClient.for_gateway,
+        client_factory: Callable[[CredentialsFile], NebiusClient] = NebiusClient.open,
         discovery_factory=RuntimeDiscovery,
     ) -> None:
         self.config_path, self.binding_path, self.root = config_path, binding_path, root
-        self.sdk_factory, self.discovery_factory = sdk_factory, discovery_factory
-        self.sdk: Any = None
-        self.sdk_identity: str | None = None
+        self.client_factory, self.discovery_factory = client_factory, discovery_factory
+        self.client: NebiusClient | None = None
+        self.client_identity: str | None = None
         self.absence = AbsenceObservations()
 
     def close(self) -> None:
-        if self.sdk is not None:
-            self.sdk.close()
-            self.sdk, self.sdk_identity = None, None
+        if self.client is not None:
+            self.client.close()
+            self.client, self.client_identity = None, None
         self.absence.unknown()
 
     @staticmethod
@@ -344,21 +352,23 @@ class OrdinaryCloudRoutes:
             identity = binding.authority(value, raw, boot)
             owner.require_runtime(value)
             self._credentials(value)
-            if self.sdk_identity != identity:
+            if self.client is None or self.client_identity != identity:
                 self.close()
-                self.sdk = self.sdk_factory(
-                    value["credentials"]["path"],
-                    expected_service_account_id=value["credentials"]["service_account"],
-                    expected_project_id=value["project"],
+                self.client = self.client_factory(
+                    CredentialsFile(
+                        value["credentials"]["path"],
+                        expected_service_account_id=value["credentials"]["service_account"],
+                        expected_project_id=value["project"],
+                    )
                 )
-                self.sdk_identity = identity
+                self.client_identity = identity
             journal = owner.journal(value)
-            discovery = self.discovery_factory(self.sdk.sdk, value, cfg, journal)
+            discovery = self.discovery_factory(self.client, value, cfg, journal)
             token = CURRENT.set(CommandBudget(time.monotonic() + TICK_BUDGET_SECONDS))
             try:
                 with vm_ha_observation_budget(seconds=TICK_BUDGET_SECONDS):
                     return self._reconcile(
-                        value, raw, boot, identity, cfg, owner, journal, discovery
+                        value, raw, boot, identity, cfg, owner, journal, discovery, self.client
                     )
             except Exception:
                 self.absence.unknown()
@@ -366,7 +376,9 @@ class OrdinaryCloudRoutes:
             finally:
                 CURRENT.reset(token)
 
-    def _reconcile(self, value, raw, boot, identity, cfg, owner, journal, discovery) -> dict:
+    def _reconcile(
+        self, value, raw, boot, identity, cfg, owner, journal, discovery, services: CloudServices
+    ) -> dict:
         from ..routing_semantics import require
 
         admission = require(runtime_binding=value)
@@ -491,11 +503,12 @@ class OrdinaryCloudRoutes:
             else:
                 observed = observe()
             latest.clear()
-            if type(request).__name__ == "DeleteRouteRequest":
+            if request.request_type == "DeleteRouteRequest":
                 label, wanted = next(
                     (label, item)
                     for label, item in plan["requests"].items()
-                    if item["type"] == "DeleteRouteRequest" and item["request"]["id"] == request.id
+                    if item["type"] == "DeleteRouteRequest"
+                    and item["request"]["id"] == request.resource_id
                 )
                 # A lost response can leave an already deleted route at intent.
                 # Settle only its exact previously submitted idempotent request;
@@ -508,14 +521,10 @@ class OrdinaryCloudRoutes:
                         and operation["status"] == "intent"
                         and operation.get("request_type") == "DeleteRouteRequest"
                         and operation.get("submission_count", 0) > 0
-                        and operation["request_sha256"] == message_digest(request)
+                        and operation["request_sha256"] == request.sha256
                         for operation in pending["operations"].values()
                     )
-                    and not any(
-                        route.metadata.id == request.id
-                        for rows in observed["routes"].values()
-                        for route in rows
-                    )
+                    and not _observes_route(observed, request.resource_id)
                 ):
                     return
                 try:
@@ -529,7 +538,7 @@ class OrdinaryCloudRoutes:
                     raise
 
         execute(
-            self.sdk.sdk,
+            services,
             journal,
             plan,
             approval=approval,

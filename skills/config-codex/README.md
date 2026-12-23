@@ -1,5 +1,10 @@
 # Config Codex
 
+## Using this skill
+
+From the intended Codex environment, run `$config-codex` with a specific configuration
+change. Use the returned checks to verify the native setting or hook in the target home.
+
 The native global template includes a compact always-on skill and hook repair
 rule. It routes confirmed encountered defects, including small tasks and
 non-blocking defects, to global-context-management's source-first procedure.
@@ -766,3 +771,8 @@ The shared [host memory helper](../global-context-management/references/host-mem
 samples available/reclaimable RAM and supervises explicitly launched foreground
 jobs. Policy checks, installed parity and fresh-session behavior are separate
 proofs; the setup skill does not add an always-running daemon.
+
+The managed default and checker require
+`agents.max_concurrent_threads_per_session = 30`. This caps spawned threads and
+excludes the primary. Existing homes receive only the explicitly selected patch;
+configuration bytes and fresh-session effective capacity are separate evidence.

@@ -718,7 +718,8 @@
           "evidence-a"
         ],
         "writer_quiescence_receipt_id": "quiescence-a",
-        "outcome": "verified_no_change"
+        "outcome": "verified_no_change",
+        "checkout_id": "checkout-a"
       },
       "valid": true
     },
@@ -739,7 +740,8 @@
           "evidence-a"
         ],
         "writer_quiescence_receipt_id": "quiescence-a",
-        "outcome": "verified_no_change"
+        "outcome": "verified_no_change",
+        "checkout_id": "checkout-a"
       },
       "valid": false
     },
@@ -760,7 +762,8 @@
           "evidence-a"
         ],
         "writer_quiescence_receipt_id": "quiescence-a",
-        "outcome": "change"
+        "outcome": "change",
+        "checkout_id": "checkout-a"
       },
       "valid": true
     },
@@ -1053,6 +1056,356 @@
         "max_pending_runs_global": 2000,
         "max_pending_runs_per_tenant": 1000
       }
+    },
+    {
+      "name": "repository inspection selection",
+      "definition": "RunRepositorySelection",
+      "value": {
+        "repository_id": "repo-a",
+        "repository_revision": 1,
+        "base_ref": "refs/heads/main",
+        "expected_base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "mode": "inspect"
+      },
+      "valid": true
+    },
+    {
+      "name": "repository immutable manifest",
+      "definition": "RepositoryManifest",
+      "value": {
+        "repository_manifest_id": "manifest-a",
+        "manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tenant_id": "tenant-a",
+        "application_project_id": "project-a",
+        "environment_id": "environment-a",
+        "run_id": "run-a",
+        "entries": [
+          {
+            "selection": {
+              "repository_id": "repo-a",
+              "repository_revision": 1,
+              "base_ref": "refs/heads/main",
+              "expected_base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "mode": "inspect"
+            },
+            "repository_resource_id": "resource-a",
+            "repository_resource_revision": 1,
+            "connection_id": "connection-a",
+            "connection_revision": 1,
+            "object_format": "sha1",
+            "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "base_tree": "cccccccccccccccccccccccccccccccccccccccc"
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "name": "repository checkout attempt",
+      "definition": "RepositoryCheckout",
+      "value": {
+        "checkout_id": "checkout-a",
+        "repository_manifest_id": "manifest-a",
+        "repository_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "repository_id": "repo-a",
+        "assignment_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "binding": {
+          "tenant_id": "tenant-a",
+          "application_project_id": "project-a",
+          "case_id": null,
+          "generation": null,
+          "task_id": "task-a",
+          "objective_revision": 1,
+          "execution_epoch": 1,
+          "recovery_generation": "recovery-a",
+          "principal_id": "principal-a",
+          "audience_id": "audience-a",
+          "project_authorization_revision": 1,
+          "run_id": "run-a"
+        },
+        "attempt_id": "attempt-a",
+        "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "base_tree": "cccccccccccccccccccccccccccccccccccccccc",
+        "local_branch": "refs/heads/task-a",
+        "execution_workspace_id": "execution-a",
+        "cleanup_state": "active"
+      },
+      "valid": true
+    },
+    {
+      "name": "repository-free Run retained",
+      "definition": "RunCreate",
+      "value": {
+        "objective": "Inspect this repository",
+        "entry_point": "project_run",
+        "budget_profile_id": "budget-a",
+        "agent_definition_id": "agent-a",
+        "agent_revision": 1,
+        "support_case": null,
+        "model_bindings": [
+          {
+            "slot_id": "root",
+            "role": "root",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": null,
+            "selection": null,
+            "purpose": "general"
+          },
+          {
+            "slot_id": "reviewer",
+            "role": "reviewer",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": "root",
+            "selection": null,
+            "purpose": "review"
+          },
+          {
+            "slot_id": "verifier",
+            "role": "verifier",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": "root",
+            "selection": null,
+            "purpose": "verification"
+          }
+        ],
+        "workspace": {
+          "cloud_workspace_id": "workspace-a",
+          "attachment_id": "attachment-a",
+          "attachment_revision": 1,
+          "input_revision_id": "revision-a",
+          "specification_id": null,
+          "specification_digest": null,
+          "environment_revision": null,
+          "execution_mode": "interactive",
+          "work_kind": "general",
+          "work_authorization_id": null
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "repository selection on Run",
+      "definition": "RunCreate",
+      "value": {
+        "objective": "Inspect this repository",
+        "entry_point": "project_run",
+        "budget_profile_id": "budget-a",
+        "agent_definition_id": "agent-a",
+        "agent_revision": 1,
+        "support_case": null,
+        "model_bindings": [
+          {
+            "slot_id": "root",
+            "role": "root",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": null,
+            "selection": null,
+            "purpose": "general"
+          },
+          {
+            "slot_id": "reviewer",
+            "role": "reviewer",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": "root",
+            "selection": null,
+            "purpose": "review"
+          },
+          {
+            "slot_id": "verifier",
+            "role": "verifier",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": "root",
+            "selection": null,
+            "purpose": "verification"
+          }
+        ],
+        "workspace": {
+          "cloud_workspace_id": "workspace-a",
+          "attachment_id": "attachment-a",
+          "attachment_revision": 1,
+          "input_revision_id": "revision-a",
+          "specification_id": null,
+          "specification_digest": null,
+          "environment_revision": null,
+          "execution_mode": "interactive",
+          "work_kind": "general",
+          "work_authorization_id": null
+        },
+        "repositories": [
+          {
+            "repository_id": "repo-a",
+            "repository_revision": 1,
+            "base_ref": "refs/heads/main",
+            "expected_base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "mode": "inspect"
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "name": "empty repository selection rejected",
+      "definition": "RunCreate",
+      "value": {
+        "objective": "Inspect this repository",
+        "entry_point": "project_run",
+        "budget_profile_id": "budget-a",
+        "agent_definition_id": "agent-a",
+        "agent_revision": 1,
+        "support_case": null,
+        "model_bindings": [
+          {
+            "slot_id": "root",
+            "role": "root",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": null,
+            "selection": null,
+            "purpose": "general"
+          },
+          {
+            "slot_id": "reviewer",
+            "role": "reviewer",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": "root",
+            "selection": null,
+            "purpose": "review"
+          },
+          {
+            "slot_id": "verifier",
+            "role": "verifier",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": "root",
+            "selection": null,
+            "purpose": "verification"
+          }
+        ],
+        "workspace": {
+          "cloud_workspace_id": "workspace-a",
+          "attachment_id": "attachment-a",
+          "attachment_revision": 1,
+          "input_revision_id": "revision-a",
+          "specification_id": null,
+          "specification_digest": null,
+          "environment_revision": null,
+          "execution_mode": "interactive",
+          "work_kind": "general",
+          "work_authorization_id": null
+        },
+        "repositories": []
+      },
+      "valid": false
+    },
+    {
+      "name": "repository inspection target rejected",
+      "definition": "RunRepositorySelection",
+      "value": {
+        "repository_id": "repo-a",
+        "repository_revision": 1,
+        "base_ref": "refs/heads/main",
+        "expected_base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "mode": "inspect",
+        "target_ref": "refs/heads/main"
+      },
+      "valid": false
+    },
+    {
+      "name": "repository proposal needs target",
+      "definition": "RunRepositorySelection",
+      "value": {
+        "repository_id": "repo-a",
+        "repository_revision": 1,
+        "base_ref": "refs/heads/main",
+        "expected_base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "mode": "propose_changes"
+      },
+      "valid": false
+    },
+    {
+      "name": "repository source expression rejected",
+      "definition": "RunRepositorySelection",
+      "value": {
+        "repository_id": "repo-a",
+        "repository_revision": 1,
+        "base_ref": "HEAD~1",
+        "expected_base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "mode": "inspect"
+      },
+      "valid": false
+    },
+    {
+      "name": "repository unsafe revision rejected",
+      "definition": "RunRepositorySelection",
+      "value": {
+        "repository_id": "repo-a",
+        "repository_revision": 9007199254740992,
+        "base_ref": "refs/heads/main",
+        "expected_base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "mode": "inspect"
+      },
+      "valid": false
+    },
+    {
+      "name": "repository object format mismatch",
+      "definition": "RepositoryManifestEntry",
+      "value": {
+        "selection": {
+          "repository_id": "repo-a",
+          "repository_revision": 1,
+          "base_ref": "refs/heads/main",
+          "expected_base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "mode": "inspect"
+        },
+        "repository_resource_id": "resource-a",
+        "repository_resource_revision": 1,
+        "connection_id": "connection-a",
+        "connection_revision": 1,
+        "object_format": "sha256",
+        "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "base_tree": "cccccccccccccccccccccccccccccccccccccccc"
+      },
+      "valid": false
+    },
+    {
+      "name": "repository checkout path disclosure rejected",
+      "definition": "RepositoryCheckout",
+      "value": {
+        "checkout_id": "checkout-a",
+        "repository_manifest_id": "manifest-a",
+        "repository_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "repository_id": "repo-a",
+        "assignment_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "binding": {
+          "tenant_id": "tenant-a",
+          "application_project_id": "project-a",
+          "case_id": null,
+          "generation": null,
+          "task_id": "task-a",
+          "objective_revision": 1,
+          "execution_epoch": 1,
+          "recovery_generation": "recovery-a",
+          "principal_id": "principal-a",
+          "audience_id": "audience-a",
+          "project_authorization_revision": 1,
+          "run_id": "run-a"
+        },
+        "attempt_id": "attempt-a",
+        "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "base_tree": "cccccccccccccccccccccccccccccccccccccccc",
+        "local_branch": "refs/heads/task-a",
+        "execution_workspace_id": "execution-a",
+        "cleanup_state": "active",
+        "path": "/workspace/private"
+      },
+      "valid": false
     }
   ],
   "base_snapshot": {
@@ -1106,7 +1459,23 @@
     "result_run": "run-a",
     "current_run": "run-a",
     "result_assignment": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-    "current_assignment": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    "current_assignment": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "repository_selection_ids": [
+      "repo-a"
+    ],
+    "result_checkout": "checkout-a",
+    "current_checkout": "checkout-a",
+    "result_attempt": "attempt-a",
+    "current_attempt": "attempt-a",
+    "result_manifest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "current_manifest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "result_recovery": "recovery-a",
+    "current_recovery": "recovery-a",
+    "repository_mode": "propose_changes",
+    "repository_changed": true,
+    "expected_base": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "observed_base": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "repository_source_authorized": true
   },
   "snapshots": [
     {
@@ -1435,6 +1804,81 @@
       },
       "errors": [
         "GROUP_LIMIT"
+      ]
+    },
+    {
+      "name": "duplicate repository identity",
+      "changes": {
+        "repository_selection_ids": [
+          "repo-a",
+          "repo-a"
+        ]
+      },
+      "errors": [
+        "DUPLICATE_REPOSITORY"
+      ]
+    },
+    {
+      "name": "foreign checkout result",
+      "changes": {
+        "result_checkout": "checkout-b"
+      },
+      "errors": [
+        "CHECKOUT_FENCE"
+      ]
+    },
+    {
+      "name": "stale checkout attempt",
+      "changes": {
+        "result_attempt": "attempt-b"
+      },
+      "errors": [
+        "CHECKOUT_FENCE"
+      ]
+    },
+    {
+      "name": "foreign repository manifest",
+      "changes": {
+        "result_manifest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "errors": [
+        "MANIFEST_FENCE"
+      ]
+    },
+    {
+      "name": "stale repository recovery",
+      "changes": {
+        "result_recovery": "recovery-b"
+      },
+      "errors": [
+        "CHECKOUT_FENCE"
+      ]
+    },
+    {
+      "name": "inspect cannot integrate changes",
+      "changes": {
+        "repository_mode": "inspect"
+      },
+      "errors": [
+        "REPOSITORY_MODE"
+      ]
+    },
+    {
+      "name": "moved repository source",
+      "changes": {
+        "observed_base": "cccccccccccccccccccccccccccccccccccccccc"
+      },
+      "errors": [
+        "REPOSITORY_SOURCE"
+      ]
+    },
+    {
+      "name": "revoked repository source",
+      "changes": {
+        "repository_source_authorized": false
+      },
+      "errors": [
+        "REPOSITORY_SOURCE"
       ]
     }
   ],

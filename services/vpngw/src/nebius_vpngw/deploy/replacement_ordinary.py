@@ -16,8 +16,8 @@ from typing import Any
 
 from ..nebius import compute_requests
 from ..nebius.allocations import delete_allocation_request
-from ..nebius.compute import get_instance
-from ..nebius.errors import NebiusIdentityError
+from ..nebius.errors import FailureKind, NebiusIdentityError, failure_kind
+from ..nebius.observations import InterfaceAssignment
 from ..nebius.services import CloudServices
 from . import (
     operator_guest,
@@ -78,9 +78,10 @@ class OrdinaryReplacement:
             raise ValueError("Ordinary replacement cannot replace a VM-HA member")
         self.manager, self.ssh, self.deployment, self.local = manager, ssh, deployment, local
         self.instances = {item.hostname: item for item in instances}
-        self.sdk = manager._get_client()
-        if self.sdk is None or not manager.project_id or ssh._ssh_policy is None:
+        services: CloudServices | None = manager._get_client()
+        if services is None or not manager.project_id or ssh._ssh_policy is None:
             raise RuntimeError("Replacement requires authoritative cloud and pinned SSH access")
+        self.services = services
         vm_spec = local["gateway_group"]["vm_spec"]
         key = vm_spec.get("ssh_private_key_path") or os.environ.get("VPNGW_SSH_KEY")
         self.actor = resolve_ssh_client_auth(
@@ -93,11 +94,6 @@ class OrdinaryReplacement:
             raise RuntimeError("Replacement requires a pinned deployable agent artifact")
         self.snapshots: dict[str, dict] = {}
 
-    @property
-    def cloud_services(self) -> CloudServices:
-        """Typed services over the manager's SDK, which the manager still owns."""
-        return CloudServices.over(self.sdk)
-
     def access(
         self, identifier: str, logical: str, *, cloud: Cloud | None = None
     ) -> tuple[OperatorEnrollment, OperatorTarget]:
@@ -106,14 +102,13 @@ class OrdinaryReplacement:
                 instance = (
                     cloud.get_instance(identifier)
                     if cloud
-                    else get_instance(self.sdk, instance_id=identifier, policy=VM_HA_EXACT_READ)
+                    else self.services.compute.get_instance(
+                        instance_id=identifier, policy=VM_HA_EXACT_READ
+                    )
                 )
             except NebiusIdentityError:
                 raise RuntimeError("Replacement SSH target identity changed") from None
-            if (
-                resource_id(instance) != identifier
-                or instance.metadata.parent_id != self.manager.project_id
-            ):
+            if resource_id(instance) != identifier or instance.parent_id != self.manager.project_id:
                 raise RuntimeError("Replacement SSH target identity changed")
             if instance_cloud_state(instance) is not InstanceCloudState.RUNNING:
                 raise RuntimeError("Replacement SSH target is not running")
@@ -154,7 +149,7 @@ class OrdinaryReplacement:
             security_group_ids=list(self.deployment.gateway_group.security_group_ids),
         )
         image = self.manager._resolve_boot_image_id(
-            self.sdk,
+            self.services,
             self.deployment.gateway_group,
             SimpleNamespace(boot_image=desired["disk_boot_image"]),
         )
@@ -162,7 +157,7 @@ class OrdinaryReplacement:
             raise RuntimeError("Replacement requires an exact resolved source image ID")
         members = []
         for logical, configuration in self.instances.items():
-            instance = self.manager._get_vm_by_name(self.sdk, logical)
+            instance = self.manager._get_vm_by_name(self.services, logical)
             if instance is None:
                 raise RuntimeError(
                     "Infrastructure replacement requires every existing gateway member"
@@ -170,7 +165,7 @@ class OrdinaryReplacement:
             if instance_cloud_state(instance) is not InstanceCloudState.RUNNING:
                 raise RuntimeError("Replacement requires authenticated running source gateways")
             disk_id = self.manager._instance_boot_disk_id(instance)
-            disk = self.manager._get_disk_by_id(self.sdk, disk_id)
+            disk = self.manager._get_disk_by_id(self.services, disk_id)
             if disk is None:
                 raise RuntimeError("Replacement source boot disk is unavailable")
             access, target = self.access(resource_id(instance), logical)
@@ -196,7 +191,7 @@ class OrdinaryReplacement:
             finally:
                 prepared.close()
             nic = single_nic_status(instance)
-            if not nic.public_ip_address.allocation_id:
+            if not nic.public_allocation_id:
                 raise RuntimeError(
                     "Replacement requires an exact single NIC and retained public allocation"
                 )
@@ -207,26 +202,30 @@ class OrdinaryReplacement:
                 Member(
                     logical,
                     target.compute_id,
-                    instance.metadata.name,
-                    instance.metadata.resource_version,
+                    instance.name,
+                    instance.resource_version,
                     disk_id,
                     (
-                        disk.metadata.labels.get("nebius-vpngw-member") == logical
-                        and disk.metadata.labels.get("nebius-vpngw-resource-role")
+                        dict(disk.labels).get("nebius-vpngw-member") == logical
+                        and dict(disk.labels).get("nebius-vpngw-resource-role")
                         in {"boot", "candidate-boot"}
                     ),
                     source_spec_digest(instance),
                     snapshot["digest"],
                     policy,
-                    tuple(asdict(item) for item in security_groups.capture(self.cloud_services, instance)),
-                    (nic.public_ip_address.allocation_id,),
-                    (nic.ip_address.allocation_id,),
+                    tuple(
+                        asdict(item) for item in security_groups.capture(self.services, instance)
+                    ),
+                    (nic.public_allocation_id,),
+                    (nic.allocation_id,),
                     "",
                     "",
                     tuple(
                         asdict(item)
                         for item in security_groups.desired(
-                            self.cloud_services, instance, self.deployment.gateway_group.security_group_ids
+                            self.services,
+                            instance,
+                            self.deployment.gateway_group.security_group_ids,
                         )
                     ),
                 )
@@ -236,7 +235,7 @@ class OrdinaryReplacement:
             raise RuntimeError("Managed operator rosters differ across gateway members")
         runtime, runtime_journal = replacement_runtime_routes.inspect(self, members)
         routes = replacement_routes.inventory(
-            self.sdk,
+            self.services,
             self.manager.project_id,
             {identifier for member in members for identifier in member.primary_allocations},
             gateway=self.deployment.gateway_group.name,
@@ -293,43 +292,49 @@ class OrdinaryReplacement:
 
     def settle(self, journal: Journal) -> None:
         replacement_runtime_routes.before_settle(self, journal)
-        cloud = Cloud(self.sdk, journal)
-        replacement_routes.admit_replay(
-            cloud, tuple(journal.state["transaction"]["plan"]["routes"])
+        cloud = Cloud(self.services, journal)
+        cloud.settle(
+            admitted=replacement_routes.admit_replay(
+                cloud, tuple(journal.state["transaction"]["plan"]["routes"])
+            )
         )
-        cloud.settle()
 
     def require_release(self, journal: Journal) -> None:
         """Check every running retained source/candidate before resumed effects."""
 
         from . import release_policy
 
-        cloud = Cloud(self.sdk, journal)
+        cloud = Cloud(self.services, journal)
         transaction = journal.state["transaction"]
         selected = release_policy.wheel_version(self.wheel)
         observations = []
         for index, member in enumerate(transaction["plan"]["members"]):
-            cloud = Cloud(self.sdk, journal, member_index=index)
+            cloud = Cloud(self.services, journal, member_index=index)
             candidate = self.result(journal, "prepare", index).get("compute_id")
             if candidate is None:
                 candidate = cloud.observe_compute_completion("create-candidate")
                 if not candidate:
-                    found = self.manager._get_vm_by_name(self.sdk, member["candidate_name"])
+                    # A lost create reply can leave a passive VM under its physical
+                    # name. Ordinary member admission correctly rejects that role.
+                    found = self.services.compute.get_instance_by_name(
+                        project_id=journal.project,
+                        name=member["candidate_name"],
+                        policy=VM_HA_EXACT_READ,
+                    )
                     if found is not None:
+                        disk = cloud.candidate_boot_receipt()
                         if (
-                            found.metadata.parent_id != journal.project
-                            or dict(found.metadata.labels)
+                            not disk
+                            or found.parent_id != journal.project
+                            or dict(found.labels)
                             != cloud.labels(member["logical_name"], "candidate")
-                            or found.spec.boot_disk.existing_disk.id
-                            != cloud.candidate_boot_receipt()
+                            or found.boot_disk_id != disk
                         ):
                             raise RuntimeError("Replacement candidate ownership changed")
                         candidate = resource_id(found)
                 if candidate:
                     created = cloud.get_instance(candidate)
-                    if dict(created.metadata.labels) != cloud.labels(
-                        member["logical_name"], "candidate"
-                    ):
+                    if dict(created.labels) != cloud.labels(member["logical_name"], "candidate"):
                         raise RuntimeError("Replacement candidate ownership changed")
             for identifier in (member["compute_id"], candidate):
                 if not identifier:
@@ -343,10 +348,10 @@ class OrdinaryReplacement:
                     ):
                         if cloud.observe_compute_completion(
                             "retire-compute",
-                            request=compute_requests.DELETE_INSTANCE.new_request(id=identifier),
+                            request=compute_requests.delete_instance(identifier),
                         ) is not None or cloud.pending_compute(
                             "retire-compute",
-                            compute_requests.DELETE_INSTANCE.new_request(id=identifier),
+                            compute_requests.delete_instance(identifier),
                         ):
                             continue
                     raise RuntimeError("Replacement release target is unexpectedly absent")
@@ -420,15 +425,15 @@ class OrdinaryReplacement:
                 "Replacement recovery requires the exact approved configuration and artifact"
             )
         member = self.member(journal)
-        cloud = Cloud(self.sdk, journal)
+        cloud = Cloud(self.services, journal)
         if step in {"prepare", "verify-prepared", "stop-old"}:
             old = cloud.get_instance(member["compute_id"])
             if source_spec_digest(old) != member["compute_sha256"]:
                 raise RuntimeError("Source Compute configuration changed before cutover")
-            security_groups.require_unchanged(self.cloud_services, old, groups(member["security_groups"]))
+            security_groups.require_unchanged(self.services, old, groups(member["security_groups"]))
             nic = single_nic_status(old)
-            if (nic.public_ip_address.allocation_id,) != tuple(member["public_allocations"]) or (
-                nic.ip_address.allocation_id,
+            if (nic.public_allocation_id,) != tuple(member["public_allocations"]) or (
+                nic.allocation_id,
             ) != tuple(member["primary_allocations"]):
                 raise RuntimeError("Source allocation binding changed before cutover")
             # A settled stop receipt can resume after the source stopped; no SSH
@@ -467,7 +472,7 @@ class OrdinaryReplacement:
     def _candidate(
         self, journal: Journal, index: int | None = None
     ) -> tuple[Cloud, dict, OperatorEnrollment, OperatorTarget]:
-        cloud = Cloud(self.sdk, journal, member_index=index)
+        cloud = Cloud(self.services, journal, member_index=index)
         member = self.member(journal, index)
         identifier = self.result(journal, "prepare", index).get("compute_id") or cloud.completed(
             "create-candidate"
@@ -479,26 +484,26 @@ class OrdinaryReplacement:
         plan = journal.state["transaction"]["plan"]
         desired = plan["desired"]
         disk_id = self.result(journal, "prepare", index)["disk_id"]
-        disk = self.manager._get_disk_by_id(self.sdk, disk_id)
+        disk = self.manager._get_disk_by_id(self.services, disk_id)
+        labels = dict(candidate.labels)
         if (
-            candidate.metadata.labels.get("nebius-vpngw-replacement") != plan["operation_id"]
-            or candidate.metadata.labels.get("nebius-vpngw-member") != member["logical_name"]
-            or candidate.metadata.labels.get("nebius-vpngw-resource-role")
-            not in {"candidate", "committed", "active"}
-            or candidate.spec.boot_disk.existing_disk.id != disk_id
-            or candidate.spec.resources.platform != desired["platform"]
-            or candidate.spec.resources.preset != desired["preset"]
+            labels.get("nebius-vpngw-replacement") != plan["operation_id"]
+            or labels.get("nebius-vpngw-member") != member["logical_name"]
+            or labels.get("nebius-vpngw-resource-role") not in {"candidate", "committed", "active"}
+            or candidate.boot_disk_id != disk_id
+            or candidate.platform != desired["platform"]
+            or candidate.preset != desired["preset"]
             or disk is None
-            or disk.status.source_image_id != plan["image_id"]
-            or disk.status.size_bytes != desired["disk_gb"] * (1 << 30)
-            or disk.status.block_size_bytes != desired["disk_block_bytes"]
-            or str(getattr(disk.spec.type, "name", disk.spec.type)) != desired["disk_type"]
+            or disk.source_image_id != plan["image_id"]
+            or disk.size_bytes != desired["disk_gb"] * (1 << 30)
+            or disk.block_size_bytes != desired["disk_block_bytes"]
+            or disk.type != desired["disk_type"]
         ):
             raise RuntimeError(
                 "Replacement candidate infrastructure differs from the approved plan"
             )
         security_groups.verify_candidate(
-            self.cloud_services, candidate, groups(member["desired_security_groups"])
+            self.services, candidate, groups(member["desired_security_groups"])
         )
         return cloud, member, access, target
 
@@ -545,7 +550,7 @@ class OrdinaryReplacement:
 
     def execute(self, journal: Journal, *, step: str, effect_id: str) -> dict:
         del effect_id  # Cloud effects use the same journal-derived stable identities.
-        cloud = Cloud(self.sdk, journal)
+        cloud = Cloud(self.services, journal)
         member = self.member(journal)
         plan = journal.state["transaction"]["plan"]
         logical, operation = member["logical_name"], plan["operation_id"]
@@ -679,7 +684,7 @@ class OrdinaryReplacement:
             finally:
                 prepared.close()
             instance = cloud.get_instance(candidate)
-            new_primary = str(single_nic_status(instance).ip_address.allocation_id)
+            new_primary = single_nic_status(instance).allocation_id
             if not new_primary:
                 raise RuntimeError("Candidate has no authoritative primary allocation")
             replacement_routes.rebind(
@@ -724,7 +729,7 @@ class OrdinaryReplacement:
         return rendered
 
     def _verify_allocations(self, journal: Journal, index: int | None = None) -> None:
-        cloud = Cloud(self.sdk, journal, member_index=index)
+        cloud = Cloud(self.services, journal, member_index=index)
         member = self.member(journal, index)
         candidate = self.result(journal, "prepare", index)["compute_id"]
         if cloud.get_instance(member["compute_id"], absent_ok=True) is not None:
@@ -732,16 +737,15 @@ class OrdinaryReplacement:
         elif cloud.completed("retire-compute") is None:
             raise RuntimeError("Former Compute disappeared without its retirement receipt")
         for identifier in member["public_allocations"]:
-            allocation = self.cloud_services.vpc.get_allocation(
+            allocation = self.services.vpc.get_allocation(
                 allocation_id=identifier, policy=VM_HA_EXACT_READ
             )
-            assignment = allocation.status.assignment.network_interface
             if (
-                resource_id(allocation) != identifier
-                or not allocation.status.static
-                or getattr(allocation.status.state, "name", "") != "ASSIGNED"
-                or assignment.instance_id != candidate
-                or assignment.name != member["security_groups"][0]["name"]
+                allocation.id != identifier
+                or not allocation.static
+                or allocation.state != "ASSIGNED"
+                or allocation.interface
+                != InterfaceAssignment(candidate, member["security_groups"][0]["name"])
             ):
                 raise RuntimeError(
                     "Retained public allocation ownership is not confirmed on candidate"
@@ -768,10 +772,8 @@ class OrdinaryReplacement:
         if receipt["receipt"]["boot_id"] != snapshot["context"]["boot"]:
             raise RuntimeError("Candidate rebooted during final service verification")
         member = self.member(journal, index)
-        cloud = Cloud(self.sdk, journal, member_index=index)
-        primary = str(
-            single_nic_status(cloud.get_instance(target.compute_id)).ip_address.allocation_id
-        )
+        cloud = Cloud(self.services, journal, member_index=index)
+        primary = single_nic_status(cloud.get_instance(target.compute_id)).allocation_id
         if not replacement_runtime_routes.released(self, journal, target):
             replacement_runtime_routes.before_routes(self, journal)
             replacement_routes.rebind(
@@ -788,22 +790,20 @@ class OrdinaryReplacement:
         }
 
     def _cleanup(self, journal: Journal) -> None:
-        from .vm_ha_cloud import nebius_request_error_code_is
-
-        cloud = Cloud(self.sdk, journal)
+        cloud = Cloud(self.services, journal)
         identifier = self.result(journal, "prepare")["temporary_allocation_id"]
         vpc = cloud.services.vpc
         try:
             allocation = vpc.get_allocation(allocation_id=identifier, policy=VM_HA_EXACT_READ)
         except Exception as error:
-            if not nebius_request_error_code_is(error, "NOT_FOUND"):
+            if failure_kind(error) is not FailureKind.NOT_FOUND:
                 raise
         else:
-            if dict(allocation.metadata.labels) != cloud.labels(
+            if dict(allocation.labels) != cloud.labels(
                 self.member(journal)["logical_name"], "temporary-management"
             ):
                 raise RuntimeError("Temporary allocation ownership changed; cleanup is pending")
-            if allocation.status.assignment.network_interface.instance_id:
+            if allocation.interface is not None and allocation.interface.instance_id:
                 raise RuntimeError("Temporary management allocation remains attached")
             cloud.mutate(
                 "delete-temporary-allocation",
@@ -812,7 +812,7 @@ class OrdinaryReplacement:
         try:
             vpc.get_allocation(allocation_id=identifier, policy=VM_HA_EXACT_READ)
         except Exception as error:
-            if not nebius_request_error_code_is(error, "NOT_FOUND"):
+            if failure_kind(error) is not FailureKind.NOT_FOUND:
                 raise
         else:
             raise RuntimeError("Temporary allocation deletion is not confirmed")
@@ -829,7 +829,7 @@ class OrdinaryReplacement:
                 "release-replacement",
                 operation=journal.state["transaction"]["plan"]["operation_id"],
             )
-            Cloud(self.sdk, journal, member_index=index).rename(
+            Cloud(self.services, journal, member_index=index).rename(
                 target.compute_id,
                 target.hostname,
                 logical=target.hostname,
@@ -840,8 +840,6 @@ class OrdinaryReplacement:
 
     def terminal_receipt(self, journal: Journal) -> dict:
         """Independent terminal readback for the enclosing apply command."""
-        from .vm_ha_cloud import nebius_request_error_code_is
-
         transaction = journal.state["transaction"]
         plan = transaction["plan"]
         if (
@@ -854,21 +852,19 @@ class OrdinaryReplacement:
             raise RuntimeError("Replacement lacks an exact completed artifact and effect receipt")
         members = []
         for index, member in enumerate(plan["members"]):
-            cloud = Cloud(self.sdk, journal, member_index=index)
+            cloud = Cloud(self.services, journal, member_index=index)
             if cloud.get_instance(member["compute_id"], absent_ok=True) is not None:
                 raise RuntimeError("Retired replacement Compute is still present")
             if (
                 member["owned_disk"]
-                and self.manager._get_disk_by_id(self.sdk, member["disk_id"]) is not None
+                and self.manager._get_disk_by_id(self.services, member["disk_id"]) is not None
             ):
                 raise RuntimeError("Retired owned boot disk is still present")
             temporary = self.result(journal, "prepare", index)["temporary_allocation_id"]
             try:
-                self.cloud_services.vpc.get_allocation(
-                    allocation_id=temporary, policy=VM_HA_EXACT_READ
-                )
+                self.services.vpc.get_allocation(allocation_id=temporary, policy=VM_HA_EXACT_READ)
             except Exception as error:
-                if not nebius_request_error_code_is(error, "NOT_FOUND"):
+                if failure_kind(error) is not FailureKind.NOT_FOUND:
                     raise
             else:
                 raise RuntimeError("Temporary replacement allocation is still present")

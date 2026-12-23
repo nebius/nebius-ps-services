@@ -5,6 +5,7 @@ import os
 import socket
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
@@ -98,20 +99,21 @@ def test_preflight_authenticates_one_source_and_binds_both_nodes(tmp_path: Path)
         sdks.append(sdk)
         return sdk
 
-    verified = preflight_vm_ha_credentials(
-        ("node-b", "node-a"),
-        source_path=node_a,
-        project_id="project-a",
-        requested_service_account_name="gateway-ha",
-        expected_uid=os.getuid(),
-        reader_factory=_reader,
-        sdk_factory=sdk_factory,
-    )
+    with patch("nebius_vpngw.nebius.sdk.build_credentials_file_sdk", side_effect=sdk_factory):
+        verified = preflight_vm_ha_credentials(
+            ("node-b", "node-a"),
+            source_path=node_a,
+            project_id="project-a",
+            requested_service_account_name="gateway-ha",
+            expected_uid=os.getuid(),
+            reader_factory=_reader,
+        )
 
     assert [node.node_id for node in verified.nodes] == ["node-a", "node-b"]
     assert verified.service_account_id == "service-account-a"
     assert verified.authorized_key_id == "authorized-key-a"
     assert verified.project_id == "project-a"
+    assert all(node.service_account_name == "gateway-ha" for node in verified.nodes)
     assert len(verified.resource_bindings()) == 6
     assert len(sdks) == 1
     assert all(sdk.closed and len(sdk.calls) == 1 for sdk in sdks)
@@ -161,14 +163,16 @@ def test_preflight_rejects_unsafe_file_before_sdk_creation(tmp_path: Path) -> No
         calls += 1
         return _SDK()
 
-    with pytest.raises(VMHACredentialIdentityError, match="file-unsafe"):
+    with (
+        pytest.raises(VMHACredentialIdentityError, match="file-unsafe"),
+        patch("nebius_vpngw.nebius.sdk.build_credentials_file_sdk", side_effect=sdk_factory),
+    ):
         preflight_vm_ha_credentials(
             ("node-a", "node-b"),
             source_path=node_a,
             project_id="project-a",
             expected_uid=os.getuid(),
             reader_factory=_reader,
-            sdk_factory=sdk_factory,
         )
 
     assert calls == 0
@@ -186,14 +190,16 @@ def test_preflight_rejects_oversized_file_before_sdk_creation(tmp_path: Path) ->
         calls += 1
         return _SDK()
 
-    with pytest.raises(VMHACredentialIdentityError, match="file-oversized"):
+    with (
+        pytest.raises(VMHACredentialIdentityError, match="file-oversized"),
+        patch("nebius_vpngw.nebius.sdk.build_credentials_file_sdk", side_effect=sdk_factory),
+    ):
         preflight_vm_ha_credentials(
             ("node-a", "node-b"),
             source_path=node_a,
             project_id="project-a",
             expected_uid=os.getuid(),
             reader_factory=_reader,
-            sdk_factory=sdk_factory,
         )
 
     assert calls == 0
@@ -204,14 +210,16 @@ def test_preflight_sanitizes_sdk_failure_and_closes_client(tmp_path: Path) -> No
     node_a = _private_file(tmp_path / "node-a.json", _credential_payload(private_value=secret))
     sdk = _SDK(failure=RuntimeError(f"remote failure included {secret}"))
 
-    with pytest.raises(VMHACredentialIdentityError) as captured:
+    with (
+        pytest.raises(VMHACredentialIdentityError) as captured,
+        patch("nebius_vpngw.nebius.sdk.build_credentials_file_sdk", return_value=sdk),
+    ):
         preflight_vm_ha_credentials(
             ("node-a", "node-b"),
             source_path=node_a,
             project_id="project-a",
             expected_uid=os.getuid(),
             reader_factory=_reader,
-            sdk_factory=lambda **_kwargs: sdk,
         )
 
     assert captured.value.reason == "identity-unverified"
@@ -241,13 +249,15 @@ def test_identity_probe_classifies_unavailable_evidence_without_changing_credent
             raise failure
         return sdk
 
-    with pytest.raises(VMHACredentialIdentityError) as caught:
+    with (
+        pytest.raises(VMHACredentialIdentityError) as caught,
+        patch("nebius_vpngw.nebius.sdk.build_credentials_file_sdk", side_effect=factory),
+    ):
         preflight_vm_ha_credentials(
             ("node-a", "node-b"),
             source_path=path,
             project_id="project-a",
             reader_factory=_reader,
-            sdk_factory=factory,
         )
     assert caught.value.reason == reason
     assert "PRIVATE_DETAIL" not in str(caught.value)
@@ -275,13 +285,15 @@ def test_identity_probe_preserves_typed_provider_failure_category(
     wrapped = RuntimeError("PRIVATE_DETAIL")
     wrapped.__cause__ = cause
     sdk = _SDK(failure=wrapped)
-    with pytest.raises(VMHACredentialIdentityError) as caught:
+    with (
+        pytest.raises(VMHACredentialIdentityError) as caught,
+        patch("nebius_vpngw.nebius.sdk.build_credentials_file_sdk", return_value=sdk),
+    ):
         preflight_vm_ha_credentials(
             ("node-a", "node-b"),
             source_path=path,
             project_id="project-a",
             reader_factory=_reader,
-            sdk_factory=lambda **_kwargs: sdk,
         )
     assert caught.value.reason == reason
     assert "PRIVATE_DETAIL" not in str(caught.value)
@@ -325,24 +337,44 @@ def test_identity_recovery_agrees_for_exception_and_ha_result(tmp_path: Path, re
         assert "invalid" not in direct.reason
 
 
-def test_preflight_rejects_authenticated_project_mismatch(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("profile", "reason"),
+    [
+        ({"service_account_id": "service-account-b"}, "service-account-mismatch"),
+        ({"project_id": "project-b"}, "project-mismatch"),
+        ({"service_account_name": "gateway-other"}, "requested-service-account-mismatch"),
+    ],
+)
+def test_preflight_rejects_authenticated_identity_mismatch(
+    tmp_path: Path, profile: dict[str, str], reason: str
+) -> None:
     node_a = _private_file(tmp_path / "node-a.json", _credential_payload())
-    sdk = _SDK(project_id="project-b")
+    sdk = _SDK(**profile)
 
-    with pytest.raises(VMHACredentialIdentityError, match="project-mismatch"):
+    with (
+        pytest.raises(VMHACredentialIdentityError) as captured,
+        patch("nebius_vpngw.nebius.sdk.build_credentials_file_sdk", return_value=sdk),
+    ):
         preflight_vm_ha_credentials(
             ("node-a", "node-b"),
             source_path=node_a,
             project_id="project-a",
+            requested_service_account_name="gateway-ha",
             expected_uid=os.getuid(),
             reader_factory=_reader,
-            sdk_factory=lambda **_kwargs: sdk,
         )
 
+    assert captured.value.reason == reason
     assert sdk.closed
 
 
-def test_preflight_redacts_close_failure_after_identity_read(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("project_id", "reason"),
+    [("project-a", "sdk-close-failed"), ("project-b", "project-mismatch")],
+)
+def test_preflight_close_failure_preserves_identity_failure(
+    tmp_path: Path, project_id: str, reason: str
+) -> None:
     path = _private_file(tmp_path / "credential.json", _credential_payload())
     private_detail = "PRIVATE_PROVIDER_DETAIL"
 
@@ -351,18 +383,22 @@ def test_preflight_redacts_close_failure_after_identity_read(tmp_path: Path) -> 
             super().sync_close()
             raise RuntimeError(private_detail)
 
-    sdk = FailingCloseSDK()
-    with pytest.raises(VMHACredentialIdentityError) as captured:
+    sdk = FailingCloseSDK(project_id=project_id)
+    with (
+        pytest.raises(VMHACredentialIdentityError) as captured,
+        patch("nebius_vpngw.nebius.sdk.build_credentials_file_sdk", return_value=sdk),
+    ):
         preflight_vm_ha_credentials(
             ("node-a", "node-b"),
             source_path=path,
             project_id="project-a",
             expected_uid=os.getuid(),
             reader_factory=_reader,
-            sdk_factory=lambda **_kwargs: sdk,
         )
 
-    assert captured.value.reason == "sdk-close-failed"
+    assert captured.value.reason == reason
     assert private_detail not in str(captured.value)
-    assert captured.value.__suppress_context__
+    if reason == "sdk-close-failed":
+        assert captured.value.__suppress_context__
+    assert len(sdk.calls) == 1
     assert sdk.closed

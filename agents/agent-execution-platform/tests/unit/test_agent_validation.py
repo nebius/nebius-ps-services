@@ -12,6 +12,7 @@ import threading
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from threading import Event
 from types import SimpleNamespace
 
 import pytest
@@ -22,6 +23,7 @@ from tests.unit import test_configuration_assembly as signed_fixture
 
 from ai_support import api
 from ai_support.agents import service, validation
+from ai_support.agents.specialist_contracts import SpecialistContracts
 from ai_support.contracts import ContractRegistry, canonical_json
 from ai_support.domain import CurrentAuthorityError, Domain
 
@@ -174,6 +176,7 @@ def test_parallel_helpers_cannot_exceed_total(configuration):
 @pytest.mark.parametrize(
     "field,budget_field,multiplier",
     [
+        ("max_model_calls", "max_model_calls", 1),
         ("max_cost_microunits", "max_cost_microunits", 1),
         ("max_duration_seconds", "max_duration_ms", 1000),
         ("max_helpers", "max_children", 1),
@@ -184,9 +187,14 @@ def test_requested_ceilings_at_boundary_and_above(configuration, field, budget_f
     settings, profile = configuration
     budget = profile["spec"]["agent_budget_profiles"][0]
     budget.update(
-        max_cost_microunits=100, max_duration_ms=2000, max_children=2, max_parallel_children=1
+        max_model_calls=100,
+        max_cost_microunits=100,
+        max_duration_ms=2000,
+        max_children=2,
+        max_parallel_children=1,
     )
     settings["safeguards"].update(
+        max_model_calls=100,
         max_cost_microunits=100,
         max_duration_seconds=2,
         max_helpers=2,
@@ -208,7 +216,9 @@ def test_requested_ceilings_at_boundary_and_above(configuration, field, budget_f
 
 def test_model_calls_are_not_compared_to_steps_or_tool_calls(configuration):
     settings, profile = configuration
-    profile["spec"]["agent_budget_profiles"][0].update(max_model_steps=1, max_tool_calls=1)
+    profile["spec"]["agent_budget_profiles"][0].update(
+        max_model_steps=1, max_tool_calls=1, max_model_calls=10000
+    )
     settings["safeguards"]["max_model_calls"] = 10000
     result = validation.check_configuration(settings, candidate(profile))
     assert "model_authority_unavailable" in result["blocking_codes"]
@@ -498,8 +508,10 @@ def admission(configuration):
             found = None
             if sql.startswith("SELECT request_digest,status,response,location,expires_at"):
                 found = copy.deepcopy(state.rows.get(values))
+            elif sql.startswith("SELECT revision FROM aep.agent_definition_heads"):
+                assert sql.endswith("FOR UPDATE")
+                found = None if state.row is None else (state.row[3],)
             elif sql.startswith("SELECT h.agent_definition_id"):
-                assert sql.endswith("FOR UPDATE OF h")
                 found = copy.deepcopy(state.row)
             elif sql.startswith("UPDATE aep.agent_definition_heads"):
                 state.row[5:7] = [values[0], copy.deepcopy(values[1].obj)]
@@ -510,6 +522,7 @@ def admission(configuration):
                 state.rows[values[:5]] = copy.deepcopy(
                     (values[5], values[6], values[7].obj, values[8], values[9])
                 )
+                found = (state.rows[values[:5]][2],)
             else:
                 assert sql.startswith("SELECT pg_advisory_xact_lock")
             return SimpleNamespace(fetchone=lambda: found)
@@ -577,11 +590,13 @@ def admission(configuration):
         service.install_routes(
             App(),
             Owner(),
+            catalog=SpecialistContracts(),
             body=body,
             query=lambda _: None,
             output=None,
             admitted_response=lambda result: result,
             origin="https://example.invalid",
+            cancel_event=Event(),
             validation_candidate=selected_candidate,
         )
         value = value if value is not None else {"expected_revision": 1, "candidate_digest": digest}

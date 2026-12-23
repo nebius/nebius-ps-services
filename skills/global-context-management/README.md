@@ -1,5 +1,11 @@
 # Global Context Management
 
+## Using this skill
+
+At the start or resumption of a complex task, use `$global-context-management` in that
+session. Confirm the selected checkout and current objective, then carry the latest
+verified result into its private handoff.
+
 Execution supports Codex and Claude through the selected native host context.
 Managed Claude hook projection omits Codex's `additionalContextLimit` field;
 timeouts and unrelated registration policy remain intact. See the

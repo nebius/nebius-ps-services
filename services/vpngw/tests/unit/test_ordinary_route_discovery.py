@@ -1,19 +1,38 @@
 from copy import deepcopy
+from dataclasses import replace
 from types import SimpleNamespace as NS
 
+import grpc
 import pytest
+from nebius.aio.service_error import RequestError, RequestStatusExtended
 from nebius.api.nebius.common.v1 import ResourceMetadata
 from nebius.api.nebius.compute import v1 as compute
 from nebius.api.nebius.vpc import v1 as vpc
+from tests import observed
+from tests.observed import message_of
 from tests.route_fixtures import simulated_route_status
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy.ordinary_route_command import _observe_plan
 from nebius_vpngw.deploy.ordinary_route_discovery import Discovery
 from nebius_vpngw.deploy.ordinary_route_ownership import RouteJournal
 from nebius_vpngw.deploy.route_manager import RouteManager
 from nebius_vpngw.deploy.vm_manager import VMManager
-from nebius_vpngw.nebius.errors import NetworkResolutionError
+from nebius_vpngw.nebius import observations
+from nebius_vpngw.nebius import vpc as vpc_reads
+from nebius_vpngw.nebius.errors import NebiusReadUnavailable, NetworkResolutionError
 from nebius_vpngw.nebius.pagination import NebiusPaginationError
+from nebius_vpngw.pair_readiness import checked
+
+
+def _network(**fields):
+    return observed.network_message(
+        id="network",
+        parent_id="project",
+        name="network",
+        default_route_table_id="default-table",
+        **fields,
+    )
 
 
 @pytest.fixture
@@ -24,45 +43,46 @@ def scope(tmp_path, monkeypatch):
         )
 
     def subnet(identifier, cidr, table):
-        return NS(
-            metadata=metadata(identifier),
-            spec=vpc.SubnetSpec(network_id="network", route_table_id=table),
-            status=NS(state=NS(name="READY"), route_table=NS(id=table), ipv4_private_cidrs=[cidr]),
+        return observed.subnet_message(
+            id=identifier,
+            parent_id="project",
+            name=identifier,
+            network_id="network",
+            route_table_id=table,
+            attached_route_table_id=table,
+            status_cidrs=(cidr,),
         )
 
     gateway = subnet("gateway-subnet", "10.0.0.0/24", "gateway-table")
     workload = subnet("workload-subnet", "10.0.1.0/24", "workload-table")
-    network = NS(
-        metadata=metadata("network"),
-        spec=vpc.NetworkSpec(),
-        status=NS(state=NS(name="READY"), default_route_table_id="default-table"),
+    network = _network()
+    table = observed.route_table_message(
+        id="workload-table",
+        parent_id="project",
+        name="workload-table",
+        network_id="network",
+        subnet_ids=("workload-subnet",),
     )
-    table = NS(
-        metadata=metadata("workload-table"),
-        spec=vpc.RouteTableSpec(network_id="network"),
-        status=NS(
-            state=NS(name="READY"), default=False, assignment=NS(subnets=["workload-subnet"])
-        ),
-    )
-    compute = NS(
-        metadata=metadata("compute"),
-        spec=NS(network_interfaces=[NS(name="eth0", subnet_id="gateway-subnet")]),
-        status=NS(
-            state=NS(name="RUNNING"),
-            network_interfaces=[
-                NS(name="eth0", ip_address=NS(allocation_id="allocation", address="10.0.0.2/24"))
-            ],
-        ),
-    )
-    allocation = NS(
-        metadata=metadata("allocation"),
-        status=NS(
-            state=NS(name="ASSIGNED"),
-            assignment=NS(
-                network_interface=NS(instance_id="compute", name="eth0"), load_balancer=None
+    compute = observed.instance_message(
+        id="compute",
+        parent_id="project",
+        name="compute",
+        interfaces=(
+            observed.nic(
+                subnet_id="gateway-subnet", allocation_id="allocation", address="10.0.0.2/24"
             ),
-            details=NS(subnet_id="gateway-subnet", allocated_cidr="10.0.0.2/32"),
         ),
+    )
+    allocation = observed.allocation_message(
+        id="allocation",
+        parent_id="project",
+        name="allocation",
+        family="ipv4_private",
+        subnet_id="gateway-subnet",
+        state="ASSIGNED",
+        owner=("compute", "eth0"),
+        details_subnet_id="gateway-subnet",
+        allocated_cidr="10.0.0.2/32",
     )
     state = NS(
         subnets=[gateway, workload],
@@ -115,9 +135,9 @@ def scope(tmp_path, monkeypatch):
     )
     manager = NS(
         project_id="project",
-        _get_client=lambda: object(),
+        _get_client=cloud_client,
         inspect_ordinary_targets=lambda names: {name: ("compute", "transport") for name in names},
-        get_ha_instance=lambda identifier: state.compute,
+        get_ha_instance=lambda identifier: observations.instance(state.compute),
     )
     deployment = NS(iter_instance_configs=lambda: iter([NS(hostname="gateway", instance_index=0)]))
     local = {
@@ -212,8 +232,7 @@ def test_mutating_route_discovery_reads_every_route_page(scope, monkeypatch, sec
 def test_route_next_hops_use_exact_configured_instance_lookups(scope, monkeypatch):
     state, discovery = scope
     manager = VMManager(project_id="project", region="region")
-    monkeypatch.setattr(manager, "_build_sdk_client", lambda _region: object())
-    monkeypatch.setattr(manager, "_get_client", object)
+    monkeypatch.setattr(manager, "_get_client", cloud_client)
     discovery.manager = manager
 
     instances = tuple(NS(hostname=f"gateway-{index}", instance_index=index) for index in range(2))
@@ -222,15 +241,21 @@ def test_route_next_hops_use_exact_configured_instance_lookups(scope, monkeypatc
     instances_by_id = {}
     allocations = {}
     for index, instance in enumerate(instances):
-        vm = deepcopy(state.compute)
-        vm.metadata.id = f"compute-{index}"
-        vm.metadata.name = instance.hostname
-        nic = vm.status.network_interfaces[0]
-        nic.public_ip_address = NS(address=f"192.0.2.{index + 1}/32")
-        nic.ip_address.address = f"10.0.0.{index + 2}/24"
-        nic.ip_address.allocation_id = f"allocation-{index}"
+        vm = observed.instance_message(
+            id=f"compute-{index}",
+            parent_id="project",
+            name=instance.hostname,
+            interfaces=(
+                observed.nic(
+                    subnet_id="gateway-subnet",
+                    allocation_id=f"allocation-{index}",
+                    address=f"10.0.0.{index + 2}/24",
+                    public_address=f"192.0.2.{index + 1}/32",
+                ),
+            ),
+        )
         allocation = deepcopy(state.allocation)
-        allocation.metadata.id = nic.ip_address.allocation_id
+        allocation.metadata.id = f"allocation-{index}"
         allocation.status.assignment.network_interface.instance_id = vm.metadata.id
         allocation.status.details.allocated_cidr = f"10.0.0.{index + 2}/32"
         instances_by_name[instance.hostname] = vm
@@ -364,11 +389,11 @@ def test_ambiguous_authority_fails_closed_before_route_selection(scope, change):
     elif change == "allocation-address":
         state.allocation.status.details.allocated_cidr = "10.0.0.3/32"
     elif change == "compute-state":
-        state.compute.status.state.name = "STOPPED"
+        state.compute.status.state = compute.InstanceStatus.InstanceState.STOPPED
     elif change == "network-state":
-        state.network.status.state.name = "CREATING"
+        state.network.status.state = "CREATING"
     else:
-        state.subnets[1].status.state.name = "CREATING"
+        state.subnets[1].status.state = "CREATING"
     with pytest.raises(RuntimeError):
         discovery.observe()
     assert not discovery.journal.root.exists()
@@ -395,9 +420,6 @@ def test_completed_historical_tables_are_read_only_for_terminal_receipt_verifica
 @pytest.fixture
 def implicit(scope, monkeypatch):
     """The scope fixture with no explicit network_id and by-name/list network reads."""
-
-    import grpc
-    from nebius.aio.service_error import RequestError, RequestStatusExtended
 
     state, discovery = scope
     del discovery.local["gateway_group"]["network_id"]
@@ -476,7 +498,10 @@ def test_implicit_discovery_selects_default_network_with_bounded_requests(implic
 def test_implicit_discovery_rejects_multiple_networks_without_a_default(implicit):
     state, discovery = implicit
     state.default = None
-    state.networks = [state.network, NS(metadata=NS(id="other", name="other", parent_id="project"))]
+    state.networks = [
+        state.network,
+        observed.network_message(id="other", name="other", parent_id="project"),
+    ]
 
     with pytest.raises(RuntimeError, match="Ordinary route VPC discovery is ambiguous"):
         discovery.observe_infrastructure()
@@ -499,9 +524,11 @@ def test_implicit_discovery_rejects_no_networks(implicit):
 @pytest.mark.parametrize("subnet_network_id", ["other-network", ""])
 def test_implicit_discovery_rejects_a_gateway_subnet_in_another_vpc(implicit, subnet_network_id):
     state, discovery = implicit
-    state.gateway_subnet = NS(
-        metadata=state.subnets[0].metadata,
-        spec=NS(network_id=subnet_network_id),
+    state.gateway_subnet = observed.subnet_message(
+        id="gateway-subnet",
+        parent_id="project",
+        name="gateway-subnet",
+        network_id=subnet_network_id,
     )
 
     with pytest.raises(RuntimeError) as raised:
@@ -517,7 +544,7 @@ def test_implicit_discovery_rejects_a_gateway_subnet_in_another_vpc(implicit, su
 def test_explicit_network_discovery_does_not_resolve_the_network(scope, monkeypatch):
     state, discovery = scope
     monkeypatch.setattr(
-        "nebius_vpngw.deploy.ordinary_route_discovery.resolve_gateway_network",
+        "nebius_vpngw.nebius.vpc.resolve_gateway_network",
         lambda *_a, **_k: pytest.fail("explicit network_id must skip the resolver"),
     )
 
@@ -573,9 +600,7 @@ def test_implicit_discovery_maps_each_network_resolution_failure_to_its_message(
     def fail(*_args, **_kwargs):
         raise error
 
-    monkeypatch.setattr(
-        "nebius_vpngw.deploy.ordinary_route_discovery.resolve_gateway_network", fail
-    )
+    monkeypatch.setattr("nebius_vpngw.nebius.vpc.resolve_gateway_network", fail)
 
     with pytest.raises(RuntimeError) as raised:
         discovery.observe_infrastructure()
@@ -601,9 +626,7 @@ def test_implicit_discovery_does_not_remap_unexpected_resolver_failures(
     def fail(*_args, **_kwargs):
         raise error
 
-    monkeypatch.setattr(
-        "nebius_vpngw.deploy.ordinary_route_discovery.resolve_gateway_network", fail
-    )
+    monkeypatch.setattr("nebius_vpngw.nebius.vpc.resolve_gateway_network", fail)
 
     with pytest.raises(type(error)) as raised:
         discovery.observe_infrastructure()
@@ -614,18 +637,17 @@ def test_implicit_discovery_does_not_remap_unexpected_resolver_failures(
 def test_implicit_discovery_asks_the_resolver_with_the_bounded_policy_and_its_list_context(
     implicit, monkeypatch
 ):
-    from nebius_vpngw.deploy import ordinary_route_discovery as module
     from nebius_vpngw.deploy.vm_ha_cloud import vm_ha_request_kwargs
 
     _state, discovery = implicit
     seen = []
-    real = module.resolve_gateway_network
+    real = vpc_reads.resolve_gateway_network
 
     def spy(sdk, **kwargs):
         seen.append(kwargs)
         return real(sdk, **kwargs)
 
-    monkeypatch.setattr(module, "resolve_gateway_network", spy)
+    monkeypatch.setattr(vpc_reads, "resolve_gateway_network", spy)
 
     discovery.observe_infrastructure()
 
@@ -640,16 +662,14 @@ def test_implicit_discovery_asks_the_resolver_with_the_bounded_policy_and_its_li
 def _foreign_subnet(table, *, requested=None):
     """A subnet of another project on the same VPC (the API lists it by network)."""
 
-    return NS(
-        metadata=ResourceMetadata(
-            id="foreign-subnet", parent_id="foreign", name="foreign", resource_version=1
-        ),
-        spec=vpc.SubnetSpec(
-            network_id="network", route_table_id=table if requested is None else requested
-        ),
-        status=NS(
-            state=NS(name="READY"), route_table=NS(id=table), ipv4_private_cidrs=["10.0.9.0/24"]
-        ),
+    return observed.subnet_message(
+        id="foreign-subnet",
+        parent_id="foreign",
+        name="foreign",
+        network_id="network",
+        route_table_id=table if requested is None else requested,
+        attached_route_table_id=table,
+        status_cidrs=("10.0.9.0/24",),
     )
 
 
@@ -798,36 +818,25 @@ def test_a_subnet_with_no_route_table_and_no_vpc_default_keeps_its_outcomes(scop
 @pytest.mark.parametrize(
     "client", ["NetworkServiceClient", "PoolServiceClient", "RouteTableServiceClient"]
 )
-def test_a_failed_single_read_raises_the_sdk_error_itself(scope, monkeypatch, client):
-    """Callers classify raw SDK errors (pair readiness retries only RuntimeError).
-
-    Pins the raw-error surface of every exact read by id in discovery: the
-    network, a VPC private pool and a route table. Each goes through
-    ``VM_HA_EXACT_READ``; a policy without a runner would wrap the SDK error in
-    ``NebiusReadUnavailable`` and break these callers.
-    """
-
-    import grpc
-    from nebius.aio.service_error import RequestError, RequestStatusExtended
-
+def test_failed_single_read_is_not_retried_by_pair_readiness(scope, monkeypatch, client):
+    """A failed exact read must bypass the readiness retry loop."""
     state, discovery = scope
     error = RequestError(
         RequestStatusExtended(grpc.StatusCode.UNAVAILABLE, "m", [], "request", "trace", [])
     )
     if client == "PoolServiceClient":
         # Give the network one private pool so the pool read is reached.
-        state.network.spec = NS(ipv4_private_pools=NS(pools=[NS(id="pool")]))
+        state.network = _network(pool_ids=("pool",))
 
     def unavailable(request, **kwargs):
         raise error
 
     monkeypatch.setattr(vpc, client, lambda sdk: NS(get=unavailable))
 
-    with pytest.raises(RequestError) as raised:
-        discovery.observe()
+    with pytest.raises(NebiusReadUnavailable) as raised:
+        checked("pair-cloud", "cloud-observation-unavailable", discovery.observe)
 
-    assert raised.value is error
-    assert raised.value.__cause__ is None
+    assert raised.value.__cause__ is error
 
 
 @pytest.mark.parametrize(
@@ -839,7 +848,11 @@ def test_a_failed_single_read_raises_the_sdk_error_itself(scope, monkeypatch, cl
 )
 def test_a_read_returning_another_object_keeps_its_message(scope, monkeypatch, client, message):
     state, discovery = scope
-    other = NS(metadata=ResourceMetadata(id="other", parent_id="project"))
+    other = (
+        observed.network_message(id="other", parent_id="project")
+        if client == "NetworkServiceClient"
+        else observed.route_table_message(id="other", parent_id="project")
+    )
     monkeypatch.setattr(
         vpc, client, lambda sdk: NS(get=lambda request, **kwargs: NS(wait=lambda: other))
     )
@@ -857,9 +870,10 @@ def test_a_malformed_listing_is_an_unavailable_inventory(scope, monkeypatch, lis
     from nebius_vpngw.nebius.errors import NebiusIdentityError
 
     state, discovery = scope
-    stray = NS(
-        metadata=ResourceMetadata(id="stray", parent_id="other-table"),
-        spec=vpc.SubnetSpec(network_id="other-network"),
+    stray = (
+        observed.subnet_message(id="stray", parent_id="other-table", network_id="other-network")
+        if listing == "subnet-on-another-network"
+        else observed.route_message(id="stray", parent_id="other-table")
     )
     page = NS(wait=lambda: NS(items=[stray], next_page_token=""))
     if listing == "subnet-on-another-network":
@@ -904,7 +918,7 @@ def _stage4a_discovery(
 
     manager = NS(
         project_id=PROJECT,
-        _get_client=object,
+        _get_client=cloud_client,
         inspect_ordinary_targets=lambda names: {n: ("compute-1", "transport") for n in names},
         get_ha_instance=lambda _identifier: cloud.compute,
     )
@@ -986,9 +1000,9 @@ def test_agent_runtime_discovery_keeps_reconciling_a_pre_4a_shared_table(monkeyp
     monkeypatch.setattr(
         compute,
         "InstanceServiceClient",
-        lambda _sdk: NS(get=lambda _request, **_kwargs: NS(wait=lambda: cloud.compute)),
+        lambda _sdk: NS(get=lambda _request, **_kwargs: NS(wait=lambda: message_of(cloud.compute))),
     )
-    discovery = RuntimeDiscovery(object(), value, _local(prefixes), _Journal())
+    discovery = RuntimeDiscovery(cloud_client(), value, _local(prefixes), _Journal())
 
     assert discovery.isolate_tables is False
     for _tick in range(2):
@@ -1096,7 +1110,7 @@ def test_a_redistributed_route_is_never_part_of_the_copy_inventory(monkeypatch):
     ).observe()
 
     # Still observed as table content (route observation is unchanged) ...
-    assert "route-bgp" in {str(route.metadata.id) for route in result["routes"]["table-wl1"]}
+    assert "route-bgp" in {route.id for route in result["routes"]["table-wl1"]}
     # ... but never copied: the platform adds it to the new table on its own.
     for conversion in result["conversion_requests"].values():
         assert set(conversion["routes"]) == {"route-1", "route-egress-1"}
@@ -1140,7 +1154,7 @@ def test_an_admitted_subnet_of_another_project_is_selected_and_converted(monkeyp
     # The attachment updates the subnet in its own project.
     assert record["type"] == "UpdateSubnetRequest"
     assert record["request"]["metadata"]["parent_id"] == FOREIGN_PROJECT
-    assert result["subnet_resources"]["foreign-1"].metadata.parent_id == FOREIGN_PROJECT
+    assert result["subnet_resources"]["foreign-1"].parent_id == FOREIGN_PROJECT
     # A selected subnet's own CIDR is excluded like a gateway-project subnet's.
     assert "10.0.7.0/24" in result["policy"].excluded_prefixes
     assert result["cross_project_subnets"] == ("foreign-1",)
@@ -1211,9 +1225,9 @@ def test_agent_runtime_discovery_reproduces_its_binding_on_a_shared_vpc(
     monkeypatch.setattr(
         compute,
         "InstanceServiceClient",
-        lambda _sdk: NS(get=lambda _request, **_kwargs: NS(wait=lambda: cloud.compute)),
+        lambda _sdk: NS(get=lambda _request, **_kwargs: NS(wait=lambda: message_of(cloud.compute))),
     )
-    discovery = RuntimeDiscovery(object(), value, _local(prefixes), _Journal())
+    discovery = RuntimeDiscovery(cloud_client(), value, _local(prefixes), _Journal())
 
     parents.clear()
     calls.clear()
@@ -1275,7 +1289,9 @@ def test_a_subnet_of_another_project_named_like_the_gateway_subnet_is_a_workload
 @pytest.mark.usefixtures("workload_iam")
 def test_the_gateway_nic_on_a_subnet_of_another_project_is_refused(monkeypatch):
     cloud = _stage4a(monkeypatch, _foreign_workload)
-    cloud.compute.spec.network_interfaces[0].subnet_id = "foreign-1"
+    cloud.compute = replace(
+        cloud.compute, interfaces=(replace(cloud.compute.interfaces[0], subnet_id="foreign-1"),)
+    )
     prefixes = ("10.0.1.0/24", "10.0.7.0/25")
 
     with pytest.raises(RuntimeError, match="^Ordinary route gateway NIC crossed the selected VPC$"):

@@ -424,6 +424,59 @@ class ProjectSpecsTestCase(unittest.TestCase):
         self.assertEqual(_parse_requirements(requirements_body)[0]["status"], "draft")
         self.assertEqual(_parse_design(design_body)[0]["status"], "draft")
 
+    def test_design_only_import_preserves_authored_bytes_and_publishes_mapped_pair(self):
+        original = b"# Chosen architecture\r\n\r\nKeep local state.\r\n"
+        (self.docs / "design.md").write_bytes(original)
+        req = self.root / "requirements"
+        req.write_text(rich_requirement_body())
+        design = self.root / "design"
+        design.write_text(rich_design_body())
+        args = [sys.executable, "-B", str(SCRIPT)]
+        imported = json.loads(subprocess.check_output([*args, "import-design", "--project-root", str(self.project),
+                              "--requirements-body", str(req), "--design-body", str(design)]))
+        self.assertEqual((self.docs / "design.md").read_bytes(), original)
+        self.assertFalse((self.docs / "requirements.md").exists())
+        self.assertTrue(imported["design_candidate"].encode().startswith(original))
+        req.write_bytes(imported["requirements_candidate"].encode())
+        design.write_bytes(imported["design_candidate"].encode())
+        subprocess.run([*args, "publish", "--project-root", str(self.project), "--expected-head", imported["expected_head"],
+                        "--operation-id", "design-only-import", "--requirements-candidate", str(req),
+                        "--design-candidate", str(design), "--expected-requirements-sha256", "absent",
+                        "--expected-design-sha256", imported["expected_design_sha256"]], check=True, capture_output=True)
+        pair = contracts.inspect_pair_bytes((self.docs / "requirements.md").read_bytes(),
+                                            (self.docs / "design.md").read_bytes())
+        self.assertEqual(pair["design"]["requirements"], {"FEAT-001": ["REQ-001"]})
+        self.assertTrue((self.docs / "design.md").read_bytes().startswith(original))
+
+    def test_criterion_soft_wraps_reuse_contracts_but_keep_structural_edits(self):
+        phrase = "validator accepts only current records."
+        original = rich_requirement_body()
+        def record(text):
+            row, = _parse_requirements(original.replace(phrase, text))
+            return row["contract_sha256"], row["criteria"]
+
+        for wrap in ("\n  ", "\n"):
+            with self.subTest(wrap=wrap):
+                self.assertEqual(record(phrase), record(phrase.replace(" accepts ", wrap + "accepts ")))
+        for edit in ("  \n  ", "\n\n  ", "\n  - ", "\n  ```\n  example\n  ```\n  "):
+            with self.subTest(edit=edit):
+                self.assertNotEqual(record(phrase)[0], record(phrase.replace(" accepts ", edit + "accepts ")))
+
+    def test_continued_criteria_and_fenced_examples_have_distinct_roles(self):
+        body = rich_requirement_body().replace("<!-- /REQUIREMENT: REQ-001 -->",
+              "#### Additional behavior\n\n- AC-058: Preserve decisions.\n\n"
+              "```text\n- AC-999: Example only.\n```\n\n<!-- /REQUIREMENT: REQ-001 -->")
+        record, = _parse_requirements(body)
+        self.assertIn("REQ-001:AC-058", record["criteria"])
+        self.assertNotIn("REQ-001:AC-999", record["criteria"])
+
+    def test_example_evidence_heading_preserves_normative_design_details(self):
+        text = rich_design_body().replace("#### Design Details\n",
+                "#### Design Details\n\n```markdown\n#### Verification Evidence\n```\n\nUse protocol A.\n")
+        first, = _parse_design(text)
+        changed, = _parse_design(text.replace("Use protocol A.", "Use protocol B."))
+        self.assertNotEqual(first["contract_sha256"], changed["contract_sha256"])
+
     def test_default_markdown_limits_do_not_reject_template_metadata(self) -> None:
         templates = Path(__file__).resolve().parents[1] / "assets/templates"
         for kind in ("requirements", "design"):

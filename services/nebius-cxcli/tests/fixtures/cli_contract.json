@@ -706,6 +706,6 @@
     "validate": "f0825ff9f50b9344876a6e535fd93e1ce2c893abcd369c7f174136c01d761653",
     "validate-generated": "fada75ae427b3548d363622af6d75197aeea20ffebb7a4d1a8f117fd6443ecad",
     "validate-sources": "83e42088805ebc250557f45c88ea883fb63c70f4b4bb608d64ce184fb14b73c6",
-    "wireguard": "54ce123f8e8a4e89f33354b1299eda76cc8a6b0e409c4be89130701b8ec8a716"
+    "wireguard": "7599d40e6732630c5304f5114f94ff0ebad98f7c0f6c71dd0f25a4f80938a0f1"
   }
 }

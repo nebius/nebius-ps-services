@@ -229,3 +229,66 @@ def test_preferred_probe_uses_configured_encrypted_target(
         Health.UNKNOWN if lose_authority else expected
     )
     assert commands[-1][-1] == "10.1.0.1"
+
+
+def test_ordinary_restart_discards_pending_bgp_sample_credit(tmp_path, monkeypatch):
+    """R8-4: a new ordinary agent process needs two fresh BGP samples."""
+    import hashlib
+    from types import SimpleNamespace
+
+    from nebius_vpngw.agent import ordinary
+
+    cfg = config("bgp")
+    del cfg["vm_ha"]
+    path = tmp_path / "config.yaml"
+    path.write_text(yaml.safe_dump(cfg))
+    sha = hashlib.sha256(path.read_bytes()).hexdigest()
+    boot = tmp_path / "boot"
+    boot.write_text("boot")
+    monkeypatch.setattr(operations, "BOOT", boot)
+    monkeypatch.setattr(operations, "JOURNAL", tmp_path / "operation.json")
+    monkeypatch.setattr(operations, "ROUTING_LOCK", tmp_path / "routing.lock")
+    monkeypatch.setattr(ordinary, "PROOF", tmp_path / "absent-proof.json")
+    monkeypatch.setattr(
+        ordinary,
+        "destination_protection",
+        lambda *_args, **_kwargs: SimpleNamespace(ready=lambda: True),
+    )
+    fakes = []
+
+    def effects_factory(_cfg, _state, revalidate, *, active_revalidate, **_kwargs):
+        effects = Effects()
+        effects.current = ordinary_selection.authority(cfg, "boot")
+        effects.revalidate = revalidate
+        effects.active = active_revalidate
+        fakes.append(effects)
+        return effects
+
+    monkeypatch.setattr(ordinary_selection, "NativeTunnelEffects", effects_factory)
+    state = tmp_path / "state"
+    runtime = ordinary_selection.OrdinarySelectionRuntime(path, state)
+
+    def request(verb, target):
+        return runtime.step({"verb": verb, "target": target, "config_sha256": sha})
+
+    request("failover", "backup")
+    for _ in range(4):
+        runtime.step()
+    assert read_state(state / "tunnel-selection.json")["selected"] == {"site": "backup"}
+
+    request("failback", "preferred")
+    runtime.step()
+    admitted = read_state(state / "tunnel-selection.json")["operation"]
+    assert (admitted["requested_verb"], admitted["phase"]) == ("failback", "verify")
+    assert admitted["successes"] == 1
+
+    restarted = ordinary_selection.OrdinarySelectionRuntime(path, state)
+    first = restarted.step()["operation"]
+    assert first["phase"] == "verify"
+    assert first["successes"] == 1
+    second = restarted.step()["operation"]
+    assert (second["phase"], second["result"]) == ("succeeded", "verified")
+    for operation in (first, second):
+        assert operation["id"] == admitted["id"]
+        assert operation["deadline"] == admitted["deadline"]
+        assert operation["attempt_deadline"] == admitted["attempt_deadline"]

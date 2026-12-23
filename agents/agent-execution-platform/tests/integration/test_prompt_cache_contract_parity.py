@@ -43,6 +43,7 @@ FOUNDATION_ROOTS = (
     "SessionView",
     "AccessProject",
     "AccessProjectPage",
+    "AccessProjectLifecycleCommand",
     "ProjectProvisioningReceipt",
     "ModelConnection",
     "ModelConnectionPage",
@@ -60,6 +61,8 @@ FOUNDATION_ROOTS = (
     "AccessGroupPage",
     "AccessRole",
     "AccessRolePage",
+    "AccessRoleCreate",
+    "AccessRoleUpdate",
     "AccessRoleAssignment",
     "AccessRoleAssignmentCreate",
     "AccessRoleAssignmentPage",
@@ -72,7 +75,19 @@ FOUNDATION_ROOTS = (
     "CloudWorkspacePage",
     "WorkspaceMembership",
     "WorkspaceCapabilitySelection",
+    "WorkspaceLifecycleCommand",
+    "WorkOperation",
     "UploadAdmissionCreate",
+    "ExtensionUploadReceipt",
+    "ExtensionPackage",
+    "ExtensionInstallRequest",
+    "FoundationInstallRequest",
+    "ExtensionInstallation",
+    "ExtensionInstallationPage",
+    "ExtensionScopeView",
+    "ExtensionLifecycleCommand",
+    "ExtensionRevisionCommand",
+    "ExtensionQualificationEvidence",
     "UploadAdmission",
     "UploadComplete",
     "WorkspaceRevisionCreate",
@@ -91,21 +106,39 @@ FOUNDATION_ROOTS = (
     "ModelConnectionOperation",
     "ModelConnectionCommand",
     "ProjectModelCredentialSubmission",
+    "ProjectModelCatalogCheck",
     "AgentAuthoringOptions",
     "ProjectModelConfiguration",
     "ProjectModelConfigurationPage",
     "ProjectModelConfigurationCreate",
     "ProjectModelConfigurationRevision",
+    "ProjectModelConfigurationCommand",
+    "ProjectModelOperation",
     "NativeIntegrationProfile",
     "NativeIntegrationProfileCreate",
     "NativeIntegrationProfileRevision",
     "NativeIntegrationProfilePage",
+    "NativeResourceCommand",
+    "AdminOperation",
     "IntegrationIdentityRequest",
     "IntegrationIdentity",
     "IntegrationIdentityPage",
     "ConnectionCreate",
     "CredentialConnection",
     "CredentialConnectionPage",
+    "ConnectionCommand",
+    "RepositoryResolveRequest",
+    "RepositoryResolveResponse",
+    "RunRepositorySelection",
+    "RepositoryManifest",
+    "RepositoryCheckout",
+    "TaskAssignment",
+    "RepositoryTaskResult",
+    "RepositoryIntegration",
+    "CaseControl",
+    "CancellationReceipt",
+    "AgentToolSetupWrite",
+    "AgentToolSetupRecord",
 )
 # Accepted specialist foundation roots share the generated browser artifact.
 # Keep an independent explicit inventory, rather than reading the generator's list.
@@ -441,7 +474,44 @@ def test_runtime_schema_closure_matches_canonical_ten_roots_and_foundation():
         canonical["$defs"], set(CACHE_NAMES) | set(FOUNDATION_ROOTS) | set(SPECIALIST_ROOTS)
     )
     assert _closure(canonical["$defs"], {"CaseMessage"}) == {"CaseMessage"}
-    assert len(expected) == 162
+    assert len(expected) == 208
+    # Add independently reviewed browser controls, never the DeploymentProfile
+    # graph. Keep the full deployment inventory under server parity checks.
+    controls = _closure(
+        canonical["$defs"],
+        {
+            "AgentInvocationView",
+            "CaseJiraCandidate",
+            "CaseJiraOperation",
+            "CaseJiraQualification",
+            "CaseJiraQualificationHead",
+            "ActionTemplate",
+            "MandatoryDutyAssignmentCommand",
+            "MandatoryDutyAssignmentReceipt",
+            "MandatoryDutyPolicyCommand",
+            "MandatoryDutyPolicyDefinition",
+            "MandatoryDutyPolicyView",
+        },
+    )
+    assert len(controls - expected) == 29
+    expected |= controls
+    run_work = _closure(canonical["$defs"], {"RunPage", "TaskGroupPage", "TaskViewPage"})
+    assert run_work - expected == {
+        "Run",
+        "RunPage",
+        "TaskGroup",
+        "TaskGroupPage",
+        "TaskView",
+        "TaskViewPage",
+    }
+    expected |= run_work
+    assert len(expected) == 243
+    private = _closure(canonical["$defs"], {"DeploymentProfile"}) - expected
+    assert len(private) == 60
+    assert {"ProjectModelDraftSourcePins", "ProjectModelPublication"} <= private
+    assert not private.intersection(runtime["$defs"])
+    for name in private:
+        assert _json(packaged["$defs"][name]) == _json(canonical["$defs"][name]), name
     assert set(runtime) == {"$schema", "$defs"}
     assert runtime["$schema"] == canonical["$schema"] == packaged["$schema"]
     assert set(runtime["$defs"]) == expected

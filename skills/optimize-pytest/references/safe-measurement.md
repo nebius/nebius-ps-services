@@ -293,6 +293,10 @@ startup and collection.
 Keep coverage, JUnit, profiling, xdist, testmon, and other instrumentation out
 of the primary wall-time baseline.
 
+When existing reports lack individual results, follow the optional
+[serial recording procedure](comparison.md#record-missing-outcomes) separately.
+Never substitute diagnostic timings for these samples.
+
 ### Phase Duration Diagnostic
 
 ```bash
@@ -459,13 +463,12 @@ than their callees.
 
 ## Repeated Sampling
 
-Run important comparisons at least three times and usually five when variance
-is meaningful. Record every raw sample; report the median and a spread such as
-minimum/maximum or median absolute deviation.
+Run each side at least three times and usually five when variance is meaningful.
+Record every raw sample and report the median, range and median absolute deviation.
 
 Keep constant:
 
-- source/diff identity
+- the frozen source for each side, allowing only the reviewed delta between sides
 - interpreter, dependency, pytest, and plugin versions
 - command, selection, environment variables, markers, and addopts
 - worker count and distribution mode
@@ -484,11 +487,23 @@ Before accepting a speedup, require equivalent:
 
 - command purpose and test selection
 - exact selected node IDs and collected/deselected counts
-- passed, failed, skipped, xfailed, xpassed, error, and rerun counts
+- execution multiplicity and setup, call and teardown outcomes per test,
+  including skip and expected-failure reasons, errors and retries
 - exit status
 - plugin and configuration set
 - instrumentation, coverage, and reporting mode
 - source state other than the candidate optimization
+
+Reconcile the original base and reviewed change with the actual frozen inputs.
+After a handoff, recheck shared fixtures, dependencies, test configuration,
+selection, coverage settings, data and resource allocation. Refresh affected
+comparisons when these inputs drift or earlier artifacts are unavailable.
+Keep unaffected results with their original selection. Unknown impact requires
+a fresh baseline for the whole comparison.
+
+Use [the comparison rules](comparison.md#compare-offline) for supplied evidence.
+If only totals are available, report the per-test evidence gap. Matching counts
+can hide a skip that moved from an optional check to a critical regression.
 
 Selection changes, marker lanes, testmon, and CI shards can shorten feedback
 while intentionally running fewer tests. Report those as feedback-architecture
@@ -519,3 +534,5 @@ improvements and preserve an independent complete correctness gate.
 - [pytest temporary paths](https://docs.pytest.org/en/stable/how-to/tmp_path.html)
 - [Python `-X importtime`](https://docs.python.org/3/using/cmdline.html#cmdoption-X)
 - [Python `cProfile` and `pstats`](https://docs.python.org/3/library/profile.html)
+- [pytest test report fields](https://docs.pytest.org/en/stable/reference/reference.html#pytest.TestReport)
+- [pyperf guidance on spread and outliers](https://pyperf.readthedocs.io/en/latest/analyze.html)

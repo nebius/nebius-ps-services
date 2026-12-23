@@ -35,6 +35,7 @@ from ai_support.s3_io import (
 from ai_support.s3_io import (
     _bound_metadata as _bound_metadata,
 )
+from ai_support.upload_spool import VerifiedSpool
 
 from .upload_types import (
     IO_CHUNK_BYTES,
@@ -46,8 +47,8 @@ from .upload_types import (
     PutObservation,
     StorageVersion,
     VerifiedCustody,
-    VerifiedSpool,
     WriteIntent,
+    valid_provider_version,
 )
 
 _ID = re.compile(r"[a-f0-9]{32}")
@@ -59,12 +60,7 @@ def _version(value: StorageVersion, binding: ObjectStoreBinding) -> None:
         type(value) is not StorageVersion
         or value.storage_binding_id != binding.storage_binding_id
         or not (type(value.object_id) is str and _ID.fullmatch(value.object_id))
-        or type(value.provider_version_id) is not str
-        or not 1 <= len(value.provider_version_id) <= 1024
-        or (
-            value.provider_version_id == "null"
-            or any(ord(c) < 33 or ord(c) > 126 for c in value.provider_version_id)
-        )
+        or not valid_provider_version(value.provider_version_id)
     ):
         raise CustodyError("Invalid storage version")
 

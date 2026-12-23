@@ -1,5 +1,17 @@
 # Publish Release
 
+## Using this skill
+
+1. Open the project you intend to release and confirm the intended version in
+   its changelog. Use the tag format declared by its release workflow.
+2. Enter `$skills:publish-release` with the intended tag when applicable; for
+   example, `$skills:publish-release --tag example-v1.2.0`. Follow the
+   release-preparation PR through review and protected merge.
+3. Follow the release qualification and tag workflow. A completed publication
+   reports the release URL and verification of the expected downloaded assets.
+
+[Full workflow from branch to merge](https://github.com/nebius/nebius-ps-services/blob/main/skills/README.md#develop-a-change)
+
 Publish a GitHub Release with one invocation. The skill commits current work,
 pushes and merges its PR through repository protections, tags the verified merged
 commit, and verifies the resulting release and assets.

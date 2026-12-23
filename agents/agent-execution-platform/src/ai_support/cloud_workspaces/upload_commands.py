@@ -18,6 +18,7 @@ from ai_support.cloud_workspaces.upload_types import (
     PROFILE_DIGEST,
     SCAN_SECONDS,
     ScanIntent,
+    valid_provider_version,
 )
 from ai_support.db.transaction import tenant_transaction
 from ai_support.domain import fail, identifier
@@ -166,8 +167,7 @@ class UploadCommands:
             if (
                 version["storage_binding_id"] != intent["storage_binding_id"]
                 or version["object_id"] != intent["object_id"]
-                or not version["provider_version_id"]
-                or version["provider_version_id"] == "null"
+                or not valid_provider_version(version["provider_version_id"])
                 or result["operation_id"] != intent["operation_id"]
                 or result["intent_digest"] != intent["intent_digest"]
                 or result["sha256"] != intent["expected_sha256"]
@@ -433,8 +433,8 @@ class UploadCommands:
             and cleanup.cleaned is True
             and cleanup.quiescent is True
             and observed["quiescent"] is True
-            and cleanup.scan_id == intent["scan_id"]
-            and cleanup.engine_identity == attempt["binding_id"]
+            and observed["scan_id"] == cleanup.scan_id == intent["scan_id"]
+            and observed["engine_identity"] == cleanup.engine_identity == attempt["binding_id"]
             and cleanup.runtime_identity == observed["runtime_identity"]
         )
 
@@ -448,7 +448,7 @@ class UploadCommands:
     def settle_scan(self, store, row, attempt, cleanup, *, admit):
         if row["scan_state"] != "terminal" or not self.cleanup_matches(row, attempt, cleanup):
             return False
-        record, observed = row["record"], row["scan_observation"]
+        record, observed = row["record"].copy(), row["scan_observation"]
         file_id = None
         if admit and observed["verdict"] == "accepted":
             file_id = identifier()
@@ -463,9 +463,17 @@ class UploadCommands:
                 "classification": CLASSIFICATION,
                 "lineage_id": "original-upload-" + row["upload_id"],
             }
-            self.domain.registry.validate("Artifact", artifact)
             record.update(
                 state="ready", file_id=file_id, ready_artifact=artifact, blocking_codes=[]
+            )
+            store.checked_artifact(
+                {
+                    **row,
+                    "record": record,
+                    "file_id": file_id,
+                    "scan_state": "cleaned",
+                    "scan_quiescent": True,
+                }
             )
         else:
             record.update(

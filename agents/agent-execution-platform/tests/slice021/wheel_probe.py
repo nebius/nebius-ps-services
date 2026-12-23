@@ -30,9 +30,14 @@ from common import (
     stable,
 )
 
-CURRENT_SMOKE_SHA256 = "71bfd0328f031584872707ee6a78d08045a0f6f910dd7a8979527d2b43c7f59b"
+CURRENT_SMOKE_SHA256 = "1e4e06477932d09a65b6f4207176bd4e77e892ef0dc7a68b7cd3340a7872b8a7"
 HISTORICAL_SMOKE_SHA256 = "3f7dd5fec65f4b4785088d2c3bb11781635cf2a7be562022eb748105fb0c76e1"
 SDK_SOURCE_MEMBERS = {"scripts/agent_runtime_proof.py", "src/_aep_build.py", "uv.lock"}
+MIGRATIONS = (
+    "data/application-migrations.json",
+    "data/knowledge-migrations.json",
+    "data/memory-migrations.json",
+)
 
 
 def current_archive_owner(copy):
@@ -62,6 +67,18 @@ def current_archive_owner(copy):
     ), "Original installed-consumer checks changed"
     old_functions = {node.name: node for node in old_tree.body if isinstance(node, ast.FunctionDef)}
     new_functions = {node.name: node for node in new_tree.body if isinstance(node, ast.FunctionDef)}
+    # Extend the historical AST by the one reviewed Markdown clause. The
+    # separate archive check below binds its exact inventory and every byte.
+    predicate = old_functions["package_member"].body[0].value
+    assert isinstance(predicate, ast.BoolOp) and isinstance(predicate.op, ast.And)
+    _, alternatives = predicate.values
+    assert isinstance(alternatives, ast.BoolOp) and isinstance(alternatives.op, ast.Or)
+    alternatives.values.append(
+        ast.parse(
+            'path.as_posix().startswith(SUPPORT_INSTRUCTIONS) and path.suffix == ".md"',
+            mode="eval",
+        ).body
+    )
     for name in ("package_member", "run"):
         assert ast.dump(new_functions[name]) == ast.dump(old_functions[name]), (
             "Original package predicate or command owner changed"
@@ -110,19 +127,48 @@ def current_archive_owner(copy):
     ), "Original wheel member predicates changed"
     owner = runpy.run_path(str(current), run_name="s21_reviewed_archive_owner")
     assert owner["RUNTIME_LOCK"] == "data/agent-runtime.uv.lock"
+    assert owner["SUPPORT_INSTRUCTIONS"] == "data/support-agent-skills/skills/"
+    assert owner["RESOURCE_SCHEMA"] == "schemas/resource-control-v1.schema.json"
+    assert tuple(name for name in owner["RESOURCES"] if name in RESOURCES) == RESOURCES
     assert tuple(owner["RESOURCES"]) == (
         owner["RUNTIME_LOCK"],
-        *RESOURCES,
+        *MIGRATIONS,
+        "data/human-access.json",
+        "data/current-human-access.json",
+        "data/mandatory-duty-policy.json",
+        "data/agent-templates.json",
+        "data/capabilities.json",
+        "data/support-agent-skills/catalog.json",
+        "data/schemas/capabilities.schema.json",
+        "data/schemas/domain.schema.json",
+        "data/schemas/resource-control-v1.schema.json",
+        "data/schemas/role-catalog.schema.json",
         "data/schemas/model-credential-approvals.schema.json",
+        "data/schemas/model-catalog-approvals.schema.json",
     )
     return owner
 
 
-def resource_bytes(source, wheel, copy):
-    expected = {
-        name: (copy / "docs/contracts" / name.removeprefix("data/")).read_bytes()
-        for name in RESOURCES
-    }
+def resource_bytes(owner, source, wheel, copy):
+    schema = owner["verify_resource_schema_archives"](source, wheel, copy)
+    resource_name = "data/" + owner["RESOURCE_SCHEMA"]
+    permissions = owner["permission_source_bytes"](copy)
+    owner["verify_permission_archives"](source, wheel, permissions)
+    catalogs = owner["catalog_source_bytes"](copy)
+    owner["verify_catalog_archives"](source, wheel, catalogs)
+    instructions = owner["support_instruction_source_bytes"](copy)
+    owner["verify_support_instruction_archives"](source, wheel, instructions)
+    # The migration uses the historical permission file. Only the separately
+    # named current projection may match the current human-access contract.
+    expected = {f"data/{name}": data for name, data in (permissions | catalogs).items()}
+    expected.update(
+        {f"data/support-agent-skills/{name}": data for name, data in instructions.items()}
+    )
+    for name in MIGRATIONS:
+        expected[name] = (copy / "src/ai_support" / name).read_bytes()
+    for name in owner["RESOURCES"]:
+        if name not in (owner["RUNTIME_LOCK"], resource_name) and name not in expected:
+            expected[name] = (copy / "docs/contracts" / name.removeprefix("data/")).read_bytes()
     with tarfile.open(source) as archive:
         for resource, data in expected.items():
             members = [
@@ -138,7 +184,9 @@ def resource_bytes(source, wheel, copy):
         names = [name for name in archive.namelist() if name.endswith(".dist-info/METADATA")]
         assert len(names) == 1
         metadata = Parser().parsestr(archive.read(names[0]).decode())
-    return {name: digest(data) for name, data in expected.items()}, metadata["Version"]
+    hashes = {name: digest(data) for name, data in expected.items()}
+    hashes[resource_name] = schema[owner["RESOURCE_SCHEMA"]]["source_sha256"]
+    return hashes, metadata["Version"]
 
 
 def original_negatives(owner, source, wheel, fixture, distribution):
@@ -239,7 +287,7 @@ def main():
             source, wheel, (copy / "uv.lock").read_bytes()
         )
         private_write(evidence / "runtime-lock-archives.json", stable(lock_identity))
-        resources, version = resource_bytes(source, wheel, copy)
+        resources, version = resource_bytes(owner, source, wheel, copy)
         environment = fixture / "environment"
         env["UV_PROJECT_ENVIRONMENT"] = str(environment)
         command(
@@ -318,7 +366,7 @@ def main():
                     "sdist": "accepted current verify_source_archive with original predicates and exact SDK source additions",
                     "source_owner_sha256": CURRENT_SMOKE_SHA256,
                     "historical_smoke_sha256": HISTORICAL_SMOKE_SHA256,
-                    "historical_predicates": "original source checks with exact three SDK source entries; original package predicate and VERIFY prefix",
+                    "historical_predicates": "original VERIFY prefix, three SDK source additions and one exact support Markdown clause with separate inventory checks",
                     "raw_lock": lock_identity,
                 }
             ),

@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.agent import main as agent_main
 from nebius_vpngw.agent.main import _advance_standby_restoration
@@ -974,7 +975,7 @@ def test_rearm_preserves_authority_when_sdk_observation_fails(
             cloud_operation_id="cloud-operation-a",
         )
     baseline = path.read_bytes() if path.exists() else None
-    port = SDKRearmCloudPort(object(), journal=t.cast(t.Any, SimpleNamespace()))
+    port = SDKRearmCloudPort(cloud_client(), journal=t.cast(t.Any, SimpleNamespace()))
     error = RequestError(
         t.cast(t.Any, SimpleNamespace(code=StatusCode.NOT_FOUND, message="private-provider-detail"))
     )
@@ -1049,7 +1050,7 @@ def test_rearm_sdk_read_errors_are_sanitized_at_the_read_boundary(
         SDKRearmCloudPort,
     )
 
-    port = SDKRearmCloudPort(object(), journal=t.cast(t.Any, SimpleNamespace()))
+    port = SDKRearmCloudPort(cloud_client(), journal=t.cast(t.Any, SimpleNamespace()))
     error = kind("private-provider-detail")
 
     def fail(_: str) -> t.NoReturn:
@@ -1068,7 +1069,7 @@ def test_rearm_sdk_observation_parsing_is_not_classified_as_a_failed_read(
 ) -> None:
     from nebius_vpngw.agent import vm_ha_rearm as rearm
 
-    port = rearm.SDKRearmCloudPort(object(), journal=t.cast(t.Any, SimpleNamespace()))
+    port = rearm.SDKRearmCloudPort(cloud_client(), journal=t.cast(t.Any, SimpleNamespace()))
     monkeypatch.setattr(port.calls, "get_" + method, lambda _: object())
     error = ValueError("malformed-observation")
 
@@ -1089,7 +1090,7 @@ def test_rearm_sdk_read_does_not_swallow_process_interruption(
 ) -> None:
     from nebius_vpngw.agent.vm_ha_rearm import SDKRearmCloudPort
 
-    port = SDKRearmCloudPort(object(), journal=t.cast(t.Any, SimpleNamespace()))
+    port = SDKRearmCloudPort(cloud_client(), journal=t.cast(t.Any, SimpleNamespace()))
 
     def interrupt(_: str) -> t.NoReturn:
         raise KeyboardInterrupt
@@ -2562,7 +2563,7 @@ def test_default_rearm_reads_current_managed_peer_each_cycle(
     binding = _binding()
     local, peer = binding.nodes
     cloud = FakeCloud(owner=local.compute_id, target_state=InstanceCloudState.RUNNING)
-    sdk = SimpleNamespace(sdk=object(), close=lambda: None)
+    client = cloud_client()
     selected = SimpleNamespace(node_id=peer.node_id, compute_id=peer.compute_id)
     calls = []
 
@@ -2588,7 +2589,7 @@ def test_default_rearm_reads_current_managed_peer_each_cycle(
     )
     monkeypatch.setattr(rearm, "runtime_identity_binding_is_explicit", lambda *_args: True)
     monkeypatch.setattr(rearm, "validate_installed_credential_bundle", lambda *_args: object())
-    monkeypatch.setattr(rearm, "build_identity_bound_sdk", lambda **_kw: sdk)
+    monkeypatch.setattr(rearm, "build_identity_bound_client", lambda **_kw: client)
     monkeypatch.setattr(rearm, "SDKRearmCloudPort", lambda *_args, **_kw: cloud)
     monkeypatch.setattr(
         rearm,

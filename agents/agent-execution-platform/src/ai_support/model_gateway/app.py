@@ -12,6 +12,8 @@ import re
 from ai_support.contracts import canonical_json
 from ai_support.deployment_control.transport import peer_from_scope
 
+from .catalog_contracts import MAX_CATALOG_COMMAND_BYTES, catalog_command
+from .catalog_control import handle_catalog
 from .contracts import MAX_COMMAND_BYTES, command, require
 from .loads import handle_load
 from .registry import GatewayControl
@@ -57,11 +59,18 @@ class GatewayApplication:
             peer_from_scope(scope)  # No body, header, query or synthetic actor fallback.
             require(scope.get("method") == "POST" and not scope.get("query_string", b""))
             path = scope.get("path", "")
+            require(type(path) is str and scope.get("raw_path") == path.encode("ascii"))
             load_id = None
+            catalog = False
             if path == _ROOT + "/boot":
                 action = "boot"
             elif path == _ROOT + "/loads/prepare":
                 action = "prepare"
+            elif path in {
+                _ROOT + "/catalog/" + name
+                for name in ("discover", "claim", "dispatch", "complete", "status")
+            }:
+                catalog, action = True, path.rsplit("/", 1)[1]
             else:
                 match = re.fullmatch(
                     re.escape(_ROOT)
@@ -83,22 +92,28 @@ class GatewayApplication:
                     )
                     chunk = event.get("body", b"")
                     size += len(chunk)
-                    require(size <= MAX_COMMAND_BYTES)
+                    require(size <= (MAX_CATALOG_COMMAND_BYTES if catalog else MAX_COMMAND_BYTES))
                     chunks.append(chunk)
                     if not event.get("more_body", False):
                         break
             raw = b"".join(chunks)
-            parsed = command(action, raw)
+            parsed = (
+                catalog_command(action, raw, self._control._domain.registry)
+                if catalog
+                else command(action, raw)
+            )
             if load_id is not None:
                 require(parsed.record["load_id"] == load_id)
-            if action == "boot":
+            if catalog:
+                result = await _owned_call(handle_catalog, self._control, action, scope, raw)
+            elif action == "boot":
                 result = await _owned_call(self._control.boot, scope, raw)
             else:
                 result = await _owned_call(handle_load, self._control, action, scope, raw)
             payload = result if type(result) is bytes else canonical_json(result)
             require(len(payload) <= 32 * 1024 * 1024)
             status = 200
-        except (ValueError, TypeError, KeyError, OverflowError, TimeoutError):
+        except (ValueError, TypeError, KeyError, OverflowError, TimeoutError, UnicodeError):
             # Content-free refusal; no SQL/credential/original document reaches the wire.
             payload = b""
         await send(

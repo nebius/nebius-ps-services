@@ -3,8 +3,14 @@ from copy import deepcopy
 from dataclasses import replace
 
 import pytest
+from nebius.api.nebius.common.v1 import ResourceMetadata
+from nebius.api.nebius.compute.v1 import AttachedDiskSpec, ExistingDisk, Instance, InstanceSpec
+from tests import observed
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy import replacement as workflow
+from nebius_vpngw.nebius import observations
+from nebius_vpngw.nebius.prepared import PreparedRequest, message
 
 
 def plan():
@@ -348,7 +354,9 @@ def test_cloud_receipt_survives_timeout_and_settles_without_resubmission(tmp_pat
         bundle.write_bytes(journal.path.read_bytes())
         bundle.chmod(0o600)
         with pytest.raises(TimeoutError):
-            Cloud(object(), journal).mutate("stop-old", StopInstanceRequest(id="compute-old"))
+            Cloud(cloud_client(), journal).mutate(
+                "stop-old", PreparedRequest(StopInstanceRequest(id="compute-old"))
+            )
         assert (
             next(iter(journal.state["transaction"]["operations"].values()))["status"] == "accepted"
         )
@@ -359,11 +367,12 @@ def test_cloud_receipt_survives_timeout_and_settles_without_resubmission(tmp_pat
         checkpoint = journal.path.read_bytes()
         journal.import_bundle(bundle)
         assert journal.path.read_bytes() == checkpoint
-        cloud = Cloud(object(), journal)
+        cloud = Cloud(cloud_client(), journal)
         cloud.settle()
-        assert cloud.mutate("stop-old", StopInstanceRequest(id="compute-old")) == "compute-old"
+        original = PreparedRequest(StopInstanceRequest(id="compute-old"))
+        assert cloud.mutate("stop-old", original) == "compute-old"
         with pytest.raises(RuntimeError, match="request changed"):
-            cloud.mutate("stop-old", StopInstanceRequest(id="compute-foreign"))
+            cloud.mutate("stop-old", PreparedRequest(StopInstanceRequest(id="compute-foreign")))
     assert [event[0] for event in events] == ["submit", "lookup"]
 
 
@@ -387,14 +396,11 @@ def test_candidate_preserves_implicit_default_without_pinning_it(tmp_path, monke
         }
     ]
     requests = []
-    subnet = SimpleNamespace(
-        metadata=SimpleNamespace(id="subnet-captured"),
-        spec=SimpleNamespace(network_id="network-captured"),
-    )
-    default = SimpleNamespace(
-        metadata=SimpleNamespace(id="sg-new-default" if drift else "sg-original-default"),
-        spec=SimpleNamespace(network_id="network-captured"),
-        status=SimpleNamespace(default=True, state="READY"),
+    subnet = observed.subnet_message(id="subnet-captured", network_id="network-captured")
+    default = observed.security_group_message(
+        id="sg-new-default" if drift else "sg-original-default",
+        network_id="network-captured",
+        default=True,
     )
     groups_api = SimpleNamespace(
         get=lambda request, **kwargs: SimpleNamespace(wait=lambda: default),
@@ -414,7 +420,7 @@ def test_candidate_preserves_implicit_default_without_pinning_it(tmp_path, monke
         desired.project_id, desired.gateway_name, root=tmp_path / "state"
     ) as journal:
         journal.start(desired, workflow.digest(desired.mapping()))
-        cloud = Cloud(object(), journal)
+        cloud = Cloud(cloud_client(), journal)
 
         def mutate(label, request):
             requests.append(request)
@@ -424,12 +430,19 @@ def test_candidate_preserves_implicit_default_without_pinning_it(tmp_path, monke
         monkeypatch.setattr(
             cloud,
             "get_instance",
-            lambda _: SimpleNamespace(
-                metadata=SimpleNamespace(labels=cloud.labels("gateway-test-0", "candidate")),
-                spec=SimpleNamespace(
-                    boot_disk=SimpleNamespace(existing_disk=SimpleNamespace(id="disk-candidate")),
-                    network_interfaces=requests[-1].spec.network_interfaces,
-                ),
+            lambda _, **__: observations.instance(
+                Instance(
+                    metadata=ResourceMetadata(
+                        id="compute-candidate",
+                        labels=cloud.labels("gateway-test-0", "candidate"),
+                    ),
+                    spec=InstanceSpec(
+                        boot_disk=AttachedDiskSpec(
+                            existing_disk=ExistingDisk(id="disk-candidate")
+                        ),
+                        network_interfaces=message(requests[-1]).spec.network_interfaces,
+                    ),
+                )
             ),
         )
         with (
@@ -446,7 +459,7 @@ def test_candidate_preserves_implicit_default_without_pinning_it(tmp_path, monke
             )
             assert identifier == "compute-candidate"
     assert len(requests) == 1
-    nic = requests[0].spec.network_interfaces[0]
+    nic = message(requests[0]).spec.network_interfaces[0]
     assert nic.subnet_id == "subnet-captured"
     assert [group.id for group in nic.security_groups] == []
     assert nic.public_ip_address.allocation_id == "allocation-temp"

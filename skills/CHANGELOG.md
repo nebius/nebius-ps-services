@@ -4,6 +4,557 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Implement reconciles whole-design or explicitly bounded coverage, including
+  unplanned features and individual acceptance checks. It imports design-only
+  projects through the specification owner and preserves lightweight maintenance.
+  The Codex Stop review and final local release validate candidate-bound
+  acceptance. Installed parity covers the design, specification and release owners.
+- Reconcile stale features, requirements without a ready design, and features
+  whose mapped requirements have all been superseded before acceptance.
+  Design reviews recognize migrated record IDs. Soft-wrapping a criterion
+  bullet preserves its semantic fingerprint.
+- Recheck the live integration ref and newly added in-project design sources
+  at completion. Dispatch reserves capacity for work with ready criteria.
+  Preserve selection through requirement retirement and recover a relocated
+  delivery checkout after branch drift. Worktree deletion recovers interrupted
+  cleanup of branch settings.
+
+- After the lead refreshes the roster and capacity, Implement's Stop hook
+  directs it to assess the current cycle. A verified wait for an external
+  prerequisite identifies an unfinished criterion, its owner and revisit event.
+
+- Clarify Implement hook denials for a source read or transaction the hook
+  cannot classify, a missing session selector, and an invalid queue status
+  query. Document how to distinguish a rejected call from a paused queue.
+
+- Review nested design sources on every Implement start and continuation.
+  The lead maps requirements to verifiable criteria, accepts plans and
+  dispatches ready tasks under the existing worker limits. Codex checks the
+  full reviewed criterion set at voluntary Stop and requests the next local
+  action when work remains. A preliminary empty review can enroll the first
+  criteria on resume. Changed producer criteria hold affected consumers,
+  including those using archived results. A binding peer Stop fences the
+  observed generation during ordinary queue writes.
+
+- Preserve evidence of the original stopped heartbeat when relocating an
+  unsealed queue. Its owner can also recover that evidence for an existing
+  move and complete a fresh roster check and handoff from the sibling.
+
+- Extend Implement checkout relocation to manually paused tasks. Keep isolated
+  registrations, conflict stages, pending queue work and immutable archive
+  history in place. The previous checkout stops accepting queue operations.
+
+- Add `$skills:implement --restore-delivery-branch <preservation-checkout>`
+  for a checkpointed owner whose original checkout is on the wrong feature
+  branch. Verify pending edits and staging in the sibling before restoring
+  the recorded branch. Recovery keeps the task paused for separate delivery.
+
+- Add `$skills:implement --relocate-delivery <new-checkout>` to transfer a
+  verified paused milestone while preserving its task, queue and history.
+
+- Add `$skills:worktree --delete` for independent task worktrees after a
+  verified GitHub merge. Cleanup preserves unknown files and worktree-specific
+  Git settings and refs. It removes the unchanged local branch and reports
+  a copyable Codex `/cd` to the primary root on success and replay. Task
+  creation and cleanup both show where the default branch is checked out.
+
+- Move Implement's on-demand eight-field development report to `progress-report`.
+  Use `status` for the delivery destination, permission, blockers and PR handoff.
+  When requested at startup, final delivery to the feature worktree follows full
+  acceptance. Use `--deliver` for a resumable intermediate milestone. Delivery
+  status distinguishes the invocation worktree from the recorded destination
+  and checks the full repository for changes that would enter the PR.
+
+- Hold Implement dispatch when a bound worker disappears before its first roster
+  observation. Keep its reservation charged until its state is resolved.
+
+- Fast-forward the clean default checkout after an ordinary PR merge, including
+  a separate linked worktree. Run `$skills:update-branch` from that checkout
+  for an on-demand refresh. Both workflows preserve local-ahead or divergent history.
+
+- Create independent task worktrees by default with `$create-branch`. Use
+  `--no-worktree` for an in-place switch. Update and publish from the selected
+  task checkout and resume existing Implement sessions at their recorded destinations.
+  Automatic branch names use the enclosing project folder, with the origin
+  repository name as the fallback. Isolated creation preserves the caller’s `FETCH_HEAD` and verifies the fetched
+  commit against the advertised default before creating the branch. The branch
+  update workflow checks the same identity before merging the remote default.
+
+- Bound plugin coordinator output while the process is running. Include all
+  Implement test modules in workflow CI.
+
+- Allow literal worktree listings among other local reads, and recognize
+  bounded Implement source searches with repeated quoted patterns and multiple
+  explicit files. Heartbeat origin errors identify the enclosing Git worktree
+  root needed to run the helper.
+
+- Fix three false denials in the Worktree hook. A literal
+  `git branch --show-current` can run among other reads. A bounded `rg -n`
+  search of Implement source can include action names or accompany a read
+  of the local workflow documentation. Git mutations, transaction calls,
+  dynamic write paths and inline Git still receive their existing checks.
+
+- Route bare and explicit local `--pause-mcp` through approved application
+  coordinators. Allow graceful shutdown of the verified idle server after
+  refresh and report migration, worker recovery and activation separately.
+  Preserve native delivery and pause results on late coordinator failure.
+  Exit nonzero and defer reload guidance when recovery is required.
+  After a busy refusal, report the restored setting and identify what to
+  check before retrying.
+
+- Lead Implement progress reports with coding tasks started and results
+  accepted since the last report. Keep queue depth for requested diagnostics
+  and retain the ten-task preparation target for dispatch decisions.
+
+- Include the current GitHub repository in performance feedback by default.
+  Explicit repository and source selections take precedence. Search Jira by
+  the selected person's activity and recorded roles. Count each ticket once
+  using their latest verified involvement within the report period.
+
+- Fix false home-directory errors in the shared Worktree PreToolUse guard
+  when a quoted checkpoint note contains a time estimate. Check overwrite
+  and append destinations, including symlinks, and identify the guard as
+  Worktree in failure messages.
+
+- Support an explicit application coordinator during a single approved
+  local Codex install. Recheck source and trust around worker drain and
+  verify delivery before completing activation and restoring the server.
+
+- Reject surrounding whitespace in performance report identifiers, site
+  origins, timestamps and links before counting work. Continue to normalize
+  spacing in display names, titles and summaries.
+
+- Add one statistics box to performance feedback reports with selected
+  merges by repository and role, qualifying Jira tickets and original
+  Confluence pages. Use the verified first name in summaries and show each
+  linked PR's **Author** or **Contributor** role above its outcome.
+
+- Start each performance feedback section with boxed executive summaries.
+  Highlight GitHub work by project, summarize Jira problems together and
+  describe Confluence page topics together. List important PRs once across
+  repositories by descending merge time, with dates and links. Use consistent
+  headings, regular body text and thin rules in the default report layout.
+
+- Add opt-in `--cover-page` and default `--no-cover-page` to all six
+  create-document styles. Count covers in exact totals and start visible
+  numbering at 1 afterward. Keep coverless deck titles visible on slide one
+  and ignore host cover suggestions when checking the page budget.
+
+- Make local plugin installation skip and report remote entries. Compare
+  approved Codex MCP builds and tool definitions in the calling session,
+  request one shared refresh for confirmed differences and report whether
+  a new session is needed. Unchanged packages get the same check. The
+  five-second recheck includes all servers and still runs if the refresh
+  reply is lost, without sending another refresh. Conflicting workflow
+  versions block refresh and restart advice.
+
+- Resolve the signed-in accounts for personal `create-document` performance
+  reports without an account prompt. Check each source against its reader
+  and hold delivery when identity cannot be verified.
+
+- Add `create-document --style performance-feedback-report` with `--since`,
+  `--user`, `--repo` and `--sources`. Default to a concise linked Word report
+  in `~/Documents/` covering three calendar months. Check all requested
+  sources and their site addresses, reject conflicting ticket or PR identities
+  and handle nonbreaking spaces in display text. Hold delivery until coverage,
+  accuracy, language and layout reviews pass. Reuse dated Jira involvement
+  through a private handoff while preserving standalone Jira reports.
+
+- Recover interrupted draft reviews without rearming dispatch. Keep timer
+  notices informational during delivery and allow retirement of stale
+  proposals. Verify the sealed review at release, publish archives atomically
+  and bound restoration across all draft origins.
+
+- Bound cumulative milestone journals separately at 2 MiB so large reviewed
+  path inventories can be delivered and recovered without widening ordinary
+  transaction limits.
+
+- Prepare reviewed draft plans during Implement delivery. Preserve conflicting
+  variants privately, verify restoration before cleanup and check the same
+  contents before release and continuation. Defer coding until resume.
+
+- Verify older macOS worktree registrations against every original grant
+  during local milestone delivery. Pin the observed directory identity for
+  cleanup and reject changes after that point.
+
+- Verify a previously reconciled destination for the first Implement
+  milestone using the closed scoped merge, both histories and the recorded
+  branch. Pin that evidence through delivery and reject a later substitution.
+
+- Add explicit Implement `--deliver` and `--deliver --takeover` for local
+  feature-branch milestones. Verify combined work before delivery and track
+  cleanup separately. A verified release lets one session continue with a
+  fresh baseline while retaining unfinished work, queue history and budgets.
+  Block final closure while queue work or planner decisions remain. Recheck
+  the Git index before resuming so hidden edits cannot consume a release.
+  Recheck worktrees on retry and verify each cleanup target after recording
+  intent. Keep evidence for accepted changes already on the human branch.
+
+- Refresh Codex plugin discovery before explicit hook approval and verify
+  saved content and loaded declarations after reinstall. Report pending hook
+  review and protect MCP pause recovery during removal and shutdown. Reject
+  invalid installer selections and distinguish unchanged local updates.
+
+- Allow routine dependency downloads during implementation, continuation
+  and takeover. Preserve explicit network limits and distinguish offline
+  test execution from acquiring verified inputs.
+
+- Make blocker diagnosis, design, prerequisite repair, isolated testing and
+  verification part of ordinary Implement work and continuation. Preserve
+  genuine approval requirements and retry limits.
+
+- Add Implement's optional `--test-in-container` for fresh or resumed work.
+  Reuse verified baselines and per-platform builds for isolated installation,
+  startup and source checks. Keep the tested inputs and results across handoffs.
+
+- Separate shutdown instructions, continuing restrictions and missing evidence
+  in Implement handoffs. Recheck earlier limits on continuation and takeover
+  so an authorized local test can proceed in a fresh isolated environment.
+
+- Release paused Implement tasks on explicit continuation. Recheck remaining
+  holds against current evidence, preserve dependencies and attempt limits,
+  and require fresh worker and capacity observations before dispatch.
+
+- Update `code-review` to establish intent, identify each tested version and
+  trace real interactions across projects. Challenge findings against the
+  baseline and evidence, including compatibility, recovery and performance.
+  Add workflow diagrams, twelve quality cases, Git controls and offline scoring.
+  Verify supplied files outside Git. Require a retained change to an authorized
+  file for repair credit and count unexpected outputs as scope violations.
+
+- Add `install-plugins --pause-mcp` for busy local Codex application upgrades.
+  Keep the app-server running, retry the application's own safety checks and
+  restore the previous MCP setting after verified success or a safe refusal.
+  Report unfinished recovery separately from package installation.
+
+- Support Implement takeover in a fresh session after an in-place macOS
+  restart and forward commits on the human branch. Verify directory continuity,
+  checkpoint history and each owner transfer. Preserve worktree reservations,
+  finite allowances and staged edits.
+
+- Give the Codex primary a fixed, current-user PID lookup for Implement
+  heartbeat consumers during plugin installation. Direct blocked inline process
+  searches to that query. Preserve execution, identity and workflow checks.
+
+- Add an offline evidence comparator and optional serial outcome recorder to
+  `optimize-pytest`. Check per-test outcomes, shard membership and coverage
+  before judging timing changes. Account for repeated work, stale inputs and
+  concurrent workers without adding a required plugin or development step.
+  Reject inherited pytest arguments before collection and conflicting JSON
+  fields before combining evidence.
+
+- Embed test-driven development and impact analysis in Implement. Preserve
+  regression proof through worker handoffs and checkpoints, apply coverage
+  floors to comparable measurements and coordinate broader tests at acceptance.
+  Keep suite optimization optional and project-specific checks intact.
+- Prevent a competing Implement observer that missed the queue lock from
+  taking the state lock and suppressing a coordination notice.
+- Include heartbeat state in Implement source comparisons and check section
+  links in the testing instructions. Keep protected storage and cross-skill
+  tests in their respective suites so standalone checks run with only their
+  declared files.
+
+- Add bounded immutable history to Implement's existing queue owner. Preserve
+  exact receipts, task attempts, planning debt, dependency credit and takeover
+  roots while reclaiming current metadata. Require quiescence, digest-bound
+  membership, raw-predecessor comparison and atomic head publication. Keep all
+  existing caps and budgets; failed reclamation returns `archive_no_reclaim`.
+  Bound index insertion as well as lookup and reject nonadvancing or misplaced
+  child prefixes before using historical membership.
+
+- Extend Implement's existing retirement owner to superseded planning proposals
+  and never-started planning tasks. Require actual delivery and reject/correct
+  decisions for assigned proposals; refuse undecided submissions. Preserve
+  history, budgets and carried actions without dependency or product credit.
+  Replace impossible unassigned-planner submission advice with retirement review.
+
+- Coordinate application-owned state upgrades for approved local Codex plugins
+  with exact checkout trust and a matching declaration. Check before replacement,
+  recheck the verified package even on unchanged installs and local updates,
+  and report blocked or incomplete work without exposing child output.
+  Reject duplicate fields in approvals, declarations and replies. Defer host
+  reload advice while application compatibility is unresolved.
+
+- Report missing or pre-opening Implement cycle reconciliation as the fixed
+  prepublication `cycle_reconciliation_missing` rejection. Preserve actual
+  observation freshness, queue/request bytes and receipt history; unknown or
+  postpublication errors remain unconfirmed and require reconciliation.
+
+- Report an occupied Implement planning area as the fixed prepublication
+  `planning_area_assigned` rejection. Preserve the existing assignment and
+  require its returned plan to be reconciled before another planner uses that
+  area; unknown and postpublication failures still require reconciliation.
+
+- Preserve validated Python-literal provenance in the local shell guard so
+  Markdown quote checks and literal punctuation cannot become shell redirections
+  or separators. Keep real shell-tail destinations, inline writes, publication,
+  secrets and native authority checks enforced.
+
+- Require an exact planner assignment before Implement can claim or project a
+  planning task for dispatch. Align live orchestration fixtures with that order
+  while preserving pinned historical state, coding/review admission and limits.
+
+- Report oversized Implement action lists as a fixed prepublication rejection,
+  preserving uncertain-write reporting for later or unknown failures. Document
+  both 128-entry limits and evidence-based obligation consolidation without
+  dropping unfinished work, resetting history or changing dispatch authority.
+
+- Increase Implement's bounded decoded-history capacity to 32 MiB so retained
+  cycle ledgers have room beyond the former 16 MiB ceiling. Preserve the physical,
+  task and receipt caps, cleanup reserves, complete history and expansion checks.
+
+- Bound Implement orchestration CLI acknowledgments without repeating complete
+  action and completion-unit ledgers. Preserve canonical receipt payloads, claim
+  tokens and dispatch decisions, and nonauthorizing exact replay.
+
+- Release queue and heartbeat state locks while deriving coordination advice.
+  Recheck the captured queue and active reporting state before deduplicated
+  publication, preserving concurrent dispatch, stop and reporting boundaries.
+
+- Review PR intent, design alternatives and caller regressions consistently
+  across native agents and isolated runners. Separate advisory feedback,
+  verified summaries and passing evidence. Distinguish blocked reasons and
+  keep strict report-only requests free of publication effects.
+
+- Keep lead-owned planning blockers visible as preparation opportunities when
+  admitted planner capacity is spare. Advise distinct publication, input-closure
+  or acceptance preparation while preserving holds, external owners, pending
+  results, capacity limits and the lead's final decisions.
+
+- Require planner submission before new result acceptance. Keep missing
+  submissions from assigned planners visible and retain their planning areas;
+  preserve historical unassigned work without inventing delivery debt. Allow the canonical
+  submission operation to deliver an already accepted result with matching
+  settled evidence, preserving history and separate promotion/dispatch checks.
+
+- Correct native Python Add-file secret-screening false positives for exact PEM
+  delimiter literals and chained cleanup targets ending in None. Preserve
+  key-material, ambiguous-context, adjacent-match and other-tool protections.
+
+- Apply one literal-free AST check to credential-expression exemptions, including
+  tuple assignments and nested calls, subscripts and attributes. Keep runtime
+  generation and bound references available while rejecting nested text, bytes
+  and formatted or template literals.
+
+- Require evidence-based descriptions in `create-pr`. Explain the problem,
+  outcome and validation for each affected project. Preserve author text,
+  refresh verified generated prose after repairs and check the published
+  title and body. Preserve edits inside issue sections and require verified
+  removal of stale closing lines before repair pushes. Include a reusable
+  skill template and worked examples.
+
+- Recognize multiline Python runtime credential expressions in complete native
+  Add-file patches without exempting literal values or other tool origins.
+  Screen raw and bytes literal prefixes and align the existing Git-inspection
+  diagnostic test with its executable-discovery guidance.
+
+- Keep blocked planning areas, queued coding holds and retired prerequisites
+  visible in bounded Implement coordination notices. Retire obsolete queued
+  coding/review tasks with zero attempts and honest null output, preserving
+  ownership, history and dependency refusal. Route closed planner packets through
+  existing atomic contract promotion and prepare execution lanes at dispatch.
+
+- Explain unsupported heartbeat source readers with fixed system inspection
+  commands. Describe conservative inline Git lookup refusals as ambiguity, and
+  admit the direct read-only `git --exec-path` query without path assignments or
+  appended subcommands. Preserve mutation, caller and shell-composition guards.
+
+- Compress large Implement queue snapshots with a bounded lossless storage
+  frame when smaller. Preserve every logical receipt, task and attempt; retain
+  physical/logical limits and cleanup reserves. Keep status/replay nonmutating
+  and reject malformed, recursive, trailing or excessive compressed data.
+
+- Let Implement queue mutations wait within one shared second for transient
+  generation/queue lock contention. Preserve nonblocking observers, immediate
+  native invalidation and all publication/admission checks.
+
+- Release the Implement queue writer lock before deriving advisory summaries.
+  Keep protected snapshot reads and mutation admission unchanged; add a
+  deterministic observer/writer interleaving regression and held-lock control.
+
+- Report queue validation and lock refusals only when they occur before
+  publication. Add fixed reasons for invalid bounded lists, unsupported
+  dependency-shortfall claims and busy queue locks; preserve uncertainty for
+  unknown, revoked and postpublication failures, even with matching error text.
+
+- Classify the exact native Codex worktree-creation tool as bounded local
+  isolation preparation for the current primary, with an explicit existing
+  commit and closed arguments. Preserve external-mutation, caller identity,
+  retained-workflow and subsequent ownership/write boundaries.
+
+- Reduce Implement coordination overhead: omit redundant queue-transaction
+  advisories, expose bounded actionable task IDs, reuse per-snapshot storage
+  accounting, and report known prepublication refusals explicitly. Preserve
+  periodic reporting, lifecycle revocation, admission and uncertain-effect recovery.
+- Admit closed system SHA256 source inspection through the heartbeat guard and
+  explain separate data preparation for ambiguous inline code. Keep composed
+  heartbeat execution prohibited; prioritize publishing returned plans before
+  increasing planning concurrency.
+
+- Add concise installer completion summaries on stderr while preserving stdout
+  JSON and exit codes. Separate package installation/update/inspection from
+  unverified runtime activation and incomplete hook setup. Application owners
+  handle schema checks and migration.
+  Identify host-managed builtins explicitly during inspection.
+
+- Store repeated Implement cycle rows once through bounded same-file backward
+  references. Preserve complete logical receipts, results and attempt history,
+  retain the 4-MiB file limit and enforce a separate 16-MiB decoded-state bound.
+  Keep status/replay nonmutating and apply cleanup/claim reserves to both limits.
+
+- Clarify protected Implement heartbeat output handling: capture the execution
+  tool result without shell redirection, and reconcile retained receipts before
+  retries. Make the hook diagnostic actionable while preserving all admission
+  checks; cover direct queue calls and rejected shell composition.
+
+- Require evidence of affected consumers before deferring plugin installation.
+  Compare actual replacement/reload effects with pinned source and private
+  environments; preserve native migration quiescence and report precise unknowns.
+  Add independent-refresh regression and behavioral evaluation cases.
+
+- Add an explicit terminal disposition for obsolete settled Implement coding
+  and review proposals. Preserve their specifications, original results,
+  attempts, receipts and budgets without fabricated redispatch or acceptance.
+  Keep dependencies blocked, require current ownership and observations, and
+  retain planning's existing decision workflow.
+
+- Preserve an immutable stale ordinary contribution with a normal-hook
+  preparatory commit, then integrate its exact history through a distinct finite
+  allocation at the current accepted base. Keep original ownership/remainder
+  guards and final combined qualification; add no production owner transition.
+  Cover hook failure, drift refusal, exact parents, prerequisite preservation and
+  terminal replay with real-Git regression checks.
+
+- Surface Implement coordination debt on active tool events between periodic
+  reports: stale observations, unprocessed results, useful idle planning capacity
+  and dispatchable work. Deduplicate bounded notices without another timer,
+  automatic dispatch or tool blocking. Prioritize plan decisions and contract
+  publication, and check actual role capabilities before reusing worker handles.
+  Keep planning/refill, implementation dispatch/results and reporting as three
+  independently triggered responsibilities of one coordinator; bounded turns
+  prevent historical review debt from starving independent work.
+  Require post-dispatch quiescence for returned-work notices, matching canonical
+  settlement so a reused handle's earlier idle state cannot look like completion.
+
+- Require Implement to fill useful available planning slots or retain specific
+  uncovered-area blockers when the coding buffer is short. One active planner
+  no longer hides other eligible areas and idle capacity at cycle closure.
+  Preserve native/resource/storage/serial limits, failed cycles and all history;
+  hooks remind the lead and never launch agents themselves.
+
+- Clarify Implement takeover from a stopped read-only source: distinguish a
+  permitted receiver-bound release message from source checkpoint/queue writes
+  and the receiver's canonical ownership transfer. Reuse current durable sealed
+  evidence without redundant writes; preserve actual mode restrictions,
+  quiescence, current-owner checks and all failed evidence.
+
+- Add receipt-bound Implement planning assignments, one-to-three-contract
+  proposals, explicit lead decisions and accountable coordination cycles.
+  Preserve historical queues and attempts; refill across accepted backlog areas
+  and favor needed planning in newly available capacity. Heartbeat acknowledgment
+  now requires a completed cycle tied to its token, queue revisions, native
+  bindings, report and carried action obligations. Track stable acceptance-unit
+  states/deltas separately from task throughput.
+- Set the managed Codex spawned-thread default/check to 30, excluding the lead;
+  Implement retains four planning and sixteen implementation workers plus lead
+  and obeys lower observed native capacity. Align project-spec hook observation
+  with the canonical 2 MiB limit and distinguish read failures. Admit bounded
+  absolute system inspection commands without weakening execution or scope
+  guards. Preserve all eighteen hook registrations.
+
+- Recognize literal prefix/suffix search data in inline Python, including a
+  tuple of Markdown fence markers inside a function or loop. Preserve screening
+  of every resolvable path and refusal of actual unresolved path targets;
+  unsupported search argument shapes remain guarded.
+
+- Handle unresolved home-like string-count patterns as data for simple literal
+  string receivers. Markdown fence checks no longer fail as unresolved homes;
+  every resolvable path stays screened regardless of receiver inference, and
+  unknown receivers and actual unresolved shell/path operands remain guarded.
+
+- Size Implement's retained queue for sustained work: 1,024 task references,
+  8,192 receipts and 4 MiB, preserving all history and existing cleanup reserves.
+  Account for claim growth in both atomic admission and the shared launch batch;
+  keep ready coding visible under storage pressure. Expose storage usage and
+  fixed pre-publication refusal reasons without weakening uncertainty handling,
+  native worker limits, resource policy or attempt budgets.
+
+- Split Implement's managed capacity into four planning workers and sixteen
+  implementation workers, including reviewers, plus one lead. Require fresh
+  observed native capacity and open-handle usage; honor a lower native ceiling
+  and reserve exact handles before reactivation. Derive one compatible batch
+  across both pools, preserve unresolved history and exact read-only receipt
+  replay, and distinguish active versus charged counts in the existing eight
+  report fields. Keep the ten-ready-coding buffer, serial exclusion, resource
+  controls and shared thirty-minute heartbeat unchanged. Static/source evidence
+  does not establish native activation or twenty-one-agent execution.
+
+- Separate Implement's planned coding backlog, ten-task ready buffer and
+  currently dispatchable batch. Count prepared serial work honestly, declare
+  whole-pool serial execution with a reserved conflict claim, and show bounded
+  per-task modes and blockers. Require concrete backlog refill or unblocking
+  work at coordination points. Add the queue row to eight-field reports and
+  shorten the issue labels to Current issues and Parked issues; preserve
+  dependency acceptance, worker limits, attempt history and the shared timer.
+
+- Add a lightweight Python ready queue to Implement's existing combined Codex
+  progress/dispatch heartbeat. Target ten prepared queued coding tasks and
+  cap managed reservations at eight using fresh complete lead-observed rosters,
+  including reviewers and uncertain starts. Preserve dependency, conflict,
+  generation, quiescence and cumulative-attempt checks; report real shortages
+  without a service, new agent framework or global native-enforcement claim.
+- Allow independent coding preparation across accepted slices on frozen inputs
+  while keeping integration, acceptance and promotion serial. Retain stale-base
+  reconciliation, exact cleanup and sealed queue adoption after verified normal
+  takeover; preserve unresolved attempts across interruptions. Keep one shared
+  thirty-minute review interval and the eight-field progress report.
+
+- Clarify continuation when a recorded Implement history merge freezes its file
+  manifest before a necessary acceptance repair is found. Preserve the exact
+  remainder, complete the preparatory merge through the existing owner, then
+  allocate the repair within the same open logical slice. Keep final validation,
+  acceptance, promotion and cleanup separate from intermediate commit state.
+  Add a real-Git regression covering normal hooks, preservation, distinct child
+  reservations and child-before-parent closure; no owner guard or command changes.
+
+- Combine Implement progress reporting and dispatch review in one native Codex
+  heartbeat, changing its default from ten to thirty minutes. An explicit custom
+  interval controls both obligations. Reuse one current review token and the
+  eight-field report; preserve ordinary dispatch, milestone reports,
+  lifecycle invalidation and no-idle-wakeup boundaries. Add focused default,
+  combined-prompt and lifecycle regression coverage to skills CI.
+
+- Keep greater-than comparisons, right shifts and return annotations in quoted
+  Python input from becoming false shell write targets. Preserve decoded literal
+  arguments, real shell redirections, worker write limits and publication guards.
+
+- Preserve destination files outside the selected project during Implement
+  history reconciliation. Compute the three-way result privately, retain exact
+  parents and conflict stages, and fence interrupted application before review
+  and acceptance. Keep finite scope, concurrent-change and publication guards.
+  Load the private merge module relative to its owner so existing absolute-path
+  consumers remain independent of ambient module search paths.
+
+- Allow read-only `git --version` inspection in retained local hook contexts,
+  preserving mutation, publication and write-scope checks for subsequent commands.
+
+- Fence Implement heartbeat start/stop transitions against an old-generation
+  stop revoking a newer start, while preserving immediate native invalidation.
+  Align launcher takeover guidance and avoid duplicate continuation rearming.
+
+- Keep Implement continuation within the current native session. Add explicit
+  `--continue --takeover` to discover another session automatically and arrange
+  a verified cooperative handoff. Preserve task scope, budgets and ownership;
+  add bounded current-owner discovery without a new registry or scheduler.
+
+- Report Implement progress using the accepted plan's named completion units,
+  separating complete, partial, blocked, not-started and unassessed work. Show
+  known unfinished work, the current delivery stage and its next unmet condition,
+  plus active implementers and review helpers. Keep historical counts and runtime
+  qualification separate; percentages require a current, fully assessed finite
+  scope and do not estimate effort. Preserve the existing cadence and add no
+  tracker, runtime, acceptance rule or execution gate.
+
 - Include the private heartbeat reference in the ordinary Implement verifier's
   declared source closure so isolated checks inspect all required documents.
 
@@ -129,13 +680,13 @@ All notable changes to the reusable Agent Skills are tracked here.
   Keep the commit-owner task active through promotion and retirement so cleanup
   repairs can use a distinct contained allowance; close the parent last.
 
-- Add a Codex native dispatch heartbeat for explicit Implement start/continue:
-  ten minutes by default, with an optional natural-language integer interval of
+- Add a Codex native progress and dispatch heartbeat for explicit Implement start/continue:
+  thirty minutes by default, with an optional natural-language integer interval of
   1–60 minutes. Prompt only the lead at active safe boundaries; require current
   epoch/generation/token checks and an actual dispatch review before acknowledgment.
   Disarm on pause, cancellation, checkpoint, completion and native interruption;
-  preserve ownership through compaction. Keep the seven-field half-hour/milestone
-  reports, public commands and existing authority unchanged. No idle wakeup or
+  preserve ownership through compaction. Use the eight-field progress report;
+  preserve public commands and existing authority. No idle wakeup or
   Claude heartbeat support; native delivery qualification remains separate.
   Include the canonical context-state helper in shared runtime installation and
   reject conflicting copies before effects, keeping clean scoped installs complete
@@ -2563,7 +3114,7 @@ All notable changes to the reusable Agent Skills are tracked here.
   coverage artifacts, preserve effective safety options and compare test identities.
   Testmon feedback intersects affected tests with the same safety exclusions.
 
-### Changed
+### Design and Git workflow changes
 
 - Allow explicitly requested new PR branches in private execution repositories
   while preserving a dirty caller. Freeze the remote base and absent target,

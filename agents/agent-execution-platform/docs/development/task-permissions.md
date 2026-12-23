@@ -165,11 +165,12 @@ one database transaction:
 1. Authenticate the session, resolve the current project grant, validate the
    request and reauthorize the stored purpose, Origin, CSRF and contract identity.
 2. Lock transport identity with the tuple tenant, principal, operation, target
-   and idempotency key. Compare canonical request content. An exact committed
-   duplicate returns its original response before checking new-state admission
-   conditions; different content under that tuple conflicts. Current access is
-   still checked before replay. Retry retention is 24 hours; an expired retained
-   entry returns 410 instead of creating another command.
+   and idempotency key. After the lock is acquired, recheck project access and
+   the stored purpose's current authority before reading a saved result. If
+   that authority expired during the wait, return 404 without a Location or
+   expiry header. With current authority, exact content replays the original
+   response before new-state checks. Different content conflicts and a retained
+   entry past its 24-hour deadline returns 410.
 3. For new work, discover the registered stream and lock case fence when
    present, then workflow binding, then task head. Revalidate the head after
    waiting, match case/generation/run/objective revision, require open admission
@@ -289,6 +290,14 @@ collected outcomes; skips and expected-failure outcomes are rejected. Its W-01-C
 guard also requires all 15 named permission integration groups and at least 10
 pure permission groups. Fixture setup establishes only prior task/registry/authority
 facts; it does not pre-create the tested command, input, receipt or handoff.
+
+The [upgrade tests](../../tests/integration/backend/test_permission_upgrade.py)
+create receipts through the authenticated API on migration 66 and replay
+them after migration 71. They hold the retry lock across an authority deadline
+and check command outputs, the workflow sequence and receipt count independently.
+On this upgrade path the service cannot insert a fresh retry record. A new
+decision must return 503 and roll back all effects. Positive admission on the
+current schema still requires separate proof.
 
 Owned fixtures verify their container, volume, network and protected temporary
 file teardown. The driver verifies candidate snapshot cleanup. This fixture

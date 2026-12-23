@@ -13,10 +13,56 @@ import yaml
 from ai_support.contracts import DATA, canonical_json, strict_json
 
 ROOT = Path(__file__).resolve().parents[2]
+RESOURCE_CASES = json.loads((ROOT / "docs/contracts/fixtures/resources.json").read_text())["cases"]
 
 
 def digest(raw):
     return hashlib.sha256(raw).hexdigest()
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        case
+        for case in RESOURCE_CASES
+        if case["name"]
+        in {
+            "explicit-below-100MiB",
+            "exact-response-reserve",
+            "one-byte-response-deficit",
+            "fractional-clipped-stop-equality",
+            "fractional-small-boundaries",
+            "rounded-boundary-collapse",
+            "safe-integer-intermediates",
+        }
+    ],
+    ids=lambda case: case["name"],
+)
+def test_current_resource_arithmetic_uses_original_source_owner(source_inputs, case):
+    owner, arguments, payload = source_inputs
+    policy = next(change["value"] for change in case["mutations"] if change["path"] == ["policy"])
+    payload["spec"]["resource_management"] = copy.deepcopy(policy)
+    replace(arguments, "application.yaml", canonical_json(payload))
+    before = copy.deepcopy(arguments)
+    if case["expected_codes"]:
+        with pytest.raises(ValueError, match="^configuration_source_schema$"):
+            owner.compile_configuration_source(**arguments)
+    else:
+        result = owner.compile_configuration_source(**arguments)
+        assert strict_json(result.payload_bytes)["spec"]["resource_management"] == policy
+        assert result.schema_sha256 == digest((DATA / "schemas/domain.schema.json").read_bytes())
+        assert result.qualified_for_runtime is False
+    assert arguments == before
+
+
+@pytest.mark.parametrize("selected", [True, False])
+def test_resource_recovery_reference_refuses_original_source_owner(source_inputs, selected):
+    owner, arguments, payload = source_inputs
+    profiles = payload["spec"]["resource_management"]["workload_profiles"]
+    profiles[0 if selected else 1]["recovery"]["metric_rules"][0]["signal_slot"] = "foreign"
+    replace(arguments, "application.yaml", canonical_json(payload))
+    with pytest.raises(ValueError, match="^configuration_source_schema$"):
+        owner.compile_configuration_source(**arguments)
 
 
 @pytest.fixture
@@ -326,8 +372,10 @@ def test_parser_does_not_change_global_yaml_or_chart_semantics(source_inputs):
     owner.compile_configuration_source(**arguments)
     assert constructors == yaml.SafeLoader.yaml_constructors
     assert resolvers == yaml.SafeLoader.yaml_implicit_resolvers
-    metadata = _chart_metadata(b"name: example\nflag: yes\n", cancel_event=threading.Event())
-    assert metadata[0]["flag"] is True
+    assert (
+        _chart_metadata(b"name: example\nflag: yes\n", cancel_event=threading.Event())[0]["flag"]
+        is True
+    )
 
 
 @pytest.mark.parametrize("name,limit", [("application.yaml", 1048576), ("release.yaml", 16384)])

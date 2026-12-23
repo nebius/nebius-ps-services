@@ -5,11 +5,14 @@ import json
 from collections import deque
 from dataclasses import replace
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
 from grpc import StatusCode
 from nebius.aio.service_error import RequestError
+from tests import observed
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.agent.vm_ha.models import StateValidationError
 from nebius_vpngw.agent.vm_ha.runtime import RuntimeStateStore
@@ -41,6 +44,10 @@ from nebius_vpngw.deploy.vm_ha_routes import (
     VMHARouteReconciler,
     execute_route_plan,
 )
+from nebius_vpngw.nebius import observations
+from nebius_vpngw.nebius.errors import NebiusOperationTimeout
+from nebius_vpngw.nebius.observations import ObservedRoute, RouteNextHop
+from nebius_vpngw.nebius.prepared import message
 from nebius_vpngw.schema import VMHAMigrationRouteBinding, VMHARouteTarget
 
 
@@ -158,11 +165,9 @@ def test_vm_ha_route_backend_reads_every_page_with_bounded_policy(
             suffix = "one" if not request.page_token else "two"
             response = SimpleNamespace(
                 items=[
-                    SimpleNamespace(
-                        # A listed route carries its table as parent, as the
-                        # API returns it; nebius.vpc.list_routes_in checks it.
-                        metadata=SimpleNamespace(id=f"route-{suffix}", parent_id=request.parent_id)
-                    )
+                    # A listed route carries its table as parent, as the
+                    # API returns it; nebius.vpc.list_routes_in checks it.
+                    observed.route_message(id=f"route-{suffix}", parent_id=request.parent_id)
                 ],
                 next_page_token="next" if not request.page_token else "",
             )
@@ -170,7 +175,7 @@ def test_vm_ha_route_backend_reads_every_page_with_bounded_policy(
 
     from nebius.api.nebius.vpc import v1
 
-    backend = NebiusSDKRouteBackend(object())
+    backend = NebiusSDKRouteBackend(cloud_client())
     # _raw_routes lists through nebius.vpc.list_routes_in, which builds the
     # SDK client and request itself.
     monkeypatch.setattr(v1, "RouteServiceClient", Client)
@@ -178,7 +183,7 @@ def test_vm_ha_route_backend_reads_every_page_with_bounded_policy(
 
     routes = backend._raw_routes("route-table-a")
 
-    assert [route.metadata.id for route in routes] == ["route-one", "route-two"]
+    assert [route.id for route in routes] == ["route-one", "route-two"]
     assert [request.page_token for request, _kwargs in requests] == ["", "next"]
     assert all(request.parent_id == "route-table-a" for request, _kwargs in requests)
     assert all(request.page_size == 1000 for request, _kwargs in requests)
@@ -431,16 +436,14 @@ def test_route_progress_dispatch_preserves_pending_effect_without_receipt(
 
 def test_sdk_reproves_every_approval_bound_migration_route_field(monkeypatch) -> None:
     target = _target()
-    route = SimpleNamespace(
-        metadata=SimpleNamespace(
-            id="route-old",
-            name="vpngw-10.20.0.0-16",
-            resource_version="7",
-        ),
-        spec=SimpleNamespace(
-            destination=SimpleNamespace(cidr="10.20.0.0/16"),
-            next_hop=SimpleNamespace(allocation=SimpleNamespace(id="primary-allocation")),
-        ),
+    route = observed.route_message(
+        id="route-old",
+        parent_id="",
+        name="vpngw-10.20.0.0-16",
+        resource_version=7,
+        destination="10.20.0.0/16",
+        allocation_id="primary-allocation",
+        state=None,
     )
     binding = VMHAMigrationRouteBinding(
         route_id="route-old",
@@ -450,38 +453,40 @@ def test_sdk_reproves_every_approval_bound_migration_route_field(monkeypatch) ->
         resource_revision="7",
         route_target=target,
     )
-    backend = NebiusSDKRouteBackend(object())
+    backend = NebiusSDKRouteBackend(cloud_client())
     verify_target = MagicMock()
     monkeypatch.setattr(backend, "verify_target", verify_target)
-    monkeypatch.setattr(backend, "_raw_routes", lambda _route_table_id: (route,))
+    monkeypatch.setattr(backend, "_raw_routes", lambda _route_table_id, **_kw: _raw(route))
 
     assert backend.verify_migration_route(binding) is True
     verify_target.assert_called_once_with(target)
 
-    route.metadata.resource_version = "8"
+    route.metadata.resource_version = 8
     assert backend.verify_migration_route(binding) is False
 
 
-def _sdk_route_with_labels(labels: dict[str, str]) -> SimpleNamespace:
-    return SimpleNamespace(
-        metadata=SimpleNamespace(
-            id="route-shared",
-            name="vpngw-ha-managed",
-            labels=labels,
-            parent_id="route-table-a",
-            resource_version="7",
-        ),
-        spec=SimpleNamespace(
-            description="",
-            destination=SimpleNamespace(cidr="10.20.0.0/16"),
-            next_hop=SimpleNamespace(allocation=SimpleNamespace(id="shared-allocation")),
-        ),
+def _sdk_route_with_labels(labels: dict[str, str]) -> Any:
+    """A generated Route read; tests edit it in place between listings."""
+    return observed.route_message(
+        id="route-shared",
+        name="vpngw-ha-managed",
+        labels=labels,
+        parent_id="route-table-a",
+        resource_version=7,
+        destination="10.20.0.0/16",
+        allocation_id="shared-allocation",
+        state=None,
     )
+
+
+def _raw(*routes: Any) -> tuple[ObservedRoute, ...]:
+    """What ``_raw_routes`` returns for these generated reads, observed now."""
+    return tuple(observations.route(route, retain_source=True) for route in routes)
 
 
 def test_sdk_cloud_authority_labels_are_a_shared_two_node_ledger(monkeypatch) -> None:
     target = _target()
-    backend = NebiusSDKRouteBackend(object())
+    backend = NebiusSDKRouteBackend(cloud_client())
     backend.bind_route_authority(
         cluster_id="cluster-a",
         allocation_id="shared-allocation",
@@ -494,7 +499,7 @@ def test_sdk_cloud_authority_labels_are_a_shared_two_node_ledger(monkeypatch) ->
         route_kind=ManagedRouteKind.STATIC,
     )
     monkeypatch.setattr(
-        backend, "_raw_routes", lambda _route_table_id: (_sdk_route_with_labels(labels),)
+        backend, "_raw_routes", lambda _route_table_id, **_kw: _raw(_sdk_route_with_labels(labels))
     )
 
     observed = backend.list_routes(target, {})
@@ -566,7 +571,7 @@ def test_static_cloud_postcondition_preserves_unequal_foreign_overlap(monkeypatc
     monkeypatch.setattr(
         NebiusSDKRouteBackend,
         "_raw_routes",
-        lambda _self, _route_table_id: (managed, foreign_more_specific),
+        lambda _self, _route_table_id, **_kw: _raw(managed, foreign_more_specific),
     )
 
     assert RouteManager._vm_ha_static_cloud_postcondition(
@@ -595,7 +600,7 @@ def test_static_cloud_postcondition_accepts_preserved_customer_labels(monkeypatc
     monkeypatch.setattr(
         NebiusSDKRouteBackend,
         "_raw_routes",
-        lambda _self, _route_table_id: (managed,),
+        lambda _self, _route_table_id, **_kw: _raw(managed),
     )
 
     assert RouteManager._vm_ha_static_cloud_postcondition(
@@ -625,7 +630,7 @@ def test_static_cloud_postcondition_rejects_partial_authority_with_customer_labe
     monkeypatch.setattr(
         NebiusSDKRouteBackend,
         "_raw_routes",
-        lambda _self, _route_table_id: (partial,),
+        lambda _self, _route_table_id, **_kw: _raw(partial),
     )
 
     with pytest.raises(RouteManagementError, match="authority labels are malformed or partial"):
@@ -651,7 +656,7 @@ def test_static_cloud_postcondition_blocks_exact_foreign_prefix(monkeypatch) -> 
     monkeypatch.setattr(
         NebiusSDKRouteBackend,
         "_raw_routes",
-        lambda _self, _route_table_id: (foreign,),
+        lambda _self, _route_table_id, **_kw: _raw(foreign),
     )
 
     with pytest.raises(RouteManagementError, match="foreign route already occupies"):
@@ -685,7 +690,7 @@ def test_static_cloud_postcondition_blocks_extra_current_cluster_route(monkeypat
     monkeypatch.setattr(
         NebiusSDKRouteBackend,
         "_raw_routes",
-        lambda _self, _route_table_id: (expected, extra),
+        lambda _self, _route_table_id, **_kw: _raw(expected, extra),
     )
 
     with pytest.raises(RouteManagementError, match="extra current-cluster static route"):
@@ -700,7 +705,7 @@ def test_sdk_cloud_authority_supersedes_only_the_exact_migration_revision(
     monkeypatch,
 ) -> None:
     target = _target()
-    backend = NebiusSDKRouteBackend(object())
+    backend = NebiusSDKRouteBackend(cloud_client())
     backend.bind_route_authority(
         cluster_id="cluster-a",
         allocation_id="shared-allocation",
@@ -728,7 +733,7 @@ def test_sdk_cloud_authority_supersedes_only_the_exact_migration_revision(
         route_target=target,
     )
     monkeypatch.setattr(backend, "verify_target", MagicMock())
-    monkeypatch.setattr(backend, "_raw_routes", lambda _route_table_id: (route,))
+    monkeypatch.setattr(backend, "_raw_routes", lambda _route_table_id, **_kw: _raw(route))
 
     assert backend.verify_migration_successor(binding, ownership) is True
 
@@ -738,7 +743,7 @@ def test_sdk_cloud_authority_supersedes_only_the_exact_migration_revision(
 
 def test_sdk_foreign_or_partial_cloud_authority_labels_remain_read_only(monkeypatch) -> None:
     target = _target()
-    backend = NebiusSDKRouteBackend(object())
+    backend = NebiusSDKRouteBackend(cloud_client())
     backend.bind_route_authority(
         cluster_id="cluster-a",
         allocation_id="shared-allocation",
@@ -750,7 +755,7 @@ def test_sdk_foreign_or_partial_cloud_authority_labels_remain_read_only(monkeypa
             backend._AUTHORITY_CLUSTER_LABEL: "foreign",
         }
     )
-    monkeypatch.setattr(backend, "_raw_routes", lambda _route_table_id: (route,))
+    monkeypatch.setattr(backend, "_raw_routes", lambda _route_table_id, **_kw: _raw(route))
 
     observed = backend.list_routes(target, {})
 
@@ -768,7 +773,7 @@ def test_sdk_owner_publishes_legacy_local_ledger_without_overwriting_conflicts(
     monkeypatch,
 ) -> None:
     target = _target()
-    backend = NebiusSDKRouteBackend(object())
+    backend = NebiusSDKRouteBackend(cloud_client())
     backend.bind_route_authority(
         cluster_id="cluster-a",
         allocation_id="shared-allocation",
@@ -776,7 +781,7 @@ def test_sdk_owner_publishes_legacy_local_ledger_without_overwriting_conflicts(
     )
     route = _sdk_route_with_labels({"owner": "customer"})
     monkeypatch.setattr(backend, "verify_target", MagicMock())
-    monkeypatch.setattr(backend, "_raw_routes", lambda _route_table_id: (route,))
+    monkeypatch.setattr(backend, "_raw_routes", lambda _route_table_id, **_kw: _raw(route))
     publish = MagicMock()
     monkeypatch.setattr(backend, "_write_authority_labels", publish)
     ledger = {
@@ -795,7 +800,7 @@ def test_sdk_owner_publishes_legacy_local_ledger_without_overwriting_conflicts(
         route_target=target,
         route_kind=ManagedRouteKind.STATIC,
     )
-    publish.assert_called_once_with(route, target, {"owner": "customer", **expected})
+    publish.assert_called_once_with(_raw(route)[0], target, {"owner": "customer", **expected})
 
     route.metadata.labels = {backend._AUTHORITY_MANAGED_LABEL: "foreign"}
     with pytest.raises(RuntimeError, match="conflicting cloud authority labels"):
@@ -806,7 +811,7 @@ def test_sdk_defers_labels_only_for_an_exact_approval_bound_migration_predecesso
     monkeypatch,
 ) -> None:
     target = _target()
-    backend = NebiusSDKRouteBackend(object())
+    backend = NebiusSDKRouteBackend(cloud_client())
     backend.bind_route_authority(
         cluster_id="cluster-a",
         allocation_id="shared-allocation",
@@ -825,7 +830,7 @@ def test_sdk_defers_labels_only_for_an_exact_approval_bound_migration_predecesso
     route.metadata.name = binding.name
     route.spec.next_hop.allocation.id = binding.allocation_id
     monkeypatch.setattr(backend, "verify_target", MagicMock())
-    monkeypatch.setattr(backend, "_raw_routes", lambda _route_table_id: (route,))
+    monkeypatch.setattr(backend, "_raw_routes", lambda _route_table_id, **_kw: _raw(route))
     publish = MagicMock()
     monkeypatch.setattr(backend, "_write_authority_labels", publish)
     ledger = {
@@ -839,7 +844,7 @@ def test_sdk_defers_labels_only_for_an_exact_approval_bound_migration_predecesso
     backend.synchronize_authority_labels(ledger)
 
     publish.assert_not_called()
-    route.metadata.resource_version = "8"
+    route.metadata.resource_version = 8
     with pytest.raises(RuntimeError, match="no longer uses the shared allocation"):
         backend.synchronize_authority_labels(ledger)
 
@@ -848,7 +853,7 @@ def _ordinary_migration_backend(monkeypatch):
     from nebius_vpngw.deploy.ordinary_route_ownership import labels
 
     target = _target()
-    backend = NebiusSDKRouteBackend(object())
+    backend = NebiusSDKRouteBackend(cloud_client())
     backend.bind_route_authority(
         cluster_id="cluster-a", allocation_id="shared-allocation", route_targets=(target,)
     )
@@ -867,7 +872,7 @@ def _ordinary_migration_backend(monkeypatch):
     route.metadata.name = binding.name
     route.spec.next_hop.allocation.id = binding.allocation_id
     monkeypatch.setattr(backend, "verify_target", MagicMock())
-    monkeypatch.setattr(backend, "_raw_routes", lambda _table: (route,))
+    monkeypatch.setattr(backend, "_raw_routes", lambda _table, **_kw: _raw(route))
     owner = ManagedRouteOwnership(
         cluster_id="cluster-a", kind=ManagedRouteKind.BGP, route_target=target
     )
@@ -924,7 +929,7 @@ def test_sdk_ordinary_migration_rejects_changed_or_foreign_authority(monkeypatch
     elif changed == "allocation":
         route.spec.next_hop.allocation.id = "foreign-allocation"
     elif changed == "revision":
-        route.metadata.resource_version = "8"
+        route.metadata.resource_version = 8
     elif changed == "target":
         owner = replace(owner, route_target=_target("foreign"))
     elif changed == "parent":
@@ -943,7 +948,7 @@ def test_sdk_ordinary_migration_rejects_changed_or_foreign_authority(monkeypatch
 
 def test_sdk_identifies_only_stably_absent_ledger_routes(monkeypatch) -> None:
     target = _target()
-    backend = NebiusSDKRouteBackend(object())
+    backend = NebiusSDKRouteBackend(cloud_client())
     backend.bind_route_authority(
         cluster_id="cluster-a",
         allocation_id="shared-allocation",
@@ -953,8 +958,10 @@ def test_sdk_identifies_only_stably_absent_ledger_routes(monkeypatch) -> None:
     route.metadata.id = "route-present"
     verify_target = MagicMock()
     monkeypatch.setattr(backend, "verify_target", verify_target)
-    observations = iter(((route,), (route,)))
-    monkeypatch.setattr(backend, "_raw_routes", lambda _route_table_id: next(observations))
+    listings = iter(((route,), (route,)))
+    monkeypatch.setattr(
+        backend, "_raw_routes", lambda _route_table_id, **_kw: _raw(*next(listings))
+    )
     ownership = ManagedRouteOwnership(
         cluster_id="cluster-a",
         kind=ManagedRouteKind.STATIC,
@@ -976,7 +983,7 @@ def test_sdk_refuses_to_retire_ledger_routes_across_an_unstable_reread(
     monkeypatch,
 ) -> None:
     target = _target()
-    backend = NebiusSDKRouteBackend(object())
+    backend = NebiusSDKRouteBackend(cloud_client())
     backend.bind_route_authority(
         cluster_id="cluster-a",
         allocation_id="shared-allocation",
@@ -985,8 +992,10 @@ def test_sdk_refuses_to_retire_ledger_routes_across_an_unstable_reread(
     route = _sdk_route_with_labels({})
     route.metadata.id = "route-reappeared"
     monkeypatch.setattr(backend, "verify_target", MagicMock())
-    observations = iter(((), (route,)))
-    monkeypatch.setattr(backend, "_raw_routes", lambda _route_table_id: next(observations))
+    listings = iter(((), (route,)))
+    monkeypatch.setattr(
+        backend, "_raw_routes", lambda _route_table_id, **_kw: _raw(*next(listings))
+    )
     ownership = ManagedRouteOwnership(
         cluster_id="cluster-a",
         kind=ManagedRouteKind.STATIC,
@@ -998,7 +1007,7 @@ def test_sdk_refuses_to_retire_ledger_routes_across_an_unstable_reread(
 
 
 def test_sdk_authority_label_update_preserves_the_complete_route_spec() -> None:
-    request = NebiusSDKRouteBackend._authority_label_update_request(
+    prepared = NebiusSDKRouteBackend._authority_label_update_request(
         route_id="route-shared",
         parent_id="route-table-a",
         name="vpngw-ha-managed",
@@ -1008,7 +1017,9 @@ def test_sdk_authority_label_update_preserves_the_complete_route_spec() -> None:
         prefix="10.20.0.0/16",
         allocation_id="shared-allocation",
     )
+    request = message(prepared)
 
+    assert prepared.request_type == "UpdateRouteRequest"
     assert request.metadata.id == "route-shared"
     assert request.metadata.parent_id == "route-table-a"
     assert request.metadata.name == "vpngw-ha-managed"
@@ -1037,18 +1048,16 @@ def test_sdk_authority_label_update_rejects_an_incomplete_route_spec() -> None:
 
 
 def test_sdk_route_replace_restores_original_route_when_new_create_fails(monkeypatch) -> None:
-    original = SimpleNamespace(
-        metadata=SimpleNamespace(
-            id="route-old",
-            name="customer-route",
-            labels={"owner": "customer"},
-            resource_version="11",
-        ),
-        spec=SimpleNamespace(
-            description="customer description",
-            destination=SimpleNamespace(cidr="10.20.0.0/16"),
-            next_hop=SimpleNamespace(allocation=SimpleNamespace(id="old-allocation")),
-        ),
+    original = observed.route_message(
+        id="route-old",
+        parent_id="route-table-a",
+        name="customer-route",
+        labels={"owner": "customer"},
+        resource_version=11,
+        description="customer description",
+        destination="10.20.0.0/16",
+        allocation_id="old-allocation",
+        state=None,
     )
 
     class Operation:
@@ -1092,9 +1101,11 @@ def test_sdk_route_replace_restores_original_route_when_new_create_fails(monkeyp
         def create(self, request, **_kwargs) -> Pending:
             return Pending(FailedOperation())
 
-    backend = NebiusSDKRouteBackend(object())
-    observations = deque(((original,), (original,), ()))
-    monkeypatch.setattr(backend, "_raw_routes", lambda _route_table_id: observations.popleft())
+    backend = NebiusSDKRouteBackend(cloud_client())
+    listings = deque(((original,), (original,), ()))
+    monkeypatch.setattr(
+        backend, "_raw_routes", lambda _route_table_id, **_kw: _raw(*listings.popleft())
+    )
     monkeypatch.setattr("nebius.api.nebius.vpc.v1.RouteServiceClient", lambda _sdk: Client())
 
     monkeypatch.setattr(backend, "_observe_desired_route", lambda _mutation: None)
@@ -1144,7 +1155,7 @@ def test_sdk_route_replace_restores_original_route_when_new_create_fails(monkeyp
 def test_sdk_route_create_timeout_accepts_one_authoritative_desired_outcome(
     monkeypatch,
 ) -> None:
-    backend = NebiusSDKRouteBackend(object())
+    backend = NebiusSDKRouteBackend(cloud_client())
     mutation = RouteMutation(
         kind=RouteMutationKind.CREATE,
         prefix="10.20.0.0/16",
@@ -1173,7 +1184,7 @@ def test_sdk_route_create_timeout_accepts_one_authoritative_desired_outcome(
 
 
 def test_sdk_route_timeout_rejects_foreign_same_signature_outcome(monkeypatch) -> None:
-    backend = NebiusSDKRouteBackend(object())
+    backend = NebiusSDKRouteBackend(cloud_client())
     mutation = RouteMutation(
         kind=RouteMutationKind.CREATE,
         prefix="10.20.0.0/16",
@@ -1182,21 +1193,22 @@ def test_sdk_route_timeout_rejects_foreign_same_signature_outcome(monkeypatch) -
         cluster_id="cluster-a",
         route_target=_target(),
     )
-    foreign = SimpleNamespace(
-        metadata=SimpleNamespace(id="route-foreign", name="customer-managed-route"),
-        spec=SimpleNamespace(
-            destination=SimpleNamespace(cidr=mutation.prefix),
-            next_hop=SimpleNamespace(allocation=SimpleNamespace(id=mutation.allocation_id)),
-        ),
+    foreign = observed.route_message(
+        id="route-foreign",
+        parent_id="route-table-a",
+        name="customer-managed-route",
+        destination=mutation.prefix,
+        allocation_id=mutation.allocation_id,
+        state=None,
     )
-    monkeypatch.setattr(backend, "_raw_routes", lambda _route_table_id: (foreign,))
+    monkeypatch.setattr(backend, "_raw_routes", lambda _route_table_id, **_kw: _raw(foreign))
 
     with pytest.raises(RuntimeError, match="conflicting outcome"):
         backend.recover_created_route(mutation)
 
 
 def test_sdk_route_deleted_recovery_is_observation_only(monkeypatch) -> None:
-    backend = NebiusSDKRouteBackend(object())
+    backend = NebiusSDKRouteBackend(cloud_client())
     mutation = RouteMutation(
         kind=RouteMutationKind.DELETE,
         prefix="10.20.0.0/16",
@@ -1206,10 +1218,10 @@ def test_sdk_route_deleted_recovery_is_observation_only(monkeypatch) -> None:
         route_target=_target(),
         route_id="route-old",
     )
-    original = SimpleNamespace(metadata=SimpleNamespace(id="route-old"))
+    original = observed.route_message(id="route-old", parent_id="route-table-a", state=None)
     delete = MagicMock()
     monkeypatch.setattr(backend, "_delete_exact_route", delete)
-    monkeypatch.setattr(backend, "_raw_routes", lambda _route_table_id: (original,))
+    monkeypatch.setattr(backend, "_raw_routes", lambda _route_table_id, **_kw: _raw(original))
 
     assert backend.recover_deleted_route(mutation) is False
     delete.assert_not_called()
@@ -1222,7 +1234,7 @@ def test_sdk_route_deleted_recovery_is_observation_only(monkeypatch) -> None:
 def test_sdk_route_duplicate_timeout_outcome_blocks_without_compensation(
     monkeypatch,
 ) -> None:
-    backend = NebiusSDKRouteBackend(object())
+    backend = NebiusSDKRouteBackend(cloud_client())
     mutation = RouteMutation(
         kind=RouteMutationKind.CREATE,
         prefix="10.20.0.0/16",
@@ -1255,7 +1267,7 @@ def test_sdk_route_duplicate_timeout_outcome_blocks_without_compensation(
 
 
 def test_sdk_route_idempotency_keys_are_stable_and_domain_separated() -> None:
-    backend = NebiusSDKRouteBackend(object())
+    backend = NebiusSDKRouteBackend(cloud_client())
     backend.set_reconciliation_operation_id("controller-operation")
 
     first = backend._action_operation_id("create", "mutation-a")
@@ -1271,7 +1283,7 @@ def test_sdk_route_resumes_accepted_create_without_resubmit(
     monkeypatch,
 ) -> None:
     store = RuntimeStateStore(tmp_path / "state")
-    backend = NebiusSDKRouteBackend(object())
+    backend = NebiusSDKRouteBackend(cloud_client())
     context = _context(operation_id="route-op")
     mutation = RouteMutation(
         kind=RouteMutationKind.CREATE,
@@ -1337,7 +1349,7 @@ def test_sdk_route_replays_same_idempotent_create_when_lookup_is_unsupported(
     monkeypatch,
 ) -> None:
     store = RuntimeStateStore(tmp_path / "state")
-    backend = NebiusSDKRouteBackend(object())
+    backend = NebiusSDKRouteBackend(cloud_client())
     context = _context(operation_id="route-op")
     mutation = RouteMutation(
         kind=RouteMutationKind.CREATE,
@@ -1403,7 +1415,7 @@ def test_sdk_route_retains_accepted_create_when_wait_and_observation_are_ambiguo
     monkeypatch,
 ) -> None:
     store = RuntimeStateStore(tmp_path / "state")
-    backend = NebiusSDKRouteBackend(object())
+    backend = NebiusSDKRouteBackend(cloud_client())
     context = _context(operation_id="route-op")
     mutation = RouteMutation(
         kind=RouteMutationKind.CREATE,
@@ -1430,11 +1442,13 @@ def test_sdk_route_retains_accepted_create_when_wait_and_observation_are_ambiguo
     )
     backend.set_mutation_checkpoint(store)
 
+    interruption = TimeoutError("poll interrupted")
+
     class Operation:
         id = accepted.cloud_operation_id
 
         def sync_wait(self, **_kwargs) -> None:
-            raise TimeoutError("poll interrupted")
+            raise interruption
 
         def done(self) -> bool:
             return False
@@ -1447,15 +1461,20 @@ def test_sdk_route_retains_accepted_create_when_wait_and_observation_are_ambiguo
     monkeypatch.setattr("nebius.api.nebius.vpc.v1.RouteServiceClient", lambda _sdk: client)
     monkeypatch.setattr(backend, "_observe_desired_route", lambda _mutation: None)
 
-    with pytest.raises(TimeoutError, match="poll interrupted"):
+    with pytest.raises(NebiusOperationTimeout) as caught:
         backend.apply_mutation(mutation)
 
+    assert isinstance(caught.value, TimeoutError)
+    assert caught.value.__cause__ is interruption
+    assert caught.value.operation_id == accepted.cloud_operation_id
+    assert caught.value.service == ".nebius.vpc.v1.RouteService"
+    assert "poll interrupted" not in str(caught.value)
     assert store.load_pending_mutation() == retained
 
 
 def test_sdk_route_rejects_mismatched_accepted_operation(tmp_path, monkeypatch) -> None:
     store = RuntimeStateStore(tmp_path / "state")
-    backend = NebiusSDKRouteBackend(object())
+    backend = NebiusSDKRouteBackend(cloud_client())
     context = _context(operation_id="route-op")
     mutation = RouteMutation(
         kind=RouteMutationKind.CREATE,
@@ -1490,7 +1509,7 @@ def test_sdk_route_rejects_mismatched_accepted_operation(tmp_path, monkeypatch) 
 def test_sdk_route_legacy_replace_fails_closed_when_both_outcomes_are_absent(
     monkeypatch,
 ) -> None:
-    backend = NebiusSDKRouteBackend(object())
+    backend = NebiusSDKRouteBackend(cloud_client())
     mutation = RouteMutation(
         kind=RouteMutationKind.REPLACE,
         prefix="10.20.0.0/16",
@@ -1512,7 +1531,7 @@ def test_sdk_route_restart_advances_accepted_delete_from_observed_absence(
     monkeypatch,
 ) -> None:
     store = RuntimeStateStore(tmp_path / "state")
-    backend = NebiusSDKRouteBackend(object())
+    backend = NebiusSDKRouteBackend(cloud_client())
     context = _context(operation_id="route-op")
     rollback = RouteRollbackSnapshot(
         route_id="route-old",
@@ -1590,7 +1609,7 @@ def test_sdk_route_restart_resumes_accepted_restore_without_creating_desired_rou
     monkeypatch,
 ) -> None:
     store = RuntimeStateStore(tmp_path / "state")
-    backend = NebiusSDKRouteBackend(object())
+    backend = NebiusSDKRouteBackend(cloud_client())
     context = _context(operation_id="route-op")
     rollback = RouteRollbackSnapshot(
         route_id="route-old",
@@ -1660,7 +1679,7 @@ def test_sdk_route_restart_resumes_accepted_restore_without_creating_desired_rou
 
 
 def test_sdk_route_rollback_observation_requires_exact_metadata(monkeypatch) -> None:
-    backend = NebiusSDKRouteBackend(object())
+    backend = NebiusSDKRouteBackend(cloud_client())
     rollback = RouteRollbackSnapshot(
         route_id="route-old",
         resource_version="11",
@@ -1671,26 +1690,24 @@ def test_sdk_route_rollback_observation_requires_exact_metadata(monkeypatch) -> 
         allocation_id="old-allocation",
         route_target=_target(),
     )
-    changed = SimpleNamespace(
-        metadata=SimpleNamespace(
-            id="restored-route",
-            name=rollback.name,
-            labels={"owner": "different"},
-        ),
-        spec=SimpleNamespace(
-            description=rollback.description,
-            destination=SimpleNamespace(cidr=rollback.prefix),
-            next_hop=SimpleNamespace(allocation=SimpleNamespace(id=rollback.allocation_id)),
-        ),
+    changed = observed.route_message(
+        id="restored-route",
+        parent_id="route-table-a",
+        name=rollback.name,
+        labels={"owner": "different"},
+        description=rollback.description,
+        destination=rollback.prefix,
+        allocation_id=rollback.allocation_id,
+        state=None,
     )
-    monkeypatch.setattr(backend, "_raw_routes", lambda _route_table_id: (changed,))
+    monkeypatch.setattr(backend, "_raw_routes", lambda _route_table_id, **_kw: _raw(changed))
 
     with pytest.raises(RuntimeError, match="conflicting outcome"):
         backend._observe_rollback_route(rollback)
 
 
 def test_sdk_route_create_uses_canonical_bounded_request_kwargs(monkeypatch) -> None:
-    backend = NebiusSDKRouteBackend(object())
+    backend = NebiusSDKRouteBackend(cloud_client())
     backend.set_reconciliation_operation_id("route-op")
     mutation = RouteMutation(
         kind=RouteMutationKind.CREATE,
@@ -2059,25 +2076,23 @@ def test_explicit_route_ownership_blocks_name_based_takeover_and_foreign_conflic
 
 def test_unledgered_occupied_prefix_flows_from_route_manager_to_conflict_plan() -> None:
     route_manager = RouteManager(project_id="project-test")
-    foreign = SimpleNamespace(
-        metadata=SimpleNamespace(id="route-foreign", name="unmanaged"),
-        spec=SimpleNamespace(
-            destination=SimpleNamespace(cidr="10.10.0.0/16"),
-            next_hop=SimpleNamespace(
-                allocation=SimpleNamespace(id="foreign-allocation"),
-                default_egress_gateway=False,
-            ),
-        ),
+    foreign = observed.route(
+        id="route-foreign",
+        parent_id="route-table-a",
+        name="unmanaged",
+        destination="10.10.0.0/16",
+        allocation_id="foreign-allocation",
+        state=None,
     )
 
-    observed = route_manager._vm_ha_route_snapshots(
+    snapshots = route_manager._vm_ha_route_snapshots(
         (foreign,), ownership_by_route_id={}, route_target=_target()
     )
     plan = _reconciler().plan(
         ownership=_owner(),
         static_manifest=_static_manifest("10.10.0.0/16", "10.11.0.0/16"),
         bgp=_bgp(required=(), learned=(), usable=()),
-        existing_routes=observed,
+        existing_routes=snapshots,
         state=RouteTransitionState(takeover_started_at=0),
         now=100,
     )
@@ -2089,25 +2104,24 @@ def test_unledgered_occupied_prefix_flows_from_route_manager_to_conflict_plan() 
 @pytest.mark.parametrize(
     "next_hop",
     [
-        SimpleNamespace(
-            allocation=SimpleNamespace(id="foreign-allocation"),
-            default_egress_gateway=True,
-        ),
-        SimpleNamespace(
-            allocation=SimpleNamespace(id=""),
-            default_egress_gateway=False,
-        ),
+        # A generated NextHop is a oneof; only the observation can hold both.
+        RouteNextHop(allocation_id="foreign-allocation", default_egress_gateway=True),
+        observed.route(allocation_id="").next_hop,
     ],
+    ids=["ambiguous", "empty-allocation"],
 )
 def test_vm_ha_route_observation_rejects_ambiguous_or_missing_next_hop(
-    next_hop: SimpleNamespace,
+    next_hop: RouteNextHop,
 ) -> None:
-    route = SimpleNamespace(
-        metadata=SimpleNamespace(id="route-foreign", name="unmanaged"),
-        spec=SimpleNamespace(
-            destination=SimpleNamespace(cidr="10.10.0.0/16"),
-            next_hop=next_hop,
+    route = replace(
+        observed.route(
+            id="route-foreign",
+            parent_id="route-table-a",
+            name="unmanaged",
+            destination="10.10.0.0/16",
+            state=None,
         ),
+        next_hop=next_hop,
     )
 
     with pytest.raises(ValueError, match="next hop"):

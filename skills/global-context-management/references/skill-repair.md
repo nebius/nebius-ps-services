@@ -51,6 +51,14 @@ obsolete copied-skill route. Verify authenticated installation ownership, source
 parity and the selected host. Legacy copies require the helper's provenance and
 quiescence checks before migration. Global instruction patches remain setup-owned.
 
+Before deferring for active work, follow the installer's
+[active-consumer assessment](../../install-plugins/references/native-lifecycle.md#active-consumer-assessment).
+Compare actual replacement/reload effects with resolved consumer inputs, including
+later imports and frozen criteria. Independent pinned source/private environments
+may continue during a disjoint cache refresh. Name the real overlap or evidence
+gap and affected stage; do not turn general activity into an invented blocker.
+The installer's conservative migration refusal and native locks remain binding.
+
 Retained workflow repairs still use reviewed immutable per-run bundles through
 `worktree/scripts/workflow_runtime_install.py`, then adopt at quiescence. Other
 runs keep their pinned revisions; global installation does not alter that

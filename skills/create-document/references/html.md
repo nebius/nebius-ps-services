@@ -5,7 +5,13 @@ contract. It is generated from Design's source reference, not independently
 edited. The skill remains usable without Design installed. The maintainer
 sync/check helper is not a runtime dependency.
 
-Start from assets/document.html for doc/report, assets/resume.html for resume,
+For performance feedback use [the profile](performance-feedback-report.md)
+and its `feedback_text.render_html` helper with assets/feedback.html.
+Place the shared statistics box after the title block or cover and before
+the H1 sections. Keep H2 subheadings and distinct summary boxes. Keep the
+bold role and outcome in one list item with a line break between them.
+Start from assets/document.html for doc/report,
+assets/resume.html for resume,
 assets/portfolio.html for portfolio, or assets/presentation.html for presentation.
 Replace illustrative page geometry with the resolved settings in every seed.
 Replace the example content and theme tokens with the complete

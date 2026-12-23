@@ -635,7 +635,11 @@ class WorktreeManagerTest(unittest.TestCase):
 
     def test_internal_coordinators_do_not_call_public_lifecycle_actions(self) -> None:
         skills_root = Path(__file__).resolve().parents[2]
-        expected_callers = {skills_root / "worktree/scripts/workflow_interop.py"}
+        interop = skills_root / "worktree/scripts/workflow_interop.py"
+        observers = {
+            skills_root / "commit/scripts/commit_transaction.py": {"candidate-ownership", "delivery-checkout", "publication-guard"},
+            skills_root / "create-branch/scripts/create_branch.py": {"publication-guard"},
+        }
         callers = {
             path
             for path in skills_root.glob("*/scripts/**/*.py")
@@ -643,7 +647,7 @@ class WorktreeManagerTest(unittest.TestCase):
             and "tests" not in path.parts
             and "worktree_manager.py" in path.read_text(encoding="utf-8")
         }
-        self.assertEqual(callers, expected_callers)
+        self.assertEqual(callers, {interop, *observers})
         public_actions = {
             "add",
             "integration-preflight",
@@ -664,6 +668,15 @@ class WorktreeManagerTest(unittest.TestCase):
         }
         for caller in sorted(callers):
             tree = ast.parse(caller.read_text(encoding="utf-8"), filename=str(caller))
+            if caller in observers:
+                actions = {
+                    ast.literal_eval(node.elts[3])
+                    for node in ast.walk(tree)
+                    if isinstance(node, ast.List) and len(node.elts) >= 4
+                    and ast.unparse(node.elts[2]) == "str(helper)"
+                }
+                self.assertEqual(actions, observers[caller])
+                continue
             actions: set[str] = set()
             for node in ast.walk(tree):
                 if not isinstance(node, ast.Call) or not isinstance(
@@ -730,6 +743,7 @@ class WorktreeManagerTest(unittest.TestCase):
         )
         allowed = wm.publication_guard(cwd=manual, action="push")
         self.assertEqual(allowed["mode"], "unmanaged")
+        self.assertEqual(wm.inspect_managed_anchor(cwd=manual)["status"], "unmanaged")
         self.assertFalse(wm.state_directory(self.repo).exists())
 
         private_parent = self.repo.parent / f"{self.repo.name}-worktrees"

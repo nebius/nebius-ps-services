@@ -95,6 +95,7 @@ function choices(): AuthoringOptions {
         max_children: 0,
         max_parallel_children: 0,
         max_model_steps: 1,
+        max_model_calls: 1,
         max_duration_ms: 1,
       },
     ],
@@ -140,6 +141,8 @@ function view(
       api_schema_digest: "a".repeat(64),
       runtime_event_schema_digest: "b".repeat(64),
       ui_contract_digest: "c".repeat(64),
+      mandatory_duty_policy_sha256:
+        "89b525464d0debead9152a400810bd639c2d41717aa887cf3870fef41b0c0a7e",
     },
   };
 }
@@ -183,6 +186,7 @@ async function setup(
     permissions?: Permissions;
     profile?: StartingProfile | null;
     catalog?: boolean;
+    profilePage?: (url: URL) => Response;
     choices?: (call: number) => Promise<Response>;
     mutate?: (write: Write, call: number) => Promise<Response>;
   } = {},
@@ -206,7 +210,10 @@ async function setup(
     if (url.pathname === "/auth/logout")
       return new Response(null, { status: 204 });
     if (url.pathname === `${base}/agent-profiles`)
-      return json({ items: catalog.profiles, next_cursor: null });
+      return (
+        options.profilePage?.(url) ??
+        json({ items: catalog.profiles, next_cursor: null })
+      );
     if (url.pathname === `${base}/agent-authoring-options`) {
       optionsCalls += 1;
       return options.choices ? options.choices(optionsCalls) : json(choices());
@@ -257,6 +264,36 @@ async function setup(
   );
   return { client, calls, writes, session, refreshAccess, component, rendered };
 }
+it("does not steal initial focus on choices arrival or advance an invalid purpose", async () => {
+  let resolveOptions!: (response: Response) => void;
+  const result = await setup({
+    profile: null,
+    choices: () =>
+      new Promise<Response>((resolve) => {
+        resolveOptions = resolve;
+      }),
+  });
+  const name = screen.getByLabelText("New agent name");
+  name.focus();
+  await act(async () => {
+    resolveOptions(json(choices()));
+  });
+  expect(name).toHaveFocus();
+  const next = screen.getByRole("button", {
+    name: "Choose draft capabilities",
+  });
+  next.focus();
+  fireEvent.click(next);
+  expect(next).toHaveFocus();
+  expect(
+    screen.getByRole("heading", { name: "Purpose (step 1 of 3)" }),
+  ).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "Enter a name and instructions",
+  );
+  expect(result.writes).toHaveLength(0);
+});
+
 function purpose() {
   fireEvent.change(screen.getByLabelText("New agent name"), {
     target: { value: "My draft" },
@@ -272,6 +309,41 @@ function purpose() {
     screen.getByRole("button", { name: "Choose draft capabilities" }),
   );
 }
+it("keeps keyboard focus and entered purpose when moving between draft steps", async () => {
+  const result = await setup({ profile: null });
+  const name = screen.getByLabelText("New agent name");
+  name.focus();
+  fireEvent.change(name, { target: { value: "Keyboard draft" } });
+  fireEvent.change(screen.getByLabelText("New agent instructions"), {
+    target: { value: "Keep these instructions through navigation." },
+  });
+  const next = screen.getByRole("button", {
+    name: "Choose draft capabilities",
+  });
+  next.focus();
+  fireEvent.click(next);
+  expect(
+    screen.getByRole("heading", { name: "Capabilities (step 2 of 3)" }),
+  ).toHaveFocus();
+  expect(
+    screen
+      .getByRole("list", { name: "New draft steps" })
+      .querySelector('[aria-current="step"]'),
+  ).toHaveTextContent("Capabilities");
+  const back = screen.getByRole("button", {
+    name: "Back to new draft purpose",
+  });
+  back.focus();
+  fireEvent.click(back);
+  expect(
+    screen.getByRole("heading", { name: "Purpose (step 1 of 3)" }),
+  ).toHaveFocus();
+  expect(screen.getByLabelText("New agent name")).toHaveValue("Keyboard draft");
+  expect(screen.getByLabelText("New agent instructions")).toHaveValue(
+    "Keep these instructions through navigation.",
+  );
+  expect(result.writes).toHaveLength(0);
+});
 async function review() {
   purpose();
   await screen.findByRole("option", { name: "runtime-declared" });
@@ -922,5 +994,298 @@ it.each([
     expect(
       screen.queryByRole("region", { name: "Saved new draft" }),
     ).toBeNull();
+  },
+);
+
+it("shows requested limits separately from effective authority on new draft review", async () => {
+  const result = await setup();
+  await review();
+  const panel = screen.getByRole("region", { name: "Access and readiness" });
+  expect(panel).toHaveTextContent("42 model calls");
+  expect(panel).toHaveTextContent("77 USD microunits");
+  expect(panel).toHaveTextContent("120 seconds");
+  expect(panel).toHaveTextContent("No code network access");
+  expect(panel).toHaveTextContent("Effective access is unconfirmed");
+  expect(panel).toHaveTextContent("New draft is untested");
+  expect(panel).toHaveTextContent("Test agent");
+  expect(panel).toHaveTextContent("Start work");
+  expect(result.writes).toHaveLength(0);
+});
+
+it("keeps declared steps independent of calls at exact budget equality", async () => {
+  const options = choices();
+  Object.assign(options.budget_profiles[0]!, {
+    max_model_calls: 42,
+    max_model_steps: 1,
+    max_cost_microunits: 77,
+    max_duration_ms: 120000,
+  });
+  const result = await setup({ choices: async () => json(signed(options)) });
+  await review();
+  const panel = screen.getByRole("region", { name: "Access and readiness" });
+  expect(panel).toHaveTextContent(
+    "No requested limit exceeds the declared budget.",
+  );
+  expect(panel).toHaveTextContent("Effective access is unconfirmed");
+  expect(result.writes).toHaveLength(0);
+});
+
+it("checks the release content again before preparing a draft request", () => {
+  const start = structuredClone(profile("decision-advisor"));
+  const input = {
+    ...initialDraftInputs(start),
+    name: "Choice",
+    resource: "runtime-declared",
+    budget: "budget-declared",
+    conversationOnly: true,
+    calls: "1",
+    cost: "1",
+    seconds: "30",
+  };
+  const original = structuredClone(start);
+  start.instructions += " Changed.";
+  expect(() => initialDraftInputs(start)).toThrow();
+  expect(() => draftSubmission(input, start, choices())).toThrow();
+  expect(
+    draftSubmission(input, original, choices()).settings.profile?.digest,
+  ).toBe(original.digest);
+});
+
+it.each([
+  ["decision-advisor", "Decision analysis", "No typed scorer"],
+  [
+    "troubleshooter",
+    "Troubleshooting",
+    "Repair requires separate authorization",
+  ],
+  ["judge", "Judging", "A verdict does not verify completion"],
+])(
+  "shows %s setup limits and exact release pins at Review",
+  async (id, purpose, boundary) => {
+    const selected = profile(id);
+    const result = await setup({ profile: selected });
+    await review();
+    const setupPanel = screen.getByRole("region", { name: "Specialist setup" });
+    expect(setupPanel).toHaveTextContent(purpose!);
+    expect(setupPanel).toHaveTextContent(boundary!);
+    expect(setupPanel).toHaveTextContent("No provider or model selected");
+    expect(setupPanel).toHaveTextContent("Recommendation unavailable");
+    expect(setupPanel).toHaveTextContent(selected.digest);
+    expect(setupPanel).toHaveTextContent(selected.output_contract_id);
+    expect(setupPanel).toHaveTextContent("Qualified interactive model");
+    expect(setupPanel).toHaveTextContent("Structured output");
+    expect(result.writes).toHaveLength(0);
+  },
+);
+
+it("keeps unsaved work until a profile change is explicitly confirmed", async () => {
+  const f = await setup({ catalog: true });
+  const picker = await screen.findByLabelText("Agent profile");
+  fireEvent.change(picker, { target: { value: "troubleshooter" } });
+  fireEvent.change(screen.getByLabelText("New agent name"), {
+    target: { value: "Important draft" },
+  });
+  fireEvent.change(picker, { target: { value: "judge" } });
+  expect(picker).toHaveValue("troubleshooter");
+  expect(screen.getByLabelText("New agent name")).toHaveValue(
+    "Important draft",
+  );
+  expect(screen.getByRole("button", { name: "Keep editing" })).toHaveFocus();
+  fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+  expect(picker).toHaveFocus();
+  expect(screen.getByLabelText("New agent name")).toHaveValue(
+    "Important draft",
+  );
+  fireEvent.change(picker, { target: { value: "judge" } });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Discard edits and continue" }),
+  );
+  expect(picker).toHaveFocus();
+  expect(picker).toHaveValue("judge");
+  expect(screen.getByLabelText("New agent name")).toHaveValue("");
+  expect(screen.getByLabelText("New agent instructions")).toHaveValue(
+    profile("judge").instructions,
+  );
+  expect(f.writes).toHaveLength(0);
+});
+
+it("does not lose retry material on profile selection during an unconfirmed save", async () => {
+  const f = await setup({
+    catalog: true,
+    mutate: async ({ body }, call) =>
+      call === 1 ? json({}, 503, expiry) : receipt(body),
+  });
+  const picker = await screen.findByLabelText("Agent profile");
+  fireEvent.change(picker, { target: { value: "judge" } });
+  await review();
+  fireEvent.click(screen.getByRole("button", { name: "Save new draft" }));
+  const retry = await screen.findByRole("button", {
+    name: "Retry same agent create",
+  });
+  expect(picker).toBeDisabled();
+  fireEvent.click(retry);
+  await screen.findByRole("region", { name: "Saved new draft" });
+  expect(picker).toBeEnabled();
+  fireEvent.change(picker, { target: { value: "custom" } });
+  expect(picker).toHaveValue("custom");
+  expect(
+    screen.queryByRole("button", { name: "Discard edits and continue" }),
+  ).toBeNull();
+  expect(f.writes).toHaveLength(2);
+  expect(f.writes[1].key).toEqual(f.writes[0].key);
+});
+
+it.each([200, 202])(
+  "does not release draft uncertainty for HTTP %i with a plausible receipt",
+  async (status) => {
+    const f = await setup({
+      mutate: async ({ body }) =>
+        json(created(body), status, undefined, {
+          Location: base + "/agents/agent-new",
+        }),
+    });
+    await review();
+    fireEvent.click(screen.getByRole("button", { name: "Save new draft" }));
+    await waitFor(() => expect(f.writes).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByText(/Saving draft/)).toBeNull());
+    expect(
+      screen.queryByRole("region", { name: "Saved new draft" }),
+    ).toBeNull();
+    expect(f.client.hasUnconfirmedCreate("agent")).toBe(true);
+    expect(
+      await screen.findByRole("button", { name: "Retry same agent create" }),
+    ).toBeDisabled();
+  },
+);
+
+it("retains the entered purpose when choices arrive under a nonfinal status", async () => {
+  const f = await setup({ choices: async () => json(choices(), 202) });
+  purpose();
+  await waitFor(() =>
+    expect(screen.queryByText(/Loading authoring choices/)).toBeNull(),
+  );
+  expect(screen.queryByRole("option", { name: "runtime-declared" })).toBeNull();
+  await screen.findByText(/Authoring choices are unavailable/);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Back to new draft purpose" }),
+  );
+  expect(screen.getByLabelText("New agent name")).toHaveValue("My draft");
+  expect(f.writes).toHaveLength(0);
+});
+
+it("guards page changes, keeps the original editor on cancel and focuses the new choices after discard", async () => {
+  const f = await setup({
+    catalog: true,
+    profilePage: (url) =>
+      json(
+        url.searchParams.has("cursor")
+          ? { items: [profile("judge")], next_cursor: null }
+          : { items: [profile("troubleshooter")], next_cursor: "second" },
+      ),
+  });
+  const picker = await screen.findByLabelText("Agent profile");
+  fireEvent.change(picker, { target: { value: "troubleshooter" } });
+  fireEvent.change(screen.getByLabelText("New agent name"), {
+    target: { value: "Investigate" },
+  });
+  const next = screen.getByRole("button", { name: "Next profiles" });
+  fireEvent.click(next);
+  fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+  expect(screen.getByLabelText("New agent name")).toHaveValue("Investigate");
+  expect(f.calls.filter((v) => v.includes("agent-profiles"))).toHaveLength(1);
+  fireEvent.click(next);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Discard edits and continue" }),
+  );
+  await screen.findByRole("option", { name: "Judge" });
+  expect(screen.getByLabelText("Agent profile")).toHaveFocus();
+  expect(screen.queryByLabelText("New agent name")).toBeNull();
+  expect(f.calls.filter((v) => v.includes("agent-profiles"))).toHaveLength(2);
+  expect(f.writes).toHaveLength(0);
+});
+
+it("clears draft edits and confirmation before access can be refreshed", async () => {
+  const f = await setup({ catalog: true });
+  const picker = await screen.findByLabelText("Agent profile");
+  fireEvent.change(picker, { target: { value: "troubleshooter" } });
+  fireEvent.change(screen.getByLabelText("New agent name"), {
+    target: { value: "Important draft" },
+  });
+  fireEvent.change(picker, { target: { value: "custom" } });
+  expect(screen.getByRole("button", { name: "Keep editing" })).toHaveFocus();
+  act(() => f.client.clearAccess());
+  expect(screen.queryByDisplayValue("Important draft")).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Discard edits and continue" }),
+  ).toBeNull();
+  expect(screen.queryByLabelText("Agent profile")).toBeNull();
+  expect(f.writes).toHaveLength(0);
+});
+
+it("rejects rehashed Custom collisions or invalid Unicode but preserves valid non-BMP text", () => {
+  const start = profile("judge");
+  const { digest: _digest, ...content } = start;
+  const revised = {
+    ...content,
+    instructions: "📋 Verify the supporting evidence.",
+  };
+  expect(
+    initialDraftInputs({ ...revised, digest: digest(revised) }).instructions,
+  ).toBe(revised.instructions);
+  for (const item of [
+    { ...revised, profile_id: "custom" },
+    { ...revised, instructions: "\ud800" },
+  ]) {
+    expect(() =>
+      initialDraftInputs({ ...item, digest: digest(item) }),
+    ).toThrow();
+  }
+});
+
+it("shows saving status and withholds retry until the first create result", async () => {
+  const response = deferred<Response>();
+  const f = await setup({ mutate: () => response.promise });
+  await review();
+  fireEvent.click(screen.getByRole("button", { name: "Save new draft" }));
+  await waitFor(() => expect(f.writes).toHaveLength(1));
+  expect(
+    screen.queryByRole("button", { name: "Retry same agent create" }),
+  ).toBeNull();
+  expect(screen.getByText("Saving draft…")).toBeVisible();
+  await act(async () => {
+    response.resolve(json({}, 503, expiry));
+  });
+  expect(
+    await screen.findByRole("button", { name: "Retry same agent create" }),
+  ).toBeEnabled();
+  expect(f.writes).toHaveLength(1);
+});
+
+it.each([202, 503])(
+  "refuses to lengthen the first retry deadline on a later HTTP %i",
+  async (status) => {
+    const f = await setup({
+      mutate: async ({ body }, call) =>
+        call === 1
+          ? json({}, 503, new Date(Date.now() + 30000).toISOString())
+          : json(created(body), status, expiry, {
+              Location: base + "/agents/agent-new",
+            }),
+    });
+    await review();
+    fireEvent.click(screen.getByRole("button", { name: "Save new draft" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Retry same agent create" }),
+    );
+    await waitFor(() => expect(f.writes).toHaveLength(2));
+    await screen.findByText(/Draft creation could not be confirmed/);
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60000);
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Retry same agent create" }),
+      );
+    });
+    expect(f.writes).toHaveLength(2);
+    expect(f.client.hasUnconfirmedCreate("agent")).toBe(true);
   },
 );

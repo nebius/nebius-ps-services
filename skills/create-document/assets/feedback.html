@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$title</title>
+<style>
+* { box-sizing:border-box; }
+body { margin:0; color:#243749; font:1rem/1.45 Arial,sans-serif; overflow-wrap:anywhere; }
+main { max-width:49rem; margin:auto; padding:clamp(1rem,5vw,3rem); }
+header { color:#425466; }
+.cover { padding-block:15vh; text-align:center; break-after:page; }
+.title,h1,h2 { margin:0; color:#203448; font-weight:bold; line-height:1.22; }
+.title { font-size:1.91em; margin-bottom:.2em; }
+h1 { font-size:1.45em; margin-bottom:.35em; }
+h2 { font-size:1.18em; margin:1em 0 .35em; }
+section { margin-top:1.4em; }
+section + section { border-top:1px solid #b4c9da; padding-top:1em; }
+p,ul { margin:0; }
+.overview,.summary p { margin-top:.55em; padding:.65em .85em; background:#eff5fa; border:1px solid #b4c9da; }
+.overview { margin-top:1em; }
+.overview p + p { margin-top:.3em; }
+.overview strong,li strong { color:#203448; }
+ul { padding-left:1.35em; }
+li + li { margin-top:.45em; }
+a { color:#195a85; text-underline-offset:.15em; }
+a:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+@page { size:$page_size $orientation; margin:20mm 22mm; }
+@media print {
+  main { padding:0; max-width:none; }
+  body { font-size:11pt; line-height:1.25; }
+  header:not(.cover),h1,h2,.label { break-after:avoid; }
+  header,.overview,.summary,li,.compact { break-inside:avoid; }
+  h2 { margin-top:.65em; }
+  .overview,.summary p { padding:.5em .65em; print-color-adjust:exact; }
+}
+</style>
+</head>
+<body>
+<main>
+<header$cover><p class="title">$title</p><p>$subtitle</p></header>
+<div class="overview">
+$overview
+</div>
+$sections
+</main>
+</body>
+</html>

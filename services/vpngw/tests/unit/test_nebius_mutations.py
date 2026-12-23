@@ -24,6 +24,7 @@ from nebius_vpngw.nebius.identities import (
 )
 from nebius_vpngw.nebius.mutations import (
     MUTATIONS,
+    LiveOperations,
     MutationBindingError,
     message_bytes,
     mutation_for_class,
@@ -34,6 +35,9 @@ from nebius_vpngw.nebius.operations import (
     operation_outcome,
     wait_for_terminal_outcome,
 )
+
+# Direct descriptor tests own their live operation state like a client does.
+LIVE = LiveOperations(lambda: None)
 
 
 @pytest.mark.parametrize("request_name", sorted(MUTATIONS))
@@ -51,7 +55,7 @@ def test_recorded_request_resolves_to_public_service_method(request_name):
     client = Mock()
     rpc = getattr(client, binding.method)
     rpc.return_value.wait.return_value = SimpleNamespace(id="op-a")
-    accepted = binding.accept_on(client, request, timeout=10)
+    accepted = binding.accept_on(client, request, live=LIVE, timeout=10)
     rpc.assert_called_once_with(request, timeout=10)
     assert accepted.id == "op-a" and accepted.mutation is binding
 
@@ -64,9 +68,9 @@ def test_descriptor_rejects_wrong_request_and_service_before_dispatch(monkeypatc
     monkeypatch.setattr(instances, "create", send)
     monkeypatch.setattr(disks, "create", send)
     with pytest.raises(MutationBindingError, match="requires CreateInstanceRequest"):
-        mutation.accept_on(instances, vpc.CreateRouteRequest())
+        mutation.accept_on(instances, vpc.CreateRouteRequest(), live=LIVE)
     with pytest.raises(MutationBindingError, match="requires .*InstanceService"):
-        mutation.accept_on(disks, compute.CreateInstanceRequest())
+        mutation.accept_on(disks, compute.CreateInstanceRequest(), live=LIVE)
     send.assert_not_called()
 
 
@@ -89,7 +93,7 @@ def test_acceptance_exposes_id_and_outcome_without_waiting(done, successful, exp
     )
     service = Mock()
     service.stop.return_value.wait.return_value = response
-    accepted = mutation.accept_on(service, mutation.new_request(id="vm-a"))
+    accepted = mutation.accept_on(service, mutation.new_request(id="vm-a"), live=LIVE)
     assert type(accepted.id) is CloudOperationId
     assert accepted.id == "op-a"
     assert accepted.mutation is mutation
@@ -106,7 +110,7 @@ def test_accepted_operation_does_not_turn_unreadable_success_into_an_outcome(val
     service.stop.return_value.wait.return_value = SimpleNamespace(
         id="op-a", done=lambda: True, successful=lambda: value
     )
-    accepted = mutation.accept_on(service, mutation.new_request(id="vm-a"))
+    accepted = mutation.accept_on(service, mutation.new_request(id="vm-a"), live=LIVE)
     with pytest.raises(OperationStatusError, match="success status"):
         operation_outcome(accepted)
     with pytest.raises(RuntimeError, match="status is unavailable"):
@@ -119,7 +123,7 @@ def test_invalid_sdk_operation_id_is_rejected(value):
     service = Mock()
     service.stop.return_value.wait.return_value = SimpleNamespace(id=value)
     with pytest.raises(CloudOperationIdError):
-        mutation.accept_on(service, mutation.new_request(id="vm-a"))
+        mutation.accept_on(service, mutation.new_request(id="vm-a"), live=LIVE)
 
 
 def test_action_id_cannot_be_dispatched_as_a_wire_key():
@@ -129,6 +133,7 @@ def test_action_id_cannot_be_dispatched_as_a_wire_key():
         mutation.accept_on(
             service,
             mutation.new_request(id="vm-a"),
+            live=LIVE,
             metadata=(("x-idempotency-key", ActionOperationId("local")),),
         )
     assert IdempotencyKey("approved") == "approved"
@@ -180,6 +185,7 @@ def test_bound_mutations_preserve_owner_key_across_retry_and_fresh_submission():
                     accepted = binding.accept(
                         sdk,
                         binding.new_request(id="vm"),
+                        live=LIVE,
                         metadata=iter(metadata),
                         retries=2,
                         timeout=2,

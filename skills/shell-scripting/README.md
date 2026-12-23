@@ -1,5 +1,11 @@
 # Shell Scripting
 
+## Using this skill
+
+From the task worktree containing the script, run `$shell-scripting` with its invocation
+and expected failure behavior. Exercise input handling, exit codes and repeat runs
+before committing it.
+
 `shell-scripting` creates, refactors, and reviews Bash and shell automation.
 
 In `coordinated-candidate` scope it emits exact private `.sh` candidates for

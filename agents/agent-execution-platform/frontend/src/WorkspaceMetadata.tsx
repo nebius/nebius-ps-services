@@ -21,6 +21,7 @@ import type {
 } from "./lib/workspaces";
 import { WorkspaceFiles } from "./WorkspaceFiles";
 import { WorkspaceAccess } from "./WorkspaceAccess";
+import { WorkspaceSuspend } from "./WorkspaceSuspend";
 
 type Props = {
   client: ReturnType<typeof createSessionClient>;
@@ -132,32 +133,44 @@ function WorkspacePanel({
     retryGeneration = useRef(0),
     working = useRef(false);
   const visited = useRef(new Set<string>());
-  const revisions = useRef(new Map<string, [number, number]>());
+  const knownWorkspaces = useRef(new Map<string, CloudWorkspace>());
+  const readEpoch = useRef(0);
   const uncertain = useSyncExternalStore(client.subscribeCreates, () =>
     client.hasUnconfirmedCreate("workspace"),
   );
   const base = workspacePath(scope);
 
   function fresh(record: CloudWorkspace) {
-    const prior = revisions.current.get(record.cloud_workspace_id);
+    const prior = knownWorkspaces.current.get(record.cloud_workspace_id);
     if (
       prior &&
-      (record.lifecycle_revision < prior[0] ||
-        record.capability_selection_revision < prior[1])
+      (record.lifecycle_revision < prior.lifecycle_revision ||
+        record.capability_selection_revision <
+          prior.capability_selection_revision ||
+        (record.lifecycle_revision === prior.lifecycle_revision &&
+          record.state !== prior.state))
     )
       throw new Error("Older workspace projection");
+    if (
+      client.workspaceLifecycle(record.cloud_workspace_id)?.state ===
+        "suspended" &&
+      record.state !== "suspended"
+    )
+      throw new Error("Workspace suspension has already been confirmed");
   }
   function remember(record: CloudWorkspace) {
-    revisions.current.set(record.cloud_workspace_id, [
-      record.lifecycle_revision,
-      record.capability_selection_revision,
-    ]);
+    knownWorkspaces.current.set(record.cloud_workspace_id, record);
   }
   async function readPage(after: string | null) {
     const params = new URLSearchParams({ limit: "50" });
     if (after) params.set("cursor", after);
     const result = validateWorkspacePage(
-      (await client.query(["workspaces", after], `${base}?${params}`)).value,
+      (
+        await client.query(
+          ["workspaces", after, readEpoch.current],
+          `${base}?${params}`,
+        )
+      ).value,
       scope,
       after,
     );
@@ -177,6 +190,10 @@ function WorkspacePanel({
     if (after === null) visited.current.clear();
     if (after !== null) visited.current.add(after);
     value.items.forEach(remember);
+    const selected = value.items.find(
+      (item) => item.cloud_workspace_id === selectedWorkspace.current,
+    );
+    if (selected && selected.state !== "active") setRecord(selected);
     setPage(value);
   }
   useEffect(() => {
@@ -192,7 +209,7 @@ function WorkspacePanel({
       setPending(null);
       setBusy(false);
       setUnavailable(true);
-      revisions.current.clear();
+      knownWorkspaces.current.clear();
       visited.current.clear();
     });
     const invalidate = () => {
@@ -251,6 +268,7 @@ function WorkspacePanel({
       admitted !== version.current ||
       signal.aborted ||
       selectedWorkspace.current !== identity ||
+      client.workspaceLifecycle(identity) !== null ||
       value.state !== "active"
     )
       throw new Error("Workspace metadata changed");
@@ -272,7 +290,7 @@ function WorkspacePanel({
         const value = validateWorkspace(
           (
             await client.query(
-              ["workspace-detail", identity],
+              ["workspace-detail", identity, readEpoch.current],
               workspacePath(scope, identity),
             )
           ).value,
@@ -302,6 +320,53 @@ function WorkspacePanel({
         setBusy(false);
       }
     }
+  }
+  async function confirmSuspension(saved: CloudWorkspace) {
+    const identity = saved.cloud_workspace_id;
+    ++version.current;
+    ++readEpoch.current;
+    working.current = false;
+    setBusy(false);
+    const bound: CloudWorkspace = {
+      ...saved,
+      state: "suspended",
+      lifecycle_revision: 1,
+    };
+    fresh(bound);
+    remember(bound);
+    if (selectedWorkspace.current === identity) setRecord(bound);
+    setPage((current) =>
+      current
+        ? {
+            ...current,
+            items: current.items.map((item) =>
+              item.cloud_workspace_id === identity ? bound : item,
+            ),
+          }
+        : null,
+    );
+    const admitted = version.current;
+    const current = validateWorkspace(
+      (
+        await client.query(
+          ["workspace-suspension-head", identity, readEpoch.current],
+          workspacePath(scope, identity),
+        )
+      ).value,
+      scope,
+      identity,
+    );
+    fresh(current);
+    if (
+      current.state !== "suspended" ||
+      current.lifecycle_revision !== 1 ||
+      current.head_revision_id !== null ||
+      current.accepted_specification_head !== null
+    )
+      throw new Error("Workspace suspension metadata differs");
+    if (admitted !== version.current) throw new Error("Workspace view changed");
+    remember(current);
+    if (selectedWorkspace.current === identity) setRecord(current);
   }
   async function submit(request: Pending, retry: boolean) {
     if (
@@ -338,9 +403,13 @@ function WorkspacePanel({
       setPending(null);
       setName("");
       if (canRead) {
-        remember(value);
+        // A creation receipt proves its original outcome, not today's head.
+        const current =
+          knownWorkspaces.current.get(value.cloud_workspace_id) ?? value;
+        fresh(current);
+        remember(current);
         setMetadataSelection(null);
-        setRecord(value);
+        setRecord(current);
       }
       setMessage("Private workspace created. No work has started.");
     } catch (error) {
@@ -457,7 +526,10 @@ function WorkspacePanel({
                 </button>
               )}
               {record && (
-                <section aria-label="Workspace details">
+                <section
+                  key={record.cloud_workspace_id}
+                  aria-label="Workspace details"
+                >
                   <h4>{record.name}</h4>
                   <dl>
                     <dt>Visibility</dt>
@@ -491,9 +563,15 @@ function WorkspacePanel({
                       workspace={record}
                     />
                   )}
+                  <WorkspaceSuspend
+                    client={client}
+                    session={session}
+                    scope={scope}
+                    workspace={record}
+                    onConfirmed={confirmSuspension}
+                  />
                   {record.state === "active" && (
                     <WorkspaceFiles
-                      key={record.cloud_workspace_id}
                       client={client}
                       scope={scope}
                       workspace={record}
@@ -510,7 +588,9 @@ function WorkspacePanel({
                       onPublished={(revision) =>
                         setRecord((current) =>
                           current?.cloud_workspace_id ===
-                          record.cloud_workspace_id
+                            record.cloud_workspace_id &&
+                          current.state === "active" &&
+                          !client.workspaceLifecycle(record.cloud_workspace_id)
                             ? { ...current, head_revision_id: revision }
                             : current,
                         )

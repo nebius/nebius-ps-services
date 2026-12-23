@@ -1,4 +1,4 @@
-import { authoringContent } from "./agent-authoring";
+import { authoringContent } from "./authoring-digest";
 import { validateSpecialistContract } from "./specialist-contracts";
 import type { SpecialistContracts } from "./specialist-contracts";
 

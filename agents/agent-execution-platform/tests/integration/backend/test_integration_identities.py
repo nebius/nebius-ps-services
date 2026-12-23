@@ -3,21 +3,15 @@
 import hashlib
 import importlib.util
 import json
-import os
-import signal
-import socket
-import subprocess
-import sys
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from urllib.parse import urlsplit
 
-import httpx
 import pytest
 from psycopg.errors import CheckViolation, ForeignKeyViolation, InsufficientPrivilege
 from psycopg.types.json import Jsonb
+from tests.fixtures.protocol_restart import restart_and_get
 
 from ai_support.contracts import ContractRegistry, canonical_json
 from ai_support.db.migrate import migrate
@@ -533,45 +527,7 @@ def test_owned_api_restart_preserves_identity_and_replay(protocol):
     before = effects(protocol)
     # Environment restart only: same protected config, DB, issuer, custody and TLS identity.
     # No identity/session row or accepted receipt is altered or pre-satisfied.
-    cookies = protocol.client.cookies
-    protocol.client.close()
-    protocol.client = None
-    os.killpg(protocol.server.pid, signal.SIGTERM)
-    assert protocol.server.wait(timeout=10) in (0, -signal.SIGTERM)
-    protocol.server = None
-    with socket.socket() as listener:
-        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        listener.bind(("127.0.0.1", urlsplit(protocol.origin).port))
-        listener.listen()
-        path = protocol.directory / "restart.json"
-        config = json.loads((protocol.directory / "server.json").read_text())
-        config["listener_fd"] = listener.fileno()
-        fixture.protected_file(path, json.dumps(config).encode())
-        protocol.server = subprocess.Popen(
-            [sys.executable, "-B", str(ROOT / "tests/fixtures/foundation.py"), "serve", str(path)],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            pass_fds=(listener.fileno(),),
-            start_new_session=True,
-            env={"PATH": os.environ.get("PATH", ""), "PYTHONPATH": str(ROOT / "src")},
-        )
-    protocol.client = httpx.Client(
-        base_url=protocol.origin,
-        verify=protocol.context,
-        cookies=cookies,
-        trust_env=False,
-        timeout=10,
-    )
-    deadline = time.monotonic() + 10
-    while True:
-        assert protocol.server.poll() is None
-        try:
-            response = protocol.client.get(created.headers["location"])
-            break
-        except httpx.TransportError:
-            assert time.monotonic() < deadline
-            time.sleep(0.01)
+    response = restart_and_get(protocol, fixture, created.headers["location"])
     assert response.status_code == 200 and response.json() == created.json()
     assert listing(protocol).json()["items"] == [created.json()]
     replay = create(protocol, headers=headers)

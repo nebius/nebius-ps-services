@@ -15,10 +15,10 @@ from ai_support.cloud_workspaces.upload_types import (
     MAX_UPLOAD_BYTES,
     PROFILE,
     PROFILE_DIGEST,
-    VerifiedSpool,
     WriteIntent,
 )
 from ai_support.contracts import canonical_json
+from ai_support.upload_spool import VerifiedSpool
 
 
 def binding():

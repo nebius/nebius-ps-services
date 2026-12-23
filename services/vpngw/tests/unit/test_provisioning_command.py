@@ -7,6 +7,7 @@ import grpc
 import pytest
 from test_provisioning_execute import cloud_fixture
 from test_provisioning_journal import plan as resource_plan
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw import cli
 from nebius_vpngw.apply_approval import digest
@@ -41,7 +42,7 @@ def scope(tmp_path, monkeypatch):
         project_id="project-a",
         auth_token=None,
         _management_key_path=None,
-        _get_client=lambda: object(),
+        _get_client=lambda: cloud_client(),
         _build_cloud_init=lambda **kw: "#cloud-config\nwrite_files:\n            Port 22\n",
         _render_gateway_ssh_enrollment_cloud_init=VMManager._render_gateway_ssh_enrollment_cloud_init,
         _vm_public_ip_from_object=lambda _: "203.0.113.10",
@@ -449,12 +450,24 @@ def test_public_apply_runs_fresh_owners_in_order_without_legacy_ensure(
             ]
 
         def _vm_public_ip_from_object(self, resource):
-            resource.status = compute.InstanceStatus(state="RUNNING")
             return "203.0.113.10"
 
         def ensure_group(self, *args, **kwargs):
             pytest.fail("fresh apply bypassed its approved provisioning child")
 
+    created_service = compute.InstanceServiceClient
+
+    def running_service(sdk):
+        # The created Compute reaches Running before its guest is inspected.
+        inner = created_service(sdk)
+
+        def get(request, **kwargs):
+            scope.cloud[request.id].status = compute.InstanceStatus(state="RUNNING")
+            return inner.get(request, **kwargs)
+
+        return NS(create=inner.create, get=get)
+
+    monkeypatch.setattr(compute, "InstanceServiceClient", running_service)
     monkeypatch.setattr(cli, "VMManager", Manager)
     monkeypatch.setattr(cli, "SSHPush", lambda **kwargs: NS(_ssh_policy=kwargs.get("ssh_policy")))
     monkeypatch.setattr(cli, "load_local_config", lambda *a, **kw: local)

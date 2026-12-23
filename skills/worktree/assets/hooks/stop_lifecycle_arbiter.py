@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 import time
-from typing import Any
+from typing import Any, Callable
 
 
 DELEGATES = (
@@ -110,7 +110,9 @@ def _finalization_failure() -> dict[str, Any]:
     }
 
 
-def evaluate(payload: dict[str, Any], hook_dir: Path | None = None) -> dict[str, Any]:
+def evaluate(payload: dict[str, Any], hook_dir: Path | None = None, *,
+             implement_decision: dict[str, Any] | None = None,
+             settle: Callable[[dict], dict] | None = None) -> dict[str, Any]:
     if payload.get("hook_event_name") != "Stop":
         return {"continue": True}
     deadline = time.monotonic() + ARBITER_BUDGET_SECONDS
@@ -133,29 +135,36 @@ def evaluate(payload: dict[str, Any], hook_dir: Path | None = None) -> dict[str,
             continue
         if result.get("decision") == "block":
             blockers.append((name, result))
-    if terminal is not None:
-        if report_ready:
-            terminal = _terminal_with_finalization_result(
-                terminal, _finalize_report(directory, payload, deadline)
-            )
-        return terminal
-    if len(blockers) == 1:
-        return blockers[0][1]
-    if blockers:
+    if implement_decision:
+        if implement_decision.get("continue") is False:
+            terminal = terminal or implement_decision
+        elif implement_decision.get("decision") == "block":
+            blockers.append(("Implement", implement_decision))
+    outcome = terminal or {"continue": True}
+    if terminal is None and len(blockers) == 1:
+        outcome = blockers[0][1]
+    elif terminal is None and blockers:
         reasons = [
             f"- {name}: {result.get('reason', 'continuation required')}"
             for name, result in blockers
         ]
-        return {
+        outcome = {
             "decision": "block",
             "reason": "Complete every active Stop-policy continuation:\n" + "\n".join(reasons),
         }
-    if report_ready:
+    if settle is not None:
+        outcome = settle(outcome)
+    if report_ready and outcome.get("decision") != "block":
         finalized = _finalize_report(directory, payload, deadline)
+        if outcome.get("continue") is False:
+            return _terminal_with_finalization_result(outcome, finalized)
         if not finalized.pop(REPORT_FINALIZED_FIELD, False):
             return _finalization_failure()
+        if outcome.get("systemMessage"):
+            messages = (finalized.get("systemMessage"), outcome["systemMessage"])
+            finalized["systemMessage"] = " ".join(filter(None, messages))
         return finalized
-    return {"continue": True}
+    return outcome
 
 
 def main() -> int:

@@ -6,14 +6,15 @@ from copy import deepcopy
 from pathlib import Path
 
 from ..apply_approval import digest
+from ..nebius.network_requests import route_in_table, route_request_allocation_id
 from ..nebius.policy import ReadPolicy
 from .enforced_predecessors import validate as validate_predecessors
 from .ha_enforced_tables import TableJournal
 from .ordinary_route_conversion import readback_matches, resolve
-from .ordinary_route_ownership import RouteJournal, allocation_id, snapshot
+from .ordinary_route_ownership import RouteJournal, snapshot
 from .ordinary_route_plan import request_record
 from .replacement import Journal, metadata_only
-from .replacement_cloud import Cloud, effect_key, message_digest
+from .replacement_cloud import Cloud, effect_key
 from .vm_ha_cloud import VM_HA_EXACT_READ, vm_ha_request_kwargs
 
 
@@ -57,15 +58,16 @@ def freeze(backend, routes, *, ha: bool) -> dict | None:
             r
             for r in observed
             if r is not None
-            and r.metadata.parent_id == record["table_id"]
-            and r.spec.destination.cidr == record["destination"]
+            and r.parent_id == record["table_id"]
+            and r.destination == record["destination"]
         ]
         if len(exact) != 1:
             raise RuntimeError("Destroy enforcement lacks its exact planned route deletion")
         if record["predecessor"] is not None:
-            request = resolve(record["predecessor"]["request"], {}, {})
-            request.metadata.parent_id = record["table_id"]
-            if allocation_id(request) in {r.allocation_id for r in routes}:
+            request = route_in_table(
+                resolve(record["predecessor"]["request"], {}, {}), record["table_id"]
+            )
+            if route_request_allocation_id(request) in {r.allocation_id for r in routes}:
                 raise RuntimeError(
                     "Destroy cannot restore a predecessor using a removed allocation"
                 )
@@ -93,8 +95,9 @@ def validate(value: dict) -> None:
         raise ValueError("Incomplete destroy enforcement restoration")
     for key, row in value["requests"].items():
         record = value["records"][key]
-        before = resolve(record["predecessor"]["request"], {}, {})
-        before.metadata.parent_id = record["table_id"]
+        before = route_in_table(
+            resolve(record["predecessor"]["request"], {}, {}), record["table_id"]
+        )
         if request_record(before) != row:
             raise ValueError("Destroy restoration changed the original route request")
 
@@ -133,15 +136,15 @@ class RestoreJournal(Journal):
 def source_evidence(backend, records):
 
     result = {}
-    vpc = backend.client.cloud.vpc
+    vpc = backend.client.vpc
     for record in records.values():
         subnet = vpc.get_subnet(subnet_id=record["subnet_id"], policy=VM_HA_EXACT_READ)
         # A source subnet may belong to another project (REQ-048); its table
         # must belong to the gateway project and share its network.
         if (
-            subnet.metadata.id != record["subnet_id"]
-            or subnet.spec.route_table_id != record["table_id"]
-            or subnet.status.route_table.id != record["table_id"]
+            subnet.id != record["subnet_id"]
+            or subnet.route_table_id != record["table_id"]
+            or subnet.attached_route_table_id != record["table_id"]
         ):
             raise RuntimeError("Destroy enforced source attachment drifted")
         vpc.verify_workload_tenants(
@@ -156,15 +159,15 @@ def source_evidence(backend, records):
             r["subnet_id"] for r in records.values() if r["table_id"] == record["table_id"]
         }
         if (
-            table.metadata.id != record["table_id"]
-            or table.metadata.parent_id != backend.project_id
-            or table.spec.network_id != subnet.spec.network_id
-            or set(table.status.assignment.subnets) != consumers
+            table.id != record["table_id"]
+            or table.parent_id != backend.project_id
+            or table.network_id != subnet.network_id
+            or set(table.assigned_subnet_ids) != consumers
         ):
             raise RuntimeError("Destroy enforced table consumer scope changed")
         result[record["subnet_id"]] = {
-            "spec_sha256": message_digest(subnet.spec),
-            "revision": str(subnet.metadata.resource_version),
+            "spec_sha256": subnet.fingerprint.spec_sha256,
+            "revision": str(subnet.resource_version),
             "consumers": sorted(consumers),
             "table": record["table_id"],
         }
@@ -179,7 +182,7 @@ def verify_sources(backend, declaration):
     for record in declaration["records"].values():
         before = record["predecessor"]
         if before is not None:
-            route = backend.client.cloud.vpc.get_route(
+            route = backend.client.vpc.get_route(
                 route_id=before["snapshot"]["id"], policy=VM_HA_EXACT_READ
             )
             if snapshot(route) != before["snapshot"]:
@@ -223,10 +226,9 @@ def execute(backend, plan):
             verify_sources(backend, declaration)
 
         cloud = Cloud(
-            None,
+            backend.client,
             journal,
             member_index=0,
-            operations=backend.client.cloud.operations,
             admit_request=admit,
             restore_request=lambda op: resolve(declaration["requests"][op["label"]], {}, {}),
         )
@@ -254,9 +256,7 @@ def verify(backend, plan, *, saved=None):
         op = tx["operations"].get(effect_key(plan.digest, 0, key))
         if op is None or op["status"] != "settled" or not op["resource_id"]:
             raise RuntimeError("Destroy restoration is not settled")
-        actual = backend.client.cloud.vpc.get_route(
-            route_id=op["resource_id"], policy=VM_HA_EXACT_READ
-        )
+        actual = backend.client.vpc.get_route(route_id=op["resource_id"], policy=VM_HA_EXACT_READ)
         if not readback_matches(actual, resolve(row, {}, {})):
             raise RuntimeError("Destroy restored predecessor differs")
 

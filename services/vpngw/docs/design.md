@@ -33,6 +33,11 @@ in `uv.lock` to 84.1.0. Verify lock freshness, an isolated locked development
 install, runtime-version tests, and wheel build/install regressions. GitHub
 alert closure requires a separate post-merge rescan and is not local proof.
 
+Use `nebius>=0.3.101,<0.4.0` for the CLI and agent and lock 0.3.101 for
+local verification. Shared-VPC routing uses `SubnetStatusPool` and
+`RouteStatus.Type` from the generated VPC API. Verify the wheel dependency
+bounds and run the unit and integration tests with the locked SDK.
+
 #### Alternatives Considered
 
 - Replacing the established project with the generic scaffold was rejected because the current project already implements the required structure and a rewrite would risk user-facing regressions.
@@ -84,6 +89,14 @@ The mapped requirements, validation, and evaluation all pass.
   setuptools record and matching project requirement metadata.
 
 #### Verification Evidence
+
+- On 2026-12-17, the locked SDK 0.3.101 exposed both required VPC types.
+  SDK 0.3.40 reproduced seven collection errors. Changing only the SDK to
+  0.3.101 let all 440 tests in those modules pass. With the repaired dependency
+  bounds, all 10,412 unit tests and 161 host integration tests passed. The 163
+  fixture-only integration cases passed in an Ubuntu 24.04 ARM64 VM with XFRM.
+  Ruff, mypy, lock validation and the built wheel's dependency metadata passed.
+  The same wheel passed all 32 historical package upgrade cases in that VM.
 
 - GHSA-xmj3-9gf7-h52w local verification on 2026-11-04: lock freshness and
   isolated locked development installation passed on Python 3.12.16 with
@@ -4810,7 +4823,7 @@ approval; prove exact request/boot/config receipts and timeout cleanup.
 
 Focused regressions precede full unit/integration, Ruff, mypy, packaging, CLI
 help and documentation alignment. Install built wheels outside the checkout
-with SDK 0.3.18, 0.3.40 and 0.3.101. Preserve composed HA tests.
+with the minimum SDK supported by FEAT-001. Preserve composed HA tests.
 
 #### Test Plan
 
@@ -6635,7 +6648,7 @@ or uninterrupted-traffic claim is made.
 
 <!-- /FEATURE: FEAT-022 -->
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-023 reqs=REQ-025,REQ-012 status=ready delivery=implemented priority=P0 version=40 -->
+<!-- FEATURE: FEAT-023 reqs=REQ-025,REQ-012 status=ready delivery=implemented priority=P0 version=41 -->
 ### FEAT-023: Controller-owned connection tunnel policy
 
 #### Requirements Covered
@@ -6706,6 +6719,56 @@ outage may remain safely degraded. VM ownership failback remains independent.
 Keep FRR automatic BGP selection, native backups/imports, exact received/selected/
 advertised coverage, and connection-level export policy. Share observation and
 policy rather than duplicating health logic.
+
+Manual BGP failback (#335) releases the exclusive override before it observes
+route coverage. Admission validates authority, connection and the configured
+preferred target without a preferred-path health or coverage check; fenced resume
+preparation releases a pending failback's selection and discards its samples;
+the advance path persists release intent and uses the existing soft activation
+without a preferred candidate gate. A remote peer can therefore receive restored
+advertisements before it returns preferred routes. Completion uses the normal
+verifier, effects.verify(policy, None), with one prompt fresh post-activation
+sample and a later healthy sample inside the original deadline. That proves
+restored policy, actual exports and required forwarding over available healthy
+paths; later preferred-path convergence is native BGP selection, not a condition
+of success. While a failback is verifying, an empty required set (no explicit
+destinations and no currently received admitted prefix) is unknown rather than
+healthy. Expiry keeps the existing release and failed normal-policy-restored
+result. Manual failover admission still requires target health.
+
+A reload acknowledgement is not installed-policy evidence. While a failback or
+its restoration verifies, the verifier renders the intended FRR policy from the
+persisted selection, as activation does, and compares each connection peer's
+effective IPv4 unicast policy with show running-config. In the default BGP
+instance, it compares the peer's neighbor statements at router level and in
+IPv4 unicast, except known non-filtering keywords (remote-as, update-source,
+timers, maximum-prefix, bfd, next-hop-self, shutdown, password, description).
+It also compares IPv4 origination and every entry of the route-maps and
+prefix-lists those statements reference, directly or through match and call
+clauses. The renderer emits only a small subset, so any other filter, peer
+group, moved, conflicting or missing binding, extra clause or list entry is
+unequal and fails closed. Identical repeated statements collapse into one set
+member and do not differ. Down peers are included. Other address families,
+other BGP instances, and maps or lists that a reload leaves defined but
+unbound, are ignored, as native FRR keeps them. Real FRR 10.5 snapshots pin the
+normalization: exit lines, maximum-prefix moved into the address family, and the
+retained deny-all map. A mismatch is down, so the operation re-activates or
+fails. Because reload is additive, an extra filter persists and the failback never
+succeeds. An unavailable running configuration is unknown. Established peers must
+advertise the bound export map's MED. Each required destination needs a FRR
+path flagged "valid": true from the forwarding next hop. An explicit false is
+down; a missing or non-boolean flag is unknown. Other prefixes from that peer
+are not considered.
+
+Loss-episode exhaustion that converts a pending manual BGP request to release
+records target-failed-restoring-policy, so restoration reports failed
+normal-policy-restored. Unchanged verification discards a sample when active
+authority is lost during its observation. A new Single-VM agent process
+clears pending BGP sample credit on its first admitted tick, as HA does, while
+keeping the operation ID and deadlines. The HA request mailbox reports a
+completed operation for a repeated failover or Static failback, so an unnamed
+retry cannot toggle selection. A repeated BGP failback becomes a new request and
+is verified against current state.
 
 After BGP activation, persist the verification phase, revalidate exact authority,
 and take one fresh native observation within the original operation deadline.
@@ -6884,6 +6947,43 @@ probing without changing backup workload routes remains a required gate.
   advertisements. VM readiness distinguishes down from unknown BGP peers.
 - Schema/template, README and Unreleased notes describe eligibility, optional
   probes, operational persistence, upgrades and remaining qualification.
+- #335 removes the preferred-path proof from manual BGP failback admission, the
+  advance gate and fenced resume. tests/unit/test_ha_tunnel_failback.py drives the
+  real controller, native effects, observer, FRR renderer and protection ledger
+  against a fake FRR/kernel/remote-peer world built from the rendered frr.conf.
+  On the previous source, 13 of its 29 cases fail, including the reviewer's
+  waiting-peer reproduction, which ended failed/normal-policy-restored. All pass
+  after the change. The new native case
+  test_bgp_failback_restores_policy_before_preferred_coverage withholds peer
+  routes on the preferred session and expects failback success over the backup,
+  followed by native return without another command. It is source evidence until
+  the native lane and the four-VM live pair run it.
+- The R8 correction pass adds failing-first regressions for six objections:
+  - loss-episode expiry
+  - mailbox and CLI retries of a repeated failback, plus a preserved Static
+    completed retry
+  - installed FRR policy, including a down peer, drifted MED, repeated
+    verification and an unavailable running configuration
+  - Single-VM restart through OrdinarySelectionRuntime.step
+  - authority lost during unchanged verification
+  - invalid, unflagged, numeric and string received-path validity
+
+  test_bgp_failback_rejects_drifted_installed_policy changes the gateway's installed
+  export MED, a shut-down peer's import map, or adds a deny-all call, through vtysh
+  on the native fixture.
+- The second R8 re-check found bypasses through effective IPv4 filtering:
+  - a peer prefix-list
+  - a widened export list
+  - a denying import list
+  - a call clause
+  - a binding moved to IPv6
+
+  tests/unit/test_ha_tunnel_failback.py covers each on a down preferred peer
+  with an eligible backup, for initial and repeated failback, and the first three
+  on Single-VM. tests/unit/test_frr_peer_route_policy.py compares real FRR 10.5
+  running-config snapshots with rendered intent, ten bypass edits and tolerated
+  unrelated policy. test_bgp_failback_rejects_filtered_down_preferred_peer adds
+  a deny-all outbound prefix-list to a shut-down preferred peer natively.
 
 #### Verification Evidence
 
@@ -7448,7 +7548,8 @@ Cross-cloud review confirms the same separation: [AWS static stability](https://
 #### Selected Option
 
 Independent evidence-aware publication with authenticated round-trip proof and
-serialized authority. Retain fixed Python and Nebius SDK 0.3.40.
+serialized authority. Fix the Python and Nebius SDK versions during each trial,
+using the supported package bounds in FEAT-001.
 
 #### Alternatives Considered
 
@@ -11396,8 +11497,8 @@ Background controller budgets, heartbeat freshness and fencing remain unchanged.
 Authority observation recovery extends the existing cloud observation budget.
 One absolute monotonic deadline covers dispatch to the command-owned SDK,
 authentication, Compute rereads, SSH connection and guest inspection. Nested work
-receives only the remainder; no late result admits a subsequent effect. Keep
-SDK 0.3.40 and the command-thread ownership path. Cross-thread evidence requests
+receives only the remainder; no late result admits a subsequent effect. Use the
+SDK supported by FEAT-001 and retain command-thread ownership. Cross-thread evidence requests
 carry their deadline/context, are cancellable before service, and always settle.
 Client replacement and dependency upgrades require separate causal evidence and
 qualification; never close a client responsible for accepted cloud mutations.
@@ -15436,18 +15537,13 @@ line is printed, so silent resolutions keep their call counts. Only VM creation
 prints the warning; route listing and ordinary discovery select silently.
 Landing-zone configurations should set `network_id`.
 
-The caller owns the deadline: an agent tick, a VM-HA controller action or a CLI
-command. Delivered so far: `ReadPolicy` forwards the caller's per-request options,
-recomputed for every request and every page, so a bounded caller's timeout shrinks
-as its deadline is consumed; a caller may instead supply a runner such as
-`read_vm_ha_cloud`, which then owns retries inside its deadline for that one
-request or page. An expired deadline (`TimeoutError`) propagates unwrapped.
-Planned for a later stage: deriving each request's
-timeout from the time left inside the package, and retrying only inside that
-deadline. Workstation commands set no deadline. Composite reads run in sequence
-under it, return a complete result or raise, and are never cached. Collection uses
-`collect_nebius_pages`; exact-name lookups validate id, name and parent; only typed
-NOT_FOUND means absent.
+An agent tick, VM-HA controller action or CLI command owns its deadline.
+`ReadPolicy` obtains fresh options for each request and page or passes the
+attempt to a caller-supplied runner. The VM-HA runners check the remaining
+time before accepting either a successful response or evidence of absence.
+Workstation reads have no mandatory deadline. Composite reads return a complete
+result or raise. Collection uses `collect_nebius_pages`. Exact-name lookups
+validate ID, name and parent.
 
 Delivered in the second step: exact reads of pools, subnets, route tables and
 routes; complete subnet-by-VPC and route-by-table listings that reject foreign
@@ -15460,24 +15556,105 @@ inventory and the support bundle's subnet, route-table and network reads use it.
 
 Delivered in the third step: ordinary route discovery (also run by the gateway
 agent each tick), VM-HA target selection, `verify_target` and its route reads, and
-the HA enforced inventory and sources read through the package. When a policy has
-a runner (`read_vm_ha_cloud`, or the pass-through `VM_HA_EXACT_READ`), single-object
-read errors reach the caller unwrapped, because VM-HA callers and pair readiness
-classify raw SDK errors; list-page errors stay wrapped by the paginator. Ordinary
+the HA enforced inventory and sources read through the package. The adapter
+translates provider errors before the runner classifies them. The paginator
+wraps list-page failures and withholds partial results. Ordinary
 discovery fails closed on a pending or disagreeing attachment only when it can
 involve an observed route table; a pending detachment is accepted as before.
 Table consumer inventory covers all attached subnets, including projects outside
 the selection allowlist, so unselected consumers cannot receive an unsafe shared
-table update. A
-source-audit test lists the files that still build VPC read requests outside the
-package, each with the step that removes it.
+table update. The source audit rejects VPC request construction outside the adapter.
 
 The remaining service families now use the same package: allocations, security
 groups, Compute, IAM and operations, together with SDK construction and keyed
-write submission. `NebiusClient` owns one SDK lifetime; operator, route-read and
-gateway factories select its authentication. Typed service groups bind request
-construction and dispatch. Per-call read policies remain uncached. Features keep
-their plans, approvals, journals, fencing and postcondition checks.
+write submission. Each daemon or command opens its own SDK with
+`NebiusClient.open(credentials)`. Pass `CliProfile` for operator profile and
+endpoint selection, `BearerToken` for an explicit or environment token, or
+`CredentialsFile` for a private service-account file. A file source can require
+a matching account, project, and optional account name before the factory returns
+the client. Typed service groups bind request construction and dispatch.
+Per-call read policies remain uncached. Features keep their plans, approvals,
+journals, fencing and postcondition checks.
+
+**Client contract (REQ-049 final).** `NebiusClient.open` is the one factory. It takes
+`CliProfile`, `BearerToken` or `CredentialsFile`. A file source can bind the expected
+service account, project and optional account name. That proof completes before the
+client is returned. A client is a context manager and closes its SDK exactly once,
+including after a failed construction or identity proof. Retained service groups
+resolve the live SDK on every call and raise `NebiusClientClosedError` after closure.
+
+`client.compute`, `client.vpc`, `client.iam` and `client.operations` expose direct
+methods. Pass a read policy by keyword. Some methods also require named
+identifiers, as in `client.vpc.get_subnet(subnet_id=subnet_id, policy=policy)`.
+Others accept a positional identifier, as in
+`client.iam.get_group(identifier, policy=policy)`. A submission takes
+the prepared request positionally and the idempotency key by keyword, as in
+`client.operations.submit(prepared, idempotency_key=key)`. `CloudServices` and
+smaller capability protocols type injection. There is no `ClientServices`,
+`client.cloud`, public SDK handle or `CloudServices.over`.
+
+Results are minimal immutable VPNGW values. They are `Observed*` frozen dataclasses
+with tuples and frozensets that hold only the fields a workflow consumes. A read
+that must later seed a mutation sets `retain_source`. The observation then keeps the
+exact read bytes in a private immutable value that only the adapter can decode. That
+value is excluded from equality and repr and holds no generated message or live SDK
+object. A retained Compute source containing private bootstrap data refuses
+serialization even when the public observation omits user data. The adapter
+translates enums, unset values, unknown states, pagination and identity checks.
+
+Mutations are `PreparedRequest` values built in the adapter. A prepared request holds
+the request type, the exact serialized payload, its digest and the few immutable facts
+the feature reviews. The workflow records the idempotency key and passes it to
+`submit`. Features never inspect, build, clone or reserialize a protobuf message.
+Operation acceptance persists the service and operation ID before waiting. A cold
+reopen binds to that service and ID. A retained operation requires an open
+client even when the last response reported success. Resource-scoped polling
+checks the resource again after a wait, including when the waiter raises.
+
+Failures are typed. `NebiusError` carries a `FailureKind` category with the service,
+action, resource and operation identifiers, the attempt count and the chained cause.
+The categories cover authentication, permission, not found, already exists, aborted,
+invalid request, throttling and exhaustion, unavailable, provider and local deadline,
+and the adapter validations. A rendered error never includes request material.
+An invalid local credentials file can raise `ValueError` before construction.
+A caller's local deadline can propagate as `TimeoutError`.
+
+Use `failure_kind(error)` for a single read and `listing_failure(error)` for
+inventory decisions. The diagnostic category alone does not establish that the
+request ran. A credential failure before the first attempt cannot prove absence.
+Only a timely, verified `NOT_FOUND` on an optional read permits a miss.
+
+The workflow owns every budget. A `ReadPolicy` supplies per-request options that are
+read again for each request and page, or it supplies a runner that owns attempts
+inside a caller deadline. The adapter adds no generic read retry and never retries
+mutation settlement.
+
+Removed duplicates include the `ClientServices` type and the `client.cloud`,
+`client.sdk` and `CloudServices.over` handoffs. `build_identity_bound_sdk` is replaced
+by `build_identity_bound_client`. The raw provider classifiers `_cloud_error_code`,
+`_cloud_error_cause`, `_is_gateway_read_error`, `_vm_ha_error_chain_has_sdk_code`,
+`is_nebius_request_error`, `nebius_request_error_code_is` and
+`nebius_listing_error_code_is` are gone. So are the feature-side provider helpers
+`_enum_name`, `_protobuf_timestamp_is_configured`, `authorized_key_identity`,
+`get_iam_resource`, `operation_resource_id`, `route_is_redistributed`,
+`network_interface` and the security-rule spec builders. Feature readers that remain,
+such as the destroy and route-manager lookups, are typed wrappers over the services
+and return immutable observations. Each replaced operation helper keeps its timeout,
+poll interval, retry owner and count, success and error mapping, and cold-recovery
+behavior. The test tables record that equivalence per helper.
+
+`test_nebius_source_audit.py` rejects SDK imports, generated types, RPC dispatch and
+raw classifiers outside `nebius/`. It also rejects registry or codec access through a
+direct import, an import alias such as `from ..nebius import prepared as codec`, an
+indirect descriptor such as `descriptor = accepted.mutation` followed by
+`descriptor.restore(encoded)`, or a dynamic import. Every `NebiusClient.open` site is
+pinned in `PINNED_SDK_OWNERS`. A new daemon, command or worker adds its
+`(file, function, "NebiusClient.open")` entry to that test with the reason and owns
+the close. `test_prepared_only_boundary.py` proves that the guest bundles
+(`provisioning_plan`, `provisioning_journal`, `provisioning_execute` and
+`repair_retirement`) import without the SDK, protobuf or gRPC. The runnable
+`examples/nebius_client_daemon.py` runs against a fake provider in
+`tests/unit/test_nebius_client_example.py`.
 
 Quota lookups validate the resource ID, parent, name and region. Allocation
 recovery never reconciles a changed operation ID by looking up a matching
@@ -15485,8 +15662,29 @@ name. Terminal outcome checks require boolean completion and success values.
 When retiring repair journals, provider request metadata is payload. Labels
 inside it cannot authorize a provider operation lookup.
 
-Features verify the approved request digest. Mutation descriptors bind the request
-type to its originating service and preserve the recorded idempotency key on dispatch.
+Different operations can have identical request bytes. For example, starting
+and stopping the same instance can produce the same digest. Before replacement
+recovery submits a saved request or looks up an accepted operation, it checks
+the request type against the current intent, an approved reconstruction or
+the journal owner's binding between the effect key, label and request type.
+A changed request for the same key stops recovery before settlement. A prior
+member's receipt uses that member's key. Where the approved plan or prepare
+result identifies a target, the receipt must agree with that member's resource.
+Private VM creation omits the request summary to keep bootstrap data out of
+the journal.
+
+SSH trust recovery leaves pending replacement route submissions to the route
+owner. Runtime routing requires proof that both route writers are excluded.
+Before replaying a deletion, the owner checks the approved route ID and, if
+the route still exists, its snapshot and revision. A changed route stops replay.
+
+Repair retirement checks accepted receipts in recognized replacement,
+attachment and credential enrollment journals against their owners before
+looking up operations or archiving files. Older envelopes without an owner
+schema retain their restricted set of supported request types.
+
+Mutation descriptors bind the request type to its originating service and
+preserve the recorded idempotency key on dispatch.
 Operation recovery reopens the accepted ID on that same service. Single-poll
 observations and blocking waits reject a changed operation identity; each feature
 retains its existing terminal-success, failure and acknowledgement rules. Bounded
@@ -17086,8 +17284,13 @@ from the gateway VM that owns each connection.
   - rebuilds managed VPN routes from the current YAML on the fresh table
   - validates preserved/manual routes and desired managed routes before cutover
   - reattaches the subnet only after the replacement table passes validation
-  - writes a rollback spec file and prints a `nebius vpc subnet update --file ...`
-    command that restores the previously attached route table
+  - writes a revision-bound JSON rollback artifact and prints the VPNGW command
+    that restores the prior route-table attachment. Keep the original JSON shape
+    if it represents the exact request. Otherwise wrap the known fields and the
+    exact request digest in a versioned document. Rollback checks the completed
+    swap journal and the current subnet revision under the gateway writer lock.
+    It reconstructs and submits the original attachment through the typed client,
+    preserving fields the installed SDK cannot export as JSON.
   - the live CLI `--help` text explicitly calls out the validation-before-cutover
     and rollback-command behavior for operators
 - Finds workload subnets whose effective CIDRs match `gateway.local_prefixes`

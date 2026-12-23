@@ -26,8 +26,19 @@ def nullable_boolean(value):
     return value
 
 
-def inventory(rpc, plugin_id, root, count, cwd):
-    value = rpc.request("hooks/list", {"cwds": [str(cwd)]})
+def refresh_discovery(rpc, cwd):
+    # A separate plugin CLI can replace an installation without invalidating
+    # the daemon's parsed manifest. Refresh before selecting any approval.
+    value = rpc.request("skills/list", {"cwds": [str(cwd)], "forceReload": True})
+    rows = value.get("data") if isinstance(value, dict) else None
+    if (not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict)
+            or rows[0].get("cwd") != str(cwd) or not isinstance(rows[0].get("skills"), list)):
+        raise InstallError("HOOK_INVENTORY", "Native plugin discovery refresh was not confirmed")
+
+
+def inventory(rpc, plugin_id, root, count, cwd, *, thread=None):
+    params = {"threadId": thread} if thread else {"cwds": [str(cwd)]}
+    value = rpc.request("hooks/list", params)
     entries = value.get("data") if isinstance(value, dict) else None
     if not isinstance(entries, list) or len(entries) != 1:
         raise InstallError("HOOK_INVENTORY", "Native hook inventory is incomplete")
@@ -88,7 +99,34 @@ def config_basis(rpc, native, cwd):
     if len(users) != 1 or not isinstance(users[0].get("version"), str) or not users[0]["version"]:
         raise InstallError("HOOK_CONFIG", "Selected user configuration is not uniquely identified")
     safe_directory(native.home)
-    return users[0]["version"]
+    return users[0]
+
+
+def approval_parts(item):
+    # Only cwd discovery includes the bundle approval. Keep the opaque
+    # host value intact for the write. The host stores its two parts separately.
+    declaration, sep, content = item["currentHash"].partition("/")
+    if not declaration or not sep or not content or "/" in content:
+        raise InstallError("HOOK_IDENTITY", "Native inventory lacks a complete plugin approval")
+    return declaration, content
+
+
+def verify_saved(layer, items):
+    config = nullable_object(layer.get("config"))
+    state = nullable_object(nullable_object(config.get("hooks")).get("state"))
+    for item in items:
+        entry = nullable_object(state.get(item["key"]))
+        if (entry.get("enabled") is not True
+                or (entry.get("trusted_hash"), entry.get("trusted_content_hash")) != approval_parts(item)):
+            raise InstallError("HOOK_WRITE_UNCONFIRMED", "Native user approval does not match the installed plugin")
+
+
+def verify_loaded(rpc, thread, plugin_id, root, cwd, items):
+    loaded = inventory(rpc, plugin_id, root, len(items), cwd, thread=thread)
+    expected = {item["key"]: approval_parts(item)[0] for item in items}
+    if any(item["currentHash"] != expected.get(item["key"]) or not item["enabled"]
+           or item["trustStatus"] != "trusted" for item in loaded):
+        raise InstallError("HOOK_RELOAD_UNCONFIRMED", "The calling thread did not load the approved hook declarations")
 
 
 def summarize(items):
@@ -101,13 +139,18 @@ def summarize(items):
 
 def codex_hooks(native, plugin_id, root, count, enable, rpc_factory, expected_digest):
     cwd = Path.cwd().resolve()
-    before = package_basis(root, native.agent)
-    if enable and snapshot(root, native.agent, local=True).payload_digest != expected_digest:
+    package = snapshot(root, native.agent, local=True)
+    before = package.source_digest
+    if enable and package.payload_digest != expected_digest:
         raise InstallError("HOOK_SOURCE_CHANGED", "Installed package differs from the verified installation")
     with rpc_factory(native, cwd) as rpc:
-        version = config_basis(rpc, native, cwd)
+        version = config_basis(rpc, native, cwd)["version"]
+        if enable and rpc.runtime == "active_daemon":
+            refresh_discovery(rpc, cwd)
         items = inventory(rpc, plugin_id, root, count, cwd)
         if enable:
+            if len({approval_parts(item)[1] for item in items}) != 1:
+                raise InstallError("HOOK_IDENTITY", "Selected plugin hooks disagree on the installed contents")
             # Saved approval can be current while a loaded thread retains an
             # older content approval. Explicit opt-in must also request reload.
             # Keys are object members, never interpolated into dotted key paths.
@@ -126,19 +169,29 @@ def codex_hooks(native, plugin_id, root, count, enable, rpc_factory, expected_di
             if (not isinstance(response, dict) or response.get("status") != "ok"
                     or response.get("filePath") != str(native.home / "config.toml")):
                 raise InstallError("HOOK_WRITE_UNCONFIRMED", "Native hook write is overridden or unconfirmed")
-            config_basis(rpc, native, cwd)
+            verify_saved(config_basis(rpc, native, cwd), items)
             observed = inventory(rpc, plugin_id, root, count, cwd)
             if sorted((h["key"], h["currentHash"]) for h in observed) != sorted((h["key"], h["currentHash"]) for h in items):
                 raise InstallError("HOOK_SOURCE_CHANGED", "Selected hooks changed during native trust")
             items = observed
+        report = summarize(items)
+        if enable:
+            if report["hook_trust"] != "trusted" or report["hook_enablement"] != "enabled":
+                raise InstallError("HOOK_WRITE_UNCONFIRMED", "Requested hooks are not all trusted and enabled")
+            report.update(hook_completion="complete", hook_runtime_reload=(
+                "requested" if rpc.runtime == "active_daemon" else "new_session_required"))
+            thread = native.env.get("CODEX_THREAD_ID")
+            if thread:
+                try:
+                    verify_loaded(rpc, thread, plugin_id, root, cwd, items)
+                except (InstallError, OSError, ValueError, TypeError, KeyError):
+                    report.update(hook_completion="incomplete", hook_code="HOOK_RELOAD_UNCONFIRMED",
+                                  hook_message="Approval saved. Check the calling session's hooks before continuing.")
+        else:
+            report.update(hook_completion="observed", hook_runtime_reload="not_requested")
         if package_basis(root, native.agent) != before:
             raise InstallError("HOOK_SOURCE_CHANGED", "Installed package changed during hook observation")
-        report = summarize(items)
-        if enable and (report["hook_trust"] != "trusted" or report["hook_enablement"] != "enabled"):
-            raise InstallError("HOOK_WRITE_UNCONFIRMED", "Requested hooks are not all trusted and enabled")
-        return {**report, "hook_completion": "complete" if enable else "observed",
-                "hook_runtime_reload": ("requested" if rpc.runtime == "active_daemon"
-                                        else "new_session_required") if enable else "not_requested"}
+        return report
 
 
 def hook_report(native, plugin_id, root, count, *, enable=False, expected_digest=None, rpc_factory=CodexHookRpc):

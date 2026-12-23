@@ -11,6 +11,7 @@ from zipfile import ZipFile
 
 import pytest
 from click import unstyle
+from packaging.requirements import Requirement
 
 pytestmark = pytest.mark.integration
 
@@ -287,10 +288,7 @@ def test_wheel_metadata_retains_runtime_dependency_bounds(tmp_path) -> None:
         requirement.startswith("typer") and ">=0.20.0" in requirement and "<0.26.0" in requirement
         for requirement in requires_dist
     )
-    assert any(
-        requirement.startswith("nebius") and ">=0.3.40" in requirement and "<0.4.0" in requirement
-        for requirement in requires_dist
-    )
+    assert Requirement("nebius>=0.3.101,<0.4.0") in map(Requirement, requires_dist)
     assert any(
         requirement.startswith("Pygments") and ">=2.20.0" in requirement and "<3.0.0" in requirement
         for requirement in requires_dist

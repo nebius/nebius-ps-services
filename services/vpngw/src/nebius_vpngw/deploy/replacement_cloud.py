@@ -6,33 +6,36 @@ Requests are replayable only with the same request hash and idempotency key.
 
 from __future__ import annotations
 
-import hashlib
 from collections.abc import Callable, Mapping
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol, overload
 
 from ..nebius import compute_requests
 from ..nebius.allocations import create_allocation_request
-from ..nebius.errors import NebiusIdentityError
-from ..nebius.mutations import MUTATIONS
-from ..nebius.mutations import message_digest as message_digest
+from ..nebius.errors import FailureKind, NebiusIdentityError, failure_kind, rejection_code
+from ..nebius.identities import OperationResourceIdentityError
+from ..nebius.observations import (
+    InterfaceAssignment,
+    NetworkInterfaceStatus,
+    Observed,
+    ObservedInstance,
+)
 from ..nebius.operations import (
     OperationOutcome,
     OperationStatusError,
+    accepted_resource_id,
     operation_id,
     operation_outcome,
-    operation_resource_id,
     terminal_failure_code,
 )
 from ..nebius.policy import ReadPolicy
-from ..nebius.services import CloudServices, OperationServices
+from ..nebius.prepared import PreparedRequest, journal_summary, restore_summary
+from ..nebius.services import CloudServices
 from ..nebius.vpc import Scope
 from .replacement import digest
 from .vm_ha_cloud import (
     VM_HA_EXACT_READ,
     InstanceCloudState,
-    clone_nebius_sdk_message,
     instance_cloud_state,
-    nebius_request_error_code_is,
     vm_ha_request_kwargs,
     wait_vm_ha_operation,
 )
@@ -65,13 +68,67 @@ REPLAYABLE_REQUESTS = frozenset({
     "CreateAuthPublicKeyRequest",
 })
 
+# The replacement owner's receipt labels and the one request type each approves.
+REPLACEMENT_RECEIPT_TYPES = {
+    "stop-old": "StopInstanceRequest",
+    "create-candidate-boot": "CreateDiskRequest",
+    "create-management-allocation": "CreateAllocationRequest",
+    "create-candidate": "CreateInstanceRequest",
+    "pin-source-public": "UpdateInstanceRequest",
+    "detach-public": "UpdateInstanceRequest",
+    "attach-public": "UpdateInstanceRequest",
+    "mark-source": "UpdateInstanceRequest",
+    "rename-source": "UpdateInstanceRequest",
+    "rename-candidate": "UpdateInstanceRequest",
+    "complete-candidate": "UpdateInstanceRequest",
+    "retire-compute": "DeleteInstanceRequest",
+    "retire-boot-disk": "DeleteDiskRequest",
+    "delete-temporary-allocation": "DeleteAllocationRequest",
+}
+# Route rebinding labels end with the exact route ID they retire or replace.
+REPLACEMENT_ROUTE_RECEIPTS = (
+    ("retire-route-", "DeleteRouteRequest"),
+    ("replace-route-", "CreateRouteRequest"),
+)
+# The planned resource each label's request acts on: a field of its member in
+# the plan, or of that member's prepare result once recorded.
+REPLACEMENT_RECEIPT_TARGETS = {
+    "stop-old": ("member", "compute_id"),
+    "pin-source-public": ("member", "compute_id"),
+    "mark-source": ("member", "compute_id"),
+    "detach-public": ("member", "compute_id"),
+    "rename-source": ("member", "compute_id"),
+    "retire-compute": ("member", "compute_id"),
+    "retire-boot-disk": ("member", "disk_id"),
+    "attach-public": ("prepare", "compute_id"),
+    "rename-candidate": ("prepare", "compute_id"),
+    "complete-candidate": ("prepare", "compute_id"),
+    "delete-temporary-allocation": ("prepare", "temporary_allocation_id"),
+}
+# A creation allocates a new resource; its member's prepare result records it.
+REPLACEMENT_RECEIPT_RESULTS = {
+    "create-candidate": "compute_id",
+    "create-candidate-boot": "disk_id",
+    "create-management-allocation": "temporary_allocation_id",
+}
+
 TRANSACTION_LABEL = "nebius-vpngw-replacement"
 LOGICAL_LABEL = "nebius-vpngw-member"
 ROLE_LABEL = "nebius-vpngw-resource-role"
 
 
 class CloudReceiptJournal(Protocol):
-    """The receipt interface shared by replacement, routes and repair owners."""
+    """The receipt interface shared by replacement, routes and repair owners.
+
+    The receipt digest covers request bytes only, and requests of different
+    types can share bytes (Stop, Start and disk deletion of one ID). A journal
+    owner that settles receipts without a restoration callback also provides
+    ``receipt_request_type(key, record)``: the request type its own label
+    vocabulary approved for the receipt at ``key``, raising for any label,
+    key, scope or member it did not issue. ``None``, or no such method, means
+    the owner binds no labels and its receipts settle only through a
+    restoration callback.
+    """
 
     project: str
     gateway: str
@@ -80,32 +137,175 @@ class CloudReceiptJournal(Protocol):
     def save(self) -> None: ...
 
 
+class ReceiptTypeError(RuntimeError):
+    """A receipt's stored request type is not the one its owner approved."""
+
+
 def effect_key(approval: str, index: int, label: str, scope: str | None = None) -> str:
     """A new execution may reuse approved intent, but never its request key."""
     return digest([approval, index, label] if scope is None else [approval, scope, index, label])
 
 
+def route_receipt(label: str) -> tuple[str, str] | None:
+    """A replacement route label's request type and the route ID it names."""
+    for prefix, kind in REPLACEMENT_ROUTE_RECEIPTS:
+        if label.startswith(prefix) and len(label) > len(prefix):
+            return kind, label.removeprefix(prefix)
+    return None
+
+
+def summary_target(record: Mapping[str, Any]) -> str | None:
+    """The existing resource a receipt's recorded request acts on, if any.
+
+    A request names its resource either as its own ``id`` (stop, start and
+    deletion) or as its ``metadata.id`` (an update), never both. A creation
+    names no resource of its own; Compute creation records no summary. A
+    summary naming two targets, or a target that is not a string, is refused
+    before any comparison.
+    """
+    metadata = record.get("request_metadata")
+    if not isinstance(metadata, Mapping):
+        return None
+    nested = metadata.get("metadata")
+    if nested is not None and not isinstance(nested, Mapping):
+        raise ReceiptTypeError("Cloud receipt request summary is malformed")
+    named = []
+    if "id" in metadata:
+        named.append(metadata["id"])
+    if nested is not None and "id" in nested:
+        named.append(nested["id"])
+    if len(named) > 1:
+        raise ReceiptTypeError("Cloud receipt request names more than one resource")
+    if not named:
+        return None
+    if not isinstance(named[0], str):
+        raise ReceiptTypeError("Cloud receipt request names a malformed resource")
+    return named[0] or None
+
+
+def _member_identities(transaction: Mapping[str, Any], index: int) -> set[str]:
+    """Resource IDs the plan and the prepare result record for one member."""
+    member = transaction["plan"]["members"][index]
+    prepared = transaction["results"].get(f"{index}:prepare", {})
+    identities = {member["compute_id"], member["disk_id"]}
+    for field in REPLACEMENT_RECEIPT_RESULTS.values():
+        identities.add(prepared.get(field))
+    identities.discard(None)
+    identities.discard("")
+    return identities
+
+
+def _route_receipt_type(
+    transaction: Mapping[str, Any], index: int, record: Mapping[str, Any], route: tuple[str, str]
+) -> str:
+    """A route receipt binds one approved route owned by its key's member.
+
+    Inventory approves a route through its exact ownership snapshot, and the
+    member's rebinding acts only on routes via that member's primary
+    allocation. A route of another member, of no member or of several grants
+    nothing, wherever the receipt is replayed or settled.
+    """
+    approved, identifier = route
+    items = [item for item in transaction["plan"]["routes"] if item["id"] == identifier]
+    if len(items) != 1:
+        raise ReceiptTypeError("Replacement route receipt names no single approved route")
+    item = items[0]
+    ownership = item["ownership"]["snapshot"]
+    if ownership["id"] != identifier or ownership["allocation_id"] != item["allocation_id"]:
+        raise ReceiptTypeError("Replacement route receipt names no single approved route")
+    owners = []
+    for candidate, member in enumerate(transaction["plan"]["members"]):
+        if item["allocation_id"] in member["primary_allocations"]:
+            owners.append(candidate)
+    if owners != [index]:
+        raise ReceiptTypeError("Replacement route receipt names another member's route")
+    if approved == "DeleteRouteRequest":
+        named = summary_target(record) == identifier and (
+            record["status"] != "settled" or record.get("resource_id") == identifier
+        )
+    else:
+        # The copy keeps the original route's table and name.
+        metadata = record.get("request_metadata")
+        created = metadata.get("metadata") if isinstance(metadata, Mapping) else None
+        named = (
+            isinstance(created, Mapping)
+            and created.get("parent_id") == item["parent_id"]
+            and created.get("name") == item["name"]
+        )
+    if not named:
+        raise ReceiptTypeError("Replacement route receipt names another route")
+    return approved
+
+
+def replacement_receipt_type(
+    transaction: Mapping[str, Any], key: str, record: Mapping[str, Any]
+) -> str:
+    """The request a replacement receipt approved, from the owner's own evidence.
+
+    The key must be this approval's key for the label and one planned member
+    whose replacement has started: an earlier member's receipt is accepted. The
+    receipt must name that member's resources wherever the plan, its prepare
+    result or the label records them, and never a resource another member's
+    plan or prepare result records, so a receipt moved to another member's key
+    grants that member nothing. Compute creation records no request summary;
+    only its settled result is compared.
+    """
+    label = record["label"]
+    route = route_receipt(label)
+    approved = route[0] if route else REPLACEMENT_RECEIPT_TYPES.get(label)
+    if approved is None:
+        raise ReceiptTypeError("Replacement receipt label has no approved request")
+    members = transaction["plan"]["members"]
+    index = None
+    for candidate in range(len(members)):
+        if key == effect_key(transaction["approval"], candidate, label):
+            index = candidate
+            break
+    if index is None:
+        raise ReceiptTypeError("Replacement receipt key does not bind its label and member")
+    if index > transaction["member"]:
+        raise ReceiptTypeError("Replacement receipt belongs to a member not yet replaced")
+    if route is not None:
+        return _route_receipt_type(transaction, index, record, route)
+    member = members[index]
+    prepared = transaction["results"].get(f"{index}:prepare", {})
+    requested = summary_target(record)
+    reported = record.get("resource_id")
+    if reported is not None and not isinstance(reported, str):
+        raise ReceiptTypeError("Cloud receipt names a malformed resource")
+    foreign: set[str] = set()
+    for other in range(len(members)):
+        if other != index:
+            foreign |= _member_identities(transaction, other)
+    if requested in foreign or (record["status"] == "settled" and reported in foreign):
+        raise ReceiptTypeError("Replacement receipt names another member's resource")
+    if label in REPLACEMENT_RECEIPT_TARGETS:
+        source, field = REPLACEMENT_RECEIPT_TARGETS[label]
+        expected = (member if source == "member" else prepared).get(field)
+        if expected and (
+            requested != expected
+            or record["status"] == "settled"
+            and record.get("resource_id") != expected
+        ):
+            raise ReceiptTypeError("Replacement receipt names another member's resource")
+        return approved
+    # A creation: its labels name the member, and its result is the member's.
+    expected = prepared.get(REPLACEMENT_RECEIPT_RESULTS[label])
+    if expected and record["status"] == "settled" and record.get("resource_id") != expected:
+        raise ReceiptTypeError("Replacement creation receipt differs from its member's result")
+    metadata = record.get("request_metadata")
+    if isinstance(metadata, Mapping):
+        labels = (metadata.get("metadata") or {}).get("labels") or {}
+        if (
+            labels.get(LOGICAL_LABEL) != member["logical_name"]
+            or labels.get(TRANSACTION_LABEL) != transaction["plan"]["operation_id"]
+        ):
+            raise ReceiptTypeError("Replacement creation receipt names another member")
+    return approved
+
+
 class CloudOperationRejected(RuntimeError):
     """A terminal failure needs a reviewed successor, never blind replay."""
-
-
-def rejection_code(error: BaseException) -> str | None:
-    # Transport/cancellation/deadline errors remain uncertain. A typed server
-    # rejection is terminal, but does not itself prove the resource unchanged.
-    for code in (
-        "INVALID_ARGUMENT",
-        "NOT_FOUND",
-        "ALREADY_EXISTS",
-        "PERMISSION_DENIED",
-        "FAILED_PRECONDITION",
-        "ABORTED",
-        "OUT_OF_RANGE",
-        "UNIMPLEMENTED",
-        "UNAUTHENTICATED",
-    ):
-        if nebius_request_error_code_is(error, code):
-            return code
-    return None
 
 
 # A private-table conversion (ordinary or VM-HA) creates tables and routes the
@@ -168,83 +368,82 @@ def typed_conversion_rejection(journal: CloudReceiptJournal, key: str) -> None:
     raise RouteConversionBlocked(cause, detail, executing=True) from None
 
 
-def restore_compute_update(record: dict, current: Any) -> Any:
-    """Reconstruct the exact approved request without journaling private bytes.
+def restore_compute_update(record: dict, current: ObservedInstance) -> PreparedRequest:
+    """Reconstruct the exact approved update from the same Compute identity."""
+    return compute_requests.restore_instance_update(
+        record["request_metadata"],
+        request_sha256=record["request_sha256"],
+        user_data_source=record.get("user_data_source"),
+        current=current,
+    )
 
-    JSON omits protobuf fields newer than the pinned SDK. Recover opaque
-    metadata and specification from the same Compute identity, then restore
-    their original known fields. The original binary hash must still match every byte;
-    a changed or unavailable field never permits a different request.
+
+def require_receipt_type(record: Mapping[str, Any], approved: str) -> None:
+    """Refuse a receipt whose stored request type or digest is not ``approved``.
+
+    Only Compute creation omits its summary, and with it the stored type, so
+    that its private bootstrap is never journaled. A request that is only a
+    resource ID is fully recorded by its summary, which must reproduce the
+    recorded digest; any other summary may omit private or unknown fields.
     """
-    from google.protobuf.json_format import ParseDict  # type: ignore[import-untyped]
+    stored = record.get("request_type")
+    if stored is None:
+        if approved != "CreateInstanceRequest" or "request_metadata" in record:
+            raise ReceiptTypeError("Cloud receipt omits its approved request type")
+    elif stored != approved:
+        raise ReceiptTypeError("Cloud receipt type differs from its approved request type")
+    metadata = record.get("request_metadata")
+    if (
+        isinstance(metadata, Mapping)
+        and set(metadata) == {"id"}
+        and restore_summary(approved, metadata).sha256 != record["request_sha256"]
+    ):
+        raise ReceiptTypeError("Cloud receipt digest differs from its recorded request")
 
-    request = compute_requests.UPDATE_INSTANCE.new_request()
-    ParseDict(record["request_metadata"], request.__pb2_message__)
-    identifier = request.metadata.id
-    if not identifier or resource_id(current) != identifier:
-        raise RuntimeError("Compute request reconstruction requires the same resource identity")
-    for name in ("metadata", "spec"):
-        restored = clone_nebius_sdk_message(getattr(current, name))
-        for field, _ in restored.__pb2_message__.ListFields():
-            restored.__pb2_message__.ClearField(field.name)
-        restored.__pb2_message__.MergeFrom(getattr(request, name).__pb2_message__)
-        setattr(request, name, restored)
-    if record.get("user_data_source"):
-        if record["user_data_source"] != identifier:
-            raise RuntimeError("Compute request reconstruction has a different private-data source")
-        request.spec.cloud_init_user_data = current.spec.cloud_init_user_data
-    if message_digest(request) != record["request_sha256"]:
-        raise RuntimeError("Compute request reconstruction changed; retain the checkpoint")
+
+def _prepared(request: object) -> PreparedRequest:
+    if not isinstance(request, PreparedRequest):
+        raise TypeError("A cloud effect requires an adapter-prepared request")
     return request
 
 
-def resource_id(resource: Any) -> str:
-    return str(getattr(getattr(resource, "metadata", None), "id", "") or "")
+def resource_id(resource: Observed | None) -> str:
+    return "" if resource is None else resource.id
 
 
-def source_spec_digest(instance: Any) -> str:
-    """Bind every source spec field except the approved public-address pin.
-
-    Actual public allocation identities are separately bound to authoritative
-    NIC status and allocation assignment. Auto-assigned addresses can therefore
-    become static before detachment without hiding any other spec change.
-    """
-    spec = clone_nebius_sdk_message(instance.spec)
-    interfaces = list(spec.network_interfaces)
-    for nic in interfaces:
-        nic.public_ip_address = None
-    spec.network_interfaces = interfaces
-    return message_digest(spec)
+source_spec_digest = compute_requests.source_spec_digest
 
 
-def single_nic_status(instance: Any) -> Any:
-    specification, observed = (
-        list(instance.spec.network_interfaces),
-        list(instance.status.network_interfaces),
-    )
+def single_nic_status(instance: ObservedInstance) -> NetworkInterfaceStatus:
+    specification, observed = instance.interfaces, instance.interface_status
     if len(specification) != 1 or len(observed) != 1 or specification[0].name != observed[0].name:
         raise RuntimeError("Replacement requires one exact authoritative NIC status")
-    if not observed[0].ip_address.allocation_id:
+    if not observed[0].allocation_id:
         raise RuntimeError("Replacement NIC has no authoritative primary allocation")
     return observed[0]
+
+
+def public_allocation_ids(instance: ObservedInstance) -> tuple[str, ...]:
+    """Each specified NIC's public allocation, empty where none is attached."""
+    return tuple(
+        nic.public.allocation_id if nic.public is not None else "" for nic in instance.interfaces
+    )
 
 
 class Cloud:
     def __init__(
         self,
-        sdk: Any,
+        services: CloudServices,
         journal: CloudReceiptJournal,
         *,
         member_index: int | None = None,
         operation_scope: str | None = None,
-        restore_request: Callable[[dict], Any] | None = None,
-        admit_request: Callable[[Any], None] | None = None,
+        restore_request: Callable[[dict], PreparedRequest] | None = None,
+        admit_request: Callable[[PreparedRequest], None] | None = None,
         terminal_rejections: Mapping[str, frozenset[str]] | None = None,
-        operations: OperationServices | None = None,
     ) -> None:
-        self.sdk, self.journal = sdk, journal
-        self.services = CloudServices.over(sdk)
-        self._operations = operations if operations is not None else self.services.operations
+        self.journal = journal
+        self.services = services
         self.operation_scope = operation_scope
         self.restore_request = restore_request
         self.admit_request = admit_request
@@ -262,19 +461,26 @@ class Cloud:
     def records(self) -> dict[str, Any]:
         return self.journal.state["transaction"]["operations"]
 
-    def observe_compute_completion(self, label: str, *, request: Any = None) -> str | None:
+    def observe_compute_completion(
+        self, label: str, *, request: PreparedRequest | None = None
+    ) -> str | None:
         """Read an accepted receipt without settlement, replay or journal writes."""
         tx = self.journal.state["transaction"]
-        record = self.records.get(
-            effect_key(tx["approval"], self.member_index, label, self.operation_scope)
-        )
+        key = effect_key(tx["approval"], self.member_index, label, self.operation_scope)
+        record = self.records.get(key)
         if record is None:
             return None
         if label not in {"create-candidate", "retire-compute"} or record["label"] != label:
             raise RuntimeError("Replacement release observation has another effect")
+        request_name = (
+            "CreateInstanceRequest" if label == "create-candidate" else "DeleteInstanceRequest"
+        )
+        if self._bound(key, record) not in {None, request_name}:
+            raise ReceiptTypeError("Cloud receipt type differs from its approved request type")
+        require_receipt_type(record, request_name)
         if request is not None and (
-            record.get("request_type") != type(request).__name__
-            or record["request_sha256"] != message_digest(request)
+            record.get("request_type") != _prepared(request).request_type
+            or record["request_sha256"] != _prepared(request).sha256
         ):
             raise RuntimeError("Replacement release observation has another request")
         if record["status"] == "settled":
@@ -283,21 +489,19 @@ class Cloud:
             return None
         if record["status"] != "accepted":
             raise RuntimeError("Replacement cloud receipt remains uncertain")
-        request_name = (
-            "CreateInstanceRequest" if label == "create-candidate" else "DeleteInstanceRequest"
-        )
-        if record.get("request_type", request_name) != request_name:
-            raise RuntimeError("Replacement release observation has another request")
-        reference = self._operations.ref(request_name, record.get("cloud_operation_id"))
+        reference = self.services.operations.ref(request_name, record.get("cloud_operation_id"))
         operation = reference.poll_once(ReadPolicy(request_kwargs=vm_ha_request_kwargs))
-        outcome = operation_outcome(operation)
+        outcome = operation_outcome(operation, resource_id=summary_target(record))
         if outcome is OperationOutcome.PENDING:
             return None
         if outcome is not OperationOutcome.SUCCEEDED:
             raise RuntimeError("Replacement cloud receipt is not confirmed successful")
-        return operation_resource_id(operation, identify_resource=resource_id)
+        identifier = accepted_resource_id(operation)
+        self._require_owned(key, {**record, "status": "settled", "resource_id": identifier})
+        return identifier
 
-    def pending_compute(self, label: str, request: Any) -> bool:
+    def pending_compute(self, label: str, request: PreparedRequest) -> bool:
+        request = _prepared(request)
         tx = self.journal.state["transaction"]
         record = self.records.get(
             effect_key(tx["approval"], self.member_index, label, self.operation_scope)
@@ -306,18 +510,17 @@ class Cloud:
             record
             and record["label"] == label
             and record["status"] in {"intent", "accepted"}
-            and record["request_type"] == type(request).__name__
-            and record["request_sha256"] == message_digest(request)
+            and record["request_type"] == request.request_type
+            and record["request_sha256"] == request.sha256
         )
 
     def candidate_boot_receipt(self) -> str | None:
         """Read completed boot ownership without calling the settlement owner."""
         tx = self.journal.state["transaction"]
-        record = self.records.get(
-            effect_key(
-                tx["approval"], self.member_index, "create-candidate-boot", self.operation_scope
-            )
+        key = effect_key(
+            tx["approval"], self.member_index, "create-candidate-boot", self.operation_scope
         )
+        record = self.records.get(key)
         if record is None or record["status"] != "settled":
             return None
         if (
@@ -325,18 +528,42 @@ class Cloud:
             or record["request_type"] != "CreateDiskRequest"
         ):
             raise RuntimeError("Candidate disk receipt differs from its owner")
-        return record["resource_id"]
+        return self.settled_result(key, record)
 
-    def _finish(self, record: dict, operation: Any) -> str:
+    def _finish(self, key: str, record: dict, operation: Any, target: str | None) -> str:
+        """Settle one accepted operation; ``target`` is the resource it must name.
+
+        A request for an existing resource names it; a creation names none. A
+        response for another resource is the provider's contradiction: it grants
+        no settlement or failure and leaves the receipt accepted, even when the
+        waiter raised. The owner's binding checks the reported resource before
+        it is recorded, so a creation reporting another member's resource stays
+        accepted too.
+        """
         if operation_id(operation) != record["cloud_operation_id"]:
             raise RuntimeError("Replacement operation identity changed")
-        wait_vm_ha_operation(operation)
         try:
-            outcome = operation_outcome(operation)
+            wait_vm_ha_operation(operation)
+        except Exception as error:
+            if target is not None and accepted_resource_id(operation) not in {"", target}:
+                raise OperationResourceIdentityError(
+                    "Cloud operation resource identity changed",
+                    operation_id=record["cloud_operation_id"],
+                    resource_id=target,
+                ) from error
+            raise
+        try:
+            outcome = operation_outcome(operation, resource_id=target)
         except OperationStatusError as error:
             # An unreadable result is neither success nor a durable failure: the
             # receipt stays accepted and no status code is consulted.
             raise RuntimeError("Replacement cloud operation is not confirmed successful") from error
+        # A failed creation can still name a VM. Check it before marking
+        # the receipt failed, since repair only reopens accepted operations.
+        identifier = accepted_resource_id(operation)
+        if identifier or outcome is OperationOutcome.SUCCEEDED:
+            self._require_owned(key, {**record, "status": "settled", "resource_id": identifier})
+
         if outcome is not OperationOutcome.SUCCEEDED:
             code = terminal_failure_code(operation)
             if code is not None:
@@ -346,13 +573,12 @@ class Cloud:
                     "Cloud operation failed; independently verify effects and review a successor"
                 )
             raise RuntimeError("Replacement cloud operation is not confirmed successful")
-        identifier = operation_resource_id(operation, identify_resource=resource_id)
         record["status"] = "settled"
         record["resource_id"] = identifier
         self.journal.save()
         return identifier
 
-    def _submit(self, record: dict, key: str, request: Any) -> Any:
+    def _submit(self, record: dict, key: str, request: PreparedRequest) -> Any:
         if self.admit_request is not None:
             self.admit_request(request)
         # Persist submission provenance before transport. A later rejection of
@@ -363,20 +589,15 @@ class Cloud:
         request_options = vm_ha_request_kwargs(key)
         request_options["retries"] = 0
         try:
-            operation = self._operations.submit(request, **request_options)
+            operation = self.services.operations.submit(request, **request_options)
         except Exception as error:
             # An owner's extra terminal codes apply only to the first submission:
             # a replay after an uncertain attempt cannot prove the original
             # request had no effect, so it keeps the classification above.
-            code = rejection_code(error) or next(
-                (
-                    extra
-                    for extra in sorted(self.terminal_rejections.get(type(request).__name__, ()))
-                    if record["submission_count"] == 1
-                    and nebius_request_error_code_is(error, extra)
-                ),
-                None,
-            )
+            extra: frozenset[str] = frozenset()
+            if record["submission_count"] == 1:
+                extra = self.terminal_rejections.get(request.request_type, frozenset())
+            code = rejection_code(error, extra)
             if code is not None:
                 record.update(status="rejected", failure={"kind": "request", "code": code})
                 self.journal.save()
@@ -391,88 +612,112 @@ class Cloud:
         self.journal.save()
         return operation
 
-    def settle(self, *, require_success: bool = True) -> None:
-        from google.protobuf.json_format import ParseDict  # type: ignore[import-untyped]
+    def _restore(self, record: dict) -> PreparedRequest:
+        if self.restore_request is None:
+            raise RuntimeError("Replacement request has no approved restoration owner")
+        return _prepared(self.restore_request(record))
 
+    def _bound(self, key: str, record: Mapping[str, Any]) -> str | None:
+        """The owner's label binding for a receipt; it raises for evidence it never issued."""
+        binding = getattr(self.journal, "receipt_request_type", None)
+        return None if binding is None else binding(key, record)
+
+    def _approved(
+        self, key: str, record: dict, current: tuple[str, PreparedRequest] | None
+    ) -> tuple[str, PreparedRequest | None]:
+        """The request type an unsettled receipt's owner approved, before any effect.
+
+        The stored type selects what is replayed and which service reopens an
+        accepted operation, yet the digest covers request bytes only. It is
+        trusted only when independent evidence names the same type: the intent
+        the owner supplies for this exact key now, the request an approved
+        restoration callback rebuilds, or the owner's label binding. Where the
+        owner binds labels, that binding also checks the receipt's member and
+        resource, whichever source supplies the request. Compute creation
+        deliberately omits its private bootstrap and therefore its summary; only
+        an approved creation may lack a stored type.
+        """
+        bound = self._bound(key, record)
+        request: PreparedRequest | None = None
+        if current is not None and current[0] == key:
+            request = current[1]
+        elif self.restore_request is not None:
+            request = self._restore(record)
+            if request.sha256 != record["request_sha256"]:
+                raise RuntimeError(
+                    "Replacement request reconstruction changed; retain the checkpoint"
+                )
+        if request is not None:
+            approved = request.request_type
+            if bound is not None and bound != approved:
+                raise ReceiptTypeError("Cloud receipt type differs from its approved request type")
+        elif bound is None:
+            raise ReceiptTypeError("Cloud receipt request type has no approved owner binding")
+        else:
+            approved = bound
+        require_receipt_type(record, approved)
+        return approved, request
+
+    def settle(
+        self,
+        *,
+        require_success: bool = True,
+        current: tuple[str, PreparedRequest] | None = None,
+        admitted: frozenset[str] = frozenset(),
+    ) -> None:
+        """Settle every unsettled receipt; ``current`` is the intent for one key.
+
+        A replacement route intent is replayed only for a key in ``admitted``,
+        which only the route owner grants after its drift and writer checks, or
+        as the current intent. Any other settlement leaves it for that owner.
+        """
         replayable = REPLAYABLE_REQUESTS
         if self.restore_request is not None:
             replayable = replayable | {"CreateInstanceRequest"}
+        self.require_receipts()
         for key, record in self.records.items():
-            if record["status"] == "intent" and (
-                self.restore_request is not None or record.get("request_type") in replayable
-            ):
-                if self.restore_request is not None:
-                    request = self.restore_request(record)
-                    request_name = type(request).__name__
-                    if request_name not in replayable:
-                        raise KeyError(request_name)
-                    action = MUTATIONS[request_name]
-                else:
-                    action = MUTATIONS[record["request_type"]]
-                    request = action.new_request()
-                    ParseDict(record["request_metadata"], request.__pb2_message__)
-                    if record["request_type"] == "UpdateInstanceRequest":
+            if record["status"] not in {"intent", "accepted"}:
+                continue
+            approved, request = self._approved(key, record, current)
+            if record["status"] == "intent":
+                if (
+                    request is None
+                    and route_receipt(record["label"]) is not None
+                    and key not in admitted
+                ):
+                    continue
+                if approved not in replayable:
+                    # A restoration callback approved a request this owner may
+                    # not replay. Otherwise the unreplayable intent waits: for
+                    # the current key, ``mutate`` submits it after settlement.
+                    if request is not None and (current is None or current[0] != key):
+                        raise KeyError(approved)
+                    continue
+                if request is None:
+                    request = restore_summary(approved, record["request_metadata"])
+                    if approved == "UpdateInstanceRequest":
                         request = restore_compute_update(
-                            record, self.get_instance(request.metadata.id)
+                            record, self.get_instance(request.resource_id, retain_source=True)
                         )
-                if message_digest(request) != record["request_sha256"]:
+                if request.sha256 != record["request_sha256"]:
                     raise RuntimeError(
                         "Replacement request reconstruction changed; retain the checkpoint"
                     )
                 try:
                     operation = self._submit(record, key, request)
-                    self._finish(record, operation)
+                    self._finish(key, record, operation, request.resource_id or None)
                 except CloudOperationRejected:
                     if require_success:
                         raise
-            elif record["status"] == "accepted":
-                request_name = record.get("request_type")
-                if request_name is not None and self.restore_request is not None:
-                    # The stored type selects the reopening service, so it must
-                    # agree with the approved request rebuilt from trusted
-                    # evidence. The digest covers bytes only, not the type.
-                    request = self.restore_request(record)
-                    if message_digest(request) != record["request_sha256"]:
-                        raise RuntimeError(
-                            "Replacement request reconstruction changed; retain the checkpoint"
-                        )
-                    if type(request).__name__ != request_name:
-                        raise RuntimeError(
-                            "Accepted cloud receipt type differs from its approved request"
-                        )
-                elif request_name is None and self.restore_request is not None:
-                    # Compute creation deliberately omits its private bootstrap
-                    # from the receipt. Its approved owner can prove the exact
-                    # original request without resubmitting it.
-                    request = self.restore_request(record)
-                    if message_digest(request) != record["request_sha256"]:
-                        raise RuntimeError(
-                            "Replacement request reconstruction changed; retain the checkpoint"
-                        )
-                    request_name = type(request).__name__
-                elif (
-                    request_name is None
-                    and "request_metadata" not in record
-                    and record["label"] == "create-candidate"
-                    and key
-                    == effect_key(
-                        self.journal.state["transaction"]["approval"],
-                        self.member_index,
-                        "create-candidate",
-                        self.operation_scope,
-                    )
-                ):
-                    # The replacement owner's canonical creation effect also
-                    # excludes bootstrap data. Its exact journal key binds the
-                    # originating service; operation ID prefixes never do.
-                    request_name = "CreateInstanceRequest"
-                if request_name != "CreateInstanceRequest" and request_name not in replayable:
+            else:
+                if approved != "CreateInstanceRequest" and approved not in replayable:
                     raise RuntimeError("Accepted cloud effect has no operation service binding")
+                target = summary_target(record) if request is None else request.resource_id
                 identifier = record.get("cloud_operation_id")
-                reference = self._operations.ref(request_name, identifier)
+                reference = self.services.operations.ref(approved, identifier)
                 operation = reference.poll_once(ReadPolicy(request_kwargs=vm_ha_request_kwargs))
                 try:
-                    self._finish(record, operation)
+                    self._finish(key, record, operation, target or None)
                 except CloudOperationRejected:
                     if require_success:
                         raise
@@ -483,26 +728,42 @@ class Cloud:
                 "Cloud effect failed; retain its receipt and review a successor operation"
             )
 
+    @staticmethod
+    def _require_intent(record: Mapping[str, Any], label: str, request: PreparedRequest) -> None:
+        if record["label"] != label:
+            raise RuntimeError("Replacement effect identity changed")
+        if record["request_sha256"] != request.sha256:
+            raise RuntimeError(
+                "Replacement request changed; preserve resources and recover its original intent"
+            )
+        require_receipt_type(record, request.request_type)
+
     def mutate(
         self,
         label: str,
-        request: Any,
+        request: PreparedRequest,
         *,
         allow_terminal_predecessors: bool = False,
     ) -> str:
+        request = _prepared(request)
         transaction = self.journal.state["transaction"]
         key = effect_key(transaction["approval"], self.member_index, label, self.operation_scope)
-        signature = message_digest(request)
-        self.settle(require_success=not allow_terminal_predecessors)
+        signature = request.sha256
+        record = self.records.get(key)
+        current = None
+        if record is not None:
+            # The receipt for this key is this intent only with the same label,
+            # bytes and type. Refuse anything else before any predecessor or
+            # own settlement can submit, look up or complete an operation.
+            self._require_intent(record, label, request)
+            current = (key, request)
+        self.settle(require_success=not allow_terminal_predecessors, current=current)
         record = self.records.get(key)
         if record is not None:
-            if record["label"] != label:
-                raise RuntimeError("Replacement effect identity changed")
-            if record["request_sha256"] != signature:
-                raise RuntimeError(
-                    "Replacement request changed; preserve resources and recover its original intent"
-                )
+            self._require_intent(record, label, request)
             if record["status"] == "settled":
+                if request.resource_id and record.get("resource_id") != request.resource_id:
+                    raise ReceiptTypeError("Settled cloud receipt names another resource")
                 return record["resource_id"]
         else:
             terminal = (
@@ -521,126 +782,143 @@ class Cloud:
             }
             # Creation user-data contains the pinned host private key. It is
             # reconstructed by the guarded prepare path, never stored here.
-            if type(request).__name__ != "CreateInstanceRequest":
-                from google.protobuf.json_format import (
-                    MessageToDict,  # type: ignore[import-untyped]
-                )
-
-                metadata = MessageToDict(request.__pb2_message__, preserving_proto_field_name=True)
-                specification = metadata.get("spec", {})
-                if type(request).__name__ == "CreateAuthPublicKeyRequest":
-                    public_key = specification.pop("data")
-                    record["public_key_sha256"] = hashlib.sha256(public_key.encode()).hexdigest()
-                user_data = specification.pop("cloud_init_user_data", None)
-                if user_data:
-                    record["user_data_source"] = request.metadata.id
-                record.update(request_type=type(request).__name__, request_metadata=metadata)
+            record.update(journal_summary(request).record_fields())
             self.records[key] = record
             self.journal.save()
         operation = self._submit(record, key, request)
-        return self._finish(record, operation)
+        return self._finish(key, record, operation, request.resource_id or None)
+
+    def settled_result(self, key: str, record: Mapping[str, Any]) -> str | None:
+        """A settled receipt's resource, once its owner's binding names its type.
+
+        A settled receipt grants success to its label. Where the journal owner
+        binds labels independently, a receipt of another type, member or
+        resource grants nothing. Restoration callbacks are not called here: they
+        may read or stage.
+        """
+        if record["status"] != "settled":
+            return None
+        self._require_owned(key, record)
+        return record["resource_id"]
+
+    def require_receipts(self) -> None:
+        """Owner evidence of every receipt that may act or grant, from local state only.
+
+        Settled receipts are included: one moved to another key must never let
+        that key's intent submit again or grant success to another member. A
+        rejected or failed receipt does neither. Every owner calls this before
+        its first effect, provider read or recovery decision.
+        """
+        for key, record in self.records.items():
+            if record["status"] in {"intent", "accepted", "settled"}:
+                self._require_owned(key, record)
+
+    def _require_owned(self, key: str, record: Mapping[str, Any]) -> None:
+        """Local evidence only: the owner's binding and a settled request's own target.
+
+        No callback or provider read. A settled request for an existing
+        resource must have settled on that resource.
+        """
+        bound = self._bound(key, record)
+        if bound is not None:
+            require_receipt_type(record, bound)
+        target = summary_target(record)
+        if record["status"] == "settled" and target and record.get("resource_id") != target:
+            raise ReceiptTypeError("Settled cloud receipt names another resource")
 
     def completed(self, label: str) -> str | None:
         self.settle()
         transaction = self.journal.state["transaction"]
         key = effect_key(transaction["approval"], self.member_index, label, self.operation_scope)
         record = self.records.get(key)
-        return record["resource_id"] if record and record["status"] == "settled" else None
+        return self.settled_result(key, record) if record else None
 
-    def get_instance(self, identifier: str, *, absent_ok: bool = False) -> Any:
+    @overload
+    def get_instance(
+        self,
+        identifier: str,
+        *,
+        absent_ok: Literal[False] = False,
+        retain_source: bool = False,
+        include_user_data: bool = False,
+    ) -> ObservedInstance: ...
+
+    @overload
+    def get_instance(
+        self,
+        identifier: str,
+        *,
+        absent_ok: bool,
+        retain_source: bool = False,
+        include_user_data: bool = False,
+    ) -> ObservedInstance | None: ...
+
+    def get_instance(
+        self,
+        identifier: str,
+        *,
+        absent_ok: bool = False,
+        retain_source: bool = False,
+        include_user_data: bool = False,
+    ) -> ObservedInstance | None:
+        """Read one in-scope instance; ``retain_source`` only for a same-read update."""
         try:
             instance = self.services.compute.get_instance(
-                instance_id=identifier, policy=VM_HA_EXACT_READ
+                instance_id=identifier,
+                policy=VM_HA_EXACT_READ,
+                retain_source=retain_source,
+                include_user_data=include_user_data,
             )
         except NebiusIdentityError:
             raise RuntimeError("Replacement Compute identity is foreign") from None
         except Exception as error:
-            if absent_ok and nebius_request_error_code_is(error, "NOT_FOUND"):
+            if absent_ok and failure_kind(error) is FailureKind.NOT_FOUND:
                 return None
             raise
         if not Scope(self.journal.project).owns(instance):
             raise RuntimeError("Replacement Compute identity is foreign")
         return instance
 
-    def require_stopped(self, identifier: str) -> Any:
-        instance = self.get_instance(identifier)
+    def require_stopped(self, identifier: str, *, retain_source: bool = False) -> ObservedInstance:
+        instance = self.get_instance(identifier, retain_source=retain_source)
         if instance_cloud_state(instance) is not InstanceCloudState.STOPPED:
             raise RuntimeError("Former Compute must be authoritatively Stopped")
         return instance
 
     def stop(self, identifier: str, label: str) -> None:
-
-        self.mutate(
-            label,
-            compute_requests.STOP_INSTANCE.new_request(id=identifier),
-        )
+        self.mutate(label, compute_requests.stop_instance(identifier))
         self.require_stopped(identifier)
 
-    def update(self, instance: Any, label: str, edit: Callable[[Any, Any], None]) -> None:
-
-        metadata = clone_nebius_sdk_message(instance.metadata)
-        spec = clone_nebius_sdk_message(instance.spec)
-        if metadata.resource_version <= 0:
-            raise RuntimeError("Replacement mutation requires a positive Compute revision")
-        edit(metadata, spec)
-        self.mutate(
-            label,
-            compute_requests.UPDATE_INSTANCE.new_request(metadata=metadata, spec=spec),
-        )
-
     def detach_public(self, identifier: str, allocation_ids: tuple[str, ...], label: str) -> None:
-        instance = self.require_stopped(identifier)
+        instance = self.require_stopped(identifier, retain_source=True)
         if self.completed(label) is not None:
-            if any(
-                nic.public_ip_address.allocation_id in allocation_ids
-                for nic in instance.spec.network_interfaces
-            ):
+            if any(item in allocation_ids for item in public_allocation_ids(instance)):
                 raise RuntimeError("Settled public allocation detachment no longer holds")
             return
-
-        def edit(metadata: Any, spec: Any) -> None:
-            interfaces = list(spec.network_interfaces)
-            observed = tuple(str(nic.public_ip_address.allocation_id) for nic in interfaces)
-            if observed != allocation_ids:
-                raise RuntimeError("Public allocation attachment changed before cutover")
-            for nic in interfaces:
-                nic.public_ip_address = None
-            spec.network_interfaces = interfaces
-
-        self.update(instance, label, edit)
+        self.mutate(label, compute_requests.detach_public_addresses(instance, allocation_ids))
         observed = self.require_stopped(identifier)
-        if any(
-            nic.public_ip_address.allocation_id in allocation_ids
-            for nic in observed.spec.network_interfaces
-        ):
+        if any(item in allocation_ids for item in public_allocation_ids(observed)):
             raise RuntimeError("Former public allocation attachment did not detach")
 
     def pin_public(self, identifier: str, allocation_ids: tuple[str, ...]) -> None:
 
         self.settle()
-        instance = self.get_instance(identifier)
+        instance = self.get_instance(identifier, retain_source=True)
         observed = single_nic_status(instance)
-        if (observed.public_ip_address.allocation_id,) != allocation_ids:
+        if (observed.public_allocation_id,) != allocation_ids:
             raise RuntimeError("Source public allocation changed before retention")
         if self.completed("pin-source-public") is None:
-
-            def edit(metadata: Any, spec: Any) -> None:
-                interfaces = list(spec.network_interfaces)
-                interfaces[0].public_ip_address = compute_requests.static_public_ip(
-                    allocation_ids[0]
-                )
-                spec.network_interfaces = interfaces
-
-            self.update(instance, "pin-source-public", edit)
+            self.mutate(
+                "pin-source-public",
+                compute_requests.pin_public_address(instance, allocation_ids[0]),
+            )
         allocation = self.services.vpc.get_allocation(
             allocation_id=allocation_ids[0], policy=VM_HA_EXACT_READ
         )
-        assignment = allocation.status.assignment.network_interface
         if (
-            not allocation.status.static
-            or getattr(allocation.status.state, "name", "") != "ASSIGNED"
-            or assignment.instance_id != identifier
-            or assignment.name != observed.name
+            not allocation.static
+            or allocation.state != "ASSIGNED"
+            or allocation.interface != InterfaceAssignment(identifier, observed.name)
         ):
             raise RuntimeError("Source public allocation retention is unconfirmed")
 
@@ -658,12 +936,9 @@ class Cloud:
         instance = self.get_instance(old_compute, absent_ok=True)
         if instance is not None:
             self.require_stopped(old_compute)
-            if str(instance.spec.boot_disk.existing_disk.id) != old_disk:
+            if instance.boot_disk_id != old_disk:
                 raise RuntimeError("Retired Compute boot disk attachment changed")
-            self.mutate(
-                "retire-compute",
-                compute_requests.DELETE_INSTANCE.new_request(id=old_compute),
-            )
+            self.mutate("retire-compute", compute_requests.delete_instance(old_compute))
         if self.get_instance(old_compute, absent_ok=True) is not None:
             raise RuntimeError("Retired Compute deletion is unconfirmed")
         if not owned_disk:
@@ -674,28 +949,27 @@ class Cloud:
         except NebiusIdentityError:
             raise RuntimeError("Retired boot disk ownership is foreign") from None
         except Exception as error:
-            if nebius_request_error_code_is(error, "NOT_FOUND"):
+            if failure_kind(error) is FailureKind.NOT_FOUND:
                 return
             raise
         if not Scope(self.journal.project).owns(disk):
             raise RuntimeError("Retired boot disk ownership is foreign")
         member = self.journal.state["transaction"]["plan"]["members"][self.member_index]
-        if disk.metadata.labels.get(LOGICAL_LABEL) != member[
-            "logical_name"
-        ] or disk.metadata.labels.get(ROLE_LABEL) not in {"boot", "candidate-boot"}:
+        labels = dict(disk.labels)
+        if labels.get(LOGICAL_LABEL) != member["logical_name"] or labels.get(ROLE_LABEL) not in {
+            "boot",
+            "candidate-boot",
+        }:
             raise RuntimeError(
                 "Retired boot disk ownership evidence changed; the disk was retained"
             )
-        self.mutate(
-            "retire-boot-disk",
-            compute_requests.DELETE_DISK.new_request(id=old_disk),
-        )
+        self.mutate("retire-boot-disk", compute_requests.delete_disk(old_disk))
         try:
             self.services.compute.get_disk(disk_id=old_disk, policy=VM_HA_EXACT_READ)
         except NebiusIdentityError:
             raise RuntimeError("Retired boot disk deletion is unconfirmed") from None
         except Exception as error:
-            if nebius_request_error_code_is(error, "NOT_FOUND"):
+            if failure_kind(error) is FailureKind.NOT_FOUND:
                 return
             raise
         raise RuntimeError("Retired boot disk deletion is unconfirmed")
@@ -755,12 +1029,12 @@ class Cloud:
         if len(security_groups) != 1:
             raise RuntimeError("Candidate creation requires the supported single NIC topology")
         source = security_groups[0]
-        interface = compute_requests.network_interface(
+        interface = compute_requests.NetworkInterfaceIntent(
             name=source["name"],
-            subnet=source["subnet_id"],
-            private_allocation=None,
-            public_allocation=public_allocation,
-            group_ids=source["explicit_ids"],
+            subnet_id=source["subnet_id"],
+            public_allocation_id=public_allocation,
+            private_allocation_id=None,
+            security_group_ids=tuple(source["explicit_ids"]),
         )
         request = compute_requests.instance(
             name=name,
@@ -777,8 +1051,8 @@ class Cloud:
             raise RuntimeError("Candidate creation returned no Compute identity")
         candidate = self.get_instance(identifier)
         if (
-            dict(candidate.metadata.labels) != self.labels(logical, "candidate")
-            or candidate.spec.boot_disk.existing_disk.id != disk_id
+            dict(candidate.labels) != self.labels(logical, "candidate")
+            or candidate.boot_disk_id != disk_id
         ):
             raise RuntimeError(
                 "Candidate ownership or boot attachment differs from its creation receipt"
@@ -805,37 +1079,24 @@ class Cloud:
         self, identifier: str, allocation_ids: tuple[str, ...], *, label: str
     ) -> None:
 
-        instance = self.get_instance(identifier)
+        instance = self.get_instance(identifier, retain_source=True)
         if self.completed(label) is None:
-
-            def edit(metadata: Any, spec: Any) -> None:
-                interfaces = list(spec.network_interfaces)
-                if len(interfaces) != len(allocation_ids):
-                    raise RuntimeError("Candidate NIC set changed before allocation transfer")
-                for nic, allocation in zip(interfaces, allocation_ids, strict=True):
-                    nic.public_ip_address = compute_requests.static_public_ip(allocation)
-                spec.network_interfaces = interfaces
-
-            self.update(instance, label, edit)
+            self.mutate(label, compute_requests.attach_public_addresses(instance, allocation_ids))
         candidate = self.get_instance(identifier)
-        if (
-            tuple(nic.public_ip_address.allocation_id for nic in candidate.spec.network_interfaces)
-            != allocation_ids
-        ):
+        if public_allocation_ids(candidate) != allocation_ids:
             raise RuntimeError("Candidate public allocation transfer did not verify")
 
     def rename(self, identifier: str, name: str, *, logical: str, role: str, label: str) -> None:
-        instance = self.get_instance(identifier)
+        instance = self.get_instance(identifier, retain_source=True)
         if self.completed(label) is None:
-
-            def edit(metadata: Any, spec: Any) -> None:
-                metadata.name = name
-                metadata.labels = {**dict(metadata.labels), **self.labels(logical, role)}
-
-            self.update(instance, label, edit)
+            self.mutate(
+                label,
+                compute_requests.rename_instance(instance, name, self.labels(logical, role)),
+            )
         observed = self.get_instance(identifier)
-        if observed.metadata.name != name or any(
-            observed.metadata.labels.get(key) != value
+        labels = dict(observed.labels)
+        if observed.name != name or any(
+            labels.get(key) != value
             for key, value in self.labels(logical, role).items()
         ):
             raise RuntimeError("Replacement logical member publication did not verify")

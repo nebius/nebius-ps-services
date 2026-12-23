@@ -213,10 +213,10 @@ class ProvisioningCommand:
                 ),
             )
 
-        sdk = self.manager._get_client()
+        services = self.manager._get_client()
         child = self.resources()
         receipt = provisioning_execute.execute(
-            sdk, child, self.journal, desired, bootstrap=bootstrap
+            services, child, self.journal, desired, bootstrap=bootstrap
         )
         self.journal.verified(key, receipt)
         targets = {}
@@ -228,7 +228,7 @@ class ProvisioningCommand:
                     raise RuntimeError("Retained gateway identity changed during provisioning")
                 targets[name] = current[1]
         for name in sorted(self.guests):
-            resource = provisioning_receipts.compute(sdk, self.journal, child, name)
+            resource = provisioning_receipts.compute(services, self.journal, child, name)
             target = self.manager._vm_public_ip_from_object(resource)
             if not target:
                 raise RuntimeError("Created gateway has no authoritative public transport")

@@ -3,14 +3,35 @@
 from fastapi import Request
 from starlette.concurrency import run_in_threadpool
 
+from ai_support.model_connections.catalog_commands import ModelCatalogCommands
+from ai_support.model_connections.catalog_routes import install_routes as install_catalog_routes
 from ai_support.model_connections.credential_custody import CustodyRejected, CustodyUncertain
 from ai_support.model_connections.credentials import ModelCredentialCommands, location
 
 
 def install_routes(
-    app, domain, *, approvals, custody, body, query, output, admitted_response, origin
+    app,
+    domain,
+    *,
+    approvals,
+    catalog_approvals,
+    custody,
+    body,
+    query,
+    output,
+    admitted_response,
+    origin,
 ):
     commands = ModelCredentialCommands(domain, approvals, custody, origin)
+    catalog_commands = ModelCatalogCommands(commands, catalog_approvals)
+    install_catalog_routes(
+        app,
+        catalog_commands,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+    )
     tenant_base = "/v1/tenants/{tenant_id}/model-connections"
     project_base = "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections"
 
@@ -124,6 +145,46 @@ def install_routes(
         project_base + "/operations/{id}", operation_id="get_project_model_connection_operation"
     )
     def project_get(request: Request, tenant_id: str, application_project_id: str, id: str):
+        from ai_support.domain import fail
+        from ai_support.model_connections.disablement import authorize_operation
+        from ai_support.model_connections.service import ModelConnections, validate_identity
+
+        query(request)
+        validate_identity(id)
+        with domain.session(request, application_project_id, tenant_id, content=True) as (
+            db,
+            session,
+            _,
+        ):
+            disabled = db.execute(
+                "SELECT record FROM aep.project_model_connection_disablements WHERE tenant_id=%s "
+                "AND application_project_id=%s AND operation_id=%s AND principal_id=%s",
+                (tenant_id, application_project_id, id, session["principal_id"]),
+            ).fetchone()
+            credential = db.execute(
+                "SELECT 1 FROM aep.model_credentials WHERE tenant_id=%s AND owner_key=%s "
+                "AND operation_id=%s AND principal_id=%s",
+                (tenant_id, application_project_id, id, session["principal_id"]),
+            ).fetchone()
+            catalog = db.execute(
+                "SELECT 1 FROM aep.model_catalog_checks WHERE tenant_id=%s AND application_project_id=%s AND operation_id=%s AND principal_id=%s",
+                (tenant_id, application_project_id, id, session["principal_id"]),
+            ).fetchone()
+            if sum(row is not None for row in (disabled, credential, catalog)) > 1:
+                fail(503)
+            if disabled:
+                service = ModelConnections(db, domain, session, application_project_id)
+                authorize_operation(service, request, disabled[0])
+                response = output("ModelConnectionOperation", disabled[0])
+                response.headers["Location"] = location(tenant_id, application_project_id, id)
+                return response
+            if not credential and not catalog:
+                fail(404)
+        if catalog:
+            record, target = catalog_commands.get(request, tenant_id, application_project_id, id)
+            response = output("ModelConnectionOperation", record)
+            response.headers["Location"] = target
+            return response
         return get(request, tenant_id, application_project_id, id)
 
     @app.get(

@@ -20,19 +20,34 @@ import grpc
 import nebius.api.nebius.compute.v1 as compute_v1
 import pytest
 from nebius.aio.service_error import RequestError
+from nebius.aio.token.renewable import OPTION_RENEW_REQUIRED
 from nebius.api.nebius.common.v1.operation_pb2 import Operation
 from nebius.api.nebius.compute.v1.instance_pb2 import Instance
 from nebius.api.nebius.compute.v1.instance_service_pb2 import GetInstanceRequest as WireRequest
 from nebius.base.resolver import Constant
+from tests.sdk_boundary import cloud_client
 
+from nebius_vpngw.agent import tunnel_health_monitor
+from nebius_vpngw.agent.ordinary_cloud_routes import OrdinaryCloudRoutes
+from nebius_vpngw.agent.tunnel_health_monitor import TunnelHealthMonitor
+from nebius_vpngw.agent.vm_ha.runtime import build_identity_bound_client
 from nebius_vpngw.deploy.authority_observation import read_compute
+from nebius_vpngw.deploy.vm_manager import VMManager
 from nebius_vpngw.nebius import sdk as sdk_module
 from nebius_vpngw.nebius.auth import VMHACredentialIdentityError
-from nebius_vpngw.nebius.client import NebiusClient, NebiusClientClosedError
-from nebius_vpngw.nebius.errors import nebius_request_error_code
+from nebius_vpngw.nebius.client import (
+    BearerToken,
+    CliProfile,
+    CredentialsFile,
+    NebiusClient,
+    NebiusClientClosedError,
+)
+from nebius_vpngw.nebius.errors import NebiusReadUnavailable, nebius_request_error_code
 from nebius_vpngw.nebius.identities import CloudOperationId, IdempotencyKey
 from nebius_vpngw.nebius.mutations import MUTATIONS, message_bytes
 from nebius_vpngw.nebius.policy import WORKSTATION_EXACT_READ, ReadPolicy
+from nebius_vpngw.nebius.prepared import PreparedRequest
+from nebius_vpngw.schema import VMHARuntimeBinding, VMHARuntimeNodeBinding
 
 
 class FakeSDK:
@@ -69,18 +84,18 @@ def _private(path: Path) -> Path:
 
 def test_context_manager_releases_the_sdk_exactly_once_and_refuses_reuse() -> None:
     sdk = FakeSDK()
-    with NebiusClient(lambda: sdk) as client:
-        assert client.sdk is sdk
-        compute = client.cloud.compute
+    with cloud_client(sdk) as client:
+        assert not hasattr(client, "sdk") and not hasattr(client, "cloud")
+        compute = client.compute
     assert client.closed and sdk.closes == 1
 
     client.close()
     client.__exit__(None, None, None)
     assert sdk.closes == 1
     with pytest.raises(NebiusClientClosedError):
-        _ = client.sdk
+        _ = client.compute
     with pytest.raises(NebiusClientClosedError):
-        _ = client.cloud
+        _ = client.vpc
     with pytest.raises(NebiusClientClosedError):
         compute.get_instance(instance_id="instance-a")
     with pytest.raises(NebiusClientClosedError):
@@ -89,31 +104,41 @@ def test_context_manager_releases_the_sdk_exactly_once_and_refuses_reuse() -> No
 
 def test_context_manager_releases_on_body_failure_and_keeps_the_body_error() -> None:
     sdk = FakeSDK(close_error=True)
-    with pytest.raises(ValueError, match="body"), NebiusClient(lambda: sdk):
+    with pytest.raises(ValueError, match="body"), cloud_client(sdk):
         raise ValueError("body")
     assert sdk.closes == 1
 
 
 def test_close_failure_is_reported_once_and_never_retried() -> None:
     sdk = FakeSDK(close_error=True)
-    client = NebiusClient(lambda: sdk)
-    with pytest.raises(RuntimeError, match="close detail"):
+    client = cloud_client(sdk)
+    with pytest.raises(RuntimeError, match="Failed to close the Nebius SDK") as error:
         client.close()
+    assert "close detail" not in str(error.value)
+    assert error.value.__suppress_context__
     client.close()
     assert client.closed and sdk.closes == 1
 
 
-def test_constructor_failures_release_whatever_was_built() -> None:
-    with pytest.raises(OSError, match="build"):
-        NebiusClient(lambda: (_ for _ in ()).throw(OSError("build")))
+def test_constructor_failures_release_whatever_was_built(tmp_path: Path) -> None:
+    path = _private(tmp_path / "credentials.json")
+    with (
+        pytest.raises(OSError, match="build"),
+        patch.object(sdk_module, "build_operator_sdk_client", side_effect=OSError("build")),
+    ):
+        NebiusClient.open(CliProfile())
 
     built = FakeSDK()
 
     def reject(_sdk: object) -> None:
         raise VMHACredentialIdentityError("service-account-mismatch")
 
-    with pytest.raises(VMHACredentialIdentityError):
-        NebiusClient(lambda: built, verify=reject)
+    with (
+        pytest.raises(VMHACredentialIdentityError),
+        patch.object(NebiusClient, "_verify", side_effect=reject),
+        patch.object(sdk_module, "build_credentials_file_sdk", return_value=built),
+    ):
+        NebiusClient.open(CredentialsFile(str(path)))
     assert built.closes == 1
 
     interrupted = FakeSDK(close_error=True)
@@ -121,12 +146,16 @@ def test_constructor_failures_release_whatever_was_built() -> None:
     def interrupt(_sdk: object) -> None:
         raise KeyboardInterrupt
 
-    with pytest.raises(KeyboardInterrupt):
-        NebiusClient(lambda: interrupted, verify=interrupt)
+    with (
+        pytest.raises(KeyboardInterrupt),
+        patch.object(NebiusClient, "_verify", side_effect=interrupt),
+        patch.object(sdk_module, "build_credentials_file_sdk", return_value=interrupted),
+    ):
+        NebiusClient.open(CredentialsFile(str(path)))
     assert interrupted.closes == 1
 
     with pytest.raises(RuntimeError, match="synchronous lifecycle"):
-        NebiusClient(lambda: object())
+        cloud_client(object())
 
 
 def test_client_state_holds_no_call_scope_and_repr_holds_no_credentials(
@@ -134,41 +163,65 @@ def test_client_state_holds_no_call_scope_and_repr_holds_no_credentials(
 ) -> None:
     monkeypatch.setenv("NEBIUS_ENDPOINT", "api.example.invalid:443")
     with patch.object(sdk_module, "_sdk", side_effect=lambda **_options: FakeSDK()):
-        client = NebiusClient.for_operator(explicit_token="secret-fixed-token")
+        client = NebiusClient.open(CliProfile(explicit_token="secret-fixed-token"))
     with client:
-        assert set(vars(client)) == {"_sdk", "_closed", "_cloud"}
+        assert client.verified_identity is None
+        assert set(vars(client)) == {
+            "_sdk",
+            "_closed",
+            "_compute",
+            "_iam",
+            "_vpc",
+            "_operations",
+            "_verified_identity",
+        }
         assert "secret-fixed-token" not in repr(client)
         assert repr(client) == "NebiusClient(closed=False)"
+
+
+@pytest.mark.parametrize("source", [CliProfile, BearerToken])
+def test_token_source_repr_omits_explicit_token(source) -> None:
+    assert "sensitive-token" not in repr(source(explicit_token="sensitive-token"))
+
+
+def test_file_source_repr_omits_private_path() -> None:
+    assert "private-file" not in repr(CredentialsFile("/private-file"))
+
+
+def test_unknown_credential_source_cannot_select_an_ambient_identity() -> None:
+    with pytest.raises(TypeError, match="Unsupported Nebius credential source"):
+        NebiusClient.open(None)  # type: ignore[arg-type]
 
 
 # --- gateway credentials ----------------------------------------------------------
 
 
-def test_gateway_client_validates_the_file_and_check_before_building(tmp_path: Path) -> None:
+def test_gateway_client_validates_the_file_and_check_before_building(
+    tmp_path: Path, monkeypatch
+) -> None:
     built: list[FakeSDK] = []
 
     def factory(**_kwargs: object) -> FakeSDK:
         built.append(FakeSDK())
         return built[-1]
 
+    monkeypatch.setattr(sdk_module, "build_credentials_file_sdk", factory)
     loose = tmp_path / "loose.json"
     loose.write_text("{}", encoding="utf-8")
     loose.chmod(0o644)
     with pytest.raises(ValueError, match="private readable regular file"):
-        NebiusClient.for_gateway(str(loose), factory=factory)
+        NebiusClient.open(CredentialsFile(str(loose)))
 
     def changed() -> None:
         raise VMHACredentialIdentityError("file-changed")
 
     path = _private(tmp_path / "credentials.json")
     with pytest.raises(VMHACredentialIdentityError):
-        NebiusClient.for_gateway(str(path), factory=factory, credential_check=changed)
+        NebiusClient.open(CredentialsFile(str(path), credential_check=changed))
     assert built == []
 
 
 def test_gateway_client_proves_identity_with_a_forced_renewal(tmp_path: Path) -> None:
-    from nebius.aio.token.renewable import OPTION_RENEW_REQUIRED
-
     path = _private(tmp_path / "credentials.json")
     built: list[FakeSDK] = []
 
@@ -177,13 +230,18 @@ def test_gateway_client_proves_identity_with_a_forced_renewal(tmp_path: Path) ->
         built.append(FakeSDK())
         return built[-1]
 
-    with NebiusClient.for_gateway(
-        str(path),
-        factory=factory,
-        expected_service_account_id="sa-a",
-        expected_project_id="project-a",
-    ) as client:
-        assert client.sdk is built[0]
+    with (
+        patch("nebius_vpngw.nebius.sdk.build_credentials_file_sdk", side_effect=factory),
+        NebiusClient.open(
+            CredentialsFile(
+                str(path),
+                expected_service_account_id="sa-a",
+                expected_project_id="project-a",
+            )
+        ) as client,
+    ):
+        assert len(built) == 1
+        assert client.verified_identity == ("sa-a", "project-a", "gw")
         (options,) = built[0].whoami_options
         assert options["auth_options"][OPTION_RENEW_REQUIRED] == "true"  # type: ignore[index]
     assert built[0].closes == 1
@@ -191,19 +249,27 @@ def test_gateway_client_proves_identity_with_a_forced_renewal(tmp_path: Path) ->
 
 @pytest.mark.parametrize(
     ("service_account", "project", "reason"),
-    [("sa-other", "project-a", "service-account-mismatch"), ("sa-a", None, "binding-incomplete")],
+    [
+        ("sa-other", "project-a", "service-account-mismatch"),
+        ("sa-a", None, "binding-incomplete"),
+        (None, "project-a", "binding-incomplete"),
+    ],
 )
 def test_gateway_identity_failure_releases_the_sdk(
-    tmp_path: Path, service_account: str, project: str | None, reason: str
+    tmp_path: Path, service_account: str | None, project: str | None, reason: str
 ) -> None:
     path = _private(tmp_path / "credentials.json")
     built = FakeSDK(service_account_id="sa-a")
-    with pytest.raises(VMHACredentialIdentityError) as caught:
-        NebiusClient.for_gateway(
-            str(path),
-            factory=lambda **_kwargs: built,
-            expected_service_account_id=service_account,
-            expected_project_id=project,
+    with (
+        pytest.raises(VMHACredentialIdentityError) as caught,
+        patch("nebius_vpngw.nebius.sdk.build_credentials_file_sdk", return_value=built),
+    ):
+        NebiusClient.open(
+            CredentialsFile(
+                str(path),
+                expected_service_account_id=service_account,
+                expected_project_id=project,
+            )
         )
     assert caught.value.reason == reason and built.closes == 1
 
@@ -330,24 +396,24 @@ def test_fixed_token_expiry_fails_typed_and_redacted_without_switching_identity(
         # A working ambient token and CLI profile exist; neither may replace it.
         monkeypatch.setenv("NEBIUS_IAM_TOKEN", "ambient-working")
         provider.accepted = {"ambient-working", "cli-working"}
-        build = lambda: NebiusClient.for_operator(explicit_token=fixed)  # noqa: E731
+        credentials: CliProfile | BearerToken = CliProfile(explicit_token=fixed)
     else:
         monkeypatch.setenv("NEBIUS_IAM_TOKEN", fixed)
         provider.accepted = {"cli-working"}
-        build = lambda: NebiusClient.for_route_reads(explicit_token=None)  # noqa: E731
+        credentials = BearerToken()
 
     commands, run = _cli_tokens("cli-working")
-    with patch("nebius_vpngw.nebius.auth.subprocess.run", side_effect=run), build() as client:
-        with pytest.raises(RequestError) as caught:
-            client.cloud.compute.get_instance(
-                instance_id="instance-a", policy=WORKSTATION_EXACT_READ
-            )
+    with (
+        patch("nebius_vpngw.nebius.auth.subprocess.run", side_effect=run),
+        NebiusClient.open(credentials) as client,
+    ):
+        with pytest.raises(NebiusReadUnavailable) as caught:
+            client.compute.get_instance(instance_id="instance-a", policy=WORKSTATION_EXACT_READ)
+        assert isinstance(caught.value.__cause__, RequestError)
         assert nebius_request_error_code(caught.value) == "UNAUTHENTICATED"
         # Expiry is permanent for this client; a second read fails the same way.
-        with pytest.raises(RequestError):
-            client.cloud.compute.get_instance(
-                instance_id="instance-a", policy=WORKSTATION_EXACT_READ
-            )
+        with pytest.raises(NebiusReadUnavailable):
+            client.compute.get_instance(instance_id="instance-a", policy=WORKSTATION_EXACT_READ)
 
     assert provider.gets == [fixed, fixed]
     assert commands == [] and provider.mutations == []
@@ -355,8 +421,9 @@ def test_fixed_token_expiry_fails_typed_and_redacted_without_switching_identity(
     assert fixed not in repr(client)
 
 
+@pytest.mark.parametrize("policy", [ReadPolicy(), WORKSTATION_EXACT_READ])
 def test_same_identity_refresh_recovers_a_read_without_any_mutation(
-    provider: Provider, monkeypatch: pytest.MonkeyPatch
+    policy: ReadPolicy, provider: Provider, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("NEBIUS_ENDPOINT", "api.example.invalid:443")
     monkeypatch.setenv("NEBIUS_PROFILE", "operator")
@@ -366,14 +433,14 @@ def test_same_identity_refresh_recovers_a_read_without_any_mutation(
 
     with (
         patch("nebius_vpngw.nebius.auth.subprocess.run", side_effect=run),
-        NebiusClient.for_operator(explicit_token=None) as client,
+        NebiusClient.open(CliProfile()) as client,
     ):
         monkeypatch.setenv("NEBIUS_PROFILE", "someone-else")
-        instance = client.cloud.compute.get_instance(
-            instance_id="instance-a", policy=WORKSTATION_EXACT_READ
+        instance = client.compute.get_instance(
+            instance_id="instance-a", policy=policy
         )
 
-    assert instance.metadata.id == "instance-a"
+    assert instance.id == "instance-a"
     assert provider.gets == ["cli-stale", "cli-fresh"]
     assert provider.mutations == []
     assert [command[command.index("--profile") + 1] for command in commands] == [
@@ -396,14 +463,14 @@ def test_sdk_auth_retry_preserves_mutation_bytes_and_wire_key(
 
     with (
         patch("nebius_vpngw.nebius.auth.subprocess.run", side_effect=run),
-        NebiusClient.for_operator(explicit_token=None) as client,
+        NebiusClient.open(CliProfile()) as client,
     ):
         stop = compute_v1.InstanceServiceClient.stop
         with patch.object(
             compute_v1.InstanceServiceClient, "stop", autospec=True, side_effect=stop
         ) as dispatch:
-            accepted = client.cloud.operations.submit(
-                request, idempotency_key=IdempotencyKey(wire_key), timeout=2
+            accepted = client.operations.submit(
+                PreparedRequest(request), idempotency_key=IdempotencyKey(wire_key), timeout=2
             )
             assert accepted.id == "operation-accepted"
             assert type(accepted.id) is CloudOperationId
@@ -436,14 +503,14 @@ def test_authority_reads_build_a_fresh_service_on_every_attempt(
 
     monkeypatch.setattr(compute_v1, "InstanceServiceClient", CountingService)
     monkeypatch.setenv("NEBIUS_ENDPOINT", "api.example.invalid:443")
-    with NebiusClient.for_operator(explicit_token="fixed-working") as client:
-        instance = client.cloud.compute.get_instance(
+    with NebiusClient.open(CliProfile(explicit_token="fixed-working")) as client:
+        instance = client.compute.get_instance(
             instance_id="instance-a", policy=ReadPolicy(runner=read_compute)
         )
-        assert constructed == [client.sdk] * 3
+        assert len(constructed) == 3 and all(item is constructed[0] for item in constructed)
         assert provider.gets == ["fixed-working"] * 3
 
-    assert instance.metadata.id == "instance-a"
+    assert instance.id == "instance-a"
     assert provider.mutations == []
 
 
@@ -451,9 +518,6 @@ def test_authority_reads_build_a_fresh_service_on_every_attempt(
 
 
 def test_identity_bound_controller_and_rearm_owners_are_clients(tmp_path: Path) -> None:
-    from nebius_vpngw.agent.vm_ha.runtime import build_identity_bound_sdk
-    from nebius_vpngw.schema import VMHARuntimeBinding, VMHARuntimeNodeBinding
-
     path = _private(tmp_path / "credentials.json")
     local = VMHARuntimeNodeBinding.model_construct(
         node_id="node-a", nebius_credentials_path=str(path)
@@ -472,26 +536,24 @@ def test_identity_bound_controller_and_rearm_owners_are_clients(tmp_path: Path) 
         built.append(FakeSDK())
         return built[-1]
 
-    owner = build_identity_bound_sdk(
-        binding=binding,
-        local=local,
-        credential_bundle=SimpleNamespace(revalidate=lambda: None),
-        state_dir=tmp_path,
-        boot_id=None,
-        factory=factory,
-    )
-    assert isinstance(owner, NebiusClient) and owner.sdk is built[0]
+    with patch("nebius_vpngw.nebius.sdk.build_credentials_file_sdk", side_effect=factory):
+        owner = build_identity_bound_client(
+            binding=binding,
+            local=local,
+            credential_bundle=SimpleNamespace(revalidate=lambda: None),
+            state_dir=tmp_path,
+            boot_id=None,
+        )
+    assert isinstance(owner, NebiusClient) and len(built) == 1
     owner.close()
     owner.close()
     assert [sdk.closes for sdk in built] == [1]
 
 
 def test_ordinary_agent_owner_is_a_gateway_client() -> None:
-    from nebius_vpngw.agent.ordinary_cloud_routes import OrdinaryCloudRoutes
-
     routes = OrdinaryCloudRoutes()
-    assert routes.sdk_factory == NebiusClient.for_gateway
-    assert routes.sdk is None
+    assert routes.client_factory == NebiusClient.open
+    assert routes.client is None
 
 
 def test_health_monitor_never_constructs_a_client(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -507,9 +569,6 @@ def test_health_monitor_never_constructs_a_client(monkeypatch: pytest.MonkeyPatc
     ).stdout.strip()
     assert loaded == ""
 
-    from nebius_vpngw.agent import tunnel_health_monitor
-    from nebius_vpngw.agent.tunnel_health_monitor import TunnelHealthMonitor
-
     def forbidden(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("health monitor constructed a Nebius client")
 
@@ -522,8 +581,6 @@ def test_health_monitor_never_constructs_a_client(monkeypatch: pytest.MonkeyPatc
 
 
 def test_command_owners_on_separate_workers_never_share_a_client() -> None:
-    from nebius_vpngw.deploy.vm_manager import VMManager
-
     built: list[FakeSDK] = []
     lock = threading.Lock()
     ready = threading.Barrier(2)
@@ -537,8 +594,8 @@ def test_command_owners_on_separate_workers_never_share_a_client() -> None:
     def worker() -> tuple[object, object]:
         ready.wait(timeout=5)
         with VMManager(project_id="project-a", region="eu-north1") as manager:
-            first = manager._build_sdk_client("eu-north1")
-            assert manager._build_sdk_client("eu-north1") is first
+            first = manager._get_client()
+            assert manager._get_client() is first
             return first, manager._nebius_client
 
     with (
@@ -548,6 +605,7 @@ def test_command_owners_on_separate_workers_never_share_a_client() -> None:
         results = [future.result(timeout=10) for future in [pool.submit(worker) for _ in "ab"]]
 
     assert len(built) == 2
-    assert {id(sdk) for sdk, _owner in results} == {id(sdk) for sdk in built}
+    assert all(first is owner and first.closed for first, owner in results)
+    assert built[0] is not built[1]
     assert results[0][1] is not results[1][1]
     assert [sdk.closes for sdk in built] == [1, 1]

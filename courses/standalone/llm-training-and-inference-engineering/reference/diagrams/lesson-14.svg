@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-14-t fig-14-d" font-family="system-ui, sans-serif">
+<title id="fig-14-t">Two different changes to attention</title>
+<desc id="fig-14-d">Tiled computation. Read smaller tiles and combine their results. Sliding window. Limit which earlier positions a layer can see.</desc>
+<rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Tiled computation</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Read smaller tiles and combine</text>
+<text x="15" y="73" font-size="17" fill="#24343d">their results.</text>
+<rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">Sliding window</text>
+<text x="15" y="144" font-size="17" fill="#24343d">Limit which earlier positions a</text>
+<text x="15" y="165" font-size="17" fill="#24343d">layer can see.</text>
+</svg>

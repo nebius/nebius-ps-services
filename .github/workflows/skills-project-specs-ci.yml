@@ -164,7 +164,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.12.9"
       - name: Prepare isolated template validation
@@ -293,7 +293,7 @@ jobs:
           python -m pip install ruff==0.14.11 -r align-skill/scripts/requirements.txt
 
       - name: Set up native plugin test tools
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
 
@@ -393,6 +393,9 @@ jobs:
           set -euo pipefail
           python -B global-context-management/scripts/check-plugin-manifests.py --catalogs
           python -B install-plugins/scripts/test_install_plugins.py
+          python -B install-plugins/scripts/test_plugin_activation.py
+          python -B install-plugins/scripts/test_plugin_pause.py
+          python -B install-plugins/scripts/test_operator_reports.py
           python -B install-plugins/scripts/test_plugin_payload.py
           python -B install-plugins/scripts/test_plugin_hooks.py
           python -B install-plugins/scripts/test_plugin_hook_socket.py
@@ -408,12 +411,15 @@ jobs:
           python -B global-context-management/scripts/test-claude-roles.py
           python -B worktree/scripts/test-worktree-manager.py WorktreeManagerTest.test_worktree_and_commit_share_selected_agent_lock
           python -B worktree/scripts/test_lead_workflow_install.py
+          python -B worktree/scripts/test_delete_task_worktree.py
           python -B global-context-management/scripts/test_preflight_hook_support.py
           python -B align-skill/scripts/test-validate-skill-structure.py
           python -B align-skill/scripts/test-skill-frontmatter.py
           python -B align-skill/scripts/test-npx-compatibility.py
           python -B align-skill/scripts/test-plugin-packaging.py
           python -B align-skill/scripts/test-skill-evals.py
+          python -B -m unittest discover -s code-review/scripts -p 'test_*.py'
+          ruff check --no-cache code-review
           python -B align-skill/scripts/validate-skill-structure.py --policy repository --agent codex --require-evals .
           python -B align-skill/scripts/validate-skill-structure.py --policy repository --agent claude --require-evals .
           ruff check --no-cache install-plugins/scripts global-context-management/scripts/agent_runtime.py \
@@ -506,12 +512,15 @@ jobs:
           set -euo pipefail
           python -B commit/scripts/test-commit-contract.py
           python -B commit/scripts/test-commit-transaction.py
+          python -B -m unittest discover -s commit/scripts -p 'test_implement*.py'
           python -B commit/scripts/test_pr_publication.py
+          python -B create-pr/scripts/test_pr_description.py
+          python -B worktree/scripts/test_workflow_issue_resolution.py
           python -B commit/scripts/test_transaction_retirement.py
           python -B commit/scripts/test_commit_push_current.py
           python -B -m unittest discover -s publish-release/scripts -p 'test_release_*.py'
           python -B -m unittest discover -s withdraw-release/scripts -p 'test_*.py'
-          python -B implement/scripts/test_implement_contract.py
+          python -B -m unittest discover -s implement/scripts -p 'test_*.py'
           python -B implement-test/scripts/test_verify_implement.py
           python -B implement-test/scripts/test_implement_test_contract.py
           python -B project-agent-instructions/scripts/test_project_agent_instructions.py
@@ -688,7 +697,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Set up Node for pinned skills CLI
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
           package-manager-cache: false

@@ -38,6 +38,11 @@ reasonable, including a complete monorepo diff that spans any number of
 project folders. This skill is for ordinary Git commits, not publishing or
 Agentic SDLC checkpoints.
 
+Before preparation, inspect the full selected checkout from its repository
+root, including staged, unstaged, untracked and shared files. Compare the
+candidate with the task goal. Ask about unexpected independent changes before
+committing them. Stage the complete approved checkout through the transaction.
+
 ## When To Use
 
 - Committing all current local changes on the current branch without pushing.

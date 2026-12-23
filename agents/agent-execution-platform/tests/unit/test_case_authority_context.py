@@ -84,16 +84,24 @@ class Database:
         self.records = fixture.predecessor_records(now=NOW)
         self.inputs = {}
         self.commands = {}
+        self.fences = {}
         self.retry = None
         self.inserted = []
         self.transaction = nullcontext
 
     def execute(self, query, params=()):
+        if isinstance(query, str) and query.startswith("SELECT record FROM aep.case_fences"):
+            value = self.fences.get(params[-1])
+            return Rows([] if value is None else [(value,)])
         query = query if isinstance(query, str) else query.as_string()
         self.queries.append((query, params))
         query = query.replace(chr(34), "")
         if query == "SELECT clock_timestamp()":
             return Rows([(self.now,)])
+        if query.startswith("SELECT idle_expires_at"):
+            return Rows([(self.expires,)])
+        if query.startswith("UPDATE aep.session_activity"):
+            return Rows()
         if query.startswith("SELECT current_setting"):
             return Rows([(None, None, None)])
         if query.startswith("SELECT principal_id,identity_provider_id"):
@@ -177,6 +185,8 @@ class Database:
             self.inserted.append((query, params))
             if query.startswith("INSERT INTO aep.commands("):
                 self.commands[params[2]] = copy.deepcopy(params[-1].obj)
+            if query.startswith("INSERT INTO aep.case_fences("):
+                self.fences[params[2]] = copy.deepcopy(params[-1].obj)
             if query.startswith("INSERT INTO aep.command_inputs("):
                 assert canonical_json(params[-2].obj) == params[-1]
                 self.inputs[params[2]] = copy.deepcopy(params[-2].obj)
@@ -188,6 +198,7 @@ class Database:
                     params[8],
                     params[9],
                 )
+                return Rows([(self.retry[2],)])
             return Rows()
         if query.startswith(
             (
@@ -222,6 +233,7 @@ def context():
     request = Request(
         {
             "type": "http",
+            "method": "POST",
             "headers": [
                 (b"cookie", (COOKIE + "=" + token).encode()),
                 (b"idempotency-key", b"original-authority-retry-123"),
@@ -368,6 +380,39 @@ def test_context_exit_rechecks_database_time(context):
     assert denied.value.status_code == 401
 
 
+@pytest.mark.parametrize("outcome", [409, 410])
+@pytest.mark.parametrize("expired", [False, True])
+def test_receipt_error_needs_active_session_at_publication(context, outcome, expired):
+    domain, db, request, _ = context
+    body = {"command": "example"}
+    digest_value = sha({"operation": "example", "target": "/test", "body": body})
+    db.retry = (
+        "changed" if outcome == 409 else digest_value,
+        201,
+        {},
+        "/original",
+        datetime.now(UTC) - timedelta(hours=1),
+    )
+    with pytest.raises(HTTPException) as denied, domain.session(request, "project-case") as current:
+        if expired:
+            db.now = db.expires
+        domain.lookup_admission(db, current[1], "original-key", "example", "/test", body)
+    assert denied.value.status_code == (401 if expired else outcome)
+    assert (denied.value.headers or {}) == (
+        {"Location": "/original"} if not expired and outcome == 410 else {}
+    )
+
+
+def test_session_does_not_query_again_after_database_failure(context):
+    domain, db, request, _ = context
+    with (
+        pytest.raises(OperationalError, match="transaction aborted"),
+        domain.session_context(request, "project-case"),
+    ):
+        db.now = db.expires
+        raise OperationalError("transaction aborted")
+
+
 def test_reference_closed_round_trip_and_no_mutable_or_token_state(context):
     current = resolve(context).current_session
     value = InitiatingAuthority.from_current_session(current)
@@ -452,7 +497,7 @@ def test_production_reference_is_private_digest_bound_and_replay_never_replaces_
         (b"x-csrf-token", domain.csrf(later).encode()),
     ]
     second, _, repeated = produce(
-        (domain, db, Request({"type": "http", "headers": headers}), later)
+        (domain, db, Request({"type": "http", "method": "POST", "headers": headers}), later)
     )
     assert second == first and repeated == original
     assert len(db.inputs) == 1

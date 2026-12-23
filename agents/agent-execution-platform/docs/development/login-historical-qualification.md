@@ -1,9 +1,10 @@
 # Historical login producer in the current dependency environment
 
-The historical login fixture executes the retained version 1–3 producer using
-the current test interpreter. Adding the workspace custody SDK changed that
-interpreter's dependency inputs. This requires a new, bounded qualification of
-the current caller; it does not amend the earlier login acceptance evidence.
+The historical login fixture runs the original version 1–3 producer with
+the current test interpreter. Its focused checks cover the dependency changes
+for the workspace custody SDK and the package data for Knowledge and Memory
+migrations, human access and the mandatory duty policy. The package data
+change leaves the dependency lock unchanged.
 
 `tests/fixtures/oidc_login/identity.py` contains the one current qualification.
 It requires Python 3.12 and exact hashes for the current `pyproject.toml` and
@@ -19,12 +20,15 @@ was already locked and became a direct dependency. Those facts explain this
 qualification's scope; they do not establish compatibility without the trial.
 
 The retained `historical_v1_3` manifest and sources, `historical_canonical.py`,
-original `inventory.json`, and original test declarations remain unchanged.
-The current `check.py` inventory reader binds the original inventory bytes and
-its original identity-caller row, then requires exactly the reviewed current
-caller bytes for that one row. Every other source hash and mode remains strict.
-It returns the original inventory and case identities, not a regenerated copy.
-There is no alternate historical environment or automatic pin update.
+original `inventory.json` and case identities remain unchanged. The inventory
+reader in `check.py` verifies the original inventory bytes and every original
+row listed in `CURRENT_POSTIMAGES`. For each listed caller, including the
+identity upgrade test, it accepts only the reviewed current bytes and original
+mode. Other rows must match their original hashes and modes. The reader
+returns the original inventory. The reviewed foundation fixture now records
+replica and restart module origins separately so each process can retain its
+own evidence. The primary evidence path stays fixed. Changes require explicit
+review.
 
 ## Focused verification
 
@@ -41,12 +45,13 @@ python -m pytest -q \
 
 The unit tests reject changed dependency inputs, producer or retained source
 bytes, interpreter minors, unsafe input files, changed caller modes, and
-regenerated or extended inventories. The unchanged PostgreSQL tests execute the
-canonical retained producer under `python -I -B`, check preservation through the
-current migration, and independently observe that the malformed sparse snapshot
-is rejected without partial migration. The adjacent retained-contract check
-binds the provider DTOs and sparse producer. The fixture verifies exact ownership
-before deleting its container and volumes during teardown.
+regenerated or extended inventories. The PostgreSQL tests run the retained
+producer under `python -I -B`. The original Application versions 1–3 and
+Knowledge and Memory version 1 must keep their timestamps. Fresh setup and
+upgrade require contiguous Application versions 1–71 and Knowledge and Memory
+versions 1–3 with timestamps. Replay must preserve every row. The tests also
+verify rejection of a malformed sparse snapshot without partial migration.
+The fixture checks ownership before removing its container and volumes.
 
 These checks qualify that historical producer/caller combination against the
 declared current inputs. They are not a new full login acceptance run, an update

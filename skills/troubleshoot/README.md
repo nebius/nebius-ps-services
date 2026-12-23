@@ -1,5 +1,11 @@
 # Troubleshoot Skill
 
+## Using this skill
+
+From the checkout or target where the failure can be investigated, run `$troubleshoot`
+with the failing command and observed result. Repeat the original operation to verify
+the repair at its causal owner.
+
 `troubleshoot` is a causal-investigation and repair skill for difficult software
 and infrastructure failures. It is implicitly invokable, but its activation
 does not expand the authority of the surrounding task.

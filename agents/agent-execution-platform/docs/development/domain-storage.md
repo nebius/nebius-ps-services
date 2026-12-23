@@ -26,7 +26,10 @@ fails closed. Migration preflight validates all three migration identities befor
 each domain commits its own transaction. Each ledger name resolves within the
 `aep` schema, with explicit `aep.` qualification also accepted. Runtime users
 receive only table DML privileges under forced tenant/project RLS. Migration
-ledger replay preserves its existing version and timestamp.
+ledger replay preserves every existing version and timestamp. Knowledge and memory
+ledgers may append their own migrations, including domain-budget version 2; the
+oracle compares complete ledger rows across replay rather than fixing those
+domains to the initial version.
 
 `render_pooler` creates one explicit database mapping and runtime identity per
 PgBouncer instance, with transaction mode, finite client/server limits, no reserve

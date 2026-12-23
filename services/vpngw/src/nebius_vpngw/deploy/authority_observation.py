@@ -8,9 +8,9 @@ from collections.abc import Callable
 from typing import Any, TypeVar
 
 from ..nebius.compute import ComputeReadError, retry_authority_read
+from ..nebius.errors import FailureKind, failure_kind
 from .apply_diagnostics import Failure, ObservationUnavailable
 from .vm_ha_cloud import (
-    nebius_request_error_code_is,
     vm_ha_observation_budget,
     vm_ha_observation_remaining,
 )
@@ -39,19 +39,15 @@ def compute_failure(error: Exception | None, *, attempts: int = 0) -> AuthorityU
         reason = "compute-response-empty"
     elif isinstance(error, TimeoutError):
         reason = "compute-read-timeout"
-    elif isinstance(error, PermissionError):
-        reason = "compute-read-denied"
     else:
-        for code, category in (
-            ("DEADLINE_EXCEEDED", "compute-read-timeout"),
-            ("UNAVAILABLE", "compute-read-unavailable"),
-            ("PERMISSION_DENIED", "compute-read-denied"),
-            ("UNAUTHENTICATED", "compute-read-unauthenticated"),
-            ("NOT_FOUND", "compute-not-found"),
-        ):
-            if nebius_request_error_code_is(error, code):
-                reason = category
-                break
+        reason = {
+            FailureKind.PROVIDER_DEADLINE: "compute-read-timeout",
+            FailureKind.UNAVAILABLE: "compute-read-unavailable",
+            FailureKind.PERMISSION: "compute-read-denied",
+            FailureKind.LOCAL_PERMISSION: "compute-read-denied",
+            FailureKind.AUTHENTICATION: "compute-read-unauthenticated",
+            FailureKind.NOT_FOUND: "compute-not-found",
+        }.get(failure_kind(error), reason)
     return AuthorityUnavailable(reason, attempts=attempts)
 
 

@@ -424,6 +424,20 @@ class Journal:
         ):
             raise ValueError("Replacement transaction authority is invalid")
 
+    def receipt_request_type(self, key: str, record: dict) -> str | None:
+        """The replacement owner's label binding for one of its Cloud receipts.
+
+        Journals of other owners reuse this class for storage only. Unless they
+        bind their own labels, they have none (``None``): their receipts settle
+        only through an approved restoration callback.
+        """
+        if self.schema != SCHEMA:
+            return None
+        # Imported here: replacement_cloud imports this module at load time.
+        from .replacement_cloud import replacement_receipt_type
+
+        return replacement_receipt_type(self.state["transaction"], key, record)
+
     def save(self) -> None:
         if self._lock is None:
             raise RuntimeError("Replacement journal requires its operation lock")

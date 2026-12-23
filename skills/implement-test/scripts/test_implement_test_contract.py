@@ -8,6 +8,17 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ContractTests(unittest.TestCase):
+    def test_commit_links_to_the_registered_contribution_procedure(self):
+        # A repository integration check. Commit is outside the standalone catalog.
+        reference = ROOT.parent / "commit/references/implement-local.md"
+        cleanup = ROOT.parent / "implement/references/worktree-cleanup.md"
+        self.assertIn("](../../commit/references/implement-local.md)", cleanup.read_text())
+        self.assertIn(
+            "](../../implement/references/worktree-cleanup.md"
+            "#stale-registered-contribution-followed-by-current-base-integration)",
+            reference.read_text(),
+        )
+
     def test_docs_separate_source_checks_from_historical_native_evidence(self):
         for name in ("SKILL.md", "README.md", "references/verification-checklist.md"):
             with self.subTest(name=name):

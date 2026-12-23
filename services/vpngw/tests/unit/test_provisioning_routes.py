@@ -7,7 +7,7 @@ from nebius.api.nebius.compute import v1 as compute
 from nebius.api.nebius.vpc import v1 as vpc
 from test_ordinary_route_discovery import scope as scope
 from test_provisioning_journal import operation
-from tests.sdk_boundary import serve
+from tests.sdk_boundary import cloud_client, serve
 
 from nebius_vpngw.apply_approval import digest
 from nebius_vpngw.deploy.apply_command import CommandJournal
@@ -18,31 +18,36 @@ from nebius_vpngw.deploy.provisioning_journal import ProvisioningJournal, reques
 from nebius_vpngw.deploy.provisioning_plan import Reference, Request
 from nebius_vpngw.deploy.provisioning_routes import bind, prepare
 from nebius_vpngw.deploy.replacement_cloud import Cloud
+from nebius_vpngw.nebius.prepared import PreparedRequest
 
 
 def provision():
     allocation = Request.freeze(
         "private",
-        vpc.CreateAllocationRequest(
-            metadata=ResourceMetadata(parent_id="project", name="private"),
-            spec=vpc.AllocationSpec(
-                ipv4_private=vpc.IPv4PrivateAllocationSpec(subnet_id="gateway-subnet")
-            ),
+        PreparedRequest(
+            vpc.CreateAllocationRequest(
+                metadata=ResourceMetadata(parent_id="project", name="private"),
+                spec=vpc.AllocationSpec(
+                    ipv4_private=vpc.IPv4PrivateAllocationSpec(subnet_id="gateway-subnet")
+                ),
+            )
         ),
     )
     instance = Request.freeze(
         "compute",
-        compute.CreateInstanceRequest(
-            metadata=ResourceMetadata(parent_id="project", name="gateway"),
-            spec=compute.InstanceSpec(
-                network_interfaces=[
-                    compute.NetworkInterfaceSpec(
-                        name="eth0",
-                        subnet_id="gateway-subnet",
-                        ip_address=compute.IPAddress(allocation_id="@private"),
-                    )
-                ]
-            ),
+        PreparedRequest(
+            compute.CreateInstanceRequest(
+                metadata=ResourceMetadata(parent_id="project", name="gateway"),
+                spec=compute.InstanceSpec(
+                    network_interfaces=[
+                        compute.NetworkInterfaceSpec(
+                            name="eth0",
+                            subnet_id="gateway-subnet",
+                            ip_address=compute.IPAddress(allocation_id="@private"),
+                        )
+                    ]
+                ),
+            )
         ),
         references=(
             Reference(
@@ -126,7 +131,7 @@ def test_route_derivation_requires_this_commands_successful_creations(
                 ),
             )
             cloud = Cloud(
-                object(), child, operation_scope=child.state["transaction"]["execution_id"]
+                cloud_client(), child, operation_scope=child.state["transaction"]["execution_id"]
             )
             for recipe in requests_from_plan(desired):
                 request = recipe.resolve(

@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import re
 
+from .errors import NebiusResponseError
 
-class OperationIdentityError(RuntimeError):
+
+class OperationIdentityError(NebiusResponseError):
     """An operation response contradicts its accepted identity."""
 
 

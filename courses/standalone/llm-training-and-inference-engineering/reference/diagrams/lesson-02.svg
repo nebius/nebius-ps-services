@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 258" role="img" aria-labelledby="fig-2-t fig-2-d" font-family="system-ui, sans-serif">
+<title id="fig-2-t">From a prompt to three starting representations</title>
+<desc id="fig-2-d">The prompt “Gate opens at” maps to token IDs 14, 6 and 31 in this example. Each ID selects a learned embedding row. A repeated ID selects the same row.</desc>
+<rect x="4" y="6" width="302" height="63" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Text</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Gate opens at</text>
+<path d="M155 71 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="87" width="302" height="63" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="111" font-size="18" font-weight="650" fill="#193f45">Token IDs</text>
+<text x="15" y="133" font-size="17" fill="#24343d">14, 6, 31 in this example</text>
+<path d="M155 152 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="168" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="192" font-size="18" font-weight="650" fill="#193f45">Embedding lookup</text>
+<text x="15" y="214" font-size="17" fill="#24343d">Each ID selects a learned row.</text>
+<text x="15" y="235" font-size="17" fill="#24343d">Repeated IDs reuse that row.</text>
+</svg>

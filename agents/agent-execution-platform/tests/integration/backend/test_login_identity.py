@@ -541,15 +541,19 @@ def identity_authority_schema(database):
     )
 
 
+def assert_current_ledgers(rows):
+    # Independent ordinary migration targets. A missing suffix, gap or
+    # unreviewed successor must fail even if the product inventory also moved.
+    targets = {"application": 71, "knowledge": 3, "memory": 3}
+    assert set(rows) == set(targets)
+    for name, target in targets.items():
+        assert [version for version, _ in rows[name]] == list(range(1, target + 1))
+        assert all(type(version) is int and applied is not None for version, applied in rows[name])
+
+
 def test_v3_current_provider_schema_has_metadata_without_ciphertext(database):
     metadata_schema(database)
-    rows = database.ledger_rows()
-    versions = [row[0] for row in rows["application"]]
-    assert versions[:4] == [1, 2, 3, 4]
-    assert versions == sorted(set(versions))
-    assert all(applied_at is not None for entries in rows.values() for _, applied_at in entries)
-    # TASK-005 may append versions: version4 is required, not necessarily last.
-    assert all([row[0] for row in rows[name]] == [1] for name in ("knowledge", "memory"))
+    assert_current_ledgers(database.ledger_rows())
 
 
 def test_v3_provider_fk_and_four_part_unique_key_remain_exact(database):
@@ -700,6 +704,8 @@ def test_v3_real_historical_upgrade_preserves_declared_rows_and_removes_cipherte
     tenant = declared["tenant_id"]
     before_ledger = database.ledger_rows()
     assert [row[0] for row in before_ledger["application"]] == [1, 2, 3]
+    for name in ("knowledge", "memory"):
+        assert [row[0] for row in before_ledger[name]] == [1]
     assert database.observe(
         "SELECT count(*) FROM information_schema.columns WHERE table_schema='aep' "
         "AND table_name='identity_providers' AND column_name='credential_ciphertext'"
@@ -725,10 +731,9 @@ def test_v3_real_historical_upgrade_preserves_declared_rows_and_removes_cipherte
     database.migrate_current()
     metadata_schema(database)
     after_ledger = database.ledger_rows()
-    assert after_ledger["application"][:3] == before_ledger["application"]
-    assert 4 in [row[0] for row in after_ledger["application"]]
-    assert after_ledger["knowledge"] == before_ledger["knowledge"]
-    assert after_ledger["memory"] == before_ledger["memory"]
+    assert_current_ledgers(after_ledger)
+    for name, original in before_ledger.items():
+        assert after_ledger[name][: len(original)] == original
     assert (
         database.observe(provider_query, (tenant,)),
         database.observe(principal_query, (tenant,)),

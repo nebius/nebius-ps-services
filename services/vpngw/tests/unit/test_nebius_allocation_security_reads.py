@@ -5,11 +5,13 @@ import pytest
 from grpc import StatusCode
 from nebius.aio.service_error import RequestError
 from nebius.api.nebius.vpc import v1 as vpc
+from tests import observed
 
 from nebius_vpngw.nebius.allocations import find_allocation, get_allocation, list_allocations
-from nebius_vpngw.nebius.errors import NebiusIdentityError
+from nebius_vpngw.nebius.errors import NebiusIdentityError, NebiusReadUnavailable
 from nebius_vpngw.nebius.pagination import NebiusPaginationError
 from nebius_vpngw.nebius.policy import WORKSTATION_EXACT_READ, ReadPolicy
+from nebius_vpngw.nebius.reads import metadata_text
 from nebius_vpngw.nebius.security_groups import (
     get_security_group,
     get_security_rule,
@@ -20,7 +22,8 @@ from nebius_vpngw.nebius.security_groups import (
 
 
 def resource(identifier, *, name="gateway", parent="project"):
-    return NS(metadata=NS(id=identifier, name=name, parent_id=parent))
+    """A generated message carrying only the identity these reads verify."""
+    return observed.allocation_message(id=identifier, name=name, parent_id=parent, family=None)
 
 
 def test_allocation_name_is_exact_and_only_typed_not_found_means_absence():
@@ -28,7 +31,7 @@ def test_allocation_name_is_exact_and_only_typed_not_found_means_absence():
     result = find_allocation(
         service, project_id="project", name="gateway", policy=WORKSTATION_EXACT_READ
     )
-    assert result.metadata.id == "allocation"
+    assert result.id == "allocation"
     request = service.get_by_name.call_args.args[0]
     assert isinstance(request, vpc.GetAllocationByNameRequest)
     assert (request.parent_id, request.name) == ("project", "gateway")
@@ -47,7 +50,7 @@ def test_allocation_name_is_exact_and_only_typed_not_found_means_absence():
         find_allocation(
             service, project_id="project", name="gateway", policy=WORKSTATION_EXACT_READ
         )
-    assert failed.value is untyped_failure
+    assert failed.value.__cause__ is untyped_failure
 
 
 @pytest.mark.parametrize(
@@ -70,13 +73,13 @@ def test_exact_vpc_resource_reads_verify_the_id_and_preserve_raw_failure(read, k
 
     unavailable = RequestError(NS(code=StatusCode.PERMISSION_DENIED))
     service.get.side_effect = unavailable
-    with pytest.raises(RequestError) as denied:
+    with pytest.raises(NebiusReadUnavailable) as denied:
         read(service, policy=WORKSTATION_EXACT_READ, **identity)
-    assert denied.value is unavailable
+    assert denied.value.__cause__ is unavailable
 
 
 @pytest.mark.parametrize(
-    ("read", "method", "request_type", "scope", "page_size"),
+    ("read", "method", "request_type", "scope", "page_size", "message"),
     [
         (
             list_allocations,
@@ -84,6 +87,7 @@ def test_exact_vpc_resource_reads_verify_the_id_and_preserve_raw_failure(read, k
             vpc.ListAllocationsRequest,
             {"project_id": "project", "context": "Test allocations"},
             1000,
+            resource,
         ),
         (
             list_security_groups,
@@ -91,6 +95,7 @@ def test_exact_vpc_resource_reads_verify_the_id_and_preserve_raw_failure(read, k
             vpc.ListSecurityGroupsRequest,
             {"project_id": "project", "context": "Test security groups", "page_size": 500},
             500,
+            lambda identifier: observed.security_group_message(id=identifier),
         ),
         (
             list_security_groups_on,
@@ -98,6 +103,7 @@ def test_exact_vpc_resource_reads_verify_the_id_and_preserve_raw_failure(read, k
             vpc.ListSecurityGroupsByNetworkRequest,
             {"network_id": "network"},
             100,
+            lambda identifier: observed.security_group_message(id=identifier),
         ),
         (
             list_security_rules,
@@ -105,21 +111,22 @@ def test_exact_vpc_resource_reads_verify_the_id_and_preserve_raw_failure(read, k
             vpc.ListSecurityRulesRequest,
             {"group_id": "group", "context": "Test security rules", "page_size": 500},
             500,
+            lambda identifier: observed.security_rule_message(id=identifier),
         ),
     ],
 )
 def test_operational_vpc_reads_use_fresh_options_on_every_page_and_fail_closed(
-    read, method, request_type, scope, page_size
+    read, method, request_type, scope, page_size, message
 ):
     unavailable = PermissionError("inventory unavailable")
-    first = NS(items=[resource("first")], next_page_token="next")
-    second = NS(items=[resource("second")], next_page_token="")
+    first = NS(items=[message("first")], next_page_token="next")
+    second = NS(items=[message("second")], next_page_token="")
     request_list = Mock(side_effect=[NS(wait=lambda: first), NS(wait=lambda: second)])
     service = NS(**{method: request_list})
     options = Mock(side_effect=[{"timeout": 2}, {"timeout": 1}])
     policy = ReadPolicy(request_kwargs=options)
 
-    assert [row.metadata.id for row in read(service, policy=policy, **scope)] == [
+    assert [metadata_text(row, "id") for row in read(service, policy=policy, **scope)] == [
         "first",
         "second",
     ]

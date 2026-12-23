@@ -613,7 +613,26 @@ def validate_human_access(load, check, domain):
                 else [{"session": []}]
             )
             check(operation.get("security") == expected_security, "Human route session boundary")
-        if "/credentials" in entry["path"] and entry["method"] not in {"get", "head", "options"}:
+        if entry["operation_id"] == "check_project_model_catalog":
+            # This command selects already-staged material; it does not ingest
+            # a secret merely because its route is beneath /credentials.
+            command = definitions["ProjectModelCatalogCheck"]
+            fields = {"expected_revision", "candidate_digest", "credential_operation_id"}
+            check(
+                entry["method"] == "post"
+                and entry["path"].endswith("/credentials/catalog-checks")
+                and operation.get("x-idempotency") == "API-IDEMPOTENCY"
+                and operation.get("requestBody", {})
+                .get("content", {})
+                .get("application/json", {})
+                .get("schema")
+                == {"$ref": "schemas/domain.schema.json#/$defs/ProjectModelCatalogCheck"}
+                and command.get("additionalProperties") is False
+                and set(command.get("properties", {})) == fields
+                and set(command.get("required", [])) == fields,
+                "Catalog observation metadata command boundary",
+            )
+        elif "/credentials" in entry["path"] and entry["method"] not in {"get", "head", "options"}:
             check(
                 operation.get("x-idempotency") == "CREDENTIAL-INGEST-METADATA-ONLY",
                 "Human secret ingestion persistence",

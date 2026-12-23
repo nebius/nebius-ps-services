@@ -1,5 +1,11 @@
 # AI Stack
 
+## Using this skill
+
+From the project's design directory, run `$ai-stack` with the model duties, latency
+target and deployment constraints. Use the comparison to record a stack decision and its
+qualification tests.
+
 `ai-stack` selects or reviews the AI-specific layers of a system: model access,
 training, inference, agents, durable execution, interoperability, retrieval,
 evaluation, safety, and operations. It starts from workload contracts and the

@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import re
+import runpy
 import subprocess
 import sys
 import tarfile
@@ -18,7 +19,7 @@ from zipfile import ZipFile
 
 PACKAGE = "aep_deployment"
 CHART_RESOURCES: tuple[str, ...] = tuple(
-    "data/charts/aep-foundation/" + name
+    "data/charts/aep/" + name
     for name in (
         "Chart.yaml",
         "values.yaml",
@@ -26,37 +27,23 @@ CHART_RESOURCES: tuple[str, ...] = tuple(
         "README.md",
         "templates/_helpers.tpl",
         "templates/NOTES.txt",
-        "templates/namespaces.yaml",
-        "templates/quotas.yaml",
-        "templates/network-policies.yaml",
-    )
-)
-WORKER_CHART_RESOURCES: tuple[str, ...] = tuple(
-    "data/charts/aep-workers/" + name
-    for name in (
-        "Chart.yaml",
-        "values.yaml",
-        "values.schema.json",
-        "README.md",
-        "templates/_helpers.tpl",
-        "templates/NOTES.txt",
-        "templates/deployment.yaml",
-        "templates/serviceaccount.yaml",
+        "templates/foundation.yaml",
+        "templates/workloads.yaml",
     )
 )
 RESOURCES: tuple[str, ...] = (
+    "py.typed",
     "data/domain.schema.json",
     "data/packaging.schema.json",
     "data/deployment.schema.json",
     "data/deployment-plan.schema.json",
     *CHART_RESOURCES,
-    *WORKER_CHART_RESOURCES,
 )
 
 VERIFY = r"""
 import hashlib, importlib, importlib.metadata, importlib.resources, json, os, pathlib, re, subprocess, sys, tarfile
 from types import MappingProxyType
-package, name, version, resources, runtime_inputs, helm_executable = json.loads(sys.argv[1])
+package, name, version, resources, runtime_inputs, helm_executable, product_inputs = json.loads(sys.argv[1])
 module = importlib.import_module(package)
 locations = list(getattr(module, '__path__', ()))
 if getattr(module, '__file__', None):
@@ -102,24 +89,25 @@ except ValidationError:
 else:
     raise AssertionError('installed complete-plan schema accepted an empty plan')
 profile = {'metadata': {'name': 'smoke', 'owner': 'owner'}, 'spec': {
-    'cluster_binding': 'cluster', 'namespace_bindings': {'control': 'control'},
+    'cluster_binding': 'cluster',
+    'namespace_bindings': {role: role for role in ('control','integrations','data','temporal','observability')},
     'project_execution': {'namespace_prefix': 'aep-project'},
     'installation': {'operators': (), 'kubernetes_sites': ()},
 }}
-instance = dict(instance_id='core', unit_id='core', mode='install',
-    cluster_binding='cluster', namespace='control', release_name='core', owner_id='owner',
-    ownership_evidence_ref=None, release_manifest_digest='a' * 64, artifact_bindings={},
-    values_digest='b' * 64, needs=(), postcondition_ids=(), site_binding_id=None,
-    configuration_digest='c' * 64, build_id=None)
+release = dict(release_instance_id='product', chart_id='chart:aep', profile='central', mode='install',
+    cluster_binding='cluster', namespace='control', release_name='product', owner_id='owner',
+    ownership_evidence_ref=None, artifact_bindings={}, values_digest='b'*64,
+    delivery_owner='helm', delivery_owner_ref='smoke', source=dict(kind='release',artifact_id='chart:aep'),
+    delivery_needs=(), site_binding_id=None, operation_id=None, attempt_id=None)
 result = normalize_owned_resources(profile=profile, deployment_id='smoke',
-    instances=(instance,), cluster_owners={}, observations=None, rendered={
+    releases=(release,), retained_owners=(), cluster_owners={}, observations=None, rendered={
         'kind_scopes': {('', 'v1', 'ConfigMap'): 'Namespaced'},
-        'objects': ({'owner_instance_id': 'core', 'object': {
+        'objects': ({'owner_instance_id': 'product', 'object': {
             'apiVersion': 'v1', 'kind': 'ConfigMap',
             'metadata': {'name': 'settings', 'namespace': 'control'}}},),
     })
 assert result == ({'cluster_binding': 'cluster', 'api_group': '', 'kind': 'ConfigMap',
-    'namespace': 'control', 'name': 'settings', 'owner_instance_id': 'core'},)
+    'namespace': 'control', 'name': 'settings', 'owner_instance_id': 'product', 'owner_kind':'release'},)
 try:
     result[0]['name'] = 'changed'
 except TypeError:
@@ -151,12 +139,15 @@ rejected_profile = subprocess.run(profile_command[:-1] + [str(missing_path)],
     capture_output=True, check=False, timeout=15)
 assert rejected_profile.returncode != 0
 assert not rejected_profile.stdout.strip()
-from aep_deployment.foundation_chart import CHART, compile_foundation_values
+from aep_deployment.product_chart import CHART, compile_product_values
 assert CHART.resolve().is_relative_to(pathlib.Path(sys.prefix).resolve())
+assert not importlib.util.find_spec('aep_deployment.foundation_chart')
+assert not importlib.util.find_spec('aep_deployment.worker_chart')
 helm_env = {'PATH': os.defpath, 'HOME': str(profile_path.parent),
     'HELM_CONFIG_HOME': str(profile_path.parent / 'helm-config'),
     'HELM_CACHE_HOME': str(profile_path.parent / 'helm-cache'),
     'HELM_DATA_HOME': str(profile_path.parent / 'helm-data'),
+    'HELM_PLUGINS': str(profile_path.parent / 'no-plugins'),
     'KUBECONFIG': str(profile_path.parent / 'no-cluster')}
 def helm(*args):
     return subprocess.run([helm_executable, *map(str, args)], env=helm_env,
@@ -165,85 +156,39 @@ helm('package', CHART, '--destination', profile_path.parent)
 archives = list(profile_path.parent.glob('*.tgz'))
 assert len(archives) == 1
 archive = archives[0]
-chart_names = {key.removeprefix('data/charts/aep-foundation/')
-    for key in resources if key.startswith('data/charts/aep-foundation/')}
-assert len(chart_names) == 9
+chart_names = {key.removeprefix('data/charts/aep/') for key in resources if key.startswith('data/charts/aep/')}
+assert len(chart_names) == 8
 with tarfile.open(archive, 'r:gz') as bundle:
     members = bundle.getmembers()
     assert all(member.isfile() for member in members)
     assert len(members) == len(chart_names)
-    assert {member.name for member in members} == {'aep-foundation/' + name for name in chart_names}
+    assert {member.name for member in members} == {'aep/' + name for name in chart_names}
     for member in members:
-        name = member.name.removeprefix('aep-foundation/')
+        name = member.name.removeprefix('aep/')
         if name != 'Chart.yaml':
             assert bundle.extractfile(member).read() == (CHART / name).read_bytes()
 assert helm('show', 'chart', CHART).stdout == helm('show', 'chart', archive).stdout
-foundation_profile = json.loads(profile_path.read_bytes())
-foundation_instance = dict(instance, instance_id='foundation-smoke', unit_id='foundation',
-    cluster_binding=foundation_profile['spec']['cluster_binding'],
-    namespace=foundation_profile['spec']['namespace_bindings']['control'],
-    release_name='smoke-foundation', owner_id=foundation_profile['metadata']['owner'],
-    release_manifest_digest=foundation_profile['spec']['release_manifest_digest'],
-    artifact_bindings={'chart:aep-foundation': hashlib.sha256(archive.read_bytes()).hexdigest()},
-    configuration_digest=foundation_profile['spec']['configuration_digest'])
-values = compile_foundation_values(profile=foundation_profile,
-    deployment_id=foundation_profile['metadata']['name'], instance=foundation_instance)
-assert values.qualified_for_runtime is False
-assert values.sha256 == hashlib.sha256(values.canonical_bytes).hexdigest()
-assert {row['metadata']['namespace']: row['spec']['hard']
-    for row in profile_output['namespace_resource_quotas']} == {
-    row['name']: row['hard'] for row in values.values['namespaces'].values()}
-foundation_instance['values_digest'] = values.sha256
-values_path = profile_path.with_name('foundation-values.json')
-values_path.write_bytes(values.canonical_bytes)
-def render(chart):
-    output = helm('template', foundation_instance['release_name'], chart,
-        '--namespace', foundation_instance['namespace'], '--values', values_path).stdout
-    assert len(output.encode()) <= 128 * 1024
-    docs = ['\n'.join(line for line in doc.splitlines() if not line.startswith('#'))
-        for doc in re.split(r'(?m)^---\s*$', output)]
-    result = [json.loads(doc) for doc in docs if doc.strip()]
-    assert len(result) == 14 and all(type(row) is dict for row in result)
-    return result
-objects = render(CHART)
-assert render(archive) == objects
-namespaces = set(foundation_profile['spec']['namespace_bindings'].values())
-chart_namespaces = namespaces - {foundation_profile['spec']['namespace_bindings']['control']}
-assert {row['kind'] for row in objects} == {'Namespace', 'ResourceQuota', 'NetworkPolicy'}
-for kind in ('Namespace', 'ResourceQuota', 'NetworkPolicy'):
-    rows = [row for row in objects if row['kind'] == kind]
-    expected_namespaces = chart_namespaces if kind == 'Namespace' else namespaces
-    assert len(rows) == len(expected_namespaces)
-    coordinate = 'name' if kind == 'Namespace' else 'namespace'
-    assert {row['metadata'][coordinate] for row in rows} == expected_namespaces
-for row in objects:
-    assert row['metadata']['annotations']['helm.sh/resource-policy'] == 'keep'
-    assert not any(key.startswith('pod-security.kubernetes.io/') for key in row['metadata']['labels'])
-    if row['kind'] == 'ResourceQuota':
-        expected = next(item for item in profile_output['namespace_resource_quotas']
-            if item['metadata']['namespace'] == row['metadata']['namespace'])
-        assert row['apiVersion'] == 'v1' and row['metadata']['name'] == 'aep-foundation-quota'
-        assert row['spec'] == expected['spec']
-    elif row['kind'] == 'NetworkPolicy':
-        assert row['apiVersion'] == 'networking.k8s.io/v1'
-        assert row['metadata']['name'] == 'aep-foundation-default-deny'
-        assert row['spec'] == dict(podSelector={}, policyTypes=['Ingress', 'Egress'], ingress=[], egress=[])
-    else:
-        assert row['apiVersion'] == 'v1'
-def freeze(value):
-    if isinstance(value, dict):
-        return MappingProxyType({key: freeze(child) for key, child in value.items()})
-    if isinstance(value, list):
-        return tuple(map(freeze, value))
-    return value
-normalized = normalize_owned_resources(profile=freeze(foundation_profile),
-    deployment_id=foundation_profile['metadata']['name'], instances=freeze([foundation_instance]),
-    rendered=freeze({'objects': [{'owner_instance_id': foundation_instance['instance_id'], 'object': obj}
-        for obj in objects], 'kind_scopes': {('', 'v1', 'Namespace'): 'Cluster',
-        ('', 'v1', 'ResourceQuota'): 'Namespaced', ('networking.k8s.io', 'v1', 'NetworkPolicy'): 'Namespaced'}}),
-    cluster_owners={(foundation_instance['cluster_binding'], '', 'Namespace', '', name):
-        foundation_instance['instance_id'] for name in chart_namespaces}, observations=None)
-assert len(normalized) == 14
+for index, supplied in enumerate(json.loads(pathlib.Path(product_inputs).read_bytes())):
+    for key in ('raw_manifest','packaging_catalog_bytes','deployment_catalog_bytes'):
+        supplied[key] = supplied[key].encode()
+    values = compile_product_values(**supplied)
+    assert values.qualified_for_runtime is False
+    assert values.sha256 == hashlib.sha256(values.canonical_bytes).hexdigest()
+    current = values.values
+    values_path = profile_path.with_name('product-values-' + str(index) + '.json')
+    values_path.write_bytes(values.canonical_bytes)
+    def render(chart):
+        output = helm('template', current['release_name'], chart,
+            '--namespace', current['release_namespace'], '--values', values_path).stdout
+        docs = ['\n'.join(line for line in doc.splitlines() if not line.startswith('#'))
+            for doc in re.split(r'(?m)^---\s*$', output)]
+        return [json.loads(doc) for doc in docs if doc.strip()]
+    objects = render(CHART)
+    assert objects == render(archive)
+    assert not any(row['kind'] == 'Namespace' for row in objects)
+    assert len(objects) == len(current['workloads']) + (10 if current['profile']=='central' else 0)
+    assert all(row['metadata']['annotations']['aep.nebius.com/release-instance-id'] == current['release_instance_id'] for row in objects)
+    helm('lint', CHART, '--strict', '--values', values_path)
 compiled = compile_runtime_content(profile_bytes=profile_path.read_bytes(),
     release_manifest_bytes=manifest_path.read_bytes(), resource_profile_id='runtime-test')
 assert compiled.qualified_for_runtime is False
@@ -259,82 +204,6 @@ command = [sys.executable, '-I', '-m', 'aep_deployment.foundation', str(profile_
 completed = subprocess.run(command, capture_output=True, check=True, timeout=15)
 assert output_path.read_bytes() == compiled.canonical_bytes
 assert json.loads(completed.stdout) == {'sha256': compiled.sha256, 'qualified_for_runtime': False}
-from aep_deployment.worker_chart import CHART as WORKER_CHART, compile_worker_values
-assert WORKER_CHART.resolve().is_relative_to(pathlib.Path(sys.prefix).resolve())
-worker_manifest = json.loads(manifest_path.read_bytes())
-worker_image = worker_manifest['artifacts'][0]
-worker_image.update(name='aep-backend', artifact_id='artifact:backend-smoke',
-    catalog_id='image:aep-backend', repository='registry.example.invalid/product/aep-backend')
-worker_raw = json.dumps(worker_manifest).encode()
-worker_profile = json.loads(profile_path.read_bytes())
-worker_profile['spec']['release_manifest_digest'] = hashlib.sha256(worker_raw).hexdigest()
-worker_instance = dict(foundation_instance, instance_id='workers-smoke', unit_id='workers',
-    release_name='smoke-workers', build_id='smoke-build',
-    release_manifest_digest=worker_profile['spec']['release_manifest_digest'],
-    artifact_bindings={'image:aep-backend': 'artifact:backend-smoke'})
-worker_values = compile_worker_values(profile=worker_profile,
-    deployment_id=worker_profile['metadata']['name'], instance=worker_instance,
-    release_manifest_bytes=worker_raw, environment_id='smoke-only',
-    resource_profile_id='control-test', service_account_name='smoke-case-worker',
-    issuer_config_map='smoke-public-issuer')
-assert worker_values.qualified_for_runtime is False
-assert worker_values.sha256 == hashlib.sha256(worker_values.canonical_bytes).hexdigest()
-assert worker_values.values['inputs']['artifact_id'] == 'artifact:backend-smoke'
-assert worker_values.values['inputs']['release_manifest_sha256'] == hashlib.sha256(worker_raw).hexdigest()
-helm('package', WORKER_CHART, '--destination', profile_path.parent)
-worker_archives = list(profile_path.parent.glob('aep-workers-*.tgz'))
-assert len(worker_archives) == 1
-worker_archive = worker_archives[0]
-worker_names = {key.removeprefix('data/charts/aep-workers/')
-    for key in resources if key.startswith('data/charts/aep-workers/')}
-assert len(worker_names) == 8
-with tarfile.open(worker_archive, 'r:gz') as bundle:
-    members = bundle.getmembers()
-    assert all(member.isfile() for member in members) and len(members) == 8
-    assert {member.name for member in members} == {'aep-workers/' + name for name in worker_names}
-    for member in members:
-        name = member.name.removeprefix('aep-workers/')
-        if name != 'Chart.yaml':
-            assert bundle.extractfile(member).read() == (WORKER_CHART / name).read_bytes()
-assert helm('show', 'chart', WORKER_CHART).stdout == helm('show', 'chart', worker_archive).stdout
-worker_values_path = profile_path.with_name('worker-values.json')
-worker_values_path.write_bytes(worker_values.canonical_bytes)
-def worker_render(chart):
-    output = helm('template', worker_instance['release_name'], chart,
-        '--namespace', worker_instance['namespace'], '--values', worker_values_path).stdout
-    assert len(output.encode()) <= 128 * 1024
-    docs = ['\n'.join(line for line in doc.splitlines() if not line.startswith('#'))
-        for doc in re.split(r'(?m)^---\s*$', output)]
-    return [json.loads(doc) for doc in docs if doc.strip()]
-worker_objects = worker_render(WORKER_CHART)
-assert worker_render(worker_archive) == worker_objects
-assert len(worker_objects) == 2
-assert {row['kind'] for row in worker_objects} == {'Deployment', 'ServiceAccount'}
-worker_pod = next(row for row in worker_objects if row['kind'] == 'Deployment')['spec']['template']['spec']
-worker_sa = next(row for row in worker_objects if row['kind'] == 'ServiceAccount')
-assert worker_pod['serviceAccountName'] == worker_sa['metadata']['name'] == 'smoke-case-worker'
-assert worker_sa['automountServiceAccountToken'] is False
-assert worker_pod['automountServiceAccountToken'] is False
-assert worker_pod['securityContext'] == {'runAsNonRoot': True, 'runAsUser': 65532,
-    'runAsGroup': 65532, 'seccompProfile': {'type': 'RuntimeDefault'}}
-assert len(worker_pod['containers']) == 1 and 'initContainers' not in worker_pod
-worker_container = worker_pod['containers'][0]
-assert worker_container['image'] == worker_values.values['image']
-assert worker_container['resources'] == worker_values.values['resources']
-assert worker_container['securityContext'] == {'readOnlyRootFilesystem': True,
-    'allowPrivilegeEscalation': False, 'privileged': False, 'capabilities': {'drop': ['ALL']}}
-worker_command = ['/opt/aep/venv/bin/python', '-I', '-B', '-m', 'ai_support.case_worker']
-assert worker_container['command'] == worker_command + ['run']
-assert worker_container['livenessProbe'] == {'exec': {'command': worker_command + ['live']}, 'timeoutSeconds': 2}
-assert worker_container['readinessProbe'] == {'exec': {'command': worker_command + ['ready']}, 'timeoutSeconds': 2}
-assert worker_pod['volumes'] == [
-    {'name': 'aep-worker-identity', 'emptyDir': {'medium': 'Memory', 'sizeLimit': '1Mi'}},
-    {'name': 'aep-worker-trust', 'configMap': {'name': 'smoke-public-issuer',
-        'defaultMode': 292, 'items': [{'key': 'issuer.pem', 'path': 'issuer.pem'}]}}]
-assert worker_container['volumeMounts'] == [
-    {'name': 'aep-worker-identity', 'mountPath': '/run/aep/worker-identity', 'readOnly': False},
-    {'name': 'aep-worker-trust', 'mountPath': '/run/aep/worker-trust/issuer.pem',
-        'subPath': 'issuer.pem', 'readOnly': True}]
 manifest_path.write_bytes(manifest_path.read_bytes() + b' ')
 rejected = subprocess.run(command, capture_output=True, check=False, timeout=15)
 assert rejected.returncode == 2
@@ -434,8 +303,10 @@ def main() -> None:
                 "runtime_templates.py",
                 "foundation.py",
                 "selection.py",
-                "foundation_chart.py",
-                "worker_chart.py",
+                "product_chart.py",
+                "installation_graph.py",
+                "instance_bindings.py",
+                "instance_graph.py",
                 "plan.py",
             ):
                 if (
@@ -511,6 +382,27 @@ def main() -> None:
         manifest_path = temporary / "manifest.json"
         profile_path.write_text(json.dumps(profile))
         manifest_path.write_bytes(raw_manifest)
+        # Fixture preparation runs in the source environment. Verification below
+        # uses only the isolated installed wheel and serialized synthetic inputs.
+        install_fixture = runpy.run_path(str(project / "tests/unit/installation_fixtures.py"))[
+            "fixture"
+        ]
+        product_fixture = runpy.run_path(str(project / "tests/unit/product_chart_fixtures.py"))[
+            "product_request"
+        ]
+        product_cases = []
+        for release_id, sites in (
+            ("product", False),
+            ("application-schema-release", False),
+            ("installation-reservation-release", False),
+            ("site-connector:site-1-release", True),
+        ):
+            case = product_fixture(install_fixture(sites=sites, compile_values=False), release_id)
+            for key in ("raw_manifest", "packaging_catalog_bytes", "deployment_catalog_bytes"):
+                case[key] = case[key].decode()
+            product_cases.append(case)
+        product_path = temporary / "product-inputs.json"
+        product_path.write_text(json.dumps(product_cases))
         payload = json.dumps(
             [
                 PACKAGE,
@@ -519,6 +411,7 @@ def main() -> None:
                 {name: hashlib.sha256(content).hexdigest() for name, content in resources.items()},
                 [str(profile_path), str(manifest_path), str(temporary / "runtime-content.json")],
                 str(helm),
+                str(product_path),
             ]
         )
         run([str(python), "-I", "-c", VERIFY, payload], cwd=temporary, env=env)

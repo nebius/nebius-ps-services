@@ -11,6 +11,8 @@ const names = [
   "NativeIntegrationProfileCreate",
   "NativeIntegrationProfileRevision",
   "NativeIntegrationProfilePage",
+  "NativeResourceCommand",
+  "AdminOperation",
 ] as const;
 export type NativeProfileContracts = Pick<
   components["schemas"],
@@ -114,6 +116,12 @@ function validate<Name extends keyof NativeProfileContracts>(
   canonical(value);
   return value as NativeProfileContracts[Name];
 }
+function quotedComponent(value: string): string {
+  return encodeURIComponent(value).replace(
+    /[!'()*]/g,
+    (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+}
 export function nativeProfilePath(
   scope: NativeProfileScope,
   identity?: string,
@@ -127,8 +135,8 @@ export function nativeProfilePath(
   )
     throw new Error("Invalid native profile path");
   return (
-    `/v1/tenants/${encodeURIComponent(scope.tenant)}/projects/${encodeURIComponent(scope.project)}/native-integration-profiles` +
-    (identity === undefined ? "" : `/${encodeURIComponent(identity)}`)
+    `/v1/tenants/${quotedComponent(scope.tenant)}/projects/${quotedComponent(scope.project)}/native-integration-profiles` +
+    (identity === undefined ? "" : `/${quotedComponent(identity)}`)
   );
 }
 export function nativeProfileConfiguration(
@@ -201,6 +209,8 @@ export function nativeProfileSubmission(
     throw new Error(
       "Create without a connection; retain the existing environment and revision",
     );
+  if (previous && previous.state !== "draft")
+    throw new Error("Disabled native profiles cannot be revised");
   const configuration = validate("NativeIntegrationProfileCreate", {
     target: { kind: fields.targetKind, definition_id: fields.targetDefinition },
     transport: fields.transport,
@@ -244,7 +254,7 @@ export function validateNativeProfile(
     record.application_project_id !== scope.project ||
     !opaqueIdentity(record.profile_id) ||
     (identity !== undefined && record.profile_id !== identity) ||
-    record.state !== "draft" ||
+    !["draft", "disabled"].includes(record.state) ||
     record.qualification_evidence_ref !== null ||
     record.configuration_review_evidence_ref !== null ||
     record.configuration_digest.length !== 64 ||
@@ -287,10 +297,54 @@ export function validateNativeProfileSaved(
   const record = validateNativeProfile(value, scope, identity);
   const configuration = revision ? body.configuration : body;
   if (
+    record.state !== "draft" ||
     record.revision !== (revision ? body.expected_revision + 1 : 1) ||
     JSON.stringify(canonical(nativeProfileConfiguration(record))) !==
       JSON.stringify(canonical(configuration))
   )
     throw new Error("Native profile save response differs");
   return record;
+}
+
+export function nativeProfileDisableCommand(candidate: NativeProfile) {
+  validateNativeProfile(candidate, {
+    tenant: candidate.tenant_id,
+    project: candidate.application_project_id,
+  });
+  if (candidate.state !== "draft")
+    throw new Error("Only a saved never-active draft can be disabled");
+  return Object.freeze(
+    validate("NativeResourceCommand", {
+      expected_revision: candidate.revision,
+    }),
+  );
+}
+
+export function validateNativeProfileDisableOperation(
+  value: unknown,
+  status: number,
+  location: string | null,
+  candidate: NativeProfile,
+  previous?: NativeProfileContracts["AdminOperation"],
+) {
+  const result = validate("AdminOperation", value);
+  const expected = `/v1/tenants/${quotedComponent(candidate.tenant_id)}/agent-administration/administration-operations/${quotedComponent(result.operation_id)}`;
+  if (
+    !opaqueIdentity(result.operation_id) ||
+    status !== (previous ? 200 : 202) ||
+    location !== expected ||
+    result.kind !== "disable_native_resource" ||
+    result.native_resource_kind !== "native_integration_profile" ||
+    result.state !== "succeeded" ||
+    result.blocking_codes.length !== 0 ||
+    result.tenant_id !== candidate.tenant_id ||
+    result.application_project_id !== candidate.application_project_id ||
+    result.resource_id !== candidate.profile_id ||
+    result.environment_id !== candidate.environment_id ||
+    result.expected_revision !== candidate.revision ||
+    (previous &&
+      JSON.stringify(canonical(result)) !== JSON.stringify(canonical(previous)))
+  )
+    throw new Error("Native draft disablement operation differs");
+  return result;
 }

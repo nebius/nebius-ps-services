@@ -2,8 +2,10 @@
 
 import fcntl
 import json
+from unittest.mock import patch
 
 import pytest
+from tests.sdk_boundary import issued
 from tests.unit.test_vm_ha_runtime_ports import _repair_action
 
 from nebius_vpngw.agent.main import VMHAEffectAdapter
@@ -127,22 +129,24 @@ def test_native_handler_shares_repair_deadline_with_cloud_requests(tmp_path, mon
     from nebius_vpngw.agent.vm_ha.runtime import build_runtime_ports
     from nebius_vpngw.deploy.vm_ha_cloud import vm_ha_request_kwargs, wait_vm_ha_operation
 
-    ports = build_runtime_ports(
-        _runtime_config(tmp_path),
-        state_dir=tmp_path / "state",
-        replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_: FakeSDK(),
-        credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _: FakeRouteBackend(),
-        data_plane_factory=FakeDataPlane,
-    )
+    with patch(
+        "nebius_vpngw.nebius.sdk.build_credentials_file_sdk", side_effect=lambda **_: FakeSDK()
+    ):
+        ports = build_runtime_ports(
+            _runtime_config(tmp_path),
+            state_dir=tmp_path / "state",
+            replay_store=MemoryReplayStore(),
+            credential_bundle_factory=_fake_credential_bundle,
+            route_backend_factory=lambda _: FakeRouteBackend(),
+            data_plane_factory=FakeDataPlane,
+        )
     ports.data_plane.state_path = tmp_path / "state" / "data-plane.json"
     observed = []
     operation = Mock(id="operation-deadline")
 
     def handler(_action):
         observed.append(vm_ha_request_kwargs())
-        wait_vm_ha_operation(operation)
+        wait_vm_ha_operation(issued(operation))
 
     ports.data_plane.enter_passive = handler
     deadline = time.monotonic() + 10
@@ -193,15 +197,17 @@ def test_repair_deadline_preserves_only_a_returned_attempt_receipt(tmp_path, exp
     from nebius_vpngw.agent.vm_ha_controller import DataPlaneMode
 
     now, calls, failures = [10.0], [], []
-    ports = build_runtime_ports(
-        _runtime_config(tmp_path),
-        state_dir=tmp_path / "state",
-        replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_: FakeSDK(),
-        credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _: FakeRouteBackend(),
-        data_plane_factory=FakeDataPlane,
-    )
+    with patch(
+        "nebius_vpngw.nebius.sdk.build_credentials_file_sdk", side_effect=lambda **_: FakeSDK()
+    ):
+        ports = build_runtime_ports(
+            _runtime_config(tmp_path),
+            state_dir=tmp_path / "state",
+            replay_store=MemoryReplayStore(),
+            credential_bundle_factory=_fake_credential_bundle,
+            route_backend_factory=lambda _: FakeRouteBackend(),
+            data_plane_factory=FakeDataPlane,
+        )
     ports.peer_runtime.clock = lambda: now[0]
     cloud = replace(
         _owned_cloud(),

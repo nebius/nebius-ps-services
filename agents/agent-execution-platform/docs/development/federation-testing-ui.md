@@ -68,8 +68,8 @@ must remain exact. Existing first activation timestamps cannot change. Historica
 acknowledgements remain valid after their original credentials expire; a separate
 fresh read supplies current status, never the old command response.
 
-The principal/tenant activation marker pauses this client's new federation draft,
-credential, test and activation writes. Authorized reads remain available. Only
+The shared principal/tenant federation-write marker pauses this client's new
+federation draft, credential, test, activation and disablement writes. Authorized reads remain available. Only
 the mounted command can retry its exact original path, body and key within the
 original advertised window. Retry responses do not extend that window. Reads,
 denial, expiry, navigation and remount do not settle uncertainty or reconstruct a
@@ -107,3 +107,7 @@ full publication matching, same-revision rotation, saved-versus-unsaved review,
 retained uncertainty, actual query cancellation on access denial, parent teardown
 and stale handoffs. These are synthetic response tests, separate from the
 producer's actual TLS/PostgreSQL checks and from an actual browser/issuer trial.
+
+[Reviewed disablement](federation-disablement.md#identity-provider-settings) uses
+the same session barrier. Beginning that command invalidates any retained sign-in
+test continuation; a prior redirect does not bypass an unresolved federation write.

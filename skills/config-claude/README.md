@@ -1,5 +1,11 @@
 # Config Claude
 
+## Using this skill
+
+In the Claude environment you intend to configure, run `$config-claude` with the
+settings or hooks you want inspected. Verify the selected home and load the resulting
+configuration in the indicated session.
+
 The native global template includes a compact always-on skill and hook repair
 rule. It routes confirmed encountered defects, including small tasks and
 non-blocking defects, to global-context-management's source-first procedure.

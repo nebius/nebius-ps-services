@@ -13,8 +13,10 @@ import httpx
 
 from ai_support import configuration_review as policy
 from ai_support.contracts import canonical_json
+from ai_support.http_client_custody import AsyncClientOwner
 
 _RESPONSE_BYTES = 1024 * 1024
+_CLEANUP_SECONDS = 5
 _CA_CERTIFICATES = re.compile(
     rb"\s*(?:-----BEGIN CERTIFICATE-----\r?\n[A-Za-z0-9+/=\r\n]+-----END CERTIFICATE-----\s*)+\Z"
 )
@@ -576,6 +578,14 @@ async def _github_snapshot(read, inputs, request_id):
     return result
 
 
+class ReviewCleanupPending(RuntimeError):
+    """Retain the concrete client owner; recovery performs cleanup only."""
+
+    def __init__(self, owner):
+        super().__init__("configuration_review_cleanup_unconfirmed")
+        self.owner = owner
+
+
 @asynccontextmanager
 async def _connection(inputs, reader_credential, tls_ca_pem):
     if (
@@ -604,15 +614,21 @@ async def _connection(inputs, reader_credential, tls_ca_pem):
     )
     started = datetime.now(UTC).isoformat()
     async with asyncio.timeout_at(deadline):
-        async with httpx.AsyncClient(
+        client = httpx.AsyncClient(
             verify=context,
             trust_env=False,
             follow_redirects=False,
             limits=httpx.Limits(max_connections=1, max_keepalive_connections=0),
             headers=headers,
-        ) as client:
+        )
+        owner = AsyncClientOwner(client, cleanup_seconds=_CLEANUP_SECONDS)
+        try:
+            await client.__aenter__()
             read = _Read(client, endpoint, deadline)
             yield read, started
+        finally:
+            if not await owner.close():
+                raise ReviewCleanupPending(owner) from None
 
 
 async def read_configuration_review(

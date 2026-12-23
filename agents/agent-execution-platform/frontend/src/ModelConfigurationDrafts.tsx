@@ -5,6 +5,7 @@ import {
   modelConfigurationIdentity,
   modelConfigurationPath,
   modelConfigurationSubmission,
+  modelConfigurationVersion,
   modelPurposes,
   validateModelConfiguration,
   validateModelConfigurationPage,
@@ -15,14 +16,19 @@ import type {
   ModelConfigurationBody,
   ModelConfigurationContracts,
   ModelConfigurationFields,
+  ModelConfigurationPredecessor,
   ModelConfigurationScope,
+  ModelConfigurationOperationKind,
 } from "./lib/model-configurations";
 import {
+  boundedRetryWindow,
   ContractMismatchError,
   isRetryWindowOpen,
   RequestError,
 } from "./lib/session";
 import type { createSessionClient, RetryWindow } from "./lib/session";
+import { ModelCacheSummary } from "./PromptCaching";
+import { ModelConfigurationOperations } from "./ModelConfigurationOperations";
 
 type Props = {
   client: ReturnType<typeof createSessionClient>;
@@ -31,13 +37,12 @@ type Props = {
   refreshAccess: () => Promise<void>;
 };
 type Pending = {
-  identity: string | null;
-  environment: string;
+  previous?: ModelConfigurationPredecessor;
   path: string;
   body: ModelConfigurationBody;
   key: string;
   retryWindow: RetryWindow | null;
-  resolveCreate?: () => void;
+  resolve?: () => void;
 };
 const labels: [keyof ModelConfigurationFields, string][] = [
   ["environment", "Configuration environment"],
@@ -116,38 +121,55 @@ function ConfigurationPanel({
   const version = useRef(0),
     retryGeneration = useRef(0),
     working = useRef(false);
+  const readEpoch = useRef(crypto.randomUUID());
+  const terminal = useRef(new Map<string, "disabled" | "revoked">());
   const revisions = useRef(
-    new Map<string, { revision: number; digest: string }>(),
+    new Map<string, ReturnType<typeof modelConfigurationVersion>>(),
   );
   const visited = useRef(new Set<string>());
   const uncertain = useSyncExternalStore(client.subscribeCreates, () =>
     client.hasUnconfirmedCreate("model-configuration"),
   );
 
-  function fresh(record: ModelConfiguration, minimum = 0) {
+  function checkBinding(record: ModelConfiguration) {
     const known = revisions.current.get(record.configuration_id);
     if (
-      record.revision < Math.max(minimum, known?.revision ?? 0) ||
-      (record.revision === known?.revision &&
-        record.candidate_digest !== known.digest)
+      known &&
+      (record.environment_id !== known.environment ||
+        (record.revision === known.revision &&
+          (record.candidate_digest !== known.digest ||
+            modelConfigurationVersion(record).settings !== known.settings)))
+    )
+      throw new Error("Conflicting model configuration binding");
+    return known;
+  }
+  function fresh(record: ModelConfiguration, minimum = 0) {
+    const known = checkBinding(record);
+    const stopped = terminal.current.get(record.configuration_id);
+    if (
+      (stopped && record.state !== stopped) ||
+      record.revision < Math.max(minimum, known?.revision ?? 0)
     )
       throw new Error("Older or conflicting model configuration projection");
   }
   function remember(record: ModelConfiguration) {
-    revisions.current.set(record.configuration_id, {
-      revision: record.revision,
-      digest: record.candidate_digest,
-    });
+    if (record.state === "disabled" || record.state === "revoked")
+      terminal.current.set(record.configuration_id, record.state);
+    revisions.current.set(
+      record.configuration_id,
+      modelConfigurationVersion(record),
+    );
   }
   async function readPage(after: string | null) {
     const params = new URLSearchParams({ limit: "50" });
     if (after !== null) params.set("cursor", after);
-    return validateModelConfigurationPage(
-      (await client.query(["model-configurations", after], `${base}?${params}`))
-        .value,
-      scope,
-      after,
+    const response = await client.query(
+      ["model-configurations", readEpoch.current, after],
+      `${base}?${params}`,
     );
+    if (response.status !== 200)
+      throw new Error("Incomplete configuration list");
+    return validateModelConfigurationPage(response.value, scope, after);
   }
   function installPage(
     result: ModelConfigurationContracts["ProjectModelConfigurationPage"],
@@ -163,20 +185,36 @@ function ConfigurationPanel({
     if (after === null) visited.current.clear();
     else visited.current.add(after);
     result.items.forEach(remember);
+    const latest = result.items.find(
+      (item) => item.configuration_id === current?.configuration_id,
+    );
+    if (
+      current &&
+      latest &&
+      (latest.revision !== current.revision ||
+        latest.state !== current.state ||
+        latest.active_revision !== current.active_revision ||
+        latest.credential_generation !== current.credential_generation)
+    ) {
+      setNeedsRefresh({
+        identity: latest.configuration_id,
+        revision: latest.revision,
+      });
+      setMessage(
+        "The saved configuration changed. Refresh its current detail before editing.",
+      );
+    }
     setPage(result);
     setCursor(after);
   }
   async function readCurrent(identity: string, minimum = 0) {
-    const result = validateModelConfiguration(
-      (
-        await client.query(
-          ["model-configuration", identity],
-          modelConfigurationPath(scope, identity),
-        )
-      ).value,
-      scope,
-      identity,
+    const response = await client.query(
+      ["model-configuration", readEpoch.current, identity],
+      modelConfigurationPath(scope, identity),
     );
+    if (response.status !== 200)
+      throw new Error("Incomplete configuration detail");
+    const result = validateModelConfiguration(response.value, scope, identity);
     fresh(result, minimum);
     return result;
   }
@@ -212,6 +250,7 @@ function ConfigurationPanel({
       setUnavailable(true);
       setMessage("");
       revisions.current.clear();
+      terminal.current.clear();
       visited.current.clear();
     });
     const invalidate = () => {
@@ -248,7 +287,7 @@ function ConfigurationPanel({
       !canRead ||
       unavailable ||
       working.current ||
-      (identity !== undefined && pending?.identity === null)
+      (identity !== undefined && pending && !pending.previous)
     )
       return;
     const admitted = ++version.current;
@@ -264,7 +303,8 @@ function ConfigurationPanel({
         if (
           pending &&
           "expected_revision" in pending.body &&
-          record.revision <= pending.body.expected_revision
+          (record.revision <= pending.body.expected_revision ||
+            client.hasUnconfirmedCreate("model-configuration"))
         ) {
           setMessage(
             "The current head does not yet resolve this save. Editing remains paused.",
@@ -279,7 +319,7 @@ function ConfigurationPanel({
         installPage(result, after);
         if (uncertain)
           setMessage(
-            "The create outcome remains unconfirmed. Matching list rows cannot confirm that request.",
+            "The configuration change remains unconfirmed. Matching list rows cannot confirm that request.",
           );
       }
     } catch {
@@ -304,6 +344,33 @@ function ConfigurationPanel({
       }
     }
   }
+  async function refreshOperation(
+    candidate: ModelConfiguration,
+    kind: ModelConfigurationOperationKind,
+  ) {
+    // A terminal operation fences reads begun before its commit, including
+    // query-cache deduplication and detail requests still in flight.
+    version.current += 1;
+    working.current = false;
+    readEpoch.current = crypto.randomUUID();
+    if (kind === "disable")
+      installCurrent({
+        ...candidate,
+        state: "disabled",
+        blocking_codes: ["configuration_disabled"],
+      });
+    else {
+      // The immutable validation receipt describes its original revision only.
+      // Refresh the head without inventing a state change or regressing it.
+      setNeedsRefresh({
+        identity: candidate.configuration_id,
+        revision: candidate.revision,
+      });
+      setFields(null);
+      setReview(false);
+    }
+    await load(null, candidate.configuration_id);
+  }
   function start() {
     if (
       !canManage ||
@@ -327,7 +394,9 @@ function ConfigurationPanel({
       pending ||
       needsRefresh ||
       working.current ||
-      (!current && uncertain)
+      uncertain ||
+      current?.state === "disabled" ||
+      current?.state === "revoked"
     )
       return;
     try {
@@ -345,18 +414,19 @@ function ConfigurationPanel({
       !canManage ||
       unavailable ||
       working.current ||
+      (!retry && client.hasUnconfirmedCreate("model-configuration")) ||
       (retry && !isRetryWindowOpen(request.retryWindow))
     )
       return;
-    if (request.identity === null && !retry) {
+    if (!retry) {
       try {
         request = {
           ...request,
-          resolveCreate: client.beginCreate("model-configuration"),
+          resolve: client.beginCreate("model-configuration"),
         };
       } catch {
         setMessage(
-          "An earlier create is still unconfirmed. New configurations remain paused.",
+          "An earlier configuration change is still unconfirmed. New writes remain paused.",
         );
         return;
       }
@@ -375,17 +445,24 @@ function ConfigurationPanel({
         request.key,
       );
       retryWindow =
-        retryEpoch === retryGeneration.current ? response.retryWindow : null;
+        retryEpoch === retryGeneration.current
+          ? boundedRetryWindow(request.retryWindow, response.retryWindow)
+          : null;
+      if (response.status !== 200)
+        throw new Error("Incomplete configuration save");
       const saved = validateModelConfigurationSaved(
         response.value,
         scope,
         request.body,
-        request.environment,
-        request.identity ?? undefined,
+        request.previous,
       );
+      const known = checkBinding(saved);
       // Resolve only this operation, even if its editor has left the scope.
-      request.resolveCreate?.();
+      request.resolve?.();
       if (version.current !== admitted) return;
+      // Keep the confirmed revision floor across failed detail reads. A replay
+      // can be older than a head already observed while the save was pending.
+      if (!known || known.revision < saved.revision) remember(saved);
       setPending(null);
       setReview(false);
       setFields(null);
@@ -421,8 +498,8 @@ function ConfigurationPanel({
         !retry &&
         (error instanceof ContractMismatchError ||
           (error instanceof RequestError &&
-            [401, 403, 413, 422].includes(error.status ?? 0)));
-      if (initialDenial) request.resolveCreate?.();
+            [400, 401, 403, 404, 409, 413, 422].includes(error.status ?? 0)));
+      if (initialDenial) request.resolve?.();
       if (version.current !== admitted) return;
       if (
         error instanceof RequestError &&
@@ -439,11 +516,11 @@ function ConfigurationPanel({
       if (error instanceof RequestError) {
         if (error.status !== null && error.status >= 400 && error.status < 500)
           retryWindow = null;
-        else if (
-          error.retryWindow !== null &&
-          retryEpoch === retryGeneration.current
-        )
-          retryWindow = error.retryWindow;
+        else if (retryEpoch === retryGeneration.current)
+          retryWindow = boundedRetryWindow(
+            request.retryWindow,
+            error.retryWindow,
+          );
       }
       if (retryEpoch !== retryGeneration.current) retryWindow = null;
       setPending({ ...request, retryWindow });
@@ -466,6 +543,9 @@ function ConfigurationPanel({
       pending ||
       needsRefresh ||
       !canManage ||
+      uncertain ||
+      current?.state === "disabled" ||
+      current?.state === "revoked" ||
       working.current
     )
       return;
@@ -473,8 +553,7 @@ function ConfigurationPanel({
       const body = modelConfigurationSubmission(fields, current ?? undefined);
       void submit(
         {
-          identity: current?.configuration_id ?? null,
-          environment: fields.environment,
+          previous: current ?? undefined,
           path: current
             ? `${modelConfigurationPath(scope, current.configuration_id)}/revisions`
             : base,
@@ -507,9 +586,13 @@ function ConfigurationPanel({
     !canManage ||
     Boolean(pending) ||
     Boolean(needsRefresh) ||
-    (!current && uncertain);
+    uncertain ||
+    current?.state === "disabled" ||
+    current?.state === "revoked";
   const refreshIdentity =
-    needsRefresh?.identity ?? pending?.identity ?? current?.configuration_id;
+    needsRefresh?.identity ??
+    pending?.previous?.configuration_id ??
+    current?.configuration_id;
   return (
     <section
       className="model-configurations"
@@ -534,8 +617,8 @@ function ConfigurationPanel({
           {message && <p role="status">{message}</p>}
           {uncertain && !pending && (
             <p role="status">
-              An earlier configuration create is still unconfirmed. New
-              configurations are paused in this project.
+              An earlier configuration change is still unconfirmed. New
+              configuration writes are paused in this project.
             </p>
           )}
           {!canRead && (
@@ -647,14 +730,7 @@ function ConfigurationPanel({
                   ? "Not checked"
                   : "Qualified"}
               </p>
-              <p>
-                Prompt caching:{" "}
-                {current.cache_options.state === "unavailable"
-                  ? "Not checked"
-                  : current.cache_options.state === "not_applicable"
-                    ? "Not applicable"
-                    : "Available"}
-              </p>
+              <ModelCacheSummary model={current} />
               {current.active_revision !== null && (
                 <p>
                   Active predecessor: revision {current.active_revision}. A new
@@ -666,6 +742,19 @@ function ConfigurationPanel({
                   <li key={code}>{code.replaceAll("_", " ")}</li>
                 ))}
               </ul>
+              <ModelConfigurationOperations
+                key={current.configuration_id}
+                candidate={current}
+                session={session}
+                client={client}
+                blocked={
+                  busy ||
+                  unavailable ||
+                  Boolean(pending) ||
+                  Boolean(needsRefresh)
+                }
+                onConfirmed={refreshOperation}
+              />
             </article>
           )}
           {fields && (

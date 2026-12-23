@@ -1,6 +1,6 @@
 interface:
   display_name: "Create Branch"
-  short_description: "Start a fresh branch from the current remote default"
-  default_prompt: "Use $create-branch to update the local default and switch to a new unique branch safely."
+  short_description: "Start a task in an independent Git worktree"
+  default_prompt: "Use $create-branch to create a new independent task worktree from the current remote default."
 policy:
   allow_implicit_invocation: false

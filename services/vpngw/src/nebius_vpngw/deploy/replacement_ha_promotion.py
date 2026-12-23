@@ -6,7 +6,6 @@ import time
 
 from .. import cli
 from ..agent.vm_ha.progress import planned_request_fingerprint
-from ..nebius.services import CloudServices
 from .replacement import Journal, digest
 from .replacement_cloud import Cloud
 from .replacement_ha_runtime import Runtime
@@ -81,7 +80,7 @@ def promote(ports, journal: Journal, *, effect_id: str) -> None:
 
     def cloud():
         try:
-            sdk_cloud = Cloud(ports.sdk, journal)
+            sdk_cloud = Cloud(ports.services, journal)
             observations = {
                 member.role: compute_observation(
                     member.compute_id, sdk_cloud.get_instance(member.compute_id)
@@ -89,7 +88,7 @@ def promote(ports, journal: Journal, *, effect_id: str) -> None:
                 for member in members
             }
             by_role = {member.role: member for member in members}
-            allocation = CloudServices.over(ports.sdk).vpc.get_allocation(
+            allocation = ports.services.vpc.get_allocation(
                 allocation_id=binding.shared_allocation_id,
                 policy=VM_HA_EXACT_READ,
             )

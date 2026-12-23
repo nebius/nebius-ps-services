@@ -2,7 +2,7 @@ import base64
 import json
 
 import pytest
-from tests.support import REQUEST_ID, MemoryStore, admitted
+from tests.support import REQUEST_ID, MemoryStore, accepted_execution, admitted
 
 from github_ai_automation import controller, events, publication
 from github_ai_automation.contracts import Blocked, Candidate
@@ -90,9 +90,12 @@ def test_renamed_release_fragment_cannot_escape_immutability(monkeypatch):
         publication.read_fragments(API(), "a" * 40, "b" * 40, "vpngw")
 
 
-def test_report_mode_cannot_publish_an_earlier_repair(candidate, tmp_path, monkeypatch):
+@pytest.mark.parametrize("changed", [False, True])
+def test_report_mode_cannot_publish_an_earlier_repair(candidate, tmp_path, monkeypatch, changed):
     writes = []
     monkeypatch.setenv("AI_AUTOMATION_PR_REVIEW", "report")
+    discussion = {"review": {"decision": None, "threads": []}}
+    monkeypatch.setattr("github_ai_automation.review_context.decisions", lambda *_: discussion)
     monkeypatch.setattr(
         events,
         "completed_run",
@@ -125,7 +128,11 @@ def test_report_mode_cannot_publish_an_earlier_repair(candidate, tmp_path, monke
 
     store = MemoryStore()
     admitted(store, candidate)
-    with pytest.raises(Blocked, match="REQUEST_CAPABILITY_DENIED"):
+    accepted_execution(store, candidate, 10, discussion)
+    if changed:
+        discussion["review"]["decision"] = "CHANGES_REQUESTED"
+    reason = "REVIEW_DECISIONS_CHANGED" if changed else "REQUEST_CAPABILITY_DENIED"
+    with pytest.raises(Blocked, match=reason):
         events.continue_run(API(), store, tmp_path, 10)
     assert writes == []
 

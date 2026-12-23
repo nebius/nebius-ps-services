@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
+from tests.support import engineering
 
 from github_ai_automation.contracts import Blocked, Review
 from github_ai_automation.evaluation import assess
@@ -67,6 +68,7 @@ def test_shared_evaluator_orders_meaningfulness_before_review(meaningful, tmp_pa
         def agent(self, *_):
             calls.append("review")
             return Review(
+                assessment=engineering(),
                 verdict="pass",
                 findings=[],
                 reviewed_paths=[],
@@ -87,7 +89,9 @@ def test_shared_evaluator_orders_meaningfulness_before_review(meaningful, tmp_pa
 
 def test_shadow_workflow_has_no_production_authority_or_subscriber():
     root = Path(__file__).resolve().parents[3]
-    workflow = (root / "github-ai-automation/deployment/workflows/github-ai-qualification.yml.template").read_text()
+    workflow = (
+        root / "github-ai-automation/deployment/workflows/github-ai-qualification.yml.template"
+    ).read_text()
     import yaml
 
     shadow = json.dumps(yaml.safe_load(workflow)["jobs"]["shadow"])
@@ -100,7 +104,9 @@ def test_shadow_workflow_has_no_production_authority_or_subscriber():
         "process-pr",
     ]:
         assert forbidden not in shadow
-    continuation = (root / "github-ai-automation/deployment/workflows/github-ai-continuation.yml.template").read_text()
+    continuation = (
+        root / "github-ai-automation/deployment/workflows/github-ai-continuation.yml.template"
+    ).read_text()
     assert '"GitHub AI qualification"' not in continuation
     assert "qualification-shadow-" in workflow
 

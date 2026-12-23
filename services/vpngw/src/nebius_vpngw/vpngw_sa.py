@@ -9,12 +9,19 @@ from typing import Literal
 
 from .deploy.vm_ha_cloud import (
     VM_HA_EXACT_READ,
-    nebius_request_error_code_is,
     wait_vm_ha_operation,
 )
 from .nebius import auth, iam
-from .nebius.client import NebiusClient
-from .nebius.mutations import MutationRequest, message_digest
+from .nebius.client import CliProfile, NebiusClient
+from .nebius.errors import FailureKind, failure_kind
+from .nebius.observations import (
+    ObservedAccessPermit,
+    ObservedGroup,
+    ObservedGroupMembership,
+    ObservedServiceAccount,
+)
+from .nebius.prepared import PreparedRequest
+from .nebius.services import CloudServices
 
 if t.TYPE_CHECKING:
     from .deploy.replacement_cloud import Cloud
@@ -63,7 +70,7 @@ def _init_client(
     del tenant_id, project_id, region_id
     try:
         explicit_token = os.environ.get("NEBIUS_IAM_TOKEN") or None
-        return NebiusClient.for_operator(explicit_token=explicit_token)
+        return NebiusClient.open(CliProfile(explicit_token=explicit_token))
     except Exception as error:  # pragma: no cover - runtime import/config guard
         raise RuntimeError(
             "Failed to initialize the Nebius SDK with operator credentials; refresh "
@@ -71,39 +78,35 @@ def _init_client(
         ) from error
 
 
-def _wait_operation(client: NebiusClient, request: MutationRequest) -> None:
+def _wait_operation(client: CloudServices, request: PreparedRequest) -> None:
     """Resolve submission with SDK defaults, then apply the bounded HA wait."""
-    operation = client.cloud.operations.submit(request)
+    operation = client.operations.submit(request)
     wait_vm_ha_operation(operation)
 
 
 def _is_already_exists_error(error: Exception) -> bool:
-    return nebius_request_error_code_is(error, "ALREADY_EXISTS")
-
-
-def _resource_identity(resource: t.Any) -> tuple[str, str, str]:
-    metadata = getattr(resource, "metadata", None)
-    return (
-        str(getattr(metadata, "id", "") or ""),
-        str(getattr(metadata, "parent_id", "") or ""),
-        str(getattr(metadata, "name", "") or ""),
-    )
+    return failure_kind(error) is FailureKind.ALREADY_EXISTS
 
 
 def _require_named_identity(
-    resource: t.Any,
+    resource: ObservedServiceAccount | ObservedGroup | None,
     *,
     kind: str,
     project_id: str,
     expected_name: str,
     ownership_labels: t.Mapping[str, str] | None = None,
 ) -> str:
-    resource_id, parent_id, name = _resource_identity(resource)
-    if not resource_id or parent_id != project_id or name != expected_name:
+    if (
+        resource is None
+        or not resource.id
+        or resource.parent_id != project_id
+        or resource.name != expected_name
+    ):
+        # An absent reread is an empty identity, as every other mismatch.
         raise RuntimeError(f"{kind} identity did not reread exactly")
+    resource_id = resource.id
     if ownership_labels is not None:
-        labels = dict(getattr(getattr(resource, "metadata", None), "labels", {}) or {})
-        if labels != dict(ownership_labels):
+        if dict(resource.labels) != dict(ownership_labels):
             raise RuntimeError(f"{kind} has foreign or incomplete ownership metadata")
     return resource_id
 
@@ -171,11 +174,11 @@ def inspect_vm_ha_service_account_identity(
     client = client_factory(tenant_id, project_id, region_id)
     try:
         service_account = _read_named_resource(
-            lambda: client.cloud.iam.find_service_account(project_id, sa_name),
+            lambda: client.iam.find_service_account(project_id, sa_name),
             failure_message="Failed to read the managed VM-HA Service Account",
         )
         group = _read_named_resource(
-            lambda: client.cloud.iam.find_group(project_id, sa_name),
+            lambda: client.iam.find_group(project_id, sa_name),
             failure_message="Failed to read the managed VM-HA Service Account group",
         )
 
@@ -216,14 +219,14 @@ def inspect_vm_ha_service_account_identity(
         membership_action: Literal["create", "reuse"] = "create"
         permit_action: Literal["create", "reuse"] = "create"
         if group_id is not None:
-            member_ids = client.cloud.iam.list_group_member_ids(group_id)
+            member_ids = client.iam.list_group_member_ids(group_id)
             if member_ids:
                 if service_account_id is None or member_ids != (service_account_id,):
                     raise RuntimeError(
                         "managed VM-HA Service Account group has foreign or duplicate members"
                     )
                 membership_action = "reuse"
-            access_permits = client.cloud.iam.list_access_permits(group_id)
+            access_permits = client.iam.list_access_permits(group_id)
             if access_permits:
                 if access_permits != ((project_id, "editor"),):
                     raise RuntimeError(
@@ -251,14 +254,14 @@ def inspect_vm_ha_service_account_identity(
 
 
 def _ensure_service_account(
-    client: NebiusClient,
+    client: CloudServices,
     project_id: str,
     name: str,
     *,
     ownership_labels: t.Mapping[str, str] | None = None,
 ) -> str:
     try:
-        existing = client.cloud.iam.find_service_account(project_id, name)
+        existing = client.iam.find_service_account(project_id, name)
     except Exception as error:
         raise RuntimeError("Failed to read the requested Service Account") from error
     if existing is not None:
@@ -283,7 +286,7 @@ def _ensure_service_account(
             raise RuntimeError("Failed to create the requested Service Account") from error
 
     try:
-        current = client.cloud.iam.find_service_account(project_id, name)
+        current = client.iam.find_service_account(project_id, name)
     except Exception as error:
         raise RuntimeError("Created Service Account could not be reread") from error
     return _require_named_identity(
@@ -296,14 +299,14 @@ def _ensure_service_account(
 
 
 def _ensure_group(
-    client: NebiusClient,
+    client: CloudServices,
     project_id: str,
     name: str,
     *,
     ownership_labels: t.Mapping[str, str] | None = None,
 ) -> str:
     try:
-        existing = client.cloud.iam.find_group(project_id, name)
+        existing = client.iam.find_group(project_id, name)
     except Exception as error:
         raise RuntimeError("Failed to read the dedicated Service Account group") from error
     if existing is not None:
@@ -323,7 +326,7 @@ def _ensure_group(
             raise RuntimeError("Failed to create the dedicated Service Account group") from error
 
     try:
-        current = client.cloud.iam.find_group(project_id, name)
+        current = client.iam.find_group(project_id, name)
     except Exception as error:
         raise RuntimeError("Created Service Account group could not be reread") from error
     return _require_named_identity(
@@ -335,8 +338,8 @@ def _ensure_group(
     )
 
 
-def _ensure_exact_group_membership(client: NebiusClient, group_id: str, member_id: str) -> None:
-    members = client.cloud.iam.list_group_member_ids(group_id)
+def _ensure_exact_group_membership(client: CloudServices, group_id: str, member_id: str) -> None:
+    members = client.iam.list_group_member_ids(group_id)
     if members == (member_id,):
         return
     if members:
@@ -347,13 +350,13 @@ def _ensure_exact_group_membership(client: NebiusClient, group_id: str, member_i
     except Exception as error:
         if not _is_already_exists_error(error):
             raise RuntimeError("Failed to create the Service Account group membership") from error
-    if client.cloud.iam.list_group_member_ids(group_id) != (member_id,):
+    if client.iam.list_group_member_ids(group_id) != (member_id,):
         raise RuntimeError("Service Account group membership did not reread exactly")
 
 
-def _ensure_exact_project_permit(client: NebiusClient, group_id: str, project_id: str) -> None:
+def _ensure_exact_project_permit(client: CloudServices, group_id: str, project_id: str) -> None:
     expected = ((project_id, "editor"),)
-    permits = client.cloud.iam.list_access_permits(group_id)
+    permits = client.iam.list_access_permits(group_id)
     if permits == expected:
         return
     if permits:
@@ -364,12 +367,12 @@ def _ensure_exact_project_permit(client: NebiusClient, group_id: str, project_id
     except Exception as error:
         if not _is_already_exists_error(error):
             raise RuntimeError("Failed to create the reviewed project access permit") from error
-    if client.cloud.iam.list_access_permits(group_id) != expected:
+    if client.iam.list_access_permits(group_id) != expected:
         raise RuntimeError("Reviewed project access permit did not reread exactly")
 
 
 def _reconcile_planned_service_account(
-    client: NebiusClient,
+    client: CloudServices,
     plan: VMHAIAMReconciliationPlan,
     *,
     cloud: Cloud | None = None,
@@ -377,7 +380,7 @@ def _reconcile_planned_service_account(
     completed = cloud.completed("service-account") if cloud is not None else None
     labels = dict(plan.ownership_labels)
     current = _read_named_resource(
-        lambda: client.cloud.iam.find_service_account(plan.project_id, plan.service_account_name),
+        lambda: client.iam.find_service_account(plan.project_id, plan.service_account_name),
         failure_message="Failed to reread the managed VM-HA Service Account",
     )
     if plan.service_account_action == "reuse" or completed is not None:
@@ -406,7 +409,7 @@ def _reconcile_planned_service_account(
     else:
         completed = cloud.mutate("service-account", request)
     created = _read_named_resource(
-        lambda: client.cloud.iam.find_service_account(plan.project_id, plan.service_account_name),
+        lambda: client.iam.find_service_account(plan.project_id, plan.service_account_name),
         failure_message="Created managed VM-HA Service Account could not be reread",
     )
     if created is None:
@@ -424,7 +427,7 @@ def _reconcile_planned_service_account(
 
 
 def _reconcile_planned_group(
-    client: NebiusClient,
+    client: CloudServices,
     plan: VMHAIAMReconciliationPlan,
     *,
     cloud: Cloud | None = None,
@@ -432,7 +435,7 @@ def _reconcile_planned_group(
     completed = cloud.completed("group") if cloud is not None else None
     labels = dict(plan.ownership_labels)
     current = _read_named_resource(
-        lambda: client.cloud.iam.find_group(plan.project_id, plan.service_account_name),
+        lambda: client.iam.find_group(plan.project_id, plan.service_account_name),
         failure_message="Failed to reread the managed VM-HA Service Account group",
     )
     if plan.group_action == "reuse" or completed is not None:
@@ -456,7 +459,7 @@ def _reconcile_planned_group(
     else:
         completed = cloud.mutate("group", request)
     created = _read_named_resource(
-        lambda: client.cloud.iam.find_group(plan.project_id, plan.service_account_name),
+        lambda: client.iam.find_group(plan.project_id, plan.service_account_name),
         failure_message="Created managed VM-HA Service Account group could not be reread",
     )
     if created is None:
@@ -474,7 +477,7 @@ def _reconcile_planned_group(
 
 
 def _reconcile_planned_membership(
-    client: NebiusClient,
+    client: CloudServices,
     plan: VMHAIAMReconciliationPlan,
     *,
     group_id: str,
@@ -483,15 +486,15 @@ def _reconcile_planned_membership(
 ) -> None:
     request = iam.create_membership_request(group_id, service_account_id)
     completed = cloud.completed("membership") if cloud is not None else None
-    members = client.cloud.iam.list_group_member_ids(group_id)
+    members = client.iam.list_group_member_ids(group_id)
     if plan.membership_action == "reuse" or completed is not None:
         if members != (service_account_id,):
             raise RuntimeError("managed VM-HA group membership changed after approval")
         if completed is not None:
             _verify_created_iam_edge(
-                client.cloud.iam.get_group_membership(completed, policy=VM_HA_EXACT_READ),
+                client.iam.get_group_membership(completed, policy=VM_HA_EXACT_READ),
                 group_id,
-                request.spec,
+                request,
             )
         return
     if members:
@@ -501,16 +504,16 @@ def _reconcile_planned_membership(
     else:
         completed = cloud.mutate("membership", request)
         _verify_created_iam_edge(
-            client.cloud.iam.get_group_membership(completed, policy=VM_HA_EXACT_READ),
+            client.iam.get_group_membership(completed, policy=VM_HA_EXACT_READ),
             group_id,
-            request.spec,
+            request,
         )
-    if client.cloud.iam.list_group_member_ids(group_id) != (service_account_id,):
+    if client.iam.list_group_member_ids(group_id) != (service_account_id,):
         raise RuntimeError("managed VM-HA group membership did not reread exactly")
 
 
 def _reconcile_planned_permit(
-    client: NebiusClient,
+    client: CloudServices,
     plan: VMHAIAMReconciliationPlan,
     *,
     group_id: str,
@@ -519,15 +522,15 @@ def _reconcile_planned_permit(
     request = iam.create_access_permit_request(group_id, plan.project_id, role="editor")
     completed = cloud.completed("permit") if cloud is not None else None
     expected = ((plan.project_id, "editor"),)
-    permits = client.cloud.iam.list_access_permits(group_id)
+    permits = client.iam.list_access_permits(group_id)
     if plan.permit_action == "reuse" or completed is not None:
         if permits != expected:
             raise RuntimeError("managed VM-HA project access permit changed after approval")
         if completed is not None:
             _verify_created_iam_edge(
-                client.cloud.iam.get_access_permit(completed, policy=VM_HA_EXACT_READ),
+                client.iam.get_access_permit(completed, policy=VM_HA_EXACT_READ),
                 group_id,
-                request.spec,
+                request,
             )
         return
     if permits:
@@ -537,21 +540,19 @@ def _reconcile_planned_permit(
     else:
         completed = cloud.mutate("permit", request)
         _verify_created_iam_edge(
-            client.cloud.iam.get_access_permit(completed, policy=VM_HA_EXACT_READ),
+            client.iam.get_access_permit(completed, policy=VM_HA_EXACT_READ),
             group_id,
-            request.spec,
+            request,
         )
-    if client.cloud.iam.list_access_permits(group_id) != expected:
+    if client.iam.list_access_permits(group_id) != expected:
         raise RuntimeError("managed VM-HA project access permit did not reread exactly")
 
 
 def _verify_created_iam_edge(
-    observed: t.Any, parent: str, expected_spec: t.Any
+    observed: ObservedGroupMembership | ObservedAccessPermit, parent: str, request: PreparedRequest
 ) -> None:
     """A matching grant alone cannot adopt a replaced membership or permit."""
-    if observed.metadata.parent_id != parent or message_digest(observed.spec) != message_digest(
-        expected_spec
-    ):
+    if not iam.created_grant_matches(observed, parent_id=parent, request=request):
         raise RuntimeError("Created IAM edge differs from its exact operation receipt")
 
 
@@ -683,8 +684,8 @@ def ensure_service_account_identity(
                 cloud=cloud,
             )
             if cloud is not None and (
-                client.cloud.iam.list_group_member_ids(group_id) != (service_account_id,)
-                or client.cloud.iam.list_access_permits(group_id) != ((project_id, "editor"),)
+                client.iam.list_group_member_ids(group_id) != (service_account_id,)
+                or client.iam.list_access_permits(group_id) != ((project_id, "editor"),)
             ):
                 raise RuntimeError("Dedicated IAM group changed after permission verification")
     finally:

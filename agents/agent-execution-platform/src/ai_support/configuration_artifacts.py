@@ -13,30 +13,102 @@ import os
 import stat
 import threading
 from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 
 from ai_support import _protected_key
 from ai_support.configuration import agent_configuration_profile_policy
+from ai_support.configuration_agent_catalog_sources import (
+    _AgentCatalogSources,
+    _capture_agent_catalog_resources,
+    _check_agent_catalog_sources,
+    _snapshot_agent_catalog_inputs,
+)
 from ai_support.configuration_budget_artifacts import (
+    _check_global_budget_policy,
     _check_tenant_budget_policy,
+    _GlobalBudgetPolicyContent,
     _TenantBudgetPolicyContent,
+)
+from ai_support.configuration_core_role_dependencies import (
+    _check_core_role_dependencies,
+    _CoreRoleDependencies,
+    _snapshot_core_dependency_inputs,
 )
 from ai_support.configuration_human_permissions import (
     _check_human_permission_catalog,
     _HumanPermissionCatalog,
+)
+from ai_support.configuration_mcp_schemas import (
+    _PREFIX as _MCP_SCHEMA_PREFIX,
+)
+from ai_support.configuration_mcp_schemas import (
+    _check_mcp_schemas,
+    _McpSchemas,
 )
 from ai_support.configuration_model_artifacts import (
     ConfigurationModelArtifacts,
     _check_model_artifacts,
     _snapshot_model_artifacts,
 )
+from ai_support.configuration_protocol_references import (
+    _check_native_protocol_all,
+    _NativeProtocolReferences,
+    _snapshot_native_connection_requests,
+)
 from ai_support.configuration_references import (
     ConfigurationReferences,
     _check_configuration_references,
 )
+from ai_support.configuration_schema_content import _snapshot_schema_bytes
+from ai_support.configuration_support_instruction_sources import (
+    _capture_support_instruction_resources,
+    _check_support_instruction_sources,
+    _select_support_instruction_sources,
+    _snapshot_support_instruction_inputs,
+    _SupportInstructionSources,
+)
+from ai_support.configuration_support_role_bindings import (
+    _check_support_role_bindings,
+    _snapshot_support_role_registry,
+    _SupportRoleBindings,
+)
+from ai_support.configuration_support_skill_archives import (
+    _check_support_skill_archives,
+    _snapshot_support_skill_archives,
+    _SupportSkillArchives,
+)
+from ai_support.configuration_support_skill_artifact_references import (
+    _check_support_skill_artifact_references,
+    _snapshot_support_skill_artifact_registry,
+    _SupportSkillArtifactReferences,
+)
+from ai_support.configuration_support_skill_content import (
+    _check_support_skill_content,
+    _snapshot_support_skill_content,
+    _SupportSkillContent,
+)
+from ai_support.configuration_support_skill_requirements import (
+    _check_support_skill_requirements,
+    _snapshot_support_skill_registry,
+    _SupportSkillRequirements,
+)
+from ai_support.configuration_support_tool_schemas import (
+    _PREFIX as _SUPPORT_SCHEMA_PREFIX,
+)
+from ai_support.configuration_support_tool_schemas import (
+    _check_support_tool_schemas,
+    _SupportToolSchemas,
+)
+from ai_support.configuration_workload_identity import (
+    WorkloadIdentityDeclarations,
+    _check_workload_identity_artifacts,
+    _snapshot_workload_artifacts,
+)
 from ai_support.contracts import DATA, canonical_json, strict_json
+from ai_support.human_access_catalog import capture_current_catalog
 from ai_support.release_inventory import VerifiedReleaseInventory, verify_release_inventory
 
 _SMALL_BYTES = 16 * 1024
@@ -87,7 +159,108 @@ class VerifiedConfigurationReferences:
     model_artifacts: ConfigurationModelArtifacts
     human_permission_catalog: _HumanPermissionCatalog
     tenant_budget_policy: _TenantBudgetPolicyContent
+    global_budget_policy: _GlobalBudgetPolicyContent
+    workload_identity: WorkloadIdentityDeclarations
     qualified_for_runtime: bool = False
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class VerifiedConfigurationProtocolReferences:
+    """Authenticated native declarations, never current or runtime authority."""
+
+    references: VerifiedConfigurationReferences
+    protocol_references: _NativeProtocolReferences
+    qualified_for_runtime: bool = dataclass_field(default=False, init=False)
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class VerifiedConfigurationMcpSchemas:
+    """Authenticated MCP schema content, never server or runtime admission."""
+
+    references: VerifiedConfigurationReferences
+    mcp_schemas: _McpSchemas
+    qualified_for_runtime: bool = dataclass_field(default=False, init=False)
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class VerifiedConfigurationAgentCatalogSources:
+    """Authenticated source content, not compiled-catalog or runtime admission."""
+
+    references: VerifiedConfigurationReferences
+    catalog_sources: _AgentCatalogSources
+    qualified_for_runtime: bool = dataclass_field(default=False, init=False)
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class VerifiedConfigurationCoreRoleDependencies:
+    """Authenticated role dependencies, never effective authority or bundle admission."""
+
+    catalogs: VerifiedConfigurationAgentCatalogSources
+    dependencies: _CoreRoleDependencies
+    qualified_for_runtime: bool = dataclass_field(default=False, init=False)
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class VerifiedConfigurationSupportInstructionSources:
+    """Authenticated selected instruction bytes, never whole-bundle admission."""
+
+    catalogs: VerifiedConfigurationAgentCatalogSources
+    support_instruction_sources: _SupportInstructionSources
+    qualified_for_runtime: bool = dataclass_field(default=False, init=False)
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class VerifiedConfigurationSupportRoleBindings:
+    """Authenticated selected support-profile content, never runtime authority."""
+
+    instructions: VerifiedConfigurationSupportInstructionSources
+    support_role_bindings: _SupportRoleBindings
+    qualified_for_runtime: bool = dataclass_field(default=False, init=False)
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class VerifiedConfigurationSupportToolSchemas:
+    """Authenticated selected schema content, never tool or runtime admission."""
+
+    bindings: VerifiedConfigurationSupportRoleBindings
+    support_tool_schemas: _SupportToolSchemas
+    qualified_for_runtime: bool = dataclass_field(default=False, init=False)
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class VerifiedConfigurationSupportSkillRequirements:
+    """Authenticated structured skill requirements, not artifact or runtime admission."""
+
+    bindings: VerifiedConfigurationSupportRoleBindings
+    support_skill_requirements: _SupportSkillRequirements
+    qualified_for_runtime: bool = dataclass_field(default=False, init=False)
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class VerifiedConfigurationSupportSkillArtifactReferences:
+    """Signed artifact references and entrypoint content, without bundle membership."""
+
+    requirements: VerifiedConfigurationSupportSkillRequirements
+    support_skill_artifact_references: _SupportSkillArtifactReferences
+    qualified_for_runtime: bool = dataclass_field(default=False, init=False)
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class VerifiedConfigurationSupportSkillArchives:
+    """Selected file content and membership, without whole-bundle or runtime admission."""
+
+    references: VerifiedConfigurationSupportSkillArtifactReferences
+    support_skill_archives: _SupportSkillArchives
+    qualified_for_runtime: bool = dataclass_field(default=False, init=False)
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class VerifiedConfigurationSupportSkillContent:
+    """Exact curated mandatory Markdown, without runtime admission or activation."""
+
+    archives: VerifiedConfigurationSupportSkillArchives
+    support_skill_content: _SupportSkillContent
+    qualified_for_runtime: bool = dataclass_field(default=False, init=False)
 
 
 def _digest(value: bytes) -> str:
@@ -396,8 +569,10 @@ def verify_configuration_references(
     *,
     raw_registry: bytes,
     artifact_bytes_by_id: dict[str, bytes],
+    workload_identity_artifact_bytes_by_id: dict[str, bytes],
     raw_permission_catalog: bytes,
     raw_tenant_budget_policy: bytes,
+    raw_global_budget_policy: bytes,
     raw_revision: bytes,
     raw_payload: bytes,
     configuration_trust_policy: object,
@@ -425,12 +600,874 @@ def verify_configuration_references(
     )[0]
 
 
+def verify_configuration_protocol_references(
+    *,
+    raw_native_connection_requests_by_connection_id: dict[str, bytes],
+    raw_registry: bytes,
+    artifact_bytes_by_id: dict[str, bytes],
+    workload_identity_artifact_bytes_by_id: dict[str, bytes],
+    raw_permission_catalog: bytes,
+    raw_tenant_budget_policy: bytes,
+    raw_global_budget_policy: bytes,
+    raw_revision: bytes,
+    raw_payload: bytes,
+    configuration_trust_policy: object,
+    configuration_signer_identity: str,
+    configuration_public_key_pem: bytes,
+    configuration_bundle_bytes: bytes,
+    expected_repository_binding_id: str,
+    expected_environment_id: str,
+    expected_deployment_id: str,
+    raw_manifest: bytes,
+    release_signature: object,
+    release_trust_policy: object,
+    release_public_key_pem: bytes,
+    release_bundle_bytes: bytes,
+    packaging_catalog_bytes: bytes,
+    deployment_catalog_bytes: bytes,
+    cosign_executable: Path,
+    cancel_event: threading.Event,
+) -> VerifiedConfigurationProtocolReferences:
+    """Bind original signed bytes before checking native protocol declarations.
+
+    The request snapshot owns bytes only. The original verifier owns signature,
+    scope and schema admission; its actual result and captured schema are retained.
+    The derived assembly profile is never a substitute for the signed payload.
+    """
+    _protected_key.check_cancelled(cancel_event)
+    requests = _snapshot_native_connection_requests(
+        raw_native_connection_requests_by_connection_id=raw_native_connection_requests_by_connection_id,
+        cancel_event=cancel_event,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    references, schema_snapshot = _verify_configuration_references(
+        raw_registry=raw_registry,
+        artifact_bytes_by_id=artifact_bytes_by_id,
+        workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
+        raw_permission_catalog=raw_permission_catalog,
+        raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_global_budget_policy=raw_global_budget_policy,
+        raw_revision=raw_revision,
+        raw_payload=raw_payload,
+        configuration_trust_policy=configuration_trust_policy,
+        configuration_signer_identity=configuration_signer_identity,
+        configuration_public_key_pem=configuration_public_key_pem,
+        configuration_bundle_bytes=configuration_bundle_bytes,
+        expected_repository_binding_id=expected_repository_binding_id,
+        expected_environment_id=expected_environment_id,
+        expected_deployment_id=expected_deployment_id,
+        raw_manifest=raw_manifest,
+        release_signature=release_signature,
+        release_trust_policy=release_trust_policy,
+        release_public_key_pem=release_public_key_pem,
+        release_bundle_bytes=release_bundle_bytes,
+        packaging_catalog_bytes=packaging_catalog_bytes,
+        deployment_catalog_bytes=deployment_catalog_bytes,
+        cosign_executable=cosign_executable,
+        cancel_event=cancel_event,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    retained_manifest = references.assembly.release.manifest.manifest_bytes
+    if (
+        _digest(raw_payload) != references.assembly.configuration.payload_sha256
+        or retained_manifest != raw_manifest
+        or _digest(raw_registry) != references.references.registry_sha256
+    ):
+        raise ValueError("configuration_protocol_references_originals") from None
+    _protected_key.check_cancelled(cancel_event)
+    protocol_references = _check_native_protocol_all(
+        requests=requests,
+        raw_payload=raw_payload,
+        raw_manifest=retained_manifest,
+        raw_registry=raw_registry,
+        schema=schema_snapshot[0],
+        expected_environment_id=references.assembly.configuration.environment_id,
+        cancel_event=cancel_event,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    return VerifiedConfigurationProtocolReferences(references, protocol_references)
+
+
+def verify_configuration_agent_catalog_sources(
+    *,
+    raw_agent_catalog_sources_by_path: dict[str, bytes],
+    raw_registry: bytes,
+    artifact_bytes_by_id: dict[str, bytes],
+    workload_identity_artifact_bytes_by_id: dict[str, bytes],
+    raw_permission_catalog: bytes,
+    raw_tenant_budget_policy: bytes,
+    raw_global_budget_policy: bytes,
+    raw_revision: bytes,
+    raw_payload: bytes,
+    configuration_trust_policy: object,
+    configuration_signer_identity: str,
+    configuration_public_key_pem: bytes,
+    configuration_bundle_bytes: bytes,
+    expected_repository_binding_id: str,
+    expected_environment_id: str,
+    expected_deployment_id: str,
+    raw_manifest: bytes,
+    release_signature: object,
+    release_trust_policy: object,
+    release_public_key_pem: bytes,
+    release_bundle_bytes: bytes,
+    packaging_catalog_bytes: bytes,
+    deployment_catalog_bytes: bytes,
+    cosign_executable: Path,
+    cancel_event: threading.Event,
+) -> VerifiedConfigurationAgentCatalogSources:
+    """Authenticate exact catalog sources through the original signature owner.
+
+    Fixed packaged snapshots are captured before signature verification. Neither
+    caller-supplied verification observations nor replacement resources are inputs.
+    Role-catalog digests remain declarations, not proof of compiled catalog closure.
+    """
+    sources, registry = _snapshot_agent_catalog_inputs(
+        raw_agent_catalog_sources_by_path=raw_agent_catalog_sources_by_path,
+        raw_registry=raw_registry,
+        cancel_event=cancel_event,
+    )
+    packaged_sources = _capture_agent_catalog_resources(
+        data=DATA, sources=sources, raw_registry=registry, cancel_event=cancel_event
+    )
+    references = verify_configuration_references(
+        raw_registry=registry,
+        artifact_bytes_by_id=artifact_bytes_by_id,
+        workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
+        raw_permission_catalog=raw_permission_catalog,
+        raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_global_budget_policy=raw_global_budget_policy,
+        raw_revision=raw_revision,
+        raw_payload=raw_payload,
+        configuration_trust_policy=configuration_trust_policy,
+        configuration_signer_identity=configuration_signer_identity,
+        configuration_public_key_pem=configuration_public_key_pem,
+        configuration_bundle_bytes=configuration_bundle_bytes,
+        expected_repository_binding_id=expected_repository_binding_id,
+        expected_environment_id=expected_environment_id,
+        expected_deployment_id=expected_deployment_id,
+        raw_manifest=raw_manifest,
+        release_signature=release_signature,
+        release_trust_policy=release_trust_policy,
+        release_public_key_pem=release_public_key_pem,
+        release_bundle_bytes=release_bundle_bytes,
+        packaging_catalog_bytes=packaging_catalog_bytes,
+        deployment_catalog_bytes=deployment_catalog_bytes,
+        cosign_executable=cosign_executable,
+        cancel_event=cancel_event,
+    )
+    catalog_sources = _check_agent_catalog_sources(
+        profile_bytes=references.assembly.profile_bytes,
+        raw_manifest=references.assembly.release.manifest.manifest_bytes,
+        raw_registry=registry,
+        registry_artifact_id=references.references.registry_artifact_id,
+        sources=sources,
+        packaged_sources=packaged_sources,
+        cancel_event=cancel_event,
+    )
+    return VerifiedConfigurationAgentCatalogSources(references, catalog_sources)
+
+
+def verify_configuration_core_role_dependencies(
+    *,
+    raw_core_tool_schema_bytes_by_artifact_id: dict[str, bytes],
+    raw_agent_catalog_sources_by_path: dict[str, bytes],
+    raw_registry: bytes,
+    artifact_bytes_by_id: dict[str, bytes],
+    workload_identity_artifact_bytes_by_id: dict[str, bytes],
+    raw_permission_catalog: bytes,
+    raw_tenant_budget_policy: bytes,
+    raw_global_budget_policy: bytes,
+    raw_revision: bytes,
+    raw_payload: bytes,
+    configuration_trust_policy: object,
+    configuration_signer_identity: str,
+    configuration_public_key_pem: bytes,
+    configuration_bundle_bytes: bytes,
+    expected_repository_binding_id: str,
+    expected_environment_id: str,
+    expected_deployment_id: str,
+    raw_manifest: bytes,
+    release_signature: object,
+    release_trust_policy: object,
+    release_public_key_pem: bytes,
+    release_bundle_bytes: bytes,
+    packaging_catalog_bytes: bytes,
+    deployment_catalog_bytes: bytes,
+    cosign_executable: Path,
+    cancel_event: threading.Event,
+) -> VerifiedConfigurationCoreRoleDependencies:
+    """Resolve selected core dependencies after both original signature paths."""
+    artifacts, raw_registry = _snapshot_core_dependency_inputs(
+        artifacts=raw_core_tool_schema_bytes_by_artifact_id,
+        raw_registry=raw_registry,
+        cancel_event=cancel_event,
+    )
+    catalogs = verify_configuration_agent_catalog_sources(
+        raw_agent_catalog_sources_by_path=raw_agent_catalog_sources_by_path,
+        raw_registry=raw_registry,
+        artifact_bytes_by_id=artifact_bytes_by_id,
+        workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
+        raw_permission_catalog=raw_permission_catalog,
+        raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_global_budget_policy=raw_global_budget_policy,
+        raw_revision=raw_revision,
+        raw_payload=raw_payload,
+        configuration_trust_policy=configuration_trust_policy,
+        configuration_signer_identity=configuration_signer_identity,
+        configuration_public_key_pem=configuration_public_key_pem,
+        configuration_bundle_bytes=configuration_bundle_bytes,
+        expected_repository_binding_id=expected_repository_binding_id,
+        expected_environment_id=expected_environment_id,
+        expected_deployment_id=expected_deployment_id,
+        raw_manifest=raw_manifest,
+        release_signature=release_signature,
+        release_trust_policy=release_trust_policy,
+        release_public_key_pem=release_public_key_pem,
+        release_bundle_bytes=release_bundle_bytes,
+        packaging_catalog_bytes=packaging_catalog_bytes,
+        deployment_catalog_bytes=deployment_catalog_bytes,
+        cosign_executable=cosign_executable,
+        cancel_event=cancel_event,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    dependencies = _check_core_role_dependencies(
+        artifacts=artifacts,
+        raw_registry=raw_registry,
+        profile_bytes=catalogs.references.assembly.profile_bytes,
+        references=catalogs.references.references,
+        manifest=catalogs.references.assembly.release.manifest,
+        catalog_sources=catalogs.catalog_sources,
+        cancel_event=cancel_event,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    return VerifiedConfigurationCoreRoleDependencies(catalogs, dependencies)
+
+
+def verify_configuration_support_instruction_sources(
+    *,
+    raw_support_instruction_sources_by_path: dict[str, bytes],
+    raw_agent_catalog_sources_by_path: dict[str, bytes],
+    raw_registry: bytes,
+    artifact_bytes_by_id: dict[str, bytes],
+    workload_identity_artifact_bytes_by_id: dict[str, bytes],
+    raw_permission_catalog: bytes,
+    raw_tenant_budget_policy: bytes,
+    raw_global_budget_policy: bytes,
+    raw_revision: bytes,
+    raw_payload: bytes,
+    configuration_trust_policy: object,
+    configuration_signer_identity: str,
+    configuration_public_key_pem: bytes,
+    configuration_bundle_bytes: bytes,
+    expected_repository_binding_id: str,
+    expected_environment_id: str,
+    expected_deployment_id: str,
+    raw_manifest: bytes,
+    release_signature: object,
+    release_trust_policy: object,
+    release_public_key_pem: bytes,
+    release_bundle_bytes: bytes,
+    packaging_catalog_bytes: bytes,
+    deployment_catalog_bytes: bytes,
+    cosign_executable: Path,
+    cancel_event: threading.Event,
+) -> VerifiedConfigurationSupportInstructionSources:
+    """Authenticate selected mandatory instruction sources from original inputs.
+
+    Selection uses only authenticated catalog observations. Required packaged
+    files are captured after that selection; supplied bytes never execute and
+    cannot declare additional paths, roles, resource roots or admission flags.
+    """
+    sources = _snapshot_support_instruction_inputs(
+        raw_support_instruction_sources_by_path=raw_support_instruction_sources_by_path,
+        cancel_event=cancel_event,
+    )
+    catalogs = verify_configuration_agent_catalog_sources(
+        raw_agent_catalog_sources_by_path=raw_agent_catalog_sources_by_path,
+        raw_registry=raw_registry,
+        artifact_bytes_by_id=artifact_bytes_by_id,
+        workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
+        raw_permission_catalog=raw_permission_catalog,
+        raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_global_budget_policy=raw_global_budget_policy,
+        raw_revision=raw_revision,
+        raw_payload=raw_payload,
+        configuration_trust_policy=configuration_trust_policy,
+        configuration_signer_identity=configuration_signer_identity,
+        configuration_public_key_pem=configuration_public_key_pem,
+        configuration_bundle_bytes=configuration_bundle_bytes,
+        expected_repository_binding_id=expected_repository_binding_id,
+        expected_environment_id=expected_environment_id,
+        expected_deployment_id=expected_deployment_id,
+        raw_manifest=raw_manifest,
+        release_signature=release_signature,
+        release_trust_policy=release_trust_policy,
+        release_public_key_pem=release_public_key_pem,
+        release_bundle_bytes=release_bundle_bytes,
+        packaging_catalog_bytes=packaging_catalog_bytes,
+        deployment_catalog_bytes=deployment_catalog_bytes,
+        cosign_executable=cosign_executable,
+        cancel_event=cancel_event,
+    )
+    selection = _select_support_instruction_sources(
+        catalog_sources=catalogs.catalog_sources, cancel_event=cancel_event
+    )
+    packaged_sources = _capture_support_instruction_resources(
+        data=DATA, selection=selection, sources=sources, cancel_event=cancel_event
+    )
+    instructions = _check_support_instruction_sources(
+        raw_manifest=catalogs.references.assembly.release.manifest.manifest_bytes,
+        registry_artifact_id=catalogs.references.references.registry_artifact_id,
+        catalog_sources=catalogs.catalog_sources,
+        selection=selection,
+        sources=sources,
+        packaged_sources=packaged_sources,
+        cancel_event=cancel_event,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    return VerifiedConfigurationSupportInstructionSources(catalogs, instructions)
+
+
+def verify_configuration_support_role_bindings(
+    *,
+    raw_support_instruction_sources_by_path: dict[str, bytes],
+    raw_agent_catalog_sources_by_path: dict[str, bytes],
+    raw_registry: bytes,
+    artifact_bytes_by_id: dict[str, bytes],
+    workload_identity_artifact_bytes_by_id: dict[str, bytes],
+    raw_permission_catalog: bytes,
+    raw_tenant_budget_policy: bytes,
+    raw_global_budget_policy: bytes,
+    raw_revision: bytes,
+    raw_payload: bytes,
+    configuration_trust_policy: object,
+    configuration_signer_identity: str,
+    configuration_public_key_pem: bytes,
+    configuration_bundle_bytes: bytes,
+    expected_repository_binding_id: str,
+    expected_environment_id: str,
+    expected_deployment_id: str,
+    raw_manifest: bytes,
+    release_signature: object,
+    release_trust_policy: object,
+    release_public_key_pem: bytes,
+    release_bundle_bytes: bytes,
+    packaging_catalog_bytes: bytes,
+    deployment_catalog_bytes: bytes,
+    cosign_executable: Path,
+    cancel_event: threading.Event,
+) -> VerifiedConfigurationSupportRoleBindings:
+    """Authenticate selected support-role declarations from the original inputs.
+
+    Preserve the original signature and instruction-content checks exactly once.
+    The retained registry bytes join those observations before their roles are
+    read; declared root-only constraints establish no task-root eligibility.
+    Retained model references establish existence in configuration, not model
+    permission or provider availability. Selected support-role eligibility is
+    checked against the same authenticated profile without granting runtime access.
+    """
+    registry = _snapshot_support_role_registry(raw_registry, cancel_event)
+    instructions = verify_configuration_support_instruction_sources(
+        raw_support_instruction_sources_by_path=raw_support_instruction_sources_by_path,
+        raw_agent_catalog_sources_by_path=raw_agent_catalog_sources_by_path,
+        raw_registry=registry,
+        artifact_bytes_by_id=artifact_bytes_by_id,
+        workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
+        raw_permission_catalog=raw_permission_catalog,
+        raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_global_budget_policy=raw_global_budget_policy,
+        raw_revision=raw_revision,
+        raw_payload=raw_payload,
+        configuration_trust_policy=configuration_trust_policy,
+        configuration_signer_identity=configuration_signer_identity,
+        configuration_public_key_pem=configuration_public_key_pem,
+        configuration_bundle_bytes=configuration_bundle_bytes,
+        expected_repository_binding_id=expected_repository_binding_id,
+        expected_environment_id=expected_environment_id,
+        expected_deployment_id=expected_deployment_id,
+        raw_manifest=raw_manifest,
+        release_signature=release_signature,
+        release_trust_policy=release_trust_policy,
+        release_public_key_pem=release_public_key_pem,
+        release_bundle_bytes=release_bundle_bytes,
+        packaging_catalog_bytes=packaging_catalog_bytes,
+        deployment_catalog_bytes=deployment_catalog_bytes,
+        cosign_executable=cosign_executable,
+        cancel_event=cancel_event,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    bindings = _check_support_role_bindings(
+        raw_registry=registry,
+        profile_bytes=instructions.catalogs.references.assembly.profile_bytes,
+        references=instructions.catalogs.references.references,
+        manifest=instructions.catalogs.references.assembly.release.manifest,
+        catalog_sources=instructions.catalogs.catalog_sources,
+        instruction_sources=instructions.support_instruction_sources,
+        cancel_event=cancel_event,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    return VerifiedConfigurationSupportRoleBindings(instructions, bindings)
+
+
+def verify_configuration_mcp_schemas(
+    *,
+    raw_mcp_schema_bytes_by_artifact_id: dict[str, bytes],
+    raw_registry: bytes,
+    artifact_bytes_by_id: dict[str, bytes],
+    workload_identity_artifact_bytes_by_id: dict[str, bytes],
+    raw_permission_catalog: bytes,
+    raw_tenant_budget_policy: bytes,
+    raw_global_budget_policy: bytes,
+    raw_revision: bytes,
+    raw_payload: bytes,
+    configuration_trust_policy: object,
+    configuration_signer_identity: str,
+    configuration_public_key_pem: bytes,
+    configuration_bundle_bytes: bytes,
+    expected_repository_binding_id: str,
+    expected_environment_id: str,
+    expected_deployment_id: str,
+    raw_manifest: bytes,
+    release_signature: object,
+    release_trust_policy: object,
+    release_public_key_pem: bytes,
+    release_bundle_bytes: bytes,
+    packaging_catalog_bytes: bytes,
+    deployment_catalog_bytes: bytes,
+    cosign_executable: Path,
+    cancel_event: threading.Event,
+) -> VerifiedConfigurationMcpSchemas:
+    """Authenticate selected MCP schema content after the original reference path."""
+    artifacts = _snapshot_schema_bytes(
+        raw_mcp_schema_bytes_by_artifact_id, cancel_event, prefix=_MCP_SCHEMA_PREFIX
+    )
+    references = verify_configuration_references(
+        raw_registry=raw_registry,
+        artifact_bytes_by_id=artifact_bytes_by_id,
+        workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
+        raw_permission_catalog=raw_permission_catalog,
+        raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_global_budget_policy=raw_global_budget_policy,
+        raw_revision=raw_revision,
+        raw_payload=raw_payload,
+        configuration_trust_policy=configuration_trust_policy,
+        configuration_signer_identity=configuration_signer_identity,
+        configuration_public_key_pem=configuration_public_key_pem,
+        configuration_bundle_bytes=configuration_bundle_bytes,
+        expected_repository_binding_id=expected_repository_binding_id,
+        expected_environment_id=expected_environment_id,
+        expected_deployment_id=expected_deployment_id,
+        raw_manifest=raw_manifest,
+        release_signature=release_signature,
+        release_trust_policy=release_trust_policy,
+        release_public_key_pem=release_public_key_pem,
+        release_bundle_bytes=release_bundle_bytes,
+        packaging_catalog_bytes=packaging_catalog_bytes,
+        deployment_catalog_bytes=deployment_catalog_bytes,
+        cosign_executable=cosign_executable,
+        cancel_event=cancel_event,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    schemas = _check_mcp_schemas(
+        artifacts=artifacts, references=references.references, cancel_event=cancel_event
+    )
+    _protected_key.check_cancelled(cancel_event)
+    return VerifiedConfigurationMcpSchemas(references, schemas)
+
+
+def verify_configuration_support_tool_schemas(
+    *,
+    raw_tool_schema_bytes_by_artifact_id: dict[str, bytes],
+    raw_support_instruction_sources_by_path: dict[str, bytes],
+    raw_agent_catalog_sources_by_path: dict[str, bytes],
+    raw_registry: bytes,
+    artifact_bytes_by_id: dict[str, bytes],
+    workload_identity_artifact_bytes_by_id: dict[str, bytes],
+    raw_permission_catalog: bytes,
+    raw_tenant_budget_policy: bytes,
+    raw_global_budget_policy: bytes,
+    raw_revision: bytes,
+    raw_payload: bytes,
+    configuration_trust_policy: object,
+    configuration_signer_identity: str,
+    configuration_public_key_pem: bytes,
+    configuration_bundle_bytes: bytes,
+    expected_repository_binding_id: str,
+    expected_environment_id: str,
+    expected_deployment_id: str,
+    raw_manifest: bytes,
+    release_signature: object,
+    release_trust_policy: object,
+    release_public_key_pem: bytes,
+    release_bundle_bytes: bytes,
+    packaging_catalog_bytes: bytes,
+    deployment_catalog_bytes: bytes,
+    cosign_executable: Path,
+    cancel_event: threading.Event,
+) -> VerifiedConfigurationSupportToolSchemas:
+    """Verify selected input/output schemas after the original role-binding path."""
+    artifacts = _snapshot_schema_bytes(
+        raw_tool_schema_bytes_by_artifact_id, cancel_event, prefix=_SUPPORT_SCHEMA_PREFIX
+    )
+    bindings = verify_configuration_support_role_bindings(
+        raw_support_instruction_sources_by_path=raw_support_instruction_sources_by_path,
+        raw_agent_catalog_sources_by_path=raw_agent_catalog_sources_by_path,
+        raw_registry=raw_registry,
+        artifact_bytes_by_id=artifact_bytes_by_id,
+        workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
+        raw_permission_catalog=raw_permission_catalog,
+        raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_global_budget_policy=raw_global_budget_policy,
+        raw_revision=raw_revision,
+        raw_payload=raw_payload,
+        configuration_trust_policy=configuration_trust_policy,
+        configuration_signer_identity=configuration_signer_identity,
+        configuration_public_key_pem=configuration_public_key_pem,
+        configuration_bundle_bytes=configuration_bundle_bytes,
+        expected_repository_binding_id=expected_repository_binding_id,
+        expected_environment_id=expected_environment_id,
+        expected_deployment_id=expected_deployment_id,
+        raw_manifest=raw_manifest,
+        release_signature=release_signature,
+        release_trust_policy=release_trust_policy,
+        release_public_key_pem=release_public_key_pem,
+        release_bundle_bytes=release_bundle_bytes,
+        packaging_catalog_bytes=packaging_catalog_bytes,
+        deployment_catalog_bytes=deployment_catalog_bytes,
+        cosign_executable=cosign_executable,
+        cancel_event=cancel_event,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    schemas = _check_support_tool_schemas(
+        artifacts=artifacts, bindings=bindings.support_role_bindings, cancel_event=cancel_event
+    )
+    _protected_key.check_cancelled(cancel_event)
+    return VerifiedConfigurationSupportToolSchemas(bindings, schemas)
+
+
+def verify_configuration_support_skill_requirements(
+    *,
+    raw_support_instruction_sources_by_path: dict[str, bytes],
+    raw_agent_catalog_sources_by_path: dict[str, bytes],
+    raw_registry: bytes,
+    artifact_bytes_by_id: dict[str, bytes],
+    workload_identity_artifact_bytes_by_id: dict[str, bytes],
+    raw_permission_catalog: bytes,
+    raw_tenant_budget_policy: bytes,
+    raw_global_budget_policy: bytes,
+    raw_revision: bytes,
+    raw_payload: bytes,
+    configuration_trust_policy: object,
+    configuration_signer_identity: str,
+    configuration_public_key_pem: bytes,
+    configuration_bundle_bytes: bytes,
+    expected_repository_binding_id: str,
+    expected_environment_id: str,
+    expected_deployment_id: str,
+    raw_manifest: bytes,
+    release_signature: object,
+    release_trust_policy: object,
+    release_public_key_pem: bytes,
+    release_bundle_bytes: bytes,
+    packaging_catalog_bytes: bytes,
+    deployment_catalog_bytes: bytes,
+    cosign_executable: Path,
+    cancel_event: threading.Event,
+) -> VerifiedConfigurationSupportSkillRequirements:
+    """Authenticate mandatory skill requirements within each role's selected profiles.
+
+    Preserve both original signature chains and prior content checks exactly once.
+    Structured requirements do not grant profiles or certify typed artifact bytes,
+    entire archives, current authority or runtime admission.
+    """
+    registry = _snapshot_support_skill_registry(raw_registry, cancel_event)
+    bindings = verify_configuration_support_role_bindings(
+        raw_support_instruction_sources_by_path=raw_support_instruction_sources_by_path,
+        raw_agent_catalog_sources_by_path=raw_agent_catalog_sources_by_path,
+        raw_registry=registry,
+        artifact_bytes_by_id=artifact_bytes_by_id,
+        workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
+        raw_permission_catalog=raw_permission_catalog,
+        raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_global_budget_policy=raw_global_budget_policy,
+        raw_revision=raw_revision,
+        raw_payload=raw_payload,
+        configuration_trust_policy=configuration_trust_policy,
+        configuration_signer_identity=configuration_signer_identity,
+        configuration_public_key_pem=configuration_public_key_pem,
+        configuration_bundle_bytes=configuration_bundle_bytes,
+        expected_repository_binding_id=expected_repository_binding_id,
+        expected_environment_id=expected_environment_id,
+        expected_deployment_id=expected_deployment_id,
+        raw_manifest=raw_manifest,
+        release_signature=release_signature,
+        release_trust_policy=release_trust_policy,
+        release_public_key_pem=release_public_key_pem,
+        release_bundle_bytes=release_bundle_bytes,
+        packaging_catalog_bytes=packaging_catalog_bytes,
+        deployment_catalog_bytes=deployment_catalog_bytes,
+        cosign_executable=cosign_executable,
+        cancel_event=cancel_event,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    requirements = _check_support_skill_requirements(
+        raw_registry=registry,
+        references=bindings.instructions.catalogs.references.references,
+        catalog_sources=bindings.instructions.catalogs.catalog_sources,
+        instruction_sources=bindings.instructions.support_instruction_sources,
+        role_bindings=bindings.support_role_bindings,
+        cancel_event=cancel_event,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    return VerifiedConfigurationSupportSkillRequirements(bindings, requirements)
+
+
+def verify_configuration_support_skill_artifact_references(
+    *,
+    raw_support_instruction_sources_by_path: dict[str, bytes],
+    raw_agent_catalog_sources_by_path: dict[str, bytes],
+    raw_registry: bytes,
+    artifact_bytes_by_id: dict[str, bytes],
+    workload_identity_artifact_bytes_by_id: dict[str, bytes],
+    raw_permission_catalog: bytes,
+    raw_tenant_budget_policy: bytes,
+    raw_global_budget_policy: bytes,
+    raw_revision: bytes,
+    raw_payload: bytes,
+    configuration_trust_policy: object,
+    configuration_signer_identity: str,
+    configuration_public_key_pem: bytes,
+    configuration_bundle_bytes: bytes,
+    expected_repository_binding_id: str,
+    expected_environment_id: str,
+    expected_deployment_id: str,
+    raw_manifest: bytes,
+    release_signature: object,
+    release_trust_policy: object,
+    release_public_key_pem: bytes,
+    release_bundle_bytes: bytes,
+    packaging_catalog_bytes: bytes,
+    deployment_catalog_bytes: bytes,
+    cosign_executable: Path,
+    cancel_event: threading.Event,
+) -> VerifiedConfigurationSupportSkillArtifactReferences:
+    """Join selected skill artifact declarations and authenticated entrypoint bytes.
+
+    Preserve original authentication and content checks exactly once. Independent
+    artifact and instruction carriers establish no bundle membership, archive
+    completeness, non-entrypoint content, current grants or runtime admission.
+    """
+    registry = _snapshot_support_skill_artifact_registry(raw_registry, cancel_event)
+    requirements = verify_configuration_support_skill_requirements(
+        raw_support_instruction_sources_by_path=raw_support_instruction_sources_by_path,
+        raw_agent_catalog_sources_by_path=raw_agent_catalog_sources_by_path,
+        raw_registry=registry,
+        artifact_bytes_by_id=artifact_bytes_by_id,
+        workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
+        raw_permission_catalog=raw_permission_catalog,
+        raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_global_budget_policy=raw_global_budget_policy,
+        raw_revision=raw_revision,
+        raw_payload=raw_payload,
+        configuration_trust_policy=configuration_trust_policy,
+        configuration_signer_identity=configuration_signer_identity,
+        configuration_public_key_pem=configuration_public_key_pem,
+        configuration_bundle_bytes=configuration_bundle_bytes,
+        expected_repository_binding_id=expected_repository_binding_id,
+        expected_environment_id=expected_environment_id,
+        expected_deployment_id=expected_deployment_id,
+        raw_manifest=raw_manifest,
+        release_signature=release_signature,
+        release_trust_policy=release_trust_policy,
+        release_public_key_pem=release_public_key_pem,
+        release_bundle_bytes=release_bundle_bytes,
+        packaging_catalog_bytes=packaging_catalog_bytes,
+        deployment_catalog_bytes=deployment_catalog_bytes,
+        cosign_executable=cosign_executable,
+        cancel_event=cancel_event,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    references = requirements.bindings.instructions.catalogs.references
+    artifact_references = _check_support_skill_artifact_references(
+        raw_registry=registry,
+        manifest=references.assembly.release.manifest,
+        references=references.references,
+        instruction_sources=requirements.bindings.instructions.support_instruction_sources,
+        skill_requirements=requirements.support_skill_requirements,
+        cancel_event=cancel_event,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    return VerifiedConfigurationSupportSkillArtifactReferences(requirements, artifact_references)
+
+
+def verify_configuration_support_skill_archives(
+    *,
+    raw_support_instruction_sources_by_path: dict[str, bytes],
+    raw_agent_catalog_sources_by_path: dict[str, bytes],
+    raw_registry: bytes,
+    artifact_bytes_by_id: dict[str, bytes],
+    workload_identity_artifact_bytes_by_id: dict[str, bytes],
+    raw_permission_catalog: bytes,
+    raw_tenant_budget_policy: bytes,
+    raw_global_budget_policy: bytes,
+    raw_revision: bytes,
+    raw_payload: bytes,
+    configuration_trust_policy: object,
+    configuration_signer_identity: str,
+    configuration_public_key_pem: bytes,
+    configuration_bundle_bytes: bytes,
+    expected_repository_binding_id: str,
+    expected_environment_id: str,
+    expected_deployment_id: str,
+    raw_manifest: bytes,
+    release_signature: object,
+    release_trust_policy: object,
+    release_public_key_pem: bytes,
+    release_bundle_bytes: bytes,
+    packaging_catalog_bytes: bytes,
+    deployment_catalog_bytes: bytes,
+    cosign_executable: Path,
+    cancel_event: threading.Event,
+    raw_skill_bundle_bytes_by_artifact_id: dict[str, bytes],
+) -> VerifiedConfigurationSupportSkillArchives:
+    """Authenticate exact selected archive bytes and complete selected skill files.
+
+    Capture the separate archive map before composing the original-input verifier
+    once. Unselected members receive structural checks, not content qualification.
+    No archive extraction, resource reads, execution or runtime admission is added.
+    """
+    registry, archives = _snapshot_support_skill_archives(
+        raw_registry, raw_skill_bundle_bytes_by_artifact_id, cancel_event
+    )
+    references = verify_configuration_support_skill_artifact_references(
+        raw_support_instruction_sources_by_path=raw_support_instruction_sources_by_path,
+        raw_agent_catalog_sources_by_path=raw_agent_catalog_sources_by_path,
+        raw_registry=registry,
+        artifact_bytes_by_id=artifact_bytes_by_id,
+        workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
+        raw_permission_catalog=raw_permission_catalog,
+        raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_global_budget_policy=raw_global_budget_policy,
+        raw_revision=raw_revision,
+        raw_payload=raw_payload,
+        configuration_trust_policy=configuration_trust_policy,
+        configuration_signer_identity=configuration_signer_identity,
+        configuration_public_key_pem=configuration_public_key_pem,
+        configuration_bundle_bytes=configuration_bundle_bytes,
+        expected_repository_binding_id=expected_repository_binding_id,
+        expected_environment_id=expected_environment_id,
+        expected_deployment_id=expected_deployment_id,
+        raw_manifest=raw_manifest,
+        release_signature=release_signature,
+        release_trust_policy=release_trust_policy,
+        release_public_key_pem=release_public_key_pem,
+        release_bundle_bytes=release_bundle_bytes,
+        packaging_catalog_bytes=packaging_catalog_bytes,
+        deployment_catalog_bytes=deployment_catalog_bytes,
+        cosign_executable=cosign_executable,
+        cancel_event=cancel_event,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    instructions = references.requirements.bindings.instructions
+    verified_archives = _check_support_skill_archives(
+        raw_registry=registry,
+        raw_skill_bundle_bytes_by_artifact_id=archives,
+        manifest=instructions.catalogs.references.assembly.release.manifest,
+        artifact_references=references.support_skill_artifact_references,
+        instruction_sources=instructions.support_instruction_sources,
+        cancel_event=cancel_event,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    return VerifiedConfigurationSupportSkillArchives(references, verified_archives)
+
+
+def verify_configuration_support_skill_content(
+    *,
+    raw_support_instruction_sources_by_path: dict[str, bytes],
+    raw_agent_catalog_sources_by_path: dict[str, bytes],
+    raw_registry: bytes,
+    artifact_bytes_by_id: dict[str, bytes],
+    workload_identity_artifact_bytes_by_id: dict[str, bytes],
+    raw_permission_catalog: bytes,
+    raw_tenant_budget_policy: bytes,
+    raw_global_budget_policy: bytes,
+    raw_revision: bytes,
+    raw_payload: bytes,
+    configuration_trust_policy: object,
+    configuration_signer_identity: str,
+    configuration_public_key_pem: bytes,
+    configuration_bundle_bytes: bytes,
+    expected_repository_binding_id: str,
+    expected_environment_id: str,
+    expected_deployment_id: str,
+    raw_manifest: bytes,
+    release_signature: object,
+    release_trust_policy: object,
+    release_public_key_pem: bytes,
+    release_bundle_bytes: bytes,
+    packaging_catalog_bytes: bytes,
+    deployment_catalog_bytes: bytes,
+    cosign_executable: Path,
+    cancel_event: threading.Event,
+    raw_skill_bundle_bytes_by_artifact_id: dict[str, bytes],
+) -> VerifiedConfigurationSupportSkillContent:
+    """Join selected archive files to retained reviewed mandatory Markdown sources.
+
+    Preserve the original authentication and archive verifier exactly once.
+    Opaque version labels remain declarations; no runtime authority is added.
+    """
+    registry = _snapshot_support_skill_content(raw_registry, cancel_event)
+    archives = verify_configuration_support_skill_archives(
+        raw_support_instruction_sources_by_path=raw_support_instruction_sources_by_path,
+        raw_agent_catalog_sources_by_path=raw_agent_catalog_sources_by_path,
+        raw_registry=registry,
+        artifact_bytes_by_id=artifact_bytes_by_id,
+        workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
+        raw_permission_catalog=raw_permission_catalog,
+        raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_global_budget_policy=raw_global_budget_policy,
+        raw_revision=raw_revision,
+        raw_payload=raw_payload,
+        configuration_trust_policy=configuration_trust_policy,
+        configuration_signer_identity=configuration_signer_identity,
+        configuration_public_key_pem=configuration_public_key_pem,
+        configuration_bundle_bytes=configuration_bundle_bytes,
+        expected_repository_binding_id=expected_repository_binding_id,
+        expected_environment_id=expected_environment_id,
+        expected_deployment_id=expected_deployment_id,
+        raw_manifest=raw_manifest,
+        release_signature=release_signature,
+        release_trust_policy=release_trust_policy,
+        release_public_key_pem=release_public_key_pem,
+        release_bundle_bytes=release_bundle_bytes,
+        packaging_catalog_bytes=packaging_catalog_bytes,
+        deployment_catalog_bytes=deployment_catalog_bytes,
+        cosign_executable=cosign_executable,
+        cancel_event=cancel_event,
+        raw_skill_bundle_bytes_by_artifact_id=raw_skill_bundle_bytes_by_artifact_id,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    instructions = archives.references.requirements.bindings.instructions
+    content = _check_support_skill_content(
+        raw_registry=registry,
+        manifest=instructions.catalogs.references.assembly.release.manifest,
+        archives=archives.support_skill_archives,
+        instruction_sources=instructions.support_instruction_sources,
+        cancel_event=cancel_event,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    return VerifiedConfigurationSupportSkillContent(archives, content)
+
+
 def _verify_configuration_references(
     *,
     raw_registry: bytes,
     artifact_bytes_by_id: dict[str, bytes],
+    workload_identity_artifact_bytes_by_id: dict[str, bytes],
     raw_permission_catalog: bytes,
     raw_tenant_budget_policy: bytes,
+    raw_global_budget_policy: bytes,
     raw_revision: bytes,
     raw_payload: bytes,
     configuration_trust_policy: object,
@@ -467,8 +1504,10 @@ def _verify_configuration_references(
             "cancel_event",
             "raw_registry",
             "artifact_bytes_by_id",
+            "workload_identity_artifact_bytes_by_id",
             "raw_permission_catalog",
             "raw_tenant_budget_policy",
+            "raw_global_budget_policy",
         }
     }
     if type(raw_registry) is not bytes or not 0 < len(raw_registry) <= _JSON_BYTES:
@@ -483,14 +1522,22 @@ def _verify_configuration_references(
         or not 0 < len(raw_tenant_budget_policy) <= _JSON_BYTES
     ):
         raise ValueError("configuration_tenant_budget_bytes")
+    if (
+        type(raw_global_budget_policy) is not bytes
+        or not 0 < len(raw_global_budget_policy) <= _JSON_BYTES
+    ):
+        raise ValueError("configuration_global_budget_bytes")
     artifacts = _snapshot_model_artifacts(artifact_bytes_by_id)
+    workload_artifacts = _snapshot_workload_artifacts(workload_identity_artifact_bytes_by_id)
     try:
-        with (DATA / "human-access.json").open("rb") as stream:
-            packaged_permission_catalog = stream.read(_JSON_BYTES + 1)
-    except OSError:
-        raise ValueError("configuration_human_permissions_resource") from None
-    if not 0 < len(packaged_permission_catalog) <= _JSON_BYTES:
-        raise ValueError("configuration_human_permissions_bytes")
+        packaged_permission_catalog = capture_current_catalog()
+    except ValueError as exc:
+        reason = {
+            "human_access_catalog_resource": "configuration_human_permissions_resource",
+            "human_access_catalog_bytes": "configuration_human_permissions_bytes",
+            "human_access_catalog_json": "configuration_human_permissions_json",
+        }.get(str(exc), "configuration_human_permissions_resource")
+        raise ValueError(reason) from None
     runtime_lock_bytes = _capture_runtime_lock(
         cancel_event=cancel_event,
     )
@@ -510,6 +1557,16 @@ def _verify_configuration_references(
         schema_snapshot=snapshot,
         runtime_lock_bytes=runtime_lock_bytes,
     )
+    workload_identity = _check_workload_identity_artifacts(
+        profile_bytes=assembly.profile_bytes,
+        raw_manifest=assembly.release.manifest.manifest_bytes,
+        raw_registry=raw_registry,
+        schema_snapshot=snapshot,
+        expected_environment_id=assembly.configuration.environment_id,
+        registry_artifact_id=references.registry_artifact_id,
+        artifacts=workload_artifacts,
+        cancel_event=cancel_event,
+    )
     human_permission_catalog = _check_human_permission_catalog(
         profile_bytes=assembly.profile_bytes,
         raw_manifest=assembly.release.manifest.manifest_bytes,
@@ -523,15 +1580,36 @@ def _verify_configuration_references(
         raw_tenant_budget_policy=raw_tenant_budget_policy,
         schema_snapshot=snapshot,
         expected_deployment_id=assembly.configuration.deployment_id,
-        registry_artifact_id=references.registry_artifact_id,
+    )
+    global_budget_policy = _check_global_budget_policy(
+        profile_bytes=assembly.profile_bytes,
+        raw_manifest=assembly.release.manifest.manifest_bytes,
+        raw_global_budget_policy=raw_global_budget_policy,
+        tenant_budget_policy=tenant_budget_policy,
+        schema_snapshot=snapshot,
+        expected_deployment_id=assembly.configuration.deployment_id,
     )
     _protected_key.check_cancelled(cancel_event)
     return (
         VerifiedConfigurationReferences(
-            assembly, references, model_artifacts, human_permission_catalog, tenant_budget_policy
+            assembly,
+            references,
+            model_artifacts,
+            human_permission_catalog,
+            tenant_budget_policy,
+            global_budget_policy,
+            workload_identity,
         ),
         snapshot,
     )
+
+
+def _profile_projection(raw_payload, configuration_digest, release_manifest_digest):
+    """Project content only; the caller retains signature and schema admission."""
+    profile = strict_json(raw_payload)
+    profile["spec"]["configuration_digest"] = configuration_digest
+    profile["spec"]["release_manifest_digest"] = release_manifest_digest
+    return profile
 
 
 def _assemble_configuration(
@@ -610,9 +1688,9 @@ def _assemble_configuration(
     schema_digest = _digest(snapshot[2])
     if not (schema_digest == configuration.schema_sha256 == release.configuration_schema_sha256):
         raise ValueError("configuration_assembly_schema")
-    profile = strict_json(configuration.payload_bytes)
-    profile["spec"]["configuration_digest"] = configuration.payload_sha256
-    profile["spec"]["release_manifest_digest"] = release.manifest.manifest_sha256
+    profile = _profile_projection(
+        configuration.payload_bytes, configuration.payload_sha256, release.manifest.manifest_sha256
+    )
     try:
         Draft202012Validator(
             {**snapshot[0], "$ref": "#/$defs/DeploymentProfile"},

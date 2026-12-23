@@ -2,6 +2,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 from test_ordinary_route_plan import world  # noqa: F401
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy import ordinary_route_command as command
 from nebius_vpngw.deploy.ordinary_route_plan import intent
@@ -29,7 +30,7 @@ def composed(request, monkeypatch):
         isolate_tables=True,
         routing_admission=lambda: {"gateway": "a" * 64},
     )
-    manager = NS(project_id="project", auth_token=None, _get_client=lambda: object())
+    manager = NS(project_id="project", auth_token=None, _get_client=cloud_client)
     discovery.manager = manager
     monkeypatch.setattr(command, "Discovery", lambda *args, **kwargs: discovery)
     deployment = NS(vm_ha=None, gateway_group=NS(name="gateway"))
@@ -158,7 +159,7 @@ def test_apply_retains_runtime_summary_policy_but_manual_choice_is_explicit(
 
     state, journal, policy, _plan, read = request.getfixturevalue("world")
     discovery_calls = []
-    manager = NS(project_id="project", auth_token=None, _get_client=lambda: object())
+    manager = NS(project_id="project", auth_token=None, _get_client=cloud_client)
     deployment = NS(vm_ha=None, gateway_group=NS(name="gateway"))
     publication = NS(
         observed={"authority": {"binding": {"policy": {"summarize": True}}}},

@@ -2,13 +2,13 @@
 
 
 def resolve_permissions(roles, grants, *, active):
-    """Resolve existing built-in assignment policy without granting identity state."""
+    """Resolve current assignment policy without granting identity state."""
     governance, projects = set(), {}
     if not active:
         return governance, projects
     for role_id, scope in grants:
         role = roles.get(role_id)
-        if role is None:
+        if role is None or not role["permissions"]:
             continue
         if role["scope"] == "tenant" and scope is None:
             governance.update(role["permissions"])
@@ -30,15 +30,15 @@ def member_candidates(db, tenant, query, limit):
     return {"items": [{"user_id": user, "display_name": name} for user, name in rows]}
 
 
-def reconcile_users(db, roles, tenant, users, *, fence_suspended=False):
-    _reconcile(db, roles, tenant, "p.principal_id=ANY(%s::text[])", users, fence_suspended)
+def reconcile_users(db, domain, tenant, users, *, fence_suspended=False):
+    _reconcile(db, domain, tenant, "p.principal_id=ANY(%s::text[])", users, fence_suspended)
 
 
-def reconcile_group(db, roles, tenant, group):
+def reconcile_group(db, domain, tenant, group):
     """The tenant guard pins this membership set without an application-side array."""
     _reconcile(
         db,
-        roles,
+        domain,
         tenant,
         "EXISTS (SELECT 1 FROM aep.group_memberships affected "
         "WHERE affected.tenant_id=p.tenant_id AND affected.user_id=p.principal_id "
@@ -48,11 +48,37 @@ def reconcile_group(db, roles, tenant, group):
     )
 
 
-def _reconcile(db, roles, tenant, predicate, selected, fence_suspended):
+def reconcile_role(db, domain, tenant, role):
+    _reconcile(
+        db,
+        domain,
+        tenant,
+        "EXISTS (SELECT 1 FROM aep.group_memberships affected "
+        "JOIN aep.role_assignments a USING (tenant_id,group_id) "
+        "WHERE affected.tenant_id=p.tenant_id AND affected.user_id=p.principal_id "
+        "AND a.role_id=%s)",
+        role,
+        True,
+    )
+
+
+def _reconcile(db, domain, tenant, predicate, selected, fence_suspended):
     # Pending users become active only with a valid explicit assignment.
     # Suspended users are never re-enabled by membership administration.
-    tenant_roles = [r["role_id"] for r in roles.values() if r["scope"] == "tenant"]
-    project_roles = [r["role_id"] for r in roles.values() if r["scope"] == "project"]
+    assigned = db.execute(
+        "SELECT DISTINCT a.role_id FROM aep.principals p "
+        "JOIN aep.group_memberships m ON m.tenant_id=p.tenant_id AND m.user_id=p.principal_id "
+        "JOIN aep.role_assignments a ON a.tenant_id=m.tenant_id AND a.group_id=m.group_id "
+        "WHERE p.tenant_id=%s AND " + predicate,
+        (tenant, selected),
+    ).fetchall()
+    roles = domain.current_roles(db, tenant, [role for (role,) in assigned])
+    tenant_roles = [
+        r["role_id"] for r in roles.values() if r["scope"] == "tenant" and r["permissions"]
+    ]
+    project_roles = [
+        r["role_id"] for r in roles.values() if r["scope"] == "project" and r["permissions"]
+    ]
     db.execute(
         "UPDATE aep.principals p SET authorization_revision=authorization_revision+1, "
         "access_state=CASE WHEN p.access_state NOT IN ('active','awaiting_assignment') "

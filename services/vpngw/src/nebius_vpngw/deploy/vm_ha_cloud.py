@@ -22,15 +22,15 @@ from enum import Enum
 from pathlib import Path
 
 from ..nebius import compute_requests
-from ..nebius.errors import is_nebius_request_error, nebius_request_error_code_is
+from ..nebius.errors import FailureKind, failure_kind
 from ..nebius.identities import (
     ActionOperationId,
     CloudOperationId,
     CloudOperationIdError,
     IdempotencyKey,
 )
-from ..nebius.mutations import AcceptedOperation, MutationRequest
-from ..nebius.mutations import clone_nebius_sdk_message as clone_nebius_sdk_message
+from ..nebius.mutations import AcceptedOperation
+from ..nebius.observations import NetworkInterface, ObservedAllocation, ObservedInstance
 from ..nebius.operations import (
     OperationIdentityError,
     OperationOutcome,
@@ -38,7 +38,7 @@ from ..nebius.operations import (
     operation_outcome,
     wait_bounded,
 )
-from ..nebius.pagination import NebiusPaginationError
+from ..nebius.pagination import listing_failure
 from ..nebius.policy import (
     VM_HA_OPERATION_POLL_INTERVAL_SECONDS,
     VM_HA_OPERATION_TIMEOUT_SECONDS,
@@ -47,6 +47,7 @@ from ..nebius.policy import (
     VM_HA_REQUEST_TIMEOUT_SECONDS,
     ReadPolicy,
 )
+from ..nebius.prepared import PreparedRequest
 from ..nebius.services import CloudServices
 
 _OBSERVATION_DEADLINE: ContextVar[t.Callable[[], float] | None] = ContextVar(
@@ -89,55 +90,7 @@ def vm_ha_observation_budget(
 _VM_HA_IDEMPOTENCY_KEY = re.compile(r"[A-Za-z0-9-]+", flags=re.ASCII)
 
 
-def _cloud_error_cause(error: Exception) -> Exception:
-    seen: set[int] = set()
-    while isinstance(error, NebiusPaginationError) and isinstance(error.__cause__, Exception):
-        if id(error) in seen:
-            break
-        seen.add(id(error))
-        error = error.__cause__
-    return error
-
-
-def _cloud_error_code(error: Exception) -> str:
-    if is_nebius_request_error(error):
-        return _enum_name(getattr(getattr(error, "status", None), "code", None))
-    code = getattr(error, "code", None)
-    try:
-        return _enum_name(code() if callable(code) else code)
-    except Exception:
-        return ""
-
-
-def nebius_listing_error_code_is(error: BaseException, code_name: str) -> bool:
-    """Match one typed Nebius SDK request status raised by a paged listing.
-
-    collect_nebius_pages wraps every page failure in NebiusPaginationError with
-    the SDK error as its cause. Look through that wrapping only; the status
-    must still be the SDK's typed RequestError, never parsed text.
-    """
-
-    return isinstance(error, Exception) and nebius_request_error_code_is(
-        _cloud_error_cause(error), code_name
-    )
-
-
 _ReadResult = t.TypeVar("_ReadResult")
-
-
-def _is_gateway_read_error(error: Exception) -> bool:
-    """Recognize a typed gRPC proxy failure, never an arbitrary UNKNOWN error."""
-    if not nebius_request_error_code_is(error, "UNKNOWN"):
-        return False
-    status = getattr(error, "status", None)
-    message = getattr(status, "message", None)
-    # These transport failures have no service response. Preserve explicit
-    # service errors and permanent statuses even if their text mentions HTTP.
-    return bool(
-        not getattr(status, "service_errors", ())
-        and isinstance(message, str)
-        and re.fullmatch(r"Received http2? header with status: 52[0-9]", message.strip())
-    )
 
 
 def read_vm_ha_cloud(
@@ -183,12 +136,16 @@ def read_vm_ha_cloud(
                     )
                 )
             except Exception as error:
-                cause = _cloud_error_cause(error)
-                if not (
-                    isinstance(cause, (TimeoutError, ConnectionError))
-                    or _cloud_error_code(cause) in {"UNAVAILABLE", "DEADLINE_EXCEEDED"}
-                    or _is_gateway_read_error(cause)
-                ):
+                kind = listing_failure(error, ha_transport=True)
+                if kind is FailureKind.NOT_FOUND:
+                    remaining_time()
+                if kind not in {
+                    FailureKind.LOCAL_DEADLINE,
+                    FailureKind.CONNECTION,
+                    FailureKind.UNAVAILABLE,
+                    FailureKind.PROVIDER_DEADLINE,
+                    FailureKind.GATEWAY,
+                }:
                     raise
                 remaining = remaining_time()
                 if remaining <= 0.2:
@@ -203,7 +160,7 @@ def read_vm_ha_cloud(
 def operation_status_lookup_unsupported(error: BaseException) -> bool:
     """Return whether the SDK lacks only the generic operation lookup API."""
 
-    return nebius_request_error_code_is(error, "UNIMPLEMENTED")
+    return failure_kind(error) is FailureKind.UNSUPPORTED
 
 
 def vm_ha_idempotency_key(operation_id: str) -> IdempotencyKey:
@@ -228,10 +185,8 @@ def vm_ha_request_kwargs(operation_id: str | None = None) -> dict[str, t.Any]:
     return value
 
 
-# Exact reads by id send the bounded options once, with no retries, and let SDK
-# errors (and an expired deadline's TimeoutError) reach callers unwrapped: the
-# runner rule. The lambda resolves ``vm_ha_request_kwargs`` at call time.
-VM_HA_EXACT_READ = ReadPolicy(runner=lambda call: call(vm_ha_request_kwargs()))
+# Resolve the current caller budget once per exact request.
+VM_HA_EXACT_READ = ReadPolicy(request_kwargs=lambda: vm_ha_request_kwargs())
 
 
 def wait_vm_ha_operation(operation: t.Any) -> None:
@@ -528,13 +483,12 @@ class NebiusSDKCloudClient:
 
     def __init__(
         self,
-        sdk: t.Any,
+        services: CloudServices,
         *,
         operation_journal: VMHACloudOperationJournal | None = None,
         request_timeout_provider: t.Callable[[], float] | None = None,
     ) -> None:
-        self.sdk = sdk
-        self.cloud = CloudServices.over(sdk)
+        self.services = services
         self.operation_journal = operation_journal
         self._request_timeout_provider = request_timeout_provider
 
@@ -555,7 +509,7 @@ class NebiusSDKCloudClient:
 
     def _resume_operation(self, cloud_operation_id: str, kind: str) -> AcceptedOperation:
         try:
-            reference = self.cloud.operations.ref(
+            reference = self.services.operations.ref(
                 _COMPUTE_REQUEST_FOR_EFFECT[kind], cloud_operation_id
             )
             return reference.poll_once(ReadPolicy(request_kwargs=self._request_kwargs))
@@ -576,11 +530,13 @@ class NebiusSDKCloudClient:
             raise PermanentHACloudError("VM-HA cloud operation finished unsuccessfully")
 
     def _submit(
-        self, request: MutationRequest, request_options: t.Callable[[], dict[str, t.Any]]
+        self,
+        request: PreparedRequest,
+        request_options: t.Callable[[], dict[str, t.Any]],
     ) -> AcceptedOperation:
         """Submit once with this attempt's bounded options and key."""
         try:
-            return self.cloud.operations.submit(request, **request_options())
+            return self.services.operations.submit(request, **request_options())
         except CloudOperationIdError as error:
             raise AmbiguousHACloudError(
                 "VM-HA mutation returned no durable operation identity"
@@ -591,7 +547,7 @@ class NebiusSDKCloudClient:
         *,
         action_operation_id: str | None,
         kind: str,
-        request: MutationRequest,
+        request: PreparedRequest,
         request_options: t.Callable[[], dict[str, t.Any]],
         wait_for_completion: bool = True,
         expected_resource_id: str | None = None,
@@ -727,14 +683,15 @@ class NebiusSDKCloudClient:
         self._require_operation_success(operation)
         journal.clear(accepted)
 
-    def get_instance(self, instance_id: str) -> t.Any:
-        return self.cloud.compute.get_instance(
+    def get_instance(self, instance_id: str, *, retain_source: bool = False) -> ObservedInstance:
+        return self.services.compute.get_instance(
             instance_id=instance_id,
             policy=ReadPolicy(
                 runner=lambda call: read_vm_ha_cloud(
                     call, timeout_provider=self._request_timeout_provider
                 )
             ),
+            retain_source=retain_source,
         )
 
     def stop_instance(self, instance_id: str, operation_id: str | None = None) -> None:
@@ -742,7 +699,7 @@ class NebiusSDKCloudClient:
         self._mutate(
             action_operation_id=operation_id,
             kind="stop-instance",
-            request=compute_requests.STOP_INSTANCE.new_request(id=instance_id),
+            request=compute_requests.stop_instance(instance_id),
             request_options=lambda: self._request_kwargs(operation_id),
         )
 
@@ -752,7 +709,7 @@ class NebiusSDKCloudClient:
         self._mutate(
             action_operation_id=operation_id,
             kind="stop-instance",
-            request=compute_requests.STOP_INSTANCE.new_request(id=instance_id),
+            request=compute_requests.stop_instance(instance_id),
             request_options=lambda: self._request_kwargs(operation_id),
             wait_for_completion=False,
             expected_resource_id=instance_id,
@@ -764,7 +721,7 @@ class NebiusSDKCloudClient:
         self._mutate(
             action_operation_id=operation_id,
             kind="start-instance",
-            request=compute_requests.START_INSTANCE.new_request(id=instance_id),
+            request=compute_requests.start_instance(instance_id),
             request_options=lambda: {**self._request_kwargs(operation_id), "retries": 1},
         )
 
@@ -774,7 +731,7 @@ class NebiusSDKCloudClient:
         self._mutate(
             action_operation_id=operation_id,
             kind="start-instance",
-            request=compute_requests.START_INSTANCE.new_request(id=instance_id),
+            request=compute_requests.start_instance(instance_id),
             request_options=lambda: {**self._request_kwargs(operation_id), "retries": 1},
             wait_for_completion=False,
             expected_resource_id=instance_id,
@@ -819,8 +776,8 @@ class NebiusSDKCloudClient:
         operation = self._resume_operation(cloud_operation_id, "start-instance")
         return self._settled_outcome(operation, instance_id) is OperationOutcome.SUCCEEDED
 
-    def get_allocation(self, allocation_id: str) -> t.Any:
-        return self.cloud.vpc.get_allocation(
+    def get_allocation(self, allocation_id: str) -> ObservedAllocation:
+        return self.services.vpc.get_allocation(
             allocation_id=allocation_id,
             policy=ReadPolicy(
                 runner=lambda call: read_vm_ha_cloud(
@@ -838,85 +795,54 @@ class NebiusSDKCloudClient:
         operation_id: str | None = None,
     ) -> None:
 
-        instance = self.get_instance(instance_id)
-        original_spec = getattr(instance, "spec", None)
-        original_metadata = getattr(instance, "metadata", None)
-        if original_spec is None or original_metadata is None:
-            raise AmbiguousHACloudError("Compute instance has no mutable spec metadata")
-        # Nebius SDK response messages are not deepcopy-safe: deserialized
-        # metadata and repeated NIC fields are cleared by deepcopy.
-        spec = clone_nebius_sdk_message(original_spec)
-        metadata = clone_nebius_sdk_message(original_metadata)
-        interfaces = list(getattr(spec, "network_interfaces", ()) or ())
+        instance = self.get_instance(instance_id, retain_source=True)
         matches = [
-            (index, interface)
-            for index, interface in enumerate(interfaces)
-            if str(getattr(interface, "name", "")) == network_interface_name
+            interface
+            for interface in instance.interfaces
+            if interface.name == network_interface_name
         ]
         if len(matches) != 1:
             raise AmbiguousHACloudError("Compute instance has an ambiguous NIC identity")
-        index, interface = matches[0]
         current_ids = network_interface_alias_allocation_ids(
-            interface,
+            matches[0],
             description=f"Compute instance {instance_id} NIC {network_interface_name}",
         )
         if (allocation_id in current_ids) is present:
             return
-        updated = clone_nebius_sdk_message(interface)
         desired_ids = (
             (*current_ids, allocation_id)
             if present
             else tuple(current_id for current_id in current_ids if current_id != allocation_id)
         )
-        updated.aliases = compute_requests.aliases(desired_ids)
-        interfaces[index] = updated
-        spec.network_interfaces = interfaces
         self._mutate(
             action_operation_id=operation_id,
             kind="set-alias-present" if present else "set-alias-absent",
-            request=compute_requests.UPDATE_INSTANCE.new_request(metadata=metadata, spec=spec),
+            # This owner's compare-and-set is the read's own revision; it never
+            # adopted the replacement owners' positive-revision refusal.
+            request=compute_requests.set_interface_aliases(
+                instance,
+                network_interface_name,
+                desired_ids,
+                require_positive_revision=False,
+            ),
             request_options=lambda: self._request_kwargs(operation_id),
         )
 
 
-InstanceReader = t.Callable[[str], t.Any]
+InstanceReader = t.Callable[[str], ObservedInstance]
 InstanceStopper = t.Callable[..., None]
-AllocationReader = t.Callable[[str], t.Any]
+AllocationReader = t.Callable[[str], ObservedAllocation]
 AliasAllocationSetter = t.Callable[..., None]
 
 
-def _enum_name(value: t.Any) -> str:
-    name = getattr(value, "name", None)
-    if name:
-        return str(name).upper()
-    text = str(value).strip().upper()
-    if "." in text:
-        text = text.rsplit(".", 1)[-1]
-    numeric_states = {
-        "0": "UNSPECIFIED",
-        "1": "CREATING",
-        "2": "UPDATING",
-        "3": "STARTING",
-        "4": "RUNNING",
-        "5": "STOPPING",
-        "6": "STOPPED",
-        "7": "DELETING",
-        "8": "ERROR",
-    }
-    return numeric_states.get(text, text)
-
-
 def network_interface_alias_allocation_ids(
-    interface: t.Any,
+    interface: NetworkInterface,
     *,
     description: str,
 ) -> tuple[str, ...]:
     """Return exact secondary-alias allocation IDs and reject ambiguous state."""
 
-    raw_aliases = list(getattr(interface, "aliases", ()) or ())
-    allocation_ids = tuple(
-        str(getattr(alias, "allocation_id", None) or "") for alias in raw_aliases
-    )
+    allocation_ids = interface.alias_allocation_ids
     if any(not allocation_id for allocation_id in allocation_ids):
         raise AmbiguousHACloudError(f"{description} has an alias without an allocation ID")
     if len(set(allocation_ids)) != len(allocation_ids):
@@ -924,10 +850,9 @@ def network_interface_alias_allocation_ids(
     return allocation_ids
 
 
-def instance_cloud_state(instance: t.Any) -> InstanceCloudState:
+def instance_cloud_state(instance: ObservedInstance) -> InstanceCloudState:
     """Translate a Compute instance status without treating uncertainty as stopped."""
-    raw_state = getattr(getattr(instance, "status", None), "state", None)
-    state = _enum_name(raw_state)
+    state = instance.state
     if state == "STOPPED":
         return InstanceCloudState.STOPPED
     if state == "RUNNING":
@@ -941,49 +866,26 @@ def instance_cloud_state(instance: t.Any) -> InstanceCloudState:
     return InstanceCloudState.UNKNOWN
 
 
-def compute_observation(instance_id: str, instance: t.Any) -> ComputeObservation:
+def compute_observation(instance_id: str, instance: ObservedInstance) -> ComputeObservation:
     """Normalize one Compute resource without inventing an ownership revision."""
 
-    metadata = getattr(instance, "metadata", None)
-    raw_resource_version = getattr(metadata, "resource_version", None)
-    if raw_resource_version is None:
-        raise AmbiguousHACloudError(
-            f"Compute instance {instance_id} has no valid metadata.resource_version"
-        )
-    if isinstance(raw_resource_version, bool) or not isinstance(raw_resource_version, (int, str)):
-        raise AmbiguousHACloudError(
-            f"Compute instance {instance_id} has no valid metadata.resource_version"
-        )
-    raw_text = str(raw_resource_version)
-    if not raw_text.isdecimal():
-        raise AmbiguousHACloudError(
-            f"Compute instance {instance_id} has no valid metadata.resource_version"
-        )
-    numeric_resource_version = int(raw_text)
+    numeric_resource_version = instance.resource_version
     if numeric_resource_version <= 0:
         raise AmbiguousHACloudError(
             f"Compute instance {instance_id} has no positive metadata.resource_version"
         )
 
-    interfaces = getattr(getattr(instance, "spec", None), "network_interfaces", None)
-    if interfaces is None:
-        raise AmbiguousHACloudError(
-            f"Compute instance {instance_id} has no network interface specification"
-        )
     nic_allocations: list[tuple[str, str]] = []
     nic_alias_allocations: list[tuple[str, tuple[str, ...]]] = []
     seen_names: set[str] = set()
-    for interface in interfaces:
-        name = str(getattr(interface, "name", None) or "")
+    for interface in instance.interfaces:
+        name = interface.name
         if not name or name in seen_names:
             raise AmbiguousHACloudError(
                 f"Compute instance {instance_id} has an incomplete or duplicate NIC identity"
             )
         seen_names.add(name)
-        allocation_id = str(
-            getattr(getattr(interface, "ip_address", None), "allocation_id", None) or ""
-        )
-        nic_allocations.append((name, allocation_id))
+        nic_allocations.append((name, interface.primary_allocation_id))
         nic_alias_allocations.append(
             (
                 name,
@@ -1002,27 +904,19 @@ def compute_observation(instance_id: str, instance: t.Any) -> ComputeObservation
     )
 
 
-def allocation_observation(allocation_id: str, allocation: t.Any) -> AllocationObservation:
+def allocation_observation(
+    allocation_id: str, allocation: ObservedAllocation
+) -> AllocationObservation:
     """Return the authoritative network-interface owner, rejecting odd assignments."""
-    status = getattr(allocation, "status", None)
-    state = _enum_name(getattr(status, "state", None))
+    state = allocation.state
     if state not in {"ALLOCATED", "ASSIGNED"}:
         raise AmbiguousHACloudError(
             f"allocation {allocation_id} is {state or 'UNKNOWN'}, not stable"
         )
-    assignment = getattr(status, "assignment", None)
-    if assignment is None:
-        if state == "ASSIGNED":
-            raise AmbiguousHACloudError(
-                f"allocation {allocation_id} reports ASSIGNED without an owner"
-            )
-        return AllocationObservation(allocation_id=allocation_id, owner=None)
-
-    network_interface = getattr(assignment, "network_interface", None)
-    instance_id = getattr(network_interface, "instance_id", None)
-    interface_name = getattr(network_interface, "name", None)
-    load_balancer = getattr(assignment, "load_balancer", None)
-    if load_balancer or bool(instance_id) != bool(interface_name):
+    interface = allocation.interface
+    instance_id = interface.instance_id if interface is not None else ""
+    interface_name = interface.name if interface is not None else ""
+    if allocation.load_balancer_id is not None or bool(instance_id) != bool(interface_name):
         raise AmbiguousHACloudError(
             f"allocation {allocation_id} has a non-VM or incomplete assignment"
         )
@@ -1038,7 +932,7 @@ def allocation_observation(allocation_id: str, allocation: t.Any) -> AllocationO
         )
     return AllocationObservation(
         allocation_id=allocation_id,
-        owner=AllocationOwner(str(instance_id), str(interface_name)),
+        owner=AllocationOwner(instance_id, interface_name),
     )
 
 
@@ -1077,22 +971,26 @@ class VMHACloudAdapter:
         except HACloudError:
             raise
         except Exception as exc:
-            cause = _cloud_error_cause(exc)
-            code_name = _cloud_error_code(cause)
-            if isinstance(cause, (TimeoutError, ConnectionError)) or code_name in {
-                "ABORTED",
-                "DEADLINE_EXCEEDED",
-                "RESOURCE_EXHAUSTED",
-                "UNAVAILABLE",
+            category = listing_failure(exc, ha_transport=True)
+            if category in {
+                FailureKind.LOCAL_DEADLINE,
+                FailureKind.CONNECTION,
+                FailureKind.ABORTED,
+                FailureKind.PROVIDER_DEADLINE,
+                FailureKind.EXHAUSTED,
+                FailureKind.QUOTA,
+                FailureKind.THROTTLED,
+                FailureKind.UNAVAILABLE,
             }:
                 raise RetryableHACloudError(f"{description}: {exc}") from exc
-            if code_name == "NOT_FOUND":
+            if category is FailureKind.NOT_FOUND:
                 raise MissingHAComputeError(f"{description}: {exc}") from exc
-            if isinstance(cause, PermissionError) or code_name in {
-                "FAILED_PRECONDITION",
-                "INVALID_ARGUMENT",
-                "PERMISSION_DENIED",
-                "UNAUTHENTICATED",
+            if category in {
+                FailureKind.LOCAL_PERMISSION,
+                FailureKind.PRECONDITION,
+                FailureKind.INVALID_REQUEST,
+                FailureKind.PERMISSION,
+                FailureKind.AUTHENTICATION,
             }:
                 raise PermanentHACloudError(f"{description}: {exc}") from exc
             raise AmbiguousHACloudError(f"{description}: {exc}") from exc

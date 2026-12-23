@@ -6,6 +6,9 @@ existing collection/detail GET and collection/revisions POST routes under
 Both writes return HTTP 200, a Location and an idempotency expiry. Reads require
 current `project.models.read`; writes require `project.models.manage`.
 
+Never-active candidates also support [atomic draft disablement](model-configuration-disablement.md).
+Disabled heads reject revision, validation and probe admission.
+
 ## Startup input
 
 The optional `Settings.model_configuration_approvals` value follows
@@ -72,8 +75,9 @@ grants allow immutable revision inserts/reads and head inserts/reads/updates.
 Composite foreign keys bind project ownership and the exact connection revision.
 Candidate, head and receipt writes share one transaction; a failed write rolls
 back all three. Revision saves retain an independently established active
-predecessor but clear candidate credential generation and return
-`draft` / `configuration_not_checked`.
+predecessor and its protected credential generation and return
+`draft` / `configuration_not_checked`. Save responses and exact receipts preserve
+that same generation; draft writers cannot change the protected column.
 
 The existing Page owner supplies bounded item counts and opaque cursors bound to
 current scope and authority. Server-cursor traversal retains at most the selected

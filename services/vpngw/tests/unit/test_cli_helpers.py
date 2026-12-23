@@ -24,6 +24,8 @@ from grpc import StatusCode
 from nebius.aio.service_error import RequestError
 from rich import print as rich_print
 from rich.console import Console
+from tests import observed
+from tests.sdk_boundary import cloud_client
 from typer.core import TyperGroup
 from typer.main import get_command
 from typer.testing import CliRunner
@@ -90,7 +92,6 @@ from nebius_vpngw.cli import (
     _vm_ha_bound_owner_node_id,
     _vm_ha_cloud_authority,
     _vm_ha_desired_approval_state,
-    _vm_ha_error_chain_has_sdk_code,
     _vm_ha_failed_passive_replacement_plan,
     _vm_ha_initial_resource_bindings,
     _vm_ha_local_config_command,
@@ -168,6 +169,7 @@ from nebius_vpngw.deploy.vm_ha_package import VMHAAgentPackageError
 from nebius_vpngw.deploy.vm_manager import PublicAllocationCandidate
 from nebius_vpngw.nebius import auth as nebius_auth
 from nebius_vpngw.nebius.auth import NebiusCLIAuthenticationError, VMHACredentialIdentityError
+from nebius_vpngw.nebius.errors import FailureKind, NebiusReadUnavailable, has_failure
 from nebius_vpngw.schema import HARole, RoutingMode, VMHARouteTarget, VMHARuntimeBinding
 
 
@@ -1072,14 +1074,8 @@ def _gateway_discovery_plan(
     )
 
 
-def _configured_gateway_response(name: str) -> SimpleNamespace:
-    return SimpleNamespace(
-        metadata=SimpleNamespace(
-            id=f"compute-{name}",
-            name=name,
-            parent_id="project-test",
-        )
-    )
+def _configured_gateway_response(name: str) -> object:
+    return observed.instance_message(id=f"compute-{name}", name=name, parent_id="project-test")
 
 
 def test_status_route_inventory_reads_every_page_before_rendering(monkeypatch) -> None:
@@ -1089,9 +1085,7 @@ def test_status_route_inventory_reads_every_page_before_rendering(monkeypatch) -
 
     def list_page(request: vpc.ListRoutesRequest) -> SimpleNamespace:
         requests.append(request)
-        route = SimpleNamespace(
-            metadata=SimpleNamespace(id=f"route-{len(requests)}", parent_id=request.parent_id)
-        )
+        route = observed.route_message(id=f"route-{len(requests)}", parent_id=request.parent_id)
         return SimpleNamespace(
             items=[route],
             next_page_token="next" if not request.page_token else "",
@@ -1099,9 +1093,9 @@ def test_status_route_inventory_reads_every_page_before_rendering(monkeypatch) -
 
     monkeypatch.setattr(vpc, "RouteServiceClient", lambda _sdk: SimpleNamespace(list=list_page))
 
-    routes = _list_status_routes(object(), route_table_id="route-table-1")
+    routes = _list_status_routes(cloud_client(), route_table_id="route-table-1")
 
-    assert [route.metadata.id for route in routes] == ["route-1", "route-2"]
+    assert [route.id for route in routes] == ["route-1", "route-2"]
     assert [request.page_token for request in requests] == ["", "next"]
     assert all(request.parent_id == "route-table-1" for request in requests)
     assert all(request.page_size == 1000 for request in requests)
@@ -1118,7 +1112,7 @@ def test_status_route_inventory_fails_as_unavailable_after_an_earlier_page(monke
     monkeypatch.setattr(vpc, "RouteServiceClient", lambda _sdk: SimpleNamespace(list=list_page))
 
     with pytest.raises(RuntimeError, match="^Status route inventory is unavailable$"):
-        _list_status_routes(object(), route_table_id="route-table-1")
+        _list_status_routes(cloud_client(), route_table_id="route-table-1")
 
 
 def test_configured_gateway_vms_exist_uses_exact_names_until_one_exists() -> None:
@@ -1134,7 +1128,7 @@ def test_configured_gateway_vms_exist_uses_exact_names_until_one_exists() -> Non
         return_value=service,
     ):
         assert _configured_gateway_vms_exist(
-            object(),
+            cloud_client(),
             project_id="project-test",
             instance_names=("nebius-vpn-gw-0", "nebius-vpn-gw-1"),
         )
@@ -1161,7 +1155,7 @@ def test_configured_gateway_vms_exist_returns_false_only_when_all_are_absent() -
         return_value=service,
     ):
         assert not _configured_gateway_vms_exist(
-            object(),
+            cloud_client(),
             project_id="project-test",
             instance_names=("nebius-vpn-gw-0", "nebius-vpn-gw-1"),
         )
@@ -1176,7 +1170,7 @@ def test_configured_gateway_vms_exist_accepts_an_immediate_exact_response() -> N
         return_value=service,
     ):
         assert _configured_gateway_vms_exist(
-            object(),
+            cloud_client(),
             project_id="project-test",
             instance_names=("nebius-vpn-gw-0",),
         )
@@ -1203,13 +1197,14 @@ def test_configured_gateway_vms_exist_fails_closed_on_query_errors(
         pytest.raises(_GatewayVMDiscoveryError) as raised,
     ):
         _configured_gateway_vms_exist(
-            object(),
+            cloud_client(),
             project_id="project-test",
             instance_names=("nebius-vpn-gw-0",),
         )
 
     assert str(raised.value) == "Unable to query configured gateway VMs."
-    assert raised.value.__cause__ is provider_error
+    assert isinstance(raised.value.__cause__, NebiusReadUnavailable)
+    assert raised.value.__cause__.__cause__ is provider_error
     assert "untyped provider boundary" not in str(raised.value)
 
 
@@ -1217,9 +1212,9 @@ def test_configured_gateway_vms_exist_fails_closed_on_query_errors(
     "response",
     (
         None,
-        SimpleNamespace(),
-        SimpleNamespace(metadata=SimpleNamespace(name="")),
-        SimpleNamespace(metadata=SimpleNamespace(name="stale-prefix-match-0")),
+        observed.instance_message(id="", parent_id="", name=""),
+        observed.instance_message(parent_id="project-test", name=""),
+        observed.instance_message(parent_id="project-test", name="stale-prefix-match-0"),
     ),
 )
 def test_configured_gateway_vms_exist_rejects_missing_or_inexact_identity(
@@ -1239,7 +1234,7 @@ def test_configured_gateway_vms_exist_rejects_missing_or_inexact_identity(
         ),
     ):
         _configured_gateway_vms_exist(
-            object(),
+            cloud_client(),
             project_id="project-test",
             instance_names=("nebius-vpn-gw-0",),
         )
@@ -1248,7 +1243,7 @@ def test_configured_gateway_vms_exist_rejects_missing_or_inexact_identity(
 def test_ensure_gateway_vms_exist_accepts_one_exact_configured_vm() -> None:
     service = Mock()
     service.get_by_name.return_value = _configured_gateway_response("nebius-vpn-gw-0")
-    manager = _ContextManagedNamespace(_get_client=lambda: object())
+    manager = _ContextManagedNamespace(_get_client=cloud_client)
 
     with (
         patch("nebius_vpngw.cli.VMManager", return_value=manager),
@@ -1273,7 +1268,7 @@ def test_ensure_gateway_vms_exist_preserves_absent_exit_contract(capsys) -> None
     service.get_by_name.return_value = SimpleNamespace(
         wait=Mock(side_effect=_gateway_discovery_error(StatusCode.NOT_FOUND))
     )
-    manager = _ContextManagedNamespace(_get_client=lambda: object())
+    manager = _ContextManagedNamespace(_get_client=cloud_client)
 
     with (
         patch("nebius_vpngw.cli.VMManager", return_value=manager),
@@ -1302,7 +1297,7 @@ def test_ensure_gateway_vms_exist_sanitizes_query_failure(capsys) -> None:
     provider_error = RuntimeError("PRIVATE_PROVIDER_DETAIL")
     service = Mock()
     service.get_by_name.return_value = SimpleNamespace(wait=Mock(side_effect=provider_error))
-    manager = _ContextManagedNamespace(_get_client=lambda: object())
+    manager = _ContextManagedNamespace(_get_client=cloud_client)
 
     with (
         patch("nebius_vpngw.cli.VMManager", return_value=manager),
@@ -1469,17 +1464,13 @@ def test_apply_missing_attached_disk_stops_before_deployment(
 
         ensure_group = Mock()
 
-    vm = SimpleNamespace(
-        spec=SimpleNamespace(
-            boot_disk=SimpleNamespace(existing_disk=SimpleNamespace(id="disk-attached"))
-        )
-    )
+    vm = observed.instance(parent_id="project-test", boot_disk_id="disk-attached")
     with (
         patch("nebius_vpngw.cli.load_local_config", return_value=local_cfg),
         patch("nebius_vpngw.cli.merge_with_peer_configs", return_value=_static_route_plan()),
         patch("nebius_vpngw.cli._ensure_authentication", return_value="token"),
         patch("nebius_vpngw.cli.VMManager", FakeVMManager),
-        patch.object(manager, "_get_client", return_value=object()),
+        patch.object(manager, "_get_client", return_value=cloud_client()),
         patch.object(manager, "_get_vm_by_name", return_value=vm),
         patch("nebius.api.nebius.compute.v1.DiskServiceClient", return_value=service),
         patch("nebius_vpngw.cli.SSHPush") as push,
@@ -1809,8 +1800,8 @@ def test_never_ha_sa_apply_selects_sa_before_compute_and_needs_no_operator_or_vp
             AllocationService,
         ),
         patch(
-            "nebius_vpngw.deploy.vm_manager.VMManager._build_sdk_client",
-            return_value=object(),
+            "nebius_vpngw.deploy.vm_manager.VMManager._get_client",
+            return_value=cloud_client(),
         ),
         patch(
             "nebius_vpngw.deploy.vm_manager.VMManager._get_vm_by_name_for_ordinary_ssh_preflight",
@@ -6765,9 +6756,9 @@ def test_vm_ha_apply_delivers_nebius_credentials_passive_first_and_never_activat
                         authorization_persisted=False,
                     )
                     invocation[0] = 3
-                    with (
-                        patch(
-                            "nebius_vpngw.cli._resolve_vm_ha_agent_artifact",
+                    with patch.multiple(
+                        "nebius_vpngw.cli",
+                        _resolve_vm_ha_agent_artifact=Mock(
                             return_value=SimpleNamespace(
                                 path=Path("fixture-release.whl"),
                                 sha256="c" * 64,
@@ -6775,10 +6766,8 @@ def test_vm_ha_apply_delivers_nebius_credentials_passive_first_and_never_activat
                                 capabilities=(),
                             ),
                         ),
-                        patch("nebius_vpngw.cli._plan_vm_ha_corrective", return_value=None),
-                        patch(
-                            "nebius_vpngw.cli._plan_vm_ha_upgrade_recovery", return_value=recovery
-                        ),
+                        _plan_vm_ha_corrective=Mock(return_value=None),
+                        _plan_vm_ha_upgrade_recovery=Mock(return_value=recovery),
                     ):
                         preview = preview_with_prior_reservation(apply_args)
                         assert preview.exit_code == 0, (preview.stdout, preview.exception)
@@ -8579,7 +8568,7 @@ def test_vm_ha_sdk_code_matcher_ignores_implicit_exception_context() -> None:
     explicit_wrapper = RuntimeError("explicit wrapper")
     explicit_wrapper.__cause__ = provider_error
 
-    assert _vm_ha_error_chain_has_sdk_code(explicit_wrapper, "DEADLINE_EXCEEDED")
+    assert has_failure(explicit_wrapper, FailureKind.PROVIDER_DEADLINE)
 
     try:
         raise provider_error
@@ -8588,9 +8577,9 @@ def test_vm_ha_sdk_code_matcher_ignores_implicit_exception_context() -> None:
             raise RuntimeError("unrelated cleanup failure")
         except RuntimeError as implicit_wrapper:
             assert implicit_wrapper.__cause__ is None
-            assert not _vm_ha_error_chain_has_sdk_code(
+            assert not has_failure(
                 implicit_wrapper,
-                "DEADLINE_EXCEEDED",
+                FailureKind.PROVIDER_DEADLINE,
             )
 
 
@@ -11365,7 +11354,7 @@ def test_status_preflight_accepts_one_present_vm_ha_member(
         vm_ha=object(),
     )
     manager = _ContextManagedNamespace(
-        _get_client=lambda: object(),
+        _get_client=cloud_client,
         get_vm_public_ip=Mock(side_effect=StatusCollectionReached),
     )
     service = Mock()
@@ -11403,7 +11392,7 @@ def test_status_preflight_preserves_all_absent_success_exit(
 ) -> None:
     config_path = tmp_path / "gateway.config.yaml"
     plan = _gateway_discovery_plan("nebius-vpn-gw-0", "nebius-vpn-gw-1")
-    manager = _ContextManagedNamespace(_get_client=lambda: object())
+    manager = _ContextManagedNamespace(_get_client=cloud_client)
     service = Mock()
     service.list.return_value.wait.return_value = SimpleNamespace(items=[], next_page_token="")
     service.get_by_name.side_effect = [
@@ -11437,7 +11426,7 @@ def test_status_preflight_preserves_all_absent_success_exit(
 def test_status_preflight_sanitizes_query_failure(tmp_path: Path, capsys) -> None:
     config_path = tmp_path / "gateway.config.yaml"
     plan = _gateway_discovery_plan("nebius-vpn-gw-0")
-    manager = _ContextManagedNamespace(_get_client=lambda: object())
+    manager = _ContextManagedNamespace(_get_client=cloud_client)
     service = Mock()
     service.get_by_name.return_value = SimpleNamespace(
         wait=Mock(side_effect=RuntimeError("PRIVATE_PROVIDER_DETAIL"))
@@ -13015,7 +13004,7 @@ def test_manual_failback_starts_only_exact_stopped_configured_active(
             pass
 
         def _get_client(self) -> object:
-            return object()
+            return cloud_client()
 
         def wait_for_vm_ha_member_ssh(
             self, name: str, public_ip: str, *, username: str, timeout: float
@@ -13126,7 +13115,7 @@ def test_manual_failback_does_not_start_an_already_active_exact_owner(
             pass
 
         def _get_client(self) -> object:
-            return object()
+            return cloud_client()
 
         def wait_for_vm_ha_member_ssh(self, name: str, *_args, **_kwargs) -> None:
             waits.append(name)
@@ -13266,7 +13255,7 @@ def test_manual_failback_rearms_stopped_standby_when_active_already_owns(
             pass
 
         def _get_client(self) -> object:
-            return object()
+            return cloud_client()
 
         def wait_for_vm_ha_member_ssh(self, name: str, *_args, **_kwargs) -> None:
             waits.append(name)
@@ -13391,7 +13380,7 @@ def test_manual_failback_reproves_promoted_owner_after_pinned_ssh_wait(
             pass
 
         def _get_client(self) -> object:
-            return object()
+            return cloud_client()
 
         def wait_for_vm_ha_member_ssh(self, *_args, **_kwargs) -> None:
             pass
@@ -13463,7 +13452,7 @@ def test_manual_failback_rejects_foreign_owner_before_start(
             pass
 
         def _get_client(self) -> object:
-            return object()
+            return cloud_client()
 
     monkeypatch.setattr(
         "nebius_vpngw.cli.load_local_config",
@@ -13562,7 +13551,7 @@ def test_manual_failover_preflight_accepts_only_exact_running_active_owner(
             pass
 
         def _get_client(self):
-            return object()
+            return cloud_client()
 
         def wait_for_vm_ha_member_ssh(self, *_args, **_kwargs) -> None:
             return None
@@ -13676,7 +13665,7 @@ def test_manual_failover_preflight_rearms_stopped_passive_through_owner(
             pass
 
         def _get_client(self):
-            return object()
+            return cloud_client()
 
         def wait_for_vm_ha_member_ssh(self, *_args, **_kwargs) -> None:
             return None
@@ -13790,7 +13779,7 @@ def test_vm_ha_rearm_starts_only_exact_stopped_alias_free_passive(
             pass
 
         def _get_client(self):
-            return object()
+            return cloud_client()
 
         def wait_for_vm_ha_member_ssh(self, hostname: str, *_args, **_kwargs) -> None:
             waits.append(hostname)
@@ -13941,7 +13930,7 @@ def test_vm_ha_rearm_retry_race_resumes_only_with_exact_consumed_progress(
             pass
 
         def _get_client(self):
-            return object()
+            return cloud_client()
 
         def wait_for_vm_ha_member_ssh(self, hostname: str, *_args, **_kwargs) -> None:
             waits.append(hostname)
@@ -16339,7 +16328,7 @@ def test_vm_ha_rearm_rejects_foreign_owner_before_start(
             pass
 
         def _get_client(self):
-            return object()
+            return cloud_client()
 
     monkeypatch.setattr(
         "nebius_vpngw.cli.load_local_config",
@@ -16511,6 +16500,11 @@ def test_route_and_operator_help_mentions_multi_connection_behavior() -> None:
     assert "Eligible alternative tunnel on the current gateway owner (Static/BGP)" in failover_help
     failback_help = failback_command.params[0].help or ""
     assert "Configured preferred tunnel on the current gateway owner (Static/BGP)" in failback_help
+    failback_command_help = " ".join((failback_command.help or "").split())
+    assert "BGP failback restores normal preference and advertisements first" in (
+        failback_command_help
+    )
+    assert "over any healthy tunnel" in failback_command_help
     for command in (failover_command, failback_command):
         assert "Required when selection is ambiguous" in command.params[0].help
         command_help = command.help or ""

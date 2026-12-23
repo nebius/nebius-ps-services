@@ -4,8 +4,11 @@ from unittest.mock import MagicMock, patch
 import pytest
 from grpc import StatusCode
 from nebius.aio.service_error import RequestError
+from tests import observed
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy import vm_ha_cloud as cloud
+from nebius_vpngw.nebius import observations
 from nebius_vpngw.nebius.errors import NebiusIdentityError
 from nebius_vpngw.nebius.pagination import NebiusPaginationError
 
@@ -161,6 +164,27 @@ def test_read_does_not_retry_access_missing_or_nontransient_errors(code):
     assert read.call_count == 1
 
 
+def test_read_rejects_late_not_found_without_retry():
+    now = 0.0
+
+    def wait():
+        nonlocal now
+        now = 1.1
+        raise sdk_error(StatusCode.NOT_FOUND)
+
+    service = MagicMock()
+    service.get.return_value.wait.side_effect = wait
+    with (
+        patch("nebius.api.nebius.compute.v1.InstanceServiceClient", return_value=service),
+        cloud_client() as client,
+        pytest.raises(TimeoutError),
+    ):
+        adapter = cloud.NebiusSDKCloudClient(client, request_timeout_provider=lambda: 1 - now)
+        adapter.get_instance("vm-1")
+
+    service.get.assert_called_once()
+
+
 def test_read_rejects_late_success_and_preserves_deadline():
     now = [0.0]
 
@@ -202,7 +226,11 @@ def test_read_exhaustion_is_paced_and_does_not_reset_budget():
     [("get_instance", "InstanceServiceClient"), ("get_allocation", "AllocationServiceClient")],
 )
 def test_sdk_exact_read_uses_paced_helper(method, client_name):
-    result = SimpleNamespace(metadata=SimpleNamespace(id="exact-id"))
+    result = (
+        observed.allocation_message(id="exact-id")
+        if method == "get_allocation"
+        else observed.instance_message(id="exact-id")
+    )
     request = MagicMock()
     request.wait.return_value = result
     client = MagicMock()
@@ -211,7 +239,11 @@ def test_sdk_exact_read_uses_paced_helper(method, client_name):
         "nebius.api.nebius.compute.v1" if method == "get_instance" else "nebius.api.nebius.vpc.v1"
     )
     with patch(module + "." + client_name, return_value=client):
-        assert getattr(cloud.NebiusSDKCloudClient(object()), method)("exact-id") is result
+        read = getattr(cloud.NebiusSDKCloudClient(cloud_client()), method)("exact-id")
+    if method == "get_allocation":
+        assert read == observations.allocation(result)
+    else:
+        assert read == observations.instance(result)
     assert client.get.call_args.kwargs["retries"] == 1
     assert client.get.call_args.args[0].id == "exact-id"
 
@@ -224,7 +256,7 @@ def test_sdk_fencing_never_uses_an_allocation_with_another_identity():
         patch("nebius.api.nebius.vpc.v1.AllocationServiceClient", return_value=client),
         pytest.raises(NebiusIdentityError, match="Allocation lookup"),
     ):
-        cloud.NebiusSDKCloudClient(object()).get_allocation("exact-id")
+        cloud.NebiusSDKCloudClient(cloud_client()).get_allocation("exact-id")
     client.get.assert_called_once()
 
 
@@ -295,13 +327,11 @@ def test_route_page_retries_reuse_token_inside_one_inventory_deadline(monkeypatc
                     raise sdk_error(StatusCode.UNAVAILABLE)
                 return SimpleNamespace(
                     items=[
-                        SimpleNamespace(
-                            metadata=SimpleNamespace(
-                                id="second" if request.page_token else "first",
-                                # The route's table, as the API returns it;
-                                # nebius.vpc.list_routes_in checks it.
-                                parent_id=request.parent_id,
-                            )
+                        # The route's table, as the API returns it;
+                        # nebius.vpc.list_routes_in checks it.
+                        observed.route_message(
+                            id="second" if request.page_token else "first",
+                            parent_id=request.parent_id,
                         )
                     ],
                     next_page_token="" if request.page_token else "next",
@@ -330,14 +360,14 @@ def test_route_page_retries_reuse_token_inside_one_inventory_deadline(monkeypatc
             jitter=lambda: 0.0,
         ),
     )
-    backend = route_manager.NebiusSDKRouteBackend(object())
+    backend = route_manager.NebiusSDKRouteBackend(cloud_client())
     if exhausted:
         with pytest.raises(NebiusPaginationError):
             backend._raw_routes("table-exact")
         assert now[0] <= 1.0
     else:
         result = backend._raw_routes("table-exact")
-        assert [item.metadata.id for item in result] == ["first", "second"]
+        assert [item.id for item in result] == ["first", "second"]
         assert [token for token, _, _ in calls] == ["", "next", "next", "next"]
     assert [token for token, _, _ in calls].count("") == 1
     assert all(parent == "table-exact" for _, parent, _ in calls)

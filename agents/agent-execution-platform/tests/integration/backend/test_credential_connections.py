@@ -4,21 +4,16 @@ import hashlib
 import importlib.util
 import json
 import os
-import signal
-import socket
-import subprocess
-import sys
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
-from urllib.parse import urlsplit
 
-import httpx
 import pytest
 from psycopg.errors import CheckViolation, InsufficientPrivilege
 from psycopg.types.json import Jsonb
+from tests.fixtures.protocol_restart import restart_and_get
 
 from ai_support.contracts import ContractRegistry, canonical_json
 from ai_support.db.migrate import migrate
@@ -153,8 +148,10 @@ def grant(protocol, role, *, project=None):
 
 
 @contextmanager
-def prepared_connection_protocol(database):
-    with ObservedProtocol(database) as result:
+def prepared_connection_protocol(
+    database, *, environment_id="test-environment", reverse_repository_ids=False
+):
+    with ObservedProtocol(database, reverse_repository_ids=reverse_repository_ids) as result:
         observe_owned("api-started", pid=result.server.pid, directory=str(result.directory))
         assert result.login()[0].status_code == 303
         session = result.client.get("/v1/session").json()
@@ -173,7 +170,7 @@ def prepared_connection_protocol(database):
         ).json()
         identity = {
             "application_project_id": result.project,
-            "environment_id": "test-environment",
+            "environment_id": environment_id,
             "service": "declared-service",
             "display_name": "Declared connection owner",
             "principal_kind": "provider_account",
@@ -474,17 +471,15 @@ def test_closed_inputs_request_guards_and_excluded_routes(protocol):
         ({"Origin": "https://invalid.example"}, 403),
         ({"X-CSRF-Token": "wrong"}, 403),
         ({"X-AEP-Contract-Identity": "0" * 64}, 409),
-        ({"Idempotency-Key": "bad.key.with.dots"}, 422),
+        ({"Idempotency-Key": "bad.key.with.dots"}, 400),
         ({"Idempotency-Key": "short"}, 400),
         ({"Cookie": ""}, 401),
     ]:
-        assert (
-            create(protocol, headers={**protocol.headers(protocol.session), **change}).status_code
-            == status
-        )
+        response = create(protocol, headers={**protocol.headers(protocol.session), **change})
+        assert response.status_code == status, (tuple(change), status, response.status_code)
     headers = list(protocol.headers(protocol.session).items())
     headers.append(("Idempotency-Key", "duplicate-retry-key"))
-    assert create(protocol, headers=headers).status_code == 422
+    assert create(protocol, headers=headers).status_code == 400
     assert protocol.client.get(protocol.base).status_code == 422
     assert listing(protocol, limit=0).status_code == 400
     assert listing(protocol, unexpected="x").status_code == 400
@@ -502,7 +497,6 @@ def test_closed_inputs_request_guards_and_excluded_routes(protocol):
     for suffix in [
         "/unknown/credentials",
         "/unknown/verify",
-        "/unknown/disconnect",
         "/unknown/oauth/start",
         "/unknown/revisions",
     ]:
@@ -512,6 +506,14 @@ def test_closed_inputs_request_guards_and_excluded_routes(protocol):
             ).status_code
             == 503
         )
+    assert (
+        protocol.client.post(
+            protocol.base + "/unknown/disconnect",
+            json={"expected_generation": 1, "expected_authorization_generation": 1},
+            headers=protocol.headers(protocol.session),
+        ).status_code
+        == 404
+    )
     assert protocol.client.get("/v1/admin/connections").status_code == 503
     assert effects(protocol) == before
 
@@ -709,49 +711,9 @@ def test_owned_api_restart_preserves_reservation_and_replay(protocol):
     before = effects(protocol)
     # Environment restart only: same protected config, DB, issuer, custody and TLS identity.
     # No connection/identity/session row or accepted receipt is altered or pre-satisfied.
-    cookies = protocol.client.cookies
-    protocol.client.close()
-    protocol.client = None
-    old_pid = protocol.server.pid
-    observe_owned("restart-old-api", pid=old_pid, directory=str(protocol.directory))
-    os.killpg(protocol.server.pid, signal.SIGTERM)
-    assert protocol.server.wait(timeout=10) in (0, -signal.SIGTERM)
-    protocol.server = None
-    observe_owned("restarted-api-old-absent", pid=old_pid)
-    with socket.socket() as listener:
-        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        listener.bind(("127.0.0.1", urlsplit(protocol.origin).port))
-        listener.listen()
-        path = protocol.directory / "restart.json"
-        config = json.loads((protocol.directory / "server.json").read_text())
-        config["listener_fd"] = listener.fileno()
-        fixture.protected_file(path, json.dumps(config).encode())
-        protocol.server = subprocess.Popen(
-            [sys.executable, "-B", str(ROOT / "tests/fixtures/foundation.py"), "serve", str(path)],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            pass_fds=(listener.fileno(),),
-            start_new_session=True,
-            env={"PATH": os.environ.get("PATH", ""), "PYTHONPATH": str(ROOT / "src")},
-        )
-    observe_owned("restarted-api", pid=protocol.server.pid, directory=str(protocol.directory))
-    protocol.client = httpx.Client(
-        base_url=protocol.origin,
-        verify=protocol.context,
-        cookies=cookies,
-        trust_env=False,
-        timeout=10,
+    response = restart_and_get(
+        protocol, fixture, created.headers["location"], observe=observe_owned
     )
-    deadline = time.monotonic() + 10
-    while True:
-        assert protocol.server.poll() is None
-        try:
-            response = protocol.client.get(created.headers["location"])
-            break
-        except httpx.TransportError:
-            assert time.monotonic() < deadline
-            time.sleep(0.01)
     assert response.status_code == 200 and response.json() == created.json()
     assert listing(protocol).json()["items"] == [created.json()]
     replay = create(protocol, headers=headers)

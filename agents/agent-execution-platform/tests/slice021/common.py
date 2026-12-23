@@ -33,8 +33,8 @@ FRONTEND_BUILD_OUTPUTS = (
     "frontend/dist/",
 )
 CURRENT_BUILD_SOURCES = {
-    "pyproject.toml": "05307006b7e77112d08ac55ce1f9a7352086a8aef55ad2fe391d802b7ddb7de9",
-    "uv.lock": "b8fa0e06ec7e54c757fd3f95e17f9ce542b2562583b0735512703954771a1d37",
+    "pyproject.toml": "415bb3aac81dcfcab9aa4125619ead9c5f5891a656498e7e9d58ca7ff1af70fc",
+    "uv.lock": "f168fb1cd188db2b9e2a6f003d5da505a6af740cc3bd44076c062ccfe68a3231",
 }
 
 

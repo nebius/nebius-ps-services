@@ -14,6 +14,7 @@ from pathlib import Path
 
 import click
 
+from ..nebius.errors import FailureKind, failure_kind
 from .apply_diagnostics import (
     DiagnosticFailure,
     Failure,
@@ -1471,7 +1472,6 @@ def advice(
     )
     from ..replay_window import ReplayWindowCapabilityError
     from .ssh_push import VMHAAgentArtifactError
-    from .vm_ha_cloud import nebius_request_error_code_is
 
     diagnostic = first_failure(error)
     candidates = ([diagnostic.predicate] if diagnostic else []) + list(codes)
@@ -1515,16 +1515,10 @@ def advice(
             ):
                 code = "artifact-unavailable"
                 break
-            if any(
-                nebius_request_error_code_is(item, value)
-                for value in (
-                    "UNAUTHENTICATED",
-                    "PERMISSION_DENIED",
-                )
-            ):
+            if failure_kind(item) in {FailureKind.AUTHENTICATION, FailureKind.PERMISSION}:
                 code = "authentication-or-provider-unavailable"
                 break
-            if nebius_request_error_code_is(item, "DEADLINE_EXCEEDED"):
+            if failure_kind(item) is FailureKind.PROVIDER_DEADLINE:
                 code = "operation-timeout"
                 break
             if isinstance(item, PreparationBlocked):
@@ -1584,13 +1578,13 @@ def advice(
                 if isinstance(item, paramiko.AuthenticationException):
                     code = "ssh-client-authentication-failed"
                     break
-                if nebius_request_error_code_is(item, "PERMISSION_DENIED"):
+                if failure_kind(item) is FailureKind.PERMISSION:
                     code = "provider-permission-denied"
                     break
-                if nebius_request_error_code_is(item, "UNAUTHENTICATED"):
+                if failure_kind(item) is FailureKind.AUTHENTICATION:
                     code = "provider-authentication-failed"
                     break
-                if nebius_request_error_code_is(item, "UNAVAILABLE"):
+                if failure_kind(item) is FailureKind.UNAVAILABLE:
                     code = "provider-unavailable"
                     break
     reason, action, prerequisite = CAUSES[code]

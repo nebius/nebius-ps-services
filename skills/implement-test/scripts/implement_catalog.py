@@ -30,9 +30,21 @@ SOURCE_FILES = (
     "implement/references/implementation-loop.md",
     "implement/references/checkpoint-handoff.md",
     "implement/references/dispatch-heartbeat.md",
+    "implement/references/task-dispatch-loop.md",
+    "implement/references/ready-queue.md",
     "implement/references/worktree-cleanup.md",
+    "implement/references/milestone-delivery.md",
     "implement/scripts/checkpoint.py",
+    "implement/scripts/objective_acceptance.py",
+    "implement/assets/hooks/objective_acceptance.py",
+    "implement/scripts/test_objective_acceptance.py",
+    "implement/scripts/delivery_drafts.py",
+    "implement/scripts/test_delivery_drafts.py",
     "implement/scripts/test_checkpoint.py",
+    "implement/assets/hooks/implement_heartbeat_state.py",
+    "implement/assets/hooks/implement_ready_queue.py",
+    "implement/scripts/test_ready_queue.py",
+    "implement/scripts/test_orchestration_cycle.py",
     "implement/evals/evals.json",
     "implement/evals/trigger-prompts.csv",
     "implement/evals/workflow-cases.md",
@@ -40,6 +52,23 @@ SOURCE_FILES = (
     "implement-test/scripts/verify_implement.py",
     "implement-test/scripts/implement_catalog.py",
     "implement-test/scripts/implement_errors.py",
+)
+# Installed parity includes every owner on the live coverage-to-release path.
+# Source-only checks can still run from the independent two-skill package.
+COVERAGE_FILES = (
+    ".codex-plugin/plugin.json", ".claude-plugin/plugin.json",
+    "design/scripts/design_intake.py", "maintain-project-specs/scripts/project_specs.py",
+    "maintain-project-specs/scripts/project_specs_lib/__init__.py",
+    "maintain-project-specs/scripts/project_specs_lib/contracts.py",
+    "maintain-project-specs/scripts/project_specs_lib/coverage.py",
+    "maintain-project-specs/scripts/project_specs_lib/targets.py",
+    "maintain-project-specs/scripts/project_specs_lib/transaction.py",
+    "maintain-project-specs/scripts/project_specs_lib/source_bundle.py",
+    "commit/scripts/commit_transaction.py", "commit/scripts/implement_local.py",
+    "commit/scripts/implement_milestone.py",
+    "global-context-management/scripts/trusted_runtime.py", "global-context-management/scripts/hook_runtime.py",
+    "troubleshoot/assets/hooks/stop_lifecycle_arbiter.py",
+    "implement/assets/hooks/implement_dispatch_heartbeat.py", "implement/assets/hooks.json.template",
 )
 # Retained native-trial receipts have their own full catalog and cannot be
 # issued or satisfied by the ordinary source-check profile below.
@@ -107,7 +136,7 @@ def safe_bytes(path):
         os.close(fd)
 
 
-def snapshot(catalog=None):
+def snapshot(catalog=None, *, installed_parity=False):
     """Read only the declared ordinary verifier closure; no ambient fallback."""
     catalog = anchor() if catalog is None else Path(catalog).absolute()
     return {
@@ -115,7 +144,7 @@ def snapshot(catalog=None):
         "catalog_root": str(catalog),
         "files": {
             name: hashlib.sha256(safe_bytes(catalog / name)).hexdigest()
-            for name in SOURCE_FILES
+            for name in (SOURCE_FILES + COVERAGE_FILES if installed_parity else SOURCE_FILES)
         },
     }
 

@@ -1452,6 +1452,21 @@
         }
       ],
       "expected_codes": []
+    },
+    {
+      "name": "service-policy-not-task-scope",
+      "mutations": [
+        {
+          "path": [
+            "action_template",
+            "approval_requirement"
+          ],
+          "value": "service_policy"
+        }
+      ],
+      "expected_codes": [
+        "PW_RESEARCH_TEMPLATE"
+      ]
     }
   ],
   "receipts": {

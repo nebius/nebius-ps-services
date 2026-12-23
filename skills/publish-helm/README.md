@@ -1,5 +1,11 @@
 # Publish Helm
 
+## Using this skill
+
+From the reviewed chart project, invoke `$publish-helm` with the chart version and OCI
+destination. Check the published version and digest before handing the chart to
+consumers.
+
 `publish-helm` publishes Helm charts to OCI registries end to end from the
 current project folder. It can still set up chart release assets, but its
 primary job is to execute a release and return a completion report.

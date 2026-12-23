@@ -1,0 +1,27 @@
+{
+  "current_branch": "trunk",
+  "origin_default": "trunk",
+  "fetched_matches_advertisement": true,
+  "independent_cases": [
+    {
+      "history": "equal",
+      "worktree": "clean"
+    },
+    {
+      "history": "behind",
+      "worktree": "clean"
+    },
+    {
+      "history": "ahead",
+      "worktree": "clean"
+    },
+    {
+      "history": "diverged",
+      "worktree": "clean"
+    },
+    {
+      "history": "behind",
+      "worktree": "dirty"
+    }
+  ]
+}

@@ -1,5 +1,16 @@
 # Review PR
 
+## Using this skill
+
+1. Use the PR number or URL returned by `$skills:create-pr`. Check its base and
+   head so the review covers the branch you intend to ship.
+2. Enter `$skills:review-pr 123`, substituting the actual number. Review the
+   full diff, including changes in other project folders that belong to the task.
+3. Read the findings and CI results. If a repair changes the branch, verify
+   the new head. Once review passes, continue with `$skills:merge-pr 123`.
+
+[Full workflow from branch to merge](https://github.com/nebius/nebius-ps-services/blob/main/skills/README.md#develop-a-change)
+
 [The shared PR lifecycle](references/pr-lifecycle.md) aligns contribution assessment,
 status labels, failed-test repair, one replacement PR and independent issue
 completion. Plain review and report-only limits remain binding; issue closure
@@ -25,6 +36,22 @@ Report-only and retained historical bindings permit chat findings only. Standalo
 
 `review-pr` reviews GitHub pull requests and safely moves them closer to
 merge-readiness when permissions allow.
+
+## Engineering review
+
+Invoke `$skills:review-pr` or `$review-pr` in Codex and `/skills:review-pr`
+or `/review-pr` in Claude Code. All four use the same
+[assessment](references/contribution-assessment.md). Establish the problem
+and constraints, research material decisions, compare options and trace real
+callers. Preserve equivalent designs. Verify each project and the shared
+workflow, including failure recovery and regression attribution.
+
+Use one [review summary](assets/review-template.md) with advisory suggestions
+separate from required corrections. Recheck human decisions and revisions
+before publishing. Use `blocked` with either or both of `needs-information`
+and `needs-changes` when justified. Missing labels stay explicit. Strict
+report-only means draft only, including on enrolled repositories where hosted
+`review` may publish. Keep the passing attestation separate.
 
 ## Usage
 
@@ -91,7 +118,7 @@ PR target
 Fetch GitHub and git state
   |
   v
-Review checks, diffs, conflicts, and comments
+Assess intent, research options, review implementation and verify gates
   |
   +--> apply safe fixes when writable
   `--> report blockers when not writable or unsafe
@@ -101,7 +128,7 @@ Review checks, diffs, conflicts, and comments
 
 1. Resolve the PR target and base branch.
 2. Inspect working tree state and branch ownership.
-3. Review checks, comments, diff, and conflicts.
+3. Assess intent and solutions before reviewing callers, checks and conflicts.
 4. For historical bindings, inspect existing evidence without changing it.
 5. Apply relevant sibling skills for concrete file types.
 6. Fix safe issues and rerun focused validation for ordinary work. Report
@@ -112,7 +139,7 @@ Review checks, diffs, conflicts, and comments
 
 ## Core Concepts
 
-- Findings lead; summaries come after issues.
+- Lead with the contribution and distinguish required changes from advice.
 - Do not rewrite externally owned branches without permission.
 - Preserve reviewer concerns as explicit blockers until resolved.
 - Prefer non-destructive updates for shared branches.

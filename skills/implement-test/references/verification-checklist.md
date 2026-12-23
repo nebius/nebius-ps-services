@@ -9,6 +9,12 @@
   failed required checks cannot produce PASS.
 - Optional installed parity binds an explicitly selected installation and is
   rechecked after tests. Without it, installed parity is NOT_RUN.
+- Compare the heartbeat state module without importing it. Keep CLI and file
+  lock scenarios with the protected storage fixtures, outside the isolated
+  queue suite. Run those tests separately when changing heartbeat behavior.
+- Check local links and section anchors against the declared Implement
+  documents. The repository tests check both directions of the Commit link.
+  Standalone verification must work without a Commit installation.
 - Optional report creation is private and exclusive; existing paths are refused.
 - No SDLC, Worktree, SQLite, runner, native agent, live application or container
   is loaded, started or required.

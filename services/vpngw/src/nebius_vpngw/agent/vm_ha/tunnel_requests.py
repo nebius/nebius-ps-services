@@ -12,6 +12,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from ...ha_tunnel_policy import connection_policies
 from .models import canonical_json
 from .store import CorruptStateError, _envelope, _unwrap, atomic_write_json
 from .tunnels import STATE_NAME, Authority, read_state
@@ -55,6 +56,19 @@ def tunnel_status(state_dir: Path) -> dict[str, Any]:
     value = read_state(state_dir / STATE_NAME)
     value["pending_request"] = request
     return value
+
+
+def _bgp_failback(cfg: dict[str, Any], operation: dict[str, Any]) -> bool:
+    """Report whether a completed operation was a manual BGP failback.
+
+    A completed failover or Static failback retry reports that operation, so an
+    unnamed retry cannot toggle selection. BGP failback claims current required
+    reachability; a later identical request needs fresh verification.
+    """
+    return operation["requested_verb"] == "failback" and any(
+        policy.name == operation["connection"] and policy.mode == "bgp"
+        for policy in connection_policies(cfg)
+    )
 
 
 def submit_request(
@@ -116,6 +130,7 @@ def submit_request(
             and state["authority"] == asdict(expected)
             and operation["requested_verb"] == payload["verb"]
             and payload["target"] == operation["requested_target"]
+            and not _bgp_failback(cfg, operation)
             and (
                 state["selected"].get(operation["connection"]) == operation["target"]
                 if operation["requested_verb"] == "failover"

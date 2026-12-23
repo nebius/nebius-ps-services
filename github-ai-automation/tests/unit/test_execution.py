@@ -2,7 +2,7 @@ import copy
 from pathlib import Path
 
 import pytest
-from tests.support import MemoryStore, admitted, stage_evidence
+from tests.support import MemoryStore, admitted, engineering, stage_evidence
 
 from github_ai_automation import execution, live_slot, scheduler
 from github_ai_automation.contracts import Blocked, Candidate, Producer, Review, digest
@@ -11,7 +11,12 @@ from github_ai_automation.state import acquire
 
 
 @pytest.fixture
-def prepared(monkeypatch):
+def review_decision():
+    return None
+
+
+@pytest.fixture
+def prepared(monkeypatch, review_decision):
     root = Path(__file__).resolve().parents[3]
     candidate = Candidate(
         repository="owner/repo",
@@ -27,6 +32,9 @@ def prepared(monkeypatch):
     )
     store = MemoryStore()
     request = admitted(store, candidate)
+    request["active_execution"] = {"run_id": 10, "attempt": 1}
+    _, revision = store.read(candidate.key + "/operation")
+    store.put(candidate.key + "/operation", request, revision)
     env = {
         "GITHUB_RUN_ID": "10",
         "GITHUB_RUN_ATTEMPT": "1",
@@ -50,6 +58,7 @@ def prepared(monkeypatch):
     scheduler.reserve(store, 1, entry, run_id=10, attempt=1)
     value = {
         "issues": [],
+        "review_context": {"review": {"decision": review_decision, "threads": []}},
         "schema": "evaluation-input/v2",
         "candidate": candidate.model_dump(),
         "request_id": request["id"],
@@ -63,22 +72,15 @@ def prepared(monkeypatch):
         "settings": {
             "AI_AUTOMATION_AGENT_IMAGE": producer.runtime_image,
             "TF_MODEL_REVIEW": producer.model,
+            "AI_AUTOMATION_PR_REVIEW": "merge",
         },
     }
     key = execution.execution_key(1, 10, 1)
     store.put(key, {"input": value, "input_sha256": digest(value), "status": "prepared"}, None)
-    identity = {
-        "candidate": candidate.model_dump(),
-        "request_id": request["id"],
-        "policy": producer.policy_sha256,
-        "skills": producer.skills_sha256,
-        "image": producer.runtime_image,
-        "model": producer.model,
-        "workflow_sha": producer.workflow_sha,
-        "context_sha256": "1" * 64,
-    }
+    identity = execution.expected_stage(value, producer)
     stage_key = candidate.key + "/requests/" + request["id"] + "/stages/" + digest(identity)
     review = Review(
+        assessment=engineering(),
         verdict="pass",
         findings=[],
         reviewed_paths=["src/a.py"],
@@ -138,6 +140,9 @@ def prepared(monkeypatch):
             if path.startswith("pulls/"):
                 return {"user": {"id": 2}}
             raise AssertionError(path)
+
+        def paths(self, candidate):
+            return ["src/a.py"]
 
         def candidate(self, _):
             return candidate, {"state": "open", "draft": False}
@@ -382,7 +387,7 @@ def test_failed_live_trial_requires_diagnosis_even_with_later_waiver(
     assert execution.finalize(api, store, root, env)["code"] == "LIVE_REPAIR_UNAVAILABLE"
 
 
-def test_unavailable_live_trial_is_manual_only_after_current_ci(prepared, monkeypatch):
+def test_unavailable_mandatory_live_trial_blocks_after_current_ci(prepared, monkeypatch):
     from github_ai_automation import events
     from github_ai_automation.contracts import CIResult, LiveResult
 
@@ -412,7 +417,7 @@ def test_unavailable_live_trial_is_manual_only_after_current_ci(prepared, monkey
     with pytest.raises(Blocked, match="CI_INCOMPLETE"):
         execution.finalize(api, store, root, env)
     monkeypatch.setattr(events, "reconcile_ci", lambda *_: [ci])
-    assert execution.finalize(api, store, root, env)["code"] == "MANUAL_MERGE"
+    assert execution.finalize(api, store, root, env)["code"] == "LIVE_VALIDATION_UNAVAILABLE"
     assert store.read(output["result"]["record"] + "/admission")[0] is None
 
 
@@ -476,3 +481,71 @@ def test_live_failure_survives_loss_before_finalization_receipt(prepared, monkey
         execution.live_trial(api, store, root, tmp_path, env)
     assert store.read(candidate.key + "/operation")[0]["live_failure"]["live"] == trial.model_dump()
     assert store.read(key + "/live")[0] is None
+
+
+def test_forged_correction_cannot_turn_advice_into_blocking_feedback(prepared):
+    api, store, root, env, output, *_ = prepared
+    output["result"]["code"] = "REVIEW_CORRECTION_REQUIRED"
+    with pytest.raises(Blocked, match="WORKER_REVIEW_OUTCOME_MISMATCH"):
+        execution.accept(api, store, root, output, env)
+
+
+@pytest.mark.parametrize("review_decision", [None, "CHANGES_REQUESTED"])
+def test_review_only_feedback_uses_validated_evidence(prepared, review_decision):
+    api, store, root, env, output, candidate, _ = prepared
+    result = output["result"]
+    result.update(code="REVIEW_CLARIFICATION_REQUIRED", detail="Forged feedback")
+    row = output["evidence"][result["stage_key"] + "/review"]
+    row["result"].update(
+        verdict="inconclusive",
+        assessment=engineering(
+            clarification="Which format is accepted?", recommendations=["Optional migration"]
+        ).model_dump(),
+    )
+    accepted = execution.accept(api, store, root, output, env)
+    assert "Which format" in accepted["detail"] and "Forged" not in accepted["detail"]
+    assert ("Outstanding review objections" in accepted["detail"]) == bool(review_decision)
+    op, _ = store.read(candidate.key + "/operation")
+    assert op["review_feedback"] == accepted["detail"]
+    assert op["evaluation_code"] == "REVIEW_CLARIFICATION_REQUIRED"
+
+
+def test_cached_review_cannot_supply_a_changed_context(prepared):
+    api, store, root, env, output, _, key = prepared
+    row, version = store.read(key)
+    row["input"]["state"].update(output.pop("evidence"))
+    output["evidence"] = {}
+    row["input"]["review_context"]["review"]["decision"] = "CHANGES_REQUESTED"
+    row["input_sha256"] = output["input_sha256"] = digest(row["input"])
+    store.put(key, row, version)
+    with pytest.raises(Blocked, match="WORKER_STAGE_KEY_INVALID"):
+        execution.accept(api, store, root, output, env)
+
+
+def test_continuation_rejects_superseded_run_and_changed_decisions(prepared):
+    from github_ai_automation.events import verify_execution
+
+    _, store, _, _, _, candidate, key = prepared
+    request, _ = store.read(candidate.key + "/operation")
+    with pytest.raises(Blocked, match="CONTINUATION_EXECUTION_CHANGED"):
+        verify_execution(store, candidate, request, 11, 1)
+    row, version = store.read(key)
+    row["status"] = "accepted"
+    request["review_decisions_sha256"] = digest("approved")
+    row["input"]["review_context"]["decisions_sha256"] = digest("objection")
+    row["input_sha256"] = digest(row["input"])
+    store.put(key, row, version)
+    with pytest.raises(Blocked, match="CONTINUATION_EVIDENCE_CHANGED"):
+        verify_execution(store, candidate, request, 10, 1)
+    request["review_decisions_sha256"] = digest("objection")
+    verify_execution(store, candidate, request, 10, 1)
+
+
+def test_cannot_publish_completed_review_for_failed_alignment(prepared):
+    api, store, root, env, output, *_ = prepared
+    result = output["result"]
+    result.update(code="REVIEW_COMPLETE")
+    result["checks"]["alignment"]["assessment"]["verdict"] = "fail"
+    output["evidence"][result["stage_key"] + "/alignment"]["result"]["verdict"] = "fail"
+    with pytest.raises(Blocked, match="STAGE_EVIDENCE_INCOMPLETE"):
+        execution.accept(api, store, root, output, env)

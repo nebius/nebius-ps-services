@@ -3,21 +3,27 @@ from types import SimpleNamespace as NS
 
 import pytest
 from google.protobuf.json_format import MessageToDict
+from grpc import StatusCode
+from nebius.aio.service_error import RequestError
 from nebius.api.nebius.common.v1 import ResourceMetadata
 from nebius.api.nebius.compute import v1 as compute
 from nebius.api.nebius.vpc import v1 as vpc
+from tests import observed
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy import destroy_repair
 from nebius_vpngw.deploy.repair_cloud import CloudJournal
 from nebius_vpngw.deploy.repair_cloud_retry import RepairCloud
-from nebius_vpngw.deploy.replacement_cloud import effect_key, message_digest
+from nebius_vpngw.deploy.replacement_cloud import effect_key
+from nebius_vpngw.nebius.errors import NebiusReadUnavailable
+from nebius_vpngw.nebius.mutations import message_digest
 
 
 @pytest.fixture
 def quarantine(tmp_path, monkeypatch):
     intent = {"project": "project-a", "gateway": "gateway", "targets": [{"compute": "old"}]}
     journal = CloudJournal(tmp_path / "repair", operation="a" * 32, intent=intent)
-    cloud = RepairCloud(object(), journal, member_index=0, operation_scope=journal.operation)
+    cloud = RepairCloud(cloud_client(), journal, member_index=0, operation_scope=journal.operation)
     group_request = vpc.CreateSecurityGroupRequest(
         metadata=ResourceMetadata(parent_id="project-a", name="vpngw-repair-" + "a" * 16 + "-0"),
         spec=vpc.SecurityGroupSpec(network_id="network-a"),
@@ -33,8 +39,9 @@ def quarantine(tmp_path, monkeypatch):
         ),
     )
     for label, identifier, request in (
-        ("group", "group-a", group_request),
-        ("rule", "rule-a", rule_request),
+        # The repair owner's own labels for one NIC's quarantine group and rule.
+        ("quarantine-group-gateway-0-0", "group-a", group_request),
+        ("quarantine-rule-gateway-0-0-0", "rule-a", rule_request),
     ):
         cloud.records[effect_key(journal.intent, 0, label, journal.operation)] = {
             "label": label,
@@ -63,13 +70,10 @@ def quarantine(tmp_path, monkeypatch):
     }
     instances, events, failures = [], [], []
 
-    class Missing(Exception):
-        pass
-
     def service(values):
         def get(request, **_):
             if request.id not in values:
-                raise Missing()
+                raise RequestError(NS(code=StatusCode.NOT_FOUND))
             return NS(wait=lambda: values[request.id])
 
         def delete(request, **_):
@@ -106,11 +110,6 @@ def quarantine(tmp_path, monkeypatch):
         "InstanceServiceClient",
         lambda _: NS(list=lambda *_a, **_k: NS(items=instances, next_page_token="")),
     )
-    monkeypatch.setattr(
-        destroy_repair,
-        "nebius_request_error_code_is",
-        lambda error, code: isinstance(error, Missing) and code == "NOT_FOUND",
-    )
     return cloud, groups, rules, instances, events, failures
 
 
@@ -136,9 +135,10 @@ def test_destroy_quarantine_preserves_foreign_state(quarantine, change):
         )
     elif change == "attachment":
         instances.append(
-            NS(
-                metadata=NS(id="foreign-vm"),
-                spec=NS(network_interfaces=[NS(security_groups=[NS(id="group-a")])]),
+            observed.instance_message(
+                id="foreign-vm",
+                parent_id="project-a",
+                interfaces=(observed.nic(security_groups=("group-a",)),),
             )
         )
     elif change == "rule-policy":
@@ -159,8 +159,9 @@ def test_destroy_quarantine_does_not_treat_permission_error_as_absence(quarantin
         raise PermissionError("not authorized")
 
     monkeypatch.setattr(vpc, "SecurityGroupServiceClient", lambda _: NS(get=denied))
-    with pytest.raises(PermissionError):
+    with pytest.raises(NebiusReadUnavailable) as caught:
         destroy_repair.cleanup_quarantine(cloud, "project-a")
+    assert isinstance(caught.value.__cause__, PermissionError)
     assert not events
 
 
@@ -169,7 +170,7 @@ def test_destroy_quarantine_resumes_after_rule_deleted_before_group(quarantine, 
     original = cloud.mutate
 
     def interrupted(label, request, **kwargs):
-        if isinstance(request, vpc.DeleteSecurityGroupRequest):
+        if request.request_type == "DeleteSecurityGroupRequest":
             raise OSError("interrupted cleanup")
         return original(label, request, **kwargs)
 

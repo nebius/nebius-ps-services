@@ -1,14 +1,46 @@
 # Nebius VPN Gateway
 
-Site-to-site IPsec/BGP VPN gateway for Nebius AI Cloud. Supports GCP HA VPN, AWS Site-to-Site VPN, Azure VPN Gateway, Cisco IOS, and custom peers.
+Nebius VPN Gateway runs on virtual machines (VMs) in your Nebius AI Cloud
+project. It supports GCP HA VPN, AWS Site-to-Site VPN, Azure VPN Gateway,
+Cisco IOS, and custom peers.
 
-This project is an open source, self-service, VM-based Nebius VPN gateway. It is not a managed Nebius VPN service.
+## Nebius VPN Gateway: Key Features and Advantages
+
+- **Open-source and production-grade** — The gateway software is free to use
+  under the [Apache License 2.0](LICENSE) and provides enterprise-grade
+  site-to-site IPsec VPNs for Nebius AI Cloud.
+
+- **Self-service model** — You deploy, configure, and manage the gateway.
+  It is not a managed Nebius VPN service. Solutions Architects may assist at
+  their discretion. For deployment or operational issues, Nebius Support
+  offers help by ticket only, with no direct customer calls. **Neither the
+  gateway nor its support comes with a service-level agreement (SLA).**
+
+- **Flexible connectivity** — Connect Nebius AI Cloud to other public clouds,
+  on-premises networks, or another Nebius region. To [connect two Nebius
+  regions](#paired-regional-deployments), use `pair create-config` to generate
+  matching configurations, then `pair apply` to provision and configure both
+  gateways automatically.
+
+- **Network throughput** — Under ideal conditions, such as when both endpoints
+  are in the same region, the VPN Gateway can achieve throughput of up to
+  **1.7 Gbps**.
+
+- **Flexible routing** — Choose [static routing](#static-routing-configuration)
+  or [BGP](#bgp-configuration). We recommend BGP for growing networks or
+  networks where routes change frequently.
+
+- **Automated deployment and configuration** — The CLI wizard guides you
+  through setup, and `apply` provisions and configures the gateway. Choosing
+  subnets, routes, and tunnel settings requires networking expertise, so we
+  recommend that a network engineer deploy and manage the gateway.
 
 SSH uses key authentication. Manage SSH source restrictions through customer-owned
 Nebius Security Groups attached to the gateway VMs. See [SSH access](#ssh-access).
 
 ## Table of Contents
 
+- [Nebius VPN Gateway: Key Features and Advantages](#nebius-vpn-gateway-key-features-and-advantages)
 - [Quick Start Guide](#quick-start-guide)
 - [Security Notice](#security-notice)
 - [Migrating one gateway VM to VM-HA](#migrating-one-gateway-vm-to-vm-ha)
@@ -2693,6 +2725,9 @@ exec $SHELL
 
 ### Developers (editable install)
 
+The CLI and agent require Nebius Python SDK 0.3.101 or later in the 0.3 series
+for VPC subnet pool and route status types. The development lock selects 0.3.101.
+
 Runtime dependencies require `cryptography>=50.0.0,<51.0.0` to include the
 CVE-2026-69247 fix. The development lock selects 50.0.1. Updating a checkout
 does not upgrade an installed gateway; use the normal reviewed package upgrade
@@ -2713,6 +2748,36 @@ pip install -e ".[dev]"
 ```
 
 - Confirm the CLI is reachable: `nebius-vpngw --help`. Developer extras include linting, tests, PyInstaller, and build tooling.
+
+### Nebius API access for new code
+
+All Nebius calls go through `nebius_vpngw.nebius`. Open one client for each owning
+lifecycle with `NebiusClient.open(credentials)`.
+
+```python
+from nebius_vpngw.nebius.client import CredentialsFile, NebiusClient
+
+credentials = CredentialsFile(
+    credentials_path,
+    expected_service_account_id=account_id,
+    expected_project_id=project_id,
+)
+with NebiusClient.open(credentials) as client:
+    instance = client.compute.get_instance_by_name(project_id=project_id, name=name)
+```
+
+`CliProfile` selects the operator CLI profile. `BearerToken` uses a fixed or
+environment token. A `CredentialsFile` can bind the expected service account and
+project, and the client proves that identity before it is returned. Read through
+`client.compute`, `client.vpc` and `client.iam`, and catch the typed errors in
+`nebius_vpngw.nebius.errors`. Services return immutable VPNGW values and never SDK
+objects. A failed read never proves absence. The caller owns the time budget
+through `ReadPolicy`.
+
+[`examples/nebius_client_daemon.py`](examples/nebius_client_daemon.py) is a
+runnable daemon-style example with a shrinking deadline. Register every new
+`NebiusClient.open` site in `PINNED_SDK_OWNERS` in
+`tests/unit/test_nebius_source_audit.py`.
 
 ## Architecture
 
@@ -4448,7 +4513,7 @@ nebius-vpngw list-routes-remote --local-config-file <file>
     - leaves the old route table in place for rollback
   - The live `add-routes-local --help` output now calls out that `--swap-route-table` validates the replacement table before cutover and prints a rollback command.
   - The command prompts for confirmation before a swap because reattaching a subnet to a different route table can briefly impact traffic if the replacement table is incomplete or subnet reassignment converges slowly.
-  - For each successful swap, the CLI writes a rollback spec file to `.nebius-vpngw-rollbacks/` next to the local config file and prints the exact `nebius vpc subnet update --file ...` rollback command.
+  - For each successful swap, the CLI writes a private JSON file to `.nebius-vpngw-rollbacks/` next to the local config and prints a `nebius-vpngw add-routes-local --rollback-file … --project-id … --gateway …` command. Run it from the operator state that holds the completed swap journal. VPNGW checks the file against that journal and restores only the prior route-table attachment through its Nebius client. A later subnet edit invalidates the recorded revision. Exact JSON requests keep their existing shape. When the SDK cannot preserve all fields in JSON, the file has a versioned wrapper and VPNGW uses the exact request retained by the journal.
   - `.nebius-vpngw-rollbacks/` is ignored in this repo because those files are local recovery artifacts, not source.
 
 - **Remote Routes (Remote → Nebius)**: Routes on the gateway VMs that direct traffic from remote sites to Nebius networks
@@ -4493,6 +4558,9 @@ nebius-vpngw failover tunnel gcp-ha-tunnel-2 --local-config-file <file>
 # Restore the preferred tunnel
 # - HA: restore the connection's configured preferred path on the current owner
 # - Single-VM: restore the configured Static path or normal BGP policy
+# - BGP: restores normal preference and advertisements first; success needs
+#   verified coverage on any healthy path, not on the preferred tunnel
+# - BGP: repeating a completed failback verifies the current state again
 # - Owner-side Static alternatives remain responder-ready; BGP keeps backups
 # - In multi-connection configs, this is the normal path: be explicit
 nebius-vpngw failback tunnel --local-config-file <file>
@@ -4557,9 +4625,27 @@ separately. A ready owner with a failed redundant path remains eligible for ordi
 agent reconciliation, preserving forwarding through its healthy path.
 A manual override prefers the target's received routes and restricts that
 connection's local-prefix advertisements to the target. It preserves
-`advertise_local_prefixes: false`. Target failure releases the override; failback
-requires a healthy preferred path before restoring normal policy. Both route
+`advertise_local_prefixes: false`. Target failure releases the override. Both route
 selection and actual advertisements must verify before completion.
+BGP `failback tunnel` releases the override first. It restores the configured
+local preference, MED (including VM-HA member offsets) and permitted
+advertisements without first requiring preferred-path routes, because a remote
+gateway may return those routes only after it receives the restored
+advertisements. Failback succeeds when fresh observations verify normal policy,
+actual exports and the required destinations over any healthy path. Normal
+policy is read from FRR's running configuration for every peer of the
+connection, including a down peer, rather than inferred from the reload. Any
+extra IPv4 filter, binding or list entry on those peers prevents success. Each
+required destination also needs a valid received path from its next hop. The backup
+may still carry traffic at that point; native BGP selection returns to the
+preferred tunnel when it recovers, without another command. Required
+destinations are the declared remote prefixes plus admitted learned prefixes
+that are still received; an empty learned set does not verify failback. Missing
+coverage, both paths down or unknown observations cannot succeed. A request
+that expires, including when the connection's loss budget is exhausted, still
+restores normal policy but reports `failed`/`normal-policy-restored`; inspect
+`status` before retrying. Repeating a BGP failback that already succeeded
+verifies current reachability again instead of reporting the earlier result.
 BGP activation takes one fresh post-activation health sample immediately, then
 requires a second healthy observation on a later controller pass. The original
 deadline and authority checks remain binding. A transient incomplete or down
@@ -6803,8 +6889,8 @@ is refreshed through the existing checkpointed controller transition, so retaine
 failed-peer routes cannot block recovery. The cold Static readiness exception
 still requires complete BGP evidence. The VM controller installs and
 verifies active exports before enabling forwarding; tunnel completion then requires
-fresh active route/export verification. Failback rechecks the preferred path, and
-cleanup preserves the original operation identity and deadline. No additional
+fresh active route/export verification. Failback then rechecked the preferred
+path (#335 later removed that BGP prerequisite), and cleanup preserves the original operation identity and deadline. No additional
 configuration or SingleVM migration is required. The complete local suite passed
 3,186 tests, followed by two added crash replay tests; all 27 composed restart
 cases pass. The final native Linux/systemd/strongSwan/FRR lane passed all 86 tests,

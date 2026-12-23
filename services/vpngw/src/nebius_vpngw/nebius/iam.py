@@ -5,8 +5,17 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from . import observations
 from .auth import VMHACredentialIdentityError, identity_failure_reason
+from .errors import NebiusResponseError
 from .mutations import MUTATIONS
+from .observations import (
+    ObservedAccessPermit,
+    ObservedAuthorizedKey,
+    ObservedGroup,
+    ObservedGroupMembership,
+    ObservedServiceAccount,
+)
 from .pagination import collect_nebius_pages, nebius_resource_id
 from .policy import (
     VM_HA_IDENTITY_AUTH_TIMEOUT_SECONDS,
@@ -17,6 +26,7 @@ from .policy import (
     WORKSTATION_READ,
     ReadPolicy,
 )
+from .prepared import PreparedRequest
 from .reads import get_by_id, get_by_name_or_none, list_by_parent, resolve_response
 
 _IAM_PAGE_SIZE = 1000
@@ -49,8 +59,10 @@ def verify_sdk_service_account_profile(
                 OPTION_RENEW_REQUEST_TIMEOUT: str(VM_HA_IDENTITY_REQUEST_TIMEOUT_SECONDS),
             },
         ).wait()
+    except (AssertionError, AttributeError, TypeError, NameError):
+        raise
     except Exception as error:
-        raise VMHACredentialIdentityError(identity_failure_reason(error)) from None
+        raise VMHACredentialIdentityError(identity_failure_reason(error), cause=error) from error
     profile = getattr(response, "service_account_profile", None)
     info = getattr(profile, "info", None)
     metadata = getattr(info, "metadata", None)
@@ -71,10 +83,10 @@ def verify_sdk_service_account_profile(
     return service_account_id, project_id, service_account_name
 
 
-def find_service_account(service: Any, project_id: str, name: str) -> Any | None:
+def find_service_account(service: Any, project_id: str, name: str) -> ObservedServiceAccount | None:
     from nebius.api.nebius.iam.v1 import GetServiceAccountByNameRequest
 
-    return get_by_name_or_none(
+    found = get_by_name_or_none(
         service,
         GetServiceAccountByNameRequest(parent_id=project_id, name=name),
         kind="Service Account",
@@ -82,12 +94,13 @@ def find_service_account(service: Any, project_id: str, name: str) -> Any | None
         name=name,
         policy=WORKSTATION_EXACT_READ,
     )
+    return None if found is None else observations.service_account(found)
 
 
-def find_group(service: Any, project_id: str, name: str) -> Any | None:
+def find_group(service: Any, project_id: str, name: str) -> ObservedGroup | None:
     from nebius.api.nebius.iam.v1 import GetGroupByNameRequest
 
-    return get_by_name_or_none(
+    found = get_by_name_or_none(
         service,
         GetGroupByNameRequest(parent_id=project_id, name=name),
         kind="IAM Group",
@@ -95,9 +108,47 @@ def find_group(service: Any, project_id: str, name: str) -> Any | None:
         name=name,
         policy=WORKSTATION_EXACT_READ,
     )
+    return None if found is None else observations.group(found)
 
 
-def get_iam_resource(service: Any, kind: str, identifier: str, *, policy: ReadPolicy) -> Any:
+def get_group(service: Any, identifier: str, *, policy: ReadPolicy) -> ObservedGroup:
+    return observations.group(_get_iam_resource(service, "Group", identifier, policy=policy))
+
+
+def get_group_membership(
+    service: Any, identifier: str, *, policy: ReadPolicy
+) -> ObservedGroupMembership:
+    return observations.group_membership(
+        _get_iam_resource(service, "GroupMembership", identifier, policy=policy)
+    )
+
+
+def get_access_permit(service: Any, identifier: str, *, policy: ReadPolicy) -> ObservedAccessPermit:
+    return observations.access_permit(
+        _get_iam_resource(service, "AccessPermit", identifier, policy=policy)
+    )
+
+
+def created_grant_matches(
+    observed: ObservedGroupMembership | ObservedAccessPermit,
+    *,
+    parent_id: str,
+    request: PreparedRequest,
+) -> bool:
+    """True when a created membership or permit reads back as ``request`` made it.
+
+    A matching grant alone cannot adopt a replaced edge: the parent and the
+    exact spec digest must both match the submitted request.
+    """
+    if not isinstance(request, PreparedRequest):
+        raise TypeError("A created grant compares with a prepared request")
+    return (
+        observed.parent_id == parent_id
+        and observed.fingerprint.spec_sha256 == request.facts.spec_sha256
+    )
+
+
+def _get_iam_resource(service: Any, kind: str, identifier: str, *, policy: ReadPolicy) -> Any:
     from nebius.api.nebius.iam import v1 as iam_api
 
     return get_by_id(
@@ -111,42 +162,53 @@ def get_iam_resource(service: Any, kind: str, identifier: str, *, policy: ReadPo
 
 def create_service_account_request(
     project_id: str, name: str, *, labels: Mapping[str, str], description: str
-) -> Any:
+) -> PreparedRequest:
     from nebius.api.nebius.common.v1 import ResourceMetadata
     from nebius.api.nebius.iam.v1 import ServiceAccountSpec
 
-    return MUTATIONS["CreateServiceAccountRequest"].new_request(
-        metadata=ResourceMetadata(parent_id=project_id, name=name, labels=dict(labels)),
-        spec=ServiceAccountSpec(description=description),
+    return PreparedRequest(
+        MUTATIONS["CreateServiceAccountRequest"].new_request(
+            metadata=ResourceMetadata(parent_id=project_id, name=name, labels=dict(labels)),
+            spec=ServiceAccountSpec(description=description),
+        )
     )
 
 
-def create_group_request(project_id: str, name: str, *, labels: Mapping[str, str]) -> Any:
+def create_group_request(
+    project_id: str, name: str, *, labels: Mapping[str, str]
+) -> PreparedRequest:
     from nebius.api.nebius.common.v1 import ResourceMetadata
     from nebius.api.nebius.iam.v1 import GroupSpec
 
-    return MUTATIONS["CreateGroupRequest"].new_request(
-        metadata=ResourceMetadata(parent_id=project_id, name=name, labels=dict(labels)),
-        spec=GroupSpec(),
+    return PreparedRequest(
+        MUTATIONS["CreateGroupRequest"].new_request(
+            metadata=ResourceMetadata(parent_id=project_id, name=name, labels=dict(labels)),
+            spec=GroupSpec(),
+        )
     )
 
 
-def create_membership_request(group_id: str, member_id: str) -> Any:
+def create_membership_request(group_id: str, member_id: str) -> PreparedRequest:
     from nebius.api.nebius.common.v1 import ResourceMetadata
     from nebius.api.nebius.iam.v1 import GroupMembershipSpec
 
-    return MUTATIONS["CreateGroupMembershipRequest"].new_request(
-        metadata=ResourceMetadata(parent_id=group_id), spec=GroupMembershipSpec(member_id=member_id)
+    return PreparedRequest(
+        MUTATIONS["CreateGroupMembershipRequest"].new_request(
+            metadata=ResourceMetadata(parent_id=group_id),
+            spec=GroupMembershipSpec(member_id=member_id),
+        )
     )
 
 
-def create_access_permit_request(group_id: str, resource_id: str, *, role: str) -> Any:
+def create_access_permit_request(group_id: str, resource_id: str, *, role: str) -> PreparedRequest:
     from nebius.api.nebius.common.v1 import ResourceMetadata
     from nebius.api.nebius.iam.v1 import AccessPermitSpec
 
-    return MUTATIONS["CreateAccessPermitRequest"].new_request(
-        metadata=ResourceMetadata(parent_id=group_id),
-        spec=AccessPermitSpec(resource_id=resource_id, role=role),
+    return PreparedRequest(
+        MUTATIONS["CreateAccessPermitRequest"].new_request(
+            metadata=ResourceMetadata(parent_id=group_id),
+            spec=AccessPermitSpec(resource_id=resource_id, role=role),
+        )
     )
 
 
@@ -158,14 +220,16 @@ def create_authorized_key_request(
     labels: Mapping[str, str],
     description: str,
     public_key: str,
-) -> Any:
+) -> PreparedRequest:
     from nebius.api.nebius.common.v1 import ResourceMetadata
     from nebius.api.nebius.iam.v1 import Account, AuthPublicKeySpec
 
     account = Account(service_account=Account.ServiceAccount(id=service_account_id))
-    return MUTATIONS["CreateAuthPublicKeyRequest"].new_request(
-        metadata=ResourceMetadata(parent_id=project_id, name=name, labels=dict(labels)),
-        spec=AuthPublicKeySpec(account=account, description=description, data=public_key),
+    return PreparedRequest(
+        MUTATIONS["CreateAuthPublicKeyRequest"].new_request(
+            metadata=ResourceMetadata(parent_id=project_id, name=name, labels=dict(labels)),
+            spec=AuthPublicKeySpec(account=account, description=description, data=public_key),
+        )
     )
 
 
@@ -184,7 +248,11 @@ def list_group_member_ids(
                     ),
                     **options,
                 )
-            )
+            ),
+            kind="Group membership",
+            action="list",
+            service=getattr(service, "__service_name__", None),
+            resource_id=group_id,
         ),
         context="Service account group membership",
         items_field="memberships",
@@ -193,7 +261,7 @@ def list_group_member_ids(
     for membership in memberships:
         member_id = str(getattr(getattr(membership, "spec", None), "member_id", "") or "")
         if not member_id:
-            raise RuntimeError("Service Account group contains a malformed membership")
+            raise NebiusResponseError("Service Account group contains a malformed membership")
         members.append(member_id)
     return tuple(members)
 
@@ -216,45 +284,11 @@ def list_access_permits(
         resource_id = str(getattr(spec, "resource_id", "") or "")
         role = str(getattr(spec, "role", "") or "")
         if not resource_id or not role:
-            raise RuntimeError("Dedicated Service Account group has a malformed access permit")
+            raise NebiusResponseError(
+                "Dedicated Service Account group has a malformed access permit"
+            )
         permits.append((resource_id, role))
     return tuple(permits)
-
-
-def _protobuf_timestamp_is_configured(value: Any, field: str) -> bool:
-    """Treat the provider's present zero Timestamp as an omitted optional value."""
-
-    raw = getattr(value, "__pb2_message__", value)
-    has_field = getattr(raw, "HasField", None)
-    if callable(has_field):
-        try:
-            if not has_field(field):
-                return False
-            timestamp = getattr(raw, field, None)
-            seconds = getattr(timestamp, "seconds", None)
-            nanos = getattr(timestamp, "nanos", None)
-            if isinstance(seconds, int) and isinstance(nanos, int):
-                return bool(seconds or nanos)
-            return True
-        except (TypeError, ValueError):
-            pass
-    return getattr(value, field, None) is not None
-
-
-def authorized_key_identity(item: Any) -> tuple[str, str, str, dict[str, str], str, str, str, bool]:
-    metadata = getattr(item, "metadata", None)
-    spec = getattr(item, "spec", None)
-    account = getattr(getattr(spec, "account", None), "service_account", None)
-    return (
-        str(getattr(metadata, "id", "") or ""),
-        str(getattr(metadata, "parent_id", "") or ""),
-        str(getattr(metadata, "name", "") or ""),
-        dict(getattr(metadata, "labels", {}) or {}),
-        str(getattr(account, "id", "") or ""),
-        str(getattr(spec, "data", "") or "").strip(),
-        str(getattr(spec, "description", "") or ""),
-        _protobuf_timestamp_is_configured(spec, "expires_at"),
-    )
 
 
 def list_service_account_keys(
@@ -262,11 +296,11 @@ def list_service_account_keys(
     service_account_id: str,
     *,
     policy: ReadPolicy = WORKSTATION_READ,
-) -> tuple[Any, ...]:
+) -> tuple[ObservedAuthorizedKey, ...]:
     from nebius.api.nebius.iam.v1 import Account, ListAuthPublicKeyByAccountRequest
 
     account = Account(service_account=Account.ServiceAccount(id=service_account_id))
-    return collect_nebius_pages(
+    listed = collect_nebius_pages(
         lambda page_token: policy.issue(
             lambda options: resolve_response(
                 service.list_by_account(
@@ -275,8 +309,13 @@ def list_service_account_keys(
                     ),
                     **options,
                 )
-            )
+            ),
+            kind="Authorized key",
+            action="list",
+            service=getattr(service, "__service_name__", None),
+            resource_id=service_account_id,
         ),
         context="Authorized key",
         item_identity=nebius_resource_id,
     )
+    return tuple(observations.authorized_key(item) for item in listed)

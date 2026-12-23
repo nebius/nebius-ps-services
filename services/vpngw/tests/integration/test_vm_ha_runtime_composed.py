@@ -6,6 +6,7 @@ import os
 import re
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 import yaml
@@ -111,19 +112,19 @@ def test_production_identity_gate_precedes_runtime_port_construction(
         return FakeDataPlane(**kwargs)
 
     state_dir = tmp_path / "state"
-    ports = build_runtime_ports(
-        config,
-        state_dir=state_dir,
-        replay_store=MemoryReplayStore(),
-        sdk_factory=sdk_factory,
-        credential_bundle_factory=lambda _binding, _node: CredentialBundle(),
-        route_backend_factory=route_backend_factory,
-        data_plane_factory=data_plane_factory,
-        boot_id="boot-a",
-        identity_proof_mode="systemd-preflight",
-        systemd_invocation_id="1" * 32,
-        clock=lambda: 100.0,
-    )
+    with patch("nebius_vpngw.nebius.sdk.build_credentials_file_sdk", side_effect=sdk_factory):
+        ports = build_runtime_ports(
+            config,
+            state_dir=state_dir,
+            replay_store=MemoryReplayStore(),
+            credential_bundle_factory=lambda _binding, _node: CredentialBundle(),
+            route_backend_factory=route_backend_factory,
+            data_plane_factory=data_plane_factory,
+            boot_id="boot-a",
+            identity_proof_mode="systemd-preflight",
+            systemd_invocation_id="1" * 32,
+            clock=lambda: 100.0,
+        )
 
     assert events[:3] == ["credential-bundle", "sdk", "whoami"]
     assert events.index("whoami") < events.index("routes")
@@ -131,19 +132,19 @@ def test_production_identity_gate_precedes_runtime_port_construction(
     ports.close()
     events.clear()
 
-    controller_ports = build_runtime_ports(
-        config,
-        state_dir=state_dir,
-        replay_store=MemoryReplayStore(),
-        sdk_factory=sdk_factory,
-        credential_bundle_factory=lambda _binding, _node: CredentialBundle(),
-        route_backend_factory=route_backend_factory,
-        data_plane_factory=data_plane_factory,
-        boot_id="boot-a",
-        identity_proof_mode="systemd-controller",
-        systemd_invocation_id="1" * 32,
-        clock=lambda: 101.0,
-    )
+    with patch("nebius_vpngw.nebius.sdk.build_credentials_file_sdk", side_effect=sdk_factory):
+        controller_ports = build_runtime_ports(
+            config,
+            state_dir=state_dir,
+            replay_store=MemoryReplayStore(),
+            credential_bundle_factory=lambda _binding, _node: CredentialBundle(),
+            route_backend_factory=route_backend_factory,
+            data_plane_factory=data_plane_factory,
+            boot_id="boot-a",
+            identity_proof_mode="systemd-controller",
+            systemd_invocation_id="1" * 32,
+            clock=lambda: 101.0,
+        )
 
     assert events[:2] == ["credential-bundle", "sdk"]
     assert "whoami" not in events
@@ -155,15 +156,18 @@ def test_production_identity_gate_precedes_runtime_port_construction(
 def test_two_node_takeover_effects_are_ordered_and_crash_replay_is_idempotent(
     tmp_path: Path,
 ) -> None:
-    ports = build_runtime_ports(
-        _runtime_config(tmp_path),
-        state_dir=tmp_path / "state",
-        replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
-        credential_bundle_factory=lambda _binding, _node: FakeCredentialBundle(),
-        route_backend_factory=lambda _sdk: FakeRouteBackend(),
-        data_plane_factory=FakeDataPlane,
-    )
+    with patch(
+        "nebius_vpngw.nebius.sdk.build_credentials_file_sdk",
+        side_effect=lambda **_kwargs: FakeSDK(),
+    ):
+        ports = build_runtime_ports(
+            _runtime_config(tmp_path),
+            state_dir=tmp_path / "state",
+            replay_store=MemoryReplayStore(),
+            credential_bundle_factory=lambda _binding, _node: FakeCredentialBundle(),
+            route_backend_factory=lambda _services: FakeRouteBackend(),
+            data_plane_factory=FakeDataPlane,
+        )
     trace: list[str] = []
     completed: set[str] = set()
     crashed: set[str] = set()

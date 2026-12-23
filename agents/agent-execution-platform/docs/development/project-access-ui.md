@@ -3,15 +3,20 @@
 Select a project, then open **Settings · Groups and roles**. The route requires
 the selected tenant/project and current project.access.manage. A deep link
 never selects another project implicitly. The panel discovers project-owned
-groups, built-in project roles and their assignments through the existing access
+groups, builtin and tenant-owned custom project roles and their assignments through the existing access
 APIs. It can create or rename groups, grant or revoke a discovered role, and
 add or remove a discovered person from a selected project-owned group.
 Permissions are shown before an explicit grant or revoke.
 
 These lists do not describe inherited or effective access. Group deletion,
-tenant administration and custom roles are outside this panel. Group
+tenant administration and role-definition editing are outside this panel. Group and role
 names can repeat; read-only identifiers appear in details beside discovered
-names for disambiguation. There is no raw-ID input or ID-only selection.
+names for disambiguation. The Project roles catalog distinguishes built-in roles
+from tenant custom roles. Discovery, grant review and assignment/revocation
+details show role type, exact role ID, project scope and displayed definition
+revision. Assignment ID/revision remain separate. Assignments follow the current
+role definition; the displayed role revision is not a command precondition or
+revision pin. Custom definition editing stays in tenant Settings. There is no raw-ID input or ID-only selection.
 
 ## Current access and bounded discovery
 
@@ -22,8 +27,15 @@ also bounded. An assignment whose group or role name is unavailable cannot be
 revoked from that row until its names are discovered. Partial discovery is
 labelled explicitly and does not imply a complete access inventory.
 
+After an explicit successful next-page request, focus moves to that catalog's
+heading before the new results. The heading describes the current page count
+and whether more results remain. The same behavior applies to member paging.
+Initial loading, refreshes, failed reads and scope changes do not move focus;
+if the reader moves to another control while loading, that control keeps focus.
+Long identifiers and permission names wrap within the panel on narrow screens.
+
 Every response is validated against the generated canonical schema and checked
-for exact tenant/project ownership, built-in project role scope, opaque identity,
+for exact tenant/project ownership, current-tenant project role scope, opaque identity,
 safe integer revision, distinct page identities and cursor progress. The adapter
 checks the exact requested name, group/role identities, initial revision or CAS
 successor and receipt Location. Location is acknowledgement metadata, not an
@@ -128,3 +140,16 @@ endpoint was not recorded; unchanged local context supports attribution.
 Successful bound Playwright closes establish browser closure without a separate
 Chromium PID-absence claim. The fixture covers one project with an administrator;
 minimum permissions, complete IAM and deployed qualification remain separate.
+
+The mixed-role discovery and review contribution additionally passes 192 focused
+UI/adapter/session checks and 42 native project/custom-role checks. A frozen
+production build used the actual local HTTPS API and PostgreSQL to distinguish
+a built-in and custom role with the same name, grant the exact custom identity,
+and revoke that exact assignment. The UI showed custom definition revision 2
+separately from assignment revision 1. Independent SQL observed two matching
+project audit/outbox/receipt transitions and unchanged custom definitions,
+tenant journals, groups and memberships. At 390 pixels there was no overflow,
+Web Storage state or page error. The synthetic administrator and empty target
+group were fixture setup; effective permissions and complete IAM qualification
+are not inferred from this display trial. All fixture resources were independently
+confirmed closed.

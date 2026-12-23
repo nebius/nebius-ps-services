@@ -17,14 +17,14 @@ from pathlib import Path
 from typing import Any
 
 from ..nebius import compute_requests
+from ..nebius.observations import ObservedInstance
+from ..nebius.prepared import PreparedRequest, readback_matches
 from ..nebius.services import CloudServices
-from . import security_groups
+from . import attachment_retry, security_groups
 from .operator_guest import read_file
 from .replacement import Journal, digest, metadata_only
 from .replacement_cloud import (
     Cloud,
-    effect_key,
-    message_digest,
     resource_id,
     restore_compute_update,
 )
@@ -33,7 +33,7 @@ from .vm_ha_cloud import vm_ha_observation_budget
 
 
 class AttachmentJournal(Journal):
-    schema = "nebius-vpngw.security-group-apply.v1"
+    schema = attachment_retry.SCHEMA
 
     def __init__(self, project: str, gateway: str, *, root: Path | None = None) -> None:
         super().__init__(
@@ -42,6 +42,9 @@ class AttachmentJournal(Journal):
             root=root
             or Path.home() / ".local/state/nebius-vpngw/security-groups" / project / gateway,
         )
+
+    def receipt_request_type(self, key: str, record: dict) -> str | None:
+        return attachment_retry.receipt_type(self.state, key, record)
 
     def validate(self, state: dict) -> None:
         metadata_only(state)
@@ -71,8 +74,6 @@ class AttachmentJournal(Journal):
             ):
                 raise ValueError("Invalid transaction authority")
             validate_plan(transaction["plan"])
-            from . import attachment_retry
-
             attachment_retry.validate_successors(transaction)
             successor = transaction.get("corrective_successor")
             if successor is not None and (
@@ -136,56 +137,7 @@ class AttachmentJournal(Journal):
             ):
                 raise ValueError("Attachment release requires all completed cloud effects")
             for key, record in transaction["operations"].items():
-                name = record["label"].removeprefix("security-groups-")
-                if name not in members or record["label"] != "security-groups-" + name:
-                    raise ValueError("Foreign attachment operation")
-                member = members[name]
-                request = record["request_metadata"]
-                metadata = request["metadata"]
-                if (
-                    record["request_type"] != "UpdateInstanceRequest"
-                    or record["status"]
-                    not in {"intent", "accepted", "settled", "rejected", "failed"}
-                    or key
-                    != effect_key(
-                        transaction["approval"],
-                        sorted(members).index(name),
-                        record["label"],
-                        attachment_retry.request_scope(transaction, name),
-                    )
-                    or metadata["id"] != member["compute_id"]
-                    or metadata["parent_id"] != self.project
-                    or int(metadata["resource_version"]) <= 0
-                    or re.fullmatch(r"[a-f0-9]{64}", record["request_sha256"]) is None
-                    or record.get("user_data_source", member["compute_id"]) != member["compute_id"]
-                    or (
-                        record["status"] in {"accepted", "settled", "failed"}
-                        and not record["cloud_operation_id"]
-                    )
-                    or (
-                        record["status"] in {"failed", "rejected"}
-                        and (
-                            set(record.get("failure", {})) != {"kind", "code"}
-                            or record["failure"]["kind"]
-                            != ("operation" if record["status"] == "failed" else "request")
-                            or not isinstance(record["failure"]["code"], str)
-                            or not record["failure"]["code"]
-                        )
-                    )
-                ):
-                    raise ValueError("Attachment operation authority changed")
-                requested = sorted(
-                    request["spec"]["network_interfaces"], key=lambda nic: nic["name"]
-                )
-                wanted = member["desired"]
-                if len(requested) != len(wanted) or any(
-                    nic["name"] != target["name"]
-                    or nic["subnet_id"] != target["subnet_id"]
-                    or sorted(group["id"] for group in nic.get("security_groups", []))
-                    != target["explicit_ids"]
-                    for nic, target in zip(requested, wanted, strict=True)
-                ):
-                    raise ValueError("Attachment operation no longer matches its desired policy")
+                attachment_retry.validate_operation(state, key, record)
             if transaction["phase"] == "complete" and (
                 set(transaction["verified"]) != set(members)
                 or any(
@@ -366,11 +318,11 @@ def inspect_plan(manager: Any, names: tuple[str, ...], identifiers: tuple[str, .
             instance = manager.get_ha_instance(identity)
             if (
                 resource_id(instance) != identity
-                or instance.metadata.parent_id != manager.project_id
+                or instance.parent_id != manager.project_id
             ):
                 raise RuntimeError("Security Group discovery returned a foreign Compute instance")
-            before = security_groups.capture(CloudServices.over(client), instance)
-            desired = security_groups.desired(CloudServices.over(client), instance, identifiers)
+            before = security_groups.capture(client, instance)
+            desired = security_groups.desired(client, instance, identifiers)
         result["members"][name] = {
             "compute_id": identity,
             "before": [asdict(item) for item in before],
@@ -475,8 +427,6 @@ def require_plan(manager: Any, plan: dict, *, allow_desired: bool = False) -> No
 def update_member(manager: Any, journal: AttachmentJournal, name: str) -> dict | None:
     """Settle any prior operation before accepting readback or submitting a CAS."""
 
-    from . import attachment_retry
-
     transaction = journal.state["transaction"]
     plan = transaction["plan"]
     member = plan["members"][name]
@@ -489,8 +439,8 @@ def update_member(manager: Any, journal: AttachmentJournal, name: str) -> dict |
         operation_scope=attachment_retry.request_scope(transaction, name),
     )
     cloud.settle()
-    instance = cloud.get_instance(member["compute_id"])
-    observed = security_groups.capture(CloudServices.over(client), instance)
+    instance = cloud.get_instance(member["compute_id"], retain_source=True)
+    observed = security_groups.capture(client, instance)
     wanted = groups(member["desired"])
     if observed != wanted:
         if observed != groups(member["before"]):
@@ -498,14 +448,12 @@ def update_member(manager: Any, journal: AttachmentJournal, name: str) -> dict |
         request = member_request(instance, member, client)
         attachment_retry.require_request(transaction, name, request)
         cloud.mutate("security-groups-" + name, request)
-    security_groups.verify_candidate(CloudServices.over(client), cloud.get_instance(member["compute_id"]), wanted)
+    security_groups.verify_candidate(client, cloud.get_instance(member["compute_id"]), wanted)
     return verified_update(manager, journal, name)
 
 
 def verified_update(manager: Any, journal: AttachmentJournal, name: str) -> dict | None:
     """Prove exact post-CAS state before replacing stale SSH cloud evidence."""
-    from .ordinary_route_conversion import readback_matches
-
     transaction = journal.state["transaction"]
     member = transaction["plan"]["members"][name]
     records = [
@@ -520,11 +468,12 @@ def verified_update(manager: Any, journal: AttachmentJournal, name: str) -> dict
     record = records[0]
     if record["resource_id"] != member["compute_id"]:
         raise RuntimeError("Attachment operation returned a different Compute identity")
-    current = Cloud(manager._get_client(), journal).get_instance(member["compute_id"])
+    current = Cloud(manager._get_client(), journal).get_instance(
+        member["compute_id"], retain_source=True
+    )
     request = restore_compute_update(record, current)
-    if (
-        current.metadata.resource_version <= request.metadata.resource_version
-        or not readback_matches(current, request)
+    if current.resource_version <= request.facts.resource_version or not readback_matches(
+        current, request
     ):
         raise RuntimeError("Attachment readback changed fields outside the exact approved update")
     continuity = transaction.get("owner_continuity")
@@ -532,16 +481,16 @@ def verified_update(manager: Any, journal: AttachmentJournal, name: str) -> dict
         continuity is not None
         and continuity["compute_id"] == member["compute_id"]
         and not (
-            str(request.metadata.resource_version) == continuity["before_revision"]
-            and message_digest(request.spec) == continuity["after_spec"]
-            and str(current.metadata.resource_version) == continuity["after_revision"]
+            str(request.facts.resource_version) == continuity["before_revision"]
+            and request.facts.spec_sha256 == continuity["after_spec"]
+            and str(current.resource_version) == continuity["after_revision"]
         )
     ):
         raise RuntimeError("Attachment owner revision did not make its exact prepared transition")
     return {
         "compute": member["compute_id"],
-        "metadata": message_digest(current.metadata),
-        "spec": message_digest(current.spec),
+        "metadata": current.fingerprint.revision_metadata_sha256,
+        "spec": current.fingerprint.spec_sha256,
     }
 
 
@@ -572,11 +521,13 @@ def refresh_guest_trust(
     ssh._ssh_policy = current
 
 
-def member_request(instance: Any, member: dict, client: Any) -> Any:
+def member_request(
+    instance: ObservedInstance, member: dict, client: CloudServices
+) -> PreparedRequest:
     """One full-spec CAS construction for initial requests and reviewed successors."""
 
     if resource_id(instance) != member["compute_id"] or security_groups.capture(
-        CloudServices.over(client), instance
+        client, instance
     ) != groups(member["before"]):
         raise RuntimeError("Security Group membership or Compute identity changed before update")
     desired = {group.name: group.explicit_ids for group in groups(member["desired"])}
@@ -684,7 +635,7 @@ def prepare_owner_continuity(
         return
     proposal = transaction.get("owner_continuity")
     if proposal is None:
-        current = manager.get_ha_instance(member["compute_id"])
+        current = manager.get_ha_instance(member["compute_id"], retain_source=True)
         request = member_request(current, member, manager._get_client())
         proposal = {
             "schema": SCHEMA,
@@ -693,10 +644,10 @@ def prepare_owner_continuity(
             "owner_node_id": configs[owner_name].vm_ha_node.node_id,
             "compute_id": member["compute_id"],
             "operation_id": operation,
-            "before_revision": str(current.metadata.resource_version),
-            "after_revision": str(current.metadata.resource_version + 1),
-            "before_spec": message_digest(current.spec),
-            "after_spec": message_digest(request.spec),
+            "before_revision": str(current.resource_version),
+            "after_revision": str(current.resource_version + 1),
+            "before_spec": current.fingerprint.spec_sha256,
+            "after_spec": request.facts.spec_sha256,
         }
         validate(proposal)
         transaction["owner_continuity"] = proposal
@@ -709,17 +660,17 @@ def prepare_owner_continuity(
         and proposal["compute_id"] == member["compute_id"]
     ):
         raise RuntimeError("Attachment continuity changed command or owner authority")
-    current = manager.get_ha_instance(member["compute_id"])
-    if str(current.metadata.resource_version) == proposal["before_revision"]:
+    current = manager.get_ha_instance(member["compute_id"], retain_source=True)
+    if str(current.resource_version) == proposal["before_revision"]:
         request = member_request(current, member, manager._get_client())
         if not (
-            message_digest(current.spec) == proposal["before_spec"]
-            and message_digest(request.spec) == proposal["after_spec"]
+            current.fingerprint.spec_sha256 == proposal["before_spec"]
+            and request.facts.spec_sha256 == proposal["after_spec"]
         ):
             raise RuntimeError("Attachment continuity differs from the exact approved spec")
     elif not (
-        str(current.metadata.resource_version) == proposal["after_revision"]
-        and message_digest(current.spec) == proposal["after_spec"]
+        str(current.resource_version) == proposal["after_revision"]
+        and current.fingerprint.spec_sha256 == proposal["after_spec"]
     ):
         raise RuntimeError("Attachment continuity cannot adopt another Compute revision")
     script = f"""
@@ -1008,8 +959,6 @@ def execute(
 
         admission()
         if request_retry is not None:
-            from . import attachment_retry
-
             if command_journal is None:
                 raise RuntimeError("Attachment successor requires its original command authority")
             attachment_retry.authorize(manager, command_journal, journal, request_retry)

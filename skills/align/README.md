@@ -1,5 +1,11 @@
 # Align
 
+## Using this skill
+
+From the project in your task worktree, run `$align` after editing code or
+configuration. Check its findings against the changed behavior, documentation and tests
+before committing the task.
+
 `align` is the repository consistency and post-change quality-gate skill. Use
 it when a project needs a senior review-and-repair pass across implementation,
 wiring, tests, CI, configuration, CLI behavior, help text, documentation, and

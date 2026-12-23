@@ -1302,7 +1302,7 @@
     {
       "id": "TENANT-BUDGET-ALLOCATION",
       "owner": "api",
-      "authority": "application_db allocation authority and domain-local budget ledgers; signed TenantBudgetPolicy",
+      "authority": "application_db allocation authority and domain-local budget ledgers; signed TenantBudgetPolicy and private GlobalBudgetCapacityPolicy",
       "states": [
         "reserved",
         "imported",
@@ -1315,7 +1315,7 @@
         "Reviewed finite allocation -> domain import -> local admission; transfer fences donor -> durable reduction acknowledgment -> recipient increase."
       ],
       "ordered_rules": [
-        "All tenant ceiling reservations fit global limits; finite domain allocations sum within each tenant dimension. Namespace resources allocate only to application_db.",
+        "All tenant ceiling reservations fit global limits; finite domain allocations sum within each tenant dimension. Namespace resources allocate only to application_db. Exact private configuration digests select both policies; deployment/window match and one tenant fits each global ceiling. Signed claims alone do not establish aggregate conservation, current authority, window transitions or physical occupancy continuity.",
         "Each domain atomically checks tenant/project/job settled+held+proposed and writes reservation plus dispatch outbox. No cross-database transaction or copied full allowance.",
         "Project creation/retry/suspend/enable cannot replenish allowance or free count slots. Failed/unknown reservations remain held.",
         "Transfer reduction acknowledgment precedes recipient increase; revision/restore replays retained allocation and revocation receipts before new admission. Missing or indeterminate balances fail closed."
@@ -1378,6 +1378,10 @@
         "See behavior/distributed-agent-runs.md for guarded progression; terminal evidence remains immutable."
       ],
       "ordered_rules": [
+        "RunCreate repositories are explicit, bounded to 1-16 and unique by repository ID; omission means none. Exact full source and target refs only. Inspect forbids targets; propose_changes requires the existing target expectation.",
+        "After current receipt-read authority, exact committed retries return their original immutable manifest before provider resolution; changed payload conflicts. New ref resolution happens outside SQL and idempotency locks, then current tenant/project/environment, repository/resource/connection revisions and rights are rechecked in existing Run admission.",
+        "Assignment digest binds the immutable repository manifest digest and allowed entries. Result checkout_id binds manifest, repository, complete task Binding, recovery generation and attempt; integration repository_manifest_id matches target and expected head. Inspect entries cannot integrate changes.",
+        "Resolve is a bounded read-only observation with current source/read rights checked before and after IO. It allocates no Run, checkout, reservation or grant. Unknown cleanup retains custody and charges.",
         "Verify immutable result and writer quiescence before target lease.",
         "One fenced repository/target owner; deterministic merge order; combined validation; expected-old-head CAS.",
         "Publication through existing effects owner; multi-repository partial outcomes explicit."
@@ -1617,7 +1621,15 @@
         "Before model/tool/child dispatch, atomically recheck decision revision/expiry, binding, generation, current policy, all reservations and ordinary authority. A TaskResourceView or healthy heartbeat is not a grant.",
         "Persist first visibility-loss deadline and stop fence before dispatch ends; restarts cannot renew them. Cleanup and checkpointing use reserved control capacity without a model call.",
         "Release only from independently verified not-created or quiescence evidence with an immutable release receipt; unknown remote work stays charged separately. API deletion, lease expiry and a model claim cannot establish quiescence.",
-        "TaskContextResult.resource_view is a server-derived <=1024-byte projection counted inside the complete <=3000-token context envelope; current controller recheck remains mandatory. Preserve decision ID/revision/state and allowed work classes; reason codes are an authorized subset. Local health is mandatory independently of optional export; diagnosis is deterministic reserved control work, not a model/tool bypass."
+        "TaskContextResult.resource_view is a server-derived <=1024-byte projection counted inside the complete <=3000-token context envelope; current controller recheck remains mandatory. Preserve decision ID/revision/state and allowed work classes; reason codes are an authorized subset. Local health is mandatory independently of optional export; diagnosis is deterministic reserved control work, not a model/tool bypass.",
+        "ResourceManagementPolicy schema_version is exactly 2, with required inline PlatformQualification version 1 and required recovery rules in every workload profile. platform_profile_digest hashes the complete canonical inline declaration. Omitted fields/version 1 reject; historical signed bytes are never reinterpreted or rewritten.",
+        "One product semantic reducer validates all selected and unselected profiles. Require an explicit independently qualified response reserve at least ceil(rate * response_ms / 1000) + uninterruptible + guard and below the effective memory limit; no universal 100-MiB floor or default. Percentage boundaries use ceiling and require 0 < recovery < warning < shedding < min(draining_percentage_boundary, limit - reserve).",
+        "The signed declaration supplies complete metric slots, pressure conditions, methods and protected evidence references. Registration independently authenticates exact platform/images/topology/source assignments, full Binding and policy/profile identity; expand all ancestors/volumes. Bound expanded metric and condition keys to 64 each. A constructor, signature, sampled endpoint or empty condition set cannot qualify an adapter.",
+        "Require metric_coverage and condition_coverage in each observation batch. Join original observation/proof bytes and preserved first-receive pins; source sequence and receipt CAS prevent replay from acquiring new age or coverage. Qualified all-contender growth or complete extrema/history must conservatively cover every required interval. Clock uncertainty narrows coverage; incomplete, stale, persistent-pressure or unsupported evidence stays unknown/unsafe.",
+        "Recovery eligibility uses the common continuously safe interval across all required metric and condition keys for the explicit recovery_stable_ms. No elapsed polling credit or gap tolerance; threshold equality is unsafe. Retain every reservation and stop obligation. Same-epoch candidacy requires uninterrupted current lease/authority and no stronger committed stop; lost lease/draining/suspended requires predecessor fencing/quiescence, fresh initiating-user resume and a newly admitted epoch.",
+        "Persist the earliest original stop deadline. Retry, unknown samples, controller restart and candidate publication never renew it. Same-clock restart retains its value; new-clock translation requires qualified conservative maximum-elapsed evidence, otherwise stop/reconcile. Wall-clock subtraction cannot manufacture a new grace period.",
+        "C-20 uses its current authorization and Case then Run/lease locks, M47 physical pool/tenant/project/vector/reservation order when needed, recovery binding head, then canonically ordered source heads. Ingestion never acquires earlier locks after source heads. Recheck all current owner fences and source revisions after waits and before atomic CAS/history/receipt publication; candidate outbox contains no executable command.",
+        "Pure coverage/recovery candidates and storage receipts fix runtime qualification/dispatch/reservation release to false. Original C-20 dispatch rechecks current decisions, source versions, authority, lease, cancellation and registration. Real producers, current service/Run owners and original-owner runtime trials remain independent acceptance gates."
       ],
       "acceptance_ids": [
         "RM-01",

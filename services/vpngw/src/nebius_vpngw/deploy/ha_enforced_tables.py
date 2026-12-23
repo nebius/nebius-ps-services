@@ -18,19 +18,21 @@ from pathlib import Path
 from typing import Any
 
 from ..apply_approval import digest
-from ..nebius.mutations import MUTATIONS
-from ..nebius.network_requests import allocation_route, create_table, subnet_update
+from ..nebius.errors import FailureKind, failure_kind
+from ..nebius.network_requests import (
+    allocation_route,
+    create_table,
+    delete_route,
+    route_in_table,
+    subnet_to_table,
+    subnet_update,
+)
+from ..nebius.observations import ObservedRoute, ObservedSubnet
 from ..nebius.operations import OperationIdentityError, OperationOutcome, operation_outcome
 from ..nebius.policy import ReadPolicy
+from ..nebius.prepared import PreparedRequest
 from ..nebius.services import CloudServices
-from ..nebius.vpc import (
-    get_route,
-    get_route_table,
-    get_subnet,
-    route_is_redistributed,
-    route_table_isolated,
-    verify_workload_tenants,
-)
+from ..nebius.vpc import Scope, route_table_isolated
 from ..schema import VMHARouteTarget
 from .ordinary_route_conversion import copy_inventory, readback_matches, resolve
 from .ordinary_route_ownership import snapshot
@@ -41,8 +43,6 @@ from .replacement_cloud import (
     Cloud,
     CloudOperationRejected,
     effect_key,
-    message_digest,
-    resource_id,
     typed_conversion_rejection,
 )
 from .vm_ha_cloud import VM_HA_EXACT_READ, vm_ha_request_kwargs
@@ -114,13 +114,9 @@ def plan_without_owner_bgp(plan: dict) -> dict:
     return view
 
 
-def _platform_routes(routes: Iterable[Any]) -> set[tuple[str, str]]:
+def _platform_routes(routes: Iterable[ObservedRoute]) -> set[tuple[str, str]]:
     """(destination, next hop digest) of every redistributed route in ``routes``."""
-    return {
-        (str(route.spec.destination.cidr), message_digest(route.spec.next_hop))
-        for route in routes
-        if route_is_redistributed(route)
-    }
+    return {(route.destination, route.next_hop_sha256) for route in routes if route.redistributed}
 
 
 class TableJournal(Journal):
@@ -220,7 +216,7 @@ def validate_plan(plan: dict) -> None:
         raise ValueError("HA table plan crosses network authority")
     for label, row in plan["requests"].items():
         request = resolve(row, {}, {})
-        if type(request).__name__ not in {
+        if request.request_type not in {
             "CreateRouteRequest",
             "CreateRouteTableRequest",
             "UpdateSubnetRequest",
@@ -232,8 +228,8 @@ def validate_plan(plan: dict) -> None:
         if row["type"] == "CreateRouteTableRequest":
             if (
                 label != "table-" + row["subnet"]
-                or request.metadata.parent_id != plan["project"]
-                or request.spec.network_id != target.network_id
+                or request.parent_id != plan["project"]
+                or request.facts.network_id != target.network_id
             ):
                 raise ValueError("HA candidate table crossed project or network authority")
         elif row["type"] == "UpdateSubnetRequest":
@@ -241,18 +237,18 @@ def validate_plan(plan: dict) -> None:
             # be another than the plan's (REQ-048): only its id is bound here.
             if (
                 label != "attach-" + row["subnet"]
-                or request.metadata.id != row["subnet"]
-                or not request.metadata.parent_id
-                or request.spec.network_id != target.network_id
-                or request.spec.route_table_id not in {"", target.route_table_id}
-                or request.metadata.resource_version <= 0
+                or request.resource_id != row["subnet"]
+                or not request.parent_id
+                or request.facts.network_id != target.network_id
+                or request.facts.route_table_id not in {"", target.route_table_id}
+                or request.facts.resource_version <= 0
             ):
                 raise ValueError("HA attachment crossed exact source-subnet authority")
         else:
             expected_parent = row.get("restoration", {}).get("parent_id", target.route_table_id)
-            if request.metadata.parent_id != expected_parent:
+            if request.parent_id != expected_parent:
                 raise ValueError("HA route crossed its frozen source-table authority")
-            destination = request.spec.destination.cidr
+            destination = request.facts.destination
             if str(ipaddress.IPv4Network(destination, strict=True)) != destination:
                 raise ValueError("HA route destination is not canonical")
     for subnet, source in plan["sources"].items():
@@ -273,8 +269,8 @@ def freeze(
     cluster: str,
     allocation: str,
     targets: tuple[VMHARouteTarget, ...],
-    subnets: dict[str, Any],
-    routes: dict[str, tuple],
+    subnets: Mapping[str, ObservedSubnet],
+    routes: Mapping[str, tuple[ObservedRoute, ...]],
     consumers: dict[str, set[str]],
     desired: dict[str, list[str]],
     previous: dict,
@@ -312,11 +308,14 @@ def freeze(
         raise RuntimeError("Retain workload local_prefixes until enforced routes are restored")
     if not targets:
         return None
-    backend = NebiusSDKRouteBackend(None)
-    if allocation:
-        backend.bind_route_authority(
-            cluster_id=cluster, allocation_id=allocation, route_targets=targets
+    if allocation and not cluster:
+        raise ValueError("VM-HA route authority binding is incomplete")
+
+    def authority(route: ObservedRoute, target: VMHARouteTarget):
+        return NebiusSDKRouteBackend.classify_route_authority(
+            route, target, cluster_id=cluster, allocation_id=allocation or None, targets=targets
         )
+
     plan = {
         "project": project,
         "gateway": gateway,
@@ -334,17 +333,15 @@ def freeze(
         subnet, table = target.workload_subnet_id, target.route_table_id
         # The platform adds redistributed routes to every table, the copy
         # included: they are never copied, snapshotted or compared.
-        current = tuple(r for r in routes[table] if not route_is_redistributed(r))
-        ordinary_rows = {
-            str(r.metadata.id): r
-            for r in current
-            if ordinary is not None
-            and any(
-                dict(r.metadata.labels)
-                == ordinary_labels(project, gateway, table, str(r.spec.destination.cidr), index)
-                for index in (0, 1)
-            )
-        }
+        current = tuple(r for r in routes[table] if not r.redistributed)
+        ordinary_rows = {}
+        for r in current:
+            if ordinary is None:
+                continue
+            for index in (0, 1):
+                if dict(r.labels) == ordinary_labels(project, gateway, table, r.destination, index):
+                    ordinary_rows[r.id] = r
+                    break
         # Ordinary-owned routes force an enforced conversion's copy. Plain VM-HA
         # keeps migrating them in place on an isolated table, as before.
         change = desired.get(subnet, []) != old.get(subnet, []) or bool(
@@ -357,11 +354,11 @@ def freeze(
         if not change and (isolated or safe_plain):
             continue
         source = subnets[subnet]
-        if len({r.spec.destination.cidr for r in current}) != len(current):
+        if len({r.destination for r in current}) != len(current):
             raise RuntimeError("HA table source has duplicate destinations")
         plan["sources"][subnet] = {
             "table": table,
-            "routes": {str(r.metadata.id): snapshot(r) for r in current},
+            "routes": {r.id: snapshot(r) for r in current},
             "consumers": sorted(consumers[table]),
         }
         # Route table names are unique per project and vpngw never deletes a
@@ -369,7 +366,7 @@ def freeze(
         # must not reuse an earlier copy's name. Its exact revision differs for
         # every conversion (each attachment updates the subnet) and is fixed when
         # the plan is reviewed, so the dry run, the apply and any replay share it.
-        revision = str(source.metadata.resource_version)
+        revision = str(source.resource_version)
         plan["requests"]["table-" + subnet] = request_record(
             create_table(
                 project,
@@ -385,11 +382,11 @@ def freeze(
         copied = copy_inventory(current)
         owned: dict[str, ManagedRouteOwnership | None] = {}
         for route in current:
-            if str(route.metadata.id) in ordinary_rows:
-                plan["ordinary_sources"][str(route.metadata.id)] = snapshot(route)
-                owned[str(route.metadata.id)] = None
+            if route.id in ordinary_rows:
+                plan["ordinary_sources"][route.id] = snapshot(route)
+                owned[route.id] = None
                 continue
-            has_labels, owner = backend._cloud_authority(route, target)
+            has_labels, owner = authority(route, target)
             for sibling in targets:
                 # Selected subnets sharing this table share its managed routes:
                 # one labelled for a sibling target is copied, relabelled, into
@@ -397,28 +394,26 @@ def freeze(
                 if owner is not None or not has_labels:
                     break
                 if sibling != target and sibling.route_table_id == table:
-                    _, owner = backend._cloud_authority(route, sibling)
+                    _, owner = authority(route, sibling)
             if has_labels and owner is None:
                 raise RuntimeError("HA table contains foreign or unverifiable managed authority")
-            owned[str(route.metadata.id)] = owner
+            owned[route.id] = owner
         for destination in old.get(subnet, []):
-            exact = [r for r in current if r.spec.destination.cidr == destination]
-            owner = owned.get(str(exact[0].metadata.id)) if len(exact) == 1 else None
+            exact = [r for r in current if r.destination == destination]
+            owner = owned.get(exact[0].id) if len(exact) == 1 else None
             if (
                 len(exact) != 1
-                or str(exact[0].metadata.id) not in ordinary_rows
+                or exact[0].id not in ordinary_rows
                 and (owner is None or owner.kind.value != "enforced")
             ):
                 raise RuntimeError("Previously enforced HA route lost its exact managed authority")
         predecessors = plan["predecessors"].setdefault(subnet, {})
         for destination in desired.get(subnet, []):
             if destination not in predecessors:
-                exact = [r for r in current if r.spec.destination.cidr == destination]
+                exact = [r for r in current if r.destination == destination]
                 predecessors[destination] = (
-                    {"request": copied[str(exact[0].metadata.id)], "snapshot": snapshot(exact[0])}
-                    if exact
-                    and owned[str(exact[0].metadata.id)] is None
-                    and str(exact[0].metadata.id) not in ordinary_rows
+                    {"request": copied[exact[0].id], "snapshot": snapshot(exact[0])}
+                    if exact and owned[exact[0].id] is None and exact[0].id not in ordinary_rows
                     else None
                 )
             plan["requests"]["enforce-" + digest([subnet, destination])[:32]] = request_record(
@@ -469,7 +464,7 @@ def freeze(
     return plan
 
 
-def resolve_request(plan: dict, records: dict, label: str, *, allocation: str) -> Any:
+def resolve_request(plan: dict, records: dict, label: str, *, allocation: str) -> PreparedRequest:
     """Fill only receipt-bound table IDs and the exact lifecycle shared allocation."""
     row = plan["requests"][label]
     request = resolve(row, {}, {})
@@ -480,33 +475,35 @@ def resolve_request(plan: dict, records: dict, label: str, *, allocation: str) -
         raise RuntimeError("HA private table has no settled creation receipt")
     table = receipt["resource_id"]
     if row["type"] == "UpdateSubnetRequest":
-        request.spec.route_table_id = table
-    else:
-        request.metadata.parent_id = table
-        if "managed_kind" in row:
-            from .route_manager import NebiusSDKRouteBackend
-            from .vm_ha_routes import ManagedRouteKind
+        return subnet_to_table(request, table)
+    if "managed_kind" not in row:
+        return route_in_table(request, table)
+    from .route_manager import NebiusSDKRouteBackend
+    from .vm_ha_routes import ManagedRouteKind
 
-            target = next(
-                VMHARouteTarget.model_validate(t).model_copy(update={"route_table_id": table})
-                for t in plan["targets"]
-                if t["workload_subnet_id"] == row["subnet"]
-            )
-            kind = ManagedRouteKind(row["managed_kind"])
-            if not allocation or plan["allocation"] not in {"", allocation}:
-                raise RuntimeError("HA private table allocation differs from approved lifecycle")
-            request.spec.next_hop.allocation.id = allocation
-            request.metadata.labels = NebiusSDKRouteBackend._authority_labels(
-                cluster_id=plan["cluster"],
-                allocation_id=allocation,
-                route_target=target,
-                route_kind=kind,
-            )
-            identity = f"{plan['cluster']}:{table}:{request.spec.destination.cidr}:{kind.value}:{allocation}"
-            import hashlib
+    target = next(
+        VMHARouteTarget.model_validate(t).model_copy(update={"route_table_id": table})
+        for t in plan["targets"]
+        if t["workload_subnet_id"] == row["subnet"]
+    )
+    kind = ManagedRouteKind(row["managed_kind"])
+    if not allocation or plan["allocation"] not in {"", allocation}:
+        raise RuntimeError("HA private table allocation differs from approved lifecycle")
+    import hashlib
 
-            request.metadata.name = "vpngw-ha-" + hashlib.sha256(identity.encode()).hexdigest()[:24]
-    return request
+    identity = f"{plan['cluster']}:{table}:{request.facts.destination}:{kind.value}:{allocation}"
+    return route_in_table(
+        request,
+        table,
+        allocation_id=allocation,
+        labels=NebiusSDKRouteBackend._authority_labels(
+            cluster_id=plan["cluster"],
+            allocation_id=allocation,
+            route_target=target,
+            route_kind=kind,
+        ),
+        name="vpngw-ha-" + hashlib.sha256(identity.encode()).hexdigest()[:24],
+    )
 
 
 def validate_ordinary_authority(plan: dict, bindings: dict[str, str]) -> None:
@@ -539,7 +536,7 @@ def validate_ordinary_authority(plan: dict, bindings: dict[str, str]) -> None:
 class Transition:
     def __init__(
         self,
-        sdk: Any,
+        services: CloudServices,
         journal: TableJournal,
         plan: dict,
         *,
@@ -550,7 +547,12 @@ class Transition:
         validate_ordinary_authority(plan, ordinary_bindings or {})
         if plan["project"] != journal.project or plan["gateway"] != journal.gateway:
             raise ValueError("HA table plan crosses journal authority")
-        self.sdk, self.journal, self.plan, self.allocation = sdk, journal, plan, allocation
+        self.services, self.journal, self.plan, self.allocation = (
+            services,
+            journal,
+            plan,
+            allocation,
+        )
         if not allocation or plan["allocation"] not in {"", allocation}:
             raise RuntimeError("HA table transition requires the exact shared allocation")
 
@@ -559,7 +561,7 @@ class Transition:
         # create's first submission rejected with RESOURCE_EXHAUSTED is a
         # terminal rejection, which ``_typed`` turns into its typed cause.
         return Cloud(
-            self.sdk,
+            self.services,
             self.journal,
             member_index=0,
             admit_request=admission,
@@ -612,7 +614,7 @@ class Transition:
 
         from .route_manager import NebiusSDKRouteBackend
 
-        backend = NebiusSDKRouteBackend(self.sdk)
+        backend = NebiusSDKRouteBackend(self.services)
         tx = self.journal.state["transaction"]
         records = tx["operations"]
         expected_candidates: dict[str, dict[str, Any]] = {}
@@ -628,16 +630,13 @@ class Transition:
                 for sibling in original_targets.values()
                 if sibling.route_table_id == source["table"]
             ]
-            observed = {
-                str(r.metadata.id): snapshot(r) for r in current if not route_is_redistributed(r)
-            }
+            observed = {r.id: snapshot(r) for r in current if not r.redistributed}
             if _without_owner_bgp(observed, bgp, self.allocation) != _without_owner_bgp(
                 source["routes"], bgp, self.allocation
             ):
                 raise RuntimeError("HA source table changed during private-table preparation")
-            actual = get_subnet(self.sdk, subnet_id=subnet, policy=VM_HA_EXACT_READ)
-            verify_workload_tenants(
-                self.sdk,
+            actual = self.services.vpc.get_subnet(subnet_id=subnet, policy=VM_HA_EXACT_READ)
+            self.services.vpc.verify_workload_tenants(
                 self.plan["project"],
                 (actual,),
                 policy=ReadPolicy(request_kwargs=vm_ha_request_kwargs),
@@ -659,22 +658,22 @@ class Transition:
             else:
                 expected = original
             if (
-                actual.metadata.id != subnet
+                actual.id != subnet
                 or not readback_matches(actual, expected)
-                or str(actual.status.route_table.id)
-                != (expected.spec.route_table_id or source["table"])
+                or actual.attached_route_table_id
+                != (expected.facts.route_table_id or source["table"])
                 or (
                     not switched
                     and expected is original
-                    and actual.metadata.resource_version != original.metadata.resource_version
+                    and actual.resource_version != original.facts.resource_version
                 )
             ):
                 raise RuntimeError("HA source subnet changed outside its approved CAS")
         for label, row in self.plan["requests"].items():
             if "restoration" in row:
                 before = row["restoration"]
-                actual = get_route(self.sdk, route_id=before["id"], policy=VM_HA_EXACT_READ)
-                if snapshot(actual) != before:
+                route = self.services.vpc.get_route(route_id=before["id"], policy=VM_HA_EXACT_READ)
+                if snapshot(route) != before:
                     raise RuntimeError("HA displaced predecessor changed before restoration")
             op = records.get(effect_key(digest(self.plan), 0, label))
             if op is None:
@@ -689,12 +688,12 @@ class Transition:
                     raise RuntimeError("HA table operation is not settled")
                 continue
             if row["type"] == "CreateRouteTableRequest":
-                actual = get_route_table(
-                    self.sdk, route_table_id=op["resource_id"], policy=VM_HA_EXACT_READ
+                created = self.services.vpc.get_route_table(
+                    route_table_id=op["resource_id"], policy=VM_HA_EXACT_READ
                 )
-                if actual.metadata.id != op["resource_id"] or not readback_matches(actual, request):
+                if created.id != op["resource_id"] or not readback_matches(created, request):
                     raise RuntimeError("HA private table creation has no exact readback")
-                assignments = set(actual.status.assignment.subnets)
+                assignments = set(created.assigned_subnet_ids)
                 expected_assignments = (
                     {row["subnet"]}
                     if any(
@@ -716,29 +715,23 @@ class Transition:
                 continue
             request = resolve_request(self.plan, records, label, allocation=self.allocation)
             if op["status"] == "settled":
-                expected_candidates[request.metadata.parent_id][op["resource_id"]] = request
+                expected_candidates[request.parent_id][op["resource_id"]] = request
             elif uncertain:
                 matches = [
                     r
-                    for r in backend._raw_routes(request.metadata.parent_id)
-                    if not route_is_redistributed(r) and readback_matches(r, request)
+                    for r in backend._raw_routes(request.parent_id)
+                    if not r.redistributed and readback_matches(r, request)
                 ]
                 if len(matches) > 1:
                     raise RuntimeError("Uncertain HA route creation is ambiguous")
                 if matches:
-                    expected_candidates[request.metadata.parent_id][str(matches[0].metadata.id)] = (
-                        request
-                    )
-        for table, expected in expected_candidates.items():
+                    expected_candidates[request.parent_id][matches[0].id] = request
+        for table, receipted in expected_candidates.items():
             # The platform populates a new table with the network's
             # redistributed routes on its own; only vpngw's copies are receipts.
-            actual = {
-                str(r.metadata.id): r
-                for r in backend._raw_routes(table)
-                if not route_is_redistributed(r)
-            }
-            if set(actual) != set(expected) or any(
-                not readback_matches(actual[k], v) for k, v in expected.items()
+            copies = {r.id: r for r in backend._raw_routes(table) if not r.redistributed}
+            if set(copies) != set(receipted) or any(
+                not readback_matches(copies[k], v) for k, v in receipted.items()
             ):
                 raise RuntimeError("HA private table contents differ from settled copy receipts")
 
@@ -802,7 +795,7 @@ class Transition:
         """
         from .route_manager import NebiusSDKRouteBackend
 
-        backend = NebiusSDKRouteBackend(self.sdk)
+        backend = NebiusSDKRouteBackend(self.services)
         candidates = {t.workload_subnet_id: t.route_table_id for t in self.targets(records)}
         for subnet, source in sorted(self.plan["sources"].items()):
             op = records.get(effect_key(digest(self.plan), 0, "attach-" + subnet))
@@ -921,41 +914,39 @@ class Transition:
 
 
 def _is_not_found(error: BaseException) -> bool:
-    from ..nebius.errors import nebius_request_error_code_is
-
-    return nebius_request_error_code_is(error, "NOT_FOUND")
+    return failure_kind(error) is FailureKind.NOT_FOUND
 
 
-def _table_consumers(sdk: Any, table: str, *, project: str, network: str) -> frozenset[str] | None:
+def _table_consumers(
+    services: CloudServices, table: str, *, project: str, network: str
+) -> frozenset[str] | None:
     """The subnets that use ``table`` now; ``None`` when the table is gone."""
-    from ..nebius.vpc import Scope, get_route_table
     from .vm_ha_cloud import VM_HA_EXACT_READ
 
     try:
-        actual = get_route_table(sdk, route_table_id=table, policy=VM_HA_EXACT_READ)
+        actual = services.vpc.get_route_table(route_table_id=table, policy=VM_HA_EXACT_READ)
     except Exception as error:
         if _is_not_found(error):
             return None
         raise
-    if not Scope(project).owns(actual) or str(actual.spec.network_id) != network:
+    if not Scope(project).owns(actual) or actual.network_id != network:
         raise RuntimeError("HA conversion source crossed its project or network authority")
-    return frozenset(str(s) for s in actual.status.assignment.subnets)
+    return frozenset(actual.assigned_subnet_ids)
 
 
-def _route_or_none(sdk: Any, route_id: str) -> Any | None:
+def _route_or_none(services: CloudServices, route_id: str) -> ObservedRoute | None:
     """One exact route read; only a typed NOT_FOUND means the route is gone."""
-    from ..nebius.vpc import get_route
     from .vm_ha_cloud import VM_HA_EXACT_READ
 
     try:
-        return get_route(sdk, route_id=route_id, policy=VM_HA_EXACT_READ)
+        return services.vpc.get_route(route_id=route_id, policy=VM_HA_EXACT_READ)
     except Exception as error:
         if _is_not_found(error):
             return None
         raise
 
 
-def _delete_route(sdk: Any, route_id: str) -> None:
+def _delete_route(services: CloudServices, route_id: str) -> None:
     """Delete one route, then settle the outcome by reading its id back.
 
     Whatever the submission or its operation reported (success, a typed
@@ -971,8 +962,8 @@ def _delete_route(sdk: Any, route_id: str) -> None:
 
     failure: Exception | None = None
     try:
-        operation = CloudServices.over(sdk).operations.submit(
-            MUTATIONS["DeleteRouteRequest"].new_request(id=route_id),
+        operation = services.operations.submit(
+            delete_route(route_id),
             **vm_ha_request_kwargs(str(uuid.uuid4())),
         )
         wait_vm_ha_operation(operation)
@@ -982,12 +973,17 @@ def _delete_route(sdk: Any, route_id: str) -> None:
         raise
     except Exception as error:
         failure = error
-    if _route_or_none(sdk, route_id) is not None:
+    if _route_or_none(services, route_id) is not None:
         raise RuntimeError("HA source route retirement did not remove the route") from failure
 
 
 def _retirable(
-    route: Any, *, table: str, recorded: Mapping[str, dict], owned: list[dict], allocation: str
+    route: ObservedRoute,
+    *,
+    table: str,
+    recorded: Mapping[str, dict],
+    owned: list[dict],
+    allocation: str,
 ) -> bool:
     """Whether ``route`` in emptied ``table`` is vpngw's to retire.
 
@@ -1000,22 +996,22 @@ def _retirable(
     """
     from .route_manager import RouteManager
 
-    if route_is_redistributed(route) or str(route.metadata.parent_id) != table:
+    if route.redistributed or route.parent_id != table:
         return False
-    identifier = resource_id(route)
+    identifier = route.id
     if not identifier:
         return False
     if identifier in recorded:
         expected = recorded[identifier]
         return expected["parent_id"] == table and snapshot(route) == expected
     return (
-        _authority(dict(route.metadata.labels)) in owned
+        _authority(dict(route.labels)) in owned
         and RouteManager._route_next_hop_allocation_id(route) == allocation
     )
 
 
 def retire_emptied_sources(
-    sdk: Any,
+    services: CloudServices,
     saved: dict | None,
     *,
     cluster: str,
@@ -1059,34 +1055,34 @@ def retire_emptied_sources(
             for kind in ManagedRouteKind
         )
     bound = set(bound_tables)
-    backend = NebiusSDKRouteBackend(sdk)
+    backend = NebiusSDKRouteBackend(services)
     removed: list[str] = []
     for table in sorted({source["table"] for source in plan["sources"].values()} - bound):
 
         def emptied(table: str = table) -> bool:
             return (
-                _table_consumers(sdk, table, project=plan["project"], network=network[table])
+                _table_consumers(services, table, project=plan["project"], network=network[table])
                 == frozenset()
             )
 
-        def qualifies(route: Any, table: str = table) -> bool:
+        def qualifies(route: ObservedRoute, table: str = table) -> bool:
             return _retirable(
                 route, table=table, recorded=recorded, owned=owned[table], allocation=allocation
             )
 
         if not emptied():
             continue
-        for route in sorted(backend._raw_routes(table), key=resource_id):
+        for route in sorted(backend._raw_routes(table), key=lambda item: item.id):
             if not qualifies(route):
                 continue
-            identifier = resource_id(route)
-            current = _route_or_none(sdk, identifier)
+            identifier = route.id
+            current = _route_or_none(services, identifier)
             if current is None:
                 continue
             if not emptied():
                 break  # A subnet now uses the table: release it.
             if not qualifies(current):
                 continue
-            _delete_route(sdk, identifier)
+            _delete_route(services, identifier)
             removed.append(identifier)
     return tuple(removed)

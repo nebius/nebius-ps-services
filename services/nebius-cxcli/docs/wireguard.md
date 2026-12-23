@@ -215,6 +215,95 @@ response or local save failure reports the requested client name. Inspect that
 client on the gateway before retrying; cxcli does not automatically allocate
 another peer. `--force` permits local replacement, not remote peer replacement.
 
+## Install a laptop client
+
+On the laptop, keep the issued filename, restrict access to the file, and run:
+
+```bash
+chmod 600 ./laptop.conf
+nebius-cxcli wireguard --install-client ./laptop.conf
+```
+
+Run cxcli as the file’s owner. Approve administrator access when prompted. The
+installer reads one cxcli-issued device profile, including optional DNS servers
+and keepalive, and stores a private system copy in `/etc/wireguard/`. The OS
+can start it after reboot even if you move the download or uninstall cxcli.
+Keep the original private if you intend to reimport or verify the profile.
+If the endpoint is still a placeholder, ask the issuing administrator for
+a complete profile with the gateway's public address or DNS name.
+
+Linux uses the distribution’s `wg-quick@laptop.service`. Automatic package
+installation covers Debian/Ubuntu, Fedora, Arch and openSUSE. Other systemd
+distributions need the standard tools and vendor unit installed first. For DNS
+profiles, cxcli uses a compatible resolvconf provider, including the active
+systemd-resolved compatibility interface. If your host needs a different
+resolver package, cxcli reports the prerequisite before switching the tunnel.
+Cold-boot tests on Ubuntu 24.04, Debian 13, Fedora 45 and openSUSE Leap 16
+(ARM64) and Arch Linux (x86-64 under emulation) verified a fresh handshake and
+bidirectional traffic once the peer became reachable.
+
+On macOS, cxcli checks for administrator-controlled WireGuard tools and Bash
+4 or later. On a clean Mac running macOS 14, 15, 26 or 27, it can install the
+matching signed MacPorts package and acquire the prebuilt WireGuard tools.
+The bootstrap requires an internet connection and available binary archives.
+It checks the package checksum, signing identity and Gatekeeper assessment.
+An existing MacPorts installation must have a system package receipt and an
+administrator-controlled runtime before cxcli uses it to install packages.
+It registers a system LaunchDaemon for the profile under
+`/Library/LaunchDaemons`. FileVault’s usual startup unlock still applies.
+Native macOS reboot qualification is pending.
+[MacPorts installation](https://www.macports.org/install.php) ·
+[WireGuard launchd examples](https://git.zx2c4.com/wireguard-tools/tree/contrib/launchd)
+
+A healthy repeat reports **Already configured** without reconnecting.
+For a matching manual `wg-quick` tunnel, cxcli asks whether the supplied file
+started it and whether it can transfer ownership. Confirm at an interactive
+terminal when a short route or DNS interruption is acceptable. Declining or
+running noninteractively leaves the manual tunnel running. A foreign boot
+service, conflicting VPN, or different identity under the same name needs to
+be resolved with its owner. To apply a refreshed profile for the same device,
+rerun the install command and confirm.
+
+On Linux, a manual tunnel with per-interface DNS settings needs its matching
+profile for handoff. On macOS, if the supplied profile omits DNS and a network
+service has manually configured DNS, stop the existing tunnel with its original
+profile before running the installer. macOS does not identify which process
+set those DNS servers. On both platforms cxcli checks for overlapping VPN
+routes, including more-specific routes inside a requested subnet.
+During recovery, cxcli checks which native service owns
+the tunnel before making changes. If another service has taken ownership,
+cxcli preserves the recovery files for inspection.
+
+**Boot enabled** and **Local tunnel active** describe the service and local
+network. **Peer traffic observed** requires a recent handshake and transfer
+counters in both directions. If traffic is pending, access a known destination
+inside your VPN and run the same command again. Project administrators can use
+`--verify-client` for the separate private-service check.
+
+To stop startup for the example profile on Linux:
+
+```bash
+sudo systemctl disable --now wg-quick@laptop.service
+```
+
+On macOS, disable the job and unload it if currently loaded:
+
+```bash
+sudo launchctl disable system/com.nebius.cxcli.wireguard.laptop
+sudo launchctl bootout system/com.nebius.cxcli.wireguard.laptop
+```
+
+For permanent local removal, confirm the tunnel stopped, then remove only
+the device’s system profile, its `/etc/wireguard/.nebius-cxcli/laptop` state
+directory and the matching service file. On Linux this is the
+`50-nebius-cxcli.conf` drop-in under
+`/etc/systemd/system/wg-quick@laptop.service.d/`; run
+`sudo systemctl daemon-reload` afterward. On macOS the file is
+`/Library/LaunchDaemons/com.nebius.cxcli.wireguard.laptop.plist`.
+If cxcli reports incomplete recovery, retain the protected recovery files and
+retry with the same input before removal. Local removal leaves the gateway
+peer registered.
+
 ## Offboarding and login rotation
 
 Removing a user from the IAM group prevents future payload reads. It does not
@@ -347,6 +436,10 @@ sudo wg-quick down ./wireguard-clients/wg-client.conf
 sudo wg-quick up ./wireguard-clients/wg-client.conf
 nebius-cxcli wireguard --verify-client ./config.yaml --client-config ./wireguard-clients/wg-client.conf
 ```
+
+The `wg-quick down/up` example applies to a manual connection. For a managed
+laptop, apply the refreshed file with `wireguard --install-client PROFILE`,
+confirm the reconnect, then run verification.
 
 Refresh identifies the existing registered client and changes only its local MTU,
 limited by both the gateway and local uplink. Keys, routes and DNS are preserved.

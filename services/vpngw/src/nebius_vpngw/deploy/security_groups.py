@@ -7,12 +7,11 @@ never means an empty firewall. No method here changes groups or their rules.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Any
+from dataclasses import dataclass, replace
 
 from ..nebius.errors import NebiusIdentityError
-from ..nebius.pagination import nebius_resource_id
-from ..nebius.services import CloudServices
+from ..nebius.observations import NetworkInterface, ObservedInstance
+from ..nebius.services import VpcAccess
 from .vm_ha_cloud import VM_HA_EXACT_READ
 
 
@@ -29,8 +28,8 @@ class NICSecurityGroups:
         return self.explicit_ids
 
 
-def _ids(values: Any) -> tuple[str, ...]:
-    identifiers = [str(getattr(value, "id", "") or "") for value in values]
+def _ids(values: tuple[str, ...]) -> tuple[str, ...]:
+    identifiers = list(values)
     if any(not identifier for identifier in identifiers) or len(set(identifiers)) != len(
         identifiers
     ):
@@ -38,7 +37,7 @@ def _ids(values: Any) -> tuple[str, ...]:
     return tuple(sorted(identifiers))
 
 
-def validate_groups(cloud: CloudServices, network_id: str, identifiers: tuple[str, ...]) -> None:
+def validate_groups(cloud: VpcAccess, network_id: str, identifiers: tuple[str, ...]) -> None:
     for identifier in identifiers:
         try:
             group = cloud.vpc.get_security_group(group_id=identifier, policy=VM_HA_EXACT_READ)
@@ -46,14 +45,14 @@ def validate_groups(cloud: CloudServices, network_id: str, identifiers: tuple[st
             raise ValueError(
                 "Customer Security Group is missing or belongs to a different VPC"
             ) from None
-        if group.spec.network_id != network_id:
+        if group.network_id != network_id:
             raise ValueError("Customer Security Group is missing or belongs to a different VPC")
-        if getattr(group.status.state, "name", str(group.status.state)) != "READY":
+        if group.state != "READY":
             raise ValueError("Customer Security Group is not ready")
 
 
 def effective_ids(
-    cloud: CloudServices, network_id: str, identifiers: tuple[str, ...]
+    cloud: VpcAccess, network_id: str, identifiers: tuple[str, ...]
 ) -> tuple[str, ...]:
     """Resolve one explicit or default policy, including before subnet creation."""
     effective = identifiers
@@ -61,10 +60,10 @@ def effective_ids(
         inventory = cloud.vpc.list_security_groups_on(
             network_id=network_id, policy=VM_HA_EXACT_READ
         )
-        defaults = [group for group in inventory if group.status.default]
+        defaults = [group for group in inventory if group.default]
         if len(defaults) != 1:
             raise ValueError("Cannot establish the unique default Security Group")
-        default_id = nebius_resource_id(defaults[0])
+        default_id = defaults[0].id
         if not default_id:
             raise ValueError("Default Security Group has no resource identity")
         effective = (default_id,)
@@ -72,9 +71,14 @@ def effective_ids(
     return effective
 
 
-def capture(cloud: CloudServices, instance: Any) -> tuple[NICSecurityGroups, ...]:
+def capture(cloud: VpcAccess, instance: ObservedInstance) -> tuple[NICSecurityGroups, ...]:
     """Capture the complete live per-NIC membership before replacement."""
-    interfaces = list(instance.spec.network_interfaces)
+    return _capture(cloud, instance.interfaces)
+
+
+def _capture(
+    cloud: VpcAccess, interfaces: tuple[NetworkInterface, ...]
+) -> tuple[NICSecurityGroups, ...]:
     if not interfaces or len({nic.name for nic in interfaces}) != len(interfaces):
         raise ValueError("Cannot establish unique live NIC identities for Security Groups")
     result = []
@@ -85,47 +89,42 @@ def capture(cloud: CloudServices, instance: Any) -> tuple[NICSecurityGroups, ...
             subnet = cloud.vpc.get_subnet(subnet_id=nic.subnet_id, policy=VM_HA_EXACT_READ)
         except NebiusIdentityError:
             raise ValueError("Cannot establish live NIC VPC identity") from None
-        if not subnet.spec.network_id:
+        if not subnet.network_id:
             raise ValueError("Cannot establish live NIC VPC identity")
-        network_id = subnet.spec.network_id
-        explicit = _ids(nic.security_groups)
+        network_id = subnet.network_id
+        explicit = _ids(nic.security_group_ids)
         effective = effective_ids(cloud, network_id, explicit)
         result.append(NICSecurityGroups(nic.name, nic.subnet_id, network_id, explicit, effective))
     return tuple(sorted(result, key=lambda item: item.name))
 
 
 def desired(
-    cloud: CloudServices, instance: Any, identifiers: tuple[str, ...]
+    cloud: VpcAccess, instance: ObservedInstance, identifiers: tuple[str, ...]
 ) -> tuple[NICSecurityGroups, ...]:
-    """Resolve desired explicit/default policy without changing any SDK object."""
-    from types import SimpleNamespace
-
+    """Resolve desired explicit/default policy for the observed NICs."""
     if len(set(identifiers)) != len(identifiers) or len(identifiers) > 8:
         raise ValueError("Desired Security Groups must contain at most eight unique IDs")
-    nics = [
-        SimpleNamespace(
-            name=nic.name,
-            subnet_id=nic.subnet_id,
-            security_groups=[SimpleNamespace(id=value) for value in identifiers],
-        )
-        for nic in instance.spec.network_interfaces
-    ]
-    return capture(cloud, SimpleNamespace(spec=SimpleNamespace(network_interfaces=nics)))
+    return _capture(
+        cloud,
+        tuple(replace(nic, security_group_ids=tuple(identifiers)) for nic in instance.interfaces),
+    )
 
 
 def require_unchanged(
-    cloud: CloudServices, instance: Any, expected: tuple[NICSecurityGroups, ...]
+    cloud: VpcAccess, instance: ObservedInstance, expected: tuple[NICSecurityGroups, ...]
 ) -> None:
     if capture(cloud, instance) != expected:
         raise RuntimeError("Customer Security Group membership changed; replacement is blocked")
 
 
-def verify_desired(cloud: CloudServices, instance: Any, identifiers: tuple[str, ...]) -> None:
+def verify_desired(
+    cloud: VpcAccess, instance: ObservedInstance, identifiers: tuple[str, ...]
+) -> None:
     verify_candidate(cloud, instance, desired(cloud, instance, identifiers))
 
 
 def verify_candidate(
-    cloud: CloudServices, instance: Any, expected: tuple[NICSecurityGroups, ...]
+    cloud: VpcAccess, instance: ObservedInstance, expected: tuple[NICSecurityGroups, ...]
 ) -> None:
     observed = capture(cloud, instance)
     wanted = tuple(

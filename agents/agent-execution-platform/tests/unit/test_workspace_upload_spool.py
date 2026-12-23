@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from ai_support.cloud_workspaces.upload_runtime import DownloadResponse, configure
-from ai_support.cloud_workspaces.upload_spool import Spool
+from ai_support.upload_spool import Spool
 
 
 def test_sealed_spool_is_readonly_exact_and_has_no_offset_side_effects():
@@ -64,7 +64,7 @@ def test_all_absent_configuration_keeps_metadata_independent():
 
 
 def test_failed_file_creation_removes_owned_empty_directory(monkeypatch, tmp_path):
-    import ai_support.cloud_workspaces.upload_spool as module
+    import ai_support.upload_spool as module
 
     directory = tmp_path / "owned-spool"
     directory.mkdir(mode=0o700)

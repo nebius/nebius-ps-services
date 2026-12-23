@@ -25,6 +25,69 @@ database, agent framework or universal proxy is required.
 
 [AEP model selection and grants](platform-and-agents.md#model-connections-grants-and-selection) define tenant/project ownership, catalog discovery, interactive defaults and admission pinning. Edition 1.29 defines the [project model administration facade](identity-and-access-management.md#project-model-administration). Project model settings require `project.models.manage`; credential ingress and binding changes require `project.credentials.manage` independently. Current `project.models.read` permits metadata reads. Platform-approved provider/profile/destination ceilings and exact project/environment ownership remain mandatory. Shared infrastructure and trust changes require `platform.environment.manage` with environment authority. Neither facade grants case content, and agents cannot call either administration surface.
 
+## Authored project-purpose defaults
+
+The singleton `/v1/tenants/{tenant_id}/projects/{application_project_id}/agent-defaults`
+stores authored intent for general, code, investigation, decision, troubleshooting,
+judging, review and verification. GET requires current `project.models.read`,
+accepts no query parameters and returns 404 without creating a row when absent.
+An explicit all-null map is a saved revision, distinct from absence.
+
+POST requires current `project.models.manage`, the ordinary same-origin/CSRF and
+contract checks, and the sole transport idempotency key. Its closed 64 KiB body
+contains `expected_revision` and all eight `purpose_defaults` members. Revision
+zero creates revision one only when absent; subsequent writes require the exact
+head revision and replace the entire map and each non-null selection. Revisions
+are exact integers bounded by 9007199254740991. Boolean, fractional and integral
+floating-point revision or token-count values cannot alias an admitted integer
+request. Duplicate keys fail before canonical request identity or replay lookup.
+First creation and later writes return 200; stale or exhausted CAS returns 409.
+
+Each non-null selection names a genuine current draft model configuration from
+the same project with the same purpose. The immutable member records its exact
+model revision and candidate digest alongside the authored settings. Missing,
+foreign or wrong-purpose references are concealed; disabled references cannot
+be saved. Saving does not resolve active models, qualify capabilities or call a
+provider. AgentActivation and Run admission remain separate owners.
+
+One transaction acquires current authority, Domain retry ownership, the defaults
+head at rank 50 and the complete distinct model-head set at rank 80 in UTF-8
+order. It rereads models after waits and checks current authority after waits and
+before commit. Retry lookup precedes defaults CAS, so a valid replay returns the
+original immutable revision after later saves. Changed-body reuse returns 409;
+expired receipts return 410. The original 24-hour expiry is never renewed.
+
+Ordinary migration 63 adds `project_agent_default_revisions`,
+`project_agent_default_members` and `project_agent_default_heads`, with forced
+tenant/project row security, scoped foreign keys, immutable canonical public
+bytes and digests, original author/authority references, eight complete members
+and contiguous heads. The existing Domain receipt commits atomically with those
+rows. Installation postconditions 13 verify the new owners. Migrations 1–62 and
+their source checksums retain their historical meaning.
+
+The defaults and installation verifiers compare every column's type, nullability,
+default, identity/generated state and collation, plus exact CHECK/NOT NULL
+definitions and validation/enforcement flags. All 17 CHECK constraints remain
+required. A missing or weakened digest, bound or shape check cannot pass a fresh
+installation check merely because foreign keys and triggers remain present.
+
+Insertion independently renders the closed `ProjectAgentDefaults` record and
+requires exact UTF-8 byte equality. This catches whitespace, reordered fields,
+escaped field names and numeric aliases before immutable history commits. The
+renderer uses only the fixed schema fields and accepted temperature range 0–2;
+it adds no generic JSON interpreter, extension or wire normalization. Its pure
+SQL function retains fixed precision and scoped execution privileges. Differential
+fixture checks compare 2,114 accepted records with the existing RFC 8785 owner,
+including subnormal temperatures, exponent boundaries, negative zero and Unicode
+escaping; actual routed saves also exercise the boundary values.
+
+Local source tests use the repository's task-owned PostgreSQL and signed HTTPS
+login fixtures, then ordinary model-draft and defaults routes. Fixture provisioning,
+deliberate SQL faults, authority changes and a declared populated M62 setup are
+test controls. They establish scoped SQL/HTTP behavior, not an installed artifact,
+historical deployed release, original external issuer, live provider, runtime
+model resolution or full-feature acceptance.
+
 ## Provider identity and credential choices
 
 | Provider | Administrator action outside AEP | Selected AEP connection |
@@ -225,6 +288,15 @@ eligible models. Resolve and freeze complete model/settings/caching pairs under
 Preserve no-fallback errors and gateway-only secret custody. Edition 1.41
 materializes recommendation projections and common binding schemas/API references.
 Recommendations still need evaluation evidence; purpose-default management and native/scorer interfaces are materialized in the active contracts, while their exact runtime qualification gates remain not-run.
+
+The existing project agent-defaults command requires all eight nullable purpose
+entries and replaces the complete map. Its expected_revision ranges from zero
+through 9007199254740991: first CAS zero creates revision one; responses range
+from one through the same ceiling. GET is a singleton with no list limit or cursor.
+These schema and generated-contract changes do not implement the missing route or
+storage owner. That owner must reject duplicate JSON keys, booleans and fractional
+wire revisions before canonicalization/retry lookup, preserve current authority,
+idempotency and the composed lock order, and publish no resolved model on save.
 
 ## Current contract completion
 

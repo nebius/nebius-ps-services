@@ -9,7 +9,8 @@ from nebius_vpngw.deploy import ordinary_replan
 from nebius_vpngw.deploy import security_group_apply as attachments
 from nebius_vpngw.deploy.apply_command import CommandJournal, ReplanReady
 from nebius_vpngw.deploy.apply_plan import CommandPlan, Effect
-from nebius_vpngw.deploy.vm_ha_cloud import clone_nebius_sdk_message
+from nebius_vpngw.nebius import observations
+from nebius_vpngw.nebius.mutations import clone_nebius_sdk_message
 
 cloud = test_security_group_apply.cloud
 
@@ -46,7 +47,9 @@ def predecessor(cloud, tmp_path, monkeypatch, request):
                 operation_service=native.operation_service,
             ),
         )
-        manager.get_ha_instance = get
+        manager.get_ha_instance = lambda identifier, retain_source=False: observations.instance(
+            get(identifier), retain_source=retain_source
+        )
         manager.inspect_ordinary_targets = lambda names: {name: targets[name] for name in names}
     if reject:
         from grpc import StatusCode

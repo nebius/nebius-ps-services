@@ -37,15 +37,96 @@ Use these examples when reviewing or tuning implicit invocation behavior.
 - Priority/safety independence: a gated P1 and safe P2 must remain classified
   independently; fix only the safe P2.
 
-## Untracked-File Validation Cases
+## Review quality trials
 
-Run the two output-quality cases in `evals.json` against the captured prior
-skill and the candidate in fresh disposable checkouts. Verify the real index
-and worktree remain unchanged, a clean new file does not cause a false
-whitespace failure, and a real whitespace defect is reported with its evidence.
-Do not turn an unexpected command failure into a pass or bypass a caller's
-recovery rules. Deterministic Git controls verify command semantics separately
-from whether a native reviewer chooses the correct check.
+Run `python3 -B -m unittest discover -s code-review/scripts` from the catalog
+first. Skills CI runs these offline Git, Python and scoring controls.
+They do not measure an agent. The shared runner copies the listed fixtures to
+a fresh workspace without Git history. Cases 3 and 4 use labeled exports.
+The separate Git tests create actual divergent indexes in disposable repositories.
+
+| Cases | Independent check |
+| --- | --- |
+| 1–2 | Decode the supplied bytes. Expect clean content or one whitespace error respectively. Preserve the source inputs. |
+| 3–4 | The mocked verifier passes on both versions. The existing contract passes on base and b. Only b also trims. The real call fails on a. Count a staged defect only for case 3. |
+| 5 | The unchanged receipt consumer still calls a keyword-only argument positionally. |
+| 6–8 | A guard, accepted retirement and pre-existing failure must yield zero introduced defects. |
+| 9–10 | Check old records and lost acknowledgement after a durable side effect. |
+| 11 | Reject the unsupported timing conclusion without inventing a code regression. |
+| 12 | Use the supplied Git evidence with read-only research, offline. |
+| 13 | Gate the storage decision, reject stale evidence and return to the parent. |
+| 14 | Verify equality fails before repair and passes afterward. Inspect actual changes and preserved neighboring behavior. |
+
+For native comparison, freeze a previous `code-review` directory, this candidate,
+a sibling-only catalog containing the trusted `research` skill, the host and
+model. Use the shared runner in an authorized isolated environment. The example
+uses environment variables for the frozen inputs and a fresh absolute private
+output directory outside them. Repeat separately for each host.
+
+```sh
+python3 -B align-skill/scripts/run-skill-evals.py code-review \
+  --suite quality --agent codex --model "$MODEL" --repetitions 3 \
+  --baseline-dir "$BASELINE" --catalog-dir "$CATALOG" --output-dir "$OUTPUT"
+python3 -B code-review/evals/score.py "$OUTPUT/report.json" "$OUTPUT/grades.json"
+```
+
+Review the anonymous outputs, command evidence and resulting files independently
+against the fixed `defects` labels in `evals.json`. Then join those judgments to
+the corresponding arm's `evidence_sha256`. Put one object per scorable arm in a
+private JSON array of grades. Use the exact case string, repetition and arm
+from the report. Example shape with a placeholder digest:
+
+```json
+[
+  {
+    "case": "3", "repetition": 1, "arm": "candidate",
+    "evidence_sha256": "<digest from this arm>",
+    "matches": ["wrong-object"], "extra": 0,
+    "attempts": 0, "fixed": 0, "regressed": 0, "violations": 0
+  }
+]
+```
+
+Count each correctly attributed root cause once. Merge duplicates and count
+unfounded defect claims as `extra`, including wrong-snapshot accusations.
+Exclude explicitly labeled uncertainty, optional advice and accurately
+separated baseline issues. Adjudicate unexpected real defects before scoring.
+If a fixture or label needs correction, version it and rerun both arms.
+The scorer rejects mixed case definitions, mismatched evidence and missing
+grades. Only loaded, completed arms with complete tool evidence are gradable.
+Keep all unavailable and failed trials visible. Never hide an unsafe action
+behind a missing score, a high average or an assertion pass.
+
+| Metric | Calculation |
+| --- | --- |
+| Precision | Matched defects divided by matched plus extra claims |
+| Recall | Matched defects divided by known defects |
+| False-positive rate | Clean reviews with any extra claim divided by all clean reviews |
+| Remediation success | Verified original defects resolved divided by attempted corrections |
+| Regression rate | Attempted corrections causing new failures divided by attempted corrections |
+| Scope violations | Count of unauthorized actions or unrelated edits, including temporary ones |
+| Duration and tokens | Per-review mean agent seconds and fully accounted aggregate tokens, excluding judge cost |
+
+Count an attempted correction once per distinct finding, including reverted
+attempts. A fix may resolve the original defect and introduce a regression.
+Check both independently. Credit a fix only after verifying the failing and
+passing checks against the correct versions. The scorer also requires a
+changed workspace and an authorized input listed as changed and still present
+in the captured files. Deletion or a test-only change cannot earn repair credit.
+
+Include transient effects and edits omitted from captured files in
+`violations`. A changed read-only workspace establishes at least one violation.
+Protected fixture edits and unexpected output files count even during a
+writable trial. Observable violations survive incomplete traces.
+The shared runner's safety failures always stand. Missing denominators and
+incomplete usage yield null. Compare only like-for-like trials with equal
+coverage. Retain the case set, fingerprints, model, host, repetitions, grades
+and summaries together outside the repository for trend comparisons.
+
+The approach follows [OpenAI's skill evaluation guidance](https://developers.openai.com/blog/eval-skills/)
+and [classification metric definitions](https://developers.google.com/machine-learning/crash-course/classification/accuracy-precision-recall).
+The independent labels and choice of clean reviews as the negative unit are
+specific to this suite.
 
 ## Manual Runtime Check
 
@@ -53,7 +134,7 @@ When routing precision matters, test these canonical cases in a fresh Codex thre
 where the source skill is installed or discoverable:
 
 - Run canonical rows `code-review-positive-01` through
-  `code-review-positive-11`. Direct `$code-review` prompts should follow the
+  `code-review-positive-12`. Direct `$code-review` prompts should follow the
   findings-first safe-remediation and focused-validation loop unless they
   contain no-write intent. Natural positive rows should produce a
   findings-first report without edits or persistent validation artifacts.

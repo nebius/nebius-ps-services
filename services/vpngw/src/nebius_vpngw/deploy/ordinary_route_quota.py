@@ -23,8 +23,8 @@ from ..nebius.quotas import (
     ROUTE_ALLOWANCE,
     ROUTE_TABLE_ALLOWANCE,
     QuotaReading,
-    read_quota,
 )
+from ..nebius.services import VpcAccess
 
 # (plan request type, allowance name, review noun, typed cause)
 _KINDS = (
@@ -116,7 +116,7 @@ def needed(plan: dict, operations: dict | None = None) -> dict[str, int]:
 def review(
     plan: dict,
     *,
-    sdk: Any,
+    services: VpcAccess,
     tenant_id: str,
     project_id: str,
     region: str,
@@ -132,7 +132,9 @@ def review(
             noun,
             cause,
             counts[request_type],
-            read_quota(sdk, name=name, region=region, tenant_id=tenant_id, project_id=project_id),
+            services.vpc.read_quota(
+                name=name, region=region, tenant_id=tenant_id, project_id=project_id
+            ),
         )
         for request_type, name, noun, cause in _KINDS
         if counts.get(request_type)

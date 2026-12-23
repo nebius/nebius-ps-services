@@ -22,6 +22,26 @@ releases its own connection; no transaction crosses an asynchronous wait.
 Database contention therefore does not block unrelated HTTP processing on the
 event loop. Required authorization locks still serialize conflicting authority
 operations. This is request responsiveness, not throughput qualification.
+If PostgreSQL denies the service permission to insert the required idempotency
+receipt, the transaction rolls back and the API returns HTTP 503
+(`dependency_unavailable`) without a success location or receipt expiry.
+This handling applies only to the receipt insert. Existing authorization,
+replay, conflict and expiry checks run first. Before returning a receipt
+conflict (409) or expired retry (410), the shared session owner checks the
+idle deadline and absolute expiry against database time after the lock wait.
+An expired session receives 401 without the original Location or expiry.
+Only a successful receipt lookup can enter this error path. Other failures
+propagate directly so an aborted transaction receives no extra query.
+Use the receipt insert's `RETURNING response` value for the first reply.
+An insert that returns no row aborts the transaction with HTTP 503.
+The shared response renderer sorts object keys recursively and keeps array
+order. This makes the initial reply and replay agree when PostgreSQL changes
+key order or represents a negative zero temperature as positive zero.
+The request digest still uses the original canonical request.
+The M71 refusal trial verifies
+unchanged project, membership, assignment, authorization revision, receipt,
+audit and outbox state. A separate trial replays a retained M66 receipt
+after upgrade. Successful new project creation on M71 remains open.
 
 The API holds only its application-domain runtime credential and one bounded
 `DomainPool`. Knowledge and memory have separate runtime pools and credentials;
@@ -109,7 +129,12 @@ does not claim indexed large-catalog performance qualification.
 Use the root and deployment `uv.lock` files and the frontend npm lock. The
 frontend generator owns a separate TypeScript-compatible tool environment;
 application TypeScript remains unchanged. The generated runtime subset retains
-canonical schema definitions and records exact source digests.
+canonical schema definitions and records exact source digests. The primary
+HTTPS fixture records loaded modules in its private validation directory.
+Each additional process creates a private `<config-name>.observations`
+directory there for its own module and installed-package records. Reusing
+an observation path fails startup. Replicas share the original TLS inputs
+and must load the same API module bytes.
 
 The independent `tools/foundation-validation/check.py all` driver copies the
 exact candidate into a private clean checkout and runs the frozen acceptance.

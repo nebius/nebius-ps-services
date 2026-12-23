@@ -7,6 +7,7 @@ import asyncio
 import copy
 from contextlib import contextmanager
 from datetime import UTC, datetime
+from threading import Event
 from types import SimpleNamespace
 
 import pytest
@@ -16,6 +17,7 @@ from tests.unit.test_agent_drafts import settings
 from tests.unit.test_agent_validation import candidate, request, session
 
 from ai_support.agents import service
+from ai_support.agents.specialist_contracts import SpecialistContracts
 from ai_support.contracts import ContractRegistry
 from ai_support.domain import CurrentAuthorityError, Domain
 
@@ -50,12 +52,11 @@ def activation():
         def execute(self, sql, values):
             state.queries.append((sql, values))
             if sql.startswith("SELECT h.agent_definition_id"):
-                assert state.command == "disable" or sql.endswith("FOR UPDATE OF h")
                 assert values == ("tenant", "project", "agent")
                 found = copy.deepcopy(state.row)
-            elif state.command == "disable" and sql.startswith("SELECT revision FROM"):
+            elif sql.startswith("SELECT revision FROM aep.agent_definition_heads"):
                 assert sql.endswith("FOR UPDATE")
-                found = (state.row[3],)
+                found = None if state.row is None else (state.row[3],)
             elif state.command == "disable" and sql.startswith("UPDATE aep.agent_definition_heads"):
                 state.row[4:7] = [None, "disabled", ["agent_disabled"]]
                 found = None
@@ -63,7 +64,7 @@ def activation():
                 "INSERT INTO aep.idempotency_requests"
             ):
                 state.receipts.append(values)
-                found = None
+                found = (values[7].obj,)
             else:
                 assert sql.startswith(
                     ("SELECT pg_advisory_xact_lock", "SELECT request_digest,status,response")
@@ -79,8 +80,14 @@ def activation():
         contract_identity = Domain.contract_identity
 
         @contextmanager
-        def session_context(self, request, project, tenant, *, content):
-            assert (tenant, project, content) == ("tenant", "project", True)
+        def session_context(self, request, project, tenant, *, content, activity, _bounded):
+            assert (tenant, project, content, activity, _bounded) == (
+                "tenant",
+                "project",
+                True,
+                False,
+                True,
+            )
             if state.denied:
                 raise HTTPException(403)
             before, receipts = copy.deepcopy(state.row), list(state.receipts)
@@ -148,11 +155,13 @@ def activation():
         service.install_routes(
             App(),
             Owner(),
+            catalog=SpecialistContracts(),
             body=body,
             query=query,
             output=None,
             admitted_response=lambda value: value,
             origin="https://example.invalid",
+            cancel_event=Event(),
             validation_candidate=selected_candidate,
         )
         assert "activate_project_agent" in routes, "Declared activation route is absent"
@@ -178,17 +187,15 @@ def reject(send, expected=409, **kwargs):
 
 @pytest.mark.parametrize("point", [1, 2, 3, 4])
 @pytest.mark.parametrize("denial", ["expired_at", "permission_at"])
-def test_disable_rechecks_authority_after_admission_head_wait_and_before_commit(
-    activation, point, denial
-):
-    """Inert transaction oracle; live SQL atomicity is covered in backend trials."""
+def test_supplied_disable_authority_callbacks_cannot_mint_custody(activation, point, denial):
+    """Callback claims are rejected before SQL; real rechecks use native route trials."""
     state, send, _, _ = activation
     before = copy.deepcopy(state.row)
     setattr(state, denial, point)
-    reject(send, expected=401 if denial == "expired_at" else 403, command="disable")
+    reject(send, expected=409, command="disable")
     assert state.row == before
     assert state.receipts == []
-    assert state.fresh == point and state.rollbacks == 1
+    assert state.fresh == 0 and state.rollbacks == 1
 
 
 @pytest.mark.parametrize("checked", [False, True])
@@ -200,9 +207,7 @@ def test_blocked_activation_preserves_diagnostics_and_retries_without_receipt(ac
     reject(send)
     reject(send)
     assert state.row == before and state.rollbacks == 2
-    assert state.fresh == 6
-    assert sum(sql.startswith("SELECT pg_advisory_xact_lock") for sql, _ in state.queries) == 2
-    assert sum(sql.startswith("SELECT request_digest") for sql, _ in state.queries) == 2
+    assert state.fresh == 0 and state.queries == []
 
 
 @pytest.mark.parametrize(
@@ -239,7 +244,7 @@ def test_even_empty_diagnostics_are_not_a_positive_activation_producer(activatio
     )
     before = copy.deepcopy(state.row)
     reject(send)
-    assert len(observed) == 1 and state.row == before
+    assert observed == [] and state.row == before
 
 
 @pytest.mark.parametrize(
@@ -292,10 +297,10 @@ def test_current_request_authority_before_lookup(activation, name, value, status
     assert state.queries == []
 
 
-def test_missing_scoped_agent_is_404_and_permission_denial_precedes_lookup(activation):
+def test_supplied_missing_agent_does_not_bypass_concrete_owner(activation):
     state, send, _, _ = activation
     state.row = None
-    reject(send, expected=404)
+    reject(send, expected=409)
     state.queries.clear()
     state.denied = True
     reject(send, expected=403)
@@ -304,26 +309,19 @@ def test_missing_scoped_agent_is_404_and_permission_denial_precedes_lookup(activ
 
 @pytest.mark.parametrize("checkpoint", [1, 2, 3])
 @pytest.mark.parametrize("kind,status", [("expired_at", 401), ("permission_at", 403)])
-def test_current_authority_after_each_wait_and_final_check(activation, checkpoint, kind, status):
+def test_supplied_current_authority_is_never_invocation_authority(
+    activation, checkpoint, kind, status
+):
     state, send, _, _ = activation
     setattr(state, kind, checkpoint)
     before = copy.deepcopy(state.row)
-    reject(send, expected=status)
-    assert state.fresh == checkpoint and state.row == before
+    reject(send, expected=409)
+    assert state.fresh == 0 and state.row == before
     if checkpoint == 1:
         assert not any("agent_definition_heads" in sql for sql, _ in state.queries)
 
 
-def test_retry_scope_uses_actual_activation_operation(activation):
+def test_fake_owner_cannot_reach_historical_admission(activation):
     state, send, _, _ = activation
     reject(send)
-    lookup = next(
-        values for sql, values in state.queries if sql.startswith("SELECT request_digest")
-    )
-    assert lookup == (
-        "tenant",
-        "author",
-        "activate_project_agent",
-        "/agents/agent/activate",
-        "activation-command-key",
-    )
+    assert state.queries == [] and state.receipts == []

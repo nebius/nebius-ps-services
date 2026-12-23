@@ -6,6 +6,7 @@ from dataclasses import replace
 
 import pytest
 from test_vm_ha_upgrade_recovery import ARTIFACT, checkpoint, evidence_fixture
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy import vm_ha_corrective as corrective
 from nebius_vpngw.deploy.vm_ha_lifecycle import (
@@ -1094,7 +1095,7 @@ def test_corrective_cloud_binding_rejects_drift_and_feeds_real_activation(tmp_pa
     corrective.bind_cloud_observation(journal, lambda: next(observations))
     with (
         patch.object(manager, "observe_vm_ha_migration_state", return_value=cloud),
-        patch.object(manager, "_build_sdk_client", return_value=object()),
+        patch.object(manager, "_get_client", return_value=cloud_client()),
         patch.object(manager, "_build_vm_ha_runtime_binding", return_value=binding),
     ):
         result = manager.resume_vm_ha_activation(_ha_spec(), ["10.0.0.0/8"])

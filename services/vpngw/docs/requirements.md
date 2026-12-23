@@ -5,7 +5,7 @@
 
 #### User Story
 
-Maintain the existing Python package, CLI, test, build, and release contracts while applying conservative project hardening for current users. Constraints: Preserve supported public import paths, console scripts, CLI syntax and exit behavior, Python 3.10 through 3.12 support, configuration schemas and defaults, persisted formats, packaged systemd assets, SCM-derived versions, release tags, and upgrade paths, except for the explicitly approved VM-HA clean break in REQ-008 and the explicitly approved region-terminology and pre-adoption VM-HA command cleanup in REQ-015, customer-owned SSH filtering in REQ-024, and the approved operator, replacement and review repairs in REQ-030 through REQ-036 and the shared path selection amendment in REQ-025. Keep one canonical implementation rather than adding compatibility shims. Non-goals: Replacing the established project scaffold, changing runtime cloud or networking behavior, raising the Python floor, adopting a new framework or build backend, or performing broad dependency upgrades.
+Maintain the existing Python package, CLI, test, build, and release contracts while applying conservative project hardening for current users. Constraints: Preserve supported public import paths, console scripts, CLI syntax and exit behavior, Python 3.10 through 3.12 support, configuration schemas and defaults, persisted formats, packaged systemd assets, SCM-derived versions, release tags, and upgrade paths, except for the explicitly approved VM-HA clean break in REQ-008 and the explicitly approved region-terminology and pre-adoption VM-HA command cleanup in REQ-015, customer-owned SSH filtering in REQ-024, and the approved operator, replacement and review repairs in REQ-030 through REQ-036 and the shared path selection and manual BGP failback ordering amendments in REQ-025. Keep one canonical implementation rather than adding compatibility shims. Non-goals: Replacing the established project scaffold, changing runtime cloud or networking behavior, raising the Python floor, adopting a new framework or build backend, or performing broad dependency upgrades.
 
 #### Acceptance Criteria
 
@@ -21,6 +21,10 @@ Maintain the existing Python package, CLI, test, build, and release contracts wh
 - Development and isolated-build requirements, plus the development lock, must
   exclude setuptools versions affected by GHSA-xmj3-9gf7-h52w by requiring
   setuptools 84.1.0 or newer, without broad dependency upgrades.
+
+- The declared and locked Nebius Python SDK must provide the VPC subnet pool
+  and route status types used by workload routing. Verify both source and wheel
+  dependency bounds against the tested SDK.
 
 #### Negative Criteria
 
@@ -3251,9 +3255,25 @@ roles. VM ownership failback remains separate from tunnel failback.
 - BGP retains native automatic selection and all backup sessions/imports. Manual
   override prefers target imports and exports permitted local prefixes only there,
   preserving advertise_local_prefixes=false. Verify selected and advertised routes;
-  target failure releases override automatically. Failback verifies preferred path
-  before restoring normal policy. Confirmed-down redundant peers do not defeat
-  otherwise complete export coverage; unknown observations fail closed.
+  target failure releases override automatically. Manual failback releases the
+  override and restores configured local preference, MED with member offsets and
+  permitted advertisements through the existing soft activation before checking
+  route coverage; it needs no prior preferred-path health or coverage, because a
+  remote peer may withhold routes until those advertisements return (amended
+  2026-12-21, #335). It succeeds only after fresh post-activation observations
+  within the original deadline verify the installed effective IPv4 unicast import
+  and export policy of every connection peer, including down peers: bindings,
+  filters and every referenced route-map and prefix-list entry; the actual
+  exports and MED of established peers; and, for each required destination, a
+  forwarding route over an available healthy path with a valid received path
+  from that next hop. Required destinations are explicit destinations plus currently
+  received admitted prefixes; an empty dynamic set cannot verify failback. The
+  preferred path may remain unavailable; native selection returns to it after
+  recovery. A repeated identical failback request is verified afresh rather than
+  reporting an earlier success. Expiry, including loss-episode exhaustion,
+  restores normal policy but still reports failure. Confirmed-down redundant
+  peers do not defeat otherwise complete export coverage; unknown observations
+  fail closed.
 - Existing failover tunnel/failback tunnel commands resolve the actual owner, reject
   standby targets and require names when ambiguous. Selection survives restart and
   unchanged apply/package refresh; authoritative owner or semantic config change
@@ -5514,18 +5534,48 @@ settling.
   different VPC and warns when `default-network` is chosen while other VPCs exist.
 - Exact-name lookups validate id, name and parent. Reads stay uncached and never
   return a partial inventory.
-- One SDK factory replaces the workstation, credentials-file, read and agent
-  constructions, and one submit, wait and settle implementation replaces the
-  separate operation helpers.
-- The caller owns the time budget: the package forwards the caller's per-request
-  options, recomputed for every request and page, or runs each request through a
-  caller-supplied runner such as `read_vm_ha_cloud`. The package derives each
-  request timeout from its default and the time left, and retries only inside
-  that deadline.
-- Behavior is unchanged: journal and receipt formats, recorded request bytes,
-  idempotency keys, operation timeouts and poll intervals, and error
-  classification. REQ-009, REQ-017, REQ-026 and REQ-041 semantics are preserved,
-  and mutation settlement never enters the read-retry path.
+- One credential-aware factory, `NebiusClient.open(credentials)`, replaces the
+  workstation, credentials-file, read and agent SDK constructions. The credential
+  source is a `CliProfile`, a `BearerToken` or a `CredentialsFile`. A `CredentialsFile` can bind an expected service account,
+  project and optional account name, and the client proves them before it is
+  returned. One client owns one SDK for one lifecycle and is a context manager.
+  It closes exactly once, also after a failed construction, and rejects later use
+  with `NebiusClientClosedError`.
+- Features reach the provider only through `client.compute`, `client.vpc`,
+  `client.iam` and `client.operations`. Read policies are keyword-only
+  where supported. `nebius/services.py` defines the signatures. No `client.sdk`, `client.cloud`,
+  `ClientServices` or `CloudServices.over` remains. One submit, wait and settle
+  implementation replaces the separate operation helpers.
+- Services return only VPNGW-owned immutable values. These are frozen
+  dataclasses with tuples and frozensets that hold the fields a real workflow
+  consumes. Generated messages, enums, request classes, serialization and SDK
+  exceptions stay in the adapter. A mutation is built inside the adapter as a
+  `PreparedRequest`. It holds the request type, the exact serialized payload, its
+  SHA-256 digest and the few immutable facts a workflow reviews. The workflow
+  supplies the idempotency key when it submits. Features refuse an unprepared
+  request before any receipt or RPC.
+- The adapter translates provider failures to typed errors with safe context
+  and retains the original cause. `NebiusError` exposes a `FailureKind`.
+  Diagnostics exclude tokens, keys, PSKs, cloud-init and request bodies.
+  Preserve the catch semantics of `NebiusIdentityError`, `NebiusReadUnavailable`,
+  `NebiusClientClosedError` and `WorkloadProjectError`. Invalid local credential
+  files can raise `ValueError`. Local deadlines can raise `TimeoutError`.
+  Only a verified absence inside the caller's budget permits an optional miss.
+- The caller owns the time budget. The package obtains fresh request options
+  for each request and page or invokes the caller's runner. A bounded runner
+  such as `read_vm_ha_cloud` derives each timeout from the time left and retries
+  only within that deadline.
+- Journal replay reproduces the recorded request bytes, digest and idempotency key
+  unchanged. The accepted service and operation ID are persisted before waiting.
+  A cold reopen binds to that service and ID without a live registry or a second
+  submission. Replacement recovery verifies the approved request type
+  independently of the payload digest, including when two operations encode
+  identical bytes. A local timeout implies neither cancellation nor permission
+  to resubmit.
+- Preserve journal and receipt formats, recorded request bytes, idempotency
+  keys, operation timeouts and poll intervals, and provider error classification.
+  REQ-009, REQ-017, REQ-026 and REQ-041 semantics are preserved. Mutation
+  settlement never enters the read-retry path.
 
 #### Negative Criteria
 
@@ -5536,7 +5586,9 @@ settling.
 
 #### Validation Method
 
-Source-audit and focused unit tests per service family, make check, integration
+Source-audit and focused unit tests per service family (including aliased and
+indirect registry access, raw SDK dispatch and SDK-free guest imports), the
+runnable `examples/nebius_client_daemon.py` against a fake provider, make check, integration
 tests including the systemd lane, and code review, then live runs.
 
 #### Test Method

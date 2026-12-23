@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import time
+from dataclasses import dataclass
 
 import psycopg
 from psycopg.types.json import Jsonb
 
 from ai_support.db.binding import validate_connection
-from ai_support.deployment_control.inputs import MAX_REVISION, MODEL_GATEWAY_ROLE, identity
+from ai_support.deployment_control.inputs import MAX_REVISION, MODEL_GATEWAY_ROLE, Leaf, identity
 from ai_support.deployment_control.registry import (
     _binding,
     _bounds,
@@ -46,6 +47,36 @@ def _designated(connection, deployment, environment, peer=None):
     require(designation is not None)
     registration = _registration(connection, deployment, environment, designation[1], peer=peer)
     return designation, registration
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class _GatewayObservation:
+    """Compare against the first locked rows. Each check requires current SQL evidence."""
+
+    deployment: str
+    environment: str
+    peer: Leaf
+    designation: tuple
+    registration: tuple
+
+    @classmethod
+    def capture(cls, connection, control, peer):
+        deployment, environment = control.deployment, control.environment
+        designation, registration = _designated(connection, deployment, environment, peer)
+        return cls(deployment, environment, peer, designation, registration)
+
+    def check(self, connection, started, *, operation_expiry=None):
+        current = _designated(connection, self.deployment, self.environment, self.peer)
+        require(current == (self.designation, self.registration))
+        # A lock wait can outlast the time sampled by the registration query.
+        # Check the actor even on boot, read-only calls and receipt replay.
+        valid_from, valid_until, registration_expiry = self.registration[4:7]
+        now = _clock(connection)
+        require(valid_from <= now < min(valid_until, registration_expiry))
+        if operation_expiry is not None:
+            require(now < operation_expiry)
+        _deadline(started)
+        return now
 
 
 def _prior(connection, deployment, environment, actor, request):
@@ -147,7 +178,9 @@ def designate_gateway(binding, url, raw_command):
         raise GatewayError("Model gateway request refused") from None
 
 
-def _boot(connection, deployment, environment, designation, registration, request):
+def _boot(connection, observation, request, started):
+    deployment, environment = observation.deployment, observation.environment
+    designation, registration = observation.designation, observation.registration
     value = request.record
     require(value["expected_designation_revision"] == designation[0])
     current = connection.execute(
@@ -158,6 +191,7 @@ def _boot(connection, deployment, environment, designation, registration, reques
     expected = value["expected_boot_epoch"]
     require((0 if current is None else current[0]) == expected < MAX_REVISION)
     epoch = expected + 1
+    observation.check(connection, started)
     # A previously used boot ID never starts a new process epoch, even after replacement.
     connection.execute(
         "INSERT INTO aep.model_gateway_boot_history VALUES(%s,%s,%s,%s,%s,%s)",
@@ -191,8 +225,11 @@ class GatewayControl:
     the existing protected migration credential, which never enters a response.
     """
 
-    def __init__(self, binding, url, deployment_id, environment_id, *, domain):
+    def __init__(
+        self, binding, url, deployment_id, environment_id, *, domain, catalog_approvals=None
+    ):
         from ai_support.domain import Domain
+        from ai_support.model_connections.catalog_policy import CatalogApprovals
 
         require(type(domain) is Domain)
         self.binding = _binding(binding)
@@ -202,6 +239,8 @@ class GatewayControl:
         self.environment = identity(environment_id)
         # Constructed by the protected application owner, never from a command.
         self._domain = domain
+        require(catalog_approvals is None or type(catalog_approvals) is CatalogApprovals)
+        self._catalog_approvals = catalog_approvals
 
     def boot(self, scope, raw_command):
         peer = peer_from_scope(scope)
@@ -213,25 +252,15 @@ class GatewayControl:
                     _bounds(connection)
                     _owner(connection, self.binding)
                     _guard(connection, self.deployment, self.environment)
-                    designation, registration = _designated(
-                        connection, self.deployment, self.environment, peer
-                    )
+                    observation = _GatewayObservation.capture(connection, self, peer)
+                    registration = observation.registration
                     prior = _prior(
                         connection, self.deployment, self.environment, registration[0], request
                     )
                     if prior is not None:
-                        _deadline(started)
-                        _designated(connection, self.deployment, self.environment, peer)
-                        _deadline(started)
+                        observation.check(connection, started)
                         return prior
-                    result = _boot(
-                        connection,
-                        self.deployment,
-                        self.environment,
-                        designation,
-                        registration,
-                        request,
-                    )
+                    result = _boot(connection, observation, request, started)
                     _receipt(
                         connection,
                         self.deployment,
@@ -240,8 +269,7 @@ class GatewayControl:
                         request,
                         result,
                     )
-                    _designated(connection, self.deployment, self.environment, peer)
-                    _deadline(started)
+                    observation.check(connection, started)
                 return result
         except (ValueError, TypeError, KeyError, OverflowError, psycopg.Error):
             raise GatewayError("Model gateway request refused") from None

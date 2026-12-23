@@ -8,6 +8,8 @@ from grpc import StatusCode
 from nebius.aio.service_error import RequestError, RequestStatusExtended
 from nebius.api.nebius.common import v1 as common
 from test_vm_ha_managed_credentials import _credential_set
+from tests import observed
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw import vm_ha_managed_credentials as managed
 from nebius_vpngw.apply_approval import digest
@@ -15,11 +17,10 @@ from nebius_vpngw.deploy import credential_enrollment
 from nebius_vpngw.deploy.apply_command import CommandJournal
 from nebius_vpngw.deploy.apply_plan import CommandPlan, Effect
 from nebius_vpngw.deploy.credential_enrollment import REQUESTS, EnrollmentJournal
-from nebius_vpngw.deploy.replacement_cloud import message_digest
 from nebius_vpngw.nebius import auth as nebius_auth
 from nebius_vpngw.nebius import sdk
-from nebius_vpngw.nebius.client import NebiusClient
 from nebius_vpngw.nebius.identities import OperationIdentityError
+from nebius_vpngw.nebius.mutations import message_digest
 
 
 def missing():
@@ -634,7 +635,7 @@ def test_created_key_retry_does_not_hide_conflicting_or_unavailable_evidence(
 def test_created_key_readback_shares_parent_deadline_across_pages(readback_clock, monkeypatch):
     now, _sleeps = readback_clock
     requests = []
-    item = NS(metadata=NS(id="original-key"))
+    item = observed.authorized_key_message(id="original-key")
 
     def page(request, **options):
         requests.append((request.page_token, options))
@@ -648,10 +649,10 @@ def test_created_key_readback_shares_parent_deadline_across_pages(readback_clock
 
     monkeypatch.setattr(iam, "AuthPublicKeyServiceClient", lambda sdk: NS(list_by_account=page))
     with (
-        NebiusClient(lambda: NS(sync_close=lambda: None)) as client,
+        cloud_client() as client,
         managed.vm_ha_observation_budget(seconds=1.0, clock=lambda: now[0]),
     ):
-        assert managed._reread_authorized_key(client, "sa") == (item,)
+        assert [key.id for key in managed._reread_authorized_key(client, "sa")] == ["original-key"]
     assert [row[0] for row in requests] == ["", "second"]
     assert requests[0][1]["timeout"] == pytest.approx(0.8)
     assert requests[1][1]["timeout"] == pytest.approx(0.5)
@@ -693,7 +694,7 @@ def test_created_key_readback_does_not_start_request_without_remaining_auth_budg
 
     monkeypatch.setattr(iam, "AuthPublicKeyServiceClient", lambda sdk: NS(list_by_account=empty))
     with (
-        NebiusClient(lambda: NS(sync_close=lambda: None)) as client,
+        cloud_client() as client,
         managed.vm_ha_observation_budget(seconds=0.65, clock=lambda: now[0]),
         pytest.raises(managed.VMHAManagedCredentialError, match="pending exact readback"),
     ):

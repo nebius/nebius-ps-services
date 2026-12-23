@@ -9,9 +9,11 @@ from __future__ import annotations
 import json
 import os
 import re
+import ssl
 import stat
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import dataclass
 from urllib.parse import urlsplit
@@ -234,6 +236,51 @@ class S3IO:
         self.client.meta.events.register_first("needs-retry.s3", self._no_redirect)
         _bound_metadata(self.client._endpoint.http_session)
 
+    def _bind_anonymous_ca(self, ca: bytes) -> None:
+        """Bind exact trust bytes before any pool exists, without a reusable CA path."""
+        transport = self.client._endpoint.http_session
+        manager = transport._manager
+        context = manager.connection_pool_kw.get("ssl_context")
+        if (
+            type(ca) is not bytes
+            or not 0 < len(ca) <= 1_048_576
+            or b"PRIVATE KEY" in ca
+            or self.binding.ca_bundle is not None
+            or not self.binding.endpoint_url.startswith("https://")
+            or transport._verify is not True
+            or self.sent != 0
+            or len(manager.pools) != 0
+            or type(context) is not ssl.SSLContext
+            or context.verify_mode != ssl.CERT_REQUIRED
+            or context.cert_store_stats()["x509"] != 0
+        ):
+            raise CustodyError("Custody CA binding rejected")
+        try:
+            context.load_verify_locations(cadata=ca.decode("ascii"))
+            if context.cert_store_stats()["x509_ca"] == 0:
+                raise ValueError
+        except (ValueError, UnicodeError, ssl.SSLError):
+            raise CustodyError("Custody CA binding rejected") from None
+
+        def setup(conn, url, verify):
+            # Pinned botocore otherwise assigns a cafile on every request. Keep
+            # its context/options and urllib3 hostname checks, with only the
+            # verified in-memory trust store and no default-root loading path.
+            if (
+                verify is not True
+                or urlsplit(url).scheme != "https"
+                or conn.conn_kw.get("ssl_context") is not context
+                or conn.ca_certs is not None
+                or conn.ca_cert_dir is not None
+                or conn.conn_kw.get("ca_cert_data") is not None
+                or conn.assert_hostname is not None
+                or conn.assert_fingerprint is not None
+            ):
+                raise CustodyError("Custody CA transport rejected")
+            conn.cert_reqs = "CERT_REQUIRED"
+
+        transport._setup_ssl_cert = setup
+
     def _before_send(self, request, **kwargs):
         _remaining(self.deadline)
         self.sent += 1
@@ -295,12 +342,25 @@ class SDKChildOwner:
                 self._unreaped.remove(child)
         return not self._unreaped
 
-    def run(self, module: str, payload: dict, end: float, fds: tuple[int, ...] = ()) -> ChildResult:
+    def run(
+        self,
+        module: str,
+        payload: dict,
+        end: float,
+        fds: tuple[int, ...] = (),
+        *,
+        cancel_event: threading.Event | None = None,
+    ) -> ChildResult:
         if module not in {
             "ai_support.cloud_workspaces.custody",
+            "ai_support.extensions.upload_custody",
             "ai_support.local_operators.journal_storage",
         }:
             raise CustodyError("Invalid custody child")
+        if cancel_event is not None and type(cancel_event) is not threading.Event:
+            raise CustodyError("Invalid custody cancellation")
+        if cancel_event is not None and cancel_event.is_set():
+            return ChildResult(None, True)
         data = json.dumps(payload, separators=(",", ":")).encode()
         control_limit = (
             64 * 1024 if module == "ai_support.local_operators.journal_storage" else 32 * 1024
@@ -311,6 +371,8 @@ class SDKChildOwner:
         output = None
         try:
             _remaining(end)
+            if cancel_event is not None and cancel_event.is_set():
+                raise CustodyError("Custody cancelled")
             child = subprocess.Popen(
                 [sys.executable, "-I", "-B", "-m", module],
                 stdin=subprocess.PIPE,
@@ -321,7 +383,19 @@ class SDKChildOwner:
                 pass_fds=fds,
                 env={"PATH": os.defpath, "AWS_EC2_METADATA_DISABLED": "true"},
             )
-            observed, _ = child.communicate(data, timeout=_remaining(end))
+            if cancel_event is None:
+                observed, _ = child.communicate(data, timeout=_remaining(end))
+            else:
+                pending = data
+                while True:
+                    if cancel_event.is_set():
+                        raise CustodyError("Custody cancelled")
+                    try:
+                        observed, _ = child.communicate(pending, timeout=min(0.1, _remaining(end)))
+                        break
+                    except subprocess.TimeoutExpired:
+                        # communicate retains pending input and partial output internally.
+                        pending = None
             if child.returncode == 0 and len(observed) <= 32 * 1024:
                 output = observed
         except (OSError, ValueError, TypeError, subprocess.TimeoutExpired):
@@ -334,4 +408,6 @@ class SDKChildOwner:
                 for stream in (child.stdin, child.stdout):
                     if stream is not None:
                         stream.close()
+        if cancel_event is not None and (cancel_event.is_set() or time.monotonic() >= end):
+            output = None
         return ChildResult(output, quiescent)

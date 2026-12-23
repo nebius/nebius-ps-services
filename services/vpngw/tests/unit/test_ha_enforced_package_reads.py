@@ -22,10 +22,12 @@ from nebius.aio.service_error import RequestError, RequestStatusExtended
 from nebius.api.nebius.common.v1 import ResourceMetadata
 from nebius.api.nebius.vpc import v1
 from tests.route_fixtures import simulated_subnet_status
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy import ha_enforced_inventory as inventory
 from nebius_vpngw.deploy import ordinary_route_ownership, vm_ha_routes
 from nebius_vpngw.deploy.vm_manager import VMManager
+from nebius_vpngw.nebius.errors import NebiusReadUnavailable
 from nebius_vpngw.nebius.pagination import NebiusPaginationError
 
 PROJECT = "project-test"
@@ -154,9 +156,8 @@ def cloud(monkeypatch: pytest.MonkeyPatch) -> _Cloud:
     return world
 
 
-def _gateway_network(_client: Any, _spec: Any, **_kwargs: Any) -> tuple[Any, str, str, Any]:
-    # The subnet client the resolver returns is not used for the listing.
-    return None, NETWORK, "network", object()
+def _gateway_network(_client: Any, _spec: Any, **_kwargs: Any) -> tuple[Any, str, str]:
+    return None, NETWORK, "network"
 
 
 def _spec(sources: tuple[str, ...] = ("10.0.1.0/24",)) -> SimpleNamespace:
@@ -214,7 +215,9 @@ def frozen(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
 
 
 def _observe(prefixes: tuple[str, ...] = ("10.0.1.0/24", "10.0.3.0/24")) -> Any:
-    return inventory.observe(_manager(), object(), _spec(), list(prefixes), allocation="alloc-1")
+    return inventory.observe(
+        _manager(), cloud_client(), _spec(), list(prefixes), allocation="alloc-1"
+    )
 
 
 def _bounded(kwargs: dict[str, Any]) -> bool:
@@ -360,13 +363,17 @@ def test_inventory_assigned_subnet_requesting_another_table_is_not_authoritative
         TimeoutError("deadline"),
     ],
 )
-def test_inventory_route_table_read_failure_propagates_unwrapped(cloud, frozen, failure) -> None:
+def test_inventory_route_table_failure_preserves_provider_or_deadline(cloud, frozen, failure) -> None:
     cloud.table_errors["table-1"] = failure
 
-    with pytest.raises(type(failure)) as raised:
+    expected = TimeoutError if isinstance(failure, TimeoutError) else NebiusReadUnavailable
+    with pytest.raises(expected) as raised:
         _observe()
 
-    assert raised.value is failure
+    if isinstance(failure, TimeoutError):
+        assert raised.value is failure
+    else:
+        assert raised.value.__cause__ is failure
     assert cloud.methods("get_table") == ["get_table"]  # one attempt, no retries added
 
 
@@ -394,7 +401,7 @@ def _sources(
         SimpleNamespace(workload_subnet_id=subnet) for subnet in targeted
     ]  # only the subnet ids are read
     return VMManager._vm_ha_enforced_source_bindings(  # type: ignore[arg-type]
-        _manager(), object(), _spec(sources), targets
+        _manager(), cloud_client(), _spec(sources), targets
     )
 
 

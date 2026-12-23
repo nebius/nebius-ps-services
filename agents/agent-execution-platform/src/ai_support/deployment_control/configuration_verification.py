@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 from ai_support.configuration_admission import _record
 from ai_support.contracts import canonical_json, strict_json
 
+from .case_verification_records import PROFILE as CASE_PROFILE
 from .configuration_inputs import (
     MODEL_PROFILE,
     PUBLICATION_PROFILE,
@@ -108,6 +109,41 @@ _ATTEMPT_TOKEN = object()
 _ATTEMPTS: set = set()
 
 
+def _trial_quiet(trial):
+    """Observe the actual provider owner's handles; never infer from a Future."""
+    from ai_support.model_configurations.qualification_fixture import _live, _quiescent
+
+    try:
+        _live(trial)
+        return (
+            all(child is None or _quiescent(child) for child in (trial._target, trial._executor))
+            and (trial._listener is None or trial._listener.fileno() == -1)
+            and not trial._retained_descriptors
+            and (
+                trial._tls_directory is None
+                or (trial._tls_removed and not trial._tls_directory.exists())
+            )
+        )
+    except (AttributeError, OSError, ValueError):
+        return False
+
+
+def _attempt_resources_quiet(invocation):
+    return all(
+        _trial_quiet(attempt._trial)
+        for attempt in tuple(_ATTEMPTS)
+        if attempt._invocation is invocation
+    )
+
+
+def _owner_attempt_resources_quiet(owner):
+    return all(
+        _trial_quiet(attempt._trial)
+        for attempt in tuple(_ATTEMPTS)
+        if getattr(attempt._invocation, "owner", None) is owner
+    )
+
+
 @dataclass(frozen=True, slots=True, repr=False)
 class ModelProbePlan:
     imported: ImportedConfiguration
@@ -130,7 +166,7 @@ class VerificationAttemptOwner:
         *,
         connection,
         binding,
-        admission,
+        invocation,
         raw_plan,
         plan,
         trial,
@@ -139,13 +175,12 @@ class VerificationAttemptOwner:
         original_operation,
     ):
         require(token is _ATTEMPT_TOKEN)
-        self._connection, self._binding, self._admission = connection, binding, admission
+        self._connection, self._binding, self._invocation = connection, binding, invocation
         self._raw_plan, self._plan, self._trial = raw_plan, plan, trial
         self._deployment_id, self._environment_id = deployment_id, environment_id
         self._original_operation = canonical_json(original_operation)
         self._attempt_bytes = None
         self._verification_id = None
-        self._relay_admission = None
         _ATTEMPTS.add(self)
 
     def __reduce__(self):
@@ -158,30 +193,21 @@ class VerificationAttemptOwner:
             and self._trial.manifest_bytes == self._plan.fixture_manifest_bytes
         )
 
+    def _transaction(self):
+        from .controller_authority import _phase
+
+        require(self in _ATTEMPTS)
+        return _phase(self._invocation)
+
     def _admit_current_operation(self, connection):
-        from ai_support.model_configurations.qualification_store import _read_probe_operation
+        from .controller_authority import _current_phase
 
-        from .configuration_model_control import _RelayAdmission
-
-        require(type(self._relay_admission) is _RelayAdmission, "configuration_relay_unavailable")
-        self._relay_admission.check(connection)
-
-        fixture = strict_json(self._plan.fixture_manifest_bytes)
-        operation = _read_probe_operation(
-            connection,
-            admission=self._admission,
-            tenant_id=fixture["tenant_id"],
-            application_project_id=fixture["application_project_id"],
-            operation_id=_plan(self._raw_plan)["operation_id"],
-        )
+        phase = _current_phase(self._invocation, connection)
+        operation = phase.operation
         original = strict_json(self._original_operation)
         require(
-            canonical_json(operation["context"]) == canonical_json(original["context"]),
-            "configuration_operation_changed",
-        )
-        self._relay_admission.check(connection)
-        require(
-            all(
+            canonical_json(operation["context"]) == canonical_json(original["context"])
+            and all(
                 operation["record"][key] == original["record"][key]
                 for key in (
                     "operation_id",
@@ -194,13 +220,10 @@ class VerificationAttemptOwner:
             ),
             "configuration_operation_changed",
         )
+        return operation
 
     def _recheck_candidate(self, connection):
-        from ai_support.model_configurations.qualification_store import recheck_probe_candidate
-
-        recheck_probe_candidate(
-            connection, admission=self._admission, operation=strict_json(self._original_operation)
-        )
+        self._admit_current_operation(connection)
 
     def _identities(
         self, *, deployment_id, environment_id, verification_id, reservation_id, operation_id
@@ -252,9 +275,8 @@ class VerificationAttemptOwner:
 
     def read_accounting(self, **identities):
         self._identities(**identities)
-        from .configuration_publication import _transaction
 
-        with _transaction(self._connection, self._binding):
+        with self._transaction():
             record, state = _read_verification_grant(
                 self._connection,
                 deployment_id=self._deployment_id,
@@ -275,7 +297,7 @@ def prepare_model_verification_attempt(
     connection,
     binding,
     *,
-    admission,
+    invocation,
     deployment_id,
     environment_id,
     operation_id: str,
@@ -288,14 +310,15 @@ def prepare_model_verification_attempt(
     from ai_support.model_configurations.qualification_fixture import (
         prepare_controlled_responses_trial,
     )
-    from ai_support.model_configurations.qualification_store import _read_probe_operation
 
     from .configuration_inputs import selected_authentication
     from .configuration_model_control import _read_plan_material
-    from .configuration_publication import _head, _read_imported_configuration, _transaction
+    from .configuration_publication import _head, _read_imported_configuration
+    from .controller_authority import _phase
 
     check_cancellation(cancel_event)
-    with _transaction(connection, binding):
+    with _phase(invocation) as phase:
+        require(connection is phase.connection and binding == invocation.controller._binding)
         raw = _read_verification_plan(
             connection,
             deployment_id=deployment_id,
@@ -314,15 +337,12 @@ def prepare_model_verification_attempt(
         digest(request) == fixture["request_sha256"]
         and digest(response) == fixture["response_sha256"]
     )
-    with _transaction(connection, binding):
-        operation = _read_probe_operation(
-            connection,
-            admission=admission,
-            tenant_id=fixture["tenant_id"],
-            application_project_id=fixture["application_project_id"],
-            operation_id=plan["operation_id"],
-        )
-        _guard(connection, deployment_id, environment_id)
+    with _phase(invocation) as phase:
+        require(connection is phase.connection and binding == invocation.controller._binding)
+        operation = phase.operation
+        require(operation["record"]["operation_id"] == operation_id)
+        require(operation["record"]["tenant_id"] == fixture["tenant_id"])
+        require(operation["record"]["application_project_id"] == fixture["application_project_id"])
         head = _head(connection, deployment_id, environment_id, lock=True)
         require(head is not None, "configuration_import_unavailable")
         imported = _read_imported_configuration(
@@ -387,7 +407,7 @@ def prepare_model_verification_attempt(
         _ATTEMPT_TOKEN,
         connection=connection,
         binding=binding,
-        admission=admission,
+        invocation=invocation,
         raw_plan=raw,
         plan=captured,
         trial=trial,
@@ -419,6 +439,7 @@ async def execute_model_verification(
         verification_id=verification_id,
         operation_id=plan["operation_id"],
         request_bytes=owner._plan.request_bytes,
+        attempt_owner=owner,
         cancel_event=cancel_event,
     )
     claim = await claim_verification_send(
@@ -499,10 +520,8 @@ async def execute_model_verification(
 
 
 def _dispatch_deadline(owner, claim):
-    from .configuration_publication import _transaction
-
     value = claim.record
-    with _transaction(owner._connection, owner._binding):
+    with owner._transaction():
         owner._admit_current_operation(owner._connection)
         _guard(owner._connection, owner._deployment_id, owner._environment_id)
         owner._recheck_candidate(owner._connection)
@@ -535,7 +554,7 @@ def _dispatch_deadline(owner, claim):
         return deadline
 
 
-def _plan(raw):
+def _model_plan(raw):
     require(type(raw) is bytes and 0 < len(raw) <= 65536)
     value = closed(
         strict_json(raw, max_bytes=65536),
@@ -554,14 +573,17 @@ def _plan(raw):
     require(
         canonical_json(value) == raw
         and type(value["schema_version"]) is int
-        and value["schema_version"] == 1
+        and value["schema_version"] == 2
     )
     # No publication-completion producer is invented from model-probe facts.
     require(value["profile"] == MODEL_PROFILE, "configuration_verification_profile_unavailable")
     for key in ("operation_id", "model_profile_id", "target_scope_id", "tenant_id"):
         identity(value[key])
-    budget = closed(value["budget"], ("max_tokens", "max_cost_microunits", "deadline"))
+    budget = closed(
+        value["budget"], ("max_tokens", "max_model_calls", "max_cost_microunits", "deadline")
+    )
     integer(budget["max_tokens"])
+    require(integer(budget["max_model_calls"]) <= 10000)
     integer(budget["max_cost_microunits"], 0)
     require(timestamp(budget["deadline"]) <= timestamp(value["expires_at"]))
     fixture = closed(
@@ -589,6 +611,22 @@ def _plan(raw):
     return value
 
 
+def _plan(raw):
+    """Separate closed parsers; publication syntax never admits model effects."""
+    require(type(raw) is bytes and 0 < len(raw) <= 65536)
+    value = strict_json(raw, max_bytes=65536)
+    require(type(value) is dict)
+    if value.get("profile") == CASE_PROFILE:
+        from .case_verification_records import CaseVerificationPlan
+
+        return CaseVerificationPlan(raw).record
+    if value.get("profile") == PUBLICATION_PROFILE:
+        from .publication_profile_records import parse_plan
+
+        return parse_plan(raw)
+    return _model_plan(raw)
+
+
 def _budget_identity(policy, environment):
     """Policy revision never creates fresh capacity for the same tenant/window."""
     identity(environment)
@@ -597,6 +635,15 @@ def _budget_identity(policy, environment):
             {key: policy[key] for key in ("deployment_id", "tenant_id", "policy_id", "window_id")}
         )
     )
+
+
+def _application_budget_caps(policy):
+    """Read independently allocated ceilings in the protected ledger's order."""
+    limits = {
+        row["dimension"]: integer(row["domain_allocations"]["application_db"], 0)
+        for row in policy["dimensions"]
+    }
+    return limits["tokens"], limits["tool_calls"], limits["cost_microunits"]
 
 
 def _debit_budget(connection, *, deployment_id, root_ledger, policy_sha256, caps, amount, cost):
@@ -626,8 +673,51 @@ def _read_verification_plan(connection, *, deployment_id, environment_id, operat
     require(row is not None, "configuration_verification_plan_unavailable")
     raw = bytes(row[0])
     require(digest(raw) == row[1])
-    require(_plan(raw)["operation_id"] == operation_id)
+    plan = _plan(raw)
+    if plan["profile"] == CASE_PROFILE:
+        selected = plan["selector"]
+        require(
+            (selected["deployment_id"], selected["environment_id"])
+            == (deployment_id, environment_id)
+        )
+        require(selected["operation_id"] == operation_id)
+    else:
+        require(plan["operation_id"] == operation_id)
     return raw
+
+
+def _require_current_policy():
+    """Desired policy bytes are not a genuine current allocation publication.
+
+    Keep new spending and cutover unavailable until the protected revisioned
+    allocation producer and its same-transaction current read are composed.
+    Historical completion/reconciliation cannot call this as dispatch admission.
+    """
+    require(False, "configuration_current_policy_unavailable")
+
+
+def _grant_budget(plan, *, reservation_id, root_ledger):
+    """Copy signed v2 maxima as facts; this does not authorize their issuance."""
+    budget = _plan(canonical_json(plan))["budget"]
+    if plan["profile"] == CASE_PROFILE:
+        require(
+            budget["reservation_id"] == reservation_id and budget["root_ledger_id"] == root_ledger
+        )
+        require(budget["max_tool_calls"] == 1)
+        return budget
+    return {
+        "reservation_id": reservation_id,
+        "root_ledger_id": root_ledger,
+        "max_tokens": budget["max_tokens"],
+        "max_tool_calls": 1,
+        "max_model_calls": budget["max_model_calls"],
+        "max_cost_microunits": budget["max_cost_microunits"],
+        "currency": "USD",
+        "deadline": budget["deadline"],
+        "max_children": 0,
+        "max_parallel_children": 0,
+        "max_model_steps": 1,
+    }
 
 
 async def issue_verification(
@@ -641,19 +731,21 @@ async def issue_verification(
     attempt_owner,
     cancel_event,
 ):
-    from .configuration_publication import _import, _lease_current, _transaction
+    from .configuration_publication import _import, _lease_current
 
     check_cancellation(cancel_event)
     require(type(attempt_owner) is VerificationAttemptOwner)
     raw_plan = attempt_owner._raw_plan
     plan = _plan(raw_plan)
+    require(plan["profile"] == MODEL_PROFILE)
     require(plan["operation_id"] == operation_id)
     attempt_owner._assert_prepared(connection, binding, raw_plan)
     request = digest(raw_plan)
     operation = plan["operation_id"]
     # Current protected DB authority always precedes an original receipt lookup.
-    with _transaction(connection, binding):
+    with attempt_owner._transaction():
         attempt_owner._admit_current_operation(connection)
+        _require_current_policy()
         require(
             _read_verification_plan(
                 connection,
@@ -676,9 +768,12 @@ async def issue_verification(
                 verification_id=row[0],
             )[0]
     check_cancellation(cancel_event)
-    lease = await coordination_owner.publication_lease()
+    from .controller_authority import _publication_lease
+
+    require(coordination_owner is attempt_owner._invocation.controller._coordination)
+    lease = await _publication_lease(attempt_owner._invocation)
     check_cancellation(cancel_event)
-    with _transaction(connection, binding):
+    with attempt_owner._transaction():
         attempt_owner._admit_current_operation(connection)
         require(
             _read_verification_plan(
@@ -730,12 +825,8 @@ async def issue_verification(
         require(
             policy["deployment_id"] == deployment_id and policy["tenant_id"] == plan["tenant_id"]
         )
-        limits = {
-            row["dimension"]: integer(row["domain_allocations"]["application_db"], 0)
-            for row in policy["dimensions"]
-        }
         root_ledger = _budget_identity(policy, environment_id)
-        caps = (limits["tokens"], limits["tokens"], limits["cost_microunits"])
+        caps = _application_budget_caps(policy)
         amount, cost = plan["budget"]["max_tokens"], plan["budget"]["max_cost_microunits"]
         check_cancellation(cancel_event)
         _debit_budget(
@@ -763,18 +854,7 @@ async def issue_verification(
             "fixture_manifest_id": plan["fixture_manifest"]["fixture_manifest_id"],
             "allowed_tenant_ids": [plan["tenant_id"]],
             "allowed_target_scope_ids": [plan["target_scope_id"]],
-            "budget": {
-                "reservation_id": reservation_id,
-                "root_ledger_id": root_ledger,
-                "max_tokens": amount,
-                "max_tool_calls": 1,
-                "max_cost_microunits": cost,
-                "currency": "USD",
-                "deadline": plan["budget"]["deadline"],
-                "max_children": 0,
-                "max_parallel_children": 0,
-                "max_model_steps": 1,
-            },
+            "budget": _grant_budget(plan, reservation_id=reservation_id, root_ledger=root_ledger),
             "expires_at": plan["expires_at"],
             "authority_scope": "staged_verification",
             "ordinary_intake": False,
@@ -875,7 +955,18 @@ def _grant(row):
     require(grant.digest == expected)
     value = grant.record
     _record("ConfigurationVerificationGrant", value["grant"])
-    require(value["profile"] in (MODEL_PROFILE, PUBLICATION_PROFILE))
+    if value["profile"] == CASE_PROFILE:
+        from .case_verification_accounting import validate_grant
+
+        validate_grant(grant)
+    else:
+        require(value["profile"] in (MODEL_PROFILE, PUBLICATION_PROFILE))
+        fixture = value.get("fixture_manifest")
+        if isinstance(fixture, dict):
+            require(fixture.get("profile") != CASE_PROFILE)
+            require(
+                "worker_registration_id" not in fixture and "observer_workload_id" not in fixture
+            )
     require(state in ("issued", "held", "claimed", "unknown", "completed"))
     integer(revision)
     return grant, {
@@ -902,7 +993,13 @@ def _read_verification_grant(
         "AND verification_id=%s" + (" FOR UPDATE" if lock else ""),
         scope,
     ).fetchone()
-    return _grant(row)
+    record, state = _grant(row)
+    if record.record["profile"] == CASE_PROFILE:
+        grant = record.record["grant"]
+        require(
+            (grant["deployment_id"], grant["environment_id"], grant["verification_id"]) == scope
+        )
+    return record, state
 
 
 def read_verification_grant(connection, binding, *, deployment_id, environment_id, verification_id):
@@ -931,6 +1028,7 @@ def _current(connection, record, state, now, *, dispatch):
         row is not None and row[0] == grant["recovery_generation"], "configuration_recovery_changed"
     )
     if dispatch:
+        _require_current_policy()
         from .configuration_publication import _head
 
         head = _head(connection, grant["deployment_id"], grant["environment_id"])
@@ -967,14 +1065,15 @@ def reserve_verification(
     operation_id,
     request_bytes,
     cancel_event,
+    attempt_owner,
 ):
-    from .configuration_publication import _transaction
-
+    require(type(attempt_owner) is VerificationAttemptOwner and attempt_owner in _ATTEMPTS)
+    require(connection is attempt_owner._connection and binding == attempt_owner._binding)
     check_cancellation(cancel_event)
     identity(operation_id)
     require(type(request_bytes) is bytes and 0 < len(request_bytes) <= 65536)
     request = digest(request_bytes)
-    with _transaction(connection, binding):
+    with attempt_owner._transaction():
         _guard(connection, deployment_id, environment_id)
         from .configuration_publication import _head
 
@@ -987,6 +1086,7 @@ def reserve_verification(
             lock=True,
         )
         _current(connection, record, state, _clock(connection), dispatch=False)
+        require(record.record["profile"] == MODEL_PROFILE)
         require(operation_id == record.record["operation_id"])
         require(request == record.record["fixture_manifest"]["request_sha256"])
         if state["state"] != "issued":
@@ -1028,8 +1128,13 @@ def _claimable(reservation, record, state, attempt_id):
 def _claim_plan(record, raw_plan, stored_plan):
     plan = _plan(raw_plan)
     value, grant = record.record, record.record["grant"]
+    require(plan["profile"] == MODEL_PROFILE, "configuration_verification_plan_changed")
     require(
         raw_plan == stored_plan and digest(raw_plan) == value["plan_sha256"],
+        "configuration_verification_plan_changed",
+    )
+    require(
+        type(grant["budget"].get("max_model_calls")) is int,
         "configuration_verification_plan_changed",
     )
     require(
@@ -1037,7 +1142,7 @@ def _claim_plan(record, raw_plan, stored_plan):
         and plan["expires_at"] == grant["expires_at"]
         and all(
             plan["budget"][key] == grant["budget"][key]
-            for key in ("deadline", "max_tokens", "max_cost_microunits")
+            for key in ("deadline", "max_tokens", "max_model_calls", "max_cost_microunits")
         ),
         "configuration_verification_plan_changed",
     )
@@ -1060,16 +1165,19 @@ def _execution_deadline(record, claimed_at, seconds, now):
 async def claim_verification_send(
     connection, binding, *, reservation, attempt_id, coordination_owner, attempt_owner, cancel_event
 ):
-    from .configuration_publication import _lease_current, _transaction
+    from .configuration_publication import _lease_current
 
     check_cancellation(cancel_event)
     require(type(reservation) is VerificationReservationRef)
     require(type(attempt_owner) is VerificationAttemptOwner)
     attempt_owner._assert_prepared(connection, binding, attempt_owner._raw_plan)
     value = reservation.record
-    lease = await coordination_owner.publication_lease()
+    from .controller_authority import _publication_lease
+
+    require(coordination_owner is attempt_owner._invocation.controller._coordination)
+    lease = await _publication_lease(attempt_owner._invocation)
     check_cancellation(cancel_event)
-    with _transaction(connection, binding):
+    with attempt_owner._transaction() as phase:
         attempt_owner._admit_current_operation(connection)
         _guard(connection, value["deployment_id"], value["environment_id"])
         _lease_current(connection, lease, value["deployment_id"], value["environment_id"])
@@ -1089,6 +1197,7 @@ async def claim_verification_send(
             environment_id=value["environment_id"],
             operation_id=record.record["operation_id"],
         )
+        require(record.record["profile"] == MODEL_PROFILE)
         _claim_plan(record, attempt_owner._raw_plan, stored_plan)
         deadline = _execution_deadline(
             record,
@@ -1133,7 +1242,7 @@ async def claim_verification_send(
 
         _claim_probe_operation(
             connection,
-            admission=attempt_owner._admission,
+            phase=phase,
             operation=strict_json(attempt_owner._original_operation),
         )
         _current(connection, record, state, _clock(connection), dispatch=True)
@@ -1156,7 +1265,6 @@ def mark_verification_unknown(
     attempt_owner,
 ):
     """Retain committed capacity on an ambiguous effect; never release or retry it."""
-    from .configuration_publication import _transaction
 
     require(type(attempt_owner) is VerificationAttemptOwner and attempt_owner in _ATTEMPTS)
     require(attempt_owner._connection is connection and attempt_owner._binding == binding)
@@ -1164,23 +1272,9 @@ def mark_verification_unknown(
         (deployment_id, environment_id)
         == (attempt_owner._deployment_id, attempt_owner._environment_id)
     )
-    with _transaction(connection, binding):
-        # Failure recording narrows authority and cannot require a still-live
-        # publisher session. Derive guard scopes only from retained actual custody.
-        operation = strict_json(attempt_owner._original_operation)
-        row = operation["record"]
-        connection.execute("SELECT set_config('aep.tenant_id',%s,true)", (row["tenant_id"],))
-        connection.execute(
-            "SELECT set_config('aep.project_id',%s,true)", (row["application_project_id"],)
-        )
-        connection.execute(
-            "SELECT tenant_id FROM aep.tenants WHERE tenant_id=%s FOR SHARE", (row["tenant_id"],)
-        ).fetchone()
-        connection.execute(
-            "SELECT application_project_id FROM aep.access_projects WHERE tenant_id=%s AND application_project_id=%s FOR SHARE",
-            (row["tenant_id"], row["application_project_id"]),
-        ).fetchone()
-        _guard(connection, deployment_id, environment_id)
+    with attempt_owner._transaction() as phase:
+        # Refusal here retains the original durable claim and attempt custody.
+        operation = phase.operation
         _record_value, state = _read_verification_grant(
             connection,
             deployment_id=deployment_id,
@@ -1188,6 +1282,7 @@ def mark_verification_unknown(
             verification_id=verification_id,
             lock=True,
         )
+        require(_record_value.record["profile"] == MODEL_PROFILE)
         require(state["attempt_id"] == identity(attempt_id))
         require(state["state"] in ("claimed", "unknown"))
         if state["state"] == "claimed":
@@ -1221,6 +1316,10 @@ def _read_completed_verification(
         receipt.digest == row[1]
         and digest(bytes(row[2])) == row[3] == receipt.record["evidence_sha256"]
     )
+    if record.record["profile"] == CASE_PROFILE:
+        from .case_verification_accounting import verify_completed
+
+        verify_completed(connection, record, state, receipt, bytes(row[2]))
     recovery = connection.execute(
         "SELECT recovery_generation FROM aep.local_platforms WHERE deployment_id=%s AND environment_id=%s",
         (deployment_id, environment_id),
@@ -1328,8 +1427,6 @@ def complete_model_verification(
     import base64
     from dataclasses import asdict
 
-    from .configuration_publication import _transaction
-
     require(type(owner) is VerificationAttemptOwner and owner in _ATTEMPTS)
     from ai_support.model_configurations.qualification_probe import verify_model_probe
 
@@ -1341,8 +1438,8 @@ def complete_model_verification(
         operation_id=operation_id,
     )
     owner._identities(**identities)
-    connection, binding = owner._connection, owner._binding
-    with _transaction(connection, binding):
+    connection = owner._connection
+    with owner._transaction():
         owner._admit_current_operation(connection)
         record, state = _read_verification_grant(
             connection,
@@ -1350,6 +1447,7 @@ def complete_model_verification(
             environment_id=environment_id,
             verification_id=verification_id,
         )
+        require(record.record["profile"] == MODEL_PROFILE)
         if state["state"] == "completed":
             return CompletionReceipt(
                 canonical_json(
@@ -1383,7 +1481,7 @@ def complete_model_verification(
         }
     )
     require(len(artifacts) <= 8 * 1024**2)
-    with _transaction(connection, binding):
+    with owner._transaction():
         owner._admit_current_operation(connection)
         _guard(connection, deployment_id, environment_id)
         record, state = _read_verification_grant(
@@ -1393,6 +1491,7 @@ def complete_model_verification(
             verification_id=verification_id,
             lock=True,
         )
+        require(record.record["profile"] == MODEL_PROFILE)
         if state["state"] == "completed":
             return CompletionReceipt(
                 canonical_json(
@@ -1452,6 +1551,9 @@ def revoke_verification(connection, binding, *, deployment_id, environment_id, v
             environment_id=environment_id,
             verification_id=verification_id,
             lock=True,
+        )
+        require(
+            _record_value.record["profile"] != CASE_PROFILE, "case_source_participant_unavailable"
         )
         if state["revoked_at"] is None:
             updated = connection.execute(

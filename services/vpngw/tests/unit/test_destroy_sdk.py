@@ -11,6 +11,7 @@ from grpc import StatusCode
 from nebius.aio.service_error import RequestError, RequestStatusExtended
 from nebius.api.nebius.compute import v1 as compute
 from nebius.api.nebius.vpc import v1 as vpc
+from tests import observed
 
 from nebius_vpngw.deploy.destroy import DestroyFailure, DestroyReceiptStore, execute_destroy
 from nebius_vpngw.deploy.vm_manager import VMManager
@@ -122,46 +123,37 @@ class _Service:
 
 
 def _install_sdk_doubles(monkeypatch, events, receipt, *, interrupt_wait):
-    compute_instance = _resource(
-        "compute-0",
-        "gateway-0",
-        status=NS(state="RUNNING"),
-        spec=NS(
-            boot_disk=NS(existing_disk=NS(id="disk-0")),
-            network_interfaces=[
-                NS(
-                    name="eth0",
-                    ip_address=NS(allocation_id="private"),
-                    public_ip_address=NS(allocation_id="public"),
-                )
-            ],
-        ),
+    compute_instance = observed.instance_message(
+        id="compute-0",
+        name="gateway-0",
+        parent_id="project-a",
+        boot_disk_id="disk-0",
+        interfaces=(observed.nic(allocation_id="private", public_allocation_id="public"),),
     )
-    disk = _resource("disk-0", "gateway-0-boot")
+    disk = observed.disk_message(id="disk-0", name="gateway-0-boot", parent_id="project-a")
     allocations = (
-        _resource(
-            "private",
-            "gateway-0-eth0-private-ip",
-            spec=NS(ipv4_private=object(), ipv4_public=None),
-            status=NS(state="ALLOCATED"),
+        observed.allocation_message(
+            id="private",
+            name="gateway-0-eth0-private-ip",
+            parent_id="project-a",
+            family="ipv4_private",
         ),
-        _resource(
-            "public",
-            "gateway-0-eth0-public-ip",
-            spec=NS(ipv4_private=None, ipv4_public=object()),
-            status=NS(state="ALLOCATED"),
+        observed.allocation_message(
+            id="public",
+            name="gateway-0-eth0-public-ip",
+            parent_id="project-a",
+            family="ipv4_public",
         ),
     )
-    route = _resource(
-        "route",
-        "vpngw-remote",
-        parent="table",
-        spec=NS(next_hop=NS(allocation=NS(id="private"))),
+    route = observed.route_message(
+        id="route", name="vpngw-remote", parent_id="table", allocation_id="private", state=None
     )
-    table = _resource(
-        "table", "routes", spec=NS(network_id="network"), status=NS(assignment=NS(subnets=[]))
+    table = observed.route_table_message(
+        id="table", name="routes", parent_id="project-a", network_id="network", state=None
     )
-    network = _resource("network", "vpc", status=NS(default_route_table_id="table"))
+    network = observed.network_message(
+        id="network", name="vpc", parent_id="project-a", default_route_table_id="table"
+    )
     resources = (
         (compute, "InstanceServiceClient", "compute", (compute_instance,)),
         (compute, "DiskServiceClient", "disk", (disk,)),

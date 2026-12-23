@@ -4,26 +4,29 @@ from unittest.mock import Mock
 import pytest
 from test_replacement_guard import projection
 from test_replacement_ordinary import instance, journal
+from tests import observed
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy import replacement_ha, replacement_ordinary, vm_ha_identity
 from nebius_vpngw.deploy.replacement_ha import HAReplacement
 from nebius_vpngw.deploy.replacement_ordinary import OrdinaryReplacement
 from nebius_vpngw.deploy.security_groups import NICSecurityGroups
 from nebius_vpngw.deploy.vm_ha_cloud import InstanceCloudState
+from nebius_vpngw.nebius import observations
 
 
 def ports(kind=OrdinaryReplacement):
     value = kind.__new__(kind)
-    value.sdk = object()
+    value.services = cloud_client()
     value.local = {}
     value.manager = SimpleNamespace(
         project_id="project-test",
         _build_cloud_init=lambda **_: "#cloud-config\nwrite_files: []\n",
         _render_gateway_ssh_enrollment_cloud_init=lambda data, _: data,
         _resolve_boot_image_id=lambda *_: "image-test",
-        _get_vm_by_name=lambda *_: instance(),
+        _get_vm_by_name=lambda *_, **__: observations.instance(instance()),
         _instance_boot_disk_id=lambda _: "disk-source",
-        _get_disk_by_id=lambda *_: SimpleNamespace(metadata=SimpleNamespace(labels={})),
+        _get_disk_by_id=lambda *_: observed.disk(id="disk-source", parent_id="project-test"),
     )
     value.deployment = SimpleNamespace(
         gateway={},
@@ -75,11 +78,10 @@ def test_inspection_checks_later_member_before_admitting_group(monkeypatch, tmp_
             close=lambda: None,
         ),
     )
-    monkeypatch.setattr(
-        replacement_ordinary.security_groups,
-        "capture",
-        lambda *_: [NICSecurityGroups("eth0", "subnet-test", "network-test", (), ())],
-    )
+    groups = [NICSecurityGroups("eth0", "subnet-test", "network-test", (), ())]
+    monkeypatch.setattr(replacement_ordinary.security_groups, "capture", lambda *_: groups)
+    # Desired membership resolves the same NICs; it no longer re-enters capture.
+    monkeypatch.setattr(replacement_ordinary.security_groups, "desired", lambda *_: groups)
     monkeypatch.setattr(replacement_ordinary.replacement_routes, "inventory", lambda *_, **_kw: ())
     monkeypatch.setattr(
         replacement_ordinary.replacement_runtime_routes, "inspect", lambda *_: (None, None)

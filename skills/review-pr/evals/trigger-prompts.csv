@@ -31,3 +31,5 @@ fork-maintainer-review,true,$review-pr Review this fork PR and resolve safe conf
 fork-permission-skill-design,false,Design the fork permission policy for review-pr; do not review or update any PR.
 review-pr-delivery-handoff-true,true,Review the PR from this completed and released automatic delivery branch against its current head and base.
 review-pr-delivery-handoff-false,false,Repair the SDLC delivery-target owner without reviewing a GitHub PR.
+review-pr-eng-positive,true,"Review PR 78 for intent, solution trade-offs and caller regressions."
+review-pr-eng-negative,false,"Research the API design alternatives for an upcoming feature with no PR."

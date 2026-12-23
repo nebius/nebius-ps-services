@@ -2,6 +2,8 @@ from contextlib import nullcontext
 from types import SimpleNamespace
 
 import pytest
+from tests import observed
+from tests.sdk_boundary import cloud_client
 from typer.testing import CliRunner
 
 from nebius_vpngw import cli
@@ -20,11 +22,14 @@ def configured(tmp_path, monkeypatch):
         iter_instance_configs=lambda: [SimpleNamespace(hostname="test-0")],
     )
     state = {"value": "RUNNING"}
-    instance = SimpleNamespace(status=SimpleNamespace(state="RUNNING"))
+    def instance():
+        return observed.instance(
+            id="compute-test", name="test-0", parent_id="project-test", state=state["value"]
+        )
 
     class Manager:
         def __init__(self, **kwargs):
-            self._ordinary_ssh_preflight_snapshot = {"test-0": (instance, "192.0.2.1")}
+            self._ordinary_ssh_preflight_snapshot = {"test-0": (instance(), "192.0.2.1")}
 
         def __enter__(self):
             return self
@@ -36,17 +41,17 @@ def configured(tmp_path, monkeypatch):
             pass
 
         def discover_ordinary_gateway_members(self, group):
-            instance.status.state = state["value"]
+            self._ordinary_ssh_preflight_snapshot = {"test-0": (instance(), "192.0.2.1")}
             return {"test-0": "192.0.2.1"}
 
         def _get_client(self):
-            return object()
+            return cloud_client()
 
         def _vm_ha_ssh_member_signature(self, item):
             return ("compute-test", "test-0", "project-test", "1", "192.0.2.1", "cloud-digest")
 
         def _get_vm_by_id_for_ordinary_ssh_preflight(self, client, identifier):
-            return instance
+            return instance()
 
     monkeypatch.setattr(cli, "load_local_config", lambda _: local)
     monkeypatch.setattr(cli, "merge_with_peer_configs", lambda *_: plan)

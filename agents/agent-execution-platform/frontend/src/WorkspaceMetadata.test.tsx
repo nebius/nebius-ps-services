@@ -18,10 +18,12 @@ import { createSessionClient } from "./lib/session";
 import type { CloudWorkspace } from "./lib/workspaces";
 import type { Assessment, Specification } from "./lib/workspace-specifications";
 import {
+  validateWorkspace,
   validateWorkspaceCreated,
   validateWorkspacePage,
   workspacePath,
   workspaceSubmission,
+  workspaceSuspendCommand,
 } from "./lib/workspaces";
 
 const base = "/v1/tenants/tenant-one/projects/project-one/workspaces";
@@ -70,6 +72,20 @@ function record(overrides: Partial<CloudWorkspace> = {}): CloudWorkspace {
     ...overrides,
   };
 }
+function archivedRecord(retained: boolean): CloudWorkspace {
+  return record({
+    state: "archived",
+    lifecycle_revision: 1,
+    head_revision_id: retained ? "retained-files" : null,
+    accepted_specification_head: retained
+      ? {
+          specification_id: "retained-specification",
+          revision: 1,
+          digest: "b".repeat(64),
+        }
+      : null,
+  });
+}
 function view(
   project = "project-one",
   permissions: Permissions = [
@@ -104,6 +120,8 @@ function view(
       api_schema_digest: "a".repeat(64),
       runtime_event_schema_digest: "b".repeat(64),
       ui_contract_digest: "c".repeat(64),
+      mandatory_duty_policy_sha256:
+        "89b525464d0debead9152a400810bd639c2d41717aa887cf3870fef41b0c0a7e",
     },
   };
 }
@@ -260,6 +278,50 @@ function deferred<T>() {
   });
   return { resolve, promise };
 }
+
+it.each(["suspended", "archived"] as const)(
+  "settles a historical create receipt without replacing a list-learned %s workspace",
+  async (state) => {
+    const historic = record({ name: "New private workspace" });
+    const terminal = {
+      ...historic,
+      state,
+      lifecycle_revision: 1,
+    };
+    const result = await setup({
+      permissions: [
+        "project.workspaces.read",
+        "project.workspaces.create",
+        "project.workspaces.write",
+      ],
+      records: [terminal],
+      mutate: async (_write, call) =>
+        call === 1
+          ? json({}, 503, expiry)
+          : json(historic, 201, expiry, {
+              Location: workspacePath(scope, historic.cloud_workspace_id),
+            }),
+    });
+    await screen.findByRole("button", { name: historic.name });
+    create();
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Retry same workspace create",
+      }),
+    );
+    await waitFor(() =>
+      expect(result.client.hasUnconfirmedCreate("workspace")).toBe(false),
+    );
+    expect(
+      screen.getByRole("region", { name: "Workspace details" }),
+    ).toHaveTextContent(state);
+    expect(
+      screen.queryByRole("region", { name: "Workspace files" }),
+    ).not.toBeInTheDocument();
+    expect(result.writes).toHaveLength(2);
+    expect(result.writes[1].key).toBe(result.writes[0].key);
+  },
+);
 afterEach(() => {
   cleanup();
   clients.splice(0).forEach((client) => client.dispose());
@@ -637,6 +699,198 @@ it.each([
   },
 );
 
+it.each([false, true])(
+  "accepts archived revision-one metadata with retained content %s without accepting it as creation or suspension",
+  (retained) => {
+    const archived = archivedRecord(retained);
+    if (archived.accepted_specification_head)
+      Object.freeze(archived.accepted_specification_head);
+    Object.freeze(archived);
+    expect(validateWorkspace(archived, scope, "workspace-one")).toEqual(
+      archived,
+    );
+    expect(
+      validateWorkspacePage(
+        { items: [archived], next_cursor: null },
+        scope,
+        null,
+      ),
+    ).toEqual({ items: [archived], next_cursor: null });
+    expect(() =>
+      validateWorkspaceCreated(archived, scope, archived.name),
+    ).toThrow();
+    expect(() => workspaceSuspendCommand(archived)).toThrow();
+  },
+);
+
+it.each([
+  { tenant_id: "foreign-tenant" },
+  { application_project_id: "foreign-project" },
+  { owner_principal_id: "peer" },
+  { cloud_workspace_id: "another-workspace" },
+  { visibility: "shared" },
+  { lifecycle_revision: -1 },
+  { lifecycle_revision: 0.5 },
+  { lifecycle_revision: true },
+  { lifecycle_revision: 9007199254740992 },
+  { extra: true },
+])(
+  "keeps archived metadata bound to its private owner, identity and valid revision %j",
+  (overrides) => {
+    expect(() =>
+      validateWorkspace(
+        { ...archivedRecord(true), ...overrides },
+        scope,
+        "workspace-one",
+      ),
+    ).toThrow();
+  },
+);
+
+it.each([false, true])(
+  "shows archived metadata and retained content %s without workspace mutation controls",
+  async (retained) => {
+    const archived = archivedRecord(retained);
+    const result = await setup({
+      permissions: [
+        "project.view",
+        "project.workspaces.read",
+        "project.workspaces.write",
+        "project.workspaces.manage",
+        "project.specifications.read",
+        "project.specifications.write",
+        "project.specifications.accept",
+      ],
+      records: [archived],
+      detail: async () => json(archived),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: archived.name }));
+    const detail = await screen.findByRole("region", {
+      name: "Workspace details",
+    });
+    expect(
+      within(detail).getByRole("heading", { name: archived.name }),
+    ).toBeInTheDocument();
+    expect(within(detail).getByText("Private")).toBeInTheDocument();
+    expect(within(detail).getByText("archived")).toBeInTheDocument();
+    expect(detail.querySelector("time")).toHaveAttribute(
+      "datetime",
+      archived.created_at,
+    );
+    expect(
+      within(detail).getByText(
+        retained ? "File revision recorded" : "No file revision",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(detail).getByText(
+        retained
+          ? "Accepted specification recorded"
+          : "No accepted specification",
+      ),
+    ).toBeInTheDocument();
+    await within(detail).findByText("Membership revision 0");
+    await within(detail).findByText("Selection revision 1");
+    expect(
+      within(detail).getByRole("region", { name: "Workspace access" }),
+    ).toHaveTextContent("You — owner");
+    expect(
+      screen.queryByRole("region", { name: "Workspace files" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "Specification drafts" }),
+    ).not.toBeInTheDocument();
+    expect(within(detail).queryAllByRole("button")).toEqual([]);
+    expect(
+      result.calls.filter(
+        (path) => path.includes("/files") || path.includes("/specifications"),
+      ),
+    ).toEqual([]);
+    expect(result.writes).toHaveLength(0);
+    expect(
+      result.client.workspaceLifecycle(archived.cloud_workspace_id),
+    ).toBeNull();
+  },
+);
+
+it.each([
+  { response: "detail", lifecycleRevision: 0 },
+  { response: "detail", lifecycleRevision: 1 },
+  { response: "list", lifecycleRevision: 0 },
+  { response: "list", lifecycleRevision: 1 },
+] as const)(
+  "rejects a later active response after observing archived metadata %j",
+  async ({ response, lifecycleRevision }) => {
+    const archived = archivedRecord(true);
+    const stale = record({ lifecycle_revision: lifecycleRevision });
+    let served = archived;
+    const result = await setup({
+      permissions: [
+        "project.view",
+        "project.workspaces.read",
+        "project.workspaces.write",
+        "project.workspaces.manage",
+        "project.specifications.read",
+        "project.specifications.write",
+        "project.specifications.accept",
+      ],
+      page: async () => json({ items: [served], next_cursor: null }),
+      detail: async () => json(served),
+    });
+    const open = await screen.findByRole("button", { name: archived.name });
+    fireEvent.click(open);
+    const detail = await screen.findByRole("region", {
+      name: "Workspace details",
+    });
+    expect(within(detail).getByText("archived")).toBeInTheDocument();
+    await within(detail).findByText("Selection revision 1");
+    await waitFor(() => expect(open).toBeEnabled());
+
+    // Both are valid wire records; the learned lifecycle observation rejects
+    // the older revision and the contradictory state at the same revision.
+    expect(validateWorkspace(stale, scope, "workspace-one")).toEqual(stale);
+    served = stale;
+    fireEvent.click(
+      response === "detail"
+        ? open
+        : screen.getByRole("button", { name: "Refresh workspaces" }),
+    );
+    await screen.findByText(
+      "This workspace view is unavailable. Refresh current access to try again.",
+    );
+    expect(
+      screen.queryByRole("region", { name: "Workspace details" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "Workspace files" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Review workspace suspension" }),
+    ).not.toBeInTheDocument();
+    expect(result.writes).toHaveLength(0);
+
+    // A subsequent valid observation can restore the read-only archive view.
+    served = archived;
+    await waitFor(() => expect(open).toBeEnabled());
+    fireEvent.click(open);
+    const recovered = await screen.findByRole("region", {
+      name: "Workspace details",
+    });
+    expect(within(recovered).getByText("archived")).toBeInTheDocument();
+    expect(
+      within(recovered).getByText("File revision recorded"),
+    ).toBeInTheDocument();
+    expect(
+      within(recovered).getByText("Accepted specification recorded"),
+    ).toBeInTheDocument();
+    expect(within(recovered).queryAllByRole("button")).toEqual([]);
+    expect(result.writes).toHaveLength(0);
+    expect(
+      result.client.workspaceLifecycle(archived.cloud_workspace_id),
+    ).toBeNull();
+  },
+);
+
 it("rejects a wrong detail identity and older lifecycle or capability projections", async () => {
   let detail = record({ cloud_workspace_id: "another-workspace" });
   const result = await setup({
@@ -999,7 +1253,11 @@ it("passes independent specification permissions without requiring workspace wri
   expect(
     screen.queryByRole("button", { name: "New specification draft" }),
   ).toBeNull();
-  expect(t.calls.some((path) => path.includes("/specifications?"))).toBe(true);
+  await waitFor(() =>
+    expect(t.calls.some((path) => path.includes("/specifications?"))).toBe(
+      true,
+    ),
+  );
 });
 
 it("does not discover workspaces from specification permission alone", async () => {
@@ -1010,4 +1268,48 @@ it("does not discover workspaces from specification permission alone", async () 
     screen.queryByRole("region", { name: "Private workspaces" }),
   ).toBeNull();
   expect(t.calls.filter((path) => path.startsWith(base))).toEqual([]);
+});
+
+it("keeps workspace-specific controls distinct and resets suspension review on selection", async () => {
+  const errors = vi.spyOn(console, "error");
+  const second = record({
+    cloud_workspace_id: "workspace-two",
+    name: "Second preparation",
+  });
+  const { writes } = await setup({
+    records: [record(), second],
+    permissions: [
+      "project.view",
+      "project.workspaces.read",
+      "project.workspaces.manage",
+    ],
+    detail: async (url) =>
+      url.pathname.endsWith("/files")
+        ? json({ items: [], next_cursor: null })
+        : json(url.pathname.endsWith("workspace-two") ? second : record()),
+  });
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Private preparation" }),
+  );
+  await screen.findByRole("region", { name: "Workspace files" });
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Review workspace suspension" }),
+  );
+  await screen.findByRole("button", { name: "Confirm workspace suspension" });
+  fireEvent.click(screen.getByRole("button", { name: "Second preparation" }));
+  const detail = await screen.findByRole("region", {
+    name: "Workspace details",
+  });
+  await within(detail).findByText("Second preparation");
+  expect(
+    screen.queryByRole("button", { name: "Confirm workspace suspension" }),
+  ).toBeNull();
+  expect(
+    screen.getByRole("button", { name: "Review workspace suspension" }),
+  ).toBeVisible();
+  expect(screen.getByRole("region", { name: "Workspace files" })).toBeVisible();
+  expect(writes).toEqual([]);
+  expect(
+    errors.mock.calls.some(([message]) => String(message).includes("same key")),
+  ).toBe(false);
 });

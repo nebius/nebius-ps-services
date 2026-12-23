@@ -53,8 +53,9 @@ not a hook, performs semantic classification and repository writes.
 - Missing, stale, malformed, contended, locked, unsafe, or unavailable private
   lifecycle state produces at most a bounded advisory message.
 - Ordinary Implement publishes selected-project specs from its isolated lead;
-  authorized outside-project specs belong in the current human checkout under
-  Implement's frozen project boundary. Existing Agentic SDLC bindings keep their
+  authorized outside-project specs belong in the session’s recorded delivery
+  checkout, including an independent task worktree, under Implement’s frozen
+  project boundary. Existing Agentic SDLC bindings keep their
   own execution and recovery gates. Their lead agents use this
   owner contract for canonical spec parsing, paired publication, and receipts;
   those receipts describe project truth but never authorize workflow actions.
@@ -144,20 +145,27 @@ not a hook, performs semantic classification and repository writes.
 
 When an active workflow needs a first paired publication and either canonical
 document is absent, the coordinator invokes this owner before an authoring
-adapter. Use the owner templates to create only the missing documents, replace
-placeholders from accepted intent and inspected facts, and preserve each
-existing counterpart byte for byte. Never replace malformed or legacy specs as
-though they were absent; use their existing repair or migration path.
+adapter. Preserve an existing managed counterpart byte for byte. Route a
+malformed or legacy specification through its repair or migration path.
 
-Allocate stable evidence-backed requirement identities and at least one mapped
-draft feature where design is missing; an empty managed region is invalid. New
-design records use `status=draft` and `delivery=not-started`. State explicitly
-that context, architecture, selected/rejected options, implementation boundaries
-and validation decisions await substantive design authoring. Do not invent a
-selected design or mark it ready to satisfy a workflow gate.
+For a supplied design, preserve its selected architecture, derive measurable
+requirements from approved behavior, and map them in both directions. Use
+`import-design` with reviewed managed bodies. It returns paired candidates and
+publication preconditions. An unmanaged design keeps its original bytes
+before the appended managed region. A managed design keeps its exact bytes.
+Record unresolved decisions as draft and distinguish observed brownfield
+behavior from user intent. Publish through the existing pair transaction.
+
+Where design decisions are missing, use the owner templates and accepted
+intent to allocate stable requirements and at least one mapped draft feature.
+Use `status=draft` and `delivery=not-started` for that placeholder. Identify
+the outstanding architecture, alternatives, implementation boundaries and
+validation decisions. For an imported feature with approved decisions and
+complete acceptance criteria, record the supported readiness and assess its
+delivery separately.
 
 Publish through the paired transaction with exact current HEAD and both prior
-digests; use `absent` only for genuinely absent files. The draft pair remains
+digests; use `absent` only for genuinely absent files. A draft pair remains
 `pending` and grants no objective-impact, planning or execution authority. Return
 to the requirements adapter, which changes only requirements; the design
 adapter owns substantive design and readiness.
@@ -168,6 +176,7 @@ adapter owns substantive design and readiness.
 
 ```text
 inspect  --project-root <path>
+import-design --project-root <path> --requirements-body <path> [--design-body <path>]
 validate --project-root <path> [--output <private-path>]
 publish  --project-root <path> --requirements-candidate <path> \
   --design-candidate <path> \

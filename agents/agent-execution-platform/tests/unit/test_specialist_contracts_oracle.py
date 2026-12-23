@@ -41,6 +41,16 @@ INDICES = [
 ]
 assert len(INDICES) == 272 and len({VECTORS[i]["id"] for i in INDICES}) == 272
 WIRE = {row["id"]: row for row in CORPUS["wire_cases"]}
+# The same five positive TaskLaunch examples as the frontend oracle. Match
+# the entire frozen fixture call before supplying its synthetic limit.
+_DECISION_LAUNCH = "08e1d228074315cd40dc7b9103422a8557d500a2b443d65079ba092d56a689d1"
+CURRENT_BUDGET_CALLS = {
+    "S21-SCHEMA-26-VALID--single": _DECISION_LAUNCH,
+    "S21-ALIAS-07-launch-match--decision-advisor": _DECISION_LAUNCH,
+    "S21-ALIAS-07-launch-match--troubleshooter": "aa6f849326e3baee105a9c152cc0171ef2fe7f1dd5bc907a946d947246e4fa24",
+    "S21-ALIAS-07-launch-match--judge": "fc8c0170e215a1e2fab6cabcb22f5b49deaf90909b831b029556a7e1ebe7116a",
+    "S21-JOINS-01-binding-reference--launch_valid": _DECISION_LAUNCH,
+}
 # The historical corpus stays byte-exact. Only these two complete calls may
 # receive the current required correlation field; this is synthetic shape data,
 # not an admitted ASA command or execution authority.
@@ -63,12 +73,43 @@ ERROR_CODES = {
 MARKER = "S21_SYNTHETIC_VALUE_MUST_NOT_APPEAR"
 
 
-def current_support_value(identifier, call):
-    expected = CURRENT_SUPPORT_CALLS.get(identifier)
+def fixture_value(identifier, call, pins, kind):
+    expected = pins.get(identifier)
     actual = hashlib.sha256(json.dumps(call, separators=(",", ":")).encode()).hexdigest()
     if expected is None or actual != expected:
-        raise ValueError("Unrecognized historical support call")
-    value = deepcopy(call["value"])
+        raise ValueError(f"Unrecognized historical {kind} call")
+    return deepcopy(call["value"])
+
+
+def current_budget_value(identifier, call):
+    value = fixture_value(identifier, call, CURRENT_BUDGET_CALLS, "budget")
+    value["budget"]["max_model_calls"] = 1
+    return value
+
+
+def budget_composition_controls(identifier, call):
+    original = deepcopy(call)
+    validate = ContractRegistry().validate
+    with pytest.raises(ValueError):
+        validate("TaskLaunch", call["value"])
+    with pytest.raises(ValueError, match="Unrecognized historical budget call"):
+        current_budget_value("unrecognized-vector", call)
+    changed = deepcopy(call)
+    changed["value"]["budget"]["max_model_calls"] = 1
+    with pytest.raises(ValueError, match="Unrecognized historical budget call"):
+        current_budget_value(identifier, changed)
+    value = current_budget_value(identifier, call)
+    for bound in (0, True, 10001):
+        invalid = deepcopy(value)
+        invalid["budget"]["max_model_calls"] = bound
+        with pytest.raises(ValueError):
+            validate("TaskLaunch", invalid)
+    assert call == original
+    return value
+
+
+def current_support_value(identifier, call):
+    value = fixture_value(identifier, call, CURRENT_SUPPORT_CALLS, "support")
     value["support_case"]["admission_command_id"] = "s21-synthetic-investigate-command"
     return value
 
@@ -106,8 +147,8 @@ def binding_fixture():
 def product():
     # Missing implementation is a runtime RED after collection, never a
     # collection skip or a substituted reference implementation.
-    module = importlib.import_module("ai_support.specialist_contracts")
-    assert Path(module.__file__).resolve() == PROJECT / "src/ai_support/specialist_contracts.py"
+    module = importlib.import_module("ai_support.agents.specialist_contracts")
+    assert Path(module.__file__).resolve() == PROJECT / "src/ai_support/agents/specialist_contracts.py"
     return module
 
 
@@ -264,7 +305,9 @@ def execute_wire(index):
     row = WIRE[VECTORS[index]["id"]]
     for call in row["calls"]:
         value = deepcopy(call["value"])
-        if row["id"] in CURRENT_SUPPORT_CALLS:
+        if row["id"] in CURRENT_BUDGET_CALLS:
+            value = budget_composition_controls(row["id"], call)
+        elif row["id"] in CURRENT_SUPPORT_CALLS:
             support_composition_controls(row["id"], call)
             missing_id = deepcopy(value)
             with pytest.raises(ValueError):

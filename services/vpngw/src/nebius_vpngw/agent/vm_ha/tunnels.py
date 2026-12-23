@@ -370,7 +370,9 @@ class TunnelController(Generic[AuthorityT]):
                     )
                     release = True
                 elif pending["verb"] == "failback":
-                    release = release or candidate(policy.preferred) is Health.HEALTHY
+                    # Failback restores normal policy first. A remote peer may
+                    # withhold preferred routes until those advertisements return.
+                    release = True
             if release:
                 self.state["selected"].pop(policy.name, None)
                 self.state["reasons"][policy.name] = "restart-policy-restoration"
@@ -444,8 +446,11 @@ class TunnelController(Generic[AuthorityT]):
             raise RuntimeError(
                 "Static recovery budget is consumed; 60 seconds of continuous health is required"
             )
+        # BGP failback needs no preferred-path proof before it releases the
+        # override; completion verifies normal policy over any healthy path.
         if (
             policy.mode == "bgp"
+            and verb == "failover"
             and self.effects.observe(policy, resolved, selected=False) is not Health.HEALTHY
         ):
             raise RuntimeError("manual BGP target health is not proven")
@@ -633,6 +638,10 @@ class TunnelController(Generic[AuthorityT]):
                     policy = self.policies[op["connection"]]
                     if policy.mode == "bgp":
                         self.state["selected"].pop(policy.name, None)
+                        if op["verb"] != "release":
+                            # The manual target failed. Later restoration of
+                            # normal policy cannot report the request verified.
+                            op["result"] = "target-failed-restoring-policy"
                         op.update(verb="release", phase="activate", successes=0)
                     elif op["requested_verb"] != "automatic-recovery":
                         op.update(phase="restore", successes=0)
@@ -994,6 +1003,9 @@ class TunnelController(Generic[AuthorityT]):
                 )
             except RuntimeError:
                 observed = Health.UNKNOWN
+            if not self.effects.active(authority):
+                # Authority lost during the read cannot certify the sample.
+                observed = Health.UNKNOWN
             op["successes"] = op["successes"] + 1 if observed is Health.HEALTHY else 0
             if current_time() >= op["deadline"]:
                 op.update(phase="failed", result="unchanged-path-unverified")
@@ -1014,12 +1026,6 @@ class TunnelController(Generic[AuthorityT]):
         )
         if current_time() >= verification_deadline:
             self._expire_selection(policy)
-        if policy.mode == "bgp" and op["verb"] == "failback":
-            # A restart or delayed retry must not reuse old preferred-path proof.
-            if self.effects.candidate(policy, policy.preferred) is not Health.HEALTHY:
-                op["successes"] = 0
-                self._save()
-                return
         target = op["target"]
         if policy.mode == "bgp" and op["verb"] in {"failback", "release"}:
             target = None

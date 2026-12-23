@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 
 import pytest
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy import repair_apply, repair_ssh, vm_manager
 from nebius_vpngw.deploy.recovery import RepairInspectionFailure
@@ -40,7 +41,7 @@ def admission(monkeypatch, tmp_path):
     monkeypatch.setattr(
         manager, "discover_vm_ha_members", lambda _: {n: a for n, (_, a) in snapshot.items()}
     )
-    monkeypatch.setattr(manager, "_build_sdk_client", lambda _: object())
+    monkeypatch.setattr(manager, "_get_client", lambda: cloud_client())
     monkeypatch.setattr(
         manager,
         "_vm_ha_ssh_member_signature",

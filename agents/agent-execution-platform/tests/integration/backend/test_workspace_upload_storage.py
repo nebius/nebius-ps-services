@@ -17,6 +17,7 @@ import pytest
 from fastapi import HTTPException
 from psycopg.errors import InsufficientPrivilege, RaiseException
 from psycopg.types.json import Jsonb
+from tests.fixtures.workspace_source import accepted_scan
 from tests.integration.backend.test_agent_drafts import database as database
 from tests.integration.backend.test_cloud_workspaces import create
 from tests.integration.backend.test_cloud_workspaces import protocol as protocol
@@ -103,12 +104,23 @@ def ready(protocol, content=b"first\n", *, storage_binding_id="fixture-storage")
             "media_type": "text/markdown",
         }
         record.update(state="ready", file_id=file_id, ready_artifact=artifact)
+        scan, handle, observed = accepted_scan(service.scope, row, custody)
         service.db.execute(
             "UPDATE aep.workspace_uploads SET record=%s,file_id=%s,custody=%s,put_state='verified',"
+            "scan_intent=%s,scan_handle=%s,scan_observation=%s,"
             "scan_state='cleaned',scan_quiescent=true,writer_quiescent=true WHERE "
             + SCOPE_SQL
             + " AND upload_id=%s",
-            (Jsonb(record), file_id, Jsonb(custody), *service.scope, row["upload_id"]),
+            (
+                Jsonb(record),
+                file_id,
+                Jsonb(custody),
+                Jsonb(scan),
+                Jsonb(handle),
+                Jsonb(observed),
+                *service.scope,
+                row["upload_id"],
+            ),
         )
         return record
 

@@ -5,14 +5,15 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Any
 
 from ..apply_approval import digest
-from ..nebius.mutations import MUTATIONS
+from ..nebius import provisioning
+from ..nebius.mutations import request_method
+from ..nebius.prepared import PreparedRequest, user_data
 from .provisioning_inventory import RESOURCE_KINDS
 from .provisioning_plan import PROVISIONING_ACTIONS, Request, creation_receipt, validate_requests
 from .replacement import Journal, metadata_only
-from .replacement_cloud import effect_key, message_digest
+from .replacement_cloud import effect_key
 
 
 def requests_from_plan(plan: dict) -> tuple[Request, ...]:
@@ -61,7 +62,7 @@ def requests_from_plan(plan: dict) -> tuple[Request, ...]:
     slots = {
         r.key: PROVISIONING_ACTIONS[r.type]
         for r in requests
-        if MUTATIONS[r.type].method == "create"
+        if request_method(r.type) == "create"
     }
     for inventory in plan["inventories"]:
         if (
@@ -101,16 +102,13 @@ def requests_from_plan(plan: dict) -> tuple[Request, ...]:
             raise ValueError("Provisioning requires the exact bootstrap and trust-owner intents")
     for request in requests:
         template = request.template()
-        if (
-            request.type != "CreateRouteRequest"
-            and template.metadata.parent_id != plan["project_id"]
-        ):
+        if request.type != "CreateRouteRequest" and template.parent_id != plan["project_id"]:
             raise ValueError("Provisioning request belongs to another project")
-        if MUTATIONS[request.type].method == "update" and (
-            not template.metadata.id
-            or template.metadata.resource_version <= 0
-            or template.metadata.id not in plan["observed"]
-            or plan["observed"][template.metadata.id]["kind"] != PROVISIONING_ACTIONS[request.type]
+        if request_method(request.type) == "update" and (
+            not template.resource_id
+            or provisioning.resource_version(template) <= 0
+            or template.resource_id not in plan["observed"]
+            or plan["observed"][template.resource_id]["kind"] != PROVISIONING_ACTIONS[request.type]
         ):
             raise ValueError("Provisioning update requires an exact versioned resource")
     return requests
@@ -196,7 +194,7 @@ class ProvisioningJournal(Journal):
                     if record["status"] != "settled":
                         raise ValueError("Verified provisioning effect is unsettled")
                     recipe = requests[keys.index(label)]
-                    method = MUTATIONS[recipe.type].method
+                    method = request_method(recipe.type)
                     kind = PROVISIONING_ACTIONS[recipe.type]
                     if method == "create":
                         if not record["resource_id"]:
@@ -246,17 +244,17 @@ class ProvisioningJournal(Journal):
         }
         self.save()
 
-    def stage(self, recipe: Request, request: Any) -> None:
+    def stage(self, recipe: Request, request: PreparedRequest) -> None:
         transaction = self.state["transaction"]
         recipes = requests_from_plan(transaction["plan"])
         if recipe not in recipes or recipes.index(recipe) > len(transaction["verified"]):
             raise RuntimeError("Provisioning prerequisites are not verified")
         expected = recipe.resolve(
             self.state["bindings"],
-            bootstrap=request.spec.cloud_init_user_data if recipe.guest is not None else None,
+            bootstrap=user_data(request) if recipe.guest is not None else None,
         )
-        signature = message_digest(request)
-        if signature != message_digest(expected):
+        signature = request.sha256
+        if signature != expected.sha256:
             raise RuntimeError("Resolved provisioning request exceeds approved intent")
         previous = transaction["request_digests"].get(recipe.key)
         if previous is not None:
@@ -266,15 +264,15 @@ class ProvisioningJournal(Journal):
         transaction["request_digests"][recipe.key] = signature
         self.save()
 
-    def verified(self, recipe: Request, request: Any) -> None:
+    def verified(self, recipe: Request, request: PreparedRequest) -> None:
         transaction = self.state["transaction"]
         key = effect_key(transaction["approval"], 0, recipe.key, transaction["execution_id"])
         record = transaction["operations"][key]
-        if record["status"] != "settled" or record["request_sha256"] != message_digest(request):
+        if record["status"] != "settled" or record["request_sha256"] != request.sha256:
             raise RuntimeError("Provisioning effect is not exactly settled")
         if recipe.key in transaction["verified"]:
             return
-        if MUTATIONS[recipe.type].method == "create":
+        if request_method(recipe.type) == "create":
             self.state["bindings"][recipe.key] = creation_receipt(recipe, record, request)
         transaction["verified"].append(recipe.key)
         self.save()

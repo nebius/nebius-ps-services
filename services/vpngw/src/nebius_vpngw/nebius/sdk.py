@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import logging
 import os
-from collections.abc import Callable
-from contextlib import suppress
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,7 @@ from grpc.aio import UnaryUnaryClientInterceptor  # type: ignore[import-untyped]
 from nebius.aio.token.token import Bearer
 
 from .auth import NebiusCLIAuthenticationError, renewable_cli_access_token_credentials
+from .errors import NebiusCredentialError, is_transport_error
 from .operations import OperationIdentityError
 
 _SDK_USER_AGENT_PREFIX = "nebius-vpngw"
@@ -31,10 +33,39 @@ class _OperationIdentityInterceptor(UnaryUnaryClientInterceptor):
         return call
 
 
+def _safe_sdk_record(record: logging.LogRecord) -> bool:
+    """The SDK logs retries before translation, including raw requests and causes."""
+    if record.exc_info or record.exc_text:
+        return False
+    if record.name == "nebius.aio.request":
+        message = record.getMessage()
+        return not message.startswith("RPC Debug info:") and not (
+            message.startswith("request attempt ") and " failed with " in message
+        )
+    # Token refresh debug output can contain credential material.
+    return record.levelno >= logging.INFO
+
+
+@contextmanager
+def _credential_errors() -> Iterator[None]:
+    try:
+        yield
+    except Exception as error:
+        if not isinstance(error, (KeyError, ValueError)) and not is_transport_error(error):
+            raise
+        raise NebiusCredentialError(
+            "Nebius credentials could not be loaded", cause=error, action="authenticate"
+        ) from error
+
+
 def _sdk(**options: Any) -> Any:
     from nebius.sdk import SDK
 
-    return SDK(interceptors=[_OperationIdentityInterceptor()], **options)
+    # addFilter is idempotent for the same function, including concurrent owners.
+    for logger in ("nebius.aio.request", "nebius.aio.token.renewable", "nebius.aio.token.file"):
+        logging.getLogger(logger).addFilter(_safe_sdk_record)
+    with _credential_errors():
+        return SDK(interceptors=[_OperationIdentityInterceptor()], **options)
 
 
 def _resolved_profile_name(config_reader: Any) -> str:
@@ -55,7 +86,8 @@ def _resolved_profile_name(config_reader: Any) -> str:
 def _cli_config(profile: str | None) -> Any:
     from nebius.aio.cli_config import Config  # type: ignore
 
-    return Config(no_env=True, no_parent_id=True, profile=profile, endpoint=None)
+    with _credential_errors():
+        return Config(no_env=True, no_parent_id=True, profile=profile, endpoint=None)
 
 
 def build_operator_sdk_client(*, explicit_token: str | None) -> Any:
@@ -125,7 +157,8 @@ def build_credentials_file_sdk(*, credentials_file_name: str) -> Any:
 def read_service_account_credentials(path: Path) -> Any:
     from nebius.base.service_account.credentials_file import Reader
 
-    return Reader(path).read()
+    with _credential_errors():
+        return Reader(path).read()
 
 
 def close_sdk(client: Any) -> None:

@@ -5,7 +5,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any, TypeVar
 
-from .errors import NebiusIdentityError, nebius_request_error_code
+from . import observations
+from .errors import FailureKind, NebiusError, NebiusIdentityError, failure_kind
+from .observations import ObservedDisk, ObservedInstance
 from .policy import WORKSTATION_READ, ReadPolicy
 from .reads import (
     get_by_id,
@@ -23,13 +25,16 @@ _AUTHORITY_REQUEST_CAP_SECONDS = 10.0
 _SDK_SYNC_AUTH_CLEANUP_SECONDS = 0.2
 
 
-class ComputeReadError(RuntimeError):
+class ComputeReadError(NebiusError):
     """Failed bounded Compute read with attempt count and original cause."""
 
     def __init__(self, error: Exception | None, *, attempts: int) -> None:
-        super().__init__("Compute authority read unavailable")
+        super().__init__(
+            "Compute authority read unavailable",
+            cause=error if isinstance(error, NebiusError) else None,
+            attempts=attempts,
+        )
         self.error = error
-        self.attempts = attempts
 
 
 def retry_authority_read(
@@ -59,10 +64,17 @@ def retry_authority_read(
                         retries=1,
                     )
                 )
+            except (AssertionError, AttributeError, TypeError, NameError):
+                raise
             except Exception as error:
-                retryable = isinstance(error, TimeoutError) or nebius_request_error_code(error) in {
-                    "DEADLINE_EXCEEDED",
-                    "UNAVAILABLE",
+                kind = failure_kind(error)
+                if kind is FailureKind.NOT_FOUND:
+                    # Absence can authorize creation, so it needs a timely reply too.
+                    remaining()
+                retryable = kind in {
+                    FailureKind.LOCAL_DEADLINE,
+                    FailureKind.PROVIDER_DEADLINE,
+                    FailureKind.UNAVAILABLE,
                 }
                 if not retryable or attempts >= _AUTHORITY_ATTEMPTS:
                     raise ComputeReadError(error, attempts=attempts) from error
@@ -79,15 +91,27 @@ def retry_authority_read(
         raise ComputeReadError(error, attempts=attempts) from error
 
 
-def get_instance(sdk: Any, *, instance_id: str, policy: ReadPolicy = WORKSTATION_READ) -> Any:
+def get_instance(
+    sdk: Any,
+    *,
+    instance_id: str,
+    policy: ReadPolicy = WORKSTATION_READ,
+    retain_source: bool = False,
+    include_user_data: bool = False,
+) -> ObservedInstance:
     from nebius.api.nebius.compute.v1 import GetInstanceRequest, InstanceServiceClient
 
     request = GetInstanceRequest(id=instance_id)
-    return read_exact_id(
-        lambda options: resolve_response(InstanceServiceClient(sdk).get(request, **options)),
-        kind="Compute instance",
-        expected_id=instance_id,
-        policy=policy,
+    return observations.instance(
+        read_exact_id(
+            lambda options: resolve_response(InstanceServiceClient(sdk).get(request, **options)),
+            kind="Compute instance",
+            service_name=getattr(InstanceServiceClient, "__service_name__", None),
+            expected_id=instance_id,
+            policy=policy,
+        ),
+        retain_source=retain_source,
+        include_user_data=include_user_data,
     )
 
 
@@ -98,20 +122,28 @@ def get_instance_by_name(
     name: str,
     policy: ReadPolicy = WORKSTATION_READ,
     allow_absence: bool = True,
-) -> Any | None:
+    retain_source: bool = False,
+    include_user_data: bool = False,
+) -> ObservedInstance | None:
     from nebius.api.nebius.common.v1 import GetByNameRequest
     from nebius.api.nebius.compute.v1 import InstanceServiceClient
 
     request = GetByNameRequest(parent_id=project_id, name=name)
-    return read_exact_name(
+    found = read_exact_name(
         lambda options: resolve_response(
             InstanceServiceClient(sdk).get_by_name(request, **options)
         ),
         kind="Compute instance",
+        service_name=getattr(InstanceServiceClient, "__service_name__", None),
         project_id=project_id,
         name=name,
         policy=policy,
         allow_absence=allow_absence,
+    )
+    if found is None:
+        return None
+    return observations.instance(
+        found, retain_source=retain_source, include_user_data=include_user_data
     )
 
 
@@ -122,33 +154,38 @@ def list_instances(
     page_size: int,
     list_context: str = "Compute instance",
     policy: ReadPolicy = WORKSTATION_READ,
-) -> tuple[Any, ...]:
+) -> tuple[ObservedInstance, ...]:
     from nebius.api.nebius.compute.v1 import InstanceServiceClient, ListInstancesRequest
 
-    return list_by_parent(
-        InstanceServiceClient(sdk),
-        ListInstancesRequest,
-        parent_id=project_id,
-        page_size=page_size,
-        context=list_context,
-        policy=policy,
+    return tuple(
+        observations.instance(item)
+        for item in list_by_parent(
+            InstanceServiceClient(sdk),
+            ListInstancesRequest,
+            parent_id=project_id,
+            page_size=page_size,
+            context=list_context,
+            policy=policy,
+        )
     )
 
 
-def read_disk(service: Any, *, disk_id: str, policy: ReadPolicy) -> Any:
+def read_disk(service: Any, *, disk_id: str, policy: ReadPolicy) -> ObservedDisk:
     """Read an exact disk from an already-owned SDK service."""
     from nebius.api.nebius.compute.v1 import GetDiskRequest
 
-    return get_by_id(
-        service,
-        GetDiskRequest(id=disk_id),
-        kind="Compute disk",
-        expected_id=disk_id,
-        policy=policy,
+    return observations.disk(
+        get_by_id(
+            service,
+            GetDiskRequest(id=disk_id),
+            kind="Compute disk",
+            expected_id=disk_id,
+            policy=policy,
+        )
     )
 
 
-def get_disk(sdk: Any, *, disk_id: str, policy: ReadPolicy = WORKSTATION_READ) -> Any:
+def get_disk(sdk: Any, *, disk_id: str, policy: ReadPolicy = WORKSTATION_READ) -> ObservedDisk:
     from nebius.api.nebius.compute.v1 import DiskServiceClient
 
     return read_disk(DiskServiceClient(sdk), disk_id=disk_id, policy=policy)
@@ -156,10 +193,10 @@ def get_disk(sdk: Any, *, disk_id: str, policy: ReadPolicy = WORKSTATION_READ) -
 
 def read_disk_by_name(
     service: Any, *, project_id: str, name: str, policy: ReadPolicy
-) -> Any | None:
+) -> ObservedDisk | None:
     from nebius.api.nebius.common.v1 import GetByNameRequest
 
-    return get_by_name_or_none(
+    found = get_by_name_or_none(
         service,
         GetByNameRequest(parent_id=project_id, name=name),
         kind="Compute disk",
@@ -167,11 +204,12 @@ def read_disk_by_name(
         name=name,
         policy=policy,
     )
+    return observations.disk(found) if found is not None else None
 
 
 def get_disk_by_name(
     sdk: Any, *, project_id: str, name: str, policy: ReadPolicy = WORKSTATION_READ
-) -> Any | None:
+) -> ObservedDisk | None:
     from nebius.api.nebius.compute.v1 import DiskServiceClient
 
     return read_disk_by_name(
@@ -184,28 +222,35 @@ def get_disk_by_name(
 
 def list_disks(
     sdk: Any, *, project_id: str, policy: ReadPolicy = WORKSTATION_READ
-) -> tuple[Any, ...]:
+) -> tuple[ObservedDisk, ...]:
     from nebius.api.nebius.compute.v1 import DiskServiceClient, ListDisksRequest
 
-    return list_by_parent(
-        DiskServiceClient(sdk),
-        ListDisksRequest,
-        parent_id=project_id,
-        page_size=500,
-        context="Compute disk",
-        policy=policy,
+    return tuple(
+        observations.disk(item)
+        for item in list_by_parent(
+            DiskServiceClient(sdk),
+            ListDisksRequest,
+            parent_id=project_id,
+            page_size=500,
+            context="Compute disk",
+            policy=policy,
+        )
     )
 
 
-def get_image(sdk: Any, *, image_id: str, policy: ReadPolicy = WORKSTATION_READ) -> Any:
+def get_image(
+    sdk: Any, *, image_id: str, policy: ReadPolicy = WORKSTATION_READ
+) -> observations.ObservedImage:
     from nebius.api.nebius.compute.v1 import GetImageRequest, ImageServiceClient
 
-    return get_by_id(
-        ImageServiceClient(sdk),
-        GetImageRequest(id=image_id),
-        kind="Compute image",
-        expected_id=image_id,
-        policy=policy,
+    return observations.image(
+        get_by_id(
+            ImageServiceClient(sdk),
+            GetImageRequest(id=image_id),
+            kind="Compute image",
+            expected_id=image_id,
+            policy=policy,
+        )
     )
 
 
@@ -215,7 +260,7 @@ def get_latest_image_by_family(
     family: str,
     parent_id: str | None,
     policy: ReadPolicy = WORKSTATION_READ,
-) -> Any:
+) -> observations.ObservedImage:
     from nebius.api.nebius.compute.v1 import GetImageLatestByFamilyRequest, ImageServiceClient
 
     request = GetImageLatestByFamilyRequest(image_family=family)
@@ -223,7 +268,11 @@ def get_latest_image_by_family(
         request.parent_id = parent_id
     service = ImageServiceClient(sdk)
     image = policy.issue(
-        lambda options: resolve_response(service.get_latest_by_family(request, **options))
+        lambda options: resolve_response(service.get_latest_by_family(request, **options)),
+        kind="Compute image",
+        action="get_latest_by_family",
+        service=getattr(service, "__service_name__", None),
+        resource_id=family,
     )
     identifier = getattr(getattr(image, "metadata", None), "id", None)
     if not isinstance(identifier, str) or not identifier:
@@ -232,4 +281,4 @@ def get_latest_image_by_family(
         raise NebiusIdentityError("Compute image", "family")
     if parent_id and image.metadata.parent_id != parent_id:
         raise NebiusIdentityError("Compute image", "parent")
-    return image
+    return observations.image(image)

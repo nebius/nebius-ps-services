@@ -18,6 +18,49 @@ Jira edition or MCP implements the same fields, functions or tool names.
   search matches alone. Unknown/offsetless timestamps need a documented source
   timezone; otherwise they cannot establish interval eligibility.
 
+## Performance Feedback Handoff
+
+Only when create-document requests performance evidence, use its verified
+site, single account, timezone and inclusive start and end instants. Recheck
+the binding and apply the rules below. Do not restart the clock, substitute
+the standalone 90-day period or use the document title as a ticket filter.
+Preflight identity, issue search and read capabilities with the caller before
+enumeration. Disable viewed-history updates when the connector supports it.
+
+For this handoff only, replace standalone broad discovery with the union of
+account-specific searches for direct activity and recorded roles. Use the
+selected account even when the signed-in reader is someone else. Search all
+accessible projects within the site's supported capabilities.
+
+1. Discover changes and comments by that account, for example with
+   [updatedBy](https://support.atlassian.com/jira-software-cloud/docs/jql-functions/).
+   Use conservative query dates around the frozen interval. Search separately
+   for creation, reporter and assignee roles including supported
+   [history searches](https://support.atlassian.com/jira-software-cloud/docs/jql-fields/),
+   and applicable Participants membership. Use the start bound on updates
+   for role queries. Do not cap the issue's latest update at the report end.
+   Never substitute an unrestricted updated-ticket scan or an actor-only query.
+2. Exhaust scoped search pages, deduplicate by stable site/issue ID and
+   inspect required comment and history pages for those candidates only.
+   Apply the evidence rules below to each event before choosing the latest
+   one. Bind authored actions to the actor, role additions to the recipient
+   and explicit credit to the credited person. Check that person's exact
+   event time against both bounds. Never copy the requested ID onto a hit.
+3. Return candidates privately with the current key, title, status, verified
+   link and verified event records per the caller's contract. Include each
+   involved account, evidence kind, reference and timestamp. An empty event
+   list means no qualifying involvement was found after complete review.
+   Reconcile the distinct candidate and retained counts separately. The
+   caller selects the latest matching event for each retained ticket.
+
+Label coverage as direct activity and recorded roles. Credit only visible on
+unmatched issues or former roles unavailable to the scoped searches can be
+missed. State those limits. Preserve coverage of discovery, identities,
+applicable fields, comments and history within the selected scope. Report
+unsupported searches, missing pages and conflicting evidence explicitly.
+The caller must withhold the file on incomplete coverage or missing links.
+Do not write a file, emit a second chat table or expose a new public action.
+
 ## Capabilities, Site and Identity
 
 Discover available schemas for current identity, accessible sites, user lookup,
@@ -70,7 +113,7 @@ metadata alone do not prove absence. Unavailable/ambiguous field discovery,
 unreadable values or missing history leave participant coverage partial/unknown;
 retain rows independently proven by other evidence and state the material gap.
 
-## Candidate Discovery
+## Standalone Candidate Discovery
 
 1. Use exhaustive paginated issue search over a conservative updated-since
    boundary, including all statuses and accessible projects. Discover fields
@@ -95,6 +138,8 @@ retain rows independently proven by other evidence and state the material gap.
    broad discovery for the other involvement categories.
 5. If the connector only provides ranked/semantic search, retain proven rows
    with partial discovery coverage. Do not call relevance results exhaustive.
+
+## Pagination For Both Modes
 
 Follow each tool's actual pagination contract, including cursor, offset, totals
 and terminal markers. An embedded comment/changelog list is not automatically

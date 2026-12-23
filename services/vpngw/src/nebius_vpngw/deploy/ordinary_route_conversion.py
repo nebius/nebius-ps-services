@@ -10,16 +10,22 @@ no consumer has its vpngw-owned routes retired after every attachment
 
 from __future__ import annotations
 
-import binascii
 import ipaddress
 from copy import deepcopy
-from typing import Any
 
 from ..apply_approval import digest
-from ..nebius.mutations import MUTATIONS
-from ..nebius.network_requests import allocation_route, copy_route, create_table
+from ..nebius.network_requests import (
+    allocation_route,
+    copy_route,
+    create_table,
+    delete_route,
+    route_in_table,
+    subnet_to_table,
+)
+from ..nebius.observations import Observed, ObservedRoute
+from ..nebius.prepared import PreparedRequest, decode, review
+from ..nebius.prepared import readback_matches as prepared_readback_matches
 from .ordinary_route_ownership import GATEWAY, MANAGED, labels, snapshot
-from .replacement_cloud import message_digest
 
 # The reason of a retirement that removes vpngw's own routes from a conversion
 # source every consumer of which this plan moves. Only the reviewed workstation
@@ -232,12 +238,12 @@ def convert(
         plan.setdefault("options", {})[EMPTIED_SOURCES] = sorted(
             {source for _index, source in retiring.values()}
         )
-    for identifier, (index, _source) in sorted(retiring.items()):
+    for identifier, (index, _) in sorted(retiring.items()):
         before = plan["observed"].get(identifier)
         if before is None:
             raise RuntimeError("Route planning requires complete exact target-table inventories")
         plan["requests"]["emptied-" + identifier] = request_record(
-            MUTATIONS["DeleteRouteRequest"].new_request(id=identifier),
+            delete_route(identifier),
             before=deepcopy(before),
             reason=SOURCE_EMPTIED,
             instance_index=index,
@@ -247,23 +253,16 @@ def convert(
     return plan
 
 
-def resolve(record: dict, plan: dict, operations: dict) -> Any:
-    from google.protobuf.json_format import MessageToDict  # type: ignore[import-untyped]
-    from google.protobuf.message import DecodeError  # type: ignore[import-untyped]
-
+def resolve(record: dict, plan: dict, operations: dict) -> PreparedRequest:
     from .ordinary_route_plan import ORDINARY_ROUTE_REQUESTS
 
     try:
         if record["type"] not in ORDINARY_ROUTE_REQUESTS:
             raise ValueError("Unsupported route request type")
-        request = MUTATIONS[record["type"]].restore(record["protobuf"])
-        if (
-            message_digest(request) != record["sha256"]
-            or MessageToDict(request.__pb2_message__, preserving_proto_field_name=True)
-            != record["request"]
-        ):
+        request = decode(record["type"], record["protobuf"])
+        if request.sha256 != record["sha256"] or review(request) != record["request"]:
             raise ValueError("Request representations differ")
-    except (KeyError, TypeError, ValueError, binascii.Error, DecodeError) as error:
+    except (KeyError, TypeError, ValueError) as error:
         raise RuntimeError("Approved route request changed") from error
     source = record.get("table_source")
     if source is None:
@@ -275,21 +274,20 @@ def resolve(record: dict, plan: dict, operations: dict) -> Any:
         raise RuntimeError("Private route table has no successful exact creation receipt")
     target = creation["resource_id"]
     if record["type"] == "CreateRouteRequest":
-        request.metadata.parent_id = target
-        if "instance_index" in record:
-            request.metadata.labels = labels(
-                plan["project"],
-                plan["gateway"],
-                target,
-                request.spec.destination.cidr,
-                record["instance_index"],
-            )
-            request.metadata.name = "vpngw-" + digest([target, request.spec.destination.cidr])[:32]
-    elif record["type"] == "UpdateSubnetRequest":
-        request.spec.route_table_id = target
-    else:
-        raise RuntimeError("Invalid private-table request dependency")
-    return request
+        if "instance_index" not in record:
+            return route_in_table(request, target)
+        destination = request.facts.destination
+        return route_in_table(
+            request,
+            target,
+            labels=labels(
+                plan["project"], plan["gateway"], target, destination, record["instance_index"]
+            ),
+            name="vpngw-" + digest([target, destination])[:32],
+        )
+    if record["type"] == "UpdateSubnetRequest":
+        return subnet_to_table(request, target)
+    raise RuntimeError("Invalid private-table request dependency")
 
 
 def expected_infrastructure(plan: dict, operations: dict) -> dict:
@@ -306,30 +304,25 @@ def expected_infrastructure(plan: dict, operations: dict) -> dict:
             identifier = operation["resource_id"]
             expected["table_ids"] = sorted(set(expected["table_ids"]) | {identifier})
             expected["tables"][identifier] = {
-                "spec_sha256": message_digest(request.spec),
+                "spec_sha256": request.facts.spec_sha256,
                 "default": False,
                 "subnets": [],
             }
         elif record["type"] == "UpdateSubnetRequest":
-            identifier, target = request.metadata.id, request.spec.route_table_id
+            identifier, target = request.facts.resource_id, request.facts.route_table_id
             original = next(item for item in expected["targets"] if item["subnet_id"] == identifier)
             expected["tables"][original["table_id"]]["subnets"].remove(identifier)
             expected["tables"][target]["subnets"].append(identifier)
             expected["tables"][target]["subnets"].sort()
-            original.update(table_id=target, spec_sha256=message_digest(request.spec))
+            original.update(table_id=target, spec_sha256=request.facts.spec_sha256)
     return expected
 
 
-def readback_matches(resource: Any, request: Any) -> bool:
-    return bool(
-        resource.metadata.parent_id == request.metadata.parent_id
-        and resource.metadata.name == request.metadata.name
-        and dict(resource.metadata.labels) == dict(request.metadata.labels)
-        and message_digest(resource.spec) == message_digest(request.spec)
-    )
+def readback_matches(resource: Observed, request: PreparedRequest) -> bool:
+    return prepared_readback_matches(resource, request)
 
 
-def copy_inventory(routes: tuple[Any, ...]) -> dict:
+def copy_inventory(routes: tuple[ObservedRoute, ...]) -> dict:
 
     from .ordinary_route_plan import request_record
 

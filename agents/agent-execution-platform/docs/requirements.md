@@ -25,6 +25,23 @@ and toolchain. Static success never advances application delivery or runtime
 acceptance. Validation requires no private source folder, cloud credentials,
 archived executable or network access after dependency installation.
 
+## Delivery traceability
+
+The delivery map must account for every current design document and normative
+obligation, implementation package, phase and recovered slice. Preserve stable
+slice and criterion identities, declared dependencies, phase exits and the
+separate candidate and production qualification boundaries. Every source needs
+an explicit role; every current obligation needs an owner or a visible, scoped
+reconciliation gap. Historical definitions and completion evidence remain
+distinct from current requirements and verified delivery.
+
+Completeness checks must detect omitted or newly added documents, sections,
+contract identities, stale source bindings and unresolved mappings. A counted
+file, matching identifier or component test cannot by itself prove semantic
+coverage or full-slice completion. Missing historical definitions and unverified
+evidence must remain visible. The map must be portable without private workflow
+state and must never start an archived scheduler or authorize runtime effects.
+
 <!-- REQUIREMENT: REQ-001 status=active priority=P0 type=feature -->
 ### REQ-001: Administrator capabilities and connections
 
@@ -155,6 +172,25 @@ Judge observed outcomes against the current active passing_evidence and qualific
 
 [Native builder and storage](contracts/behavior/portable-execution-profiles.md). Apply NBUILD-01–NBUILD-08 in addition to the inherited acceptance, with exact first owners in [implementation.json](contracts/implementation.json). Design readiness does not satisfy runtime qualification.
 
+#### Explicit resource policy and continuous recovery
+
+The current signed resource policy uses schema version 2, an explicit independently
+qualified response reserve and ceiling percentage boundaries with strict rounded
+ordering. No universal byte floor or omitted-value default supplies authority.
+Every workload profile declares closed recovery rules; the policy carries a signed
+inline platform qualification declaration. Required continuous metric/condition
+proof arrays retain original receive custody and never qualify themselves.
+
+Recovery candidacy requires complete fresh continuous evidence, current independent
+authority and retained reservations. Preserve the earliest stop deadline across
+unknown samples, retry and restart; no wall-clock or polling renewal is permitted.
+A lost lease or committed stop requires original-owner reconciliation, fresh resume
+and a new admitted execution epoch. Pure results cannot dispatch or release capacity.
+
+Validate exact original schema/identity joins, independent arithmetic agreement,
+all-scope continuous coverage, conservative clock conversion, replay/CAS and retained
+stop history. Source preparation remains distinct from original-owner runtime proof.
+
 <!-- /REQUIREMENT: REQ-004 -->
 
 <!-- REQUIREMENT: REQ-005 status=active priority=P0 type=feature -->
@@ -168,6 +204,20 @@ Offer bounded specialists with independently selected model bindings and typed a
 
 - AC-005-1: Preserve every item mapped to this requirement in the [item crosswalk](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv), using the complete associated behavior and failure clauses in the [owning reference](contracts/behavior/builtin-specialist-agents.md). Other sections of that reference retain their separately mapped owners and gates.
 - AC-005-2: Execute SA-01, SA-02, SA-03, SA-04, SA-05, SA-06, SA-07, SA-08, SA-09, SA-10, SA-11, SA-12 with retained exact-candidate evidence before claiming the corresponding outcome.
+
+- AC-005-3: New mandatory-duty assignments select the exact current root,
+  reviewer and verifier revisions after acquiring their ordered head locks.
+  Retain immutable authored references and real stored authors; a historical
+  assignment never follows a newer head or grants activation or execution.
+  Current policy, authorization, revocation and custody checks still govern use.
+
+- AC-005-4: Successful model consumption retains genuine current runtime and
+  settings/cache originals. Detached process captures, synthetic capability
+  diagnostics and unavailable/null evidence cannot substitute for those originals.
+
+- AC-005-5: Current specialist input validation rejects foreign Python values
+  before invoking their methods. Published migrations retain the exact source
+  bytes and import paths used to compute their historical identities.
 
 #### Negative Criteria
 
@@ -502,7 +552,7 @@ Judge observed outcomes against the current active passing_evidence and qualific
 
 #### User Story
 
-Enforce the current 60-permission, 18-role catalog with explicit scoped assignments, typed-diff authorization and concurrent last-administrator protection.
+Enforce the current 63-permission, 18-role catalog with explicit scoped assignments, typed-diff authorization and concurrent last-administrator protection.
 
 #### Acceptance Criteria
 
@@ -580,6 +630,12 @@ Compile and verify deterministic pinned deployment plans with explicit ownership
 - AC-017-2: Execute P-41, P-42, P-43, P-44, P-45, P-46, P-47, P-48, X-36, X-37, X-38 with retained exact-candidate evidence before claiming the corresponding outcome.
 
 - AC-017-3: Install the combined ASA/AEP product through standard Helm or Flux without cxcli or a separate host installer, with exactly one release owner and the same finite product-owned migration, verification, activation and recovery operations. Preserve I-00–I-10 ordering, reconcile interrupted outcomes before retry, and qualify explicit ownership handoff; delivery readiness never grants business activation.
+
+- AC-017-4: Service SQL roles use an explicit signed application-service
+  binding, separate credentials and only their fixed owner functions. Preserve
+  original domain bindings, least privilege, current publication and catalog
+  validation; neither schema ownership nor configuration parsing grants runtime
+  authority.
 
 #### Negative Criteria
 
@@ -661,6 +717,14 @@ Judge observed outcomes against the current active passing_evidence and qualific
 
 [Cross-contract correctness](contracts/behavior/contract-consistency.md). Apply CLOSURE-01–CLOSURE-04 in addition to the inherited acceptance, with exact first owners in [implementation.json](contracts/implementation.json). Design readiness does not satisfy runtime qualification.
 
+#### Pure corpus-grant component boundary
+
+The selected five-record kernel validates bounded inert data and computes
+detached transitions. Shape validation and pure tests do not establish current
+Human permission, corpus membership, authenticated source custody, durable denial
+completeness or runtime qualification. Existing acceptance criteria and
+qualification gates remain unchanged.
+
 <!-- /REQUIREMENT: REQ-019 -->
 
 <!-- REQUIREMENT: REQ-020 status=active priority=P0 type=feature -->
@@ -674,6 +738,11 @@ Manage model connections separately from MCP; resolve trusted-purpose model bind
 
 - AC-020-1: Preserve every item mapped to this requirement in the [item crosswalk](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv), using the complete associated behavior and failure clauses in the [owning reference](contracts/behavior/model-provider-administration.md). Other sections of that reference retain their separately mapped owners and gates.
 - AC-020-2: Execute ADM-27 with retained exact-candidate evidence before claiming the corresponding outcome.
+
+- AC-020-3: Execution-process capture binds actual process generation, namespace
+  and cgroup observations to one bounded challenge and owner lifetime. Changed
+  identity, cancellation or deadline refuses the result; capture alone grants
+  neither runtime authority nor qualification.
 
 #### Negative Criteria
 
@@ -874,7 +943,7 @@ Build a signed immutable artifact closure, exact runtime profiles and ownership-
 - AC-026-2: Execute P-29, P-30, P-31, P-32, P-33, P-34, P-35, P-36, P-37, P-38, P-39, P-40 with retained exact-candidate evidence before claiming the corresponding outcome.
 
 - AC-026-3: Source distributions and their installed wheels contain every runtime-required schema; installed consumers exercise resource-dependent behavior outside the checkout.
-- AC-026-4: Canonical development setup prepares each independent locked Python and frontend/generator environment. CI exercises portable component checks; local infrastructure integration and external qualification are named separate lanes and cannot be inferred from offline success.
+- AC-026-4: Canonical development setup prepares each independent locked Python and frontend/generator environment. Each job in the AEP GitHub Actions workflow has a six-hour timeout. CI exercises portable component checks; local infrastructure integration and external qualification are named separate lanes and cannot be inferred from offline success.
 - AC-026-5: The pure deployment ownership planner normalizes rendered resources into immutable identities; rejects duplicate identities across API versions, unknown scopes, unauthorized namespaces or sites, ungranted cluster resources and conflicting observed ownership; preserves inputs and performs no filesystem, process, network or deployment effects. Offline planning never grants apply authority.
 
 - AC-026-6: Deliver one public `aep` chart for the shared ASA/AEP product, preserving logical APIs, five namespace trust boundaries, distinct workload identities and controller-owned task Pods. Keep upstream releases independent, pin public source/release inputs, retain required old worker builds and persistent resources, and complete chart/install/recovery qualification within the existing 190 slices. Defer only the optional cxcli wizard/catalog adapter until afterward; Nebius MK8s infrastructure provisioning is external and Soperator is excluded.
@@ -1262,6 +1331,13 @@ Keep immutable command streams and transactional outboxes as business authority;
   real Case/generation/binding. An investigation intent and exclusive slot are
   durable before the cross-API call; no transaction spans HTTP. Preserve exact
   retry identity, current denial barriers, old-writer reconciliation and budgets.
+
+- AC-037-4: The initial Case Jira-create profile requires a genuine applied
+  initial transition, an immutable Case-wide operation and separate current
+  service authority. Ensure holds one actual budget reservation without sending;
+  only a newly acknowledged submitted commit permits one create. Unknown or
+  replayed outcomes retain identity, accounting and bounded reconciliation;
+  neither retry nor settlement grants another create or a refund.
 
 #### Negative Criteria
 

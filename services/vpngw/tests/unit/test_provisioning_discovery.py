@@ -4,12 +4,15 @@ from unittest.mock import Mock
 import pytest
 from nebius.api.nebius.common.v1 import ResourceMetadata
 from nebius.api.nebius.vpc import v1 as vpc
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.config_loader import GatewayGroupSpec
 from nebius_vpngw.deploy.provisioning_discovery import foundation
 from nebius_vpngw.deploy.provisioning_journal import requests_from_plan
 from nebius_vpngw.deploy.vm_manager import VMManager
+from nebius_vpngw.nebius import observations
 from nebius_vpngw.nebius.network_requests import create_default_route, create_subnet
+from nebius_vpngw.nebius.prepared import message
 
 
 def meta(identifier, name=None):
@@ -28,22 +31,33 @@ def fixtures(monkeypatch):
         vm_spec={},
         subnet={"name": "gateway-subnet", "cidr": "192.0.2.0/24"},
     )
-    network = vpc.Network(metadata=meta("network-a"))
+    network = observations.network(vpc.Network(metadata=meta("network-a")), retain_source=True)
     pool = vpc.Pool(
         metadata=meta("pool-a"), spec=vpc.PoolSpec(cidrs=[vpc.PoolCidr(cidr="192.0.2.0/24")])
     )
     state = {"subnets": [], "table": None, "routes": [], "pool": pool}
-    manager._resolve_gateway_network = Mock(
-        return_value=(network, "network-a", "network", object())
+    manager._resolve_gateway_network = Mock(return_value=(network, "network-a", "network"))
+    manager._get_network_private_pools = Mock(
+        side_effect=lambda *a, **kw: [
+            ("pool-a", observations.pool(state["pool"], retain_source=True))
+        ]
     )
-    manager._get_network_private_pools = Mock(return_value=[("pool-a", pool)])
     manager._find_gateway_subnet = Mock(
         side_effect=lambda *a, **kw: next(
-            (s for s in state["subnets"] if s.metadata.name == "gateway-subnet"), None
+            (
+                observations.subnet(s, retain_source=True)
+                for s in state["subnets"]
+                if s.metadata.name == "gateway-subnet"
+            ),
+            None,
         )
     )
-    manager._strict_route_table_by_id = Mock(side_effect=lambda *a: state["table"])
-    manager._strict_route_table_by_name = Mock(side_effect=lambda *a: state["table"])
+
+    def table(*_args: object) -> object:
+        return None if state["table"] is None else observations.route_table(state["table"])
+
+    manager._strict_route_table_by_id = Mock(side_effect=table)
+    manager._strict_route_table_by_name = Mock(side_effect=table)
     manager._get_client = Mock(side_effect=AssertionError("planning created another SDK"))
     manager._ensure_network_pool_contains_cidr = Mock(
         side_effect=AssertionError("planning mutated a pool")
@@ -56,7 +70,11 @@ def fixtures(monkeypatch):
     monkeypatch.setattr(
         provisioning_discovery,
         "inventory",
-        lambda sdk, kind, parent: tuple(state["subnets" if kind == "subnet" else "routes"]),
+        lambda sdk, kind, parent: (
+            tuple(observations.subnet(s, retain_source=True) for s in state["subnets"])
+            if kind == "subnet"
+            else tuple(observations.route(r, retain_source=True) for r in state["routes"])
+        ),
     )
     monkeypatch.setattr(
         vpc,
@@ -70,7 +88,7 @@ def fixtures(monkeypatch):
 
 def test_fresh_network_plan_has_typed_ordered_references_and_no_mutations(monkeypatch):
     manager, spec, _ = fixtures(monkeypatch)
-    result = foundation(manager, object(), spec)
+    result = foundation(manager, cloud_client(), spec)
     assert [r.type for r in result.requests] == [
         "CreateRouteTableRequest",
         "CreateRouteRequest",
@@ -78,7 +96,7 @@ def test_fresh_network_plan_has_typed_ordered_references_and_no_mutations(monkey
     ]
     assert result.subnet == "@gateway-subnet"
     assert result.requests[-1].references[0].slot == "gateway-table"
-    assert result.requests[-1].template().spec.route_table_id == "@gateway-table"
+    assert message(result.requests[-1].template()).spec.route_table_id == "@gateway-table"
     assert set(result.observed) == {"network-a", "pool-a"}
     assert result.inventories == [
         {"kind": "subnet", "parent": "network-a", "ids": []},
@@ -101,8 +119,8 @@ def test_pool_extension_is_frozen_full_copy_before_any_creation(monkeypatch):
     manager, spec, state = fixtures(monkeypatch)
     state["pool"].spec.cidrs = [vpc.PoolCidr(cidr="198.51.100.0/24")]
     state["pool"].metadata.labels = {"operator": "preserved"}
-    result = foundation(manager, object(), spec)
-    request = result.requests[0].template()
+    result = foundation(manager, cloud_client(), spec)
+    request = message(result.requests[0].template())
     assert result.requests[0].type == "UpdatePoolRequest"
     assert request.metadata.resource_version == 3
     assert dict(request.metadata.labels) == {"operator": "preserved"}
@@ -111,29 +129,29 @@ def test_pool_extension_is_frozen_full_copy_before_any_creation(monkeypatch):
 
 def test_existing_exact_network_is_observation_only_and_has_no_creation_ownership(monkeypatch):
     manager, spec, state = fixtures(monkeypatch)
-    request = create_subnet("project-a", "gateway-subnet", "network-a", "192.0.2.0/24")
+    request = message(create_subnet("project-a", "gateway-subnet", "network-a", "192.0.2.0/24"))
     request.spec.route_table_id = "table-a"
     state["subnets"] = [vpc.Subnet(metadata=meta("subnet-a", "gateway-subnet"), spec=request.spec)]
     state["table"] = vpc.RouteTable(
         metadata=meta("table-a"), spec=vpc.RouteTableSpec(network_id="network-a")
     )
-    route = create_default_route("table-a")
+    route = message(create_default_route("table-a"))
     route.metadata.id = "route-a"
     route.metadata.resource_version = 4
     state["routes"] = [vpc.Route(metadata=route.metadata, spec=route.spec)]
-    result = foundation(manager, object(), spec)
+    result = foundation(manager, cloud_client(), spec)
     assert result.requests == () and result.subnet == "subnet-a"
     assert set(result.observed) == {"network-a", "subnet-a", "table-a", "route-a"}
 
 
 def test_network_overlap_stops_before_any_plan_can_be_executed(monkeypatch):
     manager, spec, state = fixtures(monkeypatch)
-    request = create_subnet("project-a", "other-subnet", "network-a", "192.0.2.0/25")
+    request = message(create_subnet("project-a", "other-subnet", "network-a", "192.0.2.0/25"))
     state["subnets"] = [
         vpc.Subnet(metadata=meta("subnet-other", "other-subnet"), spec=request.spec)
     ]
     with pytest.raises(RuntimeError, match="overlaps"):
-        foundation(manager, object(), spec)
+        foundation(manager, cloud_client(), spec)
 
 
 @pytest.mark.parametrize("count,groups", [(1, ()), (2, ("group-a", "group-b"))])
@@ -166,18 +184,18 @@ def test_member_plan_binds_image_allocations_disk_and_multiple_groups_without_pr
 
     def read(sdk, kind, identifier):
         if kind == "image":
-            return image
+            return observations.image(image)
         group = vpc.SecurityGroup(
             metadata=meta(identifier), spec=vpc.SecurityGroupSpec(network_id="network-a")
         )
         group.status.state = "READY"
         group.status.default = not groups
-        return group
+        return observations.security_group(group, retain_source=True)
 
     monkeypatch.setattr(provisioning_discovery, "read", read)
     result = provisioning_discovery.resources(
         manager,
-        object(),
+        cloud_client(),
         spec,
         tuple(range(count)),
         configuration_sha256="a" * 64,
@@ -188,9 +206,9 @@ def test_member_plan_binds_image_allocations_disk_and_multiple_groups_without_pr
         },
     )
     if retained:
-        original = next(
-            r for r in requests_from_plan(result) if r.key == "disk:gateway-0"
-        ).template()
+        original = message(
+            next(r for r in requests_from_plan(result) if r.key == "disk:gateway-0").template()
+        )
         owned = compute.Disk(
             metadata=meta("retained-disk", original.metadata.name), spec=original.spec
         )
@@ -205,13 +223,13 @@ def test_member_plan_binds_image_allocations_disk_and_multiple_groups_without_pr
         disk.get_by_name.side_effect = current
         result = provisioning_discovery.resources(
             manager,
-            object(),
+            cloud_client(),
             spec,
             tuple(range(count)),
             configuration_sha256="e" * 64,
             artifact_sha256="b" * 64,
             bootstraps=result["bootstraps"],
-            retained_disks={owned.metadata.name: owned},
+            retained_disks={owned.metadata.name: observations.disk(owned)},
         )
         assert result["observed"]["retained-disk"]["kind"] == "disk"
     planned = requests_from_plan(result)
@@ -219,7 +237,7 @@ def test_member_plan_binds_image_allocations_disk_and_multiple_groups_without_pr
     for index in range(count):
         guest = f"gateway-{index}"
         candidate = next(r for r in planned if r.guest == guest)
-        request = candidate.template()
+        request = message(candidate.template())
         nic = request.spec.network_interfaces[0]
         assert tuple(group.id for group in nic.security_groups) == groups
         assert request.spec.boot_disk.existing_disk.id == (
@@ -231,7 +249,7 @@ def test_member_plan_binds_image_allocations_disk_and_multiple_groups_without_pr
         if retained and index == 0:
             assert not any(r.key == "disk:" + guest for r in planned)
         else:
-            boot = next(r for r in planned if r.key == "disk:" + guest).template()
+            boot = message(next(r for r in planned if r.key == "disk:" + guest).template())
             assert boot.spec.source_image_id == "frozen-image"
     assert manager._resolve_boot_image_id.call_count == 1 + retained
     assert disk.get_by_name.call_count == count * (1 + retained)

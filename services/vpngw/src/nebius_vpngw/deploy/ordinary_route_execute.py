@@ -8,9 +8,9 @@ from typing import Any
 
 from ..apply_approval import digest
 from ..nebius.identities import CloudOperationId
-from ..nebius.mutations import MUTATIONS
-from ..nebius.operations import ResourceOperations
-from ..nebius.vpc import route_is_redistributed
+from ..nebius.operations import ListedOperation, ResourceOperations
+from ..nebius.prepared import PreparedRequest
+from ..nebius.services import CloudServices
 from .ordinary_route_conversion import (
     EMPTIED_SOURCES,
     expected_infrastructure,
@@ -24,7 +24,6 @@ from .replacement_cloud import (
     CONVERSION_TERMINAL,
     Cloud,
     CloudOperationRejected,
-    message_digest,
     typed_conversion_rejection,
 )
 from .vm_ha_cloud import vm_ha_request_kwargs
@@ -86,7 +85,7 @@ def _admit_emptied_retirement(
         binding is None
         or binding["snapshot"] != wanted["before"]
         or binding["instance_index"] != wanted["instance_index"]
-        or route_is_redistributed(route)
+        or route.redistributed
     ):
         raise RuntimeError("Route retirement requires its exact ledger ownership")
 
@@ -94,13 +93,15 @@ def _admit_emptied_retirement(
 def _platform_routes(observation: dict, table: str) -> set[tuple[str, str]]:
     """(destination, next hop digest) of every redistributed route ``table`` holds now."""
     return {
-        (str(route.spec.destination.cidr), message_digest(route.spec.next_hop))
+        (route.destination, route.next_hop_sha256)
         for route in observation["routes"].get(table, ())
-        if route_is_redistributed(route)
+        if route.redistributed
     }
 
 
-def _require_copy_populated(plan: dict, request: Any, observe: Callable[[], dict]) -> None:
+def _require_copy_populated(
+    plan: dict, request: PreparedRequest, observe: Callable[[], dict]
+) -> None:
     """Attach a subnet to its private copy only once the copy holds the source's platform routes.
 
     The platform adds the network's redistributed routes to a new table on its
@@ -109,7 +110,7 @@ def _require_copy_populated(plan: dict, request: Any, observe: Callable[[], dict
     subnet. Refused before the submission, with nothing journaled as
     terminal: the next apply resumes and attaches once the copy holds them.
     """
-    subnet = str(request.metadata.id)
+    subnet = request.resource_id
     record = next(
         (
             item
@@ -125,14 +126,14 @@ def _require_copy_populated(plan: dict, request: Any, observe: Callable[[], dict
     source = plan["requests"][table_label(record["table_source"])]["source"]
     observation = observe()
     if not _platform_routes(observation, source) <= _platform_routes(
-        observation, str(request.spec.route_table_id)
+        observation, request.facts.route_table_id
     ):
         from .recovery import RouteConversionBlocked
 
         raise RouteConversionBlocked("private-copy-incomplete", executing=True)
 
 
-def request_from_record(record: dict) -> Any:
+def request_from_record(record: dict) -> PreparedRequest:
     return resolve(record, {}, {})
 
 
@@ -177,7 +178,7 @@ def _inventory(
     for table, routes in observation["routes"].items():
         destinations = set()
         for route in routes:
-            if table in copies and route_is_redistributed(route):
+            if table in copies and route.redistributed:
                 continue
             item = snapshot(route)
             if (
@@ -213,7 +214,9 @@ def _lost_creation(operation: dict) -> bool:
     )
 
 
-def _creation_operations(operations: ResourceOperations, identifier: str) -> tuple[Any, ...]:
+def _creation_operations(
+    operations: ResourceOperations, identifier: str
+) -> tuple[ListedOperation, ...]:
     """Every operation the platform lists for route ``identifier``, all pages or nothing."""
     return operations.list_for_resource(
         identifier,
@@ -254,26 +257,25 @@ def recover_lost_creations(cloud: Cloud, plan: dict, current: dict[str, Any]) ->
             route_operations = cloud.services.operations.for_resource("CreateRouteRequest")
         creations = []
         for item in _creation_operations(route_operations, identifier):
-            raw = getattr(item, "__pb2_message__", item)
-            created = MUTATIONS["CreateRouteRequest"].new_request()
-            if raw.request.Unpack(created.__pb2_message__):
-                creations.append((raw, created))
+            request_sha256 = item.request_sha256("CreateRouteRequest")
+            if request_sha256 is not None:
+                creations.append((item, request_sha256))
         if len(creations) != 1:
             continue
-        ((raw, created),) = creations
+        ((listed, request_sha256),) = creations
         if (
-            not raw.id
-            or raw.resource_id != identifier
-            or message_digest(created) != operation["request_sha256"]
+            not listed.id
+            or listed.resource_id != identifier
+            or request_sha256 != operation["request_sha256"]
         ):
             continue
-        if not raw.HasField("status"):
+        if not listed.terminal:
             raise RuntimeError("Lost route creation is still settling")
-        if raw.status.code != 0:
+        if listed.status_code != 0:
             continue
         # The listed operation becomes the ledger's creation identity: admit it
         # only through the same validation as an accepted submission.
-        accepted_id = CloudOperationId(raw.id)
+        accepted_id = CloudOperationId(listed.id)
         operation.update(
             status="settled", cloud_operation_id=str(accepted_id), resource_id=identifier
         )
@@ -281,7 +283,7 @@ def recover_lost_creations(cloud: Cloud, plan: dict, current: dict[str, Any]) ->
         cloud.journal.save()
 
 
-def _name_held_by_observed_table(sdk: Any, journal: RouteJournal, key: str) -> bool:
+def _name_held_by_observed_table(services: CloudServices, journal: RouteJournal, key: str) -> bool:
     """A table creation refused ALREADY_EXISTS whose name a table the plan observed holds.
 
     That is a plan frozen before copies were named per conversion, refused for
@@ -297,7 +299,9 @@ def _name_held_by_observed_table(sdk: Any, journal: RouteJournal, key: str) -> b
     from .ordinary_route_settlement import name_held_before
 
     try:
-        return name_held_before(sdk, {"plan": transaction["plan"], "operations": {key: record}})
+        return name_held_before(
+            services, {"plan": transaction["plan"], "operations": {key: record}}
+        )
     except Exception:
         return True
 
@@ -312,7 +316,7 @@ def _admit(
         verify_ha_conversion(plan["ha_conversion"])
     from .enforced_predecessors import verify_restoration
 
-    verify_restoration(cloud.sdk, plan)
+    verify_restoration(cloud.services, plan)
     operations = deepcopy(cloud.records)
     # An uncertain subnet CAS may already be visible. It still requires its
     # authoritative receipt; this projection only permits exact replay after
@@ -327,7 +331,7 @@ def _admit(
                 raise RuntimeError("Unsettled route operation blocks a new effect")
             if operation["request_type"] == "UpdateSubnetRequest":
                 request = resolve(plan["requests"][operation["label"]], plan, operations)
-                subnet = observation["subnet_resources"][request.metadata.id]
+                subnet = observation["subnet_resources"][request.resource_id]
                 if readback_matches(subnet, request):
                     operation["status"] = "settled"
     infrastructure = expected_infrastructure(plan, operations)
@@ -353,13 +357,13 @@ def _admit(
                     if matches:
                         item = snapshot(matches[0])
                         expected[item["id"]] = item
-                elif wanted["type"] == "DeleteRouteRequest" and request.id not in actual:
-                    expected.pop(request.id, None)
+                elif wanted["type"] == "DeleteRouteRequest" and request.resource_id not in actual:
+                    expected.pop(request.resource_id, None)
             continue
         wanted = plan["requests"][operation["label"]]
         request = resolve(wanted, plan, operations)
         if wanted["type"] == "DeleteRouteRequest":
-            expected.pop(request.id, None)
+            expected.pop(request.resource_id, None)
         elif wanted["type"] == "CreateRouteRequest":
             identifier = operation["resource_id"]
             route = actual.get(identifier)
@@ -371,7 +375,7 @@ def _admit(
             if table is None or not readback_matches(table, request):
                 raise RuntimeError("Created route table has no exact independent readback")
         elif wanted["type"] == "UpdateSubnetRequest":
-            subnet = observation["subnet_resources"].get(request.metadata.id)
+            subnet = observation["subnet_resources"].get(request.resource_id)
             if subnet is None or not readback_matches(subnet, request):
                 raise RuntimeError("Subnet attachment differs from its exact approved request")
     if {identifier: snapshot(route) for identifier, route in actual.items()} != expected:
@@ -380,7 +384,7 @@ def _admit(
 
 
 def execute(
-    sdk: Any,
+    services: CloudServices,
     journal: RouteJournal,
     plan: dict,
     *,
@@ -401,7 +405,7 @@ def execute(
         # republishing it or creating a second cloud operation namespace.
         assert previous is not None
         journal.state = previous
-        _admit(Cloud(sdk, journal), plan, observe)
+        _admit(Cloud(services, journal), plan, observe)
         return
     if not plan["requests"] and not plan["absent"]:
         # No lock directory, journal publication or cloud mutation for no-op.
@@ -429,15 +433,15 @@ def execute(
             if retires_emptied_source(record)
         }
 
-        def admit(request: Any) -> None:
+        def admit(request: PreparedRequest) -> None:
             if admit_request is not None:
                 admit_request(request)
-            if type(request).__name__ == "UpdateSubnetRequest":
+            if request.request_type == "UpdateSubnetRequest":
                 _require_copy_populated(plan, request, observe)
                 return
-            if type(request).__name__ != "DeleteRouteRequest":
+            if request.request_type != "DeleteRouteRequest":
                 return
-            wanted = emptied.get(str(request.id))
+            wanted = emptied.get(request.resource_id)
             if wanted is None:
                 return
             # Route deletion has no provider precondition, and the caller's
@@ -454,7 +458,7 @@ def execute(
         # a plan without one keeps the cloud's own classification.
         conversion = bool(plan.get("conversions"))
         cloud = Cloud(
-            sdk,
+            services,
             journal,
             admit_request=admit,
             terminal_rejections=CONVERSION_TERMINAL if conversion else None,
@@ -517,12 +521,12 @@ def execute(
             request = resolve(wanted, plan, cloud.records)
             if operation is None:
                 if wanted["type"] == "DeleteRouteRequest":
-                    route = actual.get(request.id)
+                    route = actual.get(request.resource_id)
                     if route is None or snapshot(route) != wanted["before"]:
                         raise RuntimeError("Route retirement requires its exact current object")
                     if wanted.get("covered_by") and not any(
-                        current.metadata.parent_id == wanted["before"]["parent_id"]
-                        and current.spec.destination.cidr == wanted["covered_by"]
+                        current.parent_id == wanted["before"]["parent_id"]
+                        and current.destination == wanted["covered_by"]
                         and allocation_id(current)
                         == plan["allocations"][str(wanted["instance_index"])]
                         for current in actual.values()
@@ -533,16 +537,13 @@ def execute(
                     if retires_emptied_source(wanted):
                         _admit_emptied_retirement(journal, plan, cloud.records, wanted, route)
                 elif wanted["type"] == "UpdateSubnetRequest":
-                    observed_subnet = observe()["subnet_resources"][request.metadata.id]
-                    if (
-                        observed_subnet.metadata.resource_version
-                        != request.metadata.resource_version
-                    ):
+                    observed_subnet = observe()["subnet_resources"][request.resource_id]
+                    if observed_subnet.resource_version != request.facts.resource_version:
                         raise RuntimeError("Subnet changed before private-table attachment")
                 try:
                     cloud.mutate(label, request)
                 except CloudOperationRejected:
-                    if conversion and not _name_held_by_observed_table(sdk, journal, key):
+                    if conversion and not _name_held_by_observed_table(services, journal, key):
                         typed_conversion_rejection(journal, key)
                     raise
                 actual = _admit(cloud, plan, observe)
@@ -550,9 +551,9 @@ def execute(
                 identifier = cloud.records[key]["resource_id"]
                 journal.created(cloud, label, actual[identifier], index=wanted["instance_index"])
             elif wanted["type"] == "DeleteRouteRequest":
-                if request.id in actual:
+                if request.resource_id in actual:
                     raise RuntimeError("Retired route is still present")
-                journal.state["bindings"].pop(request.id, None)
+                journal.state["bindings"].pop(request.resource_id, None)
             if label not in journal.state["transaction"]["verified"]:
                 journal.state["transaction"]["verified"].append(label)
                 journal.save()

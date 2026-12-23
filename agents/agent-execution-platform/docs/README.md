@@ -14,6 +14,8 @@ current implementation handoff; see the closure and validation reports below.
 - [Design](design.md): architecture and 46 mapped feature records.
 - [Implementation plan](implementation-plan.md): ordered packages and evidence
   gates.
+- [Design and delivery map](development/delivery-map.md): complete document
+  inventory, recovered 190-slice graph, current ownership and explicit gaps.
 - [Local foundation](development/foundation.md): implemented behavior, checks and
   limits.
 - [Active contracts](contracts/README.md): one normative machine/behavior contract

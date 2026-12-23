@@ -21,13 +21,22 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Literal, cast
+from typing import Any, Literal, TypeVar
 
+from . import observations
 from .errors import (
     NebiusIdentityError,
     NebiusReadUnavailable,
     NetworkResolutionError,
     WorkloadProjectError,
+)
+from .observations import (
+    Observed,
+    ObservedNetwork,
+    ObservedPool,
+    ObservedRoute,
+    ObservedRouteTable,
+    ObservedSubnet,
 )
 from .pagination import EvidencePage, collect_nebius_pages, nebius_resource_id
 from .policy import WORKSTATION_READ, ReadPolicy
@@ -40,19 +49,13 @@ from .reads import (
     resolve_response,
 )
 
-if TYPE_CHECKING:
-    from nebius.api.nebius.vpc.v1 import Route as Route
-    from nebius.api.nebius.vpc.v1 import Subnet as Subnet
-
-
 DEFAULT_NETWORK_NAME = "default-network"
-_ROUTE_STATUS_TYPE_FIELD = 3
-_ROUTE_STATUS_REDISTRIBUTED = 2
+_Observed = TypeVar("_Observed")
 
 
 def exact_or_none(
-    read: Callable[..., Any], sdk: Any, *, policy: ReadPolicy, **identity: str
-) -> Any:
+    read: Callable[..., _Observed], *, policy: ReadPolicy, **identity: str
+) -> _Observed | None:
     """Run one exact read; return ``None`` when the object's identity mismatched.
 
     The caller then raises its own message outside any handler, so no package
@@ -60,7 +63,7 @@ def exact_or_none(
     """
 
     try:
-        return read(sdk, policy=policy, **identity)
+        return read(policy=policy, **identity)
     except NebiusIdentityError:
         return None
 
@@ -70,79 +73,139 @@ def get_network(
     *,
     network_id: str,
     policy: ReadPolicy = WORKSTATION_READ,
-) -> Any:
-    """Read one network by id and prove the returned id matches."""
+    retain_source: bool = False,
+) -> ObservedNetwork:
+    """Read one network by id and prove the returned id matches.
+
+    ``retain_source`` keeps the exact read for a support export.
+    """
 
     from nebius.api.nebius.vpc.v1 import GetNetworkRequest, NetworkServiceClient
 
-    return get_by_id(
-        NetworkServiceClient(sdk),
-        GetNetworkRequest(id=network_id),
-        kind="Network",
-        expected_id=network_id,
-        policy=policy,
+    return observations.network(
+        get_by_id(
+            NetworkServiceClient(sdk),
+            GetNetworkRequest(id=network_id),
+            kind="Network",
+            expected_id=network_id,
+            policy=policy,
+        ),
+        retain_source=retain_source,
     )
 
 
-def get_pool(sdk: Any, *, pool_id: str, policy: ReadPolicy = WORKSTATION_READ) -> Any:
-    """Read one pool by id and prove the returned id matches."""
+def get_pool(
+    sdk: Any,
+    *,
+    pool_id: str,
+    policy: ReadPolicy = WORKSTATION_READ,
+    retain_source: bool = False,
+) -> ObservedPool:
+    """Read one pool by id and prove the returned id matches.
+
+    ``retain_source`` keeps the exact read for a same-read pool update.
+    """
 
     from nebius.api.nebius.vpc.v1 import GetPoolRequest, PoolServiceClient
 
-    return get_by_id(
-        PoolServiceClient(sdk),
-        GetPoolRequest(id=pool_id),
-        kind="Pool",
-        expected_id=pool_id,
-        policy=policy,
+    return observations.pool(
+        get_by_id(
+            PoolServiceClient(sdk),
+            GetPoolRequest(id=pool_id),
+            kind="Pool",
+            expected_id=pool_id,
+            policy=policy,
+        ),
+        retain_source=retain_source,
     )
 
 
-def get_subnet(sdk: Any, *, subnet_id: str, policy: ReadPolicy = WORKSTATION_READ) -> Any:
-    """Read one subnet by id and prove the returned id matches."""
+def get_subnet(
+    sdk: Any,
+    *,
+    subnet_id: str,
+    policy: ReadPolicy = WORKSTATION_READ,
+    retain_source: bool = False,
+) -> ObservedSubnet:
+    """Read one subnet by id and prove the returned id matches.
+
+    ``retain_source`` keeps the exact read for a same-read subnet update or
+    a support export.
+    """
 
     from nebius.api.nebius.vpc.v1 import GetSubnetRequest, SubnetServiceClient
 
-    return get_by_id(
-        SubnetServiceClient(sdk),
-        GetSubnetRequest(id=subnet_id),
-        kind="Subnet",
-        expected_id=subnet_id,
-        policy=policy,
+    return observations.subnet(
+        get_by_id(
+            SubnetServiceClient(sdk),
+            GetSubnetRequest(id=subnet_id),
+            kind="Subnet",
+            expected_id=subnet_id,
+            policy=policy,
+        ),
+        retain_source=retain_source,
     )
 
 
-def get_route_table(sdk: Any, *, route_table_id: str, policy: ReadPolicy = WORKSTATION_READ) -> Any:
-    """Read one route table by id and prove the returned id matches."""
+def get_route_table(
+    sdk: Any,
+    *,
+    route_table_id: str,
+    policy: ReadPolicy = WORKSTATION_READ,
+    retain_source: bool = False,
+) -> ObservedRouteTable:
+    """Read one route table by id and prove the returned id matches.
+
+    ``retain_source`` keeps the exact read for a support export.
+    """
 
     from nebius.api.nebius.vpc.v1 import GetRouteTableRequest, RouteTableServiceClient
 
-    return get_by_id(
-        RouteTableServiceClient(sdk),
-        GetRouteTableRequest(id=route_table_id),
-        kind="Route table",
-        expected_id=route_table_id,
-        policy=policy,
+    return observations.route_table(
+        get_by_id(
+            RouteTableServiceClient(sdk),
+            GetRouteTableRequest(id=route_table_id),
+            kind="Route table",
+            expected_id=route_table_id,
+            policy=policy,
+        ),
+        retain_source=retain_source,
     )
 
 
-def get_route(sdk: Any, *, route_id: str, policy: ReadPolicy = WORKSTATION_READ) -> Any:
-    """Read one route by id and prove the returned id matches."""
+def get_route(
+    sdk: Any,
+    *,
+    route_id: str,
+    policy: ReadPolicy = WORKSTATION_READ,
+    retain_source: bool = False,
+) -> ObservedRoute:
+    """Read one route by id and prove the returned id matches.
+
+    ``retain_source`` keeps the exact read for a copy or restoration.
+    """
 
     from nebius.api.nebius.vpc.v1 import RouteServiceClient
 
-    return read_route(RouteServiceClient(sdk), route_id=route_id, policy=policy)
+    return read_route(
+        RouteServiceClient(sdk), route_id=route_id, policy=policy, retain_source=retain_source
+    )
 
 
-def read_route(service: Any, *, route_id: str, policy: ReadPolicy) -> Any:
+def read_route(
+    service: Any, *, route_id: str, policy: ReadPolicy, retain_source: bool = False
+) -> ObservedRoute:
     from nebius.api.nebius.vpc.v1 import GetRouteRequest
 
-    return get_by_id(
-        service,
-        GetRouteRequest(id=route_id),
-        kind="Route",
-        expected_id=route_id,
-        policy=policy,
+    return observations.route(
+        get_by_id(
+            service,
+            GetRouteRequest(id=route_id),
+            kind="Route",
+            expected_id=route_id,
+            policy=policy,
+        ),
+        retain_source=retain_source,
     )
 
 
@@ -163,7 +226,7 @@ VPC_OBJECT_KINDS = frozenset(_VPC_OBJECT_READS)
 
 def get_vpc_object(
     sdk: Any, kind: str, identifier: str, *, policy: ReadPolicy = WORKSTATION_READ
-) -> Any:
+) -> Observed:
     """Read one VPC object by its provisioning kind name and id, exactly.
 
     ``kind`` is one of ``VPC_OBJECT_KINDS`` (``"network"``, ``"pool"``,
@@ -184,12 +247,12 @@ def get_network_by_name(
     project_id: str,
     name: str,
     policy: ReadPolicy = WORKSTATION_READ,
-) -> Any | None:
+) -> ObservedNetwork | None:
     """Read one project network by name; ``None`` when it does not exist."""
 
     from nebius.api.nebius.vpc.v1 import GetNetworkByNameRequest, NetworkServiceClient
 
-    return get_by_name_or_none(
+    found = get_by_name_or_none(
         NetworkServiceClient(sdk),
         GetNetworkByNameRequest(parent_id=project_id, name=name),
         kind="Network",
@@ -197,6 +260,7 @@ def get_network_by_name(
         name=name,
         policy=policy,
     )
+    return observations.network(found) if found is not None else None
 
 
 def list_networks(
@@ -205,7 +269,7 @@ def list_networks(
     project_id: str,
     list_context: str = "Network",
     policy: ReadPolicy = WORKSTATION_READ,
-) -> tuple[Any, ...]:
+) -> tuple[ObservedNetwork, ...]:
     """Read every network in one project.
 
     ``list_context`` is the fixed safe label of a pagination failure's
@@ -214,12 +278,15 @@ def list_networks(
 
     from nebius.api.nebius.vpc.v1 import ListNetworksRequest, NetworkServiceClient
 
-    return list_by_parent(
-        NetworkServiceClient(sdk),
-        ListNetworksRequest,
-        parent_id=project_id,
-        context=list_context,
-        policy=policy,
+    return tuple(
+        observations.network(item)
+        for item in list_by_parent(
+            NetworkServiceClient(sdk),
+            ListNetworksRequest,
+            parent_id=project_id,
+            context=list_context,
+            policy=policy,
+        )
     )
 
 
@@ -229,12 +296,13 @@ def get_subnet_by_name(
     project_id: str,
     name: str,
     policy: ReadPolicy = WORKSTATION_READ,
-) -> Any | None:
+    retain_source: bool = False,
+) -> ObservedSubnet | None:
     """Read one project subnet by name; ``None`` when it does not exist."""
 
     from nebius.api.nebius.vpc.v1 import GetSubnetByNameRequest, SubnetServiceClient
 
-    return get_by_name_or_none(
+    found = get_by_name_or_none(
         SubnetServiceClient(sdk),
         GetSubnetByNameRequest(parent_id=project_id, name=name),
         kind="Subnet",
@@ -242,6 +310,7 @@ def get_subnet_by_name(
         name=name,
         policy=policy,
     )
+    return observations.subnet(found, retain_source=retain_source) if found is not None else None
 
 
 def get_route_table_by_name(
@@ -250,12 +319,12 @@ def get_route_table_by_name(
     project_id: str,
     name: str,
     policy: ReadPolicy = WORKSTATION_READ,
-) -> Any | None:
+) -> ObservedRouteTable | None:
     """Read one project route table by name; ``None`` when it does not exist."""
 
     from nebius.api.nebius.vpc.v1 import GetRouteTableByNameRequest, RouteTableServiceClient
 
-    return get_by_name_or_none(
+    found = get_by_name_or_none(
         RouteTableServiceClient(sdk),
         GetRouteTableByNameRequest(parent_id=project_id, name=name),
         kind="Route table",
@@ -263,6 +332,7 @@ def get_route_table_by_name(
         name=name,
         policy=policy,
     )
+    return observations.route_table(found) if found is not None else None
 
 
 def list_subnets_on(
@@ -271,7 +341,8 @@ def list_subnets_on(
     network_id: str,
     policy: ReadPolicy = WORKSTATION_READ,
     list_context: str = "Subnet",
-) -> tuple[Subnet, ...]:
+    retain_source: bool = False,
+) -> tuple[ObservedSubnet, ...]:
     """Read every subnet on one network, from any project, in listed order.
 
     All pages or nothing: a pagination problem is a ``NebiusPaginationError``
@@ -293,32 +364,40 @@ def list_subnets_on(
                     ),
                     **kwargs,
                 )
-            )
+            ),
+            kind="Subnet",
+            action="list",
+            service=getattr(service, "__service_name__", None),
+            resource_id=network_id,
         ),
         context=list_context,
         item_identity=nebius_resource_id,
     )
-    for subnet in subnets:
-        if _subnet_network_id(subnet) != network_id:
-            raise NebiusIdentityError("Subnet", "network")
-    # Pagination is item-agnostic; every item came from ListSubnetsByNetwork.
-    return cast("tuple[Subnet, ...]", subnets)
+    observed = tuple(
+        observations.subnet(subnet, retain_source=retain_source) for subnet in subnets
+    )
+    if any(subnet.network_id != network_id for subnet in observed):
+        raise NebiusIdentityError("Subnet", "network")
+    return observed
 
 
 def list_route_tables(
     sdk: Any, *, project_id: str, page_size: int, context: str, policy: ReadPolicy
-) -> tuple[Any, ...]:
+) -> tuple[ObservedRouteTable, ...]:
     from nebius.api.nebius.vpc.v1 import ListRouteTablesRequest, RouteTableServiceClient
 
-    tables = list_by_parent(
-        RouteTableServiceClient(sdk),
-        ListRouteTablesRequest,
-        parent_id=project_id,
-        page_size=page_size,
-        context=context,
-        policy=policy,
+    tables = tuple(
+        observations.route_table(table)
+        for table in list_by_parent(
+            RouteTableServiceClient(sdk),
+            ListRouteTablesRequest,
+            parent_id=project_id,
+            page_size=page_size,
+            context=context,
+            policy=policy,
+        )
     )
-    if any(metadata_text(table, "parent_id") != project_id for table in tables):
+    if any(table.parent_id != project_id for table in tables):
         raise NebiusIdentityError("Route table", "parent")
     return tables
 
@@ -339,7 +418,11 @@ def _route_page_reader(
                     ),
                     **options,
                 )
-            )
+            ),
+            kind="Route",
+            action="list",
+            service=getattr(service, "__service_name__", None),
+            resource_id=route_table_id,
         )
 
     return fetch_page
@@ -358,7 +441,8 @@ def list_routes_in(
     policy: ReadPolicy = WORKSTATION_READ,
     list_context: str = "Route",
     page_size: int = 1000,
-) -> tuple[Route, ...]:
+    retain_source: bool = False,
+) -> tuple[ObservedRoute, ...]:
     """Read every route of one route table, in listed order.
 
     All pages or nothing, as ``list_subnets_on``. A listed route whose
@@ -371,52 +455,10 @@ def list_routes_in(
         context=list_context,
         item_identity=nebius_resource_id,
     )
-    for route in routes:
-        if metadata_text(route, "parent_id") != route_table_id:
-            raise NebiusIdentityError("Route", "parent")
-    # Pagination is item-agnostic; every item came from ListRoutes.
-    return cast("tuple[Route, ...]", routes)
-
-
-def route_is_redistributed(route: Any) -> bool:
-    """True only when the platform reports this route as redistributed.
-
-    The VPC installs these routes in every table on the network. vpngw never
-    copies, creates, or retires them.
-    """
-    status = getattr(route, "status", None)
-    if status is None:
-        return False
-
-    try:
-        kind = status.type
-    except AttributeError:
-        pass
-    except ValueError:
-        # The SDK's generated enum cannot represent a future route type.
-        return False
-    else:
-        return (
-            isinstance(kind, int)
-            and not isinstance(kind, bool)
-            and int(kind) == _ROUTE_STATUS_REDISTRIBUTED
-        )
-
-    from nebius.api.nebius.vpc.v1 import RouteStatus
-
-    if not isinstance(status, RouteStatus):
-        return False
-
-    # SDK 0.3.40 retains RouteStatus.type in the generated protobuf's unknown
-    # fields. The enum uses wire type 0 (varint). As with a known singular enum,
-    # the last encoded value wins.
-    from google.protobuf.unknown_fields import UnknownFieldSet  # type: ignore[import-untyped]
-
-    kind = None
-    for field in UnknownFieldSet(status.__pb2_message__):
-        if field.field_number == _ROUTE_STATUS_TYPE_FIELD and field.wire_type == 0:
-            kind = field.data
-    return kind == _ROUTE_STATUS_REDISTRIBUTED
+    observed = tuple(observations.route(route, retain_source=retain_source) for route in routes)
+    if any(route.parent_id != route_table_id for route in observed):
+        raise NebiusIdentityError("Route", "parent")
+    return observed
 
 
 def route_table_isolated(
@@ -432,10 +474,6 @@ def route_table_isolated(
     """
 
     return bool(subnet_id) and not table_is_default and set(consumers) == {subnet_id}
-
-
-def _subnet_network_id(subnet: Any) -> str:
-    return str(getattr(getattr(subnet, "spec", None), "network_id", "") or "")
 
 
 # The installed-agent capability a gateway advertises (``--agent-capabilities``)
@@ -459,21 +497,23 @@ class Scope:
     project_id: str
     additional_project_ids: tuple[str, ...] = ()
 
-    def selects_subnet(self, subnet: Any) -> bool:
+    def selects_subnet(self, subnet: ObservedSubnet) -> bool:
         """Fresh selection authority; never use this to narrow consumer inventory."""
+        return self.owns(subnet) or subnet.parent_id in self.additional_project_ids
+
+    def owns(self, resource: Observed | None) -> bool:
+        """True when the observed resource's parent is this scope's project."""
+
         return (
-            self.owns(subnet) or metadata_text(subnet, "parent_id") in self.additional_project_ids
+            resource is not None
+            and bool(self.project_id)
+            and resource.parent_id == self.project_id
         )
 
-    def owns(self, resource: Any) -> bool:
-        """True when ``resource.metadata.parent_id`` is this scope's project."""
-
-        return bool(self.project_id) and metadata_text(resource, "parent_id") == self.project_id
-
-    def includes_subnet(self, subnet: Any, *, network_id: str) -> bool:
+    def includes_subnet(self, subnet: ObservedSubnet, *, network_id: str) -> bool:
         """True when the subnet belongs in this network's attachment inventory."""
 
-        return bool(network_id) and _subnet_network_id(subnet) == network_id
+        return bool(network_id) and subnet.network_id == network_id
 
 
 def _read_workload_project(service: Any, project_id: str, *, policy: ReadPolicy) -> Any:
@@ -489,14 +529,14 @@ def _read_workload_project(service: Any, project_id: str, *, policy: ReadPolicy)
 
 
 def verify_workload_tenants(
-    sdk: Any, gateway_project: str, subnets: Iterable[Any], *, policy: ReadPolicy
+    sdk: Any, gateway_project: str, subnets: Iterable[ObservedSubnet], *, policy: ReadPolicy
 ) -> None:
     """Verify selected subnet owners using the operator SDK, once per distinct project."""
     from nebius.api.nebius.iam.v2 import ProjectServiceClient
 
     workload_projects: set[str] = set()
     for subnet in subnets:
-        project = metadata_text(subnet, "parent_id")
+        project = subnet.parent_id
         if not project or not gateway_project:
             raise ValueError("Cannot verify workload subnet tenant without its owning project")
         if project != gateway_project:
@@ -530,8 +570,8 @@ def verify_workload_projects(
     additional_project_ids: Iterable[str],
     tenant_id: str,
     region_id: str,
-    network: Any,
-    subnets: Iterable[Any] | None = None,
+    network: ObservedNetwork,
+    subnets: Iterable[ObservedSubnet] | None = None,
     policy: ReadPolicy = WORKSTATION_READ,
 ) -> None:
     """Admit opt-in projects and exact resources in their common default region.
@@ -551,7 +591,7 @@ def verify_workload_projects(
             "Cross-project workloads require an exact tenant, project and region"
         )
     scope = Scope(gateway_project, tuple(sorted(additional)))
-    network_id = nebius_resource_id(network)
+    network_id = network.id
     if not network_id or not scope.owns(network):
         raise WorkloadProjectError("Gateway VPC must belong to project_id")
     projects = ProjectServiceClient(sdk)
@@ -566,12 +606,10 @@ def verify_workload_projects(
     regional_network = get_network_by_name(
         sdk,
         project_id=gateway_project,
-        name=metadata_text(network, "name"),
+        name=network.name,
         policy=policy,
     )
-    if regional_network is None or nebius_resource_id(regional_network) != nebius_resource_id(
-        network
-    ):
+    if regional_network is None or regional_network.id != network.id:
         raise WorkloadProjectError("Gateway VPC is not in the configured region")
     if subnets is None:
         subnets = tuple(
@@ -585,21 +623,14 @@ def verify_workload_projects(
             if scope.selects_subnet(s)
         )
     for subnet in subnets:
-        if not scope.selects_subnet(subnet) or _subnet_network_id(subnet) != nebius_resource_id(
-            network
-        ):
+        if not scope.selects_subnet(subnet) or subnet.network_id != network.id:
             raise WorkloadProjectError("Workload subnet is outside the configured projects or VPC")
         if scope.owns(subnet):
             continue
         regional_subnet = get_subnet_by_name(
-            sdk,
-            project_id=metadata_text(subnet, "parent_id"),
-            name=metadata_text(subnet, "name"),
-            policy=policy,
+            sdk, project_id=subnet.parent_id, name=subnet.name, policy=policy
         )
-        if regional_subnet is None or nebius_resource_id(regional_subnet) != nebius_resource_id(
-            subnet
-        ):
+        if regional_subnet is None or regional_subnet.id != subnet.id:
             raise WorkloadProjectError("Workload subnet is not in the configured region")
 
 
@@ -614,9 +645,9 @@ class VpcObservation:
     """
 
     network_id: str
-    subnets: tuple[Any, ...]
+    subnets: tuple[ObservedSubnet, ...]
 
-    def subnets_in(self, scope: Scope) -> tuple[Any, ...]:
+    def subnets_in(self, scope: Scope) -> tuple[ObservedSubnet, ...]:
         """The subnets ``scope`` includes on this VPC, any project, in listed order."""
 
         return tuple(
@@ -625,7 +656,9 @@ class VpcObservation:
             if scope.includes_subnet(subnet, network_id=self.network_id)
         )
 
-    def effective_route_table_id(self, subnet: Any, *, default_route_table_id: str) -> str:
+    def effective_route_table_id(
+        self, subnet: ObservedSubnet, *, default_route_table_id: str
+    ) -> str:
         """The route table a subnet uses, or a ``NebiusIdentityError`` while that is unsettled.
 
         Ordinary route discovery uses ``status.route_table.id`` or the VPC
@@ -642,8 +675,8 @@ class VpcObservation:
           else the same error.
         """
 
-        status_table = field_text(getattr(getattr(subnet, "status", None), "route_table", None), "id")
-        spec_table = field_text(getattr(subnet, "spec", None), "route_table_id")
+        status_table = subnet.attached_route_table_id
+        spec_table = subnet.route_table_id
         if spec_table and spec_table != status_table:
             raise NebiusIdentityError("Subnet", "route-table")
         if status_table:
@@ -675,14 +708,13 @@ class VpcObservation:
             )
             if effective != route_table_id:
                 continue
-            subnet_id = nebius_resource_id(subnet)
-            if not subnet_id:
+            if not subnet.id:
                 raise NebiusIdentityError("Subnet", "id-missing")
-            consumers.add(subnet_id)
+            consumers.add(subnet.id)
         return frozenset(consumers)
 
     def route_table_isolated_for(
-        self, subnet: Any, *, scope: Scope, default_route_table_id: str
+        self, subnet: ObservedSubnet, *, scope: Scope, default_route_table_id: str
     ) -> bool:
         """``route_table_isolated`` for ``subnet``'s effective table, from this observation.
 
@@ -703,12 +735,11 @@ class VpcObservation:
             )
             if effective != table:
                 continue
-            candidate_id = nebius_resource_id(candidate)
-            if not candidate_id:
+            if not candidate.id:
                 raise NebiusIdentityError("Subnet", "id-missing")
-            consumers.add(candidate_id)
+            consumers.add(candidate.id)
         return route_table_isolated(
-            nebius_resource_id(subnet) or "",
+            subnet.id,
             table_is_default=bool(default_route_table_id) and table == default_route_table_id,
             consumers=consumers,
         )
@@ -720,17 +751,23 @@ def observe_vpc_subnets(
     network_id: str,
     policy: ReadPolicy = WORKSTATION_READ,
     list_context: str = "Subnet",
+    retain_source: bool = False,
 ) -> VpcObservation:
     """Read a fresh ``VpcObservation`` of one VPC: every subnet on it, any project.
 
     One ``list_subnets_on`` read and nothing else (no route table or route
-    reads); its errors propagate unchanged.
+    reads); its errors propagate unchanged. ``retain_source`` keeps each
+    exact read for a same-read subnet update.
     """
 
     return VpcObservation(
         network_id=network_id,
         subnets=list_subnets_on(
-            sdk, network_id=network_id, policy=policy, list_context=list_context
+            sdk,
+            network_id=network_id,
+            policy=policy,
+            list_context=list_context,
+            retain_source=retain_source,
         ),
     )
 
@@ -739,32 +776,31 @@ def observe_vpc_subnets(
 class NetworkSelection:
     """The one network a gateway uses, as read and checked."""
 
-    network: Any
+    network: ObservedNetwork
     network_id: str
     name: str
     source: Literal["explicit", "default-network", "only-network"]
 
 
-def _listed_network_name(network: Any) -> str:
-    name = getattr(getattr(network, "metadata", None), "name", "")
-    return name if isinstance(name, str) and name else "unknown"
+def _listed_network_name(network: ObservedNetwork) -> str:
+    return network.name or "unknown"
 
 
 def _selection(
-    network: Any,
+    network: ObservedNetwork,
     *,
     project_id: str,
     source: Literal["explicit", "default-network", "only-network"],
 ) -> NetworkSelection:
-    network_id = metadata_text(network, "id")
+    network_id = network.id
     if not network_id:
         raise NetworkResolutionError("missing-id", source=source)
-    if metadata_text(network, "parent_id") != project_id:
+    if network.parent_id != project_id:
         raise NetworkResolutionError("foreign-project", source=source, network_id=network_id)
     return NetworkSelection(
         network=network,
         network_id=network_id,
-        name=metadata_text(network, "name"),
+        name=network.name,
         source=source,
     )
 
@@ -785,7 +821,7 @@ def _require_gateway_subnet_in(
         raise NetworkResolutionError("gateway-subnet-unavailable") from error
     if subnet is None:
         return
-    subnet_network_id = str(getattr(getattr(subnet, "spec", None), "network_id", "") or "")
+    subnet_network_id = subnet.network_id
     if subnet_network_id != selection.network_id:
         raise NetworkResolutionError("gateway-subnet-elsewhere", network_id=subnet_network_id)
 
@@ -881,6 +917,6 @@ def other_network_names(
         sorted(
             _listed_network_name(network)
             for network in list_networks(sdk, project_id=project_id, policy=policy)
-            if nebius_resource_id(network) != selected_id
+            if network.id != selected_id
         )
     )

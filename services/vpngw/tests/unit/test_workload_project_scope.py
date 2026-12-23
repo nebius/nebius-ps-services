@@ -8,9 +8,10 @@ import yaml
 from nebius.api.nebius.common.v1 import ResourceMetadata
 from nebius.api.nebius.iam import v2 as iam
 from nebius.api.nebius.vpc import v1 as api
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.config_template import DEFAULT_CONFIG_TEMPLATE
-from nebius_vpngw.nebius import vpc
+from nebius_vpngw.nebius import observations, vpc
 from nebius_vpngw.schema import GatewayGroup
 
 
@@ -55,10 +56,19 @@ def resource(identifier, project, name, network="network-a"):
     )
 
 
+def seen(message):
+    """The observation the adapter returns for one generated network or subnet."""
+    if message is None:
+        return None
+    if isinstance(message, api.Network):
+        return observations.network(message, retain_source=True)
+    return observations.subnet(message, retain_source=True)
+
+
 def test_inventory_does_not_shrink_with_selection_scope():
-    first = resource("subnet-a", "project-a", "one")
-    second = resource("subnet-b", "project-b", "two")
-    third = resource("subnet-c", "project-c", "three")
+    first = seen(resource("subnet-a", "project-a", "one"))
+    second = seen(resource("subnet-b", "project-b", "two"))
+    third = seen(resource("subnet-c", "project-c", "three"))
     observation = vpc.VpcObservation("network-a", (first, second, third))
     scope = vpc.Scope("project-a", ("project-b",))
     assert observation.subnets_in(scope) == (first, second, third)
@@ -96,9 +106,9 @@ def cloud(monkeypatch):
         return NS(wait=lambda: value)
 
     monkeypatch.setattr(iam, "ProjectServiceClient", lambda sdk: NS(get=get))
-    monkeypatch.setattr(vpc, "get_network_by_name", lambda *a, **kw: state.default_network)
-    monkeypatch.setattr(vpc, "get_subnet_by_name", lambda *a, **kw: state.default_subnet)
-    monkeypatch.setattr(vpc, "list_subnets_on", lambda *a, **kw: (subnet,))
+    monkeypatch.setattr(vpc, "get_network_by_name", lambda *a, **kw: seen(state.default_network))
+    monkeypatch.setattr(vpc, "get_subnet_by_name", lambda *a, **kw: seen(state.default_subnet))
+    monkeypatch.setattr(vpc, "list_subnets_on", lambda *a, **kw: (seen(subnet),))
     return state
 
 
@@ -108,9 +118,11 @@ def check(cloud, **changes):
         additional_project_ids=("project-b",),
         tenant_id="tenant-a",
         region_id="eu-north1",
-        network=cloud.network,
+        network=seen(cloud.network),
     )
     args.update(changes)
+    if "subnets" in args:
+        args["subnets"] = tuple(seen(subnet) for subnet in args["subnets"])
     return vpc.verify_workload_projects(object(), **args)
 
 
@@ -226,9 +238,11 @@ def test_validate_config_checks_cloud_only_for_opt_in(
     monkeypatch.setattr(config_loader, "load_local_config", lambda path: config)
     monkeypatch.setattr(cli, "_ensure_authentication", lambda **kw: events.append("auth"))
     monkeypatch.setattr(
-        cli, "VMManager", lambda **kw: NS(_get_client=object, close=lambda: events.append("closed"))
+        cli,
+        "VMManager",
+        lambda **kw: NS(_get_client=cloud_client, close=lambda: events.append("closed")),
     )
-    monkeypatch.setattr(vpc, "get_network", lambda *a, **kw: cloud.network)
+    monkeypatch.setattr(vpc, "get_network", lambda *a, **kw: seen(cloud.network))
     result = CliRunner().invoke(cli.app, ["validate-config", str(path)])
     assert result.exit_code == (1 if bad_region else 0)
     if opt_in:
@@ -281,10 +295,10 @@ def test_apply_and_repair_refuse_wrong_region_before_artifacts_or_mutation(
             events.append("closed")
 
         def _get_client(self):
-            return object()
+            return cloud_client()
 
     monkeypatch.setattr(cli, "VMManager", Manager)
-    monkeypatch.setattr(vpc, "get_network", lambda *a, **kw: cloud.network)
+    monkeypatch.setattr(vpc, "get_network", lambda *a, **kw: seen(cloud.network))
     cloud.projects["project-b"].spec.region = "eu-west1"
     if public_command:
         import json

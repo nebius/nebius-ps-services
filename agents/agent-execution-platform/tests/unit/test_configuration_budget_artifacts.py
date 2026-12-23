@@ -8,10 +8,16 @@ import threading
 import traceback
 
 import pytest
+from tests.unit.test_configuration_assembly import (
+    configuration,
+    reference_candidate,
+    runtime_resource,
+    sha,
+)
 from tests.unit.test_configuration_assembly import inputs as inputs
 from tests.unit.test_configuration_assembly import native_inputs as native_inputs
-from tests.unit.test_configuration_assembly import reference_candidate, runtime_resource, sha
 from tests.unit.test_configuration_permission_assembly import resign
+from tests.unit.test_configuration_project_partitions import partition
 from tests.unit.test_foundation_contract import budget_policy
 
 from ai_support import configuration_artifacts as facade
@@ -26,27 +32,17 @@ MAX = 2**53 - 1
 def content(policy=None):
     policy = budget_policy() if policy is None else policy
     raw = canonical_json(policy)
-    artifact = {
-        "artifact_id": "budget",
-        "catalog_id": "policy:aep-policy",
-        "kind": "policy",
-        "origin": "first_party",
-        "transport": "https",
-        "digest_kind": "blob",
-        "digest": sha(raw),
-    }
     schema = (DATA / "schemas/domain.schema.json").read_bytes()
     return {
         "profile_bytes": canonical_json(
             {"spec": {"project_execution": {"tenant_budget_policy_digest": sha(raw)}}}
         ),
         "raw_manifest": canonical_json(
-            {"artifacts": [{**artifact, "artifact_id": "registry", "digest": "a" * 64}, artifact]}
+            {"artifacts": [{"artifact_id": "generic-policy", "digest": "a" * 64}]}
         ),
         "raw_tenant_budget_policy": raw,
         "schema_snapshot": (strict_json(schema, max_bytes=2 * LIMIT), {}, schema),
         "expected_deployment_id": policy["deployment_id"],
-        "registry_artifact_id": "registry",
     }
 
 
@@ -54,7 +50,7 @@ def test_pure_exact_content_immutable_unqualified_observations():
     arguments = content()
     before = copy.deepcopy(arguments)
     result = owner._check_tenant_budget_policy(**arguments)
-    assert result.artifact_id == "budget"
+    assert not hasattr(result, "artifact_id")
     assert result.policy_bytes == arguments["raw_tenant_budget_policy"]
     assert result.policy_sha256 == sha(result.policy_bytes)
     assert result.qualified_for_runtime is False
@@ -62,9 +58,19 @@ def test_pure_exact_content_immutable_unqualified_observations():
     assert not hasattr(result, "dependency_closure_verified")
     with pytest.raises(dataclasses.FrozenInstanceError):
         result.policy_bytes = b"changed"
-    with pytest.raises(ValueError, match="init=False"):
+    with pytest.raises((TypeError, ValueError), match="init=False"):
         dataclasses.replace(result, qualified_for_runtime=True)
     assert arguments == before
+
+
+def test_private_budget_needs_no_public_release_carrier():
+    arguments = content()
+    manifest = strict_json(arguments["raw_manifest"])
+    manifest["artifacts"] = manifest["artifacts"][:1]
+    arguments["raw_manifest"] = canonical_json(manifest)
+    result = owner._check_tenant_budget_policy(**arguments)
+    assert result.policy_bytes == arguments["raw_tenant_budget_policy"]
+    assert result.qualified_for_runtime is False
 
 
 @pytest.mark.parametrize("value", [0, MAX])
@@ -194,8 +200,10 @@ def test_content_bounds_precede_copy_capture_and_crypto(inputs, monkeypatch, val
         facade.verify_configuration_references(
             raw_registry=b"{}",
             artifact_bytes_by_id={},
+            workload_identity_artifact_bytes_by_id={},
             raw_permission_catalog=b"{}",
             raw_tenant_budget_policy=value,
+            raw_global_budget_policy=b"{}",
             **inputs,
             cancel_event=threading.Event(),
         )
@@ -221,42 +229,19 @@ def test_exact_byte_limit_reaches_content_validation(monkeypatch):
     assert seen[-1] == LIMIT
 
 
-@pytest.mark.parametrize(
-    "case",
-    [
-        "missing",
-        "ambiguous",
-        "wrong_family",
-        "kind",
-        "origin",
-        "transport",
-        "digest_kind",
-        "digest",
-        "self_carrier",
-        "absent_registry",
-        "duplicate_id",
-    ],
-)
-def test_carrier_join(case):
+@pytest.mark.parametrize("family", ["policy:aep-policy", "schema:aep-schema", "image:aep-api"])
+def test_private_digest_is_refused_in_every_public_family(family):
     arguments = content()
     manifest = strict_json(arguments["raw_manifest"])
-    artifact = manifest["artifacts"][-1]
-    if case == "missing":
-        manifest["artifacts"].pop()
-    elif case == "ambiguous":
-        manifest["artifacts"].append({**artifact, "artifact_id": "other"})
-    elif case == "wrong_family":
-        artifact["catalog_id"] = "schema:aep-schema"
-    elif case in {"kind", "origin", "transport", "digest_kind", "digest"}:
-        artifact[case] = "wrong"
-    elif case == "self_carrier":
-        arguments["registry_artifact_id"] = "budget"
-    elif case == "absent_registry":
-        arguments["registry_artifact_id"] = "absent"
-    else:
-        manifest["artifacts"].append(copy.deepcopy(artifact))
+    manifest["artifacts"].append(
+        {
+            "artifact_id": "published-private-content",
+            "catalog_id": family,
+            "digest": sha(arguments["raw_tenant_budget_policy"]),
+        }
+    )
     arguments["raw_manifest"] = canonical_json(manifest)
-    with pytest.raises(ValueError, match="^configuration_tenant_budget_artifact$"):
+    with pytest.raises(ValueError, match="^configuration_tenant_budget_public_artifact$"):
         owner._check_tenant_budget_policy(**arguments)
 
 
@@ -299,6 +284,7 @@ def test_required_raw_input_no_public_authority_overrides(inputs):
         facade.verify_configuration_references(
             raw_registry=b"{}",
             artifact_bytes_by_id={},
+            workload_identity_artifact_bytes_by_id={},
             raw_permission_catalog=b"{}",
             **inputs,
             cancel_event=threading.Event(),
@@ -314,8 +300,10 @@ def test_required_raw_input_no_public_authority_overrides(inputs):
             facade.verify_configuration_references(
                 raw_registry=b"{}",
                 artifact_bytes_by_id={},
+                workload_identity_artifact_bytes_by_id={},
                 raw_permission_catalog=b"{}",
                 raw_tenant_budget_policy=b"{}",
+                raw_global_budget_policy=b"{}",
                 **inputs,
                 **{field: object()},
                 cancel_event=threading.Event(),
@@ -338,10 +326,14 @@ def test_native_original_bytes_and_private_scope_forwarding(native_inputs, monke
     assert calls[0]["expected_deployment_id"] == result.assembly.configuration.deployment_id
     assert calls[0]["profile_bytes"] == result.assembly.profile_bytes
     assert calls[0]["raw_manifest"] == before["raw_manifest"]
-    assert calls[0]["registry_artifact_id"] == result.references.registry_artifact_id
+    assert "registry_artifact_id" not in calls[0]
     assert sha(calls[0]["schema_snapshot"][2]) == result.assembly.schema_sha256
     observation = result.tenant_budget_policy
-    assert observation.artifact_id == "tenant-budget"
+    assert not hasattr(observation, "artifact_id")
+    assert all(
+        row["digest"] != observation.policy_sha256
+        for row in strict_json(before["raw_manifest"])["artifacts"]
+    )
     assert observation.policy_bytes == before["raw_tenant_budget_policy"]
     assert observation.policy_sha256 == sha(observation.policy_bytes)
     assert (
@@ -357,10 +349,6 @@ def test_native_original_bytes_and_private_scope_forwarding(native_inputs, monke
     [
         ("overallocated", "content"),
         ("deployment", "deployment"),
-        ("wrong_digest", "artifact"),
-        ("missing", "artifact"),
-        ("ambiguous", "artifact"),
-        ("wrong_family", "artifact"),
         ("profile_digest", "digest"),
         ("noncanonical", "content"),
         ("float_revision", "content"),
@@ -370,7 +358,6 @@ def test_native_resigned_invalid_budget(native_inputs, monkeypatch, case, expect
     reference_candidate(native_inputs)
     profile = strict_json(native_inputs["raw_payload"])
     manifest = strict_json(native_inputs["raw_manifest"])
-    artifact = next(row for row in manifest["artifacts"] if row["artifact_id"] == "tenant-budget")
     policy = strict_json(native_inputs["raw_tenant_budget_policy"])
     if case == "overallocated":
         policy["dimensions"][0]["domain_allocations"]["application_db"] += 1
@@ -382,28 +369,11 @@ def test_native_resigned_invalid_budget(native_inputs, monkeypatch, case, expect
     elif case == "float_revision":
         raw = raw.replace(b'"revision":1', b'"revision":1.0')
     native_inputs["raw_tenant_budget_policy"] = raw
-    artifact["digest"] = sha(raw)
     profile["spec"]["project_execution"]["tenant_budget_policy_digest"] = sha(raw)
-    if case == "wrong_digest":
-        artifact["digest"] = "b" * 64
-    elif case == "missing":
-        manifest["artifacts"].remove(artifact)
-    elif case == "ambiguous":
-        manifest["artifacts"].append(
-            {**copy.deepcopy(artifact), "artifact_id": "second-budget", "version": "0.0.97"}
-        )
-    elif case == "wrong_family":
-        # An independently valid schema-family carrier cannot stand in for policy.
-        schema_carrier = next(
-            row for row in manifest["artifacts"] if row["artifact_id"] == "model-schema"
-        )
-        for field in ("catalog_id", "kind", "name"):
-            artifact[field] = schema_carrier[field]
-    elif case == "profile_digest":
+    if case == "profile_digest":
         profile["spec"]["project_execution"]["tenant_budget_policy_digest"] = "b" * 64
-    for evidence in artifact["evidence"]:
-        evidence["subject_digest"] = artifact["digest"]
-    resign(native_inputs, profile, manifest)
+    configuration(native_inputs, profile)
+    assert strict_json(native_inputs["raw_manifest"]) == manifest
     original = facade._protected_key.verify_blob
     verified = []
 
@@ -416,6 +386,57 @@ def test_native_resigned_invalid_budget(native_inputs, monkeypatch, case, expect
     with pytest.raises(ValueError, match="^configuration_tenant_budget_" + expected + "$"):
         facade.verify_configuration_references(**native_inputs, cancel_event=threading.Event())
     assert verified == [sha(native_inputs["raw_revision"]), sha(native_inputs["raw_manifest"])]
+
+
+def test_native_private_update_keeps_public_release_identical(native_inputs):
+    reference_candidate(native_inputs)
+    policy = strict_json(native_inputs["raw_tenant_budget_policy"])
+    policy["project_partitions"] = [partition(amount=1)]
+    native_inputs["raw_tenant_budget_policy"] = canonical_json(policy)
+    profile = strict_json(native_inputs["raw_payload"])
+    profile["spec"]["project_execution"]["tenant_budget_policy_digest"] = sha(
+        canonical_json(policy)
+    )
+    configuration(native_inputs, profile)
+    release_before = {
+        key: copy.deepcopy(value)
+        for key, value in native_inputs.items()
+        if key.startswith("release_") or key == "raw_manifest"
+    }
+    before = facade.verify_configuration_references(**native_inputs, cancel_event=threading.Event())
+    policy = strict_json(native_inputs["raw_tenant_budget_policy"])
+    policy["revision"] += 1
+    policy["project_partitions"][0]["limits"]["model_calls"] += 1
+    raw = canonical_json(policy)
+    native_inputs["raw_tenant_budget_policy"] = raw
+    profile = strict_json(native_inputs["raw_payload"])
+    profile["spec"]["project_execution"]["tenant_budget_policy_digest"] = sha(raw)
+    configuration(native_inputs, profile)
+    after = facade.verify_configuration_references(**native_inputs, cancel_event=threading.Event())
+    assert after.tenant_budget_policy.policy_bytes == raw
+    assert after.tenant_budget_policy.policy_sha256 != before.tenant_budget_policy.policy_sha256
+    assert after.qualified_for_runtime is False
+    assert release_before == {key: native_inputs[key] for key in release_before}
+    assert before.assembly.release == after.assembly.release
+
+
+@pytest.mark.parametrize("family", ["policy:aep-policy", "schema:aep-schema"])
+def test_native_private_digest_in_public_release_refused(native_inputs, family):
+    reference_candidate(native_inputs)
+    profile = strict_json(native_inputs["raw_payload"])
+    manifest = strict_json(native_inputs["raw_manifest"])
+    row = copy.deepcopy(next(row for row in manifest["artifacts"] if row["catalog_id"] == family))
+    row.update(
+        artifact_id="published-private-content",
+        version="0.0.97",
+        digest=sha(native_inputs["raw_tenant_budget_policy"]),
+    )
+    for evidence in row["evidence"]:
+        evidence["subject_digest"] = row["digest"]
+    manifest["artifacts"].append(row)
+    resign(native_inputs, profile, manifest)
+    with pytest.raises(ValueError, match="^configuration_tenant_budget_public_artifact$"):
+        facade.verify_configuration_references(**native_inputs, cancel_event=threading.Event())
 
 
 @pytest.mark.parametrize("side", ["configuration", "release"])
@@ -432,9 +453,23 @@ def test_native_wrong_trust_never_reaches_budget(native_inputs, monkeypatch, sid
 def test_native_tampered_budget_bytes(native_inputs):
     reference_candidate(native_inputs)
     policy = strict_json(native_inputs["raw_tenant_budget_policy"])
-    policy["tenant_id"] = "changed-unselected-tenant"
+    policy["project_partitions"] = [partition()]
     native_inputs["raw_tenant_budget_policy"] = canonical_json(policy)
     with pytest.raises(ValueError, match="^configuration_tenant_budget_digest$"):
+        facade.verify_configuration_references(**native_inputs, cancel_event=threading.Event())
+
+
+def test_partition_payload_digest_edit_without_resigning_is_refused(native_inputs):
+    reference_candidate(native_inputs)
+    policy = strict_json(native_inputs["raw_tenant_budget_policy"])
+    policy["project_partitions"] = [partition()]
+    native_inputs["raw_tenant_budget_policy"] = canonical_json(policy)
+    profile = strict_json(native_inputs["raw_payload"])
+    profile["spec"]["project_execution"]["tenant_budget_policy_digest"] = sha(
+        canonical_json(policy)
+    )
+    native_inputs["raw_payload"] = canonical_json(profile)
+    with pytest.raises(ValueError):
         facade.verify_configuration_references(**native_inputs, cancel_event=threading.Event())
 
 
@@ -446,7 +481,12 @@ def test_native_schema_captured_once_before_crypto(native_inputs, monkeypatch, t
     (tmp_path / "schemas").mkdir()
     path = tmp_path / "schemas/domain.schema.json"
     path.write_bytes(raw_schema)
-    (tmp_path / "human-access.json").write_bytes((DATA / "human-access.json").read_bytes())
+    (tmp_path / "current-human-access.json").write_bytes(
+        (DATA / "current-human-access.json").read_bytes()
+    )
+    from ai_support import human_access_catalog
+
+    monkeypatch.setattr(human_access_catalog, "DATA", tmp_path)
     runtime_resource(tmp_path)
     monkeypatch.setattr(facade, "DATA", tmp_path)
     # Rebuild all original signed schema and registry bindings for this snapshot.
@@ -467,3 +507,37 @@ def test_native_schema_captured_once_before_crypto(native_inputs, monkeypatch, t
     with pytest.raises(ValueError, match="^configuration_tenant_budget_content$"):
         facade.verify_configuration_references(**native_inputs, cancel_event=threading.Event())
     assert captures == [sha(raw_schema)]
+
+
+@pytest.mark.parametrize("fault", ["duplicate", "unsorted", "overallocated", "float", "bool"])
+def test_partition_semantics_reach_existing_content_owner(fault):
+    policy = budget_policy()
+    rows = [
+        {
+            "domain": "application_db",
+            "application_project_id": project,
+            "limits": dict.fromkeys(("tokens", "tool_calls", "model_calls", "cost_microunits"), 1),
+        }
+        for project in ("a", "b")
+    ]
+    policy["project_partitions"] = rows
+    if fault == "duplicate":
+        rows[1]["application_project_id"] = "a"
+        rows[1]["limits"]["tokens"] = 2
+    elif fault == "unsorted":
+        rows.reverse()
+    elif fault == "overallocated":
+        rows[0]["limits"]["tokens"] = 60
+    elif fault == "float":
+        rows[0]["limits"]["tokens"] = 1.0
+    else:
+        rows[0]["limits"]["tokens"] = True
+    with pytest.raises(ValueError):
+        compile_tenant_budget(policy)
+    arguments = content(policy)
+    if fault == "float":
+        arguments["raw_tenant_budget_policy"] = arguments["raw_tenant_budget_policy"].replace(
+            b'"tokens":1', b'"tokens":1.0'
+        )
+    with pytest.raises(ValueError, match="^configuration_tenant_budget_content$"):
+        owner._check_tenant_budget_policy(**arguments)

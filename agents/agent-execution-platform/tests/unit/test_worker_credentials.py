@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import time
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -14,19 +15,32 @@ from cryptography.hazmat.primitives import hashes
 from tests.unit.test_worker_credential_contract import csr, expected, issue, issuer, pem
 
 from ai_support.contracts import canonical_json
-from ai_support.deployment_control import worker_credential_contract as wire
+from ai_support.deployment_control import current_worker_credential_contract as wire
 from ai_support.deployment_control import worker_credentials as local
+from ai_support.deployment_control.current_worker_purposes import INITIAL_CREATE, PURPOSES
 
 
-@pytest.fixture
-def context(tmp_path):
+@pytest.fixture(autouse=True)
+def cleanup_custody(tmp_path):
+    """Remove only this test's private material after all resource owners close."""
+    yield
+    for path in sorted(tmp_path.rglob("*"), key=lambda p: len(p.parts), reverse=True):
+        if path.is_dir() and not path.is_symlink():
+            path.rmdir()
+        else:
+            path.unlink()
+    assert not tuple(tmp_path.iterdir())
+
+
+@pytest.fixture(params=PURPOSES, ids=lambda purpose: purpose.operation)
+def context(tmp_path, request):
     authority = issuer()
     trust = tmp_path / "issuer.pem"
     trust.write_bytes(pem(authority[1]))
     trust.chmod(0o444)
-    value = expected()
+    value = replace(expected(), purpose=request.param)
     request = wire.prepare_request(value, wire.certificate_chain_digest(trust.read_bytes()))
-    directory = tmp_path / "private"
+    directory = tmp_path / value.purpose.directory_name
 
     def command():
         return local._Command(
@@ -242,7 +256,8 @@ def test_subprocess_cli_uses_real_custody_and_fixed_stdout(context):
     # Host-UID/temp-path fixture substitution only; not actual Pod profile proof.
     script = f"""import os,sys
 from ai_support.deployment_control import worker_credentials as m
-m.wire.PRIVATE_DIRECTORY={str(directory)!r};m.wire.ISSUER_BUNDLE={str(trust)!r}
+m.wire.PRIVATE_DIRECTORY={str(directory.parent / INITIAL_CREATE.directory_name)!r}
+m.wire.IDENTITY_MOUNT={str(directory.parent)!r};m.wire.ISSUER_BUNDLE={str(trust)!r}
 m.wire.WORKER_UID=os.geteuid();m.wire.WORKER_GID=os.getegid()
 original=m._Command
 m._Command=lambda *a:original(*a,trust_uid=os.geteuid())
@@ -448,3 +463,50 @@ def test_final_trust_read_clock_rollback_cannot_precede_verified_chain(
         instance.execute(request)
     assert len(reads) == 4
     assert (directory / "installed").exists() is replay
+
+
+def test_cancelled_child_retains_partial_custody_and_is_joined(context):
+    _, request, command, _, directory, trust = context
+    ready = directory.parent / "child-ready.json"
+    script = f"""import json,os,sys,time
+from pathlib import Path
+from ai_support.deployment_control import worker_credentials as m
+m.wire.PRIVATE_DIRECTORY={str(directory.parent / INITIAL_CREATE.directory_name)!r}
+m.wire.IDENTITY_MOUNT={str(directory.parent)!r};m.wire.ISSUER_BUNDLE={str(trust)!r}
+m.wire.WORKER_UID=os.geteuid();m.wire.WORKER_GID=os.getegid()
+original=m._Command
+m._Command=lambda *a:original(*a,trust_uid=os.geteuid())
+os.environ[m.wire.POD_UID_ENV]={request.pod_uid!r}
+def pause(*args,**kwargs):
+    Path({str(ready)!r}).write_text(json.dumps({{"origin":m.__file__}}))
+    time.sleep(30)
+m.os.rename=pause
+raise SystemExit(m.main(["prepare"]))
+"""
+    child = subprocess.Popen(
+        [sys.executable, "-B", "-c", script],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    try:
+        child.stdin.write(wire.encode_request(request))
+        child.stdin.close()
+        deadline = time.monotonic() + 3
+        while not ready.exists():
+            assert child.poll() is None and time.monotonic() < deadline
+            time.sleep(0.01)
+        assert json.loads(ready.read_text())["origin"] == local.__file__
+        assert (directory / ".prepared/key.pem").stat().st_mode & 0o777 == 0o600
+        child.terminate()
+        assert child.wait(timeout=3) != 0
+        assert child.stdout.read() == b""
+    finally:
+        if child.poll() is None:
+            child.kill()
+            child.wait(timeout=3)
+        for stream in (child.stdin, child.stdout, child.stderr):
+            stream.close()
+    assert child.poll() is not None and not (directory / "prepared").exists()
+    with pytest.raises(local.CredentialCommandError):
+        command().execute(request)

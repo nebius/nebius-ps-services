@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ModelCatalog } from "./ModelCatalog";
 import type { SessionView } from "./lib/contracts";
 import {
   checkedModelCredentialLocation,
   checkedModelCredentialOperation,
   currentModelCredentialConnection,
-  modelCredentialBase,
+  modelConnectionPath,
   modelCredentialLookupPath,
   modelCredentialOperationPath,
   modelCredentialPath,
@@ -21,6 +22,7 @@ type Props = {
   session: SessionView;
   connection: Connection;
   disabled: boolean;
+  mutationsDisabled?: boolean;
   refreshAccess: () => Promise<void>;
 };
 
@@ -66,6 +68,7 @@ function CredentialPanel({
   session,
   connection,
   disabled,
+  mutationsDisabled = false,
   refreshAccess,
 }: Props) {
   const target: ModelCredentialTarget =
@@ -86,6 +89,14 @@ function CredentialPanel({
   const [busy, setBusy] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   const [message, setMessage] = useState("");
+  const metadataUnknown = useSyncExternalStore(client.subscribeCreates, () =>
+    client.hasUnconfirmedCreate(`${connection.owner_scope}-model`),
+  );
+  const metadataBlocked = () =>
+    mutationsDisabled ||
+    client.hasUnconfirmedCreate(`${connection.owner_scope}-model`);
+  const stagingBlocked =
+    connection.state === "disabled" || connection.state === "revoked";
 
   useEffect(() => {
     ++epoch.current;
@@ -112,8 +123,12 @@ function CredentialPanel({
   }, [client, session]);
 
   useEffect(() => {
-    if (disabled && secret.current) secret.current.value = "";
-  }, [disabled]);
+    if (
+      (disabled || mutationsDisabled || metadataUnknown || stagingBlocked) &&
+      secret.current
+    )
+      secret.current.value = "";
+  }, [disabled, mutationsDisabled, metadataUnknown, stagingBlocked]);
 
   function failure(error: unknown) {
     setMessage(
@@ -135,7 +150,15 @@ function CredentialPanel({
   async function submit() {
     let entered = secret.current?.value ?? "";
     if (secret.current) secret.current.value = "";
-    if (working.current || disabled || unavailable || attempt) return;
+    if (
+      working.current ||
+      disabled ||
+      unavailable ||
+      attempt ||
+      metadataBlocked() ||
+      stagingBlocked
+    )
+      return;
     let body;
     try {
       body = modelCredentialSubmission(connection, entered);
@@ -163,6 +186,9 @@ function CredentialPanel({
         body,
         key,
       );
+      if (admitted !== epoch.current) return;
+      if (result.status !== 202)
+        throw new Error("Credential admission unconfirmed");
       const operation = checkedModelCredentialOperation(
         result.value,
         connection,
@@ -207,6 +233,9 @@ function CredentialPanel({
           ? modelCredentialOperationPath(connection, marker.operationId)
           : modelCredentialLookupPath(connection, marker.operationKey),
       );
+      if (admitted !== epoch.current) return;
+      if (result.status !== 200)
+        throw new Error("Credential status unconfirmed");
       const operation = checkedModelCredentialOperation(
         result.value,
         connection,
@@ -234,7 +263,13 @@ function CredentialPanel({
   }
 
   async function reconcile() {
-    if (!attempt?.operationId || working.current || disabled || unavailable)
+    if (
+      !attempt?.operationId ||
+      working.current ||
+      disabled ||
+      unavailable ||
+      metadataBlocked()
+    )
       return;
     const marker = attempt;
     const operationId = attempt.operationId;
@@ -250,9 +285,11 @@ function CredentialPanel({
           connection.connection_id,
           crypto.randomUUID(),
         ],
-        `${modelCredentialBase(connection)}/${encodeURIComponent(connection.connection_id)}`,
+        modelConnectionPath(connection),
       );
       if (admitted !== epoch.current) return;
+      if (detail.status !== 200)
+        throw new Error("Incomplete connection detail");
       const current = currentModelCredentialConnection(
         detail.value,
         connection,
@@ -261,11 +298,14 @@ function CredentialPanel({
         expected_revision: current.revision,
         candidate_digest: current.candidate_digest,
       });
+      if (metadataBlocked() || disabled || unavailable) return;
       const result = await client.mutate(
         `${modelCredentialOperationPath(connection, operationId)}/reconcile`,
         command,
         crypto.randomUUID(),
       );
+      if (admitted !== epoch.current) return;
+      if (result.status !== 200) throw new Error("Reconciliation unconfirmed");
       const operation = checkedModelCredentialOperation(
         result.value,
         connection,
@@ -313,7 +353,15 @@ function CredentialPanel({
                 void submit();
               }}
             >
-              <fieldset disabled={disabled || busy}>
+              <fieldset
+                disabled={
+                  disabled ||
+                  busy ||
+                  mutationsDisabled ||
+                  metadataUnknown ||
+                  stagingBlocked
+                }
+              >
                 <legend>Stage model API key</legend>
                 <label htmlFor="model-credential-value">Model API key</label>
                 <input
@@ -356,6 +404,18 @@ function CredentialPanel({
                       : "Credential submission is unconfirmed and may require reconciliation."}
               </p>
               {attempt.operationId && <p>Submission: {attempt.operationId}</p>}
+              {attempt.state === "succeeded" && attempt.operationId && (
+                <ModelCatalog
+                  client={client}
+                  session={session}
+                  connection={connection}
+                  credentialOperationId={attempt.operationId}
+                  credentialRevision={attempt.revision}
+                  disabled={
+                    disabled || busy || mutationsDisabled || metadataUnknown
+                  }
+                />
+              )}
               <p>
                 Another secret submission is paused. A terminal result or
                 elapsed time does not prove custody was released. Operator
@@ -371,7 +431,9 @@ function CredentialPanel({
               {attempt.operationId && (
                 <button
                   type="button"
-                  disabled={disabled || busy}
+                  disabled={
+                    disabled || busy || mutationsDisabled || metadataUnknown
+                  }
                   onClick={() => void reconcile()}
                 >
                   Refresh and reconcile credential

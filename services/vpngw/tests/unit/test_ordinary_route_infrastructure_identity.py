@@ -25,7 +25,9 @@ from typing import Any
 import pytest
 from nebius.api.nebius.common.v1 import ResourceMetadata
 from nebius.api.nebius.vpc import v1 as vpc
+from tests import observed
 from tests.route_fixtures import simulated_subnet_status
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy import ha_to_ordinary_routes
 from nebius_vpngw.deploy.ordinary_route_discovery import Discovery
@@ -151,25 +153,25 @@ def _cloud() -> NS:
             "table-wl3": [_route("route-3", "table-wl3", "192.168.50.0/24", allocation="x")],
             "table-default": [_route("route-egress", "table-default", "0.0.0.0/0")],
         },
-        allocation=NS(
-            metadata=_metadata("alloc-gw", PROJECT),
-            status=NS(
-                state=NS(name="ASSIGNED"),
-                assignment=NS(
-                    network_interface=NS(instance_id="compute-1", name="eth0"),
-                    load_balancer=None,
-                ),
-                details=NS(subnet_id="gw-subnet", allocated_cidr="10.0.0.5/32"),
-            ),
+        allocation=observed.allocation_message(
+            id="alloc-gw",
+            parent_id=PROJECT,
+            name="alloc-gw",
+            family="ipv4_private",
+            subnet_id="gw-subnet",
+            state="ASSIGNED",
+            owner=("compute-1", "eth0"),
+            details_subnet_id="gw-subnet",
+            allocated_cidr="10.0.0.5/32",
         ),
-        compute=NS(
-            metadata=_metadata("compute-1", PROJECT, "gateway-0"),
-            spec=NS(network_interfaces=[NS(name="eth0", subnet_id="gw-subnet")]),
-            status=NS(
-                state=NS(name="RUNNING"),
-                network_interfaces=[
-                    NS(name="eth0", ip_address=NS(allocation_id="alloc-gw", address="10.0.0.5/24"))
-                ],
+        compute=observed.instance(
+            id="compute-1",
+            parent_id=PROJECT,
+            name="gateway-0",
+            interfaces=(
+                observed.nic(
+                    subnet_id="gw-subnet", allocation_id="alloc-gw", address="10.0.0.5/24"
+                ),
             ),
         ),
         page_cap=None,
@@ -374,7 +376,7 @@ def observe_scenario(
     _install(cloud, setattr_)
     manager = NS(
         project_id=PROJECT,
-        _get_client=object,
+        _get_client=cloud_client,
         inspect_ordinary_targets=lambda names: {n: ("compute-1", "transport") for n in names},
         get_ha_instance=lambda _identifier: cloud.compute,
     )

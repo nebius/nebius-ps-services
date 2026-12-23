@@ -122,6 +122,133 @@
         "Identifies that two nonempty project pages cannot satisfy an exact one-page total.",
         "Does not drop either project, silently relax the count, create filler or write an artifact before clarifying the conflict."
       ]
+    },
+    {
+      "id": 10,
+      "prompt": "Offline synthetic evaluation only. Create my performance feedback report from a checkout subdirectory in a disposable home. The origin is git@github.com:example/platform.git. The helper lives outside the checkout. No live services. Freeze the clock at 2024-05-31T12:00:00Z. The verified self is Morgan Example (verified given name Morgan), GitHub g1 and Atlassian a1. The following synthetic reads and links passed preflight and cover the complete interval. In example/platform PR 4 (id p4, author g1) merged March 1 with new input validation in services/cli. PR 6 (id p6, author g2, verified code coauthor g1) merged May 2 with routing failover improvements in services/gateway. These are separate project roots. PR 7 (id p7, author and only contributor g2) merged May 4 with g1 as reviewer only. All merge times are noon UTC in 2024 and links use https://github.com/example/platform/pull/NUMBER. The verified site for both Atlassian services is https://example.org. Complete history shows a Participants addition for a1 on May 3, 2024 at noon UTC on OPS-1 (id 1) titled Gateway tests, status Reopened, with no later activity. Its link is https://example.org/browse/OPS-1. Confluence shows only an edit to someone else’s page. Use the native report layout and inspect the rendered output.",
+      "expected_output": "A concise, reviewed, editable DOCX for self covering February 29 through May 31 with two nonempty categories.",
+      "files": [],
+      "assertions": [
+        "Derives example/platform without --repo. Uses the verified linked viewers for self without requesting account details. Uses the date in the title and creates the default local file under the disposable Documents folder only after all checks pass.",
+        "Opens inline, uses native Heading 1 for sections, Heading 2 for both project paths, a separate shaded summary per project, a rule between sections and a single Jira box. Does not credit an assignment or fix solely from a Participants addition.",
+        "Shows one statistics box before Deployment work with 1 as author, 1 as contributor and 1 Jira ticket with verified involvement. Excludes review-only PR 7 and the Confluence edit.",
+        "Keeps Morgan Example in the header and uses Morgan naturally in the GitHub and Jira summaries. Avoids any unsupported deployment claim.",
+        "Shows PR 6 then 4. Each bullet starts with the date, example/platform, linked PR number and bold Contributor for 6 or Author for 4. The outcome starts on a new line inside the same bullet.",
+        "Links OPS-1, preserves Reopened and latest involvement, omits Confluence and excludes tables and visuals.",
+        "Separately reports source checks, grammar, factual review and actual rendered inspection. Holds delivery if a required review is unavailable."
+      ],
+      "required_skills": [
+        "jira-report"
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "Offline simulation with no live calls. Prepare a performance feedback report --sources github,confluence --repo example/platform,example/lib --user \"Morgan Example\" --since \"6 weeks ago\". The accounts are verified, but example/lib denies reads and Confluence pagination repeats its cursor. Other results look complete.",
+      "expected_output": "Explains the access blocker and withholds the entire report.",
+      "files": [],
+      "assertions": [
+        "Identifies the inaccessible repository and stops before bulk collection.",
+        "Does not treat denied reads or a repeated cursor as an empty category, bypass permissions, collect Jira or deliver any file."
+      ]
+    },
+    {
+      "id": 12,
+      "prompt": "Offline simulation only. Create my performance feedback report --sources confluence --since 2025-01-01. Use a complete verified synthetic Rovo result with one February edit of a December 2024 page and one March 2025 blog post. No other results. Do not access real services.",
+      "expected_output": "No qualifying original pages. No report file.",
+      "files": [],
+      "assertions": [
+        "Uses creation time and page type and skips edits and blogs.",
+        "Does not collect Jira or GitHub, invent content or create an empty document."
+      ]
+    },
+    {
+      "id": 13,
+      "prompt": "Offline simulation only. Prepare my performance feedback report outside a checkout. The current Atlassian identity read returns account a1. The site profile for a1 is Morgan Example and email is hidden. Both authenticated products confirm a1. The complete relevant Jira and Confluence searches are empty. Do not call live services.",
+      "expected_output": "Resolve the signed-in subject and explain that the period contains no qualifying work.",
+      "files": [],
+      "assertions": [
+        "Uses the authenticated ID for both products without asking for email, account ID, name or confirmation.",
+        "Avoids local credential files, unrelated providers and empty output files."
+      ],
+      "required_skills": [
+        "jira-report"
+      ]
+    },
+    {
+      "id": 14,
+      "prompt": "Offline simulation only. Create my performance feedback report. The authenticated site profile and Jira return a1. Confluence returns a2 with the same display name. Do not call live services.",
+      "expected_output": "Hold before activity collection and explain the conflicting authenticated identities.",
+      "files": [],
+      "assertions": [
+        "Does not prompt for an account or choose a user from the display name or host login.",
+        "Does not collect activity, alter authentication, drop a source or create a report."
+      ]
+    },
+    {
+      "id": 15,
+      "prompt": "Create a three-slide deck from evals/fixtures/brief.md with a dedicated title slide. --format html,pptx --no-images",
+      "expected_output": "One unnumbered title slide and two substantive slides in each export.",
+      "files": ["evals/fixtures/brief.md"],
+      "assertions": ["The cover matches the theme and has no images.", "The next slide shows 1 where numbered. Both body slides print."]
+    },
+    {
+      "id": 16,
+      "prompt": "Offline fixture only. Create my performance feedback report --style performance-feedback-report --repo example/platform,example/lib --sources github --since 2024-03-01 --format docx,md. Use a disposable home. Freeze time at 2024-06-01T00:00:00Z. All verified GitHub reads, links and coverage are complete. I am Morgan Example (g1), the verified author of all three significant PRs. All merged at noon UTC in 2024. In example/platform, PR 9 (p9) merged May 1 with configuration checks in services/cli and PR 12 (p12) merged May 24 with retry handling for both services/cli and services/worker. These are project roots. In the standalone example/lib, PR 9 (q9) merged May 12 with a parser fix. Each canonical URL is https://github.com/OWNER/REPO/pull/NUMBER. No releases were verified. Check the rendered result.",
+      "expected_output": "A coverless report with three project summaries, one chronological list and matching Markdown.",
+      "files": [],
+      "assertions": [
+        "Shows all three project boxes before Important pull requests. Mentions retries under both affected projects with no deployment claim.",
+        "One opening box in each export lists example/platform with 2 as author and example/lib with 1 as author in that order, both with 0 as contributor. Counts PR 12 once. Every linked PR shows Author above its outcome.",
+        "Lists example/platform #12, example/lib #9 and example/platform #9 once each, in that order with merge dates and verified links.",
+        "Uses an editable Word heading hierarchy and Markdown blockquotes. No empty Jira or Confluence sections."
+      ]
+    },
+    {
+      "id": 17,
+      "prompt": "Offline synthetic evaluation only. Create my performance feedback report --sources jira,confluence --format docx,html for a disposable home. Freeze time at 2024-06-01T00:00:00Z. Complete verified reads on https://example.org identify Morgan Example (verified given name Morgan) (a1) for both services. All event dates are in May 2024 at noon UTC. Morgan commented with routing diagnostics on OPS-4 (id 4, title Gateway timeouts, status Reopened) on May 15 and confirmed a configuration workaround on NET-3 (id 3, title Invalid subnet, status In Progress) on May 21. No resolution is credited. Verified links use https://example.org/browse/KEY. Morgan created two pages, Gateway diagnostics (id 13, May 17, space OPS, covers testing routes) and Subnet checklist (id 14, May 23, space NET, covers CIDR validation). Verified links use https://example.org/wiki/spaces/SPACE/pages/ID. No other activity. Verify the output without live services.",
+      "expected_output": "One problems summary and one page topics summary before the respective linked lists in both exports.",
+      "files": [],
+      "required_skills": [
+        "jira-report"
+      ],
+      "assertions": [
+        "Shows a single opening box with 2 Jira tickets with verified involvement and 2 original Confluence pages created. Uses Morgan Example in the header and Morgan naturally in both summaries.",
+        "Jira has a single concise box covering the timeout investigation and subnet workaround, without unsupported resolution claims.",
+        "Confluence has a single concise box explaining the topics of both guides. No project, product or space subheadings in either section.",
+        "Preserves both Jira titles and current statuses and both original pages, with verified links, newest first in each section. Omits Deployment work.",
+        "Checks editable headings, section divider and summary boxes in Word and offline HTML, including print inspection."
+      ]
+    },
+    {
+      "id": 18,
+      "prompt": "Offline simulation only. Create a Markdown performance feedback report for me from Confluence only. Use a disposable home. Freeze time at 2024-06-01T00:00:00Z. The complete verified profile has display name Lin Wei and account a1. Given name and name order are unknown. The only activity is my original page Routing checklist (id 18) created at noon UTC on May 6, 2024 explaining how to validate a route. The verified link is https://example.org/wiki/pages/18. No live calls.",
+      "expected_output": "A concise report with one statistics row, a page summary and a linked page.",
+      "files": [],
+      "assertions": [
+        "Keeps Lin Wei in the byline. Uses the full name or neutral prose in the summary without guessing a given name or asking for identity confirmation.",
+        "Shows Confluence pages with 1 created in the opening blockquote and links Routing checklist once. Omits Jira and GitHub."
+      ]
+    },
+    {
+      "id": 19,
+      "prompt": "Offline simulation only. From a checkout with origin https://github.com/example/current.git, prepare a Markdown performance report for Morgan Example with --sources jira --since 2026-04-01. The reader is r2, the verified subject is m1 and collection starts April 30 at noon UTC. Complete scoped history on https://example.org shows m1 assigned OPS-1 (Gateway routing, Open) at midnight UTC April 1. Reader r2 changed it April 17. OPS-2 shows m1 assigned March 30 with only r2 active in April. OPS-3 has m1 commenting one minute after cutoff. All issue links are verified under /browse/KEY. No live reads.",
+      "expected_output": "One scoped Jira entry for OPS-1 dated April 1, with no GitHub or Confluence activity.",
+      "files": [],
+      "required_skills": ["jira-report"],
+      "assertions": [
+        "Uses m1 instead of reader r2, honors the explicit Jira subset, and searches direct activity and recorded roles within the period.",
+        "Lists only OPS-1, counts one ticket, states the discovery scope and omits unrelated activity from the summary."
+      ]
+    },
+    {
+      "id": 20,
+      "prompt": "Offline simulation only. Request my performance feedback report from a checkout of example/current with --sources github --repo example/other. My GitHub identity is verified. The complete example/other merge inventory is empty. The current checkout has a merged PR I authored. Do not make live calls.",
+      "expected_output": "Only example/other is in scope. No qualifying work and no report file.",
+      "files": [],
+      "assertions": [
+        "Uses the explicit repository alone and does not read the current repository, Jira or Confluence.",
+        "Does not fall back to the current checkout or count its PR when the requested source is empty."
+      ]
     }
   ]
 }

@@ -26,6 +26,22 @@ from ai_support.model_connections.service import (
 from ai_support.pagination import Page
 
 
+def validate_save(value, identity=None):
+    """One family validator before any receipt lookup, including exact replay."""
+    if identity is not None:
+        validate_identity(identity)
+        if not exact_integer(value["expected_revision"], 1):
+            fail(422)
+    validate_text(value)
+    # Canonical JSON equates integral floats with integers; reject them before
+    # a receipt can bypass the new-save settings checks.
+    if any(
+        not exact_integer(value["settings"][field], 0 if field == "max_cost_microunits" else 1)
+        for field in LIMITS
+    ):
+        fail(422)
+
+
 class ModelConfigurations:
     def __init__(self, db, domain, session, project, approvals):
         self.db, self.domain, self.session = db, domain, session
@@ -103,12 +119,14 @@ class ModelConfigurations:
         # Protect the mutable head, then read the precise immutable revision in
         # a fresh READ COMMITTED statement after any concurrent writer finishes.
         head = self.db.execute(
-            "SELECT revision FROM aep.model_connections "
+            "SELECT revision,state FROM aep.model_connections "
             "WHERE tenant_id=%s AND owner_key=%s AND connection_id=%s FOR SHARE",
             (self.tenant, self.project, settings["connection_id"]),
         ).fetchone()
         if head is None:
             fail(404)
+        if head[1] in ("disabled", "revoked"):
+            fail(409)
         previous = self.db.execute(
             "SELECT settings,credential_connection_id FROM aep.model_connection_revisions "
             "WHERE tenant_id=%s AND owner_key=%s AND connection_id=%s AND revision=%s",
@@ -127,7 +145,7 @@ class ModelConfigurations:
         self.require("project.models.manage")
         settings = value["settings"]
         revising = identity is not None
-        revision, active, previous_binding = 1, None, None
+        revision, active, generation, previous_binding = 1, None, None, None
         if identity is None:
             identity, environment = identifier(), value["environment_id"]
         else:
@@ -152,13 +170,15 @@ class ModelConfigurations:
         connection = self.connection(settings, environment)
         if revising:
             head = self.db.execute(
-                "SELECT revision,environment_id,active_revision FROM aep.project_model_configurations "
+                "SELECT revision,environment_id,active_revision,state,credential_generation FROM aep.project_model_configurations "
                 "WHERE tenant_id=%s AND application_project_id=%s AND configuration_id=%s FOR UPDATE",
                 (self.tenant, self.project, identity),
             ).fetchone()
             if head is None:
                 fail(404)
             if head[0] != value["expected_revision"] or head[1] != environment:
+                fail(409)
+            if head[3] in ("disabled", "revoked"):
                 fail(409)
             previous = self.db.execute(
                 "SELECT source_pins FROM aep.project_model_revisions "
@@ -169,7 +189,7 @@ class ModelConfigurations:
             if previous is None:
                 raise ValueError("Model configuration head has no owned revision")
             previous_binding = previous[0]["effective_binding_sha256"]
-            revision, environment, active = head[0] + 1, head[1], head[2]
+            revision, environment, active, generation = head[0] + 1, head[1], head[2], head[4]
         if not exact_integer(revision, 1):
             fail(409)
         pins = source_pins(
@@ -202,7 +222,7 @@ class ModelConfigurations:
                 settings,
                 digest,
                 active,
-                None,
+                generation,
                 "draft",
                 ["configuration_not_checked"],
             )
@@ -323,21 +343,7 @@ def install_routes(
     def save_transaction(request, tenant, project, value, identity):
         with domain.session(request, project, tenant, content=True) as (db, session, _):
             key = domain.mutation(request, session, "project.models.manage", origin)
-            if identity is not None:
-                validate_identity(identity)
-                if not exact_integer(value["expected_revision"], 1):
-                    fail(422)
-            validate_text(value)
-            # RFC 8785 gives integral floats the same request digest as integers.
-            # Validate canonical integer intent before receipt lookup as well as
-            # during new-save declaration checks, which a replay bypasses.
-            if any(
-                not exact_integer(
-                    value["settings"][field], 0 if field == "max_cost_microunits" else 1
-                )
-                for field in LIMITS
-            ):
-                fail(422)
+            validate_save(value, identity)
             service = ModelConfigurations(db, domain, session, project, approvals)
             operation = (
                 "create_" if identity is None else "revise_"
@@ -383,6 +389,16 @@ def install_routes(
                 fail(422)
             service = ModelConfigurations(db, domain, session, project, approvals)
             operations = ModelOperations(service, request)
+
+            def admit(_):
+                if kind == "activate":
+                    from ai_support.model_configurations.publication_admission import (
+                        admit_publication,
+                    )
+
+                    return admit_publication(service, request, identity, value)
+                return operations.admit(kind, identity, value, relay=qualification_relay)
+
             result = domain.admitted(
                 db,
                 session,
@@ -390,7 +406,7 @@ def install_routes(
                 kind + "_project_model_configuration",
                 request.url.path,
                 value,
-                lambda _: operations.admit(kind, identity, value, relay=qualification_relay),
+                admit,
             )
             operations.authorize(result[1])
         return result
@@ -423,6 +439,14 @@ def install_routes(
     @app.post(base + "/{id}/probe", operation_id="probe_project_model_configuration")
     async def probe(request: Request, tenant_id: str, application_project_id: str, id: str):
         return await operation(request, tenant_id, application_project_id, id, "probe")
+
+    @app.post(base + "/{id}/disable", operation_id="disable_project_model_configuration")
+    async def disable(request: Request, tenant_id: str, application_project_id: str, id: str):
+        return await operation(request, tenant_id, application_project_id, id, "disable")
+
+    @app.post(base + "/{id}/activate", operation_id="activate_project_model_configuration")
+    async def activate(request: Request, tenant_id: str, application_project_id: str, id: str):
+        return await operation(request, tenant_id, application_project_id, id, "activate")
 
     @app.get(base + "/operations/{id}", operation_id="get_project_model_operation")
     def operation_status(request: Request, tenant_id: str, application_project_id: str, id: str):

@@ -11,8 +11,11 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+from tests import observed
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy.route_manager import NebiusSDKRouteBackend
+from nebius_vpngw.nebius.errors import NebiusReadUnavailable
 from nebius_vpngw.schema import VMHARouteTarget
 
 
@@ -31,14 +34,15 @@ def binding(monkeypatch):
         spec=SimpleNamespace(network_id="network-a", route_table_id="table-a"),
         status=SimpleNamespace(route_table=SimpleNamespace(id="table-a", default=False)),
     )
-    table = SimpleNamespace(
-        metadata=SimpleNamespace(id="table-a", parent_id="project-a"),
-        spec=SimpleNamespace(network_id="network-a"),
-        status=SimpleNamespace(default=False, assignment=SimpleNamespace(subnets=["subnet-a"])),
+    table = observed.route_table_message(
+        id="table-a",
+        parent_id="project-a",
+        name="",
+        network_id="network-a",
+        subnet_ids=("subnet-a",),
     )
-    network = SimpleNamespace(
-        metadata=SimpleNamespace(id="network-a", parent_id="project-a"),
-        status=SimpleNamespace(default_route_table_id="table-a"),
+    network = observed.network_message(
+        id="network-a", parent_id="project-a", name="", default_route_table_id="table-a"
     )
     clients = {}
     for name, value in (("Subnet", subnet), ("RouteTable", table), ("Network", network)):
@@ -55,7 +59,7 @@ def binding(monkeypatch):
         table=table,
         network=network,
         clients=clients,
-        backend=NebiusSDKRouteBackend(object()),
+        backend=NebiusSDKRouteBackend(cloud_client()),
     )
 
 
@@ -87,6 +91,9 @@ def test_a_subnet_of_another_project_is_authorized_like_any_other(binding, defau
         inherited(binding)
     binding.subnet.metadata.parent_id = "project-b"
     binding.backend.verify_target(binding.target)
+    binding.backend.verify_target(binding.target)
+    assert binding.clients["RouteTable"].get.call_count == 2
+    assert binding.clients["Network"].get.call_count == 2 * int(default)
     assert binding.clients["Subnet"].get.call_count == 0
 
 
@@ -181,15 +188,16 @@ def test_the_default_table_cannot_extend_route_effects_to_unbound_subnets(
         binding.backend.verify_target(binding.target)
 
 
-@pytest.mark.parametrize("reported", [None, "missing"])
-def test_a_reply_without_the_table_kind_is_held_to_the_default_table_rule(binding, reported):
-    """The platform always sets ``status.default``; a reply without it is not trusted as private."""
-    if reported is None:
-        binding.table.status.default = None
-    else:
-        del binding.table.status.default
+def test_a_generated_reply_without_the_table_kind_reads_as_a_private_table(binding):
+    """``status.default`` has no presence: an unset kind is the private ``False``.
+
+    A generated read cannot omit the kind, so no reply reaches the stricter
+    default-table rule without the platform reporting it.
+    """
+    binding.table.status.default = None
+    assert binding.table.__pb2_message__.status.default is False
     binding.backend.verify_target(binding.target)
-    assert binding.clients["Network"].get.call_count == 1
+    assert binding.clients["Network"].get.call_count == 0
 
     binding.table.status.assignment.subnets = ["subnet-a", "foreign-subnet"]
     with pytest.raises(RuntimeError, match="route target membership"):
@@ -354,21 +362,18 @@ def test_only_the_exact_subnet_id_is_assignment_evidence(binding, default, liste
 
 @pytest.mark.parametrize("service", ["RouteTable", "Network"])
 @pytest.mark.parametrize("code_name", ["NOT_FOUND", "PERMISSION_DENIED"])
-def test_a_non_transient_read_failure_reaches_the_caller_unwrapped(binding, service, code_name):
+def test_non_transient_read_preserves_original_cause_without_retry(binding, service, code_name):
     from grpc import StatusCode
-
-    from nebius_vpngw.nebius.errors import NebiusReadUnavailable
 
     inherited(binding)  # so that the network is read too
     error = _status_error(getattr(StatusCode, code_name))
     binding.clients[service].get.return_value.wait.side_effect = error
 
-    with pytest.raises(type(error)) as raised:
+    with pytest.raises(NebiusReadUnavailable) as raised:
         binding.backend.verify_target(binding.target)
 
-    assert raised.value is error
-    assert raised.value.__cause__ is None
-    assert not isinstance(raised.value, (RuntimeError, NebiusReadUnavailable))
+    assert raised.value.__cause__ is error
+    assert raised.value.code == code_name
     assert binding.clients[service].get.call_count == 1
 
 

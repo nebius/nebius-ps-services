@@ -9,7 +9,7 @@ from psycopg.types.json import Jsonb
 
 from ai_support.contracts import canonical_json
 from ai_support.deployment_control.inputs import MAX_REVISION
-from ai_support.deployment_control.registry import _bounds, _clock, _deadline, _guard, _owner
+from ai_support.deployment_control.registry import _bounds, _clock, _guard, _owner
 from ai_support.deployment_control.transport import peer_from_scope
 
 from .contracts import GatewayError, command, require, sha
@@ -21,7 +21,7 @@ from .publication import (
     mapping_digest,
     publication_record,
 )
-from .registry import _designated, _prior, _receipt
+from .registry import _GatewayObservation, _prior, _receipt
 
 
 def _matching_boot(request, gateway):
@@ -54,11 +54,10 @@ def _lookup(connection, control, request):
     )
 
 
-def _prepare(connection, pending, request, gateway):
+def _prepare(connection, pending, request, gateway, observation, started):
     value = request.record
     require(pending["publication_id"] == value["pending_publication_id"])
-    now = _clock(connection)
-    require(now < _time(pending["expires_at"]))
+    require(_clock(connection) < _time(pending["expires_at"]))
     require(all(pending[key] == item for key, item in gateway.items()))
     previous = connection.execute(
         "SELECT load_generation FROM aep.model_gateway_generations "
@@ -75,6 +74,7 @@ def _prepare(connection, pending, request, gateway):
         "boot_id": gateway["boot_id"],
     }
     load_id = "mgl:" + sha(canonical_json(identity))
+    now = observation.check(connection, started, operation_expiry=_time(pending["expires_at"]))
     issued = {
         "load_id": load_id,
         "load_generation": generation,
@@ -153,7 +153,7 @@ def _load(connection, control, request, pending, gateway):
     return issued
 
 
-def _acknowledge(connection, control, request, pending, gateway):
+def _acknowledge(connection, control, request, pending, gateway, observation, started):
     issued = _load(connection, control, request, pending, gateway)
     value = request.record
     require(_clock(connection) < _time(pending["expires_at"]))
@@ -180,6 +180,9 @@ def _acknowledge(connection, control, request, pending, gateway):
         "SELECT record,canonical_bytes,record_sha256 FROM aep.model_gateway_acknowledgements WHERE load_id=%s",
         (value["load_id"],),
     ).fetchone()
+    recorded_at = observation.check(
+        connection, started, operation_expiry=_time(pending["expires_at"])
+    )
     if prior is not None:
         recorded = _stored(prior)
         require(
@@ -190,7 +193,7 @@ def _acknowledge(connection, control, request, pending, gateway):
         raw = canonical_json(value)
         connection.execute(
             "INSERT INTO aep.model_gateway_acknowledgements VALUES(%s,%s,%s,%s,%s)",
-            (value["load_id"], Jsonb(value), raw, sha(raw), _clock(connection)),
+            (value["load_id"], Jsonb(value), raw, sha(raw), recorded_at),
         )
     # This immutable authenticated assertion is NOT complete runtime/P verification.
     # The independent C10 verifier must observe the actual load/runtime before activation.
@@ -268,9 +271,8 @@ def handle_load(control, action, scope, raw_command):
                 _bounds(connection)
                 _owner(connection, control.binding)
                 _guard(connection, control.deployment, control.environment)
-                _, registration = _designated(
-                    connection, control.deployment, control.environment, peer
-                )
+                observation = _GatewayObservation.capture(connection, control, peer)
+                registration = observation.registration
                 if action in {"prepare", "acknowledge"}:
                     prior = _prior(
                         connection,
@@ -280,12 +282,10 @@ def handle_load(control, action, scope, raw_command):
                         request,
                     )
                     if prior is not None:
-                        _designated(connection, control.deployment, control.environment, peer)
-                        _deadline(started)
+                        observation.check(connection, started)
                         return prior
                 captured = _lookup(connection, control, request)
-                _designated(connection, control.deployment, control.environment, peer)
-                _deadline(started)
+                observation.check(connection, started)
             with connection.transaction():
                 started = time.monotonic()
                 _bounds(connection)
@@ -299,9 +299,9 @@ def handle_load(control, action, scope, raw_command):
                         connection, captured, domain=control._domain
                     )
                 _guard(connection, control.deployment, control.environment)
-                _, registration = _designated(
-                    connection, control.deployment, control.environment, peer
-                )
+                # The immutable prelookup released its locks. Never switch actors
+                # before reading a concurrent receipt or acting on that lookup.
+                observation.check(connection, started)
                 if action in {"prepare", "acknowledge"}:
                     prior = _prior(
                         connection,
@@ -311,8 +311,7 @@ def handle_load(control, action, scope, raw_command):
                         request,
                     )
                     if prior is not None:
-                        _designated(connection, control.deployment, control.environment, peer)
-                        _deadline(started)
+                        observation.check(connection, started)
                         return prior
                 gateway = lock_gateway(
                     connection, deployment_id=control.deployment, environment_id=control.environment
@@ -328,9 +327,11 @@ def handle_load(control, action, scope, raw_command):
                 if action in {"prepare", "acknowledge", "inputs"}:
                     owner.assert_pending_publication_current(connection, current)
                 if action == "prepare":
-                    result = _prepare(connection, pending, request, gateway)
+                    result = _prepare(connection, pending, request, gateway, observation, started)
                 elif action == "acknowledge":
-                    result = _acknowledge(connection, control, request, pending, gateway)
+                    result = _acknowledge(
+                        connection, control, request, pending, gateway, observation, started
+                    )
                 elif action == "inputs":
                     _load(connection, control, request, pending, gateway)
                     inputs = owner._read_publication_loader_inputs(
@@ -353,8 +354,13 @@ def handle_load(control, action, scope, raw_command):
                     )
                 if action != "status":
                     owner.assert_pending_publication_current(connection, current)
-                _designated(connection, control.deployment, control.environment, peer)
-                _deadline(started)
+                observation.check(
+                    connection,
+                    started,
+                    operation_expiry=_time(pending["expires_at"])
+                    if action in {"prepare", "acknowledge"}
+                    else None,
+                )
             return result
     except (ValueError, TypeError, KeyError, OverflowError, psycopg.Error):
         raise GatewayError("Model gateway request refused") from None

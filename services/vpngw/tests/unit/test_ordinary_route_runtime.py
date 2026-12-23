@@ -1,11 +1,13 @@
 from copy import deepcopy
 
 import pytest
+from tests.sdk_boundary import cloud_client, issued
 from tests.unit.test_ordinary_route_plan import world  # noqa: F401
 
 from nebius_vpngw import ordinary_route_binding as binding
 from nebius_vpngw.agent.ordinary_route_authority import RouteAuthority
 from nebius_vpngw.apply_approval import digest
+from nebius_vpngw.nebius.client import CredentialsFile
 
 
 def bound():
@@ -178,7 +180,7 @@ def test_runtime_with_no_generated_binding_does_not_create_sdk_or_cloud_effects(
     from nebius_vpngw.agent.ordinary_cloud_routes import OrdinaryCloudRoutes
 
     runtime = OrdinaryCloudRoutes(
-        binding_path=tmp_path / "absent", sdk_factory=lambda *a, **k: pytest.fail("unbound SDK")
+        binding_path=tmp_path / "absent", client_factory=lambda *a, **k: pytest.fail("unbound SDK")
     )
     assert runtime.step() is None
 
@@ -215,7 +217,7 @@ def test_reserved_runtime_rejects_before_credential_or_cloud_access(tmp_path, mo
         config_path=config,
         binding_path=path,
         root=root,
-        sdk_factory=lambda *a, **k: pytest.fail("reserved SDK"),
+        client_factory=lambda *a, **k: pytest.fail("reserved SDK"),
     )
     with pytest.raises(RuntimeError, match="does not own"):
         runtime.step()
@@ -228,7 +230,9 @@ def test_route_operation_wait_obeys_remaining_tick_budget():
 
     calls = []
     with vm_ha_observation_budget(seconds=0.25):
-        wait_vm_ha_operation(SimpleNamespace(sync_wait=lambda **kwargs: calls.append(kwargs)))
+        wait_vm_ha_operation(
+            issued(SimpleNamespace(id="operation-1", sync_wait=lambda **kw: calls.append(kw)))
+        )
     assert 0 < calls[0]["timeout"] <= 0.25
     assert calls[0]["auth_timeout"] <= 0.25
 
@@ -314,18 +318,23 @@ def test_periodic_runtime_adds_and_withdraws_through_existing_receipt_owner(
     owner.release("1" * 64, value, None)
     acquired: list[SimpleNamespace] = []
 
-    def acquire(*_args, **_kwargs):
+    def acquire(credentials):
+        assert credentials == CredentialsFile(
+            value["credentials"]["path"],
+            expected_service_account_id=value["credentials"]["service_account"],
+            expected_project_id=value["project"],
+        )
         # One owned client per authority identity, reused across ticks.
-        owned = SimpleNamespace(sdk=object(), closes=0)
-        owned.close = lambda: setattr(owned, "closes", owned.closes + 1)
+        owned = SimpleNamespace(closes=0)
+        owned.sync_close = lambda: setattr(owned, "closes", owned.closes + 1)
         acquired.append(owned)
-        return owned
+        return cloud_client(owned)
 
     runtime = module.OrdinaryCloudRoutes(
         config_path=config,
         binding_path=path,
         root=root,
-        sdk_factory=acquire,
+        client_factory=acquire,
         discovery_factory=Discovery,
     )
     assert runtime.step()["cloud_routes"] == "verified"
@@ -396,6 +405,7 @@ def test_periodic_runtime_adds_and_withdraws_through_existing_receipt_owner(
             assert len(restored) == 1 and restored[0].metadata.id != withdrawn
             assert cloud.routes["external"].__pb2_message__ == before["external"].__pb2_message__
         runtime.close()
+        assert acquired[0].closes == 1
         return
     if withdrawal_returns:
         from nebius_vpngw.deploy import ordinary_route_execute
@@ -443,6 +453,7 @@ def test_periodic_runtime_adds_and_withdraws_through_existing_receipt_owner(
         # The settled runtime is eligible for the existing HA handoff again.
         owner.reserve("2" * 64, digest(owner.snapshot()))
         runtime.close()
+        assert acquired[0].closes == 1
         return
     runtime.step()
     assert {r.spec.destination.cidr for r in cloud.routes.values()} == (
@@ -451,6 +462,8 @@ def test_periodic_runtime_adds_and_withdraws_through_existing_receipt_owner(
     assert protected == {dynamic_prefix}  # Withdrawal never retires destination protection.
     assert len(owner.journal(value).inventory()) == (1 if mixed_summary else 0)
     runtime.close()
+    runtime.close()
+    assert acquired[0].closes == 1
 
 
 def test_runtime_status_never_reuses_stale_or_reserved_success(tmp_path, monkeypatch):

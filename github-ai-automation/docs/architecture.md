@@ -52,6 +52,22 @@ also freezes human explanation/discussion and refuses conflicting human reviews.
 Closure compensation requires attributable bot closure and rechecks state events;
 uncertainty never authorizes reopening a human-closed PR.
 
+The trusted preparation job collects paginated human discussion, thread
+resolution, PR metadata, issue evidence and Actions runs. Related links supply
+context only. The isolated Codex launcher mounts the shared skill bundle and
+receives accepted base documents separately from contributor proposals.
+Review outputs carry three assessments, research evidence, compatibility,
+specification evidence, required changes and separate advice. Ingestion binds
+the outcome to the exact candidate, stage and decision inputs. The model-free
+continuation checks the originating execution, refreshes decisions and verifies
+each effect. A review objection can veto a repair while the controller retains
+the verified findings. The same decision check protects new and reused
+summaries. If a revision, draft state or decision changes after the readiness
+label is verified, the publisher checks authority and a stable open PR snapshot
+before withdrawing that label. A pending completion
+with stale decisions is superseded. See [PR lifecycle](pr-lifecycle.md) for
+status transitions.
+
 The repository Actions variable `AI_AUTOMATION_MERGE_FORK_CONTRIBUTION` defaults
 false. True adds eligibility, never source-write authority or a skipped gate.
 Candidate contracts and CI v2 receipts retain both repository identities and

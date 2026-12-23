@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c AS codex
+FROM node:26-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f AS codex
 ARG CODEX_VERSION
 ARG CODEX_INTEGRITY
 RUN test -n "$CODEX_VERSION" && test -n "$CODEX_INTEGRITY" \
@@ -8,7 +8,7 @@ RUN test -n "$CODEX_VERSION" && test -n "$CODEX_INTEGRITY" \
     && npm install --global --ignore-scripts /tmp/codex.tgz \
     && npm cache clean --force && rm /tmp/codex.tgz
 
-FROM python:3.15-slim-bookworm@sha256:498829c717b1e59fc42f0e7865eafe4e04ca0f70a3769d4ae70ba218df54507c
+FROM python:3.15-slim-bookworm@sha256:703fe652e2a2e47adbeaad9e7513221004a80f013c7c2e01a5ddccf2854c43cc
 RUN apt-get update && apt-get install --yes --no-install-recommends git ripgrep ca-certificates libatomic1 \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 agent && useradd --uid 10001 --gid 10001 --create-home agent

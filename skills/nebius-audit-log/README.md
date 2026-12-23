@@ -1,5 +1,11 @@
 # Nebius Audit Log
 
+## Using this skill
+
+From the intended project context, ask `$nebius-audit-log` to examine an event type and
+time interval. Check the event timestamps and identities when correlating them with the
+incident.
+
 An explicit-only skill for investigating Nebius Control Plane Audit Logs.
 The Python 3.10+ helper uses the existing Nebius CLI configuration, verifies the
 caller and effective tenant audit-read access, and returns sanitized results.

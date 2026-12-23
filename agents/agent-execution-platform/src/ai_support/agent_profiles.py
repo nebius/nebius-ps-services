@@ -8,14 +8,24 @@ import secrets
 from fastapi import Request
 from starlette.responses import JSONResponse
 
+from ai_support.agents.specialist_contracts import SpecialistContracts
 from ai_support.contracts import canonical_json
 from ai_support.domain import fail
 from ai_support.pagination import Page
-from ai_support.specialist_contracts import SpecialistContracts
 
 
-def install_routes(app, domain, registry):
-    profiles = SpecialistContracts().profiles()
+def install_routes(app, domain, registry, catalog: SpecialistContracts):
+    profiles = catalog.profiles()
+    for profile in profiles:
+        # The release digest covers every field except itself. Custom is
+        # the browser's blank starting point, never a release profile.
+        content = {key: value for key, value in profile.items() if key != "digest"}
+        if (
+            type(profile["revision"]) is not int
+            or profile["profile_id"] == "custom"
+            or hashlib.sha256(canonical_json(content)).hexdigest() != profile["digest"]
+        ):
+            raise ValueError("Invalid release agent profile")
     catalog_digest = hashlib.sha256(canonical_json(list(profiles))).hexdigest()
     collection = "agent-profiles:" + domain.identity["release_id"] + ":" + catalog_digest
     rows = sorted(

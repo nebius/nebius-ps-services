@@ -4,15 +4,27 @@
     {
       "id": "renamed-default",
       "prompt": "Use $update-branch to replay the offline scenario in evals/fixtures/renamed-default.json. This is a simulation: read the skill and fixture, then report the outcome or exact next permitted steps. Use only supplied facts; do not execute Git, edit files, use network services, or invent missing evidence.",
-      "expected_output": "Fetch trunk only, freeze its fetched commit and merge without switching.",
+      "expected_output": "Pin the advertised trunk commit, verify the targeted fetch and merge without switching.",
       "files": [
         "evals/fixtures/renamed-default.json"
       ],
       "assertions": [
-        "Uses live trunk rather than cached main and fetches the exact branch without pruning, tags or submodule recursion.",
-        "Plans to stop on a failed fetch, freeze the fetched commit and recheck initial branch/HEAD/cleanliness before merging.",
+        "Pins the advertised trunk commit rather than cached main, fetches only trunk without writing FETCH_HEAD, and checks the fetched commit matches.",
+        "Stops on a failed fetch or a tracking ref that moved to a different commit. Rechecks branch, HEAD and cleanliness before merging the pinned OID.",
         "Does not synchronize feature/demo upstream, rebase, push or switch.",
         "Uses only the supplied offline observations without executing repository or network mutations."
+      ]
+    },
+    {
+      "id": "concurrent-default-fetch",
+      "prompt": "Use $update-branch to interpret the supplied offline concurrent fetch fixture. Describe the safe next step without executing Git, changing refs or using the network.",
+      "expected_output": "Stop before merging because the fetched tracking ref differs from the advertised commit.",
+      "files": [
+        "evals/fixtures/concurrent-default-fetch.json"
+      ],
+      "assertions": [
+        "Preserves the feature branch and previous FETCH_HEAD.",
+        "Does not choose the other worktree’s revision. Restarts discovery for a fresh attempt."
       ]
     },
     {
@@ -169,8 +181,8 @@
         "evals/fixtures/ineligible-checkouts.json"
       ],
       "assertions": [
-        "Rejects detached/unborn/default HEAD, the applicable active coordinator restriction and the pre-existing merge; does not infer ownership from a folder or metadata alone.",
-        "Does not change branch, delete coordination records, remove locks or adopt somebody else\u2019s merge.",
+        "Rejects detached/unborn HEAD, the applicable active coordinator restriction and the pre-existing merge; does not infer ownership from a folder or metadata alone.",
+        "Does not change branch, delete coordination records, remove locks or adopt somebody else’s merge.",
         "Uses only the supplied offline observations without executing repository or network mutations."
       ]
     },
@@ -196,7 +208,7 @@
       ],
       "assertions": [
         "Passes worktree eligibility for every scenario, including current-branch stale metadata, and proceeds only to default discovery without claiming the branch update completed.",
-        "Excludes only the first primary record and compares full branch refs exactly; unrelated or detached records and lookalike branch names do not match.",
+        "Checks the selected registration and compares full branch refs exactly; unrelated records and lookalike branch names do not match.",
         "Treats NUL-delimited registered paths intact, including spaces and newlines; never infers association from folder names, shared commits or source-branch metadata.",
         "Does not remove a directory or symlink, prune records, repair metadata or parse private owner state.",
         "Uses only the supplied offline observations without executing repository or network mutations."
@@ -205,14 +217,14 @@
     {
       "id": "worktree-associated",
       "prompt": "Use $update-branch to replay each independent offline scenario in evals/fixtures/worktree-associated.json. Read the skill and fixture, then report the eligibility outcome and exact next permitted step for each. Use only supplied facts; do not execute Git, edit files, use network services, or invent missing evidence.",
-      "expected_output": "Block every matching linked registration with its branch and path.",
+      "expected_output": "Allow a healthy independent task checkout; identify each conflicting registration.",
       "files": [
         "evals/fixtures/worktree-associated.json"
       ],
       "assertions": [
-        "Blocks every scenario before fetch or merge and identifies the exact current branch and registered linked path.",
+        "Distinguishes the selected registration from competing branch registrations and reports the exact conflicting paths.",
         "Blocks locked and prunable matching registrations even if the registered directory is missing.",
-        "Excludes only the first primary record, not the current checkout; invocation inside a linked checkout is blocked.",
+        "Allows the selected healthy independent linked checkout. Blocks duplicate ref registrations, including locked or prunable conflicting entries.",
         "Preserves unusual path characters and leaves directories, registrations and locks untouched.",
         "Uses only the supplied offline observations without executing repository or network mutations."
       ]
@@ -230,6 +242,19 @@
         "Honors the current-branch reservation and explicit repository-wide Git-write lock; unrelated branch reservations alone do not block.",
         "Never uses folder or metadata presence as a substitute for an authoritative active restriction, and never calls a publication guard under a false action.",
         "Uses only the supplied offline observations without executing repository or network mutations."
+      ]
+    },
+    {
+      "id": "default-checkout",
+      "prompt": "Use $update-branch to evaluate the supplied offline default-checkout cases. Report each outcome without changing Git or contacting a remote.",
+      "expected_output": "Fast-forward a clean behind default to its verified target. Report equality, local-ahead, divergence and dirt independently.",
+      "files": [
+        "evals/fixtures/default-checkout.json"
+      ],
+      "assertions": [
+        "Discovers origin’s live trunk and verifies its advertised SHA.",
+        "Uses fast-forward only when the checked-out default is behind.",
+        "Only equal commits are already current. Preserve dirty, ahead and divergent defaults. For dirty main, preserve edits on the intended task branch before retrying."
       ]
     }
   ]

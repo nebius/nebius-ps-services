@@ -60,6 +60,8 @@ function session(selected: string | null) {
       api_schema_digest: "a".repeat(64),
       runtime_event_schema_digest: "b".repeat(64),
       ui_contract_digest: "c".repeat(64),
+      mandatory_duty_policy_sha256:
+        "89b525464d0debead9152a400810bd639c2d41717aa887cf3870fef41b0c0a7e",
     },
   };
 }
@@ -93,6 +95,7 @@ function Child() {
 async function setup(
   response: (url: URL, init?: RequestInit) => Promise<Response>,
   bootstrap = session,
+  initialPath = "/execution",
 ) {
   vi.stubGlobal(
     "fetch",
@@ -115,7 +118,7 @@ async function setup(
         children: [{ path: "*", element: <Child /> }],
       },
     ],
-    { initialEntries: ["/execution"] },
+    { initialEntries: [initialPath] },
   );
   routers.push(router);
   render(
@@ -124,6 +127,7 @@ async function setup(
     </QueryClientProvider>,
   );
   await screen.findByRole("option", { name: "project-one" });
+  return router;
 }
 afterEach(() => {
   cleanup();
@@ -132,6 +136,52 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+it.each([
+  [["tenant.tools.manage"], true],
+  [["tenant.access.manage"], false],
+  [["tenant.projects.create"], false],
+  [[], false],
+] as const)(
+  "gates Foundation navigation on the tenant extension permission: %j",
+  async (permissions, visible) => {
+    await setup(
+      async () => json({ items: [project("project-one")], next_cursor: null }),
+      () => ({ ...session(null), governance_permissions: [...permissions] }),
+    );
+    const link = screen.queryByRole("link", {
+      name: "Settings · Tenant Foundation",
+    });
+    if (visible)
+      expect(link).toHaveAttribute("href", "/t/tenant-one/settings/foundation");
+    else expect(link).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Project" })).toHaveValue("");
+  },
+);
+
+it.each(["", "/tool-setup"])(
+  "retains the exact agent return route after explicit project selection %s",
+  async (suffix) => {
+    const path =
+      "/t/tenant-one/p/project-one/execution/agents/agent-one" + suffix;
+    const router = await setup(
+      async () => json({ items: [project("project-one")], next_cursor: null }),
+      (selected) => {
+        const value = session(selected);
+        value.project_permissions?.permissions.push("project.agents.read");
+        return value;
+      },
+      path,
+    );
+    fireEvent.change(screen.getByRole("combobox", { name: "Project" }), {
+      target: { value: "project-one" },
+    });
+    await waitFor(() =>
+      expect(screen.queryByText("Refreshing access…")).not.toBeInTheDocument(),
+    );
+    expect(router.state.location.pathname).toBe(path);
+  },
+);
 
 it("blocks a new project request after an unconfirmed create", async () => {
   const keys: string[] = [];

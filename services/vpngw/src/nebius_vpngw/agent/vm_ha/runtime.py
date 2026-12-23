@@ -16,6 +16,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from contextlib import suppress
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 from enum import Enum
@@ -96,9 +97,9 @@ from nebius_vpngw.deploy.vm_ha_routes import (
 from nebius_vpngw.enforced_routing import bgp_import_map_name, bgp_policy_lines, compile_policies
 from nebius_vpngw.ha_tunnel_policy import connection_policies, covers, tunnel_preferred
 from nebius_vpngw.nebius.auth import VMHACredentialIdentityError
-from nebius_vpngw.nebius.client import NebiusClient
+from nebius_vpngw.nebius.client import CredentialsFile, NebiusClient
 from nebius_vpngw.nebius.identities import ActionOperationId, CloudOperationId
-from nebius_vpngw.nebius.sdk import build_credentials_file_sdk
+from nebius_vpngw.nebius.services import CloudServices
 from nebius_vpngw.schema import (
     VMHAMigrationRouteBinding,
     VMHARouteTarget,
@@ -420,14 +421,13 @@ def runtime_identity_public_status(*, state_dir: Path, current_boot_id: str) -> 
     return {"state": state, "reason": reason}
 
 
-def build_identity_bound_sdk(
+def build_identity_bound_client(
     *,
     binding: VMHARuntimeBinding,
     local: VMHARuntimeNodeBinding,
     credential_bundle: CredentialBundle,
     state_dir: Path,
     boot_id: str | None,
-    factory: Callable[..., Any] = build_credentials_file_sdk,
     identity_proof_mode: str = "online",
     systemd_invocation_id: str | None = None,
     clock: Callable[[], float] = time.time,
@@ -443,10 +443,11 @@ def build_identity_bound_sdk(
         if boot_id is not None:
             record_runtime_identity_migration_required(state_dir=state_dir, boot_id=boot_id)
             raise VMHACredentialIdentityError("migration-required")
-        return NebiusClient.for_gateway(
-            local.nebius_credentials_path,
-            factory=factory,
-            credential_check=credential_bundle.revalidate,
+        return NebiusClient.open(
+            CredentialsFile(
+                local.nebius_credentials_path,
+                credential_check=credential_bundle.revalidate,
+            )
         )
 
     assert boot_id is not None
@@ -470,14 +471,15 @@ def build_identity_bound_sdk(
     )
     verify_online = not reuse_preflight
     try:
-        sdk = NebiusClient.for_gateway(
-            local.nebius_credentials_path,
-            factory=factory,
-            credential_check=credential_bundle.revalidate,
-            expected_service_account_id=(
-                binding.nebius_service_account_id if verify_online else None
-            ),
-            expected_project_id=binding.nebius_project_id if verify_online else None,
+        client = NebiusClient.open(
+            CredentialsFile(
+                local.nebius_credentials_path,
+                credential_check=credential_bundle.revalidate,
+                expected_service_account_id=(
+                    binding.nebius_service_account_id if verify_online else None
+                ),
+                expected_project_id=binding.nebius_project_id if verify_online else None,
+            )
         )
     except Exception as error:
         reason = (
@@ -520,9 +522,10 @@ def build_identity_bound_sdk(
     try:
         _atomic_write_json(identity_path, proof_record)
     except Exception:
-        sdk.close()
+        with suppress(Exception):
+            client.close()
         raise
-    return sdk
+    return client
 
 
 class BoundCloudRuntime:
@@ -759,7 +762,7 @@ class BoundCloudRuntime:
 def build_cloud_runtime(
     binding: VMHARuntimeBinding,
     local_node_id: str,
-    sdk: Any,
+    client: CloudServices,
     *,
     attempts: int = 6,
     poll_interval: float = 1.0,
@@ -775,7 +778,7 @@ def build_cloud_runtime(
         raise ValueError("VM-HA runtime binding does not contain the local node")
     local = nodes[local_node_id]
     peer = next(node for node in binding.nodes if node.node_id != local_node_id)
-    calls = NebiusSDKCloudClient(sdk, operation_journal=operation_journal)
+    calls = NebiusSDKCloudClient(client, operation_journal=operation_journal)
     adapter = VMHACloudAdapter(
         instance_reader=calls.get_instance,
         instance_stopper=calls.request_stop_instance,
@@ -3760,7 +3763,7 @@ class VMHARuntimePorts:
     binding: VMHARuntimeBinding
     local: VMHARuntimeNodeBinding
     peer: VMHARuntimeNodeBinding
-    sdk: NebiusClient
+    client: NebiusClient
     cloud: BoundCloudRuntime
     data_plane: LocalDataPlanePort
     routes: BoundRouteRuntime
@@ -4279,7 +4282,7 @@ class VMHARuntimePorts:
         self.handlers()[ActionKind.INSTALL_COLD_START_GUARD](action)
 
     def close(self) -> None:
-        self.sdk.close()
+        self.client.close()
 
 
 def _split_endpoint(value: str) -> tuple[str, int]:
@@ -4472,8 +4475,7 @@ def build_runtime_ports(
     state_dir: Path,
     replay_store: ReplayStateStore,
     peer_heartbeat_store: AcceptedPeerHeartbeatStore | None = None,
-    sdk_factory: Callable[..., Any] = build_credentials_file_sdk,
-    route_backend_factory: Callable[[Any], RouteBackend] = NebiusSDKRouteBackend,
+    route_backend_factory: Callable[[CloudServices], RouteBackend] = NebiusSDKRouteBackend,
     data_plane_factory: Callable[..., LocalDataPlanePort] = SystemDataPlaneRuntime,
     credential_bundle_factory: Callable[
         [VMHARuntimeBinding, VMHARuntimeNodeBinding], CredentialBundle
@@ -4575,13 +4577,12 @@ def build_runtime_ports(
             peer=peer,
         )
 
-    sdk = build_identity_bound_sdk(
+    client = build_identity_bound_client(
         binding=binding,
         local=local,
         credential_bundle=credential_bundle,
         state_dir=state_dir,
         boot_id=boot_id,
-        factory=sdk_factory,
         identity_proof_mode=identity_proof_mode,
         systemd_invocation_id=systemd_invocation_id,
         clock=clock,
@@ -4591,7 +4592,7 @@ def build_runtime_ports(
         cloud = build_cloud_runtime(
             binding,
             local_node_id,
-            sdk.sdk,
+            client,
             operation_journal=VMHACloudOperationJournal(
                 state_dir / "accepted-cloud-operation.json"
             ),
@@ -4732,7 +4733,7 @@ def build_runtime_ports(
         data_plane = data_plane_factory(
             **data_plane_kwargs,
         )
-        backend = route_backend_factory(sdk.sdk)
+        backend = route_backend_factory(client)
         from ...routing_semantics import require as require_routing_admission
 
         routes = BoundRouteRuntime(
@@ -4774,7 +4775,7 @@ def build_runtime_ports(
             binding=binding,
             local=local,
             peer=peer,
-            sdk=sdk,
+            client=client,
             cloud=cloud,
             data_plane=data_plane,
             routes=routes,
@@ -4802,5 +4803,6 @@ def build_runtime_ports(
         )
         return ports
     except Exception:
-        sdk.close()
+        with suppress(Exception):
+            client.close()
         raise

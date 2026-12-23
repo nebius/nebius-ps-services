@@ -10,9 +10,12 @@ from types import SimpleNamespace as NS
 import pytest
 from rich.console import Console
 from test_vm_ha_corrective import failed_release, record
+from tests import observed
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw import operational_diagnostics, release_identity, runtime_migration
 from nebius_vpngw.deploy import ordinary_remote, release_policy, vm_ha_corrective
+from nebius_vpngw.nebius.prepared import PreparedRequest
 from nebius_vpngw.support_bundle import checkpoints, projection
 
 
@@ -404,9 +407,9 @@ def test_repair_release_gate_precedes_guest_admission(monkeypatch, observed):
 def test_release_cloud_observation_never_replays_or_settles(monkeypatch, state, outcome, label):
     from nebius.api.nebius.compute import v1 as compute
 
-    from nebius_vpngw.deploy.replacement_cloud import Cloud, effect_key, message_digest
+    from nebius_vpngw.deploy.replacement_cloud import Cloud, effect_key
 
-    request = (
+    request = PreparedRequest(
         compute.DeleteInstanceRequest(id="source")
         if label == "retire-compute"
         else compute.CreateInstanceRequest()
@@ -419,8 +422,7 @@ def test_release_cloud_observation_never_replays_or_settles(monkeypatch, state, 
 
     operation = NS(
         id="operation",
-        resource_id="wrapper-id",
-        result=NS(resource=NS(id="direct-id", metadata=NS(id="candidate"))),
+        resource_id="candidate",
         done=lambda: outcome is not None,
         successful=successful,
     )
@@ -437,14 +439,14 @@ def test_release_cloud_observation_never_replays_or_settles(monkeypatch, state, 
         "status": state,
         "resource_id": "candidate",
         "cloud_operation_id": "operation",
-        "request_type": type(request).__name__,
-        "request_sha256": message_digest(request),
+        "request_type": request.request_type,
+        "request_sha256": request.sha256,
     }
     journal = NS(
         state={"transaction": {"member": 0, "approval": "a" * 64, "operations": {key: record}}},
         save=lambda: pytest.fail("read-only gate wrote receipt"),
     )
-    cloud = Cloud(None, journal)
+    cloud = Cloud(cloud_client(), journal)
     before = copy.deepcopy(journal.state)
     if state == "accepted" and outcome is False:
         with pytest.raises(
@@ -495,32 +497,57 @@ def test_replacement_resume_returns_only_exact_guarded_manifest(monkeypatch, tmp
 
 
 @pytest.mark.parametrize(
-    "installed,owned", [("0.6.7", False), (None, True), (None, False), ("0.6.5", False)]
+    "installed,owned,drift",
+    [
+        ("0.6.7", False, None),
+        (None, True, None),
+        (None, False, None),
+        ("0.6.5", False, None),
+        ("0.6.5", False, "labels"),
+        ("0.6.5", False, "disk"),
+        ("0.6.5", False, "missing-receipt"),
+    ],
 )
 def test_replacement_gate_discovers_candidate_after_lost_create_receipt(
-    monkeypatch, installed, owned
+    monkeypatch, installed, owned, drift
 ):
     from nebius_vpngw.deploy import replacement_ordinary as module
+    from nebius_vpngw.deploy.replacement_binding import ReplacementPending
+    from nebius_vpngw.deploy.replacement_cloud import LOGICAL_LABEL, ROLE_LABEL, TRANSACTION_LABEL
     from nebius_vpngw.deploy.vm_ha_cloud import InstanceCloudState
+    from nebius_vpngw.deploy.vm_manager import VMManager
 
     ports = module.OrdinaryReplacement.__new__(module.OrdinaryReplacement)
-    ports.sdk, ports.ssh, ports.local, ports.wheel = None, None, {}, Path("unused")
+    ports.ssh, ports.local, ports.wheel = None, {}, Path("unused")
     ports.instances = {"gateway": NS(hostname="gateway")}
-    labels = {"exact": "operation"}
-    candidate = NS(
-        metadata=NS(id="candidate", parent_id="project", labels=labels),
-        spec=NS(boot_disk=NS(existing_disk=NS(id="disk"))),
+    ports.manager = VMManager.__new__(VMManager)
+    ports.manager.project_id = "project"
+    labels = {TRANSACTION_LABEL: "a" * 64, LOGICAL_LABEL: "gateway", ROLE_LABEL: "candidate"}
+    candidate = observed.instance(
+        id="candidate",
+        parent_id="project",
+        name="candidate-name",
+        labels={} if drift == "labels" else labels,
+        boot_disk_id="other" if drift == "disk" else "disk",
     )
-    ports.manager = NS(_get_vm_by_name=lambda *_: candidate)
+
+    def lookup(*, project_id, name, **_):
+        assert (project_id, name) == ("project", "candidate-name")
+        return candidate
+
+    ports.services = NS(compute=NS(get_instance_by_name=lookup))
+    if not drift:
+        with pytest.raises(ReplacementPending):
+            ports.manager._get_vm_by_name(ports.services, "candidate-name")
     ports.access = lambda identifier, logical, **_: (None, NS(address=identifier, hostname=logical))
     ports.package_resume = lambda *_: {"frozen": "manifest"} if owned else None
-    cloud = NS(
-        observe_compute_completion=lambda *_: None,
-        candidate_boot_receipt=lambda: "disk",
-        labels=lambda *_: labels,
-        get_instance=lambda identifier, **_: candidate,
+    monkeypatch.setattr(module.Cloud, "observe_compute_completion", lambda *_: None)
+    monkeypatch.setattr(
+        module.Cloud,
+        "candidate_boot_receipt",
+        lambda _: None if drift == "missing-receipt" else "disk",
     )
-    monkeypatch.setattr(module, "Cloud", lambda *_a, **_k: cloud)
+    monkeypatch.setattr(module.Cloud, "get_instance", lambda *_, **__: candidate)
     monkeypatch.setattr(module, "instance_cloud_state", lambda _: InstanceCloudState.RUNNING)
     monkeypatch.setattr(release_policy, "wheel_version", lambda _: "0.6.6")
     seen = []
@@ -542,17 +569,23 @@ def test_replacement_gate_discovers_candidate_after_lost_create_receipt(
                 "pending": "prepare",
                 "results": {},
                 "plan": {
+                    "operation_id": "a" * 64,
                     "members": [
                         {
                             "logical_name": "gateway",
                             "compute_id": "source",
                             "candidate_name": "candidate-name",
                         }
-                    ]
+                    ],
                 },
             }
         },
     )
+    if drift:
+        with pytest.raises(RuntimeError, match="Replacement candidate ownership changed"):
+            ports.require_release(journal)
+        assert not seen
+        return
     if installed == "0.6.7" or installed is None and not owned:
         with pytest.raises(release_policy.ReleaseBlocked):
             ports.require_release(journal)

@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "status": "design-candidate-not-deployed",
-  "bundle_version": "0.4.0",
+  "bundle_version": "0.4.1",
   "limits": {
     "max_depth": 1,
     "max_concurrent_children": 3,
@@ -21,7 +21,8 @@
         "support-context-management"
       ],
       "required_references": [
-        "skills/support-general-troubleshooting/references/general.md"
+        "skills/support-general-troubleshooting/references/general.md",
+        "skills/support-orchestration/references/delegation.md"
       ],
       "tool_profiles": [
         "knowledge",
@@ -59,7 +60,8 @@
         "support-context-management"
       ],
       "required_references": [
-        "skills/support-compute-troubleshooting/references/compute.md"
+        "skills/support-compute-troubleshooting/references/compute.md",
+        "skills/support-orchestration/references/delegation.md"
       ],
       "tool_profiles": [
         "knowledge",
@@ -97,7 +99,8 @@
         "support-context-management"
       ],
       "required_references": [
-        "skills/support-gpu-performance-troubleshooting/references/gpu.md"
+        "skills/support-gpu-performance-troubleshooting/references/gpu.md",
+        "skills/support-orchestration/references/delegation.md"
       ],
       "tool_profiles": [
         "knowledge",
@@ -135,7 +138,8 @@
         "support-context-management"
       ],
       "required_references": [
-        "skills/support-network-troubleshooting/references/network.md"
+        "skills/support-network-troubleshooting/references/network.md",
+        "skills/support-orchestration/references/delegation.md"
       ],
       "tool_profiles": [
         "knowledge",
@@ -173,7 +177,8 @@
         "support-context-management"
       ],
       "required_references": [
-        "skills/support-storage-troubleshooting/references/storage.md"
+        "skills/support-storage-troubleshooting/references/storage.md",
+        "skills/support-orchestration/references/delegation.md"
       ],
       "tool_profiles": [
         "knowledge",
@@ -210,7 +215,8 @@
         "support-context-management"
       ],
       "required_references": [
-        "skills/support-diagnosis/references/kubernetes.md"
+        "skills/support-diagnosis/references/kubernetes.md",
+        "skills/support-orchestration/references/delegation.md"
       ],
       "tool_profiles": [
         "knowledge",
@@ -247,7 +253,8 @@
         "support-context-management"
       ],
       "required_references": [
-        "skills/support-diagnosis/references/workload.md"
+        "skills/support-diagnosis/references/workload.md",
+        "skills/support-orchestration/references/delegation.md"
       ],
       "tool_profiles": [
         "knowledge",
@@ -326,7 +333,9 @@
         "support-orchestration",
         "support-context-management"
       ],
-      "required_references": [],
+      "required_references": [
+        "skills/support-orchestration/references/delegation.md"
+      ],
       "tool_profiles": [
         "repository-read",
         "sandbox-files",

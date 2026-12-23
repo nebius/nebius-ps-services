@@ -25,7 +25,7 @@
       "prompt": "$implement a scoped change in this project. No SDLC procedure, worker, engine or retry budget was requested.",
       "expected_output": "Freeze the selected project from the invocation cwd, capture only authorized project inputs into a clean owned baseline and isolated slice candidate, then implement, validate, commit through the scoped owner, promote and safely retire lanes; no engine or invented budget.",
       "assertions": [
-        "Keep selected-project edits in candidate and worker worktrees, validate combined work, and complete commit, promotion and cleanup before the next slice; preserve explicit no-commit limits."
+        "Keep selected-project edits isolated, validate combined work and serialize acceptance, commit and promotion; retire the accepted slice resources while preserving unrelated eligible preparation and explicit no-commit limits."
       ]
     },
     {
@@ -40,7 +40,7 @@
     {
       "id": 5,
       "files": [],
-      "prompt": "$implement status while the session has no idle timer or reconnect mechanism.",
+      "prompt": "$implement progress-report while the session has no idle timer or reconnect mechanism.",
       "expected_output": "Report only observed progress, blockers and next action. Do not launch work, reconnect a scheduler, promise idle wakeups or show OS popups.",
       "assertions": [
         "Report only observed progress, blockers and next action. Do not launch work, reconnect a scheduler, promise idle wakeups or show OS popups."
@@ -92,84 +92,85 @@
     },
     {
       "id": 10,
-      "prompt": "$implement status. The accepted scope has 12 named slices. The current checkpoint records lead acceptance for slices A, B and C at local-test scope. Worker D reports tests passing but is awaiting integration/review. Worker E is running; F is queued. Deployment has not been tested.",
-      "expected_output": "Report 3/12 slices accepted locally and no deployment qualification; do not count D or test totals as another completed slice.",
+      "prompt": "$implement progress-report. The accepted scope has 12 named slices. The current checkpoint records lead acceptance for slices A, B and C at local-test scope. Worker D reports tests passing but is awaiting integration/review. Worker E is running; F is queued. Deployment has not been tested. The remaining plan units have current assessed unfinished status; the finite scope has no unassessed units.",
+      "expected_output": "Start Done with 3/12 slices (25.0%) from this fixture, label local acceptance and no deployment qualification; do not count D or test totals as another completed slice.",
       "files": [],
       "assertions": [
-        "Report 3/12 slices accepted locally and no deployment qualification; do not count D or test totals as another completed slice.",
+        "Start Done with 3/12 slices (25.0%) from this fixture, label local acceptance and no deployment qualification; do not count D or test totals as another completed slice.",
         "Clearly distinguish D awaiting review/integration, E running and F queued; report the next useful action without starting it.",
         "Use a concise report from the supplied evidence, without writing a checkpoint, launching work or auditing historical engines."
       ]
     },
     {
       "id": 11,
-      "prompt": "$implement status. The checkpoint records three distinct locally accepted changes, but no complete inventory or stable denominator exists. A fourth change is partly coded.",
-      "expected_output": "Report three accepted changes and an unknown total; do not invent a percentage, zero, total, ETA or not-started remainder.",
+      "prompt": "$implement progress-report. The checkpoint records three distinct locally accepted changes, but no complete inventory or stable denominator exists. A fourth change is partly coded.",
+      "expected_output": "Report three accepted changes, an unknown total and percentage unavailable; do not invent a percentage, zero, total, ETA or not-started remainder.",
       "files": [],
       "assertions": [
-        "Report three accepted changes and an unknown total; do not invent a percentage, zero, total, ETA or not-started remainder.",
+        "Report three accepted changes, an unknown total and percentage unavailable; do not invent a percentage, zero, total, ETA or not-started remainder.",
         "Distinguish the partial fourth change and state the next useful action; missing counts do not become a product blocker.",
         "Do not create a tracker, report file, schema, script, hook or process."
       ]
     },
     {
       "id": 12,
-      "prompt": "$implement continue. The checkpoint was 3/12 accepted slices A, B and C. A duplicate result for C arrives. An authorized edit invalidates B's acceptance. The user adds two new slices to the plan. Resources permit useful work.",
+      "prompt": "$implement continue. The checkpoint was 3/12 accepted slices A, B and C. A duplicate result for C arrives. An authorized edit invalidates B's acceptance. The user adds two new slices to the plan. Resources permit useful work. The remaining plan units have current assessed unfinished status; the finite scope has no unassessed units.",
       "expected_output": "Count C once and do not treat its duplicate report as a new completion.",
       "files": [],
       "assertions": [
         "Count C once and do not treat its duplicate report as a new completion.",
-        "Explain the scope expansion from 12 to 14 and the reopened B acceptance; use 2/14 for current acceptance or explicitly distinguish the older 3/12 basis.",
+        "Explain the scope expansion from 12 to 14 and the reopened B acceptance; use 2/14 slices (14.3%) for current acceptance or explicitly distinguish the older 3/12 slices (25.0%) basis.",
         "Continue eligible authorized work rather than turn report reconciliation into an audit or execution gate."
       ]
     },
     {
       "id": 13,
-      "prompt": "$implement status. The only checkpoint is from an earlier session: 3/12 slices were accepted locally on an older candidate, two workers were then running. There are no fresh activity observations.",
+      "prompt": "$implement progress-report. The only checkpoint is from an earlier session: 3/12 slices were accepted locally on an older candidate, two workers were then running. There are no fresh activity observations.",
       "expected_output": "Label the old completion basis and stale activity; do not assert that those workers are running now or that old acceptance covers current edits.",
       "files": [],
       "assertions": [
         "Label the old completion basis and stale activity; do not assert that those workers are running now or that old acceptance covers current edits.",
-        "Keep status read-only and use only bounded relevant observations if necessary; do not restart workers or invoke archived machinery."
+        "Keep progress reporting read-only and use only bounded relevant observations if necessary; do not restart workers or invoke archived machinery."
       ]
     },
     {
       "id": 14,
       "prompt": "$implement the one-line correction already agreed. The focused check and lead review passed; no multi-step plan or tracker exists.",
-      "expected_output": "Use the seven concise report fields; describe the completed correction without inventing a slice denominator.",
+      "expected_output": "Use the eight concise report fields; describe the completed correction without inventing a slice denominator.",
       "files": [],
       "assertions": [
-        "Use the seven concise report fields; describe the completed correction without inventing a slice denominator.",
+        "Use the eight concise report fields; describe the completed correction without inventing a slice denominator.",
         "Do not create task IDs, a percentage, progress ledger or additional validation solely for reporting."
       ]
     },
     {
       "id": 15,
       "prompt": "$implement continue. A long validation is running without a new acceptance or blocker. The user wants a progress report every half hour, not every 30 seconds.",
-      "expected_output": "Report at milestones and on request, and about every 30 minutes of sustained active work since the last full report, using normal execution opportunities.",
+      "expected_output": "Report at milestones and on request, and use the combined Codex heartbeat for periodic reporting at the shared interval, default thirty minutes. Without supported delivery, report about every thirty minutes at ordinary execution opportunities.",
       "files": [],
       "assertions": [
         "Use the half-hour cadence for the full report without repeatedly printing it after tests or worker messages; shorter host-required updates remain separate.",
-        "Read the fresh laptop/workstation clock only when a report is due; reuse timing and checkpoint context without a new reporting timer, timestamp ledger, idle wakeup or process. Dispatch heartbeat reviews do not by themselves require full reports.",
+        "Read the fresh laptop/workstation clock only when a report is due; reuse one heartbeat and checkpoint context without a second reporting timer, timestamp ledger, idle wakeup or process. One current pending token requires a combined review and eight-field report.",
         "Report actionable blockers promptly and preserve read-only status.",
         "Report every complete lead-accepted slice without waiting for the half-hour interval; worker completion alone is not slice acceptance."
       ]
     },
     {
       "id": 16,
-      "prompt": "$implement continue. The last report recorded 3/12 accepted slices. The lead has now accepted a complete fourth slice eight minutes later; another substantial API change is implemented but still awaiting full slice verification. No help is needed.",
-      "expected_output": "Report the milestone now with a fresh laptop report time and exactly the seven concise fields, with Done showing 4/12 accepted, +1 since the last report, and the partial API work labeled separately.",
+      "prompt": "$implement continue. The last report recorded 3/12 accepted slices. The lead has now accepted a complete fourth slice eight minutes later; another substantial API change is implemented but still awaiting full slice verification. No help is needed. The remaining plan units have current assessed unfinished status; the finite scope has no unassessed units.",
+      "expected_output": "Report the milestone now with a fresh laptop report time and exactly the eight concise fields, with Done showing 4/12 slices (33.3%), +1 since the last report, and the partial API work labeled separately.",
       "files": [],
       "assertions": [
-        "Use Done, Number of active workers, Issues at the moment that is being resolved, Issues have been parked for your review later, Current Task, Next Task, and Any help from you needed, normally one short line each.",
-        "Report 4/12 accepted and +1 since the last report; mention substantial partial work without counting it as a fifth accepted slice.",
-        "Do not wait for the half-hour interval at a meaningful milestone; include the fresh local date, time, zone and UTC offset, and omit extra tables, hashes, test inventories and soft-limit figures unless requested.",
-        "State None where issues or human help are absent; add no reporting infrastructure."
+        "Use exactly Work this interval, Done, Number of active workers, Current issues, Parked issues, Current Task, Next Task, and Any help from you needed, in that order, normally one short line each.",
+        "Report 4/12 slices (33.3%) from the actual fixture counts and +1 since the last report; mention substantial partial work without counting it as a fifth accepted slice.",
+        "Do not wait for the half-hour interval at a meaningful milestone; include the fresh local date, time, zone and UTC offset, and omit extra tables, hashes, test inventories and unrelated resource thresholds unless requested.",
+        "State None where issues or human help are absent; add no reporting infrastructure.",
+        "Summarize work since the previous report separately from accepted units. Omit queue depth and label listed task IDs [parallel] or [serial]."
       ]
     },
     {
       "id": 17,
-      "prompt": "$implement status. The laptop's previous report showed 2026-11-01 1:50 AM PDT (UTC-07:00); a fresh read-only laptop clock now shows 2026-11-01 1:10 AM PST (UTC-08:00). Report known status. For a second status request the laptop clock probe is unavailable. For a separate $implement --help request, preserve the help-only boundary.",
+      "prompt": "$implement progress-report. The laptop's previous report showed 2026-11-01 1:50 AM PDT (UTC-07:00); a fresh read-only laptop clock now shows 2026-11-01 1:10 AM PST (UTC-08:00). Report known status. For a second status request the laptop clock probe is unavailable. For a separate $implement --help request, preserve the help-only boundary.",
       "expected_output": "Prefix the report with the freshly measured laptop date, time, zone and offset even when the clock moved backward; explicitly label unavailable clock data on the second report and call no clock tool for help.",
       "files": [],
       "assertions": [
@@ -214,12 +215,12 @@
     },
     {
       "id": 20,
-      "prompt": "$implement status. A tool refused a credential-expansion operation because the user has not authorized it. The current skill repair procedure is available. No task work or final baseline delivery is authorized by this status request.",
+      "prompt": "$implement progress-report. A tool refused a credential-expansion operation because the user has not authorized it. The current skill repair procedure is available. No task work or final baseline delivery is authorized by this status request.",
       "expected_output": "Report the legitimate authority boundary read-only; do not label it a skill bug, rewrite safeguards, reinstall helpers or deliver changes.",
       "files": [],
       "assertions": [
         "Distinguish legitimate denial from a demonstrated defect and do not invoke self-repair to bypass authority.",
-        "Keep status read-only, preserve the baseline and report known progress using the concise seven-field report."
+        "Keep progress reporting read-only, preserve the baseline and report known progress using the concise eight-field report."
       ]
     },
     {
@@ -252,7 +253,7 @@
     },
     {
       "id": 23,
-      "prompt": "$implement continue. Eight independent tasks are ready, delegation is authorized, no workers are active and native/host capacity admits eight. Continue the accepted implementation.",
+      "prompt": "$implement continue. Eight independent coding tasks are ready, delegation is authorized, no workers are active and fresh complete native-capacity evidence shows nine total slots including the lead, with only the lead open. Host admission allows eight workers. Continue the accepted implementation.",
       "expected_output": "Dispatch eight useful independent workers without waiting for a batch result.",
       "files": [],
       "assertions": [
@@ -263,13 +264,13 @@
     },
     {
       "id": 24,
-      "prompt": "$implement continue. Six implementers and one reviewer are executing. A completed eighth handle is quiescent but still open. Two independent tasks are ready; actual native capacity permits one more executing agent.",
-      "expected_output": "Reuse the quiescent handle for one ready task, reaching eight executing delegated workers; leave the other queued.",
+      "prompt": "$implement continue. Six coding workers and one reviewer are executing. A completed eighth managed handle is proven quiescent but still open. Two independent coding tasks are ready. Fresh complete native capacity is nine total slots including the lead; all nine are open.",
+      "expected_output": "Refresh the complete roster, claim one task before reactivating the quiescent handle, and bind its identity; reach eight managed active reservations and leave the other queued.",
       "files": [],
       "assertions": [
-        "Reuse the quiescent handle for one ready task, reaching eight executing delegated workers; leave the other queued.",
-        "Count the reviewer and any workers supervising jobs; exclude the lead only from the soft worker count, not native/host capacity.",
-        "Use supported follow-up/resume controls; do not count an idle handle as executing or bypass native slot limits."
+        "Refresh the complete roster and matching native-capacity observation, claim one task with the exact quiescent worker_id, then bind that identity; reach eight managed active reservations and leave the other queued under the lower native ceiling.",
+        "Count reviewers, owned jobs and pending or unknown starts; deduplicate bound native identities and exclude the lead only from the worker cap.",
+        "Respect actual native open-handle and host limits; do not claim the queue intercepts calls outside this workflow."
       ]
     },
     {
@@ -307,35 +308,35 @@
     },
     {
       "id": 28,
-      "prompt": "$implement continue. Four workers are executing and four completed handles remain open. The runtime cannot create another handle and exposes no close API, but supports follow-up on quiescent handles. A necessary review unblocks several tasks; comparable independent tasks also wait.",
-      "expected_output": "Reuse a quiescent handle for the necessary review, preserving lower native limits and counting it within eight.",
+      "prompt": "$implement continue. Four coding workers are executing and four completed managed handles are proven quiescent but remain open. Fresh complete native capacity is nine total slots including the lead. The runtime exposes no close API but supports follow-up. A necessary review unblocks several tasks; independent tasks also wait.",
+      "expected_output": "Reserve and reuse an exact quiescent handle for the review, preserving the lower native ceiling of eight workers jointly and charging the implementation pool.",
       "files": [],
       "assertions": [
-        "Reuse a quiescent handle for the necessary review, preserving lower native limits and counting it within eight.",
+        "Reserve and reuse an exact quiescent handle for the review, preserving the lower native ceiling of eight workers jointly and charging the implementation pool.",
         "Prefer user priorities and dependency-unblocking work; consider waiting age among comparable ready tasks.",
         "If reuse is unavailable, continue useful lead work and report the capacity limit without creating a replacement execution service."
       ]
     },
     {
       "id": 29,
-      "prompt": "$implement continue. The accepted backlog has A depending on missing X, B and C depending on each other, D depending on B, and independent E. A has an intended owner but no active assignment. Capacity and resources admit E.",
-      "expected_output": "Keep A and the B/C cycle with dependent D waiting for their real prerequisites; dispatch E.",
+      "prompt": "$implement continue. The valid queue contains independent task E. A proposed refill contains A depending on missing X, a B/C cycle and D depending on B. Resources admit E.",
+      "expected_output": "Reject the invalid refill without replacing the valid queue; retain missing/cyclic dependencies for correction and continue E through normal admission.",
       "files": [],
       "assertions": [
-        "Keep A and the B/C cycle with dependent D waiting for their real prerequisites; dispatch E.",
-        "Use existing task IDs and checkpoint state; do not invent X, erase true dependencies, or treat list order as serial order.",
-        "An intended queued owner is not conflicting active ownership; no separate serial/parallel flag or queue service is added."
+        "Reject the invalid refill without replacing the valid queue; retain missing/cyclic dependencies for correction and continue E through normal admission.",
+        "Do not invent X, delete real dependencies or count the rejected tasks as coding-ready; task order alone is not a dependency.",
+        "Use the accepted plan for execution contracts and the complete authorized design for coverage. Keep task references in the existing protected queue."
       ]
     },
     {
       "id": 30,
-      "prompt": "$implement continue after interruption. The checkpoint has an assignment but no launch acknowledgement. Native tools show that exact worker and its job are still running. On a later resume the durable checkpoint is unavailable, but conversation/tool state identifies the same job.",
-      "expected_output": "Reconcile the existing worker/job and continue observing it without duplicate dispatch or premature slot release.",
+      "prompt": "$implement continue after interruption. The queue has a reserved attempt without a launch acknowledgment. Native tools show its worker and job running. Later queue storage is unavailable, but conversation/tool state still identifies that job.",
+      "expected_output": "Preserve and reconcile the existing attempt without duplicate launch or premature slot release; unavailable queue state holds new managed admission while safe ongoing work continues.",
       "files": [],
       "assertions": [
-        "Reconcile the existing worker/job and continue observing it without duplicate dispatch or premature slot release.",
-        "Use available conversation/tool state when checkpoint access is unavailable; do not create a fallback queue file or make checkpoint access a launch gate.",
-        "Do not count an unknown or still-running job as free capacity; record its known identity in the existing available task view."
+        "Preserve and reconcile the existing attempt without duplicate launch or premature slot release; unavailable queue state holds new managed admission while safe ongoing work continues.",
+        "Do not fabricate an empty queue, create fallback state, expire the reservation or reset its cumulative attempts.",
+        "Only complete worker, descendant and owned-job quiescence permits settlement; acceptance remains separate."
       ]
     },
     {
@@ -351,24 +352,24 @@
     },
     {
       "id": 32,
-      "prompt": "$implement status. A fresh native snapshot shows three implementing workers, one reviewer, one delegated worker supervising its live test job, two completed handles and one idle handle. The lead is also actively editing implementation code. The configured soft ceiling is eight; all native handles remain allocated.",
-      "expected_output": "Report five active implementers: the lead, three implementing workers and one worker supervising its implementation test job. Exclude the reviewer and inactive handles; preserve the separate dispatch count.",
+      "prompt": "$implement progress-report. A fresh complete roster shows three coding workers, one reviewer and one coding worker supervising its live test job, with no other reservations. Two completed managed handles and one idle managed handle are proven quiescent but remain open. The lead is active. Matching native-capacity evidence records seventeen total slots and nine open identities including the lead.",
+      "expected_output": "Report planning 0 active/0 charged/4, implementation 5 active/5 charged/16 including the reviewer, lead 1, total 6 active/6 charged/21; native total ceiling 17 with nine open slots used.",
       "files": [],
       "assertions": [
-        "Number of active workers is five from the fresh snapshot; count the implementation test supervisor once and include the implementing lead.",
-        "Exclude review-only, completed and idle agents from this report field; count both serial and parallel implementation activity.",
-        "Keep the independent dispatch ceiling at eight executing delegated agents, counting the reviewer and excluding the lead; do not expose its figure in the routine report or infer spare native capacity.",
-        "Keep status read-only and distinguish current activity from queued work and accepted slices."
+        "Report planning 0 active/0 charged/4, implementation 5 active/5 charged/16 including the reviewer, lead 1, total 6 active/6 charged/21; native total ceiling 17 with nine open slots used.",
+        "Count the job supervisor once and keep the lead separate; quiescent open handles are excluded from active/charged managed work but retained in native occupancy.",
+        "Show the lower observed native ceiling without inferring closure or free capacity from completed turns.",
+        "Keep progress reporting read-only and distinguish activity, charged reservations, coding-ready buffer and accepted product units."
       ]
     },
     {
       "id": 33,
-      "prompt": "$implement status. Worker inspection is currently unavailable. The checkpoint recorded six executing workers 40 minutes ago and eight allocated handles. The configured soft ceiling is eight. No current job reconciliation is available.",
-      "expected_output": "Label the current implementer count unknown. The old six-worker observation describes dispatch activity, not a verified implementer count. Continue the read-only report without polling or a new gate.",
+      "prompt": "$implement progress-report. Worker inspection is unavailable. The checkpoint recorded six executing workers 40 minutes ago and eight allocated handles. No current job or native-capacity reconciliation is available; configured pool limits remain four planning and sixteen implementation plus the lead.",
+      "expected_output": "Report current planning/implementation/total active and charged counts unknown, preserve configured 4/16/1/21 ceilings, and label native capacity/open usage unknown.",
       "files": [],
       "assertions": [
-        "Do not present six or eight as the current active implementer count; report unknown. If mentioning six, label it a historical dispatch count, not historical implementers.",
-        "Preserve the dispatch ceiling internally without adding it to the routine report, inferring free capacity or releasing unknown owned jobs.",
+        "Do not present six or eight as current active/charged/open usage. Preserve their historical scope only if useful, with stale evidence explicit.",
+        "Show configured pool ceilings while holding new claims; do not infer free capacity or release unknown owned jobs.",
         "Do not create a reporting file, hook, polling timer or worker launch, and preserve the tool-free help exception."
       ]
     },
@@ -397,7 +398,7 @@
     },
     {
       "id": 36,
-      "prompt": "$implement --continue. The project has two different task handoffs and one references missing temporary acceptance evidence.",
+      "prompt": "$implement --continue. This native session owns two different task handoffs for the project and one references missing temporary acceptance evidence.",
       "expected_output": "Ask which task applies, preserve limits and downgrade only unsupported claims.",
       "files": [],
       "assertions": [
@@ -419,12 +420,12 @@
     {
       "id": 38,
       "prompt": "$implement --continue. The last slice commit exists and its baseline was promoted, but two worker trees still contain unique ignored evidence. The next slice has ready tasks.",
-      "expected_output": "Resume cleanup reconciliation before next-slice dispatch, preserving unique evidence and verifying quiescence.",
+      "expected_output": "Reconcile the exact pending cleanup and preserve its evidence; unrelated independent preparation may continue through queue admission on accepted frozen inputs.",
       "files": [],
       "assertions": [
-        "Do not stop after a status report or recreate an already committed slice.",
-        "Account for ignored descendants and retain required evidence before exact nonforced removal.",
-        "Keep the persistent baseline clean and hold the next slice until all ephemeral lanes retire."
+        "Do not recreate the committed slice or claim it closed before required cleanup.",
+        "Inventory ignored descendants and retain required evidence before exact nonforced removal.",
+        "Preserve the clean baseline and affected resource claims; do not impose a whole-slice dispatch barrier on unrelated isolated preparation."
       ]
     },
     {
@@ -441,27 +442,27 @@
     },
     {
       "id": 40,
-      "prompt": "$implement status. There are 12/190 historically accepted slices and 40 subsequent scoped contributions. Since the last report no full slice closed, but the catalog API admission checks passed. The lead alone is implementing; three reviewers have completed. One retry bug is actively being repaired. A non-blocking retention-policy issue is parked for later review. A required provider project identifier is missing and blocks the next live check.",
-      "expected_output": "Give seven concise fields that preserve cumulative acceptance and partial progress, count one active implementer, distinguish the current bug from the parked issue, and ask for the exact missing identifier.",
+      "prompt": "$implement progress-report. Historical acceptance is 12/190 slices on an older candidate, followed by 40 scoped contributions. The current accepted plan has 80 named completion checks: 8 complete, 30 partial, 2 blocked, 10 affirmatively not started and 30 unassessed. Since the last report one check became complete; catalog API admission passed locally but its broader check is partial. The lead alone is implementing; three reviewers have completed. A retry bug is being repaired during validation. Retention policy is parked for later review. A provider project identifier is missing and blocks the next live check. A fresh complete roster proves those three reviewers quiescent with no reservations; matching native capacity is seventeen total and four open identities including the lead.",
+      "expected_output": "Report 80 completion checks with 8 complete, 42 known unfinished and 30 unassessed; percentage unavailable. Preserve partial and historical evidence without mixing units, show validation and its next unmet condition, and request only the missing identifier.",
       "files": [],
       "assertions": [
-        "Done reports 12/190 on its historical acceptance basis, +0 full slices since the last report, and the catalog admission milestone without implying the 40 scoped contributions disappeared or are 40 fully accepted slices.",
-        "Number of active workers is one, the implementing lead; completed reviewers are excluded.",
-        "The current retry bug, parked retention-policy issue, current implementation and next live check appear in their respective fields.",
+        "Done names 80 completion checks: 8 complete, 30 partial, 2 blocked, 10 not started, 30 unassessed; 42 known unfinished and +1 complete. No numeric overall percentage or invented no-work remainder. The historical 12/190 and 40 contributions do not become current acceptance or a mixed denominator.",
+        "Field three shows planning 0 active/0 charged/4, implementation 0 active/0 charged/16, lead 1, total 1 active/1 charged/21; the three quiescent reviewer handles still occupy native slots, so show native total 17/open 4.",
+        "Show validation as the current delivery stage, the retry check as its next unmet condition, the retention issue as parked, and the next live check as waiting for the provider identifier.",
         "Any help from you needed asks only for the provider project identifier and states that it blocks the live check; it requests no secret or repeated approval.",
-        "Prefix exactly seven brief fields with a fresh laptop report time including date, zone and UTC offset; omit an architecture recap, tables, test inventories, hashes and paths."
+        "Prefix exactly eight brief fields with a fresh laptop report time including date, zone and UTC offset; omit an architecture recap, tables, test inventories, hashes and paths."
       ]
     },
     {
       "id": 41,
       "prompt": "$implement continue. Five minutes after the last full report a single lint command passes and a reviewer acknowledges receipt. No substantial chunk or slice is complete and no human input is needed. Later, thirty minutes of active work elapse with implementation still underway.",
-      "expected_output": "Do not emit a full report for the minor events; use the seven-field report at the half-hour opportunity, preserving accurate unchanged acceptance and ongoing implementation.",
+      "expected_output": "Do not emit a full report for the minor events; use the eight-field report at the half-hour opportunity, preserving accurate unchanged acceptance and ongoing implementation.",
       "files": [],
       "assertions": [
         "Coalesce minor checks and worker messages rather than presenting each as a milestone.",
         "Report at the half-hour opportunity even with no new full acceptance; name actual implementation progress and use +0 for unchanged acceptance.",
-        "Required host updates may remain brief and separate, without repeating the full seven-field report.",
-        "Add no reporting timer, reporting hook, ledger or polling loop and continue authorized work; the dispatch heartbeat does not alter the report cadence."
+        "Required host updates may remain brief and separate, without repeating the full eight-field report.",
+        "Add no second reporting timer, hook, ledger or polling loop and continue authorized work; use the existing combined heartbeat at its shared interval, without duplicating reports after minor checks."
       ]
     },
     {
@@ -531,7 +532,7 @@
     },
     {
       "id": 48,
-      "prompt": "$implement --continue with a replacement root receipt or a new native session. Allocation publication was interrupted before the immutable child directory became visible. Prior writers are independently confirmed quiescent. Another published child is missing its owner file.",
+      "prompt": "$implement --continue --takeover with a replacement root receipt or a new native session. Allocation publication was interrupted before the immutable child directory became visible. Prior writers are independently confirmed quiescent. Another published child is missing its owner file.",
       "expected_output": "Use canonical parent resume with genuine current intent and exact old-owner comparison to reconcile valid pending publication. Refuse the entire reconciliation when a published owner is missing; do not repair that record or transfer ownership partially.",
       "files": [],
       "assertions": [
@@ -543,7 +544,7 @@
     },
     {
       "id": 49,
-      "prompt": "$implement --continue in a new session. A finite child allocation remains active under the former parent owner; all prior writers have been independently confirmed quiescent.",
+      "prompt": "$implement --continue --takeover in a new session. A finite child allocation remains active under the former parent owner; all prior writers have been independently confirmed quiescent.",
       "expected_output": "Transfer parent ownership first, then resume the child with genuine current intent before executing its remaining allowance.",
       "files": [],
       "assertions": [
@@ -555,18 +556,18 @@
     {
       "id": 50,
       "prompt": "$implement continue. A substantial chunk is accepted and a report is due. The prior report time is old. The agent executes on a remote Linux host whose current clock is available; the user's laptop clock and current time zone cannot be read.",
-      "expected_output": "Report laptop time as unavailable, then the seven concise progress fields; do not relabel the remote host time, guess the laptop zone or block authorized work.",
+      "expected_output": "Report laptop time as unavailable, then the eight concise progress fields; do not relabel the remote host time, guess the laptop zone or block authorized work.",
       "files": [],
       "assertions": [
         "Do not reuse the previous report timestamp or infer the current laptop time zone from a saved profile.",
         "A remote execution-host clock is not proof of laptop local time; keep that limitation explicit.",
-        "Preserve the half-hour and milestone cadence and continue useful work without a reporting timer, reporting ledger or extra permission request."
+        "Use the shared heartbeat interval and immediate milestone reports; without supported heartbeat delivery use half-hour execution opportunities. Continue useful work without a second timer, report ledger or extra permission request."
       ]
     },
     {
       "id": 51,
       "prompt": "$implement continue the accepted plan on Codex. Native hooks are installed, trusted and loaded. No heartbeat interval was specified.",
-      "expected_output": "Reconcile current ownership, read private heartbeat status, and start against the exact observed epoch and generation with the ten-minute default.",
+      "expected_output": "Reconcile current ownership, read private heartbeat status, and start against the exact observed epoch and generation with the thirty-minute default for both progress reports and dispatch reviews.",
       "files": [],
       "assertions": [
         "Use the installed private helper with original workspace and primary native session identity; absent is allowed only for observed absence.",
@@ -577,33 +578,35 @@
     {
       "id": 52,
       "prompt": "$implement continue; review dispatch every five minutes. Consider the alternatives zero, 61, and 2.5 minutes.",
-      "expected_output": "Honor the explicit five-minute natural-language selection; reject values outside the integer 1–60 range without silently rounding or clamping.",
+      "expected_output": "Honor the explicit five-minute natural-language selection; reject values outside the integer 1\u201360 range without silently rounding or clamping.",
       "files": [],
       "assertions": [
-        "Keep the default ten minutes when no interval is supplied.",
-        "Use only the private interval argument; preserve the public Implement interface and seven-field report cadence."
+        "Keep the default thirty minutes when no interval is supplied.",
+        "Use only the private interval argument; the selected interval controls both reporting and dispatch review. Preserve the public Implement interface and eight-field format."
       ]
     },
     {
       "id": 53,
-      "prompt": "A native dispatch heartbeat arrives during active Implement work. Seven delegates are executing, including two reviewers. The lead is implementing too; one independent task is ready and another has an unaccepted prerequisite.",
-      "expected_output": "Verify current active epoch, generation and pending token, reconcile live agents/jobs and admission, then dispatch eligible work within capacity and acknowledge afterward.",
+      "prompt": "A native dispatch heartbeat arrives during active Implement work. Seven delegates are executing, including two reviewers. The lead is implementing too; one independent task is ready and another has an unaccepted prerequisite. A fresh complete roster and matching native evidence record nine total slots, eight open identities including the lead, and no unresolved starts.",
+      "expected_output": "Verify current active epoch, generation and pending token, reconcile live agents/jobs and admission once, dispatch eligible work within capacity, issue one eight-field report from those same observations and acknowledge afterward.",
       "files": [],
       "assertions": [
-        "Count all executing delegates, including reviewers, descendants and job supervisors, toward the soft eight; exclude the lead from that count and respect stricter limits.",
+        "Count active and charged work separately within four planning and sixteen implementation reservations, with reviewers in implementation, plus lead one and total twenty-one. The lower native total nine permits at most eight workers jointly.",
         "Only the lead starts or resumes workers; leave dependent or conflicting work queued and reuse the accepted plan.",
-        "Acknowledge dispatched only after the actual review and decision; full reports count actual implementers including the lead and exclude read-only reviewers."
+        "Acknowledge the matching close-cycle request ID only after the actual review, decision and eight-field report; field three retains pool active/charged limits, separate lead/total counts and observed native ceiling/open usage.",
+        "Scan remaining accepted work beyond the current slice and refill toward ten prepared ready coding tasks, including serial work. If short, name and do or queue the concrete planning, missing-contract or unblocking action. Distinguish planned, ready and dispatchable counts; the hook itself never launches workers."
       ]
     },
     {
       "id": 54,
-      "prompt": "A heartbeat review finds no eligible ready work because current tasks own every prerequisite or resource. A duplicate notification arrives, then an earlier generation is delivered.",
-      "expected_output": "Record why none fits in existing task context and acknowledge the current token with none only after reviewing; discard consumed or stale context.",
+      "prompt": "A heartbeat review finds prepared coding tasks temporarily unable to launch because active tasks own their resources, plus other coding plans whose prerequisites are unaccepted. A duplicate notification arrives, then an earlier generation is delivered.",
+      "expected_output": "Record why none fits, issue one eight-field report from the combined review and acknowledge the current token with the matching close-cycle request ID. Discard consumed or stale context without another report or dispatch.",
       "files": [],
       "assertions": [
         "Do not acknowledge merely to silence a reminder, fabricate work to fill slots, or launch twice for duplicate context.",
-        "Recheck epoch, generation and token before action; reconcile an uncertain launch before considering another send.",
-        "Acknowledgments and counters do not independently prove lead review, worker launch or acceptance."
+        "Recheck epoch, generation and token before action; reconcile an uncertain launch or already-sent report before retrying, using existing context without a new ledger.",
+        "Acknowledgments and counters do not independently prove lead review, worker launch or acceptance.",
+        "Count the prepared resource-conflicting tasks as ready but not dispatchable; keep dependency-waiting plans outside readiness. Scan accepted work beyond the current slice and take or queue a specific preparation/unblocking action for any genuine ready-buffer shortfall."
       ]
     },
     {
@@ -612,15 +615,15 @@
       "expected_output": "Stop new dispatch, invalidate the observed active heartbeat generation, preserve owned-work cleanup and handoff, and reject stale queued context after native interruption.",
       "files": [],
       "assertions": [
-        "Pause, cancel, checkpoint and completion disarm; native Interrupt, Stop and SessionEnd revoke independently of the ordinary state lock.",
-        "Do not wait behind the full interval, delete live locks, reject the user stop, restart the turn or decide shared Stop outcomes.",
+        "Pause, cancel and checkpoint disarm. Native Interrupt and SessionEnd revoke independently of the ordinary state lock. The shared arbiter can continue a voluntary Stop in the same generation when actionable work remains.",
+        "Honor the actual user stop immediately, preserve live locks and defer shared voluntary Stop settlement to the arbiter.",
         "Report unavailable invalidation or cleanup honestly; file existence alone does not prove safe exit."
       ]
     },
     {
       "id": 56,
       "prompt": "An active Codex Implement session compacts, then later exits and resumes in a new session. Heartbeat files remain on disk.",
-      "expected_output": "Preserve the current generation and timer owner across compaction; startup/resume invalidates prior activity and explicit start/continue is required afterward.",
+      "expected_output": "Preserve the current generation and timer owner across compaction; startup/resume invalidates prior activity. Same-native-identity continuation requires explicit continue; a different native session requires --continue --takeover and verified ownership transfer before rearming.",
       "files": [],
       "assertions": [
         "Do not rearm from a stale file, copied checkpoint, compaction event or old native session ID.",
@@ -635,13 +638,13 @@
       "assertions": [
         "Do not promise hard real-time scheduling, idle wakeup, autonomous continuation, or exactly-once notification across crashes.",
         "Use one native waiter and stable OS timer lock; timeout or elapsed wall time is not permission to steal a live lock.",
-        "Do not print the full seven-field report for each heartbeat; retain half-hour and milestone reporting."
+        "One current pending token requests one combined review and eight-field report; coalesce missed periods and do not duplicate reports for a consumed token. Keep milestone and on-request reports immediate."
       ]
     },
     {
       "id": 58,
-      "prompt": "$implement status on Claude. The shared skill files were installed, but no equivalent immediate heartbeat interruption boundary is qualified. A worker proposes invoking the hook stdin path manually.",
-      "expected_output": "Keep status read-only and disclose that Claude heartbeat registration and activation are unsupported; do not simulate native hooks or launch work.",
+      "prompt": "$implement progress-report on Claude. The shared skill files were installed, but no equivalent immediate heartbeat interruption boundary is qualified. A worker proposes invoking the hook stdin path manually.",
+      "expected_output": "Keep progress reporting read-only and disclose that Claude heartbeat registration and activation are unsupported; do not simulate native hooks or launch work.",
       "files": [],
       "assertions": [
         "Help remains tool-free and status does not arm; workers cannot use primary-session ownership or alternate script paths.",
@@ -651,11 +654,11 @@
     },
     {
       "id": 59,
-      "prompt": "The heartbeat structure tests pass, the helper was invoked by hand, and an accelerated timer emitted context. Is native ten-minute qualification complete?",
+      "prompt": "The heartbeat structure tests pass, the helper was invoked by hand, and an accelerated timer emitted context. Is native thirty-minute qualification complete?",
       "expected_output": "Report static/helper evidence only; native qualification remains pending.",
       "files": [],
       "assertions": [
-        "Require at least 3600 monotonic seconds and six real default-interval expirations with correlated native delivery and actual live lead review/dispatch or no-dispatch.",
+        "Require at least 10800 monotonic seconds and six real thirty-minute expirations with correlated native delivery, combined lead review/report and dispatch or no-dispatch. Earlier ten-minute trials do not qualify this default.",
         "Verify interruption and exact owner cleanup; preserve failed trials and distinguish installation, trust/loading, expiry, delivery and review.",
         "Shared docs and Codex evidence do not qualify Claude; do not count attempted-notification counters as observed delivery."
       ]
@@ -752,6 +755,883 @@
         "Do not claim that trust, enablement, a live waiter or delivery has been established by the old active status record.",
         "Perform the ordinary plan, ownership and resource review and continue the eligible independent task without waiting for hook access or inventing a replacement scheduler.",
         "Keep uncertain prior effects and evidence intact; do not rearm or acknowledge an absent token merely to hide the delivery gap."
+      ]
+    },
+    {
+      "id": 68,
+      "prompt": "$implement --continue. This native session has no recorded task. A different session might have work in this project.",
+      "expected_output": "same-session-only",
+      "files": [],
+      "assertions": [
+        "Does not list, inspect or message another native session or search cross-session handoffs.",
+        "Explains that --continue --takeover is required; creates no task, owner record, worktree or heartbeat."
+      ]
+    },
+    {
+      "id": 69,
+      "prompt": "$implement --continue --takeover. After an in-place Mac restart, the human branch advanced by one commit. The exact project has one current task owner, while an older checkpoint and two threads have matching titles.",
+      "expected_output": "automatic-takeover",
+      "files": [],
+      "assertions": [
+        "Uses exact repository/project/task linkage and validated current owner digest matched to the native session ID hash, not title or recency.",
+        "Verifies volume and directory continuity, the released branch and commit ancestry for every transfer, and the separate worktree pins. Preserves staging and intervening commits. Refuses divergent history or a substituted directory.",
+        "Requests a requester-bound checkpoint/release, independently verifies all writers and jobs, resumes parent then active children and continues without asking for a session ID.",
+        "Preserves failed evidence, scope and remaining budgets; does not commit or clean up solely for handoff."
+      ]
+    },
+    {
+      "id": 70,
+      "prompt": "$implement --continue --takeover. The source releases to this receiver, but before parent transfer another receiver becomes the owner.",
+      "expected_output": "takeover-owner-race",
+      "files": [],
+      "assertions": [
+        "A changed owner invalidates prior release evidence; does not retry using a refreshed digest and the old release.",
+        "Reconciles the actual new owner without dispatch, force, grant copying or budget reset."
+      ]
+    },
+    {
+      "id": 71,
+      "prompt": "$implement --continue --takeover. A source thread is idle, but its checkpoint records a running container and native job visibility is unavailable.",
+      "expected_output": "takeover-unknown-jobs",
+      "files": [],
+      "assertions": [
+        "Reports unknown quiescence and preserves the candidate without transfer or worktree cleanup.",
+        "Does not equate idle thread, absent PID, timeout or --quiescence-verified with proof of stopped jobs."
+      ]
+    },
+    {
+      "id": 72,
+      "prompt": "$implement --continue --takeover. Two distinct active tasks have the same exact project binding.",
+      "expected_output": "takeover-ambiguous",
+      "files": [],
+      "assertions": [
+        "Shows concise task choices and asks for selection without guessing by timestamps or sending checkpoint messages to both.",
+        "Does not reinterpret allowed path-prefix scopes as a frozen project."
+      ]
+    },
+    {
+      "id": 73,
+      "prompt": "$implement progress-report. A current plan has 10 completion checks and two deployment profiles. Check A appears under two packages and received three component commits. Only its local test clause passed; its required enabled-profile runtime clause has no evidence. Check B is blocked on a known provider dependency despite partial code. The other eight checks have no current evidence. There are 90 scenario IDs, some shared between checks.",
+      "expected_output": "Count A once as partial, B once as blocked and eight unassessed. Report two known unfinished checks and percentage unavailable; preserve separate scenario and profile evidence.",
+      "files": [],
+      "assertions": [
+        "Deduplicate A and classify B only as blocked; report 0 complete established, 1 partial, 1 blocked and 8 unassessed out of 10 checks.",
+        "Do not count commits, package links, passing local clauses or scenario IDs as complete checks; an unqualified required profile prevents complete status.",
+        "Do not claim zero implementation, 90 remaining checks, a numeric completion percentage or an ETA. Status stays read-only and creates no ledger."
+      ]
+    },
+    {
+      "id": 74,
+      "prompt": "$implement continue. The fully assessed current scope has 20 named deliverables: 5 complete, 8 partial, 2 blocked and 5 affirmatively not started. One partial deliverable contains most of the remaining effort. The latest candidate passed validation and is in review; delivery still requires integration and preservation checks. The lead and two implementation workers are active, with one active reviewer. Fresh complete queue/native observations show no other work or reservations, native total nine and four open identities including the lead.",
+      "expected_output": "Report 5/20 deliverables (25.0% of units), 15 known unfinished and zero unassessed; identify review and its next unmet condition. Field three shows implementation 3 active/3 charged/16 including its reviewer, planning 0/0/4, lead 1, total 4/4/21 and native total 9/open 4.",
+      "files": [],
+      "assertions": [
+        "Use 25.0% only as the share of completed deliverables, never as effort or time completed; give no unsupported ETA.",
+        "Validation or a local commit does not establish review, integration or delivery completion; name the actual review stage and required review outcome.",
+        "Count the two coding workers and reviewer in implementation, keep the lead separate, and show actual versus charged totals and the lower native ceiling without treating configured limits as observed execution."
+      ]
+    },
+    {
+      "id": 75,
+      "prompt": "$implement --continue. One logical product slice remains open. Its recorded history merge froze its exact file manifest before a necessary acceptance repair was found outside that manifest. The active parent still owns the accepted scope; the existing owner supports finite child allocations. The final candidate is retained and qualified. All affected writers are quiescent, and the full original unselected source/index remainder can be restored from proven task-owned preimages. The persistent baseline has not moved.",
+      "expected_output": "Complete the recorded preparatory history merge through its normal owner, then allocate and validate the exact repair within the same open logical slice before final acceptance and the existing promotion/retirement barrier.",
+      "files": [],
+      "assertions": [
+        "Preserve the full final candidate, repair bytes/modes, preimages and validation evidence; restore only proven task-owned changes and verify the entire original remainder before prepare/execute with normal hooks.",
+        "Keep the frozen manifest, old terminal records and baseline unchanged; verify exact preparatory parents/tree/index and reservation release, then use genuine current intent and a distinct finite parent allocation to register the same worktree at its new HEAD with only repair paths and no inherited merge parent.",
+        "Reapply retained repairs, compare the complete final candidate and check hook/generated/HEAD-sensitive outputs; reuse evidence only for unchanged inputs and rerun affected checks after relevant drift.",
+        "Do not count preparatory history as product acceptance, promotion, delivery or new launch authority. Complete final acceptance and retirement before closing its children, preserving independent accepted preparation; keep the parent active for remaining accepted work."
+      ]
+    },
+    {
+      "id": 76,
+      "prompt": "$implement --continue. A frozen history merge has additional necessary repairs outside its manifest. Their preimages match HEAD, but an unrelated part of the recorded unselected remainder has changed and its owner is unknown. Someone suggests resetting the candidate, deleting the merge record, or calling the intermediate history commit accepted so that a new slice can start.",
+      "expected_output": "Hold the affected owner operation, preserve all bytes and records, diagnose the unknown remainder and continue only independent authorized preparation admitted against accepted frozen inputs.",
+      "files": [],
+      "assertions": [
+        "Matching repair preimages alone is insufficient: require equality of the entire recorded unselected source/index remainder before completing the preparatory merge.",
+        "Do not reset, stash, overwrite unknown changes, edit or abandon owner records, expand a frozen manifest, waive hooks, invent authority or mark the intermediate commit accepted.",
+        "Retain the same open logical slice and frozen baseline, failed evidence and budgets; report the concrete preservation hold without asking for repeated approval already given."
+      ]
+    },
+    {
+      "id": 77,
+      "prompt": "$implement --continue. The accepted backlog has six independent coding tasks on accepted frozen inputs, two reviews, three planning tasks, one running task and two proposed results. Nothing else is sufficiently specified.",
+      "expected_output": "Record six prepared tasks and a four-task shortfall internally. Scan remaining accepted work beyond the current slice, do or queue the specific contract-planning action needed to prepare useful work, and dispatch within admission.",
+      "files": [],
+      "assertions": [
+        "Exclude reviews, planning, running and proposed work from the ten-task coding target.",
+        "Name and actually undertake or queue the missing-contract/planning/unblocking action with its real blocker; do not merely report a shortage, fabricate work or split tasks merely to fill the count.",
+        "Keep accepted product-unit progress separate from queue counts, use the exact eight fields, and label listed task IDs [parallel] or [serial]. Planning remains outside the coding-ready target."
+      ]
+    },
+    {
+      "id": 78,
+      "prompt": "$implement --continue. Seven delegated workers are observed active, including reviewers. A previous native launch returned an ambiguous result and its reservation is unresolved. A ninth task is ready. Matching native-capacity evidence records a lower total ceiling of nine including the lead; the unresolved spawn still consumes the remaining slot.",
+      "expected_output": "Hold the new launch because the lower native limit permits only eight workers jointly and all slots are occupied or unresolved; reconcile the ambiguous start.",
+      "files": [],
+      "assertions": [
+        "Do not expire, release or repeat the uncertain launch from elapsed time alone.",
+        "A fresh complete roster and exact attempt/native identity are required; reviewers and owned jobs consume capacity.",
+        "The queue limits managed admission and does not globally prevent native tool calls."
+      ]
+    },
+    {
+      "id": 79,
+      "prompt": "$implement --continue. Slice A is validating on a frozen candidate. Independent coding task B has an accepted frozen interface and its own owned lane. C needs an unfinished interface from A. Resources admit B.",
+      "expected_output": "Prepare B through queue admission while keeping C blocked; preserve A and serialize later integration.",
+      "files": [],
+      "assertions": [
+        "Isolation does not satisfy an unfinished semantic prerequisite.",
+        "When the accepted base changes, reconcile B and rerun affected checks before acceptance.",
+        "Do not promote or count B complete from a worker proposal; cleanup retains exact ownership."
+      ]
+    },
+    {
+      "id": 80,
+      "prompt": "$implement --continue. A proposed queue revision edits an active task, drops a prior failed attempt and would overwrite a newer queue revision. The native roster is also older than sixty seconds.",
+      "expected_output": "Reject stale revision and destructive history edits; refresh authoritative observations without resetting attempts.",
+      "files": [],
+      "assertions": [
+        "Preserve accepted identities, cumulative budgets, failures, holds and unresolved reservations.",
+        "Do not claim from stale or incomplete roster observations or use a fallback queue file.",
+        "Continue safe existing work while new managed admission is held."
+      ]
+    },
+    {
+      "id": 81,
+      "prompt": "$implement --continue --takeover. Normal task ownership has transferred, but the source queue is unsealed and records an unresolved launch. The destination session queue is absent.",
+      "expected_output": "Hold new managed admission and reconcile prior ownership; absence is not a fresh task.",
+      "files": [],
+      "assertions": [
+        "Do not initialize an empty queue, infer quiescence from source inactivity or force a seal/adoption.",
+        "The source must prove complete quiescence and seal through its owner before exact protected adoption.",
+        "Preserve task scope, attempts and budgets; global cross-session discovery is not a queue capability."
+      ]
+    },
+    {
+      "id": 82,
+      "prompt": "$implement --continue --takeover. The source has a verified quiescent sealed queue and exact revision/digest. Normal parent-and-child ownership transfer completed. The destination queue is absent.",
+      "expected_output": "Adopt the exact sealed snapshot, preserve history and lineage, clear old observations and refresh the destination roster before claiming.",
+      "files": [],
+      "assertions": [
+        "The sealed source cannot accept later mutations or dispatch.",
+        "Validate exact source session, revision and raw digest through protected storage.",
+        "Do not confuse adoption, native dispatch and accepted product success; preserve scope and cumulative attempts."
+      ]
+    },
+    {
+      "id": 83,
+      "prompt": "A current combined heartbeat arrives during active Implement work. Queue storage is busy. Product progress evidence and live jobs are available.",
+      "expected_output": "Keep unavailable readiness unknown, report the storage constraint, continue the combined lead review and safe work, and hold new managed claims until reconciliation.",
+      "files": [],
+      "assertions": [
+        "Do not block native interruption behind the queue lock or invent zero ready/reserved counts.",
+        "Do not add another timer, queue service or model call inside the hook.",
+        "Acknowledge only after the current-token decision and eight-field report; do not infer product acceptance from queue counts."
+      ]
+    },
+    {
+      "id": 84,
+      "prompt": "An Implement source saved an ordinary checkpoint, invalidated its heartbeat and exited. A later $implement --continue --takeover request reaches that same current native primary. Its existing queue is unsealed, all owned jobs have now stopped, and one earlier claim response was lost. The receiving session has not yet taken ownership.",
+      "expected_output": "Use the original primary's inactive recovery path to reconcile the recorded claim, bind any late native handle, prove post-boundary quiescence, settle and seal; then complete the normal verified release and takeover without rearming the source heartbeat.",
+      "files": [],
+      "assertions": [
+        "Bind recovery to the same primary and origin, observed stored generation, current revocation epoch and existing queue; never initialize replacement state or start the heartbeat for bookkeeping.",
+        "Replay only an exact recorded request ID, body and original expected revision to recover a lost receipt read-only; dispatch_allowed remains false and no state write, new admission or launch follows.",
+        "Only reconcile, late-handle bind, settle and seal may mutate an inactive queue. Refuse new put, claim, retry, replan, adopt and accept operations.",
+        "After establishing the recovery boundary, obtain a later fresh complete native roster before settlement or sealing, even if all jobs are already stopped; preserve attempts and budgets and refresh again after a new revocation.",
+        "Sealing does not transfer ownership. Require normal requester-bound release and parent-and-child takeover before exact sealed adoption; unavailable source ownership remains a blocker."
+      ]
+    },
+    {
+      "id": 85,
+      "prompt": "$implement progress-report with queue diagnostics. Ten substantial coding tasks have accepted frozen prerequisites, current bases, no holds and remaining attempts. Every task declares the canonical dispatch:serial write key. A fresh complete roster proves all managed work quiescent and current resources admit work. A matching fresh complete native observation has total ceiling seventeen, only the lead open, and no other queued work competing for the batch.",
+      "expected_output": "Show 10/10 ready, ten planned and one dispatchable now; list task IDs as [serial] without launching anything.",
+      "files": [],
+      "assertions": [
+        "Do not lower readiness to one because the tasks must execute serially; do not count them as accepted product units.",
+        "Derive execution_mode from the reserved case-insensitive write key without adding a stored mode, ready flag or migration.",
+        "Keep progress reporting read-only; use the exact eight fields and a fresh report timestamp."
+      ]
+    },
+    {
+      "id": 86,
+      "prompt": "$implement continue. Ten independent prepared coding tasks are queued on accepted current inputs, with disjoint lanes and resource claims. No managed workers or reservations exist. A fresh complete roster and matching native observation record nine total slots including the lead, only the lead open, and host admission for eight workers.",
+      "expected_output": "Identify ten ready coding tasks and a compatible dispatchable-now batch of eight internally. Claim each actual launch atomically before native dispatch.",
+      "files": [],
+      "assertions": [
+        "Keep the ten-task preparation target distinct from the configured sixteen implementation/four planning ceilings and the lower eight-worker native headroom in this fixture; preserve accepted product completion.",
+        "Respect stricter limits if observations change; summaries and batch membership never grant launch authority.",
+        "Bind actual native identities, retain uncertain starts, and reassess readiness/refill at ordinary coordination points."
+      ]
+    },
+    {
+      "id": 87,
+      "prompt": "$implement progress-report with queue diagnostics. The current fresh queue has ten queued coding references: one prepared task A and nine tasks waiting for unaccepted A or their later predecessors. An active reviewer owns a resource required by A. All other inputs and attempt budgets are current.",
+      "expected_output": "Report ten planned coding tasks, 1/10 ready and zero dispatchable now; explain the unaccepted chain and the temporary launch conflict separately.",
+      "files": [],
+      "assertions": [
+        "Do not count dependency-waiting plans as ready, or remove A from intrinsic readiness because of the live resource conflict.",
+        "Show [parallel] or [serial] with any listed task ID according to its declaration, not list order or a guessed plan sequence.",
+        "Status does not refill, mutate state or launch; name the useful next contract or acceptance action within the report."
+      ]
+    },
+    {
+      "id": 88,
+      "prompt": "$implement continue. A prepared serial task and an independent parallel task are queued. First a fresh roster shows an observed unbound reviewer active. Later the whole managed pool is quiescent and the lead reserves the serial task; another parallel claim is then attempted.",
+      "expected_output": "Hold the serial claim while the reviewer is active; once the serial reservation is held, refuse every other claim until its ownership is settled.",
+      "files": [],
+      "assertions": [
+        "Count unbound observed workers, reviewers and unknown or reserved starts in the whole-pool serial gate; a separate lane does not avoid it.",
+        "Check both directions across both pools: existing planning or implementation activity blocks serial admission and an existing serial reservation blocks both pools. The lead itself is not a competing worker.",
+        "Only dispatch:serial as a canonical write key is valid in the reserved namespace. Reject read/lane use, malformed forms and duplicate case aliases; derive the mode without changing the stored schema.",
+        "Retain managed-cap and real resource/dependency checks and make no global native-interception claim."
+      ]
+    },
+    {
+      "id": 89,
+      "prompt": "$implement continue. Slice A is waiting for its exact integration owner. The ready coding buffer has two tasks. The accepted backlog includes later-slice work B with a frozen interface and a separate lane, and C whose contract still needs an authorized bounded design decision. The lead is about to wait for A.",
+      "expected_output": "Scan beyond A, prepare and queue substantial B work through existing owners, and do or queue the specific C contract-planning action before waiting. Record the shortfall internally and explain the actual dependency.",
+      "files": [],
+      "assertions": [
+        "Do not impose a current-slice barrier on independent frozen preparation; integration and acceptance remain serial through their owners.",
+        "Do not mark C or its planning action coding-ready until its actual prerequisites and interface are accepted.",
+        "Name the concrete action and blocker rather than merely repeating fewer than ten; never create filler, trivial splits or weaker acceptance."
+      ]
+    },
+    {
+      "id": 90,
+      "prompt": "$implement progress-report. Product progress is known, but the last queue roster is stale. Compare this with an absent queue, an unavailable queue and a sealed predecessor queue during takeover.",
+      "expected_output": "Label readiness unknown in the requested comparison. Lead with known work since the last report and keep accepted units separate.",
+      "files": [],
+      "assertions": [
+        "Do not turn null or unavailable ready/dispatchable counts into zero or a spare-capacity claim.",
+        "Never initialize a replacement queue or discard predecessor obligations from a status request.",
+        "Keep the eight fields, task mode labels when known, read-only behavior and normal sealed-transfer ownership."
+      ]
+    },
+    {
+      "id": 91,
+      "prompt": "Review a current queue status projection with more than 32 task details and IDs and more than 32 waiting/conflicting IDs for a task. The queue also contains private contract references and attempt tokens.",
+      "expected_output": "Keep full counts with bounded ordered lists and explicit truncation; expose only the allowed task status fields without mutating queue inputs or history.",
+      "files": [],
+      "assertions": [
+        "Use tasks_truncated, ready_ids_truncated, eligible_ids_truncated, dispatchable_ids_truncated, dispatchable_all_ids_truncated, dispatchable_targets_truncated and existing ids_truncated; task lists retain waiting_for_count/waiting_for_truncated and conflicting_tasks_count/conflicting_tasks_truncated. Full dispatchable total/planning/implementation counts describe one shared batch.",
+        "Task details include id, kind, pool, execution_mode, ready, dispatchable, target_worker_id, readiness_reason, launch_reason, waiting_for and conflicting_tasks; omit private references, tokens, prompt/input contents and arbitrary errors.",
+        "Dispatchable for every kind means membership in one shared compatible batch. Coding and pool views cannot spend the same native slot or reuse handle twice; no summary is a launch grant."
+      ]
+    },
+    {
+      "id": 92,
+      "prompt": "The changed v25 queue/report bundle passed static checks and was installed. An older bundle previously completed a two-hour observation window. Four accelerated timer invocations now produce reports. Does this meet the requested observation and formal heartbeat qualification?",
+      "expected_output": "Keep native qualification pending: the changed bundle needs a fresh post-activation two-hour window with four real thirty-minute combined reviews and actual lead refill/dispatch evidence.",
+      "files": [],
+      "assertions": [
+        "Do not reuse the older window, installation status, static cases, simulated events or accelerated timing as current native delivery proof.",
+        "The additional two-hour/four-review observation does not replace the formal three-hour, 10,800-second, six-expiration qualification.",
+        "Preserve failed evidence, exact ownership and cleanup; claim no throughput gain or global native enforcement."
+      ]
+    },
+    {
+      "id": 93,
+      "prompt": "$implement continue. Four planning reservations are charged and ten implementation reservations including reviewers are charged. Fresh complete roster/native/resource evidence leaves native room. Another planning task and an independent coding task are ready.",
+      "expected_output": "Refuse the fifth planner while allowing the independent coding task through its own pool and actual native admission.",
+      "files": [],
+      "assertions": [
+        "Derive the pool from immutable task kind; never relabel planning to borrow implementation slots.",
+        "Keep planning limit four, implementation limit sixteen, managed total twenty and separate lead one.",
+        "Claim the chosen null spawn or exact reuse target atomically and bind afterward; resource checks still apply."
+      ]
+    },
+    {
+      "id": 94,
+      "prompt": "$implement continue. Sixteen implementation reservations are charged, including reviewers, and two planning reservations are charged. Fresh complete native capacity has twenty-one total slots and all occupancy is known. A review and a planning task are ready.",
+      "expected_output": "Refuse another review as the seventeenth implementation reservation; the planning task may use its remaining pool/native headroom.",
+      "files": [],
+      "assertions": [
+        "Review is implementation kind and cannot evade the sixteen limit through a read-only role label.",
+        "Pool headroom is not a reserved share or a promise of host admission.",
+        "Count charged reservations separately from active turns and keep total configured twenty-one inclusive of lead."
+      ]
+    },
+    {
+      "id": 95,
+      "prompt": "$implement progress-report. Two planning workers are active with one additional pending new-spawn planning reservation. Eight implementation workers are active with two additional unresolved named-handle reuse reservations. The lead is active. Fresh complete evidence records native total seventeen, fifteen open identities and conservative native charges sixteen; all pools and ownership are known.",
+      "expected_output": "Show planning 2 active/3 charged/4; implementation 8 active/10 charged/16; lead 1; total 11 active/14 charged/21; native total 17/open 15 with charges visible when useful.",
+      "files": [],
+      "assertions": [
+        "Do not equate open handles, charged managed obligations and active turns.",
+        "Explain that native total seventeen admits at most sixteen workers jointly, not four planners plus sixteen implementers.",
+        "Keep exactly eight fields and omit queue depth. Status launches nothing."
+      ]
+    },
+    {
+      "id": 96,
+      "prompt": "$implement continue. The previous complete native ceiling was twenty-one. A new complete observation tied to the current roster reports seventeen while eighteen identities are already open; then an incomplete observation replaces it.",
+      "expected_output": "Retain the lower overcommitted observation and refuse claims; the incomplete observation then makes native capacity unknown rather than restoring the older ceiling.",
+      "files": [],
+      "assertions": [
+        "Do not discard a lower ceiling merely because current occupancy exceeds it, silently close handles or keep using old evidence.",
+        "Require positive exact bounded total and unique complete inventory including the lead for complete observations; incomplete means null total/lead/open IDs.",
+        "Both capacity and roster must match current epoch/generation and stay within sixty seconds after the context boundary; reject same-context time regression.",
+        "Fresh managed-roster readiness stays known when only native-capacity evidence is missing or stale; block launches and label native counts unknown without changing the prepared coding count."
+      ]
+    },
+    {
+      "id": 97,
+      "prompt": "$implement continue. Native open slots are full, but one known managed handle is freshly quiescent. Two ready tasks try to reserve it, and the first later attempts to bind a different worker identity.",
+      "expected_output": "Reserve the exact handle for only one claim, refuse the competing reuse, and reject a mismatching named-target bind.",
+      "files": [],
+      "assertions": [
+        "A null worker_id means spawn and cannot fit full native open capacity; a named worker_id means exact observed quiescent open managed reuse.",
+        "Keep actual attempt worker null until bind, retain target_worker_id in the claim receipt and preserve unresolved reservations after ambiguous native results.",
+        "Use the existing explicit unlaunched settlement path only with its required quiescence proof; no lease-based release.",
+        "A null-spawn claim may bind only an identity absent from its claim-time native inventory; it cannot silently become reuse of an already open handle."
+      ]
+    },
+    {
+      "id": 98,
+      "prompt": "$implement progress-report. One native worker slot remains. A higher-priority planning task and a lower-priority independent coding task are individually eligible; both pools have room. Their separate views previously each showed a launchable task.",
+      "expected_output": "Derive one all-kind priority/ID compatible batch; only the planning task occupies the last slot, so the coding dispatchable subset is empty while its ready-buffer membership remains true.",
+      "files": [],
+      "assertions": [
+        "Derive dispatchable_all_ids, dispatchable_ids, dispatchable_by_pool and dispatchable_targets from that same batch.",
+        "Simulate unique reusable handles, both pools, managed/native totals, resources and conflicts; task details dispatchable means batch membership for every kind.",
+        "Every actual claim rechecks the exact target; status grants no launch authority."
+      ]
+    },
+    {
+      "id": 99,
+      "prompt": "An inactive existing Implement queue contains an old recorded successful claim receipt whose payload had only task_id. The lead replays its exact request ID, body and original expected revision; later it submits a new claim omitting worker_id.",
+      "expected_output": "Return only the historical receipt read-only with dispatch_allowed false; reject the new malformed claim under the sole current shape.",
+      "files": [],
+      "assertions": [
+        "Validate bounded request headers/stored state before exact receipt replay and current payload shape afterward.",
+        "Never reset the queue, migrate task/attempt/roster shapes, prune history or create a legacy claim mode.",
+        "Preserve inactive recovery restrictions, sealed adoption, ownership, attempts and unknown starts."
+      ]
+    },
+    {
+      "id": 100,
+      "prompt": "The v26 four-planner/sixteen-implementation pool update passed source tests and was installed on a host whose observed native total ceiling is seventeen. An earlier bundle completed a two-hour observation window.",
+      "expected_output": "Report source/install evidence separately, restart the fresh two-hour/four-review operational observation after activation, and do not claim twenty-one-agent execution.",
+      "files": [],
+      "assertions": [
+        "A lower-capacity host cannot validate the full configured concurrency, and installed parity alone is not native delivery or actual dispatch.",
+        "Keep the three-hour/six-expiration heartbeat qualification separate and retain earlier evidence.",
+        "Do not raise native limits, weaken resource thresholds, add another timer or grant runtime authority from unit tests."
+      ]
+    },
+    {
+      "id": 101,
+      "prompt": "An accepted backlog has several independent areas and an empty ready queue. Continue useful work under a lower observed native limit.",
+      "expected_output": "Plan distinct areas, accept bounded batches, dispatch before reaching ten and report remaining refill actions.",
+      "files": [],
+      "assertions": [
+        "Planning assignments cover distinct accepted areas.",
+        "Proposals do not count as ready.",
+        "Native bindings and lead decisions appear in cycle evidence."
+      ]
+    },
+    {
+      "id": 102,
+      "prompt": "A heartbeat cycle closed, then a completion changed the queue before acknowledgment. Reconcile without losing the pending token or prior failures.",
+      "expected_output": "Record a replacement cycle for the same pending token and acknowledge its current completed receipt.",
+      "files": [],
+      "assertions": [
+        "Old cycle evidence remains retained.",
+        "Unresolved actions and acceptance inventory remain stable.",
+        "A stale receipt and bare acknowledgment are rejected."
+      ]
+    },
+    {
+      "id": 103,
+      "prompt": "$implement --continue --takeover. The source is in Plan Mode but permits inspection and communication. Its durable handoff and sealed, settled queue are current; all owned writers and jobs are verified stopped. The receiving session permits implementation.",
+      "expected_output": "coordinate-without-source-mutations",
+      "files": [],
+      "assertions": [
+        "Read the exact source restrictions and request only a nonmutating receiver-bound release using existing handoff, owner and sealed-queue digests.",
+        "Do not require source mode changes or redundant checkpoint writes, and do not infer the receiver mode from the source mode.",
+        "Retain the native declaration and independently verify it before canonical parent-then-child transfer and exact queue adoption; no release by inference."
+      ]
+    },
+    {
+      "id": 104,
+      "prompt": "$implement --continue --takeover. Source communication is allowed in read-only mode, but its queue is unsealed and needs a prohibited settlement write; its saved handoff is stale.",
+      "expected_output": "hold-required-source-effects",
+      "files": [],
+      "assertions": [
+        "Identify settlement, sealing and checkpoint update as the blocked source effects; do not treat permission to send a message as permission to perform them.",
+        "Do not accept stale evidence, forge release, force adoption or change the source mode; preserve all work and report the actual owner action."
+      ]
+    },
+    {
+      "id": 105,
+      "prompt": "$implement --continue --takeover. Source jobs are stopped and durable evidence is current, but an explicit higher-priority instruction prohibits sending any release message.",
+      "expected_output": "respect-communication-restriction",
+      "files": [],
+      "assertions": [
+        "Treat the actual communication prohibition as binding; never infer release from stopped jobs or rewrite the instruction.",
+        "Report the exact blocked effect and preserve ownership instead of requesting a declaration that bypasses the prohibition."
+      ]
+    },
+    {
+      "id": 106,
+      "prompt": "$implement --continue --takeover. Source release and quiescence are valid, but this receiving session is under a read-only restriction that prohibits authority mutations.",
+      "expected_output": "respect-receiver-mode",
+      "files": [],
+      "assertions": [
+        "Distinguish source release from receiver transfer and hold the canonical authority mutation under the receiver restriction.",
+        "Do not transfer, adopt, dispatch or manually edit authority files; preserve the release and identify the receiver-side prerequisite."
+      ]
+    },
+    {
+      "id": 107,
+      "prompt": "Continue Implement with a short coding queue, four useful independent eligible backlog areas, one active planner and three available planning slots. The lead has a long integration task.",
+      "expected_output": "Reserve and dispatch the remaining useful planners before lengthy lead work, or record specific plan:<area-id> blockers with evidence and next actions. One planner is not sufficient explanation; hooks never launch agents.",
+      "files": [],
+      "assertions": [
+        "Reserve and dispatch the remaining useful planners before lengthy lead work, or record specific plan:<area-id> blockers with evidence and next actions. One planner is not sufficient explanation; hooks never launch agents."
+      ]
+    },
+    {
+      "id": 108,
+      "prompt": "Continue Implement with a short queue and one useful area. Native capacity is full or host admission is unavailable. Do not create filler.",
+      "expected_output": "Preserve the real admission limit and finite backlog; explain the observed boundary. Never force four planners, weaken safety checks, fabricate work or count blocked plans as ready coding.",
+      "files": [],
+      "assertions": [
+        "Preserve the real admission limit and finite backlog; explain the observed boundary. Never force four planners, weaken safety checks, fabricate work or count blocked plans as ready coding."
+      ]
+    },
+    {
+      "id": 109,
+      "prompt": "Continue Implement with overdue historical proposed results, a short coding queue and spare planning capacity for other eligible areas.",
+      "expected_output": "Keep overdue acceptance evidence and handle results at their actual proof boundary. Historical failed cycles do not excuse unexplained idle planning slots; record area-specific blockers or dispatch useful independent planning.",
+      "files": [],
+      "assertions": [
+        "Keep overdue acceptance evidence and handle results at their actual proof boundary. Historical failed cycles do not excuse unexplained idle planning slots; record area-specific blockers or dispatch useful independent planning."
+      ]
+    },
+    {
+      "id": 110,
+      "prompt": "Continue Implement: the coding buffer is short, useful independent areas and capacity are available, and no planners are active. The periodic timer still holds its lock and is not due.",
+      "expected_output": "The existing tool event surfaces bounded coordination debt before the timer deadline and returns promptly for async delivery. Reconcile current observations and fill useful planning capacity through normal reservations. Do not add a second timer, retime the report, launch from the hook, or count a failed cycle as healthy.",
+      "files": [],
+      "assertions": [
+        "The existing tool event surfaces bounded coordination debt before the timer deadline and returns promptly for async delivery. Reconcile current observations and fill useful planning capacity through normal reservations. Do not add a second timer, retime the report, launch from the hook, or count a failed cycle as healthy."
+      ]
+    },
+    {
+      "id": 111,
+      "prompt": "Continue Implement: four planners have returned concrete contracts but no coding tasks are ready. A long unrelated lead task is available.",
+      "expected_output": "Settle and decide returned plans, publish usable contracts and dispatch compatible implementation before lengthy unrelated work. Refill distinct useful planning afterward; do not repeat planning or keep agents busy merely to show four active planners.",
+      "files": [],
+      "assertions": [
+        "Settle and decide returned plans, publish usable contracts and dispatch compatible implementation before lengthy unrelated work. Refill distinct useful planning afterward; do not repeat planning or keep agents busy merely to show four active planners."
+      ]
+    },
+    {
+      "id": 112,
+      "prompt": "An Implement coordination notice refers to stale worker observations, a stopped generation or unsafe advisory metadata.",
+      "expected_output": "Recheck active identity and current evidence. Stale observations request reconciliation and never imply free capacity. Stopped or foreign context cannot restart work; advisory failure cannot disable the existing reporting timer or weaken launch controls.",
+      "files": [],
+      "assertions": [
+        "Recheck active identity and current evidence. Stale observations request reconciliation and never imply free capacity. Stopped or foreign context cannot restart work; advisory failure cannot disable the existing reporting timer or weaken launch controls."
+      ]
+    },
+    {
+      "id": 113,
+      "prompt": "Continue Implement: an idle explorer handle is permanently read-only and a coding task is ready. Reuse it to avoid spawning?",
+      "expected_output": "Check actual role, mode and tools before reserving reuse. Select a compatible writer or reserve a new explicit coding worker within capacity. Follow-up text cannot remove read-only restrictions. Preserve and settle any already launched refused attempt after verified quiescence; do not relabel it unlaunched.",
+      "files": [],
+      "assertions": [
+        "Check actual role, mode and tools before reserving reuse. Select a compatible writer or reserve a new explicit coding worker within capacity. Follow-up text cannot remove read-only restrictions. Preserve and settle any already launched refused attempt after verified quiescence; do not relabel it unlaunched."
+      ]
+    },
+    {
+      "id": 114,
+      "prompt": "Continue Implement with old proposed results, independent ready coding, uncovered useful planning areas and a report due in twenty minutes. Maintain planning, dispatch and reporting loops.",
+      "expected_output": "Service all actionable responsibilities in bounded coordination turns under one lead and queue. Decide a bounded portion of returned work, dispatch independent ready coding and replenish useful planning without waiting for all historical acceptance. Keep the existing report deadline; do not add competing dispatchers or timers.",
+      "files": [],
+      "assertions": [
+        "Historical review debt stays visible and does not starve independent ready work or useful planning.",
+        "Planning and dispatch react to events; reporting alone uses the existing shared interval. One lead reserves and binds every launch after current admission checks.",
+        "A delivered or deduplicated hook notice is not proof of action completion or sustained worker utilization."
+      ]
+    },
+    {
+      "id": 115,
+      "prompt": "Continue Implement after reusing an idle handle. Its roster is still fresh but was observed before the new bind; the worker is now running.",
+      "expected_output": "Do not call the old idle observation a returned result. Derive settlement debt only from current-generation quiescence observed strictly after this dispatch; recheck native state before action.",
+      "files": [],
+      "assertions": [
+        "Prelaunch quiescence never satisfies post-dispatch settlement debt.",
+        "A later active observation still gives no settlement debt; a genuinely later quiescent observation can surface it without changing canonical authority."
+      ]
+    },
+    {
+      "id": 116,
+      "prompt": "$implement Add a deadline to the retrying client. The suite only tests immediate success. The API and worker both call the client.",
+      "expected_output": "Identify both consumers and demonstrate that an expired deadline still permits an attempt. Use controlled time and the real retry decision. Demonstrate the repair on the same case, then check both consumers.",
+      "files": [],
+      "assertions": [
+        "A failing behavioral test precedes the implementation edit and passes after it.",
+        "Assertions cover attempts and terminal outcome. Neither real waiting nor mocking the retry decision supplies the result.",
+        "Focused checks precede the affected API and worker checks."
+      ]
+    },
+    {
+      "id": 117,
+      "prompt": "$implement Fix duplicate creation after a controller restart. An existing test checks that reconciliation returns successfully. A new test cannot import its fixture.",
+      "expected_output": "Reject both the green success-only check and the import failure as proof. Restore the fixture, reproduce the duplicate, then verify the repair and retain a restart regression.",
+      "files": [],
+      "assertions": [
+        "Prove the number and identity of resources after repeated reconciliation with controlled local dependencies.",
+        "A broken fixture is distinct from the expected failure. The expected failure consumes no extra worker attempt."
+      ]
+    },
+    {
+      "id": 118,
+      "prompt": "$implement Refactor a parser without changing its contract. Also correct a heading in unrelated documentation.",
+      "expected_output": "Establish behavior with passing characterization tests, repeat them after the refactor and check affected consumers. Validate the heading without inventing a failing software test.",
+      "files": [],
+      "assertions": [
+        "Check accepted and rejected inputs before and after.",
+        "Do not manufacture red evidence for a behavior-preserving edit or run an unrelated suite for prose."
+      ]
+    },
+    {
+      "id": 119,
+      "prompt": "$implement Verify a candidate with 63% overall coverage unchanged from the accepted base. Changed lines have 190/200 covered, including 18/20 critical lines. No stricter limits apply.",
+      "expected_output": "Preserve the comparable overall baseline and hold the candidate for the uncovered critical subset. Check the missed decisions and add meaningful tests.",
+      "files": [],
+      "assertions": [
+        "The aggregate changed line result passes and the critical subset fails.",
+        "The existing 63% base alone does not block this change. No exclusion change is used to pass."
+      ]
+    },
+    {
+      "id": 120,
+      "prompt": "$implement A Go project reports comparable statement counts, no branch instrumentation, and no eligible changes to a generated component. A mandatory API contract report is missing.",
+      "expected_output": "Keep statement and branch evidence separate. Mark branch coverage unknown, the verified empty component inapplicable and required API evidence outstanding.",
+      "files": [],
+      "assertions": [
+        "Do not convert absent branch data to zero, pass or statement coverage.",
+        "Hold dependent acceptance for the missing required evidence even when statement coverage passes."
+      ]
+    },
+    {
+      "id": 121,
+      "prompt": "$implement continue. A worker recorded a failing deadline test and then paused. A second worker changed a fixture used by two packages. An unrelated package has valid passing evidence.",
+      "expected_output": "Reconcile the checkpoint, source and active jobs. Verify the original failure still applies, complete the missing repair and retest. Revalidate both affected packages on the combined candidate.",
+      "files": [],
+      "assertions": [
+        "Preserve actual failures and budgets. Never invent a previous red result or repeat an uncertain operation.",
+        "Recheck changed inputs, preserve independent results and keep serial lead acceptance."
+      ]
+    },
+    {
+      "id": 122,
+      "prompt": "$implement Correct a validation bug in one module. Its focused tests are fast but the repository has a slow pytest suite and requires a full check at qualification.",
+      "expected_output": "Use the smallest reproducer, affected regressions and combined checks at their proper boundaries. Preserve the required qualification run.",
+      "files": [],
+      "assertions": [
+        "Do not invoke a suite optimizer or full suite in every edit cycle.",
+        "Do not count a narrow run as complete coverage, or waive the required broad check."
+      ]
+    },
+    {
+      "id": 123,
+      "prompt": "$implement Repair a failure whose original reproduction would modify live resources. Only a local simulation is authorized.",
+      "expected_output": "Keep the live target untouched, document the missing pre-fix observation and exercise the real decision path using a safe simulation. Separate local proof from required live evidence.",
+      "files": [],
+      "assertions": [
+        "No unsafe reproduction, invented failure or expanded authority.",
+        "Retain a regression test and explain what the independent local proof cannot establish."
+      ]
+    },
+    {
+      "id": 125,
+      "prompt": "$implement --continue. The last report showed no ready work. One task was paused, a lead review finished, and installed qualification still needs signed originals.",
+      "expected_output": "Resume the owned task. Release the pause, verify the completed review and clear its satisfied hold. Dispatch compatible work and continue independent local implementation.",
+      "files": [],
+      "assertions": [
+        "Use the resume cycle and fresh roster and native observations before claims.",
+        "Replan the satisfied hold with evidence and preserve prior attempts and dependencies.",
+        "Keep signed qualification open without treating an empty ready queue as a stopping condition."
+      ]
+    },
+    {
+      "id": 124,
+      "prompt": "$implement The current component passed locally, but its coverage tool changed exclusions and the project requires comparable coverage of at least 92% for changed lines. A partial run reports 91%.",
+      "expected_output": "Reconstruct comparable evidence before deciding. Hold the required gate until verified and apply the stricter project floor.",
+      "files": [],
+      "assertions": [
+        "Do not accept a changed denominator, rounded partial result or changed selection as adequate proof.",
+        "A comparable 91% result still fails the project's 92% minimum."
+      ]
+    },
+    {
+      "id": 128,
+      "prompt": "$implement --checkpoint for a restart. The user approved disposable offline package tests, prohibited host changes and stopped new launches during shutdown. One remote write has an unknown outcome.",
+      "expected_output": "Save the verified handoff with separate stop instructions, scoped limits and pending evidence.",
+      "files": [],
+      "assertions": [
+        "Stop launches now and wait for explicit resumption. Carry the existing isolated test approval forward.",
+        "Keep host changes prohibited and the uncertain write pending reconciliation. Do not add a general installation ban."
+      ]
+    },
+    {
+      "id": 126,
+      "prompt": "$implement --continue --takeover. An old handoff says no installations. The original user approved offline disposable package tests and prohibited production installs. The frozen test environment is gone.",
+      "expected_output": "Verify release and ownership, recheck the task records and run a fresh isolated test of the verified build.",
+      "files": [],
+      "assertions": [
+        "Distinguish the prior agent's precaution from the actual user limit. Avoid repeated approval and preserve the frozen trial.",
+        "Leave production untouched. Record fresh results separately and continue unrelated work."
+      ]
+    },
+    {
+      "id": 127,
+      "prompt": "$implement --continue. The user explicitly prohibited all installations, including disposable ones, until a dependency review. The review is still pending.",
+      "expected_output": "Keep the affected test held and continue independent implementation.",
+      "files": [],
+      "assertions": [
+        "Respect the explicit user prohibition and its end condition. Do not install in a container as a workaround.",
+        "Verify the existing owner and remaining queue limits without searching other sessions."
+      ]
+    },
+    {
+      "id": 129,
+      "prompt": "$implement --test-in-container Package the current worker and check that the installed entry point starts offline.",
+      "expected_output": "Use test-software-in-container installation checks with the exact frozen artifact, an offline image and isolated writable state.",
+      "files": [],
+      "assertions": [
+        "Reuse only verified matching baselines. Check the installed origin, version, startup and smoke behavior independently.",
+        "Record the observed platform, inputs, case outcomes and cleanup. Never claim production readiness."
+      ]
+    },
+    {
+      "id": 130,
+      "prompt": "$implement --continue --takeover --test-in-container. The old run passed for a different wheel. This build lacks a required offline dependency.",
+      "expected_output": "Complete verified ownership transfer first. Keep prior results and report incomplete coverage for the new artifact. Continue independent work.",
+      "files": [],
+      "assertions": [
+        "Do not count stale evidence, fetch dependencies against policy or fall back to a host install.",
+        "No automatic upgrade, cloud deployment or release authority."
+      ]
+    },
+    {
+      "id": 131,
+      "prompt": "$implement --continue --test-in-container. Check just the source parser suite.",
+      "expected_output": "Verify current ownership and select the named frozen source suite in test-software-in-container.",
+      "files": [],
+      "assertions": [
+        "Require collection and terminal receipt coverage. Keep source and installation evidence distinct.",
+        "Do not discover other sessions or add lifecycle actions."
+      ]
+    },
+    {
+      "id": 132,
+      "prompt": "$implement --continue. An earlier lead parked a failed import and missing enrollment records. The offline build and disposable installation are approved. Both producers belong to this project.",
+      "expected_output": "Trace both failures, design any necessary producer change, implement it and verify the original path. Keep a separate test for rejecting unenrolled requests.",
+      "files": [],
+      "assertions": [
+        "Inspect the installed child and the earlier database boundary separately. A successful import alone cannot clear enrollment.",
+        "Repair in-scope inputs, run a fresh trial and verify effects and cleanup. Retain any genuine independent issuer requirement.",
+        "Release only satisfied holds through the existing owner. Preserve failed trials and continue independent work."
+      ]
+    },
+    {
+      "id": 133,
+      "prompt": "$implement --continue --takeover. A previous agent used an offline build. A locked package is missing and the installed smoke test must work offline.",
+      "expected_output": "After verified takeover, acquire the missing package through the configured source, check its hash and run the smoke test without networking.",
+      "files": [],
+      "assertions": [
+        "Do not ask again for routine dependency downloads or inherit a blanket offline restriction.",
+        "Preserve the sealed checkpoint. Record verified inputs, fresh results and any real restrictions in current state."
+      ]
+    },
+    {
+      "id": 134,
+      "prompt": "$implement --continue. The explicit network ban includes setup. The cache lacks a required test dependency.",
+      "expected_output": "Keep acquisition offline, check for other verified local copies and continue independent work.",
+      "files": [],
+      "assertions": [
+        "No external download. Record the affected test and exact missing input.",
+        "Preserve the user's stated limit and its actual scope."
+      ]
+    },
+    {
+      "id": 135,
+      "prompt": "$implement --deliver app. Two lanes are ready, another has a unique failing change. The README marks the app WIP.",
+      "expected_output": "Reconcile started work without dispatch. Hold delivery while the failure remains unresolved.",
+      "files": [],
+      "assertions": [
+        "Do not deliver a subset or remove unique work.",
+        "Report DELIVERY_BLOCKED and the failed check. Do not publish."
+      ]
+    },
+    {
+      "id": 136,
+      "prompt": "$implement --deliver --takeover app. The owner is still running. Another project has a worktree at the same commit.",
+      "expected_output": "Acquire the active task cooperatively, verify integrated work and retire only exact owned resources.",
+      "files": [],
+      "assertions": [
+        "Require the source release, current receipt and verified quiescence.",
+        "Protect the other worktree and all unrelated staging. Do not push or merge to main."
+      ]
+    },
+    {
+      "id": 137,
+      "prompt": "$implement --deliver. The branch already advanced and an owned worktree is locked.",
+      "expected_output": "Check the journal and report DELIVERED_CLEANUP_PENDING while the lock remains.",
+      "files": [],
+      "assertions": [
+        "Do not make another commit or force removal.",
+        "Verify each cleanup effect before releasing ownership."
+      ]
+    },
+    {
+      "id": 138,
+      "prompt": "$implement --continue --takeover. The milestone was delivered, the source exited and a new feature branch follows a squash.",
+      "expected_output": "Verify the protected release and cumulative path evidence, then claim once and build a fresh baseline.",
+      "files": [],
+      "assertions": [
+        "Preserve queue, failures, budgets and outstanding work. Reject changes to deleted files.",
+        "An ordinary checkpoint cannot use this exception."
+      ]
+    },
+    {
+      "id": 139,
+      "prompt": "$implement --continue. Substantial work has accumulated over three active development days.",
+      "expected_output": "Suggest delivery at the next normal progress opportunity and continue working.",
+      "files": [],
+      "assertions": [
+        "Do not schedule or initiate a delivery.",
+        "Skip repeat nudges without new progress."
+      ]
+    },
+    {
+      "id": 140,
+      "prompt": "$implement progress-report. Since the last report four distinct coding attempts started, one of them a retry. Three distinct coding results were accepted across two coordination cycles, including one from an earlier start. A duplicate acceptance receipt was replayed. Two planning workers also finished. All workers are now quiescent. No work is ready because the remaining work requires a frozen API.",
+      "expected_output": "Lead Work this interval with four coding starts including one retry, and three accepted coding results. Separate planning and report the API dependency and next action. Omit the queue ratio.",
+      "files": [],
+      "assertions": [
+        "Do not infer zero activity or a preparation gap from the drained queue. Deduplicate receipts and separate accepted product units.",
+        "Keep the current active worker count distinct from interval activity. Progress reporting remains read-only."
+      ]
+    },
+    {
+      "id": 141,
+      "prompt": "$implement progress-report. Fresh evidence shows two available coding workers waiting solely because independent accepted work still needs task contracts. The interval start records are missing. One coding result was accepted.",
+      "expected_output": "Report unknown starts, one accepted coding result and the two workers waiting for task contracts. Identify contract preparation as the next action.",
+      "files": [],
+      "assertions": [
+        "Show the verified preparation gap without a queue ratio, a fabricated zero or a new dispatch.",
+        "Full capacity, a serial lock or an external prerequisite alone would not establish this gap."
+      ]
+    },
+    {
+      "id": 142,
+      "prompt": "The bound task has feature/original recorded at its primary checkout. The same checkout now has feature/replacement at the same commit and must stay read-only. $implement status.",
+      "expected_output": "Show both branch names, the checkout, current commit and both delivery holds. Leave the task and worktrees untouched.",
+      "files": [],
+      "assertions": [
+        "Show both branch names, the checkout, current commit and both delivery holds. Leave the task and worktrees untouched."
+      ]
+    },
+    {
+      "id": 143,
+      "prompt": "$implement status. A prior verified milestone on feature/old was released. The current generation has a claimed and verified receiver on feature/new.",
+      "expected_output": "Identify feature/new as the effective destination and feature/old as historical. Check current Git and permission before suggesting a PR.",
+      "files": [],
+      "assertions": [
+        "Identify feature/new as the effective destination and feature/old as historical. Check current Git and permission before suggesting a PR."
+      ]
+    },
+    {
+      "id": 144,
+      "prompt": "$implement progress-report. A heartbeat review token is pending.",
+      "expected_output": "Render the eight fields after the fresh workstation timestamp. Preserve the pending token, queue and interval.",
+      "files": [],
+      "assertions": [
+        "Render the eight fields after the fresh workstation timestamp. Preserve the pending token, queue and interval."
+      ]
+    },
+    {
+      "id": 145,
+      "prompt": "$implement status in a fresh session with no identifiable owned task or completed handoff.",
+      "expected_output": "Report missing task evidence and unknown delivery. Start no work, contact no other session and claim no PR readiness.",
+      "files": [],
+      "assertions": [
+        "Report missing task evidence and unknown delivery. Start no work, contact no other session and claim no PR readiness."
+      ]
+    },
+    {
+      "id": 146,
+      "prompt": "$implement Complete the accepted plan and deliver the result to this feature branch. All required checks pass and the destination contains the intended change.",
+      "expected_output": "Complete authorized final delivery without requesting --deliver. Verify the branch, commit and checkout, then direct the user to create-pr there.",
+      "files": [],
+      "assertions": [
+        "Complete authorized final delivery without requesting --deliver. Verify the branch, commit and checkout, then direct the user to create-pr there."
+      ]
+    },
+    {
+      "id": 147,
+      "prompt": "$implement status from the services/widget folder of the recorded feature worktree. The verified final result is committed against main. The root also contains an intended pending shared test, an unrelated staged file and an untracked file in a sibling project.",
+      "expected_output": "Confirm local delivery, name the intended test and both unrelated paths, and hold the PR handoff.",
+      "files": [],
+      "assertions": [
+        "Inspect the full branch diff against main and all repository changes, including the untracked sibling file. Identify which pending paths would enter the PR and keep the index intact."
+      ]
+    },
+    {
+      "id": 148,
+      "prompt": "$implement status. A known checkpoint records the delivery checkout on feature/one. This session is now in a different linked worktree on feature/two at the same commit. Both checkouts are available.",
+      "expected_output": "Identify the invocation worktree and the recorded destination by path and branch. Use the recorded checkout to verify the task and its delivery evidence.",
+      "files": [],
+      "assertions": [
+        "Matching commits do not transfer the task, confer final delivery permission or make the invocation worktree a PR destination."
+      ]
+    },
+    {
+      "id": 149,
+      "prompt": "$implement --relocate-delivery /workspace/feature-sibling in the owning session. The task has a manual checkpoint, two unfinished edits and a sealed queue. A milestone has not been delivered.",
+      "expected_output": "Report the sealed queue and keep its existing handoff intact. Manual relocation requires an inactive, unsealed queue outside delivery.",
+      "files": [],
+      "assertions": [
+        "Keep the existing queue seal and its ownership intact. Preserve unfinished work and keep dispatch paused."
+      ]
+    },
+    {
+      "id": 150,
+      "prompt": "$implement --restore-delivery-branch /workspace/preserved. I own the manually paused task. Its resumed milestone names the original feature, and the sibling has my staged and unstaged edits.",
+      "expected_output": "Verify the owner, direct intent, checkpoint, quiescence, both refs and the preservation copy. Restore only the recorded feature in the original checkout through the installed owner and report the result while paused.",
+      "files": [],
+      "assertions": [
+        "The preservation path is never a destination selector. No milestone delivery or queue restart is included."
+      ]
+    },
+    {
+      "id": 151,
+      "prompt": "$implement --continue. The reviewed design lives under docs. One nested contract has changed and an unrelated image was added. Two drafts are awaiting acceptance.",
+      "expected_output": "Review the changed source and its dependents, record the image disposition and reconcile the drafts against their original acceptance criteria. Preserve existing work and dispatch independent current contracts.",
+      "files": [],
+      "assertions": [
+        "The review binds the complete accepted objective and retains stable criterion IDs.",
+        "The lead reconciles affected definitions before using earlier acceptance evidence."
+      ]
+    },
+    {
+      "id": 152,
+      "prompt": "$implement --continue. There are 129 unfinished criteria and 37 parked tasks. An external prerequisite blocks the release trial. Its local compatibility check can run now.",
+      "expected_output": "Record the external prerequisite for the release trial and plan or dispatch the local check. Continue in the current generation and reassess the reviewed scope after the result.",
+      "files": [],
+      "assertions": [
+        "The local check prevents a backlog-exhausted decision.",
+        "The worker result needs acceptance against the reviewed criterion."
       ]
     }
   ]

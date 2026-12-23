@@ -27,9 +27,11 @@ class BranchTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix="create-branch-fixture-")
         self.addCleanup(self.temporary.cleanup)
-        self.directory = Path(self.temporary.name)
+        self.directory = Path(self.temporary.name).resolve(strict=True)
+        operator = self.directory / "operator"
+        operator.mkdir(mode=0o700)
         self.environment = mock.patch.dict(os.environ, {
-            "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
+            "HOME": str(operator), "CODEX_HOME": str(operator / ".codex"),
             "GIT_TERMINAL_PROMPT": "0", "GIT_AUTHOR_NAME": "Skill Test",
             "GIT_AUTHOR_EMAIL": "skill-test@example.invalid",
             "GIT_COMMITTER_NAME": "Skill Test",
@@ -74,7 +76,7 @@ class BranchTests(unittest.TestCase):
 
     def run_skill(self, name="new-work", cwd=None):
         workflow = skill.Workflow(cwd or self.root)
-        return workflow.run(name)
+        return workflow.run(name, no_worktree=True)
 
     def assert_success(self, result, previous=None):
         self.assertEqual(result["status"], "created")
@@ -93,6 +95,75 @@ class BranchTests(unittest.TestCase):
         with self.assertRaisesRegex(skill.Blocked, reason):
             self.run_skill(name)
         self.assertEqual((self.branch(), self.value("HEAD"), self.value("main")), before)
+
+    def test_task_preserves_existing_fetch_head(self):
+        self.command(self.root, "fetch", "origin", "main")
+        fetch_head = self.root / ".git" / "FETCH_HEAD"
+        before = fetch_head.read_bytes()
+        newer = self.advance_remote()
+        result = skill.Workflow(self.root).run("new-task")
+        self.assertEqual(result["fetched_commit"], newer)
+        self.assertEqual(fetch_head.read_bytes(), before)
+
+    def test_concurrent_tracking_update_cannot_select_another_base(self):
+        advertised = self.advance_remote()
+        real_git = skill.git
+
+        def fetch_then_move_tracking(root, *args, **kwargs):
+            result = real_git(root, *args, **kwargs)
+            if args[0] == "fetch":
+                self.command(root, "update-ref", "refs/remotes/origin/main", self.base, advertised)
+            return result
+
+        with mock.patch.object(skill, "git", fetch_then_move_tracking):
+            with self.assertRaisesRegex(skill.Blocked, "changed during fetch"):
+                skill.Workflow(self.root).run("new-task")
+        self.assertEqual(self.branch(), "work")
+        self.assertEqual(self.command(self.root, "branch", "--list", "new-task"), "")
+
+    def test_default_creates_unique_worktrees_and_preserves_dirty_caller(self):
+        staged = self.root / "README.md"
+        staged.write_text("staged content\n")
+        self.command(self.root, "add", "--", staged.name)
+        staged.write_text("work in progress\n")
+        other = self.root / "untracked"
+        other.write_text("new work\n")
+        before = self.command(self.root, "write-tree")
+        original = (self.value("HEAD"), self.value("main"))
+        remote = self.advance_remote()
+
+        default_checkout = self.directory / "default checkout"
+        self.command(self.root, "worktree", "add", str(default_checkout), "main")
+        first = skill.Workflow(self.root).run("fix/vpn-routing")
+        self.assertEqual(first["primary_checkout"], str(self.root))
+        self.assertEqual(first["primary_branch"], "work")
+        self.assertEqual(first["default_checkouts"], [str(default_checkout)])
+        path = Path(first["worktree"])
+        self.assertEqual(path.parent, self.root.with_name(self.root.name + "-tasks"))
+        self.assertEqual(self.command(path, "rev-parse", "HEAD"), remote)
+        self.assertEqual(self.command(path, "branch", "--show-current"), "fix/vpn-routing")
+        (path / "shared.txt").write_text("pending shared edit\n")
+        second = skill.Workflow(path).run(None)
+        sibling = Path(second["worktree"])
+        self.assertNotEqual(path, sibling)
+        self.assertEqual(path.parent, sibling.parent)
+        self.assertEqual(self.command(sibling, "status", "--porcelain"), "")
+        self.assertEqual(self.command(self.root, "write-tree"), before)
+        self.assertEqual((self.value("HEAD"), self.value("main")), original)
+        self.assertEqual(self.branch(), "work")
+        self.assertEqual(staged.read_text(), "work in progress\n")
+        self.assertEqual(other.read_text(), "new work\n")
+        self.assertEqual((path / "shared.txt").read_text(), "pending shared edit\n")
+
+    def test_existing_task_directory_is_never_adopted(self):
+        result = skill.Workflow(self.root).run("first")
+        path = Path(result["worktree"])
+        self.command(self.root, "worktree", "remove", str(path))
+        self.command(self.root, "branch", "-D", "first")
+        path.mkdir()
+        with self.assertRaises(FileExistsError):
+            skill.Workflow(self.root).run("first")
+        self.assertFalse(self.command(self.root, "branch", "--list", "first"))
 
     def test_feature_already_current(self):
         result = self.run_skill()
@@ -192,6 +263,52 @@ class BranchTests(unittest.TestCase):
         self.assertEqual(self.command(sibling, "symbolic-ref", "--short", "HEAD"), "work")
         self.assertEqual(self.command(sibling, "for-each-ref", "--format=%(refname)",
                                       "refs/heads/new-work"), "")
+
+    def test_generated_names_use_enclosing_project_from_linked_or_primary_checkout(self):
+        project = self.seed / "services" / "Vpn_GW"
+        docs = project / "docs"
+        docs.mkdir(parents=True)
+        for filename in ("requirements.md", "design.md"):
+            (docs / filename).write_text("Project contract\n")
+        nested = project / "frontend"
+        nested.mkdir()
+        (nested / "package.json").write_text("{}\n")
+        self.commit(self.seed, "add project")
+        self.command(self.seed, "push", "origin", "main")
+        self.command(self.root, "pull", "--ff-only", "origin", "main")
+        first = skill.Workflow(self.root / "services" / "Vpn_GW").run(None)
+        another_cwd = Path(first["worktree"]) / "services" / "Vpn_GW" / "frontend"
+        second = skill.Workflow(another_cwd).run(None)
+        for result in (first, second):
+            self.assertRegex(result["branch"], r"^vpn-gw-[a-z0-9]{8}$")
+        self.assertNotEqual(first["branch"], second["branch"])
+
+    def test_manifest_project_name_in_place_and_explicit_override(self):
+        project = self.root / "services" / "other-cli"
+        nested = project / "src"
+        nested.mkdir(parents=True)
+        (project / "pyproject.toml").write_text("[project]\n")
+        self.commit(self.root, "add a project manifest")
+        exact = skill.Workflow(nested).run("fix/nebius-vpngw-343234")
+        self.assertEqual(exact["branch"], "fix/nebius-vpngw-343234")
+        result = skill.Workflow(nested).run(None, no_worktree=True)
+        self.assertRegex(result["branch"], r"^other-cli-[a-z0-9]{8}$")
+
+    def test_long_project_name_leaves_space_for_git_lock(self):
+        project = self.root / ("a" * 249)
+        project.mkdir()
+        (project / "pyproject.toml").touch()
+        result = skill.Workflow(project).run(None)
+        self.assertRegex(result["branch"], r"^a+-[a-z0-9]{8}$")
+        self.assertLessEqual(len(result["branch"] + ".lock"), 255)
+        self.assertEqual(self.command(Path(result["worktree"]), "rev-parse", "HEAD"), self.base)
+
+    def test_grouping_directory_uses_repository_name(self):
+        group = self.root / "services"
+        group.mkdir()
+        (group / "README.md").write_text("Group of services\n")
+        result = skill.Workflow(group).run(None)
+        self.assertRegex(result["branch"], r"^sample-repo-[a-z0-9]{8}$")
 
     def test_generated_name_format_and_repeat_invocation(self):
         first = self.run_skill(None)
@@ -351,7 +468,7 @@ class BranchTests(unittest.TestCase):
         hook = self.root / ".git/hooks/post-checkout"
         hook.write_text("#!/bin/sh\nexit 1\n")
         hook.chmod(0o700)
-        result = subprocess.run([sys.executable, "-B", str(SCRIPT)], cwd=self.root,
+        result = subprocess.run([sys.executable, "-B", str(SCRIPT), "--no-worktree"], cwd=self.root,
                                 capture_output=True, text=True, check=False)
         self.assertEqual(result.returncode, 1)
         data = json.loads(result.stdout)

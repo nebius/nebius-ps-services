@@ -19,6 +19,7 @@ import yaml
 
 from ..config_loader import GatewayGroupSpec
 from ..nebius.errors import NebiusIdentityError
+from ..nebius.observations import ObservedAllocation, ObservedInstance
 from ..nebius.policy import WORKSTATION_EXACT_READ
 from ..nebius.services import CloudServices
 from ..schema import VMHARole
@@ -137,10 +138,18 @@ def require_cloud_init_size(cloud_init: str) -> None:
         raise ValueError(f"Gateway cloud-init exceeds the {CLOUD_INIT_MAX_BYTES}-byte limit")
 
 
-def recover_product_host_key(instance: t.Any, *, path: str) -> bytes:
+def cloud_init_text(instance: ObservedInstance) -> str:
+    """The Compute-persisted cloud-init of a read that asked for it."""
+
+    if instance.user_data is None:
+        raise RuntimeError("Compute identity evidence was read without its private bootstrap")
+    return instance.user_data.reveal()
+
+
+def recover_product_host_key(instance: ObservedInstance, *, path: str) -> bytes:
     """Extract one exact product-written private host key from bounded cloud-init."""
 
-    cloud_init = str(getattr(getattr(instance, "spec", None), "cloud_init_user_data", "") or "")
+    cloud_init = cloud_init_text(instance)
     encoded_cloud_init = cloud_init.encode("utf-8", errors="strict")
     if (
         not cloud_init.startswith("#cloud-config\n")
@@ -198,10 +207,10 @@ def recover_product_host_key(instance: t.Any, *, path: str) -> bytes:
     return private_key
 
 
-def compute_provisioning_provenance(instance: t.Any) -> FormerVMHAProvenance | None:
+def compute_provisioning_provenance(instance: ObservedInstance) -> FormerVMHAProvenance | None:
     """Classify only exact current or pre-marker HA cloud-init signatures."""
 
-    cloud_init = str(getattr(getattr(instance, "spec", None), "cloud_init_user_data", "") or "")
+    cloud_init = cloud_init_text(instance)
     marker_lines = [
         line for line in cloud_init.splitlines() if line.startswith(PROVISIONING_MARKER_PREFIX)
     ]
@@ -334,10 +343,10 @@ def render_provisioning_marker(spec: GatewayGroupSpec, instance_index: int) -> s
     return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
 
 
-def parse_provisioning_marker(instance: t.Any) -> dict[str, t.Any] | None:
+def parse_provisioning_marker(instance: ObservedInstance) -> dict[str, t.Any] | None:
     """Read one exact marker from the Compute-persisted cloud-init value."""
 
-    cloud_init = str(getattr(getattr(instance, "spec", None), "cloud_init_user_data", "") or "")
+    cloud_init = cloud_init_text(instance)
     encoded = [
         line.removeprefix(PROVISIONING_MARKER_PREFIX)
         for line in cloud_init.splitlines()
@@ -430,15 +439,14 @@ def validate_provisioning_marker(
 def _read_former_allocation(
     *,
     project_id: str,
-    client: t.Any,
+    client: CloudServices,
     gateway_name: str,
     resource_id: t.Callable[[t.Any], str | None],
-) -> tuple[t.Any, str, str] | None:
+) -> tuple[ObservedAllocation, str, str] | None:
     """List with the generated SDK contract, then re-read one exact private candidate."""
 
     try:
-        cloud = CloudServices.over(client)
-        items = cloud.vpc.list_allocations(project_id=project_id, context="Former allocation")
+        items = client.vpc.list_allocations(project_id=project_id, context="Former allocation")
     except Exception as error:
         raise RuntimeError("Former VM-HA allocation evidence could not be read") from error
 
@@ -447,15 +455,12 @@ def _read_former_allocation(
     matches = [
         allocation
         for allocation in items
-        if (
-            str(getattr(getattr(allocation, "metadata", None), "name", "")).startswith(prefix)
-            and str(getattr(getattr(allocation, "metadata", None), "name", "")).endswith(suffix)
-        )
+        if (allocation.name.startswith(prefix) and allocation.name.endswith(suffix))
     ]
     if len(matches) != 1:
         return None
     listed = matches[0]
-    allocation_name = str(getattr(getattr(listed, "metadata", None), "name", ""))
+    allocation_name = listed.name
     cluster_id = allocation_name[len(prefix) : -len(suffix)]
     allocation_id = resource_id(listed)
     if (
@@ -465,41 +470,31 @@ def _read_former_allocation(
     ):
         return None
     try:
-        current = cloud.vpc.get_allocation(
+        current = client.vpc.get_allocation(
             allocation_id=allocation_id, policy=WORKSTATION_EXACT_READ
         )
     except NebiusIdentityError:
         return None
     except Exception as error:
         raise RuntimeError("Former VM-HA allocation evidence could not be re-read") from error
-    if (
-        resource_id(current) != allocation_id
-        or str(getattr(getattr(current, "metadata", None), "name", "")) != allocation_name
-    ):
+    if resource_id(current) != allocation_id or current.name != allocation_name:
         return None
-    allocation_spec = getattr(current, "spec", None)
-    private_spec = getattr(allocation_spec, "ipv4_private", None)
-    public_spec = getattr(allocation_spec, "ipv4_public", None)
-    if (
-        private_spec is None
-        or public_spec is not None
-        or not str(getattr(private_spec, "subnet_id", "") or "")
-    ):
+    if not current.private or not current.requested_subnet_id:
         return None
     return current, allocation_name, cluster_id
 
 
 def _read_exact_former_allocation(
     *,
-    client: t.Any,
+    client: CloudServices,
     allocation_id: str,
     allocation_name: str,
     resource_id: t.Callable[[t.Any], str | None],
-) -> t.Any | None:
+) -> ObservedAllocation | None:
     """Read one runtime-bound legacy allocation without project-wide list authority."""
 
     try:
-        current = CloudServices.over(client).vpc.get_allocation(
+        current = client.vpc.get_allocation(
             allocation_id=allocation_id,
             policy=WORKSTATION_EXACT_READ,
         )
@@ -507,19 +502,9 @@ def _read_exact_former_allocation(
         return None
     except Exception as error:
         raise RuntimeError("Former VM-HA allocation evidence could not be re-read") from error
-    if (
-        resource_id(current) != allocation_id
-        or str(getattr(getattr(current, "metadata", None), "name", "")) != allocation_name
-    ):
+    if resource_id(current) != allocation_id or current.name != allocation_name:
         return None
-    allocation_spec = getattr(current, "spec", None)
-    private_spec = getattr(allocation_spec, "ipv4_private", None)
-    public_spec = getattr(allocation_spec, "ipv4_public", None)
-    if (
-        private_spec is None
-        or public_spec is not None
-        or not str(getattr(private_spec, "subnet_id", "") or "")
-    ):
+    if not current.private or not current.requested_subnet_id:
         return None
     return current
 
@@ -527,11 +512,11 @@ def _read_exact_former_allocation(
 def classify_former_vm_ha_evidence(
     *,
     project_id: str | None,
-    client: t.Any,
+    client: CloudServices,
     gateway_name: str,
     resource_id: t.Callable[[t.Any], str | None],
-    instance_reader: t.Callable[[t.Any, str], t.Any | None],
-    public_ip_reader: t.Callable[[t.Any], str | None],
+    instance_reader: t.Callable[[CloudServices, str], ObservedInstance | None],
+    public_ip_reader: t.Callable[[ObservedInstance], str | None],
     legacy_identities: t.Mapping[str, LegacyVMHAIdentity | None] | None = None,
     lifecycle_state: VMHALifecycleState | None = None,
 ) -> tuple[dict[str, tuple[t.Any, str]], FormerVMHAEvidence] | None:
@@ -539,8 +524,8 @@ def classify_former_vm_ha_evidence(
 
     if not project_id:
         return None
-    members: dict[str, tuple[t.Any, str]] = {}
-    instances: list[t.Any] = []
+    members: dict[str, tuple[ObservedInstance, str]] = {}
+    instances: list[ObservedInstance] = []
     provenances: list[FormerVMHAProvenance | None] = []
     identities: list[_MemberIdentity] = []
     lifecycle_members = lifecycle_member_map(lifecycle_state) if lifecycle_state else None
@@ -550,12 +535,12 @@ def classify_former_vm_ha_evidence(
         if instance is None:
             return None
         compute_id = resource_id(instance)
-        metadata_name = str(getattr(getattr(instance, "metadata", None), "name", "") or "")
+        metadata_name = instance.name
         public_ip = public_ip_reader(instance)
-        interfaces = list(getattr(getattr(instance, "spec", None), "network_interfaces", []) or [])
+        interfaces = instance.interfaces
         if not compute_id or metadata_name != name or not public_ip or len(interfaces) != 1:
             return None
-        network_interface_name = str(getattr(interfaces[0], "name", "") or "")
+        network_interface_name = interfaces[0].name
         if not network_interface_name:
             return None
         if lifecycle_members is not None:
@@ -594,7 +579,7 @@ def classify_former_vm_ha_evidence(
         if lifecycle_state.project_id != project_id or lifecycle_state.gateway_name != gateway_name:
             raise RuntimeError("Former VM-HA lifecycle scope does not match cloud discovery")
         provenance = FormerVMHAProvenance.LIFECYCLE_STATE
-    allocation: t.Any
+    allocation: ObservedAllocation | None
     allocation_name: str
     cluster_id: str
     allocation_id: str
@@ -625,11 +610,9 @@ def classify_former_vm_ha_evidence(
             topologies.append(topology)
             name = f"{gateway_name}-{index}"
             compute_id = resource_id(instance) or ""
-            interface = list(getattr(getattr(instance, "spec", None), "network_interfaces", []))[0]
+            interface = instance.interfaces[0]
             record = topology[index]
-            identities.append(
-                (name, compute_id, str(getattr(interface, "name", "")), record[2], record[3])
-            )
+            identities.append((name, compute_id, interface.name, record[2], record[3]))
         if len(topologies) != 2 or topologies[0] != topologies[1]:
             return None
     elif provenance is FormerVMHAProvenance.LEGACY_RUNTIME:
@@ -667,8 +650,7 @@ def classify_former_vm_ha_evidence(
             name = f"{gateway_name}-{index}"
             item = legacy[index]
             compute_id = resource_id(instance) or ""
-            interface = list(getattr(getattr(instance, "spec", None), "network_interfaces", []))[0]
-            network_interface_name = str(getattr(interface, "name", ""))
+            network_interface_name = instance.interfaces[0].name
             bound = runtime_nodes.get(item.node_id)
             if (
                 item.instance_name != name
@@ -753,10 +735,8 @@ def classify_former_vm_ha_evidence(
 
     attachments: list[tuple[str, str]] = []
     for instance, identity in zip(instances, identities, strict=True):
-        interface = list(getattr(getattr(instance, "spec", None), "network_interfaces", []))[0]
-        primary_allocation_id = str(
-            getattr(getattr(interface, "ip_address", None), "allocation_id", "") or ""
-        )
+        interface = instance.interfaces[0]
+        primary_allocation_id = interface.primary_allocation_id
         alias_allocation_ids = network_interface_alias_allocation_ids(
             interface,
             description=f"Former VM-HA member {identity[0]} NIC {identity[2]}",

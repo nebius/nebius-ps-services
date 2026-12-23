@@ -16,6 +16,7 @@ import time
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import yaml
 from tests.unit.test_vm_ha_controller import _owned_cloud, _peer, _snapshot
@@ -155,22 +156,24 @@ def run():
         def apply_mutation(self, mutation):
             raise AssertionError("same-owner replay changed cloud routes")
 
-    ports = build_runtime_ports(
-        vm,
-        state_dir=root,
-        replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **kw: FakeSDK(),
-        credential_bundle_factory=lambda *a: FakeCredentialBundle(),
-        route_backend_factory=lambda sdk: Backend(),
-        route_admission=lambda: "a" * 64,
-        runner=runner,
-        active_preparer=lambda: main._prepare_vm_ha_active_data_plane(config_path),
-        origination_verifier=lambda: main._vm_ha_origination_policy_ready(config_path),
-        blocked_preparer=lambda: main._prepare_vm_ha_blocked_bgp(config_path),
-        data_plane_factory=lambda **kw: SystemDataPlaneRuntime(
-            **kw, bgp_export_attempts=10, bgp_export_interval=0.2
-        ),
-    )
+    with patch(
+        "nebius_vpngw.nebius.sdk.build_credentials_file_sdk", side_effect=lambda **kw: FakeSDK()
+    ):
+        ports = build_runtime_ports(
+            vm,
+            state_dir=root,
+            replay_store=MemoryReplayStore(),
+            credential_bundle_factory=lambda *a: FakeCredentialBundle(),
+            route_backend_factory=lambda _services: Backend(),
+            route_admission=lambda: "a" * 64,
+            runner=runner,
+            active_preparer=lambda: main._prepare_vm_ha_active_data_plane(config_path),
+            origination_verifier=lambda: main._vm_ha_origination_policy_ready(config_path),
+            blocked_preparer=lambda: main._prepare_vm_ha_blocked_bgp(config_path),
+            data_plane_factory=lambda **kw: SystemDataPlaneRuntime(
+                **kw, bgp_export_attempts=10, bgp_export_interval=0.2
+            ),
+        )
     cloud = replace(
         _owned_cloud(),
         observed_owner_node_id="node-a",

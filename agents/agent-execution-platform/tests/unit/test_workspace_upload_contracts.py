@@ -129,7 +129,7 @@ def test_revision_manifest_identity_stays_opaque_string():
 
 def test_revision_read_has_exact_packaged_permission_mapping():
     source = (CONTRACTS / "human-access.json").read_bytes()
-    assert (PROJECT / "src/ai_support/data/human-access.json").read_bytes() == source
+    assert (PROJECT / "src/ai_support/data/current-human-access.json").read_bytes() == source
     mappings = json.loads(source)["api_operations"]
     matches = [row for row in mappings if row["operation_id"] == "get_workspace_revision"]
     assert matches == [

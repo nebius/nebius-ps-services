@@ -14,10 +14,11 @@ import typing as t
 
 from nebius.aio.token.token import Bearer, Receiver, Token
 
+from .errors import NebiusCredentialError, nebius_request_error_code
 from .policy import CLI_TOKEN_BUDGET_SECONDS as _CLI_TOKEN_BUDGET_SECONDS
 
 
-class NebiusCLIAuthenticationError(RuntimeError):
+class NebiusCLIAuthenticationError(NebiusCredentialError):
     """A redacted failure to obtain credentials from the current CLI profile."""
 
 
@@ -300,18 +301,21 @@ def ensure_cli_access_token(timeout_seconds: int = 60) -> str | None:
     return _cli_access_token(timeout_seconds=timeout_seconds)
 
 
-class VMHACredentialIdentityError(RuntimeError):
+class VMHACredentialIdentityError(NebiusCredentialError):
     """A closed, non-secret credential identity failure."""
 
-    def __init__(self, reason: str) -> None:
+    def __init__(self, reason: str, *, cause: BaseException | None = None) -> None:
         self.reason = reason
-        super().__init__(f"VM-HA runtime credential identity is {reason}")
+        super().__init__(
+            f"VM-HA runtime credential identity is {reason}",
+            cause=cause,
+            service="IAM" if cause else None,
+            action="whoami" if cause else None,
+        )
 
 
 def identity_failure_reason(error: Exception) -> str:
     """Classify identity reads without retaining provider messages or secrets."""
-
-    from nebius.aio.service_error import RequestError
 
     codes = {
         "UNAUTHENTICATED": "authentication-failed",
@@ -325,10 +329,9 @@ def identity_failure_reason(error: Exception) -> str:
     seen: set[int] = set()
     while current is not None and id(current) not in seen:
         seen.add(id(current))
-        if isinstance(current, RequestError):
-            code = getattr(getattr(current.status, "code", None), "name", None)
-            if code in codes:
-                return codes[code]
+        code = nebius_request_error_code(current)
+        if code in codes:
+            return codes[code]
         if isinstance(current, socket.gaierror):
             return "dns-unavailable"
         if isinstance(current, TimeoutError):

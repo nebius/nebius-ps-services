@@ -3,7 +3,7 @@
 from psycopg import sql
 
 
-def migrate_login(connection, ledger):
+def migrate_login(connection, ledger, runtime):
     if connection.execute(
         sql.SQL("SELECT version FROM {} WHERE version=5").format(ledger)
     ).fetchone():
