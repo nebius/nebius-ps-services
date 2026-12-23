@@ -8660,6 +8660,21 @@ A validated lifecycle revision chain supports another operator recovering the
 bundle. Pending logical bindings block conflicting normal operations. Boot guards
 normalize product sysctl inputs before cloud-init can transiently enable forwarding.
 
+Before installing a package on a retained HA owner, the replacement controller
+checks the saved apply-lock receipt against the current cluster, node, generation
+and pair operation. It passes that identity and hostname to the guest for an
+independent lock and forwarding check. A fresh candidate remains under its boot
+guard. The second leg reuses both hostnames for different roles, so it has
+separate package reservations and stage records. Both legs charge repairs to
+the same command history.
+
+The controller verifies both locked guests against the pair operation ID and
+checks their authenticated heartbeats. It then completes package migration on
+each guest using the approved wheel digest before finalizing mTLS or releasing
+either apply lock. The journal records each confirmed runtime release separately.
+This lets the former owner start its services after the promotion reboot, when
+its temporary activation permit has expired.
+
 #### Verification Evidence
 
 Local regressions reject an oversized authorization projection on a later ordinary

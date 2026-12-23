@@ -2416,12 +2416,15 @@ printf "VM_HA_DEACTIVATED=1\\n"
             from .activation_recovery import Recovery
             from .package_recovery import COORDINATED
             from .package_recovery import prepare as recover_packages
-            from .package_reservation import SCOPE
+            from .package_reservation import SCOPE, recovery_owner
 
             scope = SCOPE.get()
             if scope is not None and not COORDINATED.get():
-                root, execution, authority = scope
+                root, execution, authority = recovery_owner(*scope)
                 recovery = Recovery(root, execution=execution, authority=authority)
+                stage = "packages-" + inst_cfg.hostname
+                if execution != scope[1]:
+                    stage += "-" + scope[1]
                 result = {}
 
                 def effect():
@@ -2441,7 +2444,7 @@ printf "VM_HA_DEACTIVATED=1\\n"
                     recovery,
                     effect=effect,
                     members=lambda: [(self, dependency_plan, local_cfg, checkpoint_conversion)],
-                    stage="packages-" + inst_cfg.hostname,
+                    stage=stage,
                     handoffs={inst_cfg.hostname: handoff} if handoff is not None else None,
                 )
                 if not result:

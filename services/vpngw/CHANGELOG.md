@@ -11,6 +11,11 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Restore SSH authorization file ownership and permissions on replacement
+  gateways. During staged HA replacement, verify the retained gateway's apply
+  lock, track package installation separately for each replacement step and
+  finish runtime migration before unlocking either gateway.
+
 ## [nebius-vpngw-v0.9.0] - 2026-12-18
 
 - Require Nebius Python SDK 0.3.101 or later in the 0.3 series so installed
