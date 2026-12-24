@@ -455,6 +455,7 @@ def activated_pair(monkeypatch):
     base = active_state()
     owner, candidate = base.members
     obj = Runtime.__new__(Runtime)
+    obj.index = 0
     obj.record = {
         "owner-staged": True,
         "candidate-guard-released": True,
@@ -557,3 +558,166 @@ def test_activation_never_unlocks_candidate_before_owner_is_proven(activated_pai
     assert ssh.clear_vm_ha_apply_lock.call_count == 1
     assert ssh.clear_vm_ha_apply_lock.call_args.args[0] == owner.instance_name
     assert "unlocked:" + candidate.instance_name not in obj.record
+
+
+@pytest.fixture
+def final_pair(activated_pair, monkeypatch):
+    """Both new guests are locked. Only the promoted first candidate has the alias."""
+    from nebius_vpngw.deploy import ordinary_apply, replacement_ha_runtime
+
+    runtime, owner, standby = activated_pair
+    runtime.index = 1
+    runtime.artifact = SimpleNamespace(sha256="a" * 64)
+    del runtime.record["mtls-finalized"]
+    runtime.status.return_value = {"apply_locked": True}
+    runtime.tx = {
+        "member": 1,
+        "plan": {
+            "operation_id": "b" * 64,
+            "members": [{"logical_name": m.instance_name} for m in (owner, standby)],
+            "vm_ha": True,
+        },
+        "results": {
+            "0:prepare": {"compute_id": owner.compute_id},
+            "1:prepare": {"compute_id": standby.compute_id},
+        },
+    }
+    runtime.journal.state = {"transaction": runtime.tx}
+    runtime.ports.sdk = object()
+    monkeypatch.setattr(ordinary_apply, "remote", Mock(return_value={"status": "released"}))
+    monkeypatch.setattr(replacement_ha_runtime.cli, "_finalize_vm_ha_managed_mtls", Mock())
+    instances = {}
+    writes = []
+    settled = {}
+    for member in (owner, standby):
+        vm = instance()
+        vm.metadata.id = member.compute_id
+        vm.metadata.name = member.instance_name
+        vm.metadata.resource_version = int(member.compute_revision)
+        vm.metadata.labels = Cloud(None, runtime.journal).labels(member.instance_name, "committed")
+        instances[member.compute_id] = vm
+    instances[owner.compute_id].spec.network_interfaces[0].aliases = [
+        IPAlias(allocation_id="shared")
+    ]
+
+    def update(cloud, vm, label, edit):
+        assert label == "complete-candidate"
+        assert cloud.member_index == (0 if vm.metadata.id == owner.compute_id else 1)
+        writes.append((vm.metadata.id, runtime.ports.ssh.clear_vm_ha_apply_lock.call_count))
+        edit(vm.metadata, vm.spec)
+        vm.metadata.resource_version += 1
+        settled[cloud.member_index, label] = vm.metadata.id
+
+    monkeypatch.setattr(Cloud, "get_instance", lambda self, identifier: instances[identifier])
+    monkeypatch.setattr(
+        Cloud, "completed", lambda self, label: settled.get((self.member_index, label))
+    )
+    monkeypatch.setattr(Cloud, "update", update)
+    runtime.ports.owner = lambda members: replace(
+        owner, compute_revision=str(instances[owner.compute_id].metadata.resource_version)
+    )
+    return runtime, owner, standby, instances, writes
+
+
+def test_promoted_owner_publication_precedes_unlock_and_finish_only_updates_standby(final_pair):
+    from nebius_vpngw.deploy.replacement_binding import ReplacementPending, admit
+
+    runtime, owner, standby, instances, writes = final_pair
+    runtime.activate()
+    assert writes == [(owner.compute_id, 0)]
+    with pytest.raises(ReplacementPending):
+        admit(instances[standby.compute_id], standby.instance_name)
+    # Final publication uses the original per-member receipt even on a retry.
+    target = ha.HAReplacement.__new__(ha.HAReplacement)
+    target.sdk = runtime.ports.sdk
+    target._serving = Mock()
+    target._verify_access = lambda journal, index: (
+        None,
+        SimpleNamespace(
+            hostname=(owner, standby)[index].instance_name,
+            compute_id=(owner, standby)[index].compute_id,
+        ),
+        {},
+    )
+    target.request = Mock()
+    for _ in range(2):
+        ha.OrdinaryReplacement.finish(target, runtime.journal)
+    assert writes == [(owner.compute_id, 0), (standby.compute_id, 2)]
+    for member in (owner, standby):
+        admit(instances[member.compute_id], member.instance_name)
+
+
+@pytest.mark.parametrize("index", [0, 1])
+def test_finish_never_updates_an_unlocked_ha_owner(final_pair, index):
+    runtime, owner, standby, instances, writes = final_pair
+    member = (owner, standby)[index]
+    instances[member.compute_id].spec.network_interfaces[0].aliases = [
+        IPAlias(allocation_id="shared")
+    ]
+    cloud = Cloud(None, runtime.journal, member_index=index)
+    with pytest.raises(RuntimeError, match="owner"):
+        cloud.rename(
+            member.compute_id,
+            member.instance_name,
+            logical=member.instance_name,
+            role="active",
+            label="complete-candidate",
+        )
+    assert writes == []
+
+
+def test_locked_owner_publication_rechecks_epoch_and_resumes_without_another_write(
+    final_pair, monkeypatch
+):
+    runtime, owner, _, instances, writes = final_pair
+    ssh = runtime.ports.ssh
+    monkeypatch.setattr(ha.cli, "_vm_ha_mtls_agent_evidence_matches", lambda *_: True)
+    old_epoch = owner.compute_revision
+    stale = True
+
+    def wait(member, binding, predicate, *, locked):
+        if not locked:
+            return {}
+        ssh.clear_vm_ha_apply_lock.assert_not_called()
+        observed = {
+            "data_plane_mode": "passive",
+            "heartbeat": {"peer_v6_fresh": True},
+            "observed_owner_node_id": owner.node_id,
+            "ownership_re_read_exact": True,
+            "ownership_epoch": old_epoch
+            if stale
+            else str(instances[member.compute_id].metadata.resource_version),
+        }
+        if not predicate(observed):
+            raise RuntimeError("stale epoch")
+        return observed
+
+    runtime.wait.side_effect = wait
+    with pytest.raises(RuntimeError, match="stale epoch"):
+        runtime.activate()
+    assert writes == [(owner.compute_id, 0)]
+    ssh.clear_vm_ha_apply_lock.assert_not_called()
+    stale = False
+    runtime.activate()
+    assert writes == [(owner.compute_id, 0)]
+    assert ssh.clear_vm_ha_apply_lock.call_count == 2
+
+
+@pytest.mark.parametrize("drift", ["lock", "owner", "revision", "binding", "peer"])
+def test_locked_publication_rejects_drift_before_writing(final_pair, drift):
+    runtime, owner, standby, instances, writes = final_pair
+    if drift == "lock":
+        runtime.wait.side_effect = [{}, RuntimeError("wrong lock")]
+    elif drift == "owner":
+        runtime.tx["results"]["0:prepare"]["compute_id"] = "other"
+    elif drift == "revision":
+        runtime.ports.require_owner.side_effect = lambda *_: setattr(
+            instances[owner.compute_id].metadata, "resource_version", 99
+        )
+    else:
+        member = owner if drift == "binding" else standby
+        instances[member.compute_id].metadata.labels = {}
+    with pytest.raises(RuntimeError, match="lock|promotion|revision|binding|publication"):
+        runtime.activate()
+    assert writes == []
+    runtime.ports.ssh.clear_vm_ha_apply_lock.assert_not_called()

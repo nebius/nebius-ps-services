@@ -29,6 +29,7 @@ from .checkpoint_conversion import context as checkpoint_context
 from .package_recovery import owner_scope
 from .package_reservation import SCOPE, recovery_owner
 from .replacement import Journal, digest
+from .replacement_cloud import Cloud
 from .ssh_push import SSHPush, VMHAAgentArtifact, VMHAApplyLockReceipt, VMHAStageReceipt
 
 
@@ -301,6 +302,38 @@ class Runtime:
             result.append(response)
         return result
 
+    def _publish_locked_owner(self, owner: Any, candidate: Any) -> str:
+        # The first replacement now owns the shared allocation. Publishing its
+        # final label advances the Compute revision used as the ownership epoch.
+        # Do it during second-leg adoption while both guests are still locked.
+        results = self.tx["results"]
+        if (
+            owner.compute_id != results["0:prepare"]["compute_id"]
+            or candidate.compute_id != results["1:prepare"]["compute_id"]
+        ):
+            raise RuntimeError("HA replacement promotion changed before owner publication")
+        cloud = Cloud(self.ports.sdk, self.journal, member_index=0)
+        # Keep the second member pending until the whole pair proves service.
+        cloud.require_binding(
+            candidate.compute_id,
+            candidate.instance_name,
+            logical=candidate.instance_name,
+            role="committed",
+        )
+        self.ports.require_owner(self.journal, owner.compute_id)
+        cloud.rename(
+            owner.compute_id,
+            owner.instance_name,
+            logical=owner.instance_name,
+            role="active",
+            label="complete-candidate",
+            locked_owner_revision=owner.compute_revision,
+        )
+        current = self.ports.owner(self.ports.members(self.journal, candidate=True))
+        if current.compute_id != owner.compute_id:
+            raise RuntimeError("HA replacement owner changed during publication")
+        return current.compute_revision
+
     def activate(self) -> dict:
         ports, journal = self.ports, self.journal
         members = ports.members(journal, candidate=True)
@@ -424,21 +457,38 @@ class Runtime:
                 self.record[key] = True
                 journal.save()
         if "mtls-finalized" not in self.record:
-            mtls_statuses = {
-                member.node_id: self.wait(
+
+            def locked_status(member: Any, epoch: str | None = None) -> dict:
+                return self.wait(
                     member,
                     binding,
                     lambda value: bool(
                         value.get("data_plane_mode") == "passive"
                         and value.get("heartbeat", {}).get("peer_v6_fresh") is True
+                        and (
+                            epoch is None
+                            or (
+                                value.get("ownership_epoch") == epoch
+                                and value.get("observed_owner_node_id") == owner.node_id
+                                and value.get("ownership_re_read_exact") is True
+                            )
+                        )
                         and cli._vm_ha_mtls_agent_evidence_matches(
                             mtls, str(value.get("node_id")), value
                         )
                     ),
                     locked=True,
                 )
+
+            mtls_statuses = {
+                member.node_id: locked_status(
+                    member, owner.compute_revision if self.index == 1 and member == owner else None
+                )
                 for member in members
             }
+            if self.index == 1:
+                epoch = self._publish_locked_owner(owner, candidate)
+                mtls_statuses[owner.node_id] = locked_status(owner, epoch)
             # A package activation permit is valid only for this boot and lock.
             # Finish migration on both verified guests before either can reboot
             # during promotion. A lost reply is safe to retry for this artifact.

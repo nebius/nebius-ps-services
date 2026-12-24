@@ -8675,7 +8675,31 @@ either apply lock. The journal records each confirmed runtime release separately
 This lets the former owner start its services after the promotion reboot, when
 its temporary activation permit has expired.
 
+The final replacement label is a Compute update. It advances the revision
+that the promoted owner uses as its ownership epoch, even with an unchanged
+shared allocation. During the second activation the controller verifies the
+two apply locks, the promoted member's exact ownership and the second
+member's pending binding. It then publishes the first member's final label
+using the first member's existing operation key and the observed revision.
+The owner must report the resulting epoch under lock before unlock and route
+reconciliation. The second member retains its pending label until both
+members pass the service checks.
+
+At completion, the first publication requires a settled receipt and matching
+labels. A missing receipt cannot authorize a new write on a serving owner.
+The second member's publication requires a committed binding and no shared
+alias on the revision submitted to Compute. The normal transfer, fencing and
+ownership checks continue to apply.
+
 #### Verification Evidence
+
+A controller regression replays a revision change from 4 to 5 on an otherwise
+healthy promoted owner. A late update triggers `disable-active`. Under the
+second apply lock, owner adoption establishes revision 5 and a fresh route
+receipt is required before forwarding. Replacement tests exercise lost
+confirmation, stale epochs, changed member identity, lock failure and
+publication retries. These tests are offline. The earlier live trials did
+not capture the standby's first suspicion event.
 
 Local regressions reject an oversized authorization projection on a later ordinary
 member during read-only inspection and reject ordinary/HA preparation before any
