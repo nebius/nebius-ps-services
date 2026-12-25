@@ -1251,11 +1251,11 @@ and full recovery remain separate. Twenty additional Temporal in-memory TLS
 cases and the shared component Make target pass; those checks started no server.
 
 The [Temporal frontend assembly](deploy/temporal/README.md) is implemented with
-245 passing component cases and an actual Darwin ARM64 build linking Go 1.26.11,
-Temporal Server v1.32.2 and API v1.63.5. It uses verified certificate identity,
+passing component tests and a Darwin ARM64 build linking Go 1.26.11,
+Temporal Server v1.32.3 and API v1.63.5. It uses verified certificate identity,
 fixed authorization controls and a protected startup policy. Existing Makefile
-and CI commands include the component. One frozen local frontend trial now
-passes actual startup, approved mTLS health/server-info calls, rejected anonymous
+and CI commands include the component. The earlier v1.32.2 local frontend
+trial verified startup, approved mTLS health/server-info calls, rejected anonymous
 and wrong-CA peers, unapproved-leaf and incorrect-health-scope denials, and the
 declared Watch denial. Independent SQL confirms only the expected startup records
 and no workflow executions; all 17 independent cleanup checks pass. Source/runtime

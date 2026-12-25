@@ -1,14 +1,15 @@
 # Temporal frontend assembly
 
 This is the initial C-08 frontend-only assembly. It links Temporal Server
-`v1.32.2` and API `v1.63.5`, built with Go `1.26.11`. It uses upstream server
+`v1.32.3` and API `v1.63.5`, built with Go `1.26.11`. It uses upstream server
 construction, TLS, persistence and shutdown. It does not start history, matching,
 system workers or `internal-frontend`.
 
-Temporal Server `v1.32.2` uses `log.KeyValue` and `log.String` from the
-OpenTelemetry Go logs API. OpenTelemetry core `v1.47.0` requires a logs
-module that removed those symbols. Recheck this dependency when upgrading
-the upstream server.
+The [server patch](https://github.com/temporalio/temporal/blob/v1.32.3/go.mod)
+supports OpenTelemetry Go `v1.47.0` across the core, logs, SDK and trace modules.
+Keep them aligned to retain the
+[attribute length fix](https://github.com/advisories/GHSA-q7gw-24fr-5p69).
+The earlier live frontend trial used `v1.32.2` and covers that version only.
 
 From the application root, install Go `1.26.11`, then prepare and check:
 
