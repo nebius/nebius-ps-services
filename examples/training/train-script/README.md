@@ -5,7 +5,7 @@ PyTorch, locally or across Slurm GPU nodes.
 It does not implement causal-language-model training or model sharding.
 
 Python **3.14** is required. The current locked stack uses PyTorch 2.15,
-Transformers 5.24 and Datasets 5.2. Models must fit on each worker's device.
+Transformers 5.25 and Datasets 5.2. Models must fit on each worker's device.
 Linux is the Slurm target; macOS supports explicit CPU validation.
 
 ## First local run
@@ -119,7 +119,8 @@ uv run --locked --extra ml nebius-train-script train --config config.yaml --resu
 
 Resume restores the last complete epoch, optimizer, scheduler, AMP scaler and
 per-rank random states. It checks configuration, dependency versions and input
-hashes. Work after the last checkpoint is replayed. Completed runs are not
+hashes. To resume an older run, use its original lockfile and training extra.
+Work after the last checkpoint is replayed. Completed runs are not
 resumed. Checkpoints are always retained; remove your own outputs deliberately
 when they are no longer needed. Inputs and run directories must be trusted,
 immutable during a run, and protected from concurrent writers.

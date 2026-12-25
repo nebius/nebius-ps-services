@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Update the CPU and ML environments to Transformers 5.25.0. Resume existing
+  runs with the dependency versions recorded in `run.json`.
 - Document the Slurm rendezvous port override.
 
 - Maintain the training application under the repository's Apache-2.0 license.
