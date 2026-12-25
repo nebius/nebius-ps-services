@@ -8660,7 +8660,46 @@ A validated lifecycle revision chain supports another operator recovering the
 bundle. Pending logical bindings block conflicting normal operations. Boot guards
 normalize product sysctl inputs before cloud-init can transiently enable forwarding.
 
+Before installing a package on a retained HA owner, the replacement controller
+checks the saved apply-lock receipt against the current cluster, node, generation
+and pair operation. It passes that identity and hostname to the guest for an
+independent lock and forwarding check. A fresh candidate remains under its boot
+guard. The second leg reuses both hostnames for different roles, so it has
+separate package reservations and stage records. Both legs charge repairs to
+the same command history.
+
+The controller verifies both locked guests against the pair operation ID and
+checks their authenticated heartbeats. It then completes package migration on
+each guest using the approved wheel digest before finalizing mTLS or releasing
+either apply lock. The journal records each confirmed runtime release separately.
+This lets the former owner start its services after the promotion reboot, when
+its temporary activation permit has expired.
+
+The final replacement label is a Compute update. It advances the revision
+that the promoted owner uses as its ownership epoch, even with an unchanged
+shared allocation. During the second activation the controller verifies the
+two apply locks, the promoted member's exact ownership and the second
+member's pending binding. It then publishes the first member's final label
+using the first member's existing operation key and the observed revision.
+The owner must report the resulting epoch under lock before unlock and route
+reconciliation. The second member retains its pending label until both
+members pass the service checks.
+
+At completion, the first publication requires a settled receipt and matching
+labels. A missing receipt cannot authorize a new write on a serving owner.
+The second member's publication requires a committed binding and no shared
+alias on the revision submitted to Compute. The normal transfer, fencing and
+ownership checks continue to apply.
+
 #### Verification Evidence
+
+A controller regression replays a revision change from 4 to 5 on an otherwise
+healthy promoted owner. A late update triggers `disable-active`. Under the
+second apply lock, owner adoption establishes revision 5 and a fresh route
+receipt is required before forwarding. Replacement tests exercise lost
+confirmation, stale epochs, changed member identity, lock failure and
+publication retries. These tests are offline. The earlier live trials did
+not capture the standby's first suspicion event.
 
 Local regressions reject an oversized authorization projection on a later ordinary
 member during read-only inspection and reject ordinary/HA preparation before any

@@ -10,6 +10,47 @@ from nebius_vpngw.deploy.replacement import Journal, digest
 from nebius_vpngw.deploy.replacement_cloud import Cloud, CloudOperationRejected, message_digest
 
 
+@pytest.mark.parametrize("settled", [False, True])
+@pytest.mark.parametrize("still_attached", [False, True])
+def test_detach_public_verifies_optional_sdk_address(
+    tmp_path, monkeypatch, settled, still_attached
+):
+    desired = plan()
+    address = compute.PublicIPAddress(allocation_id="public-old", static=True)
+    instance = compute.Instance(
+        spec=compute.InstanceSpec(
+            network_interfaces=[compute.NetworkInterfaceSpec(public_ip_address=address)]
+        )
+    )
+    detached = compute.InstanceSpec(network_interfaces=[compute.NetworkInterfaceSpec()])
+    assert detached.network_interfaces[0].public_ip_address is None
+    if settled and not still_attached:
+        instance.spec = detached
+    writes = []
+
+    def update(source, label, edit):
+        assert source is instance
+        writes.append(label)
+        spec = compute.InstanceSpec(network_interfaces=list(source.spec.network_interfaces))
+        edit(None, spec)
+        assert spec.network_interfaces[0].public_ip_address is None
+        if not still_attached:
+            instance.spec = detached
+
+    with Journal(desired.project_id, desired.gateway_name, root=tmp_path / "state") as journal:
+        journal.start(desired, digest(desired.mapping()))
+        cloud = Cloud(object(), journal)
+        monkeypatch.setattr(cloud, "require_stopped", lambda _: instance)
+        monkeypatch.setattr(cloud, "completed", lambda _: "compute-old" if settled else None)
+        monkeypatch.setattr(cloud, "update", update)
+        if still_attached:
+            with pytest.raises(RuntimeError, match="detachment no longer holds|did not detach"):
+                cloud.detach_public("compute-old", ("public-old",), "detach-public")
+        else:
+            cloud.detach_public("compute-old", ("public-old",), "detach-public")
+        assert writes == ([] if settled else ["detach-public"])
+
+
 @pytest.mark.parametrize("kind", ["stop", "update", "update-opaque"])
 def test_lost_acceptance_receipt_replays_exact_request_before_observing_state(
     tmp_path, monkeypatch, kind

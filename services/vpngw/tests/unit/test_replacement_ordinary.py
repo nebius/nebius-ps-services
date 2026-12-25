@@ -175,6 +175,49 @@ def test_retirement_requires_service_proof_before_any_delete(monkeypatch):
     cloud.mutate.assert_not_called()
 
 
+@pytest.mark.parametrize("condition", ["free", "interface", "load-balancer", "unknown"])
+def test_temporary_allocation_cleanup_requires_unassigned_sdk_status(monkeypatch, condition):
+    import grpc
+    from nebius.aio.service_error import RequestError, RequestStatusExtended
+    from nebius.api.nebius.vpc import v1 as vpc
+
+    from nebius_vpngw.deploy import replacement_ordinary as module
+
+    status = vpc.AllocationStatus(state=vpc.AllocationStatus.State.ALLOCATED)
+    if condition == "interface":
+        status.assignment = vpc.Assignment(
+            network_interface=vpc.NetworkInterfaceAssignment(instance_id="other")
+        )
+    elif condition == "load-balancer":
+        status.assignment = vpc.Assignment(load_balancer=vpc.LoadBalancerAssignment())
+    elif condition == "unknown":
+        status = vpc.AllocationStatus()
+    labels = {"role": "temporary-management"}
+    allocation = vpc.Allocation(metadata=ResourceMetadata(id="temp", labels=labels), status=status)
+    service = Mock()
+    service.get.return_value.wait.side_effect = [
+        allocation,
+        RequestError(RequestStatusExtended(grpc.StatusCode.NOT_FOUND, "absent", [], "", "", [])),
+    ]
+    monkeypatch.setattr(vpc, "AllocationServiceClient", lambda sdk: service)
+    cloud = Mock()
+    cloud.labels.return_value = labels
+    monkeypatch.setattr(module, "Cloud", lambda *args: cloud)
+    ports = OrdinaryReplacement.__new__(OrdinaryReplacement)
+    ports.sdk = object()
+    ports.result = Mock(return_value={"temporary_allocation_id": "temp"})
+    ports.member = Mock(return_value={"logical_name": "gateway"})
+    if condition == "free":
+        ports._cleanup(object())
+        cloud.mutate.assert_called_once()
+        assert cloud.mutate.call_args.args[1].id == "temp"
+        assert service.get.call_count == 2
+    else:
+        with pytest.raises(RuntimeError, match="not confirmed unassigned"):
+            ports._cleanup(object())
+        cloud.mutate.assert_not_called()
+
+
 @pytest.mark.parametrize(
     "failure",
     [

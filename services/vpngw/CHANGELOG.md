@@ -11,6 +11,17 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Restore SSH authorization file ownership and permissions on replacement
+  gateways. During staged HA replacement, verify the retained gateway's apply
+  lock, track package installation separately for each replacement step and
+  finish runtime migration before unlocking either gateway.
+- Publish the promoted gateway's final replacement label while both HA
+  gateways are locked. Updating it after forwarding resumed could invalidate
+  the owner's Compute revision and trigger another failover.
+- Handle an absent public address when checking a stopped gateway after
+  detachment, including when resuming a replacement from its saved receipt.
+  Confirm the temporary address is unassigned before deleting it.
+
 ## [nebius-vpngw-v0.9.0] - 2026-12-18
 
 - Require Nebius Python SDK 0.3.101 or later in the 0.3 series so installed

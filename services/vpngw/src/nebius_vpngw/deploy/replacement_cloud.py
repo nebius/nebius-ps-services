@@ -660,7 +660,8 @@ class Cloud:
         instance = self.require_stopped(identifier)
         if self.completed(label) is not None:
             if any(
-                nic.public_ip_address.allocation_id in allocation_ids
+                nic.public_ip_address is not None
+                and nic.public_ip_address.allocation_id in allocation_ids
                 for nic in instance.spec.network_interfaces
             ):
                 raise RuntimeError("Settled public allocation detachment no longer holds")
@@ -678,7 +679,8 @@ class Cloud:
         self.update(instance, label, edit)
         observed = self.require_stopped(identifier)
         if any(
-            nic.public_ip_address.allocation_id in allocation_ids
+            nic.public_ip_address is not None
+            and nic.public_ip_address.allocation_id in allocation_ids
             for nic in observed.spec.network_interfaces
         ):
             raise RuntimeError("Former public allocation attachment did not detach")
@@ -945,18 +947,48 @@ class Cloud:
         ):
             raise RuntimeError("Candidate public allocation transfer did not verify")
 
-    def rename(self, identifier: str, name: str, *, logical: str, role: str, label: str) -> None:
-        instance = self.get_instance(identifier)
-        if self.completed(label) is None:
-
-            def edit(metadata: Any, spec: Any) -> None:
-                metadata.name = name
-                metadata.labels = {**dict(metadata.labels), **self.labels(logical, role)}
-
-            self.update(instance, label, edit)
+    def require_binding(self, identifier: str, name: str, *, logical: str, role: str) -> None:
         observed = self.get_instance(identifier)
         if observed.metadata.name != name or any(
             observed.metadata.labels.get(key) != value
             for key, value in self.labels(logical, role).items()
         ):
             raise RuntimeError("Replacement logical member publication did not verify")
+
+    def rename(
+        self,
+        identifier: str,
+        name: str,
+        *,
+        logical: str,
+        role: str,
+        label: str,
+        locked_owner_revision: str | None = None,
+    ) -> None:
+        if self.completed(label) is None:
+            instance = self.get_instance(identifier)
+            if label == "complete-candidate" and self.journal.state["transaction"]["plan"]["vm_ha"]:
+                # The promoted member must already have a settled publication at
+                # finish. Never repair a missing receipt by updating a live owner.
+                # Check the same revision that update() sends as its CAS.
+                if self.member_index == 0:
+                    if locked_owner_revision != str(instance.metadata.resource_version):
+                        raise RuntimeError(
+                            "HA owner publication requires its locked Compute revision"
+                        )
+                elif any(nic.aliases for nic in instance.spec.network_interfaces):
+                    raise RuntimeError("HA standby became an owner before publication")
+                if instance.metadata.name != logical or any(
+                    instance.metadata.labels.get(key) != value
+                    for key, value in self.labels(logical, "committed").items()
+                ):
+                    raise RuntimeError(
+                        "HA replacement candidate binding changed before publication"
+                    )
+
+            def edit(metadata: Any, spec: Any) -> None:
+                metadata.name = name
+                metadata.labels = {**dict(metadata.labels), **self.labels(logical, role)}
+
+            self.update(instance, label, edit)
+        self.require_binding(identifier, name, logical=logical, role=role)

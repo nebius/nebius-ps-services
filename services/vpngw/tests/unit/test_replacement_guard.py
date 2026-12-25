@@ -1,4 +1,8 @@
 import ast
+import json
+import os
+import subprocess
+import sys
 
 import pytest
 import yaml
@@ -59,8 +63,43 @@ def test_guard_precedes_packages_preserves_authorization_and_survives_reboot():
         item for item in document["write_files"] if item["path"].endswith("/authorized_keys")
     )
     assert preserved["content"] == projection()["files"][preserved["path"]]["content"]
-    assert preserved["owner"] == "1001:1001" and preserved["permissions"] == "0600"
+    assert preserved["owner"] == "root:root" and preserved["permissions"] == "0600"
+    assert json.loads(document["runcmd"][0][-1]) == [[preserved["path"], 1001, 1001, 0o600]]
     assert document["users"][0]["name"] == "operator"
+
+
+def test_cloud_init_restores_authorization_metadata_by_id(tmp_path):
+    source = projection()
+    source["account"]["home"] = str(tmp_path)
+    path = tmp_path / "authorized_keys"
+    missing = tmp_path / "missing_keys"
+    source["account"]["paths"] = [str(path), str(missing)]
+    captured = {
+        "content": 'command="true" ssh-ed25519 restricted-key\n',
+        "uid": os.getuid(),
+        "gid": os.getgid(),
+        "mode": 0o640,
+    }
+    source["files"] = {str(path): captured, str(missing): None}
+    document = yaml.safe_load(render("write_files: []", operation="a" * 32, authorization=source))
+    entry = next(item for item in document["write_files"] if item["path"] == str(path))
+    assert entry["owner"] == "root:root"
+    assert all(item["path"] != str(missing) for item in document["write_files"])
+
+    # Simulate the file after cloud-init's write_files module and run the actual
+    # numeric restoration command from the rendered candidate's final stage.
+    path.write_text(entry["content"])
+    path.chmod(int(entry["permissions"], 8))
+    command = document["runcmd"][0]
+    subprocess.run([sys.executable, *command[1:]], check=True)
+    metadata = path.stat()
+    assert path.read_text() == captured["content"]
+    assert (metadata.st_uid, metadata.st_gid, metadata.st_mode & 0o777) == (
+        captured["uid"],
+        captured["gid"],
+        captured["mode"],
+    )
+    assert not missing.exists()
 
 
 def test_foreign_authorization_path_cannot_be_restored():

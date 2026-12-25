@@ -27,6 +27,19 @@ UNITS = (
     "nebius-vpngw-vm-ha-rearm.timer",
 )
 
+RESTORE_AUTHORIZATION_METADATA = """import json, os, stat, sys
+for path, uid, gid, mode in json.loads(sys.argv[1]):
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise ValueError("Unsafe replacement authorization file")
+        os.fchown(fd, uid, gid)
+        os.fchmod(fd, mode)
+    finally:
+        os.close(fd)
+"""
+
 
 def render(cloud_init: str, *, operation: str, authorization: dict[str, Any]) -> str:
     """Preserve the public authorization projection; never seed a YAML bootstrap key.
@@ -86,19 +99,23 @@ def render(cloud_init: str, *, operation: str, authorization: dict[str, Any]) ->
     files = [
         entry for entry in document.get("write_files", []) if entry["path"] not in captured_paths
     ]
+    authorization_metadata = []
     for path, item in authorization["files"].items():
         if item is None:
             continue
         if not Path(path).is_relative_to(Path(account["home"])):
             raise ValueError("Authorization projection is outside the management home")
+        # Cloud-init resolves write_files owners by name. Restore the exact
+        # captured numeric IDs after the file has been written.
         files.append(
             {
                 "path": path,
                 "content": item["content"],
-                "permissions": f"{item['mode']:04o}",
-                "owner": f"{item['uid']}:{item['gid']}",
+                "permissions": "0600",
+                "owner": "root:root",
             }
         )
+        authorization_metadata.append([path, item["uid"], item["gid"], item["mode"]])
     roster = {"schema": 1, "username": account["username"], "operators": authorization["operators"]}
     files.append(
         {
@@ -175,6 +192,15 @@ else:
     )
     document["bootcmd"] = [["/usr/bin/python3", "-c", boot], *document.get("bootcmd", [])]
     commands = []
+    if authorization_metadata:
+        commands.append(
+            [
+                "/usr/bin/python3",
+                "-c",
+                RESTORE_AUTHORIZATION_METADATA,
+                json.dumps(authorization_metadata, separators=(",", ":")),
+            ]
+        )
     for command in document.get("runcmd", []):
         text = command if isinstance(command, str) else " ".join(map(str, command))
         guarded_service = any(unit.removesuffix(".service") in text for unit in UNITS)
