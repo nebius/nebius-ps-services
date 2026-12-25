@@ -342,6 +342,13 @@ jobs:
           python -B -m unittest discover -s test-software-in-container/scripts -p 'test_*.py'
           ruff check --no-cache test-software-in-container/scripts
 
+      - name: Install Pillow build prerequisites
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends build-essential libjpeg-turbo8-dev zlib1g-dev
+
       - name: Install document validation dependencies
         timeout-minutes: 5
         env:

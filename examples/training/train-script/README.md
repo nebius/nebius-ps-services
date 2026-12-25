@@ -10,6 +10,17 @@ Linux is the Slurm target; macOS supports explicit CPU validation.
 
 ## First local run
 
+Both `cpu` and `ml` use TensorBoard. The uv lock builds its Pillow dependency
+from the SHA-256-pinned [upstream ImageMath fix](https://github.com/python-pillow/Pillow/pull/10641)
+until a patched release is available. Use the locked environment to get this fix.
+
+Build prerequisites include a C compiler, Python development headers, libjpeg
+and zlib development headers. On Debian or Ubuntu, use `build-essential`,
+`libjpeg-dev`, `zlib1g-dev` and headers matching the selected Python. On macOS,
+use Xcode Command Line Tools and Homebrew `jpeg-turbo`. If the compiler cannot
+find JPEG, set `CPPFLAGS` and `LDFLAGS` to include its header and library paths.
+See [Pillow build instructions](https://pillow.readthedocs.io/en/stable/installation/building-from-source.html).
+
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run
 these commands from this directory. Setup never runs sudo or installs OS packages.
 
