@@ -45,6 +45,34 @@ def arguments(root: Path, **overrides: object) -> argparse.Namespace:
 
 
 class DockerfileAuditTest(unittest.TestCase):
+    def test_from_fields_identify_only_the_base_image(self) -> None:
+        for line, expected in (
+            ("   fRoM\t--platform=$BUILDPLATFORM   repo:1 AS build", "repo:1"),
+            ("FROM --platform=linux/amd64 --other=value scratch", "scratch"),
+            ("FROM python:latest AS builder", "python:latest"),
+            ("FROM --platform=linux/amd64", None),
+            ("FROM", None),
+            ("FROMAGE value", None),
+            ("# FROM ignored", None),
+            ("", None),
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(SOURCE._from_image(line), expected)
+
+    def test_from_continuation_restarts_final_stage(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            dockerfile = root / "Dockerfile"
+            dockerfile.write_text(
+                "FROM scratch\nUSER 10001:10001\n"
+                "FROM --platform=$TARGETPLATFORM \\\n  app:latest AS final\n",
+                encoding="utf-8",
+            )
+            findings = MODULE.audit_dockerfile(dockerfile, root)
+            codes = {finding.code for finding in findings}
+            self.assertIn("base.latest", codes)
+            self.assertIn("runtime.user-missing", codes)
+
     def test_final_stage_controls_and_secret_metadata_are_checked(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
