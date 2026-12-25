@@ -4,6 +4,11 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Build the document renderer with the upstream Pillow ImageMath fix and
+  document the native build prerequisites.
+- Read Dockerfile FROM instructions without regular expression backtracking.
+  Keep image checks and final-stage user checks across line continuations.
+
 - Implement reconciles whole-design or explicitly bounded coverage, including
   unplanned features and individual acceptance checks. It imports design-only
   projects through the specification owner and preserves lightweight maintenance.

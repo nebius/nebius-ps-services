@@ -2,7 +2,11 @@
 
 ## [Unreleased]
 
+- Update the CPU and ML environments to Transformers 5.25.0. Resume existing
+  runs with the dependency versions recorded in `run.json`.
 - Document the Slurm rendezvous port override.
+- Pin TensorBoard’s Pillow dependency to the upstream ImageMath fix in both
+  locked training profiles. Document the native build prerequisites.
 
 - Maintain the training application under the repository's Apache-2.0 license.
 - Add product documentation and configuration guidance.

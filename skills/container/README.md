@@ -42,6 +42,8 @@ daemon settings.
   profile validator.
 - `scripts/container_audit.py`: offline-first static and local-image audit.
 - `scripts/container_audit_source.py`: offline source and policy checks.
+  The audit reads each logical FROM instruction once, skips platform flags
+  and checks the base image before the optional stage alias.
 - `scripts/container_audit_docker.py`: Docker inspection, validation, build,
   and task-owned cleanup.
 - `scripts/container_supply_chain.py`: repository-selected local scanner and
