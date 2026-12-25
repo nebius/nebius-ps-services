@@ -9,26 +9,21 @@ from typing import Any, cast
 
 from ..enforced_routing import compile_policies, resolve_sources
 from ..nebius.errors import NebiusIdentityError, NetworkResolutionError
+from ..nebius.network_requests import subnet_update
+from ..nebius.observations import ObservedNetwork, ObservedRoute, ObservedRouteTable, ObservedSubnet
+from ..nebius.pagination import NebiusPaginationError
 from ..nebius.policy import ReadPolicy
+from ..nebius.services import CloudServices
 from ..nebius.vpc import (
     CROSS_PROJECT_WORKLOAD_SUBNETS_CAPABILITY,
     Scope,
     VpcObservation,
     exact_or_none,
-    get_network,
-    get_pool,
-    get_route_table,
-    list_routes_in,
-    observe_vpc_subnets,
-    resolve_gateway_network,
-    route_is_redistributed,
     route_table_isolated,
-    verify_workload_tenants,
 )
-from ..nebius_pagination import NebiusPaginationError
 from .ordinary_route_ownership import RouteJournal
 from .ordinary_route_policy import Policy, freeze, prefix
-from .replacement_cloud import message_digest, resource_id, single_nic_status
+from .replacement_cloud import resource_id, single_nic_status
 from .route_manager import AGENT_CAPABILITIES_SCHEMA, RouteManager
 from .vm_ha_cloud import (
     VM_HA_EXACT_READ,
@@ -39,10 +34,6 @@ from .vm_ha_cloud import (
 )
 
 _LIST_CONTEXT = "Ordinary route resource"
-
-
-def _get(service: Any, request: Any) -> Any:
-    return service.get(request, **vm_ha_request_kwargs()).wait()
 
 
 def bound_subnets(infrastructure: dict) -> frozenset[str]:
@@ -58,14 +49,13 @@ def bound_subnets(infrastructure: dict) -> frozenset[str]:
     return frozenset(str(target["subnet_id"]) for target in infrastructure.get("targets", ()))
 
 
-def _ready(resource: Any) -> bool:
-    state = getattr(getattr(resource, "status", None), "state", None)
-    return getattr(state, "name", str(state)) == "READY"
+def _ready(resource: ObservedNetwork | ObservedSubnet | ObservedRouteTable) -> bool:
+    return resource.state == "READY"
 
 
 def _effective_table(
     observation: VpcObservation,
-    subnet: Any,
+    subnet: ObservedSubnet,
     default_table: str,
     observed_tables: frozenset[str] | None = None,
 ) -> str:
@@ -97,11 +87,10 @@ def _effective_table(
     except NebiusIdentityError:
         # Raised for an unsettled attachment, or for no table at all with no
         # default; only a requested table tells the first case from the second.
-        requested = str(getattr(getattr(subnet, "spec", None), "route_table_id", "") or "")
+        requested = subnet.route_table_id
     if not requested:
         return ""
-    status = getattr(getattr(subnet, "status", None), "route_table", None)
-    attached = str(getattr(status, "id", "") or "")
+    attached = subnet.attached_route_table_id
     # What HEAD used: the attached table, else the VPC default.
     head_table = attached or default_table
     if observed_tables is not None and not ({requested, head_table} & observed_tables):
@@ -134,22 +123,21 @@ class Discovery:
         default_factory=set, init=False, repr=False, compare=False
     )
 
-    def verify_workload_owners(self, sdk: Any, subnets: Iterable[Any], policy: ReadPolicy) -> None:
+    def verify_workload_owners(
+        self, services: CloudServices, subnets: Iterable[Any], policy: ReadPolicy
+    ) -> None:
         subnets = tuple(subnets)
-        verify_workload_tenants(sdk, self.manager.project_id, subnets, policy=policy)
+        services.vpc.verify_workload_tenants(self.manager.project_id, subnets, policy=policy)
         if self.admitted_foreign is None:
-            from ..nebius.vpc import verify_workload_projects
-
             group = self.local.get("gateway_group", {})
             additional = tuple(group.get("additional_workload_project_ids") or ())
             if additional:
-                verify_workload_projects(
-                    sdk,
+                services.vpc.verify_workload_projects(
                     gateway_project=self.manager.project_id,
                     additional_project_ids=additional,
                     tenant_id=str(self.local.get("tenant_id") or ""),
                     region_id=str(self.local.get("region_id") or ""),
-                    network=get_network(sdk, network_id=group["network_id"], policy=policy),
+                    network=services.vpc.get_network(network_id=group["network_id"], policy=policy),
                     subnets=subnets,
                     policy=policy,
                 )
@@ -286,10 +274,9 @@ class Discovery:
         enforced mandatory destination also convert, and the persisted
         ``infrastructure`` is the same.
         """
-        from nebius.api.nebius.vpc import v1 as vpc
 
-        sdk = self.manager._get_client()
-        if sdk is None or not self.manager.project_id:
+        services = self.manager._get_client()
+        if services is None or not self.manager.project_id:
             raise RuntimeError("Ordinary route discovery requires an exact project and SDK")
         project = self.manager.project_id
         scope = Scope(
@@ -300,8 +287,7 @@ class Discovery:
         network_id = str(self.local.get("gateway_group", {}).get("network_id") or "")
         if not network_id:
             try:
-                selection = resolve_gateway_network(
-                    sdk,
+                selection = services.vpc.resolve_gateway_network(
                     project_id=project,
                     network_id=None,
                     gateway_subnet_name=self.routes._gateway_subnet_name(self.local),
@@ -329,15 +315,19 @@ class Discovery:
                     raise RuntimeError("Ordinary route network identity changed") from error
                 raise
             network_id = selection.network_id
-        network = exact_or_none(get_network, sdk, policy=VM_HA_EXACT_READ, network_id=network_id)
+        network = exact_or_none(
+            services.vpc.get_network, policy=VM_HA_EXACT_READ, network_id=network_id
+        )
         if network is None or not scope.owns(network) or not _ready(network):
             raise RuntimeError("Ordinary route network identity changed")
-        default_table = str(
-            getattr(getattr(network, "status", None), "default_route_table_id", "") or ""
-        )
+        default_table = network.default_route_table_id
         try:
-            observation = observe_vpc_subnets(
-                sdk, network_id=network_id, policy=reads, list_context=_LIST_CONTEXT
+            # Each exact read is kept: a converted subnet's update is frozen from it.
+            observation = services.vpc.observe_subnets(
+                network_id=network_id,
+                policy=reads,
+                list_context=_LIST_CONTEXT,
+                retain_source=True,
             )
         except NebiusIdentityError as error:
             # A subnet listed on another network: the listing cannot be
@@ -360,11 +350,11 @@ class Discovery:
             )
         )
         prefixes: set[str] = set()
-        for reference in network.spec.ipv4_private_pools.pools:
-            pool = exact_or_none(get_pool, sdk, policy=VM_HA_EXACT_READ, pool_id=reference.id)
-            if pool is None or not pool.spec.cidrs:
+        for pool_id in network.private_pool_ids:
+            pool = exact_or_none(services.vpc.get_pool, policy=VM_HA_EXACT_READ, pool_id=pool_id)
+            if pool is None or not pool.cidrs:
                 raise RuntimeError("VPC private pool observation is incomplete")
-            prefixes.update(prefix(cidr.cidr) for cidr in pool.spec.cidrs)
+            prefixes.update(prefix(block.cidr) for block in pool.cidrs)
         gateway_subnet_name = self.routes._gateway_subnet_name(self.local)
         # Only candidates carve their explicit CIDRs out of an inheriting
         # candidate. An unadmitted subnet of another project never changes the
@@ -388,7 +378,7 @@ class Discovery:
             raise WorkloadCoverageUnavailable(
                 "No workload subnets match the approved local-prefix intent"
             )
-        self.verify_workload_owners(sdk, (subnet for subnet, _ in selected), reads)
+        self.verify_workload_owners(services, (subnet for subnet, _ in selected), reads)
         selected_ids = {resource_id(subnet) for subnet, _ in selected}
         # The subnets whose addresses vpngw excludes and may enforce on: every
         # gateway-project subnet, as before stage 4b, and the selected subnets
@@ -407,25 +397,22 @@ class Discovery:
         )
         enforcement = compile_policies(self.local)
         gateway_ids = {
-            resource_id(s)
-            for s in subnets
-            if scope.owns(s) and s.metadata.name == gateway_subnet_name
+            resource_id(s) for s in subnets if scope.owns(s) and s.name == gateway_subnet_name
         }
         if enforcement and len(gateway_ids) > 1:
             raise RuntimeError("Enforced routing gateway subnet identity is ambiguous")
-        enforced_sources = (
-            resolve_sources(
-                enforcement,
-                {
-                    resource_id(s): tuple(str(p) for p in self.routes._effective_subnet_cidrs(s))
-                    for s in subnets
-                    if not s.spec.ipv4_private_pools.use_network_pools
-                },
-                gateway_subnet_id=next(iter(gateway_ids), ""),
+        enforced_sources = {}
+        if enforcement:
+            source_cidrs: dict[str, tuple[str, ...]] = {}
+            for s in subnets:
+                if not s.private_pools.use_network_pools:
+                    cidrs = []
+                    for p in self.routes._effective_subnet_cidrs(s):
+                        cidrs.append(str(p))
+                    source_cidrs[resource_id(s)] = tuple(cidrs)
+            enforced_sources = resolve_sources(
+                enforcement, source_cidrs, gateway_subnet_id=next(iter(gateway_ids), "")
             )
-            if enforcement
-            else {}
-        )
         targets = []
         for subnet, _ in selected:
             if not _ready(subnet):
@@ -437,7 +424,7 @@ class Discovery:
                 {
                     "subnet_id": resource_id(subnet),
                     "table_id": table,
-                    "spec_sha256": message_digest(subnet.spec),
+                    "spec_sha256": subnet.fingerprint.spec_sha256,
                 }
             )
         active_tables = tuple(sorted({target["table_id"] for target in targets}))
@@ -459,25 +446,29 @@ class Discovery:
             | {record["snapshot"]["parent_id"] for record in ledger.values()}
         )
         tables: dict[str, dict] = {}
-        inventory: dict[str, tuple[Any, ...]] = {}
+        inventory: dict[str, tuple[ObservedRoute, ...]] = {}
         conversions: list[dict] = []
         table_resources = {}
         observed_tables = frozenset(table_ids)
         for identifier in table_ids:
-            table = exact_or_none(
-                get_route_table, sdk, policy=VM_HA_EXACT_READ, route_table_id=identifier
+            route_table = exact_or_none(
+                services.vpc.get_route_table, policy=VM_HA_EXACT_READ, route_table_id=identifier
             )
-            if table is not None and identifier in active_tables and not scope.owns(table):
+            if (
+                route_table is not None
+                and identifier in active_tables
+                and not scope.owns(route_table)
+            ):
                 from .recovery import ForeignRouteTable
 
                 raise ForeignRouteTable(
                     "A selected workload subnet uses a route table of another project"
                 )
             if (
-                table is None
-                or not scope.owns(table)
-                or table.spec.network_id != network_id
-                or not _ready(table)
+                route_table is None
+                or not scope.owns(route_table)
+                or route_table.network_id != network_id
+                or not _ready(route_table)
             ):
                 raise RuntimeError("Route table inventory crossed approved project or VPC")
             # The expected consumers are every subnet on the VPC that uses the
@@ -488,17 +479,20 @@ class Discovery:
                 if _effective_table(observation, subnet, default_table, observed_tables)
                 == identifier
             }
-            if set(table.status.assignment.subnets) != assigned:
+            if set(route_table.assigned_subnet_ids) != assigned:
                 raise RuntimeError("Route table assignment evidence is incomplete")
             tables[identifier] = {
-                "spec_sha256": message_digest(table.spec),
-                "default": bool(table.status.default),
+                "spec_sha256": route_table.fingerprint.spec_sha256,
+                "default": route_table.default,
                 "subnets": sorted(assigned),
             }
-            table_resources[identifier] = table
+            table_resources[identifier] = route_table
             try:
-                inventory[identifier] = list_routes_in(
-                    sdk, route_table_id=identifier, policy=reads, list_context=_LIST_CONTEXT
+                inventory[identifier] = services.vpc.list_routes_in(
+                    route_table_id=identifier,
+                    policy=reads,
+                    list_context=_LIST_CONTEXT,
+                    retain_source=True,
                 )
             except NebiusIdentityError as error:
                 # A route listed from another table: as any incomplete page.
@@ -506,7 +500,7 @@ class Discovery:
                     "Ordinary route resource inventory is unavailable"
                 ) from error
             if self.isolate_tables:
-                table_is_default = bool(table.status.default) or identifier == default_table
+                table_is_default = route_table.default or identifier == default_table
                 shared = any(
                     not route_table_isolated(
                         target["subnet_id"], table_is_default=table_is_default, consumers=assigned
@@ -516,7 +510,7 @@ class Discovery:
                 )
             else:
                 shared = bool(
-                    table.status.default
+                    route_table.default
                     or assigned - selected_ids
                     or enforcement
                     and len(assigned) > 1
@@ -525,9 +519,9 @@ class Discovery:
                 self.force_copy
                 or shared
                 or any(
-                    prefix(snapshot_route.spec.destination.cidr)
+                    prefix(snapshot_route.destination)
                     in policy.mandatory(tuple(assigned), enforced_sources)
-                    and resource_id(snapshot_route) not in ledger
+                    and snapshot_route.id not in ledger
                     for snapshot_route in inventory[identifier]
                 )
             ):
@@ -546,13 +540,12 @@ class Discovery:
             conversions = list(selected_conversion.values())
         from .ordinary_route_conversion import copy_inventory
         from .ordinary_route_plan import request_record
-        from .vm_ha_cloud import clone_nebius_sdk_message
 
         conversion_requests: dict[str, dict] = {}
         for target in conversions:
             source = target["table_id"]
             subnet = subnet_map[target["subnet_id"]]
-            if subnet.metadata.resource_version <= 0:
+            if subnet.resource_version <= 0:
                 raise RuntimeError(
                     "Subnet conversion requires an exact optimistic-concurrency revision"
                 )
@@ -563,26 +556,17 @@ class Discovery:
                     # The platform adds redistributed routes to every table of
                     # the network, the new copy included: never copy them.
                     "routes": copy_inventory(
-                        tuple(
-                            route
-                            for route in inventory[source]
-                            if not route_is_redistributed(route)
-                        )
+                        tuple(route for route in inventory[source] if not route.redistributed)
                     ),
                     "subnets": {},
                 },
             )
-            conversion["subnets"][target["subnet_id"]] = request_record(
-                vpc.UpdateSubnetRequest(
-                    metadata=clone_nebius_sdk_message(subnet.metadata),
-                    spec=clone_nebius_sdk_message(subnet.spec),
-                )
-            )
+            conversion["subnets"][target["subnet_id"]] = request_record(subnet_update(subnet))
         return {
             "infrastructure": {
                 "project": project,
                 "network_id": network_id,
-                "network_spec_sha256": message_digest(network.spec),
+                "network_spec_sha256": network.fingerprint.spec_sha256,
                 "table_ids": table_ids,
                 "tables": tables,
                 "targets": sorted(targets, key=lambda item: item["subnet_id"]),
@@ -622,9 +606,7 @@ class Discovery:
 
     def gateway_owners(self, observation: dict, instances: tuple) -> tuple[dict, dict]:
         """Observe only the supplied configured members, with exact ownership."""
-        from nebius.api.nebius.vpc import v1 as vpc
-
-        sdk = self.manager._get_client()
+        services = self.manager._get_client()
         project = self.manager.project_id
         scope = Scope(project or "")
         network_id = observation["infrastructure"]["network_id"]
@@ -638,40 +620,38 @@ class Discovery:
             compute = self.manager.get_ha_instance(compute_id)
             if (
                 resource_id(compute) != compute_id
-                or compute.metadata.parent_id != project
+                or compute.parent_id != project
                 or instance_cloud_state(compute) is not InstanceCloudState.RUNNING
             ):
                 raise RuntimeError("Ordinary route gateway is not the exact Running Compute")
             nic = single_nic_status(compute)
-            spec_nic = next(
-                item for item in compute.spec.network_interfaces if item.name == nic.name
-            )
+            spec_nic = next(item for item in compute.interfaces if item.name == nic.name)
             subnet = subnet_map.get(str(spec_nic.subnet_id))
             # The gateway NIC is on a gateway-project subnet, never on a
             # selected workload subnet of another project.
-            if subnet is None or not scope.owns(subnet) or subnet.spec.network_id != network_id:
+            if subnet is None or not scope.owns(subnet) or subnet.network_id != network_id:
                 raise RuntimeError("Ordinary route gateway NIC crossed the selected VPC")
-            allocation_id = str(nic.ip_address.allocation_id)
-            allocation = _get(
-                vpc.AllocationServiceClient(sdk), vpc.GetAllocationRequest(id=allocation_id)
-            )
+            allocation_id = nic.allocation_id
+            try:
+                allocation = services.vpc.get_allocation(
+                    allocation_id=allocation_id, policy=VM_HA_EXACT_READ
+                )
+            except NebiusIdentityError as error:
+                raise RuntimeError("Gateway primary allocation ownership is not exact") from error
             owner = allocation_observation(allocation_id, allocation).owner
             if (
-                resource_id(allocation) != allocation_id
-                or allocation.metadata.parent_id != project
+                allocation.parent_id != project
                 or owner is None
                 or owner.instance_id != compute_id
                 or owner.network_interface_name != nic.name
-                or allocation.status.details.subnet_id != subnet.metadata.id
+                or allocation.subnet_id != subnet.id
             ):
                 raise RuntimeError("Gateway primary allocation ownership is not exact")
-            address = ipaddress.ip_network(
-                str(allocation.status.details.allocated_cidr), strict=True
-            )
+            address = ipaddress.ip_network(allocation.allocated_cidr, strict=True)
             if (
                 address.version != 4
                 or address.prefixlen != 32
-                or str(address.network_address) != str(nic.ip_address.address).split("/")[0]
+                or str(address.network_address) != nic.address.split("/")[0]
             ):
                 raise RuntimeError("Gateway route next hop lacks an exact IPv4 host allocation")
             allocations[instance.instance_index] = allocation_id
@@ -679,7 +659,7 @@ class Discovery:
                 "name": instance.hostname,
                 "compute_id": compute_id,
                 "nic": nic.name,
-                "subnet_id": subnet.metadata.id,
+                "subnet_id": subnet.id,
                 "allocation_id": allocation_id,
             }
         return gateways, allocations

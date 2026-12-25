@@ -917,6 +917,31 @@ def test_failed_passive_replacement_is_append_only_and_overlays_live_bindings() 
     assert "retired-compute:gateway-1" not in effective
 
 
+@pytest.mark.parametrize("pending", [None, "delete-compute", "create-boot-disk", "create-compute"])
+def test_failed_passive_replay_preserves_only_exact_current_intent(pending) -> None:
+    args = dict(
+        passive_instance_name="gateway-1",
+        approval_digest=_digest("d"),
+        retired_compute_id="vm-1",
+        retired_disk_id="disk-1",
+        current_observation=_replacement_observation(),
+    )
+    state = _replacement_state().authorize_failed_passive_replacement(**args)
+    if pending:
+        state = state.begin_effect(vm_ha_passive_replacement_effect("gateway-1", 1, pending))
+    assert state.authorize_failed_passive_replacement(**args) is state
+    for key, wrong in (
+        ("approval_digest", _digest("e")),
+        ("retired_compute_id", "other"),
+        ("retired_disk_id", "other"),
+    ):
+        with pytest.raises(ValueError):
+            state.authorize_failed_passive_replacement(**{**args, key: wrong})
+    if not pending:
+        with pytest.raises(ValueError):
+            state.begin_effect("different-effect").authorize_failed_passive_replacement(**args)
+
+
 def test_failed_passive_replacement_rejects_unrelated_drift() -> None:
     state = _replacement_state()
     observation = _replacement_observation()

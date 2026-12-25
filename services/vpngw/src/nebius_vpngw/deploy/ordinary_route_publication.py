@@ -331,7 +331,7 @@ class Publication:
         for routes in observed["routes"].values():
             for route in routes:
                 if owned(route, records, project=journal.project, gateway=journal.gateway):
-                    found.add(str(route.metadata.id))
+                    found.add(route.id)
         if found != set(records) or not same_completed_routes(current, self.transport.inspect()):
             raise RuntimeError("Runtime route evidence changed during parent verification")
         return True

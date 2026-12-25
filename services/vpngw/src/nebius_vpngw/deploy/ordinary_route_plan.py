@@ -2,42 +2,33 @@
 
 from __future__ import annotations
 
-import base64
 import ipaddress
 import json
 from typing import Any
 
 from ..apply_approval import digest
+from ..nebius.network_requests import allocation_route, delete_route
+from ..nebius.observations import ObservedRoute
+from ..nebius.prepared import PreparedRequest, plan_record
 from .ordinary_route_ownership import allocation_id, labels, owned, snapshot
 from .ordinary_route_policy import AbsenceEvidence, Policy, prefix
-from .replacement_cloud import message_digest
 
-
-def request_types() -> dict[str, Any]:
-    from nebius.api.nebius.vpc import v1 as vpc
-
-    return {
-        "CreateRouteRequest": vpc.CreateRouteRequest,
-        "DeleteRouteRequest": vpc.DeleteRouteRequest,
-        "CreateRouteTableRequest": vpc.CreateRouteTableRequest,
-        "UpdateSubnetRequest": vpc.UpdateSubnetRequest,
+ORDINARY_ROUTE_REQUESTS = frozenset(
+    {
+        "CreateRouteRequest",
+        "DeleteRouteRequest",
+        "CreateRouteTableRequest",
+        "UpdateSubnetRequest",
     }
+)
 
 
-def request_record(request: Any, **scope: Any) -> dict:
-    from google.protobuf.json_format import MessageToDict  # type: ignore[import-untyped]
-
-    if type(request).__name__ not in request_types():
+def request_record(request: PreparedRequest, **scope: Any) -> dict:
+    if not isinstance(request, PreparedRequest):
+        raise TypeError("Approved route requests are prepared inside the adapter")
+    if request.request_type not in ORDINARY_ROUTE_REQUESTS:
         raise RuntimeError("Approved route request type is not permitted")
-    return {
-        "type": type(request).__name__,
-        "sha256": message_digest(request),
-        "protobuf": base64.b64encode(
-            request.__pb2_message__.SerializeToString(deterministic=True)
-        ).decode("ascii"),
-        "request": MessageToDict(request.__pb2_message__, preserving_proto_field_name=True),
-        **scope,
-    }
+    return {**plan_record(request), **scope}
 
 
 def intent(plan: dict) -> dict:
@@ -78,15 +69,6 @@ def inspect(
     private_copies: tuple[str, ...] = (),
     ha_conversion: dict | None = None,
 ) -> dict:
-    from nebius.api.nebius.common.v1 import ResourceMetadata
-    from nebius.api.nebius.vpc.v1 import (
-        AllocationNextHop,
-        CreateRouteRequest,
-        DeleteRouteRequest,
-        DestinationMatch,
-        NextHop,
-        RouteSpec,
-    )
 
     if (
         not project
@@ -117,7 +99,7 @@ def inspect(
         if not set(targets) & set(private_copies):
             desired[table].update(mandatory[table])
     observed: dict[str, dict] = {}
-    by_prefix: dict[str, dict[str, Any]] = {}
+    by_prefix: dict[str, dict[str, ObservedRoute]] = {}
     requests: dict[str, dict] = {}
     absent = []
     for table, items in sorted(routes.items()):
@@ -177,7 +159,7 @@ def inspect(
             # Ordinary previews supply no absence evidence, so only the runtime
             # owner can admit a learned-prefix withdrawal.
             requests["retire-" + identifier] = request_record(
-                DeleteRouteRequest(id=identifier),
+                delete_route(identifier),
                 before=item,
                 reason="bgp-withdrawn"
                 if withdrawn
@@ -202,24 +184,24 @@ def inspect(
             if not allocation:
                 raise RuntimeError("Route destination has no exact current gateway allocation")
             current = by_prefix[table].get(destination)
-            if current is not None and str(current.metadata.id) in converted_sources:
+            if current is not None and current.id in converted_sources:
                 current = None
             key = digest([table, destination])[:32]
             for narrower, overlapping in by_prefix[table].items():
                 if (
                     narrower != destination
-                    and str(overlapping.metadata.id) not in converted_sources
+                    and overlapping.id not in converted_sources
                     and ipaddress.IPv4Network(narrower).subnet_of(
                         ipaddress.IPv4Network(destination)
                     )
                     and allocation_id(overlapping) != allocation
-                    and "retire-" + str(overlapping.metadata.id) not in requests
+                    and "retire-" + overlapping.id not in requests
                 ):
                     raise RuntimeError("Remote coverage conflicts with a more-specific route")
             replaces = None
             if current is not None:
                 if allocation_id(current) != allocation:
-                    replaces = str(current.metadata.id)
+                    replaces = current.id
                     if "retire-" + replaces not in requests:
                         raise RuntimeError("Remote destination conflicts with an existing route")
                 else:
@@ -228,19 +210,15 @@ def inspect(
                         "destination": destination,
                         "allocation": allocation,
                         "kind": "owned" if resource_is_owned(current, ownership) else "external",
-                        "route": str(current.metadata.id),
+                        "route": current.id,
                     }
                     continue
-            request = CreateRouteRequest(
-                metadata=ResourceMetadata(
-                    parent_id=table,
-                    name="vpngw-" + key,
-                    labels=labels(project, gateway, table, destination, index),
-                ),
-                spec=RouteSpec(
-                    destination=DestinationMatch(cidr=destination),
-                    next_hop=NextHop(allocation=AllocationNextHop(id=allocation)),
-                ),
+            request = allocation_route(
+                table=table,
+                name="vpngw-" + key,
+                cidr=destination,
+                allocation_id=allocation,
+                labels=labels(project, gateway, table, destination, index),
             )
             requests["create-" + key] = request_record(
                 request, instance_index=index, replaces=replaces
@@ -281,6 +259,6 @@ def inspect(
     return json.loads(json.dumps(result))
 
 
-def resource_is_owned(route: Any, ownership: dict[str, dict]) -> bool:
+def resource_is_owned(route: ObservedRoute, ownership: dict[str, dict]) -> bool:
     # inspect() already independently validated every owned object above.
-    return str(route.metadata.id) in ownership
+    return route.id in ownership

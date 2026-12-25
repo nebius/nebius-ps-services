@@ -6,14 +6,14 @@ from nebius.api.nebius.vpc import v1 as vpc
 from test_provisioning_composed import resource_plan
 from test_provisioning_discovery import fixtures
 from test_provisioning_journal import operation
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.apply_approval import digest
 from nebius_vpngw.deploy import network_preparation as owner
 from nebius_vpngw.deploy import provisioning_execute
 from nebius_vpngw.deploy.provisioning_journal import ProvisioningJournal
-from nebius_vpngw.deploy.replacement_cloud import message_digest
-from nebius_vpngw.deploy.vm_ha_cloud import clone_nebius_sdk_message
 from nebius_vpngw.deploy.vm_manager import VMManager
+from nebius_vpngw.nebius.mutations import clone_nebius_sdk_message, message_digest
 
 
 def test_inspection_freezes_network_and_public_only_without_effects(monkeypatch):
@@ -22,7 +22,7 @@ def test_inspection_freezes_network_and_public_only_without_effects(monkeypatch)
     manager._resolve_prepared_public_allocation = Mock(return_value=(None, {}))
     monkeypatch.setattr(vpc, "AllocationServiceClient", lambda _: object())
     review = owner.inspect(
-        manager, object(), spec, configuration="a" * 64, artifact="b" * 64, profile="regional"
+        manager, cloud_client(), spec, configuration="a" * 64, artifact="b" * 64, profile="regional"
     )
     assert [r["type"] for r in review["plan"]["requests"]] == [
         "CreateRouteTableRequest",
@@ -108,12 +108,12 @@ def test_native_network_receipts_reconcile_lost_reply_without_duplicate_resource
     kwargs = dict(root=tmp_path / "journal", approval=digest(review))
     if lost_reply:
         with pytest.raises(TimeoutError):
-            owner.execute(manager, object(), review, **kwargs)
+            owner.execute(manager, cloud_client(), review, **kwargs)
         assert len(resources) == 3
-    result = owner.execute(manager, object(), review, **kwargs)
+    result = owner.execute(manager, cloud_client(), review, **kwargs)
     assert result["addresses"] == [["192.0.2.17"]]
     before = len(submissions)
-    assert owner.execute(manager, object(), review, **kwargs) == result
+    assert owner.execute(manager, cloud_client(), review, **kwargs) == result
     assert len(submissions) == before == 4 + int(lost_reply)
     assert len(resources) == 4
     journal = ProvisioningJournal("project-a", "gateway", root=tmp_path / "journal").snapshot()
@@ -130,7 +130,7 @@ def test_changed_source_guard_stops_before_cloud_effects(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError):
         owner.execute(
             manager,
-            object(),
+            cloud_client(),
             review,
             root=tmp_path / "journal",
             approval=digest(review),
@@ -142,7 +142,7 @@ def test_changed_source_guard_stops_before_cloud_effects(tmp_path, monkeypatch):
 def test_approval_drift_has_no_effects(tmp_path, monkeypatch):
     manager, review, resources, _ = fixture(monkeypatch)
     with pytest.raises(ValueError, match="approval differs"):
-        owner.execute(manager, object(), review, root=tmp_path / "journal", approval="c" * 64)
+        owner.execute(manager, cloud_client(), review, root=tmp_path / "journal", approval="c" * 64)
     assert not resources and not (tmp_path / "journal").exists()
 
 

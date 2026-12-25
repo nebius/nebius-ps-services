@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .. import apply_approval
+from ..nebius.services import CloudServices
 from . import ordinary_apply, provisioning_receipts
 from .apply_command import CommandJournal
 from .apply_plan import CommandPlan, Progress
@@ -146,7 +147,7 @@ def _authority(command: CommandJournal, resources: ProvisioningJournal, instance
 
 
 def prepare(
-    sdk: Any,
+    services: CloudServices,
     command: CommandJournal,
     resources: ProvisioningJournal,
     child: GuestJournal,
@@ -164,9 +165,9 @@ def prepare(
         instance.hostname,
     ):
         raise RuntimeError("Provisioned guest journal belongs to another member")
-    resource = provisioning_receipts.compute(sdk, command, resources, instance.hostname)
+    resource = provisioning_receipts.compute(services, command, resources, instance.hostname)
     target = VMManager._vm_public_ip_from_object(resource)
-    if not target or getattr(resource.status.state, "name", "") != "RUNNING":
+    if not target or resource.state != "RUNNING":
         raise RuntimeError("Created guest has no running authoritative transport")
     expected = descriptor(command.state["bindings"]["provisioning"], instance)
     # remote() uses the existing SSH owner and its pinned identity, never TOFU.
@@ -195,7 +196,7 @@ def prepare(
             target,
             instance,
             local,
-            target_identity=resource.metadata.id,
+            target_identity=resource.id,
             **({"resume_manifest": selected["manifest"]} if selected else {}),
         )
         try:

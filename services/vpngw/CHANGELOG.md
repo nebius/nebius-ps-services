@@ -11,6 +11,59 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Verify staged replacement security groups through the typed VPC service.
+  Reject mismatched allocation operations, malformed operation results and
+  incomplete quota identities. Keep provider request labels separate from
+  accepted-operation receipts during repair.
+- Resume an interrupted failed-passive replacement with its current approval.
+  Verify the full replacement history before completing the original HA apply.
+  Report SSH bootstrap identity changes and direct operators to resume pending
+  staged replacements before destroying HA gateways.
+
+- Complete peer-rotation continuation without changing the verified-release
+  receipts recorded during preparation. Freshly activate both members and use
+  the current command's verified progress to resume interrupted activation.
+- Fix manual BGP `failback tunnel` waiting for preferred-path routes that a remote
+  gateway sends only after it receives restored advertisements (#335).
+  Failback now restores the configured local preference, MED and permitted
+  advertisements first, then succeeds when fresh observations verify normal
+  policy and required routes over any healthy tunnel within the original
+  deadline. Native BGP returns traffic to the preferred tunnel when it recovers.
+  Missing or unverifiable coverage still fails, and an expired request still
+  reports `normal-policy-restored` as a failure, including after loss-budget
+  exhaustion. Verification reads FRR's installed import and export policy for
+  every peer of the connection, the advertised MED and valid received paths. A
+  repeated BGP failback verifies current state again. A restarted Single-VM
+  agent needs fresh samples. A sample does not count if authority is lost while
+  it is being read.
+- Verify BGP tunnel selection immediately after activation and again on a
+  later controller pass, avoiding an unnecessary scheduled wait while preserving
+  the original deadline, exact authority checks, and normal-policy restoration.
+- Keep `failover vm` and `failback vm` JSON output parseable by sending
+  authentication and other progress to stderr and emitting records without
+  terminal formatting, including already-owner and failed-wait outcomes.
+- Restore the prior subnet route table with `add-routes-local --rollback-file`.
+  VPNGW checks the private JSON against the completed swap journal and the
+  current subnet revision, preserving fields omitted from the SDK JSON.
+- Check temporary replacement candidates by physical name, operation labels
+  and the recorded boot disk after a lost create reply. Ordinary commands
+  still reject pending replacement members.
+- Consolidate Nebius SDK access behind one credential-aware factory
+  (`NebiusClient.open`) with direct `compute`, `vpc`, `iam` and `operations`
+  services. Services return minimal immutable VPNGW values and prepared
+  mutation requests. SDK translation, serialization and exceptions stay inside
+  `nebius_vpngw.nebius`, and typed provider and adapter errors replace raw SDK
+  classification in features. Workflows keep their read budgets, and journal
+  bytes and accepted-operation replay are unchanged. The raw SDK handoffs
+  (`client.sdk`, `client.cloud`, `ClientServices`, `CloudServices.over`) and the
+  feature-side provider classifiers and request helpers are removed. The source
+  audit now also rejects aliased and indirect registry or codec access. Add a
+  runnable client example. Clarify that identical repeated FRR statements collapse while
+  conflicting peer policy bindings fail closed.
+- Wait for successful gateway-subnet creation before reading the new subnet.
+  Keep support-bundle route evidence bounded to one explicitly marked page,
+  while operational route discovery follows every page.
+
 ## [nebius-vpngw-v0.9.0] - 2026-12-18
 
 - Require Nebius Python SDK 0.3.101 or later in the 0.3 series so installed

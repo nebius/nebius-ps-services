@@ -343,7 +343,14 @@ class HACommand:
                 lifecycle.status is VMHALifecycleStatus.ACTIVE
                 and lifecycle.project_id == self.plan.project_id
                 and lifecycle.gateway_name == self.plan.gateway_name
-                and self.members_match(lifecycle)
+                and self.members_match(
+                    lifecycle,
+                    terminal_provisioning=(
+                        not successor
+                        and self.intent.get("artifact_key") == "heartbeat-initial-artifact"
+                        and self.intent["report"].get("kind") in {"provisioning", "migration"}
+                    ),
+                )
                 and transaction is not None
                 and transaction.pending_effect is None
                 and (
@@ -360,7 +367,9 @@ class HACommand:
             raise RuntimeError("HA command lacks its exact terminal lifecycle receipt")
         return {"lifecycle": lifecycle.record_sha256}
 
-    def members_match(self, lifecycle: VMHALifecycleState) -> bool:
+    def members_match(
+        self, lifecycle: VMHALifecycleState, *, terminal_provisioning: bool = False
+    ) -> bool:
         members = self.intent.get("members")
         if members is None:
             return sorted(member.compute_id for member in lifecycle.members) == sorted(
@@ -368,7 +377,7 @@ class HACommand:
             )
         from .ha_members import verify_members
 
-        return verify_members(lifecycle, members)
+        return verify_members(lifecycle, members, terminal_provisioning=terminal_provisioning)
 
     def terminal_runtime(self, lifecycle: VMHALifecycleState) -> bool:
         try:

@@ -9,11 +9,12 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Any
 
 from ..apply_approval import digest
+from ..nebius.observations import ObservedRoute
+from ..nebius.prepared import restore_summary
 from .replacement import Journal, metadata_only
-from .replacement_cloud import Cloud, message_digest, resource_id
+from .replacement_cloud import Cloud, ReceiptTypeError
 
 MANAGED = "nebius-vpngw-managed"
 GATEWAY = "nebius-vpngw-gateway"
@@ -29,37 +30,31 @@ def labels(project: str, gateway: str, table: str, destination: str, index: int)
     }
 
 
-def allocation_id(route: Any) -> str:
+def allocation_id(route: ObservedRoute) -> str:
     """An egress route has no allocation and never proves VPN coverage."""
-    next_hop = route.spec.next_hop
-    allocation = getattr(next_hop, "allocation", None)
-    if allocation is not None and allocation.id:
-        return str(allocation.id)
-    if getattr(next_hop, "default_egress_gateway", False):
+    if route.next_hop.allocation_id:
+        return route.next_hop.allocation_id
+    if route.next_hop.default_egress_gateway:
         return ""
     raise RuntimeError("Route observation has an incomplete or unsupported next hop")
 
 
-def snapshot(route: Any) -> dict:
-    if (
-        not resource_id(route)
-        or not route.metadata.parent_id
-        or route.metadata.resource_version <= 0
-    ):
+def snapshot(route: ObservedRoute) -> dict:
+    if not route.id or not route.parent_id or route.resource_version <= 0:
         raise RuntimeError("Route observation has incomplete identity or revision")
     return {
-        "id": resource_id(route),
-        "parent_id": str(route.metadata.parent_id),
-        "name": str(route.metadata.name),
-        "labels": dict(route.metadata.labels),
-        "spec_sha256": message_digest(route.spec),
-        "destination": str(route.spec.destination.cidr),
+        "id": route.id,
+        "parent_id": route.parent_id,
+        "name": route.name,
+        "labels": dict(route.labels),
+        "spec_sha256": route.fingerprint.spec_sha256,
+        "destination": route.destination,
         "allocation_id": allocation_id(route),
     }
 
 
-def owned(route: Any, records: dict[str, dict], *, project: str, gateway: str) -> bool:
-    record = records.get(resource_id(route))
+def owned(route: ObservedRoute, records: dict[str, dict], *, project: str, gateway: str) -> bool:
+    record = records.get(route.id)
     if record is None:
         return False
     expected = record["snapshot"]
@@ -83,6 +78,14 @@ class RouteJournal(Journal):
             gateway,
             root=root or Path.home() / ".local/state/nebius-vpngw/routes" / project / gateway,
         )
+
+    def receipt_request_type(self, key: str, record: dict) -> str | None:
+        """A route receipt's type is its approved plan row's, at its exact key."""
+        transaction = self.state["transaction"]
+        wanted = transaction["plan"]["requests"].get(record["label"])
+        if wanted is None or key != digest([transaction["approval"], 0, record["label"]]):
+            raise ReceiptTypeError("Route receipt does not bind an approved plan request")
+        return str(wanted["type"])
 
     def validate(self, state: dict) -> None:
         metadata_only(state)
@@ -296,18 +299,20 @@ class RouteJournal(Journal):
         transaction["plan"] = json.loads(json.dumps(plan))
         self.save()
 
-    def created(self, cloud: Cloud, label: str, route: Any, *, index: int) -> None:
+    def created(self, cloud: Cloud, label: str, route: ObservedRoute, *, index: int) -> None:
         record = creation_binding(
             cloud, label, route, project=self.project, gateway=self.gateway, index=index
         )
-        previous = self.state["bindings"].get(resource_id(route))
+        previous = self.state["bindings"].get(route.id)
         if previous is not None and previous != record:
             raise RuntimeError("A route creation receipt cannot adopt an existing resource")
         if previous is None:
-            self.state["bindings"][resource_id(route)] = record
+            self.state["bindings"][route.id] = record
             self.save()
 
-    def replaced(self, cloud: Cloud, label: str, route: Any, *, predecessor: dict) -> None:
+    def replaced(
+        self, cloud: Cloud, label: str, route: ObservedRoute, *, predecessor: dict
+    ) -> None:
         """Publish replacement authority only from its exact settled child receipt."""
         record = creation_binding(
             cloud,
@@ -317,7 +322,7 @@ class RouteJournal(Journal):
             gateway=self.gateway,
             index=predecessor["instance_index"],
         )
-        old_id, new_id = predecessor["snapshot"]["id"], resource_id(route)
+        old_id, new_id = predecessor["snapshot"]["id"], route.id
         with self:
             pending = self.state["transaction"]
             if pending and pending["phase"] != "complete":
@@ -334,11 +339,8 @@ class RouteJournal(Journal):
 
 
 def creation_binding(
-    cloud: Cloud, label: str, route: Any, *, project: str, gateway: str, index: int
+    cloud: Cloud, label: str, route: ObservedRoute, *, project: str, gateway: str, index: int
 ) -> dict:
-    from google.protobuf.json_format import ParseDict  # type: ignore[import-untyped]
-    from nebius.api.nebius.vpc.v1 import CreateRouteRequest
-
     operation = cloud.records.get(
         digest([cloud.journal.state["transaction"]["approval"], cloud.member_index, label])
     )
@@ -348,19 +350,17 @@ def creation_binding(
         or operation is None
         or operation["status"] != "settled"
         or operation["request_type"] != "CreateRouteRequest"
-        or operation["resource_id"] != resource_id(route)
+        or operation["resource_id"] != route.id
     ):
         raise RuntimeError("Route ownership requires its successful exact creation receipt")
-    request = CreateRouteRequest()
-    ParseDict(operation["request_metadata"], request.__pb2_message__)
+    request = restore_summary("CreateRouteRequest", operation["request_metadata"])
     if (
-        message_digest(request) != operation["request_sha256"]
-        or message_digest(request.spec) != message_digest(route.spec)
-        or request.metadata.parent_id != route.metadata.parent_id
-        or request.metadata.name != route.metadata.name
-        or dict(request.metadata.labels) != dict(route.metadata.labels)
-        or dict(route.metadata.labels)
-        != labels(project, gateway, route.metadata.parent_id, route.spec.destination.cidr, index)
+        request.sha256 != operation["request_sha256"]
+        or request.facts.spec_sha256 != route.fingerprint.spec_sha256
+        or request.parent_id != route.parent_id
+        or request.name != route.name
+        or dict(request.facts.labels) != dict(route.labels)
+        or dict(route.labels) != labels(project, gateway, route.parent_id, route.destination, index)
     ):
         raise RuntimeError("Created route does not match the approved request")
     return {

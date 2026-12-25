@@ -11,11 +11,13 @@ from test_vm_ha_prepared_replacement import (
     plan,
     replacement_member,
 )
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy import replacement_ha as ha
 from nebius_vpngw.deploy.replacement_cloud import Cloud
 from nebius_vpngw.deploy.replacement_ha_runtime import Runtime
 from nebius_vpngw.deploy.vm_ha_lifecycle import VMHALifecycleStore
+from nebius_vpngw.nebius import observations
 
 
 def test_policy_comparison_excludes_only_generation_metadata_and_runtime_binding():
@@ -48,14 +50,14 @@ def test_policy_comparison_excludes_only_generation_metadata_and_runtime_binding
 
 def test_cloud_source_digest_allows_only_exact_shared_alias_and_public_pin_changes():
     source = instance()
-    before = ha.spec_digest(source, "shared")
+    before = ha.spec_digest(observations.instance(source), "shared")
     source.spec.network_interfaces[0].aliases = [IPAlias(allocation_id="shared")]
-    assert ha.spec_digest(source, "shared") == before
+    assert ha.spec_digest(observations.instance(source), "shared") == before
     source.spec.network_interfaces[0].subnet_id = "foreign-subnet"
-    assert ha.spec_digest(source, "shared") != before
+    assert ha.spec_digest(observations.instance(source), "shared") != before
     source.spec.network_interfaces[0].aliases = [IPAlias(allocation_id="foreign-alias")]
     with pytest.raises(RuntimeError, match="unrelated secondary"):
-        ha.spec_digest(source, "shared")
+        ha.spec_digest(observations.instance(source), "shared")
 
 
 def state_journal(base):
@@ -234,7 +236,7 @@ def test_local_foreign_lifecycle_is_never_overwritten_by_bundle(tmp_path):
 
 def test_failed_pair_fence_cannot_stop_or_retire_source(monkeypatch):
     obj = ha.HAReplacement.__new__(ha.HAReplacement)
-    obj.sdk = object()
+    obj.services = cloud_client()
     obj._prepared = Mock(return_value={})
     cloud = Mock(spec=Cloud)
     cloud.completed.return_value = None

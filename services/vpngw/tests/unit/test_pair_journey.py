@@ -20,7 +20,7 @@ import yaml
 from nebius_vpngw import pair_config
 from nebius_vpngw.apply_approval import digest
 from nebius_vpngw.deploy.provisioning_plan import Request
-from nebius_vpngw.deploy.provisioning_network import create_table
+from nebius_vpngw.nebius.network_requests import create_table
 if os.environ.get('VPNGW_PAIR_CONTROL'):
  request=json.load(sys.stdin)
  path=Path(request['manifest'])

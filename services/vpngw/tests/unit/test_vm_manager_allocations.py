@@ -14,9 +14,15 @@ from unittest.mock import MagicMock, Mock, call, patch
 import pytest
 from grpc import StatusCode
 from nebius.aio.service_error import RequestError
+from tests import observed
+from tests.sdk_boundary import cloud_client, issued
 
 from nebius_vpngw.config_loader import GatewayGroupSpec
-from nebius_vpngw.deploy.vm_ha_cloud import AllocationOwner, wait_vm_ha_operation
+from nebius_vpngw.deploy.vm_ha_cloud import (
+    AllocationOwner,
+    vm_ha_observation_budget,
+    wait_vm_ha_operation,
+)
 from nebius_vpngw.deploy.vm_ha_identity import (
     LEGACY_VM_HA_SSH_HOST_KEY_PATH,
     FormerVMHAProvenance,
@@ -43,6 +49,12 @@ from nebius_vpngw.deploy.vm_manager import (
     VMProvisioningResult,
     validate_vm_ha_shared_allocation,
 )
+from nebius_vpngw.nebius import observations
+from nebius_vpngw.nebius.client import NebiusClient
+from nebius_vpngw.nebius.errors import NebiusReadUnavailable, OperationUnavailable
+from nebius_vpngw.nebius.identities import OperationIdentityError
+from nebius_vpngw.nebius.observations import ObservedAllocation, ObservedInstance
+from nebius_vpngw.nebius.services import CloudServices
 from nebius_vpngw.schema import VMHARole, VMHARouteTarget
 from nebius_vpngw.vm_ha_credentials import (
     VMHACredentialIdentity,
@@ -120,14 +132,12 @@ def test_replacement_effects_resolve_exact_member_at_decimal_boundaries(cycle, n
 
 def test_missing_standby_preflight_uses_fresh_disk_name_and_retained_allocations() -> None:
     manager = VMManager(project_id="project-1", region="eu-north1")
-    manager._build_sdk_client = Mock(return_value=object())
+    manager._get_client = Mock(return_value=cloud_client())
     manager._require_ha_compute_absent = Mock()
     manager._get_vm_by_name_for_vm_ha_preflight = Mock(return_value=None)
     manager._get_ha_disk_by_name = Mock(return_value=None)
-    allocation_client = object()
-    manager._resolve_client_apis = Mock(
-        return_value=(object(), object(), object(), allocation_client)
-    )
+    cloud = object()
+    manager._optional_cloud = Mock(return_value=cloud)
     manager._require_retained_allocation = Mock()
 
     manager.validate_missing_vm_ha_standby_replacement(
@@ -142,21 +152,21 @@ def test_missing_standby_preflight_uses_fresh_disk_name_and_retained_allocations
 
     manager._require_ha_compute_absent.assert_called_once_with("compute-retired")
     manager._get_vm_by_name_for_vm_ha_preflight.assert_called_once_with(
-        manager._build_sdk_client.return_value,
+        manager._get_client.return_value,
         "gateway-1",
     )
     manager._get_ha_disk_by_name.assert_called_once_with(
-        manager._build_sdk_client.return_value,
+        manager._get_client.return_value,
         "gateway-1-boot-r2-abcdef012345",
     )
     assert manager._require_retained_allocation.call_args_list == [
         call(
-            allocation_client,
+            cloud,
             "primary-1",
             require_detached=True,
         ),
         call(
-            allocation_client,
+            cloud,
             "public-1",
             require_detached=True,
         ),
@@ -340,18 +350,22 @@ def test_replacement_accepted_operation_resumes_from_disk_with_real_effect_guard
     loaded = store.read(expected_project_id="project-1", expected_gateway_name="gateway")
     resumed = VMManager(project_id="project-1", region="eu-north1")
     resumed.set_vm_ha_lifecycle_journal(VMHALifecycleJournal(store, loaded))
-    resumed._get_client = Mock(return_value=object())
-    accepted = SimpleNamespace(resource_id=resource_id, successful=Mock(return_value=True))
+    resumed._get_client = Mock(return_value=cloud_client())
+    accepted = SimpleNamespace(
+        id="accepted-operation",
+        resource_id=resource_id,
+        sync_wait=Mock(),
+        done=lambda: True, successful=Mock(return_value=True),
+    )
     operation_service = Mock(get=Mock(return_value=Mock(wait=Mock(return_value=accepted))))
     cloud_service = Mock(operation_service=Mock(return_value=operation_service))
     with (
         patch.object(resumed, "_stable_vm_ha_effect_observation", return_value=observation),
         patch(f"nebius.api.nebius.compute.v1.{service}", return_value=cloud_service),
-        patch("nebius_vpngw.deploy.vm_manager.wait_vm_ha_operation") as wait_operation,
     ):
         assert resumed._begin_vm_ha_effect(effect) == operation_id
     assert operation_service.get.call_args.args[0].id == "accepted-operation"
-    wait_operation.assert_called_once_with(accepted)
+    accepted.sync_wait.assert_called_once()
     assert resumed._vm_ha_accepted_resource_ids[effect] == resource_id
     assert (
         resumed._vm_ha_journal.state.transaction.observation_guard
@@ -372,9 +386,8 @@ def test_missing_standby_executor_creates_only_fresh_disk_and_non_owner_compute(
     manager = VMManager(project_id="project-1", region="eu-north1")
     _journal, disk_name = _install_missing_standby_replacement_journal(manager, tmp_path)
     client = object()
-    instance_api = object()
     disk_client = Mock()
-    allocation_client = object()
+    cloud = object()
     provisioning = VMProvisioningConfig(
         subnet_id="subnet-1",
         num_nics=1,
@@ -390,7 +403,7 @@ def test_missing_standby_executor_creates_only_fresh_disk_and_non_owner_compute(
     disk = SimpleNamespace(id="disk-new")
     compute = SimpleNamespace(id="compute-new")
 
-    manager._build_sdk_client = Mock(return_value=client)
+    manager._get_client = Mock(return_value=client)
     manager._verify_vm_ha_transaction_preconditions = Mock()
     manager._require_ha_compute_absent = Mock()
     manager._get_vm_by_name_for_vm_ha_preflight = Mock(side_effect=[None, None])
@@ -405,9 +418,7 @@ def test_missing_standby_executor_creates_only_fresh_disk_and_non_owner_compute(
             )
         )
     manager._build_vm_provisioning_config = Mock(return_value=provisioning)
-    manager._resolve_client_apis = Mock(
-        return_value=(instance_api, object(), object(), allocation_client)
-    )
+    manager._optional_cloud = Mock(return_value=cloud)
     manager._require_retained_allocation = Mock()
     manager._begin_vm_ha_effect = Mock(side_effect=["disk-operation", "compute-operation"])
     manager._complete_vm_ha_effect = Mock()
@@ -463,9 +474,9 @@ def test_missing_standby_executor_creates_only_fresh_disk_and_non_owner_compute(
     assert disk_request_call.args[0] == disk_name
     assert disk_name != "gateway-1-boot"
     create_call = manager._create_instance_with_fallback.call_args
-    assert create_call.args[2] == "gateway-1"
-    assert create_call.args[4] == "disk-new"
-    assert create_call.args[5] == ["public-1"]
+    assert create_call.args[1] == "gateway-1"
+    assert create_call.args[3] == "disk-new"
+    assert create_call.args[4] == ["public-1"]
     assert manager._private_alloc_ids["gateway-1"] == ["primary-1"]
     manager._require_ha_compute_absent.assert_called_once_with("compute-retired")
     manager._get_disk_by_id.assert_not_called()
@@ -497,7 +508,7 @@ def test_missing_standby_executor_rejects_foreign_disk_after_accepted_create(
         cloud_init="#cloud-config\n",
     )
 
-    manager._build_sdk_client = Mock(return_value=object())
+    manager._get_client = Mock(return_value=cloud_client())
     manager._verify_vm_ha_transaction_preconditions = Mock()
     manager._require_ha_compute_absent = Mock()
     manager._get_vm_by_name_for_vm_ha_preflight = Mock(return_value=None)
@@ -505,7 +516,7 @@ def test_missing_standby_executor_rejects_foreign_disk_after_accepted_create(
         return_value={"gateway-1": "#cloud-config\nreplacement\n"}
     )
     manager._build_vm_provisioning_config = Mock(return_value=provisioning)
-    manager._resolve_client_apis = Mock(return_value=(object(), object(), object(), object()))
+    manager._optional_cloud = Mock(return_value=object())
     manager._require_retained_allocation = Mock()
 
     def resume_disk_effect(_effect: str) -> str:
@@ -555,10 +566,10 @@ def test_missing_standby_executor_adopts_accepted_compute_allocation_owner(
         security_group_ids=spec.security_group_ids,
     )
     client = object()
-    allocation_client = object()
+    cloud = object()
     compute = SimpleNamespace(id="compute-new")
 
-    manager._build_sdk_client = Mock(return_value=client)
+    manager._get_client = Mock(return_value=client)
     manager._verify_vm_ha_transaction_preconditions = Mock()
     manager._require_ha_compute_absent = Mock()
     manager._get_vm_by_name_for_vm_ha_preflight = Mock(return_value=compute)
@@ -566,9 +577,7 @@ def test_missing_standby_executor_adopts_accepted_compute_allocation_owner(
         return_value={"gateway-1": "#cloud-config\nreplacement\n"}
     )
     manager._build_vm_provisioning_config = Mock(return_value=provisioning)
-    manager._resolve_client_apis = Mock(
-        return_value=(object(), object(), object(), allocation_client)
-    )
+    manager._optional_cloud = Mock(return_value=cloud)
     manager._require_retained_allocation = Mock()
 
     def resume_compute(_effect: str) -> str:
@@ -593,13 +602,13 @@ def test_missing_standby_executor_adopts_accepted_compute_allocation_owner(
     expected_owner = AllocationOwner("compute-new", "eth0")
     assert manager._require_retained_allocation.call_args_list == [
         call(
-            allocation_client,
+            cloud,
             "primary-1",
             require_detached=False,
             expected_owner=expected_owner,
         ),
         call(
-            allocation_client,
+            cloud,
             "public-1",
             require_detached=False,
             expected_owner=expected_owner,
@@ -621,43 +630,37 @@ def _public_allocation(
     use_cidr_only: bool = False,
     spec_cidr_only: bool = False,
     assignment_instance_id: str | None = None,
-):
-    ipv4_public_fields = {"subnet_id": subnet_id}
-    if spec_cidr_only:
-        ipv4_public_fields["cidr"] = "/32"
-    elif use_cidr_only:
-        ipv4_public_fields["cidr"] = f"{ip}/32"
-    else:
-        ipv4_public_fields["address"] = f"{ip}/32"
+    state: str | None = None,
+    resource_version: int = 1,
+    parent_id: str = "project-1",
+    family: str = "ipv4_public",
+    allocated_ip: str | None = None,
+) -> ObservedAllocation:
+    """A public allocation as the adapter observes it.
 
-    details_fields = {"allocated_cidr": f"{ip}/32"}
-    if attached:
-        details_fields["resource_id"] = "instance-1"
-
-    assignment = None
-    if assignment_instance_id is not None:
-        assignment = SimpleNamespace(
-            network_interface=SimpleNamespace(instance_id=assignment_instance_id, name="eth0")
-        )
-
-    return SimpleNamespace(
+    ``attached`` models a non-NIC assignment. By default the spec has no CIDR,
+    and only the status details carry the address.
+    """
+    cidr = "/32" if spec_cidr_only else f"{ip}/32" if use_cidr_only else ""
+    return observed.allocation(
         id=alloc_id,
-        metadata=SimpleNamespace(
-            id=alloc_id,
-            name=name,
-            parent_id="project-1",
-            resource_version=1,
-        ),
-        spec=SimpleNamespace(
-            ipv4_public=SimpleNamespace(**ipv4_public_fields),
-            ipv4_private=None,
-        ),
-        status=SimpleNamespace(
-            state="ASSIGNED" if assignment_instance_id is not None else "ALLOCATED",
-            details=SimpleNamespace(**details_fields),
-            assignment=assignment,
-        ),
+        name=name,
+        parent_id=parent_id,
+        family=family,
+        resource_version=resource_version,
+        subnet_id=subnet_id,
+        cidr=cidr,
+        state=state or ("ASSIGNED" if assignment_instance_id is not None else "ALLOCATED"),
+        allocated_cidr=f"{allocated_ip or ip}/32",
+        owner=(assignment_instance_id, "eth0") if assignment_instance_id is not None else None,
+        load_balancer_id="instance-1" if attached else None,
     )
+
+
+def _reader(allocation: ObservedAllocation) -> SimpleNamespace:
+    """An SDK Allocation service fake whose ``get`` returns the exact message."""
+    message = observed.message_of(allocation)
+    return SimpleNamespace(get=Mock(return_value=SimpleNamespace(wait=lambda: message)))
 
 
 def test_allocation_ip_from_obj_accepts_ipv4_public_cidr() -> None:
@@ -687,30 +690,41 @@ def test_allocation_is_attached_accepts_assignment_network_interface() -> None:
 def test_allocation_state_uses_sdk_enum_name_instead_of_integer_value() -> None:
     from nebius.api.nebius.vpc.v1 import AllocationStatus
 
-    allocation = SimpleNamespace(status=SimpleNamespace(state=AllocationStatus.State.ALLOCATED))
+    allocation = observed.allocation(state=AllocationStatus.State.ALLOCATED)
 
     assert VMManager._allocation_state(allocation) == "ALLOCATED"
 
 
-def test_prepared_public_allocation_accepts_assigned_intended_gateway_attachment() -> None:
+def _allocation_cloud(monkeypatch: pytest.MonkeyPatch, service: object) -> CloudServices:
+    """Typed services over a fake SDK whose Allocation service is ``service``."""
+    from nebius.api.nebius.vpc import v1 as vpc_api
+
+    monkeypatch.setattr(vpc_api, "AllocationServiceClient", lambda sdk: service)
+    return cloud_client()
+
+
+def test_prepared_public_allocation_accepts_assigned_intended_gateway_attachment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     vm_mgr = VMManager(project_id="project-1", region="eu-north1")
     allocation = _public_allocation(
         "203.0.113.20",
         assignment_instance_id="compute-1",
     )
-    allocation_client = SimpleNamespace(
-        get=Mock(return_value=SimpleNamespace(wait=lambda: allocation))
+    cloud = _allocation_cloud(
+        monkeypatch,
+        _reader(allocation),
     )
 
     observed, address = vm_mgr._validate_prepared_public_allocation(
-        allocation_client,
+        cloud,
         allocation,
         subnet_id="subnet-1",
         desired_ip="203.0.113.20",
         expected_attachment=("compute-1", "eth0"),
     )
 
-    assert observed is allocation
+    assert observed == allocation
     assert address == "203.0.113.20"
 
 
@@ -721,20 +735,22 @@ def test_prepared_public_allocation_accepts_assigned_intended_gateway_attachment
 def test_prepared_public_allocation_rejects_inconsistent_stable_state_and_assignment(
     state: str,
     assignment_instance_id: str | None,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     vm_mgr = VMManager(project_id="project-1", region="eu-north1")
     allocation = _public_allocation(
         "203.0.113.20",
         assignment_instance_id=assignment_instance_id,
+        state=state,
     )
-    allocation.status.state = state
-    allocation_client = SimpleNamespace(
-        get=Mock(return_value=SimpleNamespace(wait=lambda: allocation))
+    cloud = _allocation_cloud(
+        monkeypatch,
+        _reader(allocation),
     )
 
     with pytest.raises(RuntimeError, match="not stably allocated"):
         vm_mgr._validate_prepared_public_allocation(
-            allocation_client,
+            cloud,
             allocation,
             subnet_id="subnet-1",
             desired_ip="203.0.113.20",
@@ -750,10 +766,10 @@ def test_sdk_client_explicit_token_overrides_conflicting_ambient_token(monkeypat
         auth_token="selected-token",
     )
 
-    with patch("nebius_vpngw.deploy.vm_manager.build_operator_sdk_client") as build_client:
-        client = vm_mgr._build_sdk_client("eu-north1")
+    with patch("nebius_vpngw.nebius.sdk.build_operator_sdk_client") as build_client:
+        client = vm_mgr._get_client()
 
-    assert client is build_client.return_value
+    assert isinstance(client, NebiusClient)
     build_client.assert_called_once_with(explicit_token="selected-token")
     assert os.environ["NEBIUS_IAM_TOKEN"] == "ambient-token"
 
@@ -762,11 +778,11 @@ def test_sdk_client_cli_profile_uses_renewable_cli_credentials(monkeypatch) -> N
     monkeypatch.setenv("NEBIUS_IAM_TOKEN", "ambient-token")
     vm_mgr = VMManager(project_id="project-1", region="eu-north1")
 
-    with patch("nebius_vpngw.deploy.vm_manager.build_operator_sdk_client") as build_client:
-        client = vm_mgr._build_sdk_client("eu-north1")
-        cached_client = vm_mgr._build_sdk_client("eu-north1")
+    with patch("nebius_vpngw.nebius.sdk.build_operator_sdk_client") as build_client:
+        client = vm_mgr._get_client()
+        cached_client = vm_mgr._get_client()
 
-    assert client is build_client.return_value
+    assert isinstance(client, NebiusClient)
     assert cached_client is client
     build_client.assert_called_once_with(explicit_token=None)
     assert os.environ["NEBIUS_IAM_TOKEN"] == "ambient-token"
@@ -784,12 +800,12 @@ def test_vm_manager_close_without_sdk_is_idempotent(capsys) -> None:
 def test_vm_manager_context_closes_one_reused_sdk_exactly_once() -> None:
     manager = VMManager(project_id="project-1", region="eu-north1")
     sdk = MagicMock()
-    manager._sdk_client = sdk
+    manager._nebius_client = cloud_client(sdk)
 
     with manager as entered:
         assert entered is manager
-        assert manager._build_sdk_client("eu-north1") is sdk
-        assert manager._build_sdk_client("eu-north1") is sdk
+        first = manager._get_client()
+        assert manager._get_client() is first
 
     manager.close()
     sdk.sync_close.assert_called_once_with()
@@ -800,7 +816,7 @@ def test_vm_manager_rejects_sdk_acquisition_after_close() -> None:
     manager.close()
 
     with pytest.raises(RuntimeError, match="VMManager is closed"):
-        manager._build_sdk_client("eu-north1")
+        manager._get_client()
     with pytest.raises(RuntimeError, match="VMManager is closed"):
         manager.__enter__()
 
@@ -809,7 +825,7 @@ def test_vm_manager_cleanup_failure_is_sanitized_and_non_fatal(capsys) -> None:
     manager = VMManager(project_id="project-1", region="eu-north1")
     sdk = MagicMock()
     sdk.sync_close.side_effect = RuntimeError("secret SDK detail")
-    manager._sdk_client = sdk
+    manager._nebius_client = cloud_client(sdk)
 
     with manager:
         pass
@@ -824,7 +840,7 @@ def test_vm_manager_cleanup_failure_preserves_body_exception(capsys) -> None:
     manager = VMManager(project_id="project-1", region="eu-north1")
     sdk = MagicMock()
     sdk.sync_close.side_effect = RuntimeError("cleanup detail")
-    manager._sdk_client = sdk
+    manager._nebius_client = cloud_client(sdk)
 
     with pytest.raises(ValueError, match="body failure"), manager:
         raise ValueError("body failure")
@@ -843,12 +859,12 @@ def test_vm_manager_cleanup_failure_ignores_broken_stderr(monkeypatch) -> None:
     successful = VMManager(project_id="project-1", region="eu-north1")
     successful_sdk = MagicMock()
     successful_sdk.sync_close.side_effect = RuntimeError("cleanup detail")
-    successful._sdk_client = successful_sdk
+    successful._nebius_client = cloud_client(successful_sdk)
 
     failing = VMManager(project_id="project-1", region="eu-north1")
     failing_sdk = MagicMock()
     failing_sdk.sync_close.side_effect = RuntimeError("cleanup detail")
-    failing._sdk_client = failing_sdk
+    failing._nebius_client = cloud_client(failing_sdk)
 
     with monkeypatch.context() as scoped:
         scoped.setattr(sys, "stderr", BrokenStderr())
@@ -878,9 +894,10 @@ def test_vm_ha_member_preflight_classifies_typed_unauthenticated() -> None:
         ),
         pytest.raises(RuntimeError, match="cloud authentication failed") as raised,
     ):
-        vm_mgr._get_vm_by_name_for_vm_ha_preflight(object(), "gateway-0")
+        vm_mgr._get_vm_by_name_for_vm_ha_preflight(cloud_client(), "gateway-0")
 
-    assert raised.value.__cause__ is provider_error
+    assert isinstance(raised.value.__cause__, NebiusReadUnavailable)
+    assert raised.value.__cause__.__cause__ is provider_error
 
 
 def test_vm_ha_member_preflight_classifies_typed_not_found_as_absent() -> None:
@@ -898,9 +915,34 @@ def test_vm_ha_member_preflight_classifies_typed_not_found_as_absent() -> None:
         "nebius.api.nebius.compute.v1.InstanceServiceClient",
         return_value=service,
     ):
-        result = vm_mgr._get_vm_by_name_for_vm_ha_preflight(object(), "gateway-0")
+        result = vm_mgr._get_vm_by_name_for_vm_ha_preflight(cloud_client(), "gateway-0")
 
     assert result is None
+
+
+def test_vm_ha_member_preflight_rejects_late_absence_before_replacement_lookup() -> None:
+    manager = VMManager(project_id="project-1", region="eu-north1")
+    now = 0.0
+
+    def wait() -> None:
+        nonlocal now
+        now = 1.1
+        raise RequestError(SimpleNamespace(code=StatusCode.NOT_FOUND))  # type: ignore[arg-type]
+
+    service = MagicMock()
+    service.get_by_name.return_value.wait.side_effect = wait
+    service.list.return_value.wait.return_value = SimpleNamespace(items=[], next_page_token="")
+    with (
+        patch("nebius.api.nebius.compute.v1.InstanceServiceClient", return_value=service),
+        cloud_client() as client,
+        pytest.raises(RuntimeError, match="could not be classified") as raised,
+        vm_ha_observation_budget(seconds=1, clock=lambda: now),
+    ):
+        manager._get_vm_by_name_for_vm_ha_preflight(client, "gateway-0")
+
+    assert isinstance(raised.value.__cause__, TimeoutError)
+    service.get_by_name.assert_called_once()
+    service.list.assert_not_called()
 
 
 def test_vm_ha_member_preflight_rejects_untyped_not_found_text() -> None:
@@ -918,9 +960,10 @@ def test_vm_ha_member_preflight_rejects_untyped_not_found_text() -> None:
         ),
         pytest.raises(RuntimeError, match="could not be classified") as raised,
     ):
-        vm_mgr._get_vm_by_name_for_vm_ha_preflight(object(), "gateway-0")
+        vm_mgr._get_vm_by_name_for_vm_ha_preflight(cloud_client(), "gateway-0")
 
-    assert raised.value.__cause__ is provider_error
+    assert isinstance(raised.value.__cause__, NebiusReadUnavailable)
+    assert raised.value.__cause__.__cause__ is provider_error
 
 
 @pytest.mark.parametrize(
@@ -947,9 +990,10 @@ def test_ordinary_instance_existence_fails_closed_on_unclassified_exact_read(
         ),
         pytest.raises(RuntimeError, match="could not be classified") as raised,
     ):
-        vm_mgr._instance_exists(object(), "gateway-0")
+        vm_mgr._instance_exists(cloud_client(), "gateway-0")
 
-    assert raised.value.__cause__ is provider_error
+    assert isinstance(raised.value.__cause__, NebiusReadUnavailable)
+    assert raised.value.__cause__.__cause__ is provider_error
 
 
 @pytest.mark.parametrize(
@@ -988,33 +1032,34 @@ def test_ordinary_boot_disk_lookup_failure_cannot_fall_back_to_creation(
         pytest.raises(RuntimeError, match="could not be classified") as raised,
     ):
         vm_mgr._ensure_boot_disk(
-            object(),
+            cloud_client(),
             SimpleNamespace(vm_ha=None, vm_spec={}),
             "gateway-0",
             provisioning,
             recreate=False,
         )
 
-    assert raised.value.__cause__ is provider_error
+    assert isinstance(raised.value.__cause__, NebiusReadUnavailable)
+    assert raised.value.__cause__.__cause__ is provider_error
     service.create.assert_not_called()
 
 
-def test_list_allocations_by_ip_waits_for_request_objects() -> None:
+def test_list_allocations_by_ip_waits_for_request_objects(monkeypatch: pytest.MonkeyPatch) -> None:
     vm_mgr = VMManager(project_id="project-1", region="eu-north1")
     alloc = _public_allocation("204.12.170.147", spec_cidr_only=True)
 
     class FakeRequest:
         def wait(self):
-            return SimpleNamespace(items=[alloc], next_page_token="")
+            return SimpleNamespace(items=[observed.message_of(alloc)], next_page_token="")
 
-    alloc_client = SimpleNamespace(list=lambda request: FakeRequest())
+    cloud = _allocation_cloud(monkeypatch, SimpleNamespace(list=lambda request, **kw: FakeRequest()))
 
-    mapping = vm_mgr._list_allocations_by_ip(alloc_client)
+    mapping = vm_mgr._list_allocations_by_ip(cloud)
 
     assert mapping == {"204.12.170.147": alloc}
 
 
-def test_list_allocations_by_ip_reads_every_page() -> None:
+def test_list_allocations_by_ip_reads_every_page(monkeypatch: pytest.MonkeyPatch) -> None:
     vm_mgr = VMManager(project_id="project-1", region="eu-north1")
     first = _public_allocation(
         "204.12.170.147",
@@ -1027,14 +1072,16 @@ def test_list_allocations_by_ip_reads_every_page() -> None:
         spec_cidr_only=True,
     )
 
-    def list_page(request):
+    def list_page(request, **kwargs):
         if not request.page_token:
-            page = SimpleNamespace(items=[first], next_page_token="next")
+            page = SimpleNamespace(items=[observed.message_of(first)], next_page_token="next")
         else:
-            page = SimpleNamespace(items=[second], next_page_token="")
+            page = SimpleNamespace(items=[observed.message_of(second)], next_page_token="")
         return SimpleNamespace(wait=lambda: page)
 
-    mapping = vm_mgr._list_allocations_by_ip(SimpleNamespace(list=list_page), fail_closed=True)
+    mapping = vm_mgr._list_allocations_by_ip(
+        _allocation_cloud(monkeypatch, SimpleNamespace(list=list_page)), fail_closed=True
+    )
 
     assert mapping == {
         "204.12.170.147": first,
@@ -1048,8 +1095,8 @@ def test_strict_preparation_does_not_create_after_transitional_inventory_read_fa
         "203.0.113.10",
         alloc_id="allocation-releasing",
         name="gateway-0-eth0-ip",
+        state="DELETING",
     )
-    transitional.status.state = "DELETING"
     calls = 0
 
     def list_allocations(_request):
@@ -1058,13 +1105,13 @@ def test_strict_preparation_does_not_create_after_transitional_inventory_read_fa
         if calls == 1:
             return SimpleNamespace(
                 wait=lambda: SimpleNamespace(
-                    items=[transitional],
+                    items=[observed.message_of(transitional)],
                     next_page_token="",
                 )
             )
         raise OSError("inventory unavailable")
 
-    allocation_client = SimpleNamespace(list=list_allocations)
+    cloud = SimpleNamespace(list=list_allocations)
     spec = GatewayGroupSpec(
         ingress_policies={i: {"peer_ips": []} for i in range(2)},
         name="gateway",
@@ -1078,7 +1125,7 @@ def test_strict_preparation_does_not_create_after_transitional_inventory_read_fa
     with (
         patch(
             "nebius.api.nebius.vpc.v1.AllocationServiceClient",
-            return_value=allocation_client,
+            return_value=cloud,
         ),
         patch.object(vm_mgr, "_preparation_instance_ids", return_value={0: None}),
         patch.object(vm_mgr, "_hydrate_allocation", side_effect=lambda _client, item: item),
@@ -1087,7 +1134,7 @@ def test_strict_preparation_does_not_create_after_transitional_inventory_read_fa
         pytest.raises(RuntimeError, match="could not be listed"),
     ):
         vm_mgr._prepare_public_allocations_for_subnet(
-            object(),
+            cloud_client(),
             spec,
             "subnet-1",
             instance_indices={0},
@@ -1103,7 +1150,7 @@ def test_strict_preparation_does_not_create_after_transitional_inventory_read_fa
 
 def test_interactive_allocation_inventory_filters_and_binds_exact_gateway_attachments() -> None:
     vm_mgr = VMManager(project_id="project-1", region="eu-north1")
-    vm_mgr._sdk_client = object()
+    vm_mgr._nebius_client = cloud_client(MagicMock())
     spec = GatewayGroupSpec(
         ingress_policies={i: {"peer_ips": []} for i in range(2)},
         name="gateway",
@@ -1134,26 +1181,23 @@ def test_interactive_allocation_inventory_filters_and_binds_exact_gateway_attach
         assignment_instance_id="compute-other",
     )
     allocations = {item.id: item for item in (unattached, assigned, foreign_subnet, foreign_owner)}
-    allocation_client = SimpleNamespace(
+    cloud = SimpleNamespace(
         list=Mock(
             return_value=SimpleNamespace(
                 wait=lambda: SimpleNamespace(
-                    items=list(allocations.values()),
+                    items=[observed.message_of(item) for item in allocations.values()],
                     next_page_token="",
                 )
             )
         ),
-        get=Mock(side_effect=lambda request: SimpleNamespace(wait=lambda: allocations[request.id])),
+        get=Mock(
+            side_effect=lambda request: SimpleNamespace(
+                wait=lambda: observed.message_of(allocations[request.id])
+            )
+        ),
     )
     instances = {
-        name: SimpleNamespace(
-            id=f"compute-{index}",
-            metadata=SimpleNamespace(
-                id=f"compute-{index}",
-                name=name,
-                parent_id="project-1",
-            ),
-        )
+        name: observed.instance_message(id=f"compute-{index}", name=name)
         for index, name in enumerate(("gateway-0", "gateway-1"))
     }
     instance_client = SimpleNamespace(
@@ -1165,7 +1209,7 @@ def test_interactive_allocation_inventory_filters_and_binds_exact_gateway_attach
     with (
         patch(
             "nebius.api.nebius.vpc.v1.AllocationServiceClient",
-            return_value=allocation_client,
+            return_value=cloud,
         ),
         patch(
             "nebius.api.nebius.compute.v1.InstanceServiceClient",
@@ -1188,7 +1232,7 @@ def test_interactive_allocation_inventory_filters_and_binds_exact_gateway_attach
 
 def test_interactive_allocation_inventory_fails_closed_on_list_error() -> None:
     vm_mgr = VMManager(project_id="project-1", region="eu-north1")
-    vm_mgr._sdk_client = object()
+    vm_mgr._nebius_client = cloud_client(MagicMock())
     spec = GatewayGroupSpec(
         ingress_policies={i: {"peer_ips": []} for i in range(2)},
         name="gateway",
@@ -1197,20 +1241,13 @@ def test_interactive_allocation_inventory_fails_closed_on_list_error() -> None:
         external_ips=[],
         vm_spec={"num_nics": 1},
     )
-    allocation_client = SimpleNamespace(
+    cloud = SimpleNamespace(
         list=Mock(side_effect=OSError("inventory unavailable")),
     )
     instance_client = SimpleNamespace(
         get_by_name=Mock(
             return_value=SimpleNamespace(
-                wait=lambda: SimpleNamespace(
-                    id="compute-0",
-                    metadata=SimpleNamespace(
-                        id="compute-0",
-                        name="gateway-0",
-                        parent_id="project-1",
-                    ),
-                )
+                wait=lambda: observed.instance_message(id="compute-0", name="gateway-0")
             )
         )
     )
@@ -1218,7 +1255,7 @@ def test_interactive_allocation_inventory_fails_closed_on_list_error() -> None:
     with (
         patch(
             "nebius.api.nebius.vpc.v1.AllocationServiceClient",
-            return_value=allocation_client,
+            return_value=cloud,
         ),
         patch(
             "nebius.api.nebius.compute.v1.InstanceServiceClient",
@@ -1227,6 +1264,75 @@ def test_interactive_allocation_inventory_fails_closed_on_list_error() -> None:
         pytest.raises(RuntimeError, match="inventory is unavailable"),
     ):
         vm_mgr.list_eligible_public_allocations(spec, subnet_id="subnet-1")
+
+
+@pytest.mark.parametrize("failure_phase", ("client-construction", "create-submission"))
+def test_ordinary_provisioning_allocation_failure_does_not_use_an_alternate_client(failure_phase):
+    manager = VMManager(project_id="project-1", region="eu-north1")
+    desired_ip = "203.0.113.17"
+    legacy = Mock()
+    legacy.get_by_address.return_value = _public_allocation(desired_ip)
+    sdk = SimpleNamespace(vpc=SimpleNamespace(allocation=legacy), sync_close=lambda: None)
+    typed = Mock()
+    typed.list.return_value = SimpleNamespace(items=[], next_page_token="")
+    typed.get_by_name.side_effect = RequestError(  # type: ignore[arg-type]
+        SimpleNamespace(code=StatusCode.NOT_FOUND)
+    )
+    typed.create.side_effect = TypeError("typed allocation submission failed")
+    spec = GatewayGroupSpec(
+        name="gateway",
+        instance_count=1,
+        region="eu-north1",
+        external_ips=[[desired_ip]],
+        vm_spec={"num_nics": 1},
+    )
+    provisioning = VMProvisioningConfig(
+        subnet_id="subnet-1",
+        num_nics=1,
+        platform="cpu-d3",
+        preset=None,
+        boot_image="ubuntu",
+        disk_gb=20,
+        disk_type="NETWORK_SSD",
+        disk_block_bytes=4096,
+        cloud_init="#cloud-config\n",
+    )
+
+    with (
+        patch(
+            "nebius.api.nebius.vpc.v1.AllocationServiceClient",
+            return_value=typed,
+            side_effect=TypeError("typed Allocation service is unavailable")
+            if failure_phase == "client-construction"
+            else None,
+        ) as factory,
+        patch.object(manager, "_get_client", return_value=cloud_client(sdk)),
+        patch.object(manager, "_discover_existing_instances", return_value=[]),
+        patch.object(manager, "_instance_exists", return_value=False),
+        patch.object(manager, "_build_vm_provisioning_config", return_value=provisioning),
+        patch.object(manager, "_ensure_boot_disk", return_value="disk-1"),
+        patch.object(manager, "_ensure_private_allocation", return_value=("private", None)),
+        patch.object(manager, "_create_instance_with_fallback", return_value=True) as create_vm,
+        patch.object(manager, "_get_vm_by_name", return_value=object()),
+        patch(
+            "nebius_vpngw.deploy.security_groups.capture",
+            return_value=(SimpleNamespace(subnet_id="subnet-1", explicit_ids=()),),
+        ),
+    ):
+        assert manager.ensure_group(spec) == {}
+
+    assert legacy.mock_calls == []
+    # Each typed call resolves its service from the one SDK; none uses another.
+    assert factory.call_args_list
+    assert all(item == call(sdk) for item in factory.call_args_list)
+    create_vm.assert_called_once()
+    assert create_vm.call_args.args[-2] == []
+    if failure_phase == "client-construction":
+        assert typed.mock_calls == []
+    else:
+        typed.create.assert_called_once()
+        assert typed.create.call_args.args[0].spec.ipv4_public.cidr == desired_ip
+        assert typed.mock_calls[-1][0] == "get_by_name"
 
 
 def test_ensure_public_allocation_reuses_existing_requested_ip_from_project_lookup() -> None:
@@ -1239,8 +1345,7 @@ def test_ensure_public_allocation_reuses_existing_requested_ip_from_project_look
         patch.object(vm_mgr, "_get_allocation_by_id", return_value=existing_alloc),
     ):
         alloc_name, alloc_obj = vm_mgr._ensure_public_allocation(
-            alloc_api=None,
-            alloc_client=object(),
+            cloud=object(),
             inst_name="nebius-vpn-gw-0",
             nic_name="eth0",
             subnet_id="subnet-1",
@@ -1263,8 +1368,7 @@ def test_ensure_public_allocation_rejects_requested_ip_when_allocation_is_attach
         pytest.raises(RuntimeError, match="already attached"),
     ):
         vm_mgr._ensure_public_allocation(
-            alloc_api=None,
-            alloc_client=object(),
+            cloud=object(),
             inst_name="nebius-vpn-gw-0",
             nic_name="eth0",
             subnet_id="subnet-1",
@@ -1288,8 +1392,7 @@ def test_vm_ha_reuses_explicit_preallocated_public_address(tmp_path, bound):
         ),
     ):
         _, allocation = manager._ensure_public_allocation(
-            alloc_api=None,
-            alloc_client=object(),
+            cloud=object(),
             inst_name="gateway-1",
             nic_name="eth0",
             subnet_id="subnet-1",
@@ -1306,21 +1409,18 @@ def test_vm_ha_reuses_explicit_preallocated_public_address(tmp_path, bound):
 )
 def test_vm_ha_selected_public_allocation_fails_closed(tmp_path, defect):
     manager = VMManager(project_id="project-1", region="eu-north1")
-    existing = _public_allocation("203.0.113.7", name="operator-reserved-address")
+    defects = {
+        "project": {"parent_id": "foreign-project"},
+        "subnet": {"subnet_id": "foreign-subnet"},
+        "private": {"family": "ipv4_private"},
+        "address": {"allocated_ip": "203.0.113.8"},
+        "attached": {"attached": True},
+        "state": {"state": "DELETING"},
+    }
+    existing = _public_allocation(
+        "203.0.113.7", name="operator-reserved-address", **defects.get(defect, {})
+    )
     _install_vm_ha_journal(manager, tmp_path)
-    if defect == "project":
-        existing.metadata.parent_id = "foreign-project"
-    elif defect == "subnet":
-        existing.spec.ipv4_public.subnet_id = "foreign-subnet"
-    elif defect == "private":
-        existing.spec.ipv4_private = SimpleNamespace(subnet_id="subnet-1")
-    elif defect == "address":
-        existing.status.details.allocated_cidr = "203.0.113.8/32"
-        existing.spec.ipv4_public.address = "203.0.113.8/32"
-    elif defect == "attached":
-        existing.status.details.resource_id = "foreign-instance"
-    elif defect == "state":
-        existing.status.state = "DELETING"
     with (
         patch.object(
             manager,
@@ -1337,8 +1437,7 @@ def test_vm_ha_selected_public_allocation_fails_closed(tmp_path, defect):
         pytest.raises(RuntimeError),
     ):
         manager._ensure_public_allocation(
-            alloc_api=None,
-            alloc_client=object(),
+            cloud=object(),
             inst_name="gateway-1",
             nic_name="eth0",
             subnet_id="subnet-1",
@@ -1350,7 +1449,7 @@ def test_vm_ha_selected_public_allocation_fails_closed(tmp_path, defect):
 
 
 def test_vm_ha_public_allocation_resolves_typed_already_exists_by_exact_shape(
-    tmp_path,
+    tmp_path, monkeypatch
 ) -> None:
     vm_mgr = VMManager(project_id="project-1", region="eu-north1")
     _install_vm_ha_journal(vm_mgr, tmp_path)
@@ -1360,14 +1459,16 @@ def test_vm_ha_public_allocation_resolves_typed_already_exists_by_exact_shape(
         alloc_id="public-1",
         name="nebius-vpn-gw-1-eth0-ip",
     )
-    existing.metadata.parent_id = "project-1"
-    existing.spec.ipv4_private = None
-    existing.status.state = "ALLOCATED"
     error = RequestError(  # type: ignore[arg-type]
         SimpleNamespace(code=StatusCode.ALREADY_EXISTS)
     )
-    client = SimpleNamespace(
-        create=lambda *_args, **_kwargs: SimpleNamespace(wait=lambda: (_ for _ in ()).throw(error))
+    client = _allocation_cloud(
+        monkeypatch,
+        SimpleNamespace(
+            create=lambda *_args, **_kwargs: SimpleNamespace(
+                wait=lambda: (_ for _ in ()).throw(error)
+            )
+        ),
     )
 
     with (
@@ -1380,8 +1481,7 @@ def test_vm_ha_public_allocation_resolves_typed_already_exists_by_exact_shape(
         patch.object(vm_mgr, "_get_allocation_by_id", return_value=existing),
     ):
         alloc_name, alloc_obj = vm_mgr._ensure_public_allocation(
-            alloc_api=None,
-            alloc_client=client,
+            cloud=client,
             inst_name="nebius-vpn-gw-1",
             nic_name="eth0",
             subnet_id="subnet-1",
@@ -1408,9 +1508,6 @@ def test_vm_ha_public_allocation_reuses_approved_id_without_configured_ip(
         alloc_id="public-0",
         name="gateway-0-eth0-ip",
     )
-    existing.metadata.parent_id = "project-1"
-    existing.spec.ipv4_private = None
-    existing.status.state = "ALLOCATED"
 
     with (
         patch.object(vm_mgr, "_get_allocation_by_id", return_value=existing),
@@ -1421,8 +1518,7 @@ def test_vm_ha_public_allocation_reuses_approved_id_without_configured_ip(
         ),
     ):
         alloc_name, alloc_obj = vm_mgr._ensure_public_allocation(
-            alloc_api=None,
-            alloc_client=object(),
+            cloud=object(),
             inst_name="gateway-0",
             nic_name="eth0",
             subnet_id="subnet-1",
@@ -1437,7 +1533,7 @@ def test_vm_ha_public_allocation_reuses_approved_id_without_configured_ip(
 
 
 def test_vm_ha_public_allocation_rejects_foreign_shape_after_already_exists(
-    tmp_path,
+    tmp_path, monkeypatch
 ) -> None:
     vm_mgr = VMManager(project_id="project-1", region="eu-north1")
     _install_vm_ha_journal(vm_mgr, tmp_path)
@@ -1447,14 +1543,16 @@ def test_vm_ha_public_allocation_rejects_foreign_shape_after_already_exists(
         name="nebius-vpn-gw-1-eth0-ip",
         subnet_id="foreign-subnet",
     )
-    foreign.metadata.parent_id = "project-1"
-    foreign.spec.ipv4_private = None
-    foreign.status.state = "ALLOCATED"
     error = RequestError(  # type: ignore[arg-type]
         SimpleNamespace(code=StatusCode.ALREADY_EXISTS)
     )
-    client = SimpleNamespace(
-        create=lambda *_args, **_kwargs: SimpleNamespace(wait=lambda: (_ for _ in ()).throw(error))
+    client = _allocation_cloud(
+        monkeypatch,
+        SimpleNamespace(
+            create=lambda *_args, **_kwargs: SimpleNamespace(
+                wait=lambda: (_ for _ in ()).throw(error)
+            )
+        ),
     )
 
     with (
@@ -1468,8 +1566,7 @@ def test_vm_ha_public_allocation_rejects_foreign_shape_after_already_exists(
         pytest.raises(RuntimeError, match="foreign resource shape"),
     ):
         vm_mgr._ensure_public_allocation(
-            alloc_api=None,
-            alloc_client=client,
+            cloud=client,
             inst_name="nebius-vpn-gw-1",
             nic_name="eth0",
             subnet_id="subnet-1",
@@ -1496,7 +1593,7 @@ def test_resolve_prepared_public_allocation_prefers_requested_ip_over_stale_name
         ) as by_name_mock,
     ):
         alloc_obj, _ = vm_mgr._resolve_prepared_public_allocation(
-            alloc_client=object(),
+            cloud=object(),
             subnet_id="subnet-1",
             alloc_name="nebius-vpn-gw-0-eth0-ip",
             desired_ip=desired_ip,
@@ -1522,12 +1619,35 @@ def test_resolve_prepared_public_allocation_rejects_named_allocation_with_differ
         pytest.raises(RuntimeError, match="has IP 89.169.123.158"),
     ):
         vm_mgr._resolve_prepared_public_allocation(
-            alloc_client=object(),
+            cloud=object(),
             subnet_id="subnet-1",
             alloc_name="nebius-vpn-gw-0-eth0-ip",
             desired_ip=desired_ip,
             allocations_by_ip={},
         )
+
+
+@pytest.mark.parametrize("path", ["prepare", "strict", "public", "private"])
+def test_allocation_wait_identity_change_cannot_reconcile_by_name(path) -> None:
+    manager = VMManager(project_id="project-1", region="eu-north1")
+    operation = SimpleNamespace(id="op-original")
+    operation.sync_wait = lambda: setattr(operation, "id", "op-foreign")
+    cloud = Mock()
+    cloud.operations.submit.return_value = issued(operation, "CreateAllocationRequest")
+    existing = _public_allocation("203.0.113.20")
+    with patch.object(manager, "_get_allocation_by_name") as lookup:
+        lookup.side_effect = [existing] if path in {"prepare", "strict"} else [None, existing]
+        with pytest.raises(OperationIdentityError, match="identity changed"):
+            if path in {"prepare", "strict"}:
+                manager._create_prepared_public_allocation(
+                    cloud, "subnet-1", "gateway-ip", None, {}, strict=path == "strict"
+                )
+            elif path == "public":
+                manager._ensure_public_allocation(cloud, "gw", "eth0", "subnet-1", None, None)
+            else:
+                manager._ensure_private_allocation(cloud, "gw", "eth0", "subnet-1")
+        assert lookup.call_count == (0 if path in {"prepare", "strict"} else 1)
+        cloud.operations.submit.assert_called_once()
 
 
 def test_prepare_public_allocations_selects_only_passive_and_reuses_on_retry() -> None:
@@ -1545,9 +1665,6 @@ def test_prepare_public_allocations_selects_only_passive_and_reuses_on_retry() -
         name="nebius-vpn-gw-1-eth0-ip",
         subnet_id="subnet-1",
     )
-    allocation.metadata.parent_id = "project-1"
-    allocation.spec.ipv4_private = None
-    allocation.status.state = "ALLOCATED"
     resolved_names: list[str] = []
 
     def resolve(_client, _subnet_id, alloc_name, _desired_ip, allocations_by_ip):
@@ -1573,7 +1690,7 @@ def test_prepare_public_allocations_selects_only_passive_and_reuses_on_retry() -
         patch.object(vm_mgr, "_validate_requested_public_allocation", return_value=allocation),
     ):
         first = vm_mgr._prepare_public_allocations_for_subnet(
-            object(),
+            cloud_client(),
             spec,
             "subnet-1",
             instance_indices={1},
@@ -1581,7 +1698,7 @@ def test_prepare_public_allocations_selects_only_passive_and_reuses_on_retry() -
             require_unattached=True,
         )
         second = vm_mgr._prepare_public_allocations_for_subnet(
-            object(),
+            cloud_client(),
             spec,
             "subnet-1",
             instance_indices={1},
@@ -1611,9 +1728,6 @@ def test_passive_allocation_retry_reuses_create_accepted_before_resolution_failu
         name="nebius-vpn-gw-1-eth0-ip",
         subnet_id="subnet-1",
     )
-    allocation.metadata.parent_id = "project-1"
-    allocation.spec.ipv4_private = None
-    allocation.status.state = "ALLOCATED"
     resolve_calls = 0
 
     def resolve(_client, _subnet_id, alloc_name, _desired_ip, allocations_by_ip):
@@ -1640,7 +1754,7 @@ def test_passive_allocation_retry_reuses_create_accepted_before_resolution_failu
     ):
         with pytest.raises(RuntimeError, match="operation status unavailable"):
             vm_mgr._prepare_public_allocations_for_subnet(
-                object(),
+                cloud_client(),
                 spec,
                 "subnet-1",
                 instance_indices={1},
@@ -1648,7 +1762,7 @@ def test_passive_allocation_retry_reuses_create_accepted_before_resolution_failu
                 require_unattached=True,
             )
         retry = vm_mgr._prepare_public_allocations_for_subnet(
-            object(),
+            cloud_client(),
             spec,
             "subnet-1",
             instance_indices={1},
@@ -1660,7 +1774,9 @@ def test_passive_allocation_retry_reuses_create_accepted_before_resolution_failu
     create.assert_called_once()
 
 
-def test_require_public_allocation_in_gateway_subnet_rejects_different_subnet() -> None:
+def test_require_public_allocation_in_gateway_subnet_rejects_different_subnet(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     vm_mgr = VMManager(project_id="project-1", region="eu-north1")
     alloc = _public_allocation(
         "204.12.163.64",
@@ -1670,7 +1786,10 @@ def test_require_public_allocation_in_gateway_subnet_rejects_different_subnet() 
 
     with pytest.raises(RuntimeError, match="cannot be moved to gateway subnet subnet-new"):
         vm_mgr._require_public_allocation_in_gateway_subnet(
-            SimpleNamespace(get=lambda request: SimpleNamespace(wait=lambda: alloc)),
+            _allocation_cloud(
+                monkeypatch,
+                _reader(alloc),
+            ),
             alloc,
             "subnet-new",
             "204.12.163.64",
@@ -1708,13 +1827,17 @@ def test_set_ha_private_alias_updates_only_exact_nic_and_preserves_primary() -> 
             ]
         ),
     )
-    operation = MagicMock()
+    operation = MagicMock(id="operation-update-alias")
     service = MagicMock()
     service.update.return_value.wait.return_value = operation
 
     with (
-        patch.object(vm_mgr, "_get_client", return_value=object()),
-        patch.object(vm_mgr, "get_ha_instance", return_value=instance),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
+        patch.object(
+            vm_mgr,
+            "get_ha_instance",
+            return_value=observations.instance(instance, retain_source=True),
+        ),
         patch("nebius.api.nebius.compute.v1.InstanceServiceClient", return_value=service),
     ):
         vm_mgr.set_ha_private_alias("instance-new", "eth0", "shared-private", True)
@@ -1761,8 +1884,12 @@ def test_set_ha_private_alias_replay_skips_update() -> None:
     service = MagicMock()
 
     with (
-        patch.object(vm_mgr, "_get_client", return_value=object()),
-        patch.object(vm_mgr, "get_ha_instance", return_value=instance),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
+        patch.object(
+            vm_mgr,
+            "get_ha_instance",
+            return_value=observations.instance(instance, retain_source=True),
+        ),
         patch("nebius.api.nebius.compute.v1.InstanceServiceClient", return_value=service),
     ):
         vm_mgr.set_ha_private_alias("instance-new", "eth0", "shared-private", True)
@@ -1785,11 +1912,35 @@ def test_set_ha_private_alias_requires_exact_nic() -> None:
     )
 
     with (
-        patch.object(vm_mgr, "_get_client", return_value=object()),
-        patch.object(vm_mgr, "get_ha_instance", return_value=instance),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
+        patch.object(
+            vm_mgr,
+            "get_ha_instance",
+            return_value=observations.instance(instance, retain_source=True),
+        ),
         pytest.raises(RuntimeError, match="exactly one NIC named eth0"),
     ):
         vm_mgr.set_ha_private_alias("instance-new", "eth0", "shared-private", True)
+
+
+def test_set_ha_private_alias_keeps_its_positive_revision_precondition() -> None:
+    """This owner refused revision 0 before the boundary moved; it still does."""
+    vm_mgr = VMManager(project_id="project-1", region="eu-north1")
+    service = MagicMock()
+
+    with (
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
+        patch.object(
+            vm_mgr,
+            "get_ha_instance",
+            return_value=observed.instance(id="instance-new", resource_version=0),
+        ),
+        patch("nebius.api.nebius.compute.v1.InstanceServiceClient", return_value=service),
+        pytest.raises(RuntimeError, match="no positive resource-version precondition"),
+    ):
+        vm_mgr.set_ha_private_alias("instance-new", "eth0", "shared-private", True)
+
+    service.update.assert_not_called()
 
 
 def _ha_spec() -> GatewayGroupSpec:
@@ -2091,7 +2242,7 @@ def test_vm_ha_activation_resume_rebuilds_binding_without_provisioning(
             "observe_vm_ha_migration_state",
             side_effect=[deepcopy(observation), deepcopy(observation)],
         ) as observe,
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
         patch.object(
             vm_mgr,
             "_build_vm_ha_runtime_binding",
@@ -2142,7 +2293,7 @@ def test_vm_ha_activation_resume_reconciles_preparation_revision(tmp_path, prepa
 
     with (
         patch.object(vm_mgr, "observe_vm_ha_migration_state", return_value=changed),
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
         patch.object(vm_mgr, "_build_vm_ha_runtime_binding", return_value=binding),
         patch(
             "nebius_vpngw.deploy.ha_enforced_preparation.reconcile", side_effect=reconcile
@@ -2184,7 +2335,7 @@ def test_vm_ha_activation_resume_accepts_exact_verified_credential_bindings(
             "observe_vm_ha_migration_state",
             side_effect=[deepcopy(observation), deepcopy(observation)],
         ),
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
         patch.object(vm_mgr, "_build_vm_ha_runtime_binding", return_value=binding),
     ):
         result = vm_mgr.resume_vm_ha_activation(_ha_spec(), ["10.0.0.0/8"])
@@ -2250,7 +2401,7 @@ def test_vm_ha_activation_resume_authorizes_only_post_route_effect_route_drift(
             "observe_vm_ha_migration_state",
             side_effect=[deepcopy(changed), deepcopy(changed)],
         ),
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
         patch.object(vm_mgr, "_build_vm_ha_runtime_binding", return_value=binding),
     ):
         if route_effect_completed:
@@ -2293,7 +2444,7 @@ def test_vm_ha_activation_resume_accepts_only_route_revision_drift_before_effect
             "observe_vm_ha_migration_state",
             side_effect=[deepcopy(changed), deepcopy(changed)],
         ),
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
         patch.object(vm_mgr, "_build_vm_ha_runtime_binding", return_value=binding),
     ):
         result = vm_mgr.resume_vm_ha_activation(_ha_spec(), ["10.0.0.0/8"])
@@ -2319,7 +2470,7 @@ def test_vm_ha_activation_resume_rejects_non_route_drift_after_route_effect(
             "observe_vm_ha_migration_state",
             return_value=changed,
         ),
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
         patch.object(vm_mgr, "_build_vm_ha_runtime_binding", return_value=binding),
         pytest.raises(RuntimeError, match="non-route cloud state changed"),
     ):
@@ -2345,18 +2496,11 @@ def test_ensure_vm_ha_shared_allocation_reuses_one_approved_identity(tmp_path) -
         tmp_path,
         bindings={"shared-allocation-id": "shared-private"},
     )
-    allocation = SimpleNamespace(
+    allocation = observed.allocation(
         id="shared-private",
-        metadata=SimpleNamespace(
-            id="shared-private",
-            name="gateway-cluster-shared-private-ip",
-            parent_id="project-1",
-        ),
-        spec=SimpleNamespace(
-            ipv4_private=SimpleNamespace(subnet_id="subnet-1"),
-            ipv4_public=None,
-        ),
-        status=SimpleNamespace(state="ALLOCATED", assignment=None),
+        name="gateway-cluster-shared-private-ip",
+        family="ipv4_private",
+        subnet_id="subnet-1",
     )
     client = SimpleNamespace()
 
@@ -2410,28 +2554,26 @@ def test_ensure_vm_ha_shared_allocation_propagates_ambiguous_sdk_failure(tmp_pat
 
 
 def test_ensure_vm_ha_shared_allocation_resolves_typed_already_exists(
-    tmp_path,
+    tmp_path, monkeypatch
 ) -> None:
     vm_mgr = VMManager(project_id="project-1", region="eu-north1")
     _install_vm_ha_journal(vm_mgr, tmp_path)
     error = RequestError(  # type: ignore[arg-type]
         SimpleNamespace(code=StatusCode.ALREADY_EXISTS)
     )
-    client = SimpleNamespace(
-        create=lambda *_args, **_kwargs: SimpleNamespace(wait=lambda: (_ for _ in ()).throw(error))
+    client = _allocation_cloud(
+        monkeypatch,
+        SimpleNamespace(
+            create=lambda *_args, **_kwargs: SimpleNamespace(
+                wait=lambda: (_ for _ in ()).throw(error)
+            )
+        ),
     )
-    allocation = SimpleNamespace(
+    allocation = observed.allocation(
         id="shared-private",
-        metadata=SimpleNamespace(
-            id="shared-private",
-            name="gateway-cluster-shared-private-ip",
-            parent_id="project-1",
-        ),
-        spec=SimpleNamespace(
-            ipv4_private=SimpleNamespace(subnet_id="subnet-1"),
-            ipv4_public=None,
-        ),
-        status=SimpleNamespace(state="ALLOCATED", assignment=None),
+        name="gateway-cluster-shared-private-ip",
+        family="ipv4_private",
+        subnet_id="subnet-1",
     )
     before = {
         "members": [],
@@ -2489,18 +2631,13 @@ def test_shared_allocation_validator_rejects_foreign_shape(
     public_shape,
     message,
 ) -> None:
-    allocation = SimpleNamespace(
+    # A generated spec holds one IP family; "public_shape" makes it public.
+    allocation = observed.allocation(
         id="shared-private",
-        metadata=SimpleNamespace(
-            id="shared-private",
-            name="gateway-cluster-shared-private-ip",
-            parent_id=parent_id,
-        ),
-        spec=SimpleNamespace(
-            ipv4_private=SimpleNamespace(subnet_id=private_subnet),
-            ipv4_public=public_shape,
-        ),
-        status=SimpleNamespace(state="ALLOCATED", assignment=None),
+        name="gateway-cluster-shared-private-ip",
+        parent_id=parent_id,
+        family="ipv4_private" if public_shape is None else "ipv4_public",
+        subnet_id=private_subnet,
     )
 
     with pytest.raises(RuntimeError, match=message):
@@ -2737,6 +2874,143 @@ def test_shared_allocation_effect_allows_new_unattached_owner_shape(tmp_path) ->
         resource_updates={"shared-allocation-id": "shared-private"},
         observation=after,
     )
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "foreign-disk",
+        "missing-disk",
+        "unowned-disk",
+        "accepted-compute",
+        "foreign-compute",
+        "accepted-disk",
+        "fresh",
+        "unowned-vm",
+    ],
+)
+def test_failed_passive_retry_uses_only_exact_creation_receipts(monkeypatch, case):
+    from test_vm_ha_lifecycle import _replacement_observation, _replacement_state
+
+    manager = VMManager(project_id="project-1", region="eu-north1")
+    state = _replacement_state().authorize_failed_passive_replacement(
+        passive_instance_name="gateway-1",
+        approval_digest="d" * 64,
+        retired_compute_id="vm-1",
+        retired_disk_id="disk-1",
+        current_observation=_replacement_observation(),
+    )
+    journal = VMHALifecycleJournal(Mock(), state)
+    manager._vm_ha_journal = journal
+    prefix = "replace-failed-gateway-1-"
+    disk_effect = prefix + "create-boot-disk"
+    compute_effect = prefix + "create-compute"
+    journal.begin(prefix + "delete-compute")
+    journal.complete(
+        prefix + "delete-compute",
+        resource_updates={
+            "primary-allocation:gateway-1:eth0": "private-1",
+            "public-allocation:gateway-1:eth0": "public-1",
+        },
+    )
+    journal.begin(prefix + "delete-boot-disk")
+    journal.complete(prefix + "delete-boot-disk")
+    journal.begin(disk_effect)
+    if case in {"foreign-disk", "accepted-disk"}:
+        journal.record_cloud_operation(disk_effect, "disk-operation")
+    elif case not in {"unowned-disk", "fresh"}:
+        journal.complete(disk_effect, resource_updates={"replacement-disk:gateway-1": "disk-new"})
+    if case.endswith("compute"):
+        journal.begin(compute_effect)
+        journal.record_cloud_operation(compute_effect, "compute-operation")
+    compute = SimpleNamespace(id="foreign" if case == "foreign-compute" else "vm-new")
+    disk = SimpleNamespace(id="foreign" if case == "foreign-disk" else "disk-new")
+    manager._get_ha_disk_by_name = Mock(return_value=None if case == "missing-disk" else disk)
+    manager._get_client = Mock(return_value=cloud_client())
+    manager._stable_vm_ha_effect_observation = Mock(return_value={})
+    manager._verify_vm_ha_transaction_preconditions = Mock()
+    members = {"gateway-0": object()}
+    if case.endswith("compute") or case == "unowned-vm":
+        members["gateway-1"] = compute
+    manager._discover_vm_ha_members = Mock(return_value=members)
+    manager._prepare_gateway_ssh_enrollment_cloud_inits = Mock(return_value={"gateway-1": "init"})
+    manager._build_vm_provisioning_config = Mock(
+        return_value=VMProvisioningConfig(
+            subnet_id="subnet-1",
+            num_nics=1,
+            platform="cpu-d3",
+            preset=None,
+            boot_image="ubuntu",
+            disk_gb=20,
+            disk_type="NETWORK_SSD",
+            disk_block_bytes=4096,
+            cloud_init="init",
+        )
+    )
+    manager._optional_cloud = Mock(return_value=object())
+    manager._require_retained_allocation = Mock()
+    manager._get_vm_by_name_for_vm_ha_preflight = Mock(return_value=members.get("gateway-1"))
+    manager._vm_public_ip_from_object = Mock(return_value="203.0.113.11")
+    manager._wait_for_vm_ha_member_ssh = Mock()
+    manager._submit_boot_disk_create = Mock(side_effect=AssertionError("duplicate disk create"))
+    manager._resolve_boot_image_id = Mock(return_value="image")
+    manager._build_boot_disk_create_request = Mock()
+    manager._create_instance_with_fallback = Mock(side_effect=AssertionError("duplicate VM create"))
+    manager._complete_vm_ha_effect = Mock()
+    monkeypatch.setattr("nebius_vpngw.deploy.security_groups.verify_desired", Mock())
+
+    def resume(effect):
+        if journal.state.transaction.accepted_cloud_operation_effect == effect:
+            manager._vm_ha_accepted_resource_ids[effect] = (
+                "disk-new" if effect == disk_effect else "vm-new"
+            )
+        return "original-operation"
+
+    manager._begin_vm_ha_effect = Mock(side_effect=resume)
+    if case in {"fresh", "accepted-disk"}:
+
+        def submit_disk(*args):
+            assert args[-1] == "original-operation"
+            manager._vm_ha_accepted_resource_ids[disk_effect] = disk.id
+            return disk.id
+
+        def submit_vm(*args, **kwargs):
+            assert kwargs["operation_id"] == "original-operation"
+            manager._vm_ha_accepted_resource_ids[compute_effect] = compute.id
+            return True
+
+        if case == "fresh":
+            manager._get_ha_disk_by_name.side_effect = [None, disk]
+            manager._submit_boot_disk_create.side_effect = submit_disk
+        manager._create_instance_with_fallback.side_effect = submit_vm
+        manager._get_ha_instance_by_name = Mock(return_value=compute)
+        manager.replace_failed_vm_ha_passive(_ha_spec(), [], approval_digest="d" * 64)
+        assert manager._submit_boot_disk_create.call_count == int(case == "fresh")
+        manager._create_instance_with_fallback.assert_called_once()
+        assert manager._complete_vm_ha_effect.call_args_list == [
+            call(disk_effect, resource_updates={"replacement-disk:gateway-1": "disk-new"}),
+            call(compute_effect, resource_updates={"replacement-compute:gateway-1": "vm-new"}),
+        ]
+        return
+    if case == "accepted-compute":
+        manager.replace_failed_vm_ha_passive(_ha_spec(), [], approval_digest="d" * 64)
+        manager._begin_vm_ha_effect.assert_called_once_with(compute_effect)
+        for allocation in ("private-1", "public-1"):
+            manager._require_retained_allocation.assert_any_call(
+                manager._optional_cloud.return_value,
+                allocation,
+                require_detached=False,
+                expected_owner=AllocationOwner("vm-new", "eth0"),
+            )
+        manager._complete_vm_ha_effect.assert_called_once_with(
+            compute_effect, resource_updates={"replacement-compute:gateway-1": "vm-new"}
+        )
+    else:
+        with pytest.raises(RuntimeError, match="identity|occupied"):
+            manager.replace_failed_vm_ha_passive(_ha_spec(), [], approval_digest="d" * 64)
+        manager._complete_vm_ha_effect.assert_not_called()
+    manager._submit_boot_disk_create.assert_not_called()
+    manager._create_instance_with_fallback.assert_not_called()
 
 
 def test_failed_passive_replacement_effects_are_scoped_to_one_compute() -> None:
@@ -3048,7 +3322,8 @@ def test_vm_ha_compute_effect_validates_exact_create_footprint(
                 vm_mgr._complete_vm_ha_effect("provision-gateway-0-compute")
 
 
-def test_vm_ha_accepted_compute_operation_uses_instance_service_lookup(tmp_path) -> None:
+@pytest.mark.parametrize("returned_id", ["cloud-operation", "", "other-operation"])
+def test_vm_ha_accepted_compute_operation_uses_instance_service_lookup(tmp_path, returned_id) -> None:
     vm_mgr = VMManager(project_id="project-1", region="eu-north1")
     journal = _install_vm_ha_journal(vm_mgr, tmp_path)
     vm_mgr._vm_ha_effect_spec = _ha_spec()
@@ -3069,13 +3344,15 @@ def test_vm_ha_accepted_compute_operation_uses_instance_service_lookup(tmp_path)
     )
     journal.record_cloud_operation(effect, "cloud-operation")
     accepted = SimpleNamespace(
+        id=returned_id,
         resource_id="compute-0",
-        successful=Mock(return_value=True),
+        sync_wait=Mock(),
+        done=lambda: True, successful=Mock(return_value=True),
     )
     request = Mock(wait=Mock(return_value=accepted))
     operation_service = Mock(get=Mock(return_value=request))
     instance_service = Mock(operation_service=Mock(return_value=operation_service))
-    vm_mgr._get_client = Mock(return_value=object())
+    vm_mgr._get_client = Mock(return_value=cloud_client())
 
     with (
         patch.object(vm_mgr, "_stable_vm_ha_effect_observation", return_value=observation),
@@ -3083,13 +3360,20 @@ def test_vm_ha_accepted_compute_operation_uses_instance_service_lookup(tmp_path)
             "nebius.api.nebius.compute.v1.InstanceServiceClient",
             return_value=instance_service,
         ),
-        patch("nebius_vpngw.deploy.vm_manager.wait_vm_ha_operation") as wait_operation,
     ):
+        if returned_id != "cloud-operation":
+            message = "operation identity changed" if returned_id else "operation identity is missing"
+            with pytest.raises(RuntimeError, match=message):
+                vm_mgr._begin_vm_ha_effect(effect)
+            assert journal.state.transaction.accepted_cloud_operation_id == "cloud-operation"
+            accepted.sync_wait.assert_not_called()
+            instance_service.create.assert_not_called()
+            return
         vm_mgr._begin_vm_ha_effect(effect)
 
     instance_service.operation_service.assert_called_once_with()
     operation_service.get.assert_called_once()
-    wait_operation.assert_called_once_with(accepted)
+    accepted.sync_wait.assert_called_once()
     assert vm_mgr._vm_ha_accepted_resource_ids[effect] == "compute-0"
 
 
@@ -3125,7 +3409,7 @@ def test_wait_vm_ha_operation_uses_sdk_poll_kwargs_without_duplicates() -> None:
         "nebius_vpngw.deploy.vm_ha_cloud.VM_HA_OPERATION_POLL_INTERVAL_SECONDS",
         1e-6,
     ):
-        wait_vm_ha_operation(operation)
+        wait_vm_ha_operation(issued(operation, "UpdateInstanceRequest"))
 
     assert observed == {
         "auth_timeout": 30.0,
@@ -3135,16 +3419,11 @@ def test_wait_vm_ha_operation_uses_sdk_poll_kwargs_without_duplicates() -> None:
     }
 
 
-def test_vm_ha_observation_requests_use_the_bounded_policy() -> None:
+def test_vm_ha_observation_requests_use_the_bounded_policy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     vm_mgr = VMManager(project_id="project-1", region="eu-north1")
-    instance = SimpleNamespace(
-        id="compute-0",
-        metadata=SimpleNamespace(
-            id="compute-0",
-            name="gateway-0",
-            parent_id="project-1",
-        ),
-    )
+    instance = observed.instance_message(id="compute-0", name="gateway-0")
     instance_request = MagicMock(wait=MagicMock(return_value=instance))
     instance_service = MagicMock(get_by_name=MagicMock(return_value=instance_request))
     route_request = MagicMock(
@@ -3164,16 +3443,16 @@ def test_vm_ha_observation_requests_use_the_bounded_policy() -> None:
         patch.object(
             vm_mgr,
             "get_ha_instance",
-            return_value=instance,
+            return_value=observed.instance(id="compute-0", name="gateway-0"),
         ),
     ):
-        vm_mgr._get_ha_instance_by_name(object(), "gateway-0")
+        vm_mgr._get_ha_instance_by_name(cloud_client(), "gateway-0")
 
     with (
         patch.object(
             vm_mgr,
             "_resolve_gateway_network",
-            return_value=(object(), "network-1", object(), subnet_service),
+            return_value=(object(), "network-1", "network"),
         ),
         # The target listing goes through nebius.vpc.list_subnets_on, which
         # builds its own SubnetServiceClient from the SDK.
@@ -3183,9 +3462,14 @@ def test_vm_ha_observation_requests_use_the_bounded_policy() -> None:
             return_value=(),
         ),
     ):
-        vm_mgr._resolve_vm_ha_route_targets(object(), _ha_spec(), ["10.0.0.0/8"])
+        vm_mgr._resolve_vm_ha_route_targets(cloud_client(), _ha_spec(), ["10.0.0.0/8"])
 
-    assert vm_mgr._find_ha_allocation_by_name(allocation_service, "missing") is None
+    assert (
+        vm_mgr._find_ha_allocation_by_name(
+            _allocation_cloud(monkeypatch, allocation_service), "missing"
+        )
+        is None
+    )
 
     expected = {
         "auth_timeout": 30.0,
@@ -3200,10 +3484,13 @@ def test_vm_ha_observation_requests_use_the_bounded_policy() -> None:
 
 def test_vm_ha_operation_sync_propagates_failure() -> None:
     vm_mgr = VMManager(project_id="project-1", region="eu-north1")
-    operation = SimpleNamespace(sync_wait=MagicMock(side_effect=OSError("operation failed")))
+    operation = SimpleNamespace(
+        id="operation-1", sync_wait=MagicMock(side_effect=OSError("operation failed"))
+    )
 
-    with pytest.raises(OSError, match="operation failed"):
-        vm_mgr._sync_vm_ha_operation(operation)
+    with pytest.raises(OperationUnavailable) as raised:
+        vm_mgr._sync_vm_ha_operation(issued(operation))
+    assert isinstance(raised.value.__cause__, OSError)
 
 
 def test_build_vm_ha_runtime_binding_rereads_exact_active_owner() -> None:
@@ -3214,42 +3501,24 @@ def test_build_vm_ha_runtime_binding_rereads_exact_active_owner() -> None:
     )
     vm_mgr._vm_ha_shared_allocation_id = "shared-private"
     vm_mgr._vm_ha_route_targets = _route_targets()
-    allocation = SimpleNamespace(
+    allocation = observed.allocation(
         id="shared-private",
-        status=SimpleNamespace(
-            state="ASSIGNED",
-            assignment=SimpleNamespace(
-                network_interface=SimpleNamespace(instance_id="compute-a", name="eth0"),
-                load_balancer=None,
-            ),
-        ),
+        family="ipv4_private",
+        state="ASSIGNED",
+        owner=("compute-a", "eth0"),
     )
 
-    def instance(name: str) -> SimpleNamespace:
+    def instance(name: str) -> ObservedInstance:
         suffix = "a" if name.endswith("-0") else "b"
-        return SimpleNamespace(
+        return observed.instance(
             id=f"compute-{suffix}",
-            spec=SimpleNamespace(
-                network_interfaces=[
-                    SimpleNamespace(
-                        name="eth0",
-                        ip_address=SimpleNamespace(allocation_id=f"primary-{suffix}"),
-                        aliases=(
-                            [SimpleNamespace(allocation_id="shared-private")]
-                            if suffix == "a"
-                            else []
-                        ),
-                    )
-                ]
-            ),
-            status=SimpleNamespace(
-                network_interfaces=[
-                    SimpleNamespace(
-                        ip_address=SimpleNamespace(
-                            address=f"10.0.0.{10 if suffix == 'a' else 11}/32"
-                        )
-                    )
-                ]
+            name=name,
+            interfaces=(
+                observed.nic(
+                    allocation_id=f"primary-{suffix}",
+                    address=f"10.0.0.{10 if suffix == 'a' else 11}/32",
+                    aliases=("shared-private",) if suffix == "a" else (),
+                ),
             ),
         )
 
@@ -3259,7 +3528,7 @@ def test_build_vm_ha_runtime_binding_rereads_exact_active_owner() -> None:
             vm_mgr, "_get_ha_instance_by_name", side_effect=lambda _, name: instance(name)
         ),
     ):
-        binding = vm_mgr._build_vm_ha_runtime_binding(object(), _ha_spec())
+        binding = vm_mgr._build_vm_ha_runtime_binding(cloud_client(), _ha_spec())
 
     assert binding.shared_allocation_id == "shared-private"
     assert [node.compute_id for node in binding.nodes] == ["compute-a", "compute-b"]
@@ -3274,38 +3543,24 @@ def test_build_vm_ha_runtime_binding_rejects_non_active_owner() -> None:
     )
     vm_mgr._vm_ha_shared_allocation_id = "shared-private"
     vm_mgr._vm_ha_route_targets = _route_targets()
-    allocation = SimpleNamespace(
+    allocation = observed.allocation(
         id="shared-private",
-        status=SimpleNamespace(
-            state="ASSIGNED",
-            assignment=SimpleNamespace(
-                network_interface=SimpleNamespace(instance_id="compute-b", name="eth0"),
-                load_balancer=None,
-            ),
-        ),
+        family="ipv4_private",
+        state="ASSIGNED",
+        owner=("compute-b", "eth0"),
     )
 
-    def instance(name: str) -> SimpleNamespace:
+    def instance(name: str) -> ObservedInstance:
         suffix = "a" if name.endswith("-0") else "b"
-        return SimpleNamespace(
+        return observed.instance(
             id=f"compute-{suffix}",
-            spec=SimpleNamespace(
-                network_interfaces=[
-                    SimpleNamespace(
-                        name="eth0",
-                        ip_address=SimpleNamespace(allocation_id=f"primary-{suffix}"),
-                        aliases=(
-                            [SimpleNamespace(allocation_id="shared-private")]
-                            if suffix == "a"
-                            else []
-                        ),
-                    )
-                ]
-            ),
-            status=SimpleNamespace(
-                network_interfaces=[
-                    SimpleNamespace(ip_address=SimpleNamespace(address="10.0.0.10/32"))
-                ]
+            name=name,
+            interfaces=(
+                observed.nic(
+                    allocation_id=f"primary-{suffix}",
+                    address="10.0.0.10/32",
+                    aliases=("shared-private",) if suffix == "a" else (),
+                ),
             ),
         )
 
@@ -3316,7 +3571,7 @@ def test_build_vm_ha_runtime_binding_rejects_non_active_owner() -> None:
         ),
         pytest.raises(RuntimeError, match="owner does not match the exact member NIC"),
     ):
-        vm_mgr._build_vm_ha_runtime_binding(object(), _ha_spec())
+        vm_mgr._build_vm_ha_runtime_binding(cloud_client(), _ha_spec())
 
 
 def test_build_vm_ha_runtime_binding_rejects_conflicting_passive_compute_owner() -> None:
@@ -3327,34 +3582,24 @@ def test_build_vm_ha_runtime_binding_rejects_conflicting_passive_compute_owner()
     )
     vm_mgr._vm_ha_shared_allocation_id = "shared-private"
     vm_mgr._vm_ha_route_targets = _route_targets()
-    allocation = SimpleNamespace(
+    allocation = observed.allocation(
         id="shared-private",
-        status=SimpleNamespace(
-            state="ASSIGNED",
-            assignment=SimpleNamespace(
-                network_interface=SimpleNamespace(instance_id="compute-a", name="eth0"),
-                load_balancer=None,
-            ),
-        ),
+        family="ipv4_private",
+        state="ASSIGNED",
+        owner=("compute-a", "eth0"),
     )
 
-    def instance(name: str) -> SimpleNamespace:
+    def instance(name: str) -> ObservedInstance:
         suffix = "a" if name.endswith("-0") else "b"
-        return SimpleNamespace(
+        return observed.instance(
             id=f"compute-{suffix}",
-            spec=SimpleNamespace(
-                network_interfaces=[
-                    SimpleNamespace(
-                        name="eth0",
-                        ip_address=SimpleNamespace(allocation_id=f"primary-{suffix}"),
-                        aliases=[SimpleNamespace(allocation_id="shared-private")],
-                    )
-                ]
-            ),
-            status=SimpleNamespace(
-                network_interfaces=[
-                    SimpleNamespace(ip_address=SimpleNamespace(address="10.0.0.10/32"))
-                ]
+            name=name,
+            interfaces=(
+                observed.nic(
+                    allocation_id=f"primary-{suffix}",
+                    address="10.0.0.10/32",
+                    aliases=("shared-private",),
+                ),
             ),
         )
 
@@ -3365,20 +3610,16 @@ def test_build_vm_ha_runtime_binding_rejects_conflicting_passive_compute_owner()
         ),
         pytest.raises(RuntimeError, match="passive Compute NIC conflicts"),
     ):
-        vm_mgr._build_vm_ha_runtime_binding(object(), _ha_spec())
+        vm_mgr._build_vm_ha_runtime_binding(cloud_client(), _ha_spec())
 
 
 def test_initial_vm_ha_attachment_rejects_existing_passive_owner_without_mutation() -> None:
     vm_mgr = VMManager(project_id="project-1", region="eu-north1")
-    allocation = SimpleNamespace(
+    allocation = observed.allocation(
         id="shared-private",
-        status=SimpleNamespace(
-            state="ASSIGNED",
-            assignment=SimpleNamespace(
-                network_interface=SimpleNamespace(instance_id="compute-b", name="eth0"),
-                load_balancer=None,
-            ),
-        ),
+        family="ipv4_private",
+        state="ASSIGNED",
+        owner=("compute-b", "eth0"),
     )
     setter = MagicMock()
 
@@ -3514,15 +3755,11 @@ def test_managed_reapply_retains_exact_promoted_owner_without_mutation(tmp_path)
     journal = VMHALifecycleJournal(store, state)
     vm_mgr.set_vm_ha_lifecycle_journal(journal)
     vm_mgr._vm_ha_effect_spec = _ha_spec()
-    allocation = SimpleNamespace(
+    allocation = observed.allocation(
         id="shared-private",
-        status=SimpleNamespace(
-            state="ASSIGNED",
-            assignment=SimpleNamespace(
-                network_interface=SimpleNamespace(instance_id="compute-b", name="eth0"),
-                load_balancer=None,
-            ),
-        ),
+        family="ipv4_private",
+        state="ASSIGNED",
+        owner=("compute-b", "eth0"),
     )
     setter = MagicMock()
 
@@ -3552,22 +3789,16 @@ def test_managed_reapply_retains_exact_promoted_owner_without_mutation(tmp_path)
     vm_mgr._vm_ha_shared_allocation_id = "shared-private"
     vm_mgr._vm_ha_route_targets = _route_targets()
 
-    def instance(name: str) -> SimpleNamespace:
+    def instance(name: str) -> ObservedInstance:
         suffix = "a" if name.endswith("-0") else "b"
-        aliases = [SimpleNamespace(allocation_id="shared-private")] if suffix == "b" else []
-        return SimpleNamespace(
+        return observed.instance(
             id=f"compute-{suffix}",
-            spec=SimpleNamespace(
-                network_interfaces=[SimpleNamespace(name="eth0", aliases=aliases)]
-            ),
-            status=SimpleNamespace(
-                network_interfaces=[
-                    SimpleNamespace(
-                        ip_address=SimpleNamespace(
-                            address=f"10.0.0.{10 if suffix == 'a' else 11}/32"
-                        )
-                    )
-                ]
+            name=name,
+            interfaces=(
+                observed.nic(
+                    address=f"10.0.0.{10 if suffix == 'a' else 11}/32",
+                    aliases=("shared-private",) if suffix == "b" else (),
+                ),
             ),
         )
 
@@ -3579,7 +3810,7 @@ def test_managed_reapply_retains_exact_promoted_owner_without_mutation(tmp_path)
             side_effect=lambda _, name: instance(name),
         ),
     ):
-        binding = vm_mgr._build_vm_ha_runtime_binding(object(), _ha_spec())
+        binding = vm_mgr._build_vm_ha_runtime_binding(cloud_client(), _ha_spec())
 
     assert [node.compute_id for node in binding.nodes] == ["compute-a", "compute-b"]
 
@@ -3592,7 +3823,7 @@ def test_managed_reapply_retains_exact_promoted_owner_without_mutation(tmp_path)
             side_effect=lambda _, name: instance(name),
         ),
     ):
-        resumed_binding = vm_mgr._build_vm_ha_runtime_binding(object(), _ha_spec())
+        resumed_binding = vm_mgr._build_vm_ha_runtime_binding(cloud_client(), _ha_spec())
 
     assert [node.compute_id for node in resumed_binding.nodes] == ["compute-a", "compute-b"]
 
@@ -3606,7 +3837,7 @@ def test_managed_reapply_retains_exact_promoted_owner_without_mutation(tmp_path)
         ),
         pytest.raises(RuntimeError, match="not exact on configured active"),
     ):
-        vm_mgr._build_vm_ha_runtime_binding(object(), _ha_spec())
+        vm_mgr._build_vm_ha_runtime_binding(cloud_client(), _ha_spec())
 
 
 def test_vm_ha_instance_allocations_use_independent_primary_ids() -> None:
@@ -3641,10 +3872,10 @@ def test_vm_ha_instance_allocations_use_independent_primary_ids() -> None:
         ) as per_node_private,
     ):
         vm_mgr._ensure_instance_allocations(
-            object(), object(), _ha_spec(), "gateway-0", 0, provisioning, [], {}
+            cloud_client(), _ha_spec(), "gateway-0", 0, provisioning, [], {}
         )
         vm_mgr._ensure_instance_allocations(
-            object(), object(), _ha_spec(), "gateway-1", 1, provisioning, [], {}
+            cloud_client(), _ha_spec(), "gateway-1", 1, provisioning, [], {}
         )
 
     assert vm_mgr._private_alloc_ids == {
@@ -3670,10 +3901,7 @@ def test_vm_ha_ensure_group_returns_binding_only_after_attachment_and_reread(tmp
         disk_block_bytes=4096,
         cloud_init="#cloud-config\n",
     )
-    active = SimpleNamespace(
-        id="compute-a",
-        spec=SimpleNamespace(network_interfaces=[SimpleNamespace(name="eth0")]),
-    )
+    active = observed.instance(id="compute-a")
     binding = SimpleNamespace(
         route_runtime_id="route-runtime",
         nebius_service_account_id="service-account-a",
@@ -3688,8 +3916,8 @@ def test_vm_ha_ensure_group_returns_binding_only_after_attachment_and_reread(tmp
         patch.object(vm_mgr, "_verify_vm_ha_transaction_preconditions"),
         patch.object(vm_mgr, "_begin_vm_ha_effect"),
         patch.object(vm_mgr, "_complete_vm_ha_effect"),
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
-        patch.object(vm_mgr, "_resolve_client_apis", return_value=(None, None, None, object())),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
+        patch.object(vm_mgr, "_optional_cloud", return_value=object()),
         patch.object(vm_mgr, "_discover_vm_ha_members", return_value={}),
         patch.object(vm_mgr, "verify_vm_ha_existing_identities"),
         patch.object(
@@ -3727,15 +3955,12 @@ def test_vm_ha_ensure_group_returns_binding_only_after_attachment_and_reread(tmp
 def test_vm_ha_attachment_failure_emits_no_runtime_binding(tmp_path) -> None:
     vm_mgr = VMManager(project_id="project-1", region="eu-north1")
     _install_vm_ha_journal(vm_mgr, tmp_path)
-    active = SimpleNamespace(
-        id="compute-a",
-        spec=SimpleNamespace(network_interfaces=[SimpleNamespace(name="eth0")]),
-    )
+    active = observed.instance(id="compute-a")
 
     with (
         patch.object(vm_mgr, "_verify_vm_ha_transaction_preconditions"),
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
-        patch.object(vm_mgr, "_resolve_client_apis", return_value=(None, None, None, object())),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
+        patch.object(vm_mgr, "_optional_cloud", return_value=object()),
         patch.object(vm_mgr, "_discover_existing_instances", return_value=[]),
         patch.object(
             vm_mgr,
@@ -3770,7 +3995,7 @@ def test_explicit_vm_ha_rejects_scaffold_fallback(tmp_path) -> None:
 
     with (
         patch.object(vm_mgr, "_verify_vm_ha_transaction_preconditions"),
-        patch.object(vm_mgr, "_build_sdk_client", return_value=None),
+        patch.object(vm_mgr, "_get_client", return_value=None),
         pytest.raises(RuntimeError, match="failed closed"),
     ):
         vm_mgr.ensure_group(_ha_spec())
@@ -3781,7 +4006,7 @@ def test_omitted_vm_ha_preserves_scaffold_return_shape() -> None:
     spec = _ha_spec()
     spec.vm_ha = None
 
-    with patch.object(vm_mgr, "_build_sdk_client", return_value=None):
+    with patch.object(vm_mgr, "_get_client", return_value=None):
         result = vm_mgr.ensure_group(spec)
 
     assert result == {}
@@ -3820,28 +4045,14 @@ def _former_allocation(
     alloc_id: str = "shared-private",
     name: str = "gateway-cluster-shared-private-ip",
 ):
-    assignment = (
-        SimpleNamespace(
-            network_interface=SimpleNamespace(
-                instance_id=owner_instance_id,
-                name=owner_nic_name,
-            ),
-            load_balancer=None,
-        )
-        if owner_instance_id is not None
-        else None
-    )
-    return SimpleNamespace(
+    """The generated Allocation message the SDK fake returns."""
+    return observed.allocation_message(
         id=alloc_id,
-        metadata=SimpleNamespace(id=alloc_id, name=name),
-        spec=SimpleNamespace(
-            ipv4_private=SimpleNamespace(subnet_id="subnet-1") if private else None,
-            ipv4_public=None if private else SimpleNamespace(subnet_id="subnet-1"),
-        ),
-        status=SimpleNamespace(
-            state="ASSIGNED" if owner_instance_id is not None else "ALLOCATED",
-            assignment=assignment,
-        ),
+        name=name,
+        family="ipv4_private" if private else "ipv4_public",
+        subnet_id="subnet-1",
+        state="ASSIGNED" if owner_instance_id is not None else "ALLOCATED",
+        owner=(owner_instance_id, owner_nic_name) if owner_instance_id is not None else None,
     )
 
 
@@ -3853,41 +4064,30 @@ def _former_member(
     alias_allocation_ids: tuple[str, ...] = (),
     compute_id: str | None = None,
     legacy_signature: bool = False,
-):
+) -> ObservedInstance:
     name = f"gateway-{index}"
-    return SimpleNamespace(
+    return observed.instance(
         id=compute_id or f"compute-{index}",
-        metadata=SimpleNamespace(id=compute_id or f"compute-{index}", name=name),
-        spec=SimpleNamespace(
-            cloud_init_user_data=(
-                f"#cloud-config\n# nebius-vpngw-vm-ha-provisioning-v1: {marker}\n"
-                if marker is not None
-                else (
-                    "#cloud-config\n"
-                    "write_files:\n"
-                    "  - path: /etc/ssh/ssh_host_vpngw_key\n"
-                    "    content: fixture\n"
-                    "            HostKey /etc/ssh/ssh_host_vpngw_key\n"
-                    if legacy_signature
-                    else "#cloud-config\n"
-                )
-            ),
-            network_interfaces=[
-                SimpleNamespace(
-                    name="eth0",
-                    ip_address=SimpleNamespace(allocation_id=allocation_id),
-                    aliases=[
-                        SimpleNamespace(allocation_id=alias_id) for alias_id in alias_allocation_ids
-                    ],
-                )
-            ],
+        name=name,
+        user_data=(
+            f"#cloud-config\n# nebius-vpngw-vm-ha-provisioning-v1: {marker}\n"
+            if marker is not None
+            else (
+                "#cloud-config\n"
+                "write_files:\n"
+                "  - path: /etc/ssh/ssh_host_vpngw_key\n"
+                "    content: fixture\n"
+                "            HostKey /etc/ssh/ssh_host_vpngw_key\n"
+                if legacy_signature
+                else "#cloud-config\n"
+            )
         ),
-        status=SimpleNamespace(
-            network_interfaces=[
-                SimpleNamespace(
-                    public_ip_address=SimpleNamespace(address=f"203.0.113.{10 + index}/32")
-                )
-            ]
+        interfaces=(
+            observed.nic(
+                allocation_id=allocation_id,
+                aliases=alias_allocation_ids,
+                public_address=f"203.0.113.{10 + index}/32",
+            ),
         ),
     )
 
@@ -3990,9 +4190,7 @@ def test_vm_ha_enrollment_cloud_init_persists_exact_member_identity() -> None:
     marker = render_provisioning_marker(spec, 0)
 
     rendered = VMManager._render_gateway_ssh_enrollment_cloud_init(base, identity, marker)
-    parsed = parse_provisioning_marker(
-        SimpleNamespace(spec=SimpleNamespace(cloud_init_user_data=rendered))
-    )
+    parsed = parse_provisioning_marker(observed.instance(user_data=rendered))
 
     assert parsed is not None
     assert parsed["cluster_id"] == "cluster"
@@ -4043,7 +4241,7 @@ def test_product_cloud_init_recovers_exact_legacy_host_key_entry() -> None:
         "runcmd:\n"
         f"  - echo 'HostKey {LEGACY_VM_HA_SSH_HOST_KEY_PATH}'\n"
     )
-    instance = SimpleNamespace(spec=SimpleNamespace(cloud_init_user_data=cloud_init))
+    instance = observed.instance(user_data=cloud_init)
 
     assert recover_product_host_key(instance, path=LEGACY_VM_HA_SSH_HOST_KEY_PATH) == private_key
 
@@ -4062,7 +4260,7 @@ def test_product_cloud_init_recovery_rejects_duplicate_yaml_keys() -> None:
         "runcmd:\n"
         f"  - echo 'HostKey {path}'\n"
     )
-    instance = SimpleNamespace(spec=SimpleNamespace(cloud_init_user_data=cloud_init))
+    instance = observed.instance(user_data=cloud_init)
 
     with pytest.raises(RuntimeError, match="duplicate key"):
         recover_product_host_key(instance, path=path)
@@ -4072,20 +4270,12 @@ def test_current_product_marker_binds_exact_compute_member_for_ssh_recovery() ->
     spec = _ha_spec()
     marker = render_provisioning_marker(spec, 0)
     cloud_init = f"#cloud-config\n# nebius-vpngw-vm-ha-provisioning-v1: {marker}\n"
-    instance = SimpleNamespace(
+    instance = observed.instance(
         id="compute-0",
-        metadata=SimpleNamespace(
-            id="compute-0",
-            name="gateway-0",
-            parent_id="project-1",
-            resource_version="7",
-        ),
-        spec=SimpleNamespace(cloud_init_user_data=cloud_init),
-        status=SimpleNamespace(
-            network_interfaces=[
-                SimpleNamespace(public_ip_address=SimpleNamespace(address="203.0.113.10/32"))
-            ]
-        ),
+        name="gateway-0",
+        resource_version=7,
+        user_data=cloud_init,
+        interfaces=(observed.nic(public_address="203.0.113.10/32"),),
     )
 
     provenance = VMManager(
@@ -4157,9 +4347,7 @@ def test_current_product_marker_binds_exact_compute_member_for_ssh_recovery() ->
 
 def test_vm_ha_ssh_compute_reread_uses_bounded_request_policy() -> None:
     vm_mgr = VMManager(project_id="project-1", region="eu-north1")
-    response = SimpleNamespace(
-        metadata=SimpleNamespace(id="compute-0", name="gateway-0", parent_id="project-1")
-    )
+    response = observed.instance_message(id="compute-0", name="gateway-0", user_data="private")
     operation = SimpleNamespace(wait=MagicMock(return_value=response))
     service = SimpleNamespace(get=MagicMock(return_value=operation))
 
@@ -4169,9 +4357,10 @@ def test_vm_ha_ssh_compute_reread_uses_bounded_request_policy() -> None:
             return_value=service,
         ),
     ):
-        result = vm_mgr._get_vm_by_id_for_vm_ha_preflight(object(), "compute-0")
+        result = vm_mgr._get_vm_by_id_for_vm_ha_preflight(cloud_client(), "compute-0")
 
-    assert result is response
+    assert result == observations.instance(response)
+    assert result.user_data is not None and result.user_data.reveal() == "private"
     assert service.get.call_args.kwargs == {
         "timeout": 10.0,
         "auth_timeout": 10.0,
@@ -4190,32 +4379,23 @@ def test_malformed_compute_read_preserves_unknown_without_identity_drift():
         patch("nebius.api.nebius.compute.v1.InstanceServiceClient", return_value=service),
         pytest.raises(AuthorityUnavailable) as caught,
     ):
-        manager._get_vm_by_id_for_vm_ha_preflight(object(), "compute-0")
+        manager._get_vm_by_id_for_vm_ha_preflight(cloud_client(), "compute-0")
     assert caught.value.first.reasons == ("compute-response-incomplete",)
     assert not caught.value.retryable and operation.wait.call_count == 1
 
 
 @pytest.mark.parametrize("revision", ["7", "8"])
 def test_transient_reread_rechecks_exact_identity_before_admitting_ssh(revision):
-    from copy import deepcopy
-
     spec = _ha_spec()
     marker = render_provisioning_marker(spec, 0)
-    expected = SimpleNamespace(
-        metadata=SimpleNamespace(
-            id="compute-0", name="gateway-0", parent_id="project-1", resource_version="7"
-        ),
-        spec=SimpleNamespace(
-            cloud_init_user_data=f"#cloud-config\n# nebius-vpngw-vm-ha-provisioning-v1: {marker}\n"
-        ),
-        status=SimpleNamespace(
-            network_interfaces=[
-                SimpleNamespace(public_ip_address=SimpleNamespace(address="203.0.113.10/32"))
-            ]
-        ),
+    fields = dict(
+        id="compute-0",
+        name="gateway-0",
+        user_data=f"#cloud-config\n# nebius-vpngw-vm-ha-provisioning-v1: {marker}\n",
+        interfaces=(observed.nic(public_address="203.0.113.10/32"),),
     )
-    fresh = deepcopy(expected)
-    fresh.metadata.resource_version = revision
+    expected = observed.instance(resource_version=7, **fields)
+    fresh = observed.instance_message(resource_version=int(revision), **fields)
     manager = VMManager(project_id="project-1", region="eu-north1")
     manager._vm_ha_ssh_preflight_snapshot = {"gateway-0": (expected, "203.0.113.10")}
     service = SimpleNamespace(
@@ -4224,15 +4404,29 @@ def test_transient_reread_rechecks_exact_identity_before_admitting_ssh(revision)
         )
     )
     with (
-        patch.object(manager, "_build_sdk_client", return_value=object()),
+        patch.object(manager, "_get_client", return_value=cloud_client()),
         patch("nebius.api.nebius.compute.v1.InstanceServiceClient", return_value=service),
     ):
         check = manager.vm_ha_ssh_trust_bindings(spec, retained_hosts={"gateway-0"})["gateway-0"]
         if revision == "7":
             check()
         else:
-            with pytest.raises(RuntimeError, match="evidence changed"):
-                check()
+            from nebius_vpngw.deploy.apply_diagnostics import SSHBootstrapConflict
+            from nebius_vpngw.deploy.recovery import Invocation, advice
+
+            policy = SimpleNamespace(assert_current=Mock())
+            manager.set_ssh_policy(policy)
+            policy.assert_current.side_effect = check
+            with (
+                patch("time.sleep"),
+                patch("subprocess.run") as ssh,
+                pytest.raises(SSHBootstrapConflict, match="evidence changed") as raised,
+            ):
+                manager.check_vm_health("gateway-0", "203.0.113.10")
+            ssh.assert_not_called()
+            report = advice(Invocation("apply", structured=True), raised.value)
+            assert report.reason_code == "ssh-bootstrap-conflict"
+            assert "gateway-0" not in str(raised.value)
     assert service.get.call_count == 2
 
 
@@ -4272,7 +4466,7 @@ def test_ssh_compute_observation_failure_is_not_reported_as_identity_drift(error
         package_step("package-admission"),
         package_step("inspect-predecessor"),
     ):
-        manager._get_vm_by_id_for_vm_ha_preflight(object(), "compute-0")
+        manager._get_vm_by_id_for_vm_ha_preflight(cloud_client(), "compute-0")
         pytest.fail("Missing Compute authority must stop before SSH or guest work")
 
     failure = first_failure(caught.value)
@@ -4280,7 +4474,11 @@ def test_ssh_compute_observation_failure_is_not_reported_as_identity_drift(error
     assert failure.phase == "verify-ssh-authority"
     assert failure.predicate == "compute-observation-unavailable"
     assert failure.reasons == (reason,)
-    assert caught.value.__cause__ is error
+    if error is None or isinstance(error, TimeoutError):
+        assert caught.value.__cause__ is error
+    else:
+        assert isinstance(caught.value.__cause__, NebiusReadUnavailable)
+        assert caught.value.__cause__.__cause__ is error
     report = ApplyReport(started=True)
     report.failed(caught.value)
     assert report.mapping()["failure"] == failure.mapping()
@@ -4318,7 +4516,7 @@ def test_retained_ordinary_members_are_adopted_from_exact_lifecycle_and_runtime_
     identities = {f"gateway-{index}": _legacy_identity(index) for index in range(2)}
 
     with (
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
         patch.object(
             vm_mgr,
             "_get_vm_by_name_for_vm_ha_preflight",
@@ -4371,7 +4569,7 @@ def test_retained_lifecycle_rejects_shared_allocation_as_primary_and_alias() -> 
     identities = {f"gateway-{index}": _legacy_identity(index) for index in range(2)}
 
     with (
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
         patch.object(
             vm_mgr,
             "_get_vm_by_name_for_vm_ha_preflight",
@@ -4401,7 +4599,7 @@ def test_retained_lifecycle_compute_identity_mismatch_fails_closed() -> None:
     )
 
     with (
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
         patch.object(
             vm_mgr,
             "_get_vm_by_name_for_vm_ha_preflight",
@@ -4434,7 +4632,7 @@ def test_removal_lifecycle_transition_rejects_stale_active_reversal() -> None:
     identities = {f"gateway-{index}": _legacy_identity(index) for index in range(2)}
 
     with (
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
         patch.object(
             vm_mgr,
             "_get_vm_by_name_for_vm_ha_preflight",
@@ -4477,7 +4675,7 @@ def test_ordinary_compute_without_ha_provenance_does_not_list_allocations() -> N
     service = _FormerAllocationService([])
 
     with (
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
         patch.object(
             vm_mgr,
             "_get_vm_by_name_for_vm_ha_preflight",
@@ -4510,7 +4708,7 @@ def test_pre_marker_vm_ha_uses_exact_runtime_allocation_without_list_authority()
     identities = {f"gateway-{index}": _legacy_identity(index) for index in range(2)}
 
     with (
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
         patch.object(
             vm_mgr,
             "_get_vm_by_name_for_vm_ha_preflight",
@@ -4550,7 +4748,7 @@ def test_unmarked_retained_vm_ha_uses_runtime_first_then_exact_allocation_get() 
     identities = {f"gateway-{index}": _legacy_identity(index) for index in range(2)}
 
     with (
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
         patch.object(
             vm_mgr,
             "_get_vm_by_name_for_vm_ha_preflight",
@@ -4595,7 +4793,7 @@ def test_unmarked_two_ordinary_runtimes_need_no_vpc_read_or_teardown_evidence() 
     identities = {f"gateway-{index}": None for index in range(2)}
 
     with (
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
         patch.object(
             vm_mgr,
             "_get_vm_by_name_for_vm_ha_preflight",
@@ -4632,7 +4830,7 @@ def test_unmarked_one_sided_runtime_ha_fails_closed_before_vpc_read() -> None:
     members = {f"gateway-{index}": _former_member(index=index, marker=None) for index in range(2)}
 
     with (
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
         patch.object(
             vm_mgr,
             "_get_vm_by_name_for_vm_ha_preflight",
@@ -4670,7 +4868,7 @@ def test_pre_marker_vm_ha_requires_complete_exact_pinned_runtime_identity() -> N
     }
 
     with (
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
         patch.object(
             vm_mgr,
             "_get_vm_by_name_for_vm_ha_preflight",
@@ -4698,7 +4896,7 @@ def test_partial_pre_marker_vm_ha_signature_fails_closed() -> None:
     }
 
     with (
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
         patch.object(
             vm_mgr,
             "_get_vm_by_name_for_vm_ha_preflight",
@@ -4726,7 +4924,7 @@ def test_name_collision_and_two_ordinary_vms_do_not_infer_former_vm_ha() -> None
     }
 
     with (
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
         patch.object(
             vm_mgr,
             "_get_vm_by_name_for_vm_ha_preflight",
@@ -4752,7 +4950,7 @@ def test_mismatched_member_marker_does_not_infer_former_vm_ha() -> None:
     members["gateway-1"] = _former_member(index=1, marker=mismatched)
 
     with (
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
         patch.object(
             vm_mgr,
             "_get_vm_by_name_for_vm_ha_preflight",
@@ -4775,7 +4973,7 @@ def test_ambiguous_allocation_names_do_not_infer_former_vm_ha() -> None:
     service = _FormerAllocationService([allocation, other])
 
     with (
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
         patch.object(
             vm_mgr,
             "_get_vm_by_name_for_vm_ha_preflight",
@@ -4794,7 +4992,7 @@ def test_incomplete_member_set_does_not_infer_former_vm_ha() -> None:
     service = _FormerAllocationService([allocation])
 
     with (
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
         patch.object(
             vm_mgr,
             "_get_vm_by_name_for_vm_ha_preflight",
@@ -4822,7 +5020,7 @@ def test_non_authoritative_allocation_evidence_remains_ordinary_non_ha(allocatio
     service = _FormerAllocationService([allocation])
 
     with (
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
         patch.object(
             vm_mgr,
             "_get_vm_by_name_for_vm_ha_preflight",
@@ -4845,7 +5043,7 @@ def test_unattached_private_allocation_does_not_infer_former_vm_ha() -> None:
     service = _FormerAllocationService([allocation])
 
     with (
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
         patch.object(
             vm_mgr,
             "_get_vm_by_name_for_vm_ha_preflight",
@@ -4866,7 +5064,7 @@ def test_former_vm_ha_discovery_requires_coherent_allocation_and_member_records(
     service = _FormerAllocationService([allocation])
 
     with (
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
         patch.object(
             vm_mgr,
             "_get_vm_by_name_for_vm_ha_preflight",
@@ -4907,7 +5105,7 @@ def test_former_vm_ha_discovery_reads_later_allocation_pages() -> None:
     service = PagedService([allocation])
 
     with (
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
         patch.object(
             vm_mgr,
             "_get_vm_by_name_for_vm_ha_preflight",
@@ -4931,7 +5129,7 @@ def test_former_vm_ha_identity_drift_blocks_teardown_after_classification() -> N
     current_members = dict(members)
 
     with (
-        patch.object(vm_mgr, "_build_sdk_client", return_value=object()),
+        patch.object(vm_mgr, "_get_client", return_value=cloud_client()),
         patch.object(
             vm_mgr,
             "_get_vm_by_name_for_vm_ha_preflight",
@@ -4969,12 +5167,8 @@ def test_retained_ordinary_origin_uses_current_product_host_key_path(monkeypatch
 
 @pytest.mark.parametrize("late", [False, True])
 def test_member_discovery_shares_parent_observation_deadline(late):
-    from nebius_vpngw.deploy.vm_ha_cloud import vm_ha_observation_budget
-
     manager = VMManager(project_id="project-1", region="eu-north1")
-    response = SimpleNamespace(
-        metadata=SimpleNamespace(id="compute-0", name="gateway-0", parent_id="project-1")
-    )
+    response = observed.instance_message(id="compute-0", name="gateway-0")
     now = [0.0]
 
     def wait():
@@ -4988,12 +5182,12 @@ def test_member_discovery_shares_parent_observation_deadline(late):
                 pytest.raises(RuntimeError, match="could not be classified"),
                 vm_ha_observation_budget(seconds=1, clock=lambda: now[0]),
             ):
-                manager._get_vm_by_name_for_vm_ha_preflight(object(), "gateway-0")
+                manager._get_vm_by_name_for_vm_ha_preflight(cloud_client(), "gateway-0")
         else:
             with vm_ha_observation_budget(seconds=1, clock=lambda: now[0]):
-                assert (
-                    manager._get_vm_by_name_for_vm_ha_preflight(object(), "gateway-0") is response
-                )
+                assert manager._get_vm_by_name_for_vm_ha_preflight(
+                    cloud_client(), "gateway-0"
+                ) == observations.instance(response)
     assert service.get_by_name.call_args.kwargs == {
         "timeout": 0.8,
         "auth_timeout": 0.8,
@@ -5004,8 +5198,6 @@ def test_member_discovery_shares_parent_observation_deadline(late):
 
 @pytest.mark.parametrize("late", [False, True])
 def test_identity_probe_shares_remaining_observation_deadline(late):
-    from nebius_vpngw.deploy.vm_ha_cloud import vm_ha_observation_budget
-
     manager = VMManager(project_id="project-1", region="eu-north1")
     now = [0.0]
 
@@ -5044,18 +5236,12 @@ def test_current_marker_binding_follows_exact_lifecycle_journal_updates():
 
     spec = _ha_spec()
     marker = render_provisioning_marker(spec, 0)
-    instance = SimpleNamespace(
-        metadata=SimpleNamespace(
-            id="compute-0", name="gateway-0", parent_id="project-1", resource_version="8"
-        ),
-        spec=SimpleNamespace(
-            cloud_init_user_data=f"#cloud-config\n# nebius-vpngw-vm-ha-provisioning-v1: {marker}\n"
-        ),
-        status=SimpleNamespace(
-            network_interfaces=[
-                SimpleNamespace(public_ip_address=SimpleNamespace(address="203.0.113.10/32"))
-            ]
-        ),
+    instance = observed.instance(
+        id="compute-0",
+        name="gateway-0",
+        resource_version=8,
+        user_data=f"#cloud-config\n# nebius-vpngw-vm-ha-provisioning-v1: {marker}\n",
+        interfaces=(observed.nic(public_address="203.0.113.10/32"),),
     )
     members = [
         SimpleNamespace(
@@ -5079,7 +5265,7 @@ def test_current_marker_binding_follows_exact_lifecycle_journal_updates():
     manager = VMManager(project_id="project-1", region="eu-north1")
     manager._vm_ha_ssh_preflight_snapshot = {"gateway-0": (instance, "203.0.113.10")}
     with (
-        patch.object(manager, "_build_sdk_client", return_value=object()),
+        patch.object(manager, "_get_client", return_value=cloud_client()),
         patch.object(manager, "_get_vm_by_id_for_vm_ha_preflight", return_value=instance) as read,
     ):
         binding = manager.vm_ha_ssh_trust_bindings(
@@ -5094,7 +5280,7 @@ def test_current_marker_binding_follows_exact_lifecycle_journal_updates():
         assert first.assert_current.call_count == 1
         assert current.assert_current.call_count == 1
         # A copied valid marker/address cannot admit a replacement Compute ID.
-        instance.metadata.id = "replacement"
+        instance = replace(instance, id="replacement")
         manager._vm_ha_ssh_preflight_snapshot = {"gateway-0": (instance, "203.0.113.10")}
         replacement = manager.vm_ha_ssh_trust_bindings(
             spec,

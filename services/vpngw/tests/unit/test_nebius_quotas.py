@@ -15,6 +15,7 @@ import pytest
 from nebius.aio.service_error import RequestError, RequestStatusExtended
 from nebius.api.nebius.common.v1 import ResourceMetadata
 from nebius.api.nebius.quotas import v1 as quotas
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy import ordinary_route_quota
 from nebius_vpngw.deploy.apply_diagnostics import first_failure
@@ -102,7 +103,7 @@ def plan(tables: int, routes: int) -> dict:
 def review(tables: int = 2, routes: int = 6, **kwargs: Any) -> Any:
     return ordinary_route_quota.review(
         plan(tables, routes),
-        sdk=object(),
+        services=cloud_client(),
         tenant_id=TENANT,
         project_id=PROJECT,
         region=REGION,
@@ -139,6 +140,8 @@ def test_the_read_asks_for_the_tenant_and_the_project_allowance_by_name_and_regi
         {"name": "vpc.subnet.count"},
         {"region": "eu-north1"},
         {"parent": "tenant-b"},
+        {"parent": ""},
+        {"id": ""},
     ],
 )
 def test_an_allowance_with_another_identity_is_not_trusted(fake, mistake):
@@ -149,6 +152,8 @@ def test_an_allowance_with_another_identity_is_not_trusted(fake, mistake):
         usage=1,
         region=mistake.get("region", REGION),
     )
+    if "id" in mistake:
+        wrong.metadata.id = mistake["id"]
     fake.table[(TENANT, TABLES)] = wrong
 
     with pytest.raises(NebiusIdentityError):
@@ -318,7 +323,7 @@ def test_a_missing_tenant_or_region_reads_nothing(fake, scope):
     lab_tenant(fake)
     kwargs = {"tenant_id": TENANT, "project_id": PROJECT, "region": REGION, **scope}
 
-    quota = ordinary_route_quota.review(plan(2, 6), sdk=object(), **kwargs)
+    quota = ordinary_route_quota.review(plan(2, 6), services=cloud_client(), **kwargs)
 
     assert fake.requests == []
     assert quota.blocked() is None
@@ -337,7 +342,7 @@ def test_only_what_the_plan_creates_is_read_and_counted(fake):
     assert [request[1] for request in fake.requests] == [ROUTES, ROUTES]
     assert (
         ordinary_route_quota.review(
-            plan(0, 0), sdk=object(), tenant_id=TENANT, project_id=PROJECT, region=REGION
+            plan(0, 0), services=cloud_client(), tenant_id=TENANT, project_id=PROJECT, region=REGION
         )
         is None
     )
@@ -369,7 +374,7 @@ def test_a_replacement_delete_frees_its_route_before_the_create(fake):
     assert ordinary_route_quota.needed(plan) == {"CreateRouteRequest": 0}
     assert (
         ordinary_route_quota.review(
-            plan, sdk=object(), tenant_id=TENANT, project_id=PROJECT, region=REGION
+            plan, services=cloud_client(), tenant_id=TENANT, project_id=PROJECT, region=REGION
         )
         is None
     )
@@ -377,7 +382,7 @@ def test_a_replacement_delete_frees_its_route_before_the_create(fake):
     # One more creation than the replacement frees does not fit.
     plan["requests"]["create-r2"] = {"type": "CreateRouteRequest", "replaces": None}
     quota = ordinary_route_quota.review(
-        plan, sdk=object(), tenant_id=TENANT, project_id=PROJECT, region=REGION
+        plan, services=cloud_client(), tenant_id=TENANT, project_id=PROJECT, region=REGION
     )
     assert [(item.noun, item.needed) for item in quota.items] == [("routes", 1)]
     assert first_failure(quota.blocked()).predicate == "route-quota"

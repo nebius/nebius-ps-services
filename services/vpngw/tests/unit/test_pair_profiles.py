@@ -11,6 +11,7 @@ from typer.testing import CliRunner
 
 from nebius_vpngw import pair_apply, pair_cli, pair_config
 from nebius_vpngw.cli import app
+from nebius_vpngw.nebius.errors import NebiusCredentialError
 
 
 def create(directory, **profiles):
@@ -202,7 +203,7 @@ def test_missing_explicit_profile_fails_through_standard_auth_owner(tmp_path, mo
     from nebius.aio.cli_config import Config, ConfigError
     from nebius.sdk import SDK
 
-    from nebius_vpngw.nebius_auth import build_operator_sdk_client
+    from nebius_vpngw.nebius.sdk import build_operator_sdk_client
 
     assert SDK  # Load SDK annotations before substituting only its config-file location.
 
@@ -220,5 +221,6 @@ def test_missing_explicit_profile_fails_through_standard_auth_owner(tmp_path, mo
     monkeypatch.setattr(
         "nebius.aio.cli_config.Config", lambda **kw: Config(config_file=config_file, **kw)
     )
-    with pytest.raises(ConfigError, match="profile"):
+    with pytest.raises(NebiusCredentialError) as caught:
         build_operator_sdk_client(explicit_token=selected.get("NEBIUS_IAM_TOKEN"))
+    assert isinstance(caught.value.__cause__, ConfigError)

@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-import typing as t
 from dataclasses import dataclass
 from enum import Enum
+
+from ..nebius.observations import ObservedDisk, ObservedInstance
 
 
 class ChangeType(Enum):
@@ -22,7 +23,7 @@ class VMSpec:
     cores: int | None
     memory_gb: int | None
     disk_boot_image: str
-    disk_type: str
+    disk_type: str | int
     disk_gb: int | float
     disk_block_bytes: int
     num_nics: int
@@ -47,30 +48,32 @@ class VMSpec:
         )
 
     @classmethod
-    def from_live_vm(cls, vm_obj: t.Any, disk_obj: t.Any, *, image_family: str) -> VMSpec:
-        """Extract VMSpec from live Nebius VM and disk objects.
+    def from_live_vm(
+        cls, vm_obj: ObservedInstance, disk_obj: ObservedDisk, *, image_family: str
+    ) -> VMSpec:
+        """Extract VMSpec from live Nebius VM and disk observations.
 
         Args:
-            vm_obj: Live VM instance object from Nebius API
-            disk_obj: Live boot disk object from Nebius API
+            vm_obj: Observed Compute instance
+            disk_obj: Observed boot disk
 
         Returns:
             VMSpec normalized from live resources
         """
-        resources = getattr(getattr(vm_obj, "spec", None), "resources", None)
-        platform = str(getattr(resources, "platform", "") or "")
-        preset = getattr(resources, "preset", None)
-        cores = getattr(resources, "cores", None)
-        memory_gb = getattr(resources, "memory_gb", None)
-        disk_spec = getattr(disk_obj, "spec", None)
-        status = getattr(disk_obj, "status", None)
-        disk_type = getattr(disk_spec, "type", None)
-        size_bytes = getattr(status, "size_bytes", None)
-        disk_block_bytes = getattr(status, "block_size_bytes", None)
-        source_image_id = str(getattr(status, "source_image_id", "") or "")
-        network_interfaces = list(
-            getattr(getattr(vm_obj, "spec", None), "network_interfaces", []) or []
+        platform = vm_obj.platform
+        preset = vm_obj.preset
+        cores = vm_obj.legacy_cores
+        memory_gb = vm_obj.legacy_memory_gb
+        # The comparison historically received the generated enum's number
+        # and normalized it through ``_normalize_disk_type``'s numeric map.
+        # A number this SDK does not name arrives as its decimal text.
+        disk_type: str | int = _DISK_TYPE_NUMBERS.get(
+            disk_obj.type, int(disk_obj.type) if disk_obj.type.isdecimal() else 0
         )
+        size_bytes = disk_obj.size_bytes
+        disk_block_bytes = disk_obj.block_size_bytes
+        source_image_id = disk_obj.source_image_id
+        network_interfaces = vm_obj.interfaces
         if (
             not platform
             or disk_type is None
@@ -103,6 +106,16 @@ class VMSpec:
             num_nics=num_nics,
             source_image_id=source_image_id,
         )
+
+
+# Provider disk type names and their generated enum numbers (compute v1).
+_DISK_TYPE_NUMBERS = {
+    "UNSPECIFIED": 0,
+    "NETWORK_SSD": 1,
+    "NETWORK_HDD": 2,
+    "NETWORK_SSD_NON_REPLICATED": 3,
+    "NETWORK_SSD_IO_M3": 4,
+}
 
 
 @dataclass

@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..apply_approval import digest
+from ..nebius import compute_requests
 from . import security_group_apply as attachments
 from .apply_plan import CommandPlan, Progress
 from .operator_guest import publish, read_file
@@ -21,20 +22,20 @@ SCHEMA = "nebius-vpngw.attachment-settlement.v1"
 
 
 def admit_uncertain(manager, journal, member, record) -> None:
-    from nebius.api.nebius.compute.v1 import SecurityGroup
 
-    from .ordinary_route_conversion import readback_matches
-    from .replacement_cloud import message_digest, restore_compute_update
-    from .vm_ha_cloud import clone_nebius_sdk_message
+    from ..nebius.prepared import readback_matches
+    from .replacement_cloud import restore_compute_update
 
-    current = Cloud(manager._get_client(), journal).get_instance(member["compute_id"])
+    current = Cloud(manager._get_client(), journal).get_instance(
+        member["compute_id"], retain_source=True
+    )
     requested = restore_compute_update(record, current)
     continuity = journal.state["transaction"].get("owner_continuity")
     if continuity is not None and continuity["compute_id"] == member["compute_id"]:
         if (
-            str(requested.metadata.resource_version) != continuity["before_revision"]
-            or message_digest(requested.spec) != continuity["after_spec"]
-            or (str(current.metadata.resource_version), message_digest(current.spec))
+            str(requested.facts.resource_version) != continuity["before_revision"]
+            or requested.facts.spec_sha256 != continuity["after_spec"]
+            or (str(current.resource_version), current.fingerprint.spec_sha256)
             not in {
                 (continuity["before_revision"], continuity["before_spec"]),
                 (continuity["after_revision"], continuity["after_spec"]),
@@ -44,21 +45,14 @@ def admit_uncertain(manager, journal, member, record) -> None:
                 "Uncertain attachment owner lost its exact prepared revision and spec",
                 code="predecessor-infrastructure-changed",
             )
-    if current.metadata.resource_version > requested.metadata.resource_version and readback_matches(
+    if current.resource_version > requested.facts.resource_version and readback_matches(
         current, requested
     ):
         return
-    before = clone_nebius_sdk_message(requested)
-    interfaces = list(before.spec.network_interfaces)
     prior = {item["name"]: item["explicit_ids"] for item in member["before"]}
-    for interface in interfaces:
-        interface.security_groups = [
-            SecurityGroup(id=identifier) for identifier in prior[interface.name]
-        ]
-    before.spec.network_interfaces = interfaces
-    if (
-        current.metadata.resource_version != before.metadata.resource_version
-        or not readback_matches(current, before)
+    before = compute_requests.with_interface_groups(requested, prior)
+    if current.resource_version != before.facts.resource_version or not readback_matches(
+        current, before
     ):
         raise ReplanRejected(
             "Uncertain attachment request has unrelated Compute drift",

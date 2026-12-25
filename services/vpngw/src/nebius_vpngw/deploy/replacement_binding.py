@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..nebius_pagination import collect_nebius_pages, nebius_resource_id
+from ..nebius.observations import ObservedInstance
+from ..nebius.services import CloudServices
 from .replacement_cloud import LOGICAL_LABEL, ROLE_LABEL, TRANSACTION_LABEL
 
 
@@ -12,34 +13,28 @@ class ReplacementPending(RuntimeError):
     """A pending logical binding must never fall back to a configured address."""
 
 
-def admit(instance: Any, logical_name: str) -> None:
-    labels = dict(getattr(instance.metadata, "labels", {}) or {})
+def admit(instance: ObservedInstance, logical_name: str) -> None:
+    labels = dict(instance.labels)
     operation = labels.get(TRANSACTION_LABEL)
     if not operation:
         return
     if (
         labels.get(LOGICAL_LABEL) != logical_name
         or labels.get(ROLE_LABEL) != "active"
-        or instance.metadata.name != logical_name
+        or instance.name != logical_name
     ):
         raise ReplacementPending(
             "Gateway replacement is pending; preserve resources and use apply --resume-replacement PATH"
         )
 
 
-def admit_absence(sdk: Any, project: str, logical_name: str) -> None:
+def admit_absence(services: CloudServices, project: str, logical_name: str) -> None:
     """A rename gap must never be mistaken for authorization to create a VM."""
-    from nebius.api.nebius.compute.v1 import InstanceServiceClient, ListInstancesRequest
-
-    instances: Any = collect_nebius_pages(
-        lambda token: InstanceServiceClient(sdk).list(
-            ListInstancesRequest(parent_id=project, page_token=token, page_size=100)
-        ),
-        context="Replacement logical member",
-        item_identity=nebius_resource_id,
+    instances = services.compute.list_instances(
+        project_id=project, page_size=100, list_context="Replacement logical member"
     )
     for instance in instances:
-        if instance.metadata.labels.get(LOGICAL_LABEL) == logical_name:
+        if dict(instance.labels).get(LOGICAL_LABEL) == logical_name:
             # Even an active member under a different physical name is not an
             # absent gateway. The committed binding must first be repaired.
             raise ReplacementPending(
@@ -55,13 +50,13 @@ def require_idle(local: dict, plan: Any) -> None:
     if not project:
         raise RuntimeError("Gateway operations require project_id for exact replacement admission")
     with VMManager(project_id=project, region=plan.gateway_group.region) as manager:
-        sdk = manager._get_client()
-        if sdk is None:
+        services = manager._get_client()
+        if services is None:
             raise RuntimeError(
                 "Gateway replacement admission requires authoritative Compute discovery"
             )
         for instance in plan.iter_instance_configs():
-            current = manager._get_vm_by_name(sdk, instance.hostname)
+            current = manager._get_vm_by_name(services, instance.hostname)
             if current is None:
                 raise RuntimeError(
                     "Configured gateway is absent; no SSH address fallback is permitted"

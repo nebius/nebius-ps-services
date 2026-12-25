@@ -43,22 +43,20 @@ def select(discovery: Discovery, provisioning: dict) -> tuple[dict, dict]:
     )
     prefixes = set(observation["policy"].excluded_prefixes)
     for recipe in recipes:
-        request = recipe.template()
+        request = recipe.template().facts
         if recipe.type == "UpdatePoolRequest":
-            prefixes.update(item.cidr for item in request.spec.cidrs)
+            prefixes.update(request.cidrs)
         elif recipe.type == "CreateSubnetRequest":
-            if request.spec.network_id != infrastructure["network_id"]:
+            if request.network_id != infrastructure["network_id"]:
                 raise RuntimeError("Provisioning subnet crossed route VPC authority")
-            prefixes.update(
-                item.cidr for pool in request.spec.ipv4_private_pools.pools for item in pool.cidrs
-            )
+            prefixes.update(request.cidrs)
         elif recipe.type == "UpdateSubnetRequest":
             # The provisioning owner only attaches its exclusive gateway subnet.
             # Workload subnet conversion remains the route owner's separate effect.
-            identifier = request.metadata.id
+            identifier = request.resource_id
             if identifier in {item["subnet_id"] for item in infrastructure["targets"]}:
                 raise RuntimeError("Provisioning cannot pre-satisfy a workload route change")
-            if request.spec.network_id != infrastructure["network_id"]:
+            if request.network_id != infrastructure["network_id"]:
                 raise RuntimeError("Provisioning subnet crossed route VPC authority")
             for table in infrastructure["tables"].values():
                 table["subnets"] = [value for value in table["subnets"] if value != identifier]
@@ -66,20 +64,20 @@ def select(discovery: Discovery, provisioning: dict) -> tuple[dict, dict]:
         guest_recipe = guests.get(instance.hostname)
         if guest_recipe is None:
             continue
-        request = guest_recipe.template()
-        if len(request.spec.network_interfaces) != 1:
+        interfaces = guest_recipe.template().facts.interfaces
+        if len(interfaces) != 1:
             raise RuntimeError("Provisioning routes require one exact gateway NIC")
-        nic = request.spec.network_interfaces[0]
-        if not nic.name or not nic.subnet_id or not nic.ip_address.allocation_id:
+        nic = interfaces[0]
+        if not nic.name or not nic.subnet_id or not nic.allocation_id:
             raise RuntimeError("Provisioning route next hop is incomplete")
         gateways[str(instance.instance_index)] = {
             "name": instance.hostname,
             "compute_id": "@" + guest_recipe.key,
             "nic": nic.name,
             "subnet_id": nic.subnet_id,
-            "allocation_id": nic.ip_address.allocation_id,
+            "allocation_id": nic.allocation_id,
         }
-        allocations[instance.instance_index] = nic.ip_address.allocation_id
+        allocations[instance.instance_index] = nic.allocation_id
     policy = freeze(
         discovery.local, network_prefixes=tuple(sorted(prefixes)), summarize=discovery.summarize
     )

@@ -3,6 +3,7 @@
 import json
 from dataclasses import replace
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 from tests.unit.test_vm_ha_controller import _owned_cloud
@@ -74,15 +75,17 @@ def predecessor(tmp_path, monkeypatch):
             effects.append(mutation)
             return "route-a"
 
-    ports = build_runtime_ports(
-        config,
-        state_dir=state,
-        replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **kwargs: FakeSDK(),
-        credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda sdk: Backend(),
-        data_plane_factory=FakeDataPlane,
-    )
+    with patch(
+        "nebius_vpngw.nebius.sdk.build_credentials_file_sdk", side_effect=lambda **kwargs: FakeSDK()
+    ):
+        ports = build_runtime_ports(
+            config,
+            state_dir=state,
+            replay_store=MemoryReplayStore(),
+            credential_bundle_factory=_fake_credential_bundle,
+            route_backend_factory=lambda _services: Backend(),
+            data_plane_factory=FakeDataPlane,
+        )
     cloud = replace(
         _owned_cloud(),
         allocation_id="allocation-a",

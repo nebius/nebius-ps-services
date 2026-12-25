@@ -14,6 +14,7 @@ from types import SimpleNamespace as NS
 from typing import Any
 
 from nebius.api.nebius.vpc import v1 as vpc
+from tests.sdk_boundary import cloud_client
 from tests.unit.test_ordinary_route_infrastructure_identity import (
     NETWORK,
     PROJECT,
@@ -75,7 +76,7 @@ def test_one_agent_infrastructure_observation_makes_seven_sdk_calls(monkeypatch)
         "infrastructure": {"network_id": NETWORK},
         "policy": {"summarize": lambda *_args: None},
     }
-    discovery = RuntimeDiscovery(object(), value, cfg, _Journal())
+    discovery = RuntimeDiscovery(cloud_client(), value, cfg, _Journal())
 
     with vm_ha_observation_budget(seconds=TICK_BUDGET_SECONDS):
         infrastructure = discovery.observe_infrastructure()["infrastructure"]

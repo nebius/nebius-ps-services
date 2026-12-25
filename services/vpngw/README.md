@@ -124,6 +124,19 @@ dependencies remain installed; each operation freezes its required wheel hashes.
 Unknown installed identity requires investigation, except when the existing owner
 proves an exact interrupted package operation that can resume.
 
+**Resuming cloud mutations across an upgrade.** An accepted journal entry records the
+cloud operation ID. Keep the original journal and resume the operation through its
+originating service. If that service cannot look up a legacy operation, check its
+outcome before allowing a replay.
+
+Older clients could record an intended idempotency key that the Nebius SDK replaced
+before transmission. This was verified with SDK 0.3.40 and 0.3.101. If an older
+client stopped after submission and before saving the operation ID, retain the
+journal and establish the original outcome from provider operation history or the
+feature's exact resource evidence before retrying. The recorded key alone cannot
+deduplicate that earlier submission. The shared SDK adapter sends the recorded
+key on new keyed submissions and their retries.
+
 Changing release during a completed-package initial activation or upgrade uses
 a new operation after the original owners settle. Original pins and receipts are
 retained. Expanded effects still require review; `apply` does not silently invoke
@@ -2736,6 +2749,36 @@ pip install -e ".[dev]"
 
 - Confirm the CLI is reachable: `nebius-vpngw --help`. Developer extras include linting, tests, PyInstaller, and build tooling.
 
+### Nebius API access for new code
+
+All Nebius calls go through `nebius_vpngw.nebius`. Open one client for each owning
+lifecycle with `NebiusClient.open(credentials)`.
+
+```python
+from nebius_vpngw.nebius.client import CredentialsFile, NebiusClient
+
+credentials = CredentialsFile(
+    credentials_path,
+    expected_service_account_id=account_id,
+    expected_project_id=project_id,
+)
+with NebiusClient.open(credentials) as client:
+    instance = client.compute.get_instance_by_name(project_id=project_id, name=name)
+```
+
+`CliProfile` selects the operator CLI profile. `BearerToken` uses a fixed or
+environment token. A `CredentialsFile` can bind the expected service account and
+project, and the client proves that identity before it is returned. Read through
+`client.compute`, `client.vpc` and `client.iam`, and catch the typed errors in
+`nebius_vpngw.nebius.errors`. Services return immutable VPNGW values and never SDK
+objects. A failed read never proves absence. The caller owns the time budget
+through `ReadPolicy`.
+
+[`examples/nebius_client_daemon.py`](examples/nebius_client_daemon.py) is a
+runnable daemon-style example with a shrinking deadline. Register every new
+`NebiusClient.open` site in `PINNED_SDK_OWNERS` in
+`tests/unit/test_nebius_source_audit.py`.
+
 ## Architecture
 
 **Components:**
@@ -3044,7 +3087,9 @@ apply or restart is local reconciliation, not a new ownership transfer, and
 does not create transfer lineage.
 
 For a real transfer, the default `--output-format text` suppresses raw request
-JSON. Existing authentication progress is unchanged. When the target agent
+JSON. Text-mode authentication progress is unchanged. With `--output-format json`,
+authentication and other progress messages go to stderr; stdout contains only the
+request or already-owner JSON record, without terminal formatting. When the target agent
 exposes exact request- and lineage-bound progress, each new phase is written to
 stderr immediately and the current phase repeats approximately every five
 seconds. The elapsed values vary:
@@ -3446,6 +3491,11 @@ unknown evidence blocks that no-op. The subsequent normal apply reviews a new
 command and binds its continuation to the original preparation before effects;
 interruption resumes that same authority. Reconcile Security Group attachment
 changes before starting peer preparation.
+
+Continuation reactivates and freshly verifies both members while preserving their
+original verified-release receipts. An interrupted continuation resumes only the
+activation work still unfinished in that command; successful preparation alone
+does not establish that continuation activation completed.
 
 ```bash
 nebius-vpngw apply \
@@ -4463,7 +4513,7 @@ nebius-vpngw list-routes-remote --local-config-file <file>
     - leaves the old route table in place for rollback
   - The live `add-routes-local --help` output now calls out that `--swap-route-table` validates the replacement table before cutover and prints a rollback command.
   - The command prompts for confirmation before a swap because reattaching a subnet to a different route table can briefly impact traffic if the replacement table is incomplete or subnet reassignment converges slowly.
-  - For each successful swap, the CLI writes a rollback spec file to `.nebius-vpngw-rollbacks/` next to the local config file and prints the exact `nebius vpc subnet update --file ...` rollback command.
+  - For each successful swap, the CLI writes a private JSON file to `.nebius-vpngw-rollbacks/` next to the local config and prints a `nebius-vpngw add-routes-local --rollback-file … --project-id … --gateway …` command. Run it from the operator state that holds the completed swap journal. VPNGW checks the file against that journal and restores only the prior route-table attachment through its Nebius client. A later subnet edit invalidates the recorded revision. Exact JSON requests keep their existing shape. When the SDK cannot preserve all fields in JSON, the file has a versioned wrapper and VPNGW uses the exact request retained by the journal.
   - `.nebius-vpngw-rollbacks/` is ignored in this repo because those files are local recovery artifacts, not source.
 
 - **Remote Routes (Remote → Nebius)**: Routes on the gateway VMs that direct traffic from remote sites to Nebius networks
@@ -4508,6 +4558,9 @@ nebius-vpngw failover tunnel gcp-ha-tunnel-2 --local-config-file <file>
 # Restore the preferred tunnel
 # - HA: restore the connection's configured preferred path on the current owner
 # - Single-VM: restore the configured Static path or normal BGP policy
+# - BGP: restores normal preference and advertisements first; success needs
+#   verified coverage on any healthy path, not on the preferred tunnel
+# - BGP: repeating a completed failback verifies the current state again
 # - Owner-side Static alternatives remain responder-ready; BGP keeps backups
 # - In multi-connection configs, this is the normal path: be explicit
 nebius-vpngw failback tunnel --local-config-file <file>
@@ -4572,9 +4625,32 @@ separately. A ready owner with a failed redundant path remains eligible for ordi
 agent reconciliation, preserving forwarding through its healthy path.
 A manual override prefers the target's received routes and restricts that
 connection's local-prefix advertisements to the target. It preserves
-`advertise_local_prefixes: false`. Target failure releases the override; failback
-requires a healthy preferred path before restoring normal policy. Both route
+`advertise_local_prefixes: false`. Target failure releases the override. Both route
 selection and actual advertisements must verify before completion.
+BGP `failback tunnel` releases the override first. It restores the configured
+local preference, MED (including VM-HA member offsets) and permitted
+advertisements without first requiring preferred-path routes, because a remote
+gateway may return those routes only after it receives the restored
+advertisements. Failback succeeds when fresh observations verify normal policy,
+actual exports and the required destinations over any healthy path. Normal
+policy is read from FRR's running configuration for every peer of the
+connection, including a down peer, rather than inferred from the reload. Any
+extra IPv4 filter, binding or list entry on those peers prevents success. Each
+required destination also needs a valid received path from its next hop. The backup
+may still carry traffic at that point; native BGP selection returns to the
+preferred tunnel when it recovers, without another command. Required
+destinations are the declared remote prefixes plus admitted learned prefixes
+that are still received; an empty learned set does not verify failback. Missing
+coverage, both paths down or unknown observations cannot succeed. A request
+that expires, including when the connection's loss budget is exhausted, still
+restores normal policy but reports `failed`/`normal-policy-restored`; inspect
+`status` before retrying. Repeating a BGP failback that already succeeded
+verifies current reachability again instead of reporting the earlier result.
+BGP activation takes one fresh post-activation health sample immediately, then
+requires a second healthy observation on a later controller pass. The original
+deadline and authority checks remain binding. A transient incomplete or down
+first sample receives no healthy credit; later passes retain normal failure
+handling.
 Ongoing manual-override health uses that same route evidence: an Established
 target that withdraws required destinations releases its override. Unavailable
 route observations remain unknown and do not authorize automatic release.
@@ -5561,6 +5637,11 @@ and disk, primary/public allocations, shared owner and routes. It is not a gener
 replacement flag for an established HA member and must not be combined with
 `--recreate-gw` or another migration/recovery approval.
 
+After an interruption, preview again. Use only the digest for the current
+unfinished replacement. Once provisioning reaches `ACTIVE`, the original
+apply command checks each approved change of passive VM and boot disk before
+it records completion. A running replacement alone does not prove completion.
+
 ### Resume a staged VM replacement
 
 For `--recreate-gw` preparation, impact and approval, follow
@@ -5576,6 +5657,10 @@ nebius-vpngw apply -c gateway.config.yaml \
 `PATH` is the existing recovery bundle, not a digest. Do not combine this resume
 with a fresh recreation or migration/recovery approval. Retain the transaction's
 resources and guards until the owning workflow completes.
+
+If HA `destroy` reports `destroy-replacement-pending`, finish the staged
+replacement with the command above before retrying destruction. Keep the
+original recovery bundle and the lifecycle journal intact.
 
 ### Boot-disk rescue
 
@@ -6804,8 +6889,8 @@ is refreshed through the existing checkpointed controller transition, so retaine
 failed-peer routes cannot block recovery. The cold Static readiness exception
 still requires complete BGP evidence. The VM controller installs and
 verifies active exports before enabling forwarding; tunnel completion then requires
-fresh active route/export verification. Failback rechecks the preferred path, and
-cleanup preserves the original operation identity and deadline. No additional
+fresh active route/export verification. Failback then rechecked the preferred
+path (#335 later removed that BGP prerequisite), and cleanup preserves the original operation identity and deadline. No additional
 configuration or SingleVM migration is required. The complete local suite passed
 3,186 tests, followed by two added crash replay tests; all 27 composed restart
 cases pass. The final native Linux/systemd/strongSwan/FRR lane passed all 86 tests,

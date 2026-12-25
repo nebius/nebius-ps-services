@@ -14,6 +14,7 @@ from pathlib import Path
 
 import click
 
+from ..nebius.errors import FailureKind, failure_kind
 from .apply_diagnostics import (
     DiagnosticFailure,
     Failure,
@@ -1465,11 +1466,12 @@ def advice(
     from ..config_loader import MissingEnvironmentVariablesError
     from ..dependency_scope import DependencyFailure
     from ..ingress_policy import IngressCapabilityError, IngressPolicyError
-    from ..nebius_auth import error_chain_has_cli_authentication_failure
+    from ..nebius.auth import (
+        VMHACredentialIdentityError,
+        error_chain_has_cli_authentication_failure,
+    )
     from ..replay_window import ReplayWindowCapabilityError
-    from ..vm_ha_credentials import VMHACredentialIdentityError
     from .ssh_push import VMHAAgentArtifactError
-    from .vm_ha_cloud import nebius_request_error_code_is
 
     diagnostic = first_failure(error)
     candidates = ([diagnostic.predicate] if diagnostic else []) + list(codes)
@@ -1513,16 +1515,10 @@ def advice(
             ):
                 code = "artifact-unavailable"
                 break
-            if any(
-                nebius_request_error_code_is(item, value)
-                for value in (
-                    "UNAUTHENTICATED",
-                    "PERMISSION_DENIED",
-                )
-            ):
+            if failure_kind(item) in {FailureKind.AUTHENTICATION, FailureKind.PERMISSION}:
                 code = "authentication-or-provider-unavailable"
                 break
-            if nebius_request_error_code_is(item, "DEADLINE_EXCEEDED"):
+            if failure_kind(item) is FailureKind.PROVIDER_DEADLINE:
                 code = "operation-timeout"
                 break
             if isinstance(item, PreparationBlocked):
@@ -1582,13 +1578,13 @@ def advice(
                 if isinstance(item, paramiko.AuthenticationException):
                     code = "ssh-client-authentication-failed"
                     break
-                if nebius_request_error_code_is(item, "PERMISSION_DENIED"):
+                if failure_kind(item) is FailureKind.PERMISSION:
                     code = "provider-permission-denied"
                     break
-                if nebius_request_error_code_is(item, "UNAUTHENTICATED"):
+                if failure_kind(item) is FailureKind.AUTHENTICATION:
                     code = "provider-authentication-failed"
                     break
-                if nebius_request_error_code_is(item, "UNAVAILABLE"):
+                if failure_kind(item) is FailureKind.UNAVAILABLE:
                     code = "provider-unavailable"
                     break
     reason, action, prerequisite = CAUSES[code]

@@ -13,6 +13,7 @@ from pathlib import Path
 import yaml
 
 from .deploy.apply_diagnostics import Failure
+from .nebius.errors import NebiusRequestError
 
 
 class ReadinessFailure(RuntimeError):
@@ -35,7 +36,11 @@ def checked(phase, predicate, call, *args, **kwargs):
         TypeError,
         StopIteration,
         subprocess.TimeoutExpired,
-    ):
+    ) as error:
+        # A service status was never a readiness predicate. Keep it out of
+        # the pair worker's 90-second ReadinessFailure loop.
+        if isinstance(error, NebiusRequestError) and error.code is not None:
+            raise
         raise ReadinessFailure(phase, predicate) from None
 
 
@@ -143,12 +148,12 @@ def cloud_coverage(observed: dict, required: list[str]) -> None:
     for table in observed["active_tables"]:
         rows = observed["routes"][table]
         for prefix in required:
-            exact = [route for route in rows if route.spec.destination.cidr == prefix]
+            exact = [route for route in rows if route.destination == prefix]
             if len(exact) != 1 or allocation_id(exact[0]) != allocation:
                 raise RuntimeError("Paired workload route is missing or has a different next hop")
             network = ipaddress.IPv4Network(prefix)
             for route in rows:
-                destination = ipaddress.IPv4Network(route.spec.destination.cidr)
+                destination = ipaddress.IPv4Network(route.destination)
                 if destination.subnet_of(network) and allocation_id(route) != allocation:
                     raise RuntimeError(
                         "Paired workload route has an overriding foreign destination"

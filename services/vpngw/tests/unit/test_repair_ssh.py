@@ -2,6 +2,7 @@ from copy import deepcopy
 from types import SimpleNamespace
 
 import pytest
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy import repair_ssh
 
@@ -22,7 +23,7 @@ def retained(monkeypatch):
     monkeypatch.setattr(repair_ssh, "retained_binding", lambda value: value["binding"])
     manager = SimpleNamespace(
         project_id="project-a",
-        _build_sdk_client=lambda _: object(),
+        _get_client=lambda: cloud_client(),
         _vm_ha_ssh_member_signature=lambda value: value["signature"],
         _get_vm_by_id_for_vm_ha_preflight=lambda *_: current,
     )

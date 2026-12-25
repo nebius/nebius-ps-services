@@ -14,6 +14,7 @@ from nebius.api.nebius.compute import v1 as compute
 from test_security_group_apply import cloud as cloud
 from test_vm_ha_controller import _owned_cloud, _reconciled, _snapshot
 from test_vm_ha_rearm import _binding, _runtime
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.agent.vm_ha import attachment_continuity as continuity
 from nebius_vpngw.agent.vm_ha.inhibition import (
@@ -30,9 +31,9 @@ from nebius_vpngw.agent.vm_ha_controller import (
     VMHAController,
 )
 from nebius_vpngw.agent.vm_ha_rearm import _promotion_receipt
-from nebius_vpngw.deploy.replacement_cloud import message_digest
 from nebius_vpngw.deploy.ssh_push import SSHPush
-from nebius_vpngw.deploy.vm_ha_cloud import clone_nebius_sdk_message
+from nebius_vpngw.nebius import observations
+from nebius_vpngw.nebius.mutations import clone_nebius_sdk_message, message_digest
 
 
 def _publish_inhibited_status(path, binding, *, node_id, operation, boot, epoch):
@@ -159,7 +160,9 @@ def test_exact_attachment_cas_preserves_real_controller_forwarding(prepared, rol
     controller = VMHAController(peer_timeout_seconds=10, suspicion_seconds=30)
     raw = replace(original, cloud=replace(original.cloud, ownership_epoch="43"))
     assert controller.decide(raw, checkpoint).action.kind.value == "disable-active"
-    epoch = continuity.observe_epoch(p.after, state_dir=p.directory, binding=p.binding)
+    epoch = continuity.observe_epoch(
+        observations.instance(p.after), state_dir=p.directory, binding=p.binding
+    )
     fixed = replace(raw, cloud=replace(raw.cloud, ownership_epoch=epoch))
     decision = controller.decide(fixed, checkpoint)
     assert decision.forwarding_enabled and decision.action is None
@@ -187,9 +190,9 @@ def test_no_continuity_for_drift_or_aba(prepared, change):
         after.metadata.id = "replacement"
     else:
         binding = p.binding.model_copy(update={"generation_id": "f" * 64})
-    assert continuity.observe_epoch(after, state_dir=p.directory, binding=binding) == str(
-        after.metadata.resource_version
-    )
+    assert continuity.observe_epoch(
+        observations.instance(after), state_dir=p.directory, binding=binding
+    ) == str(after.metadata.resource_version)
 
 
 def test_resume_and_next_operation_preserve_original_epoch(prepared):
@@ -315,7 +318,9 @@ def test_invalid_durable_receipts_fail_closed(prepared, damage):
             record["ownership_epoch"] = "43"
         path.write_text(json.dumps(record))
     with pytest.raises(ValueError):
-        continuity.observe_epoch(p.after, state_dir=p.directory, binding=p.binding)
+        continuity.observe_epoch(
+            observations.instance(p.after), state_dir=p.directory, binding=p.binding
+        )
 
 
 def test_receipt_retains_authority_after_process_and_boot_restart(prepared):
@@ -323,7 +328,12 @@ def test_receipt_retains_authority_after_process_and_boot_restart(prepared):
     # The receipt proves a cloud spec transition, not a cached readiness sample.
     # A new process must re-read it, and native cold-start/boot gates still apply.
     (p.directory / "status.json").unlink()
-    assert continuity.observe_epoch(p.after, state_dir=p.directory, binding=p.binding) == "42"
+    assert (
+        continuity.observe_epoch(
+            observations.instance(p.after), state_dir=p.directory, binding=p.binding
+        )
+        == "42"
+    )
 
 
 def test_cloud_and_rearm_ports_resolve_the_same_exact_instance(prepared, monkeypatch):
@@ -339,12 +349,18 @@ def test_cloud_and_rearm_ports_resolve_the_same_exact_instance(prepared, monkeyp
         nic_allocations=(("eth0", "private-a"),),
         nic_alias_allocations=(("eth0", ("allocation-a",)),),
     )
-    monkeypatch.setattr(vm_ha_cloud.NebiusSDKCloudClient, "get_instance", lambda *_: p.after)
+    monkeypatch.setattr(
+        vm_ha_cloud.NebiusSDKCloudClient,
+        "get_instance",
+        lambda *_, **__: observations.instance(p.after),
+    )
     monkeypatch.setattr(vm_ha_cloud, "compute_observation", lambda *_: observed)
     monkeypatch.setattr("nebius_vpngw.agent.vm_ha_rearm.compute_observation", lambda *_: observed)
     runtime = build_cloud_runtime(p.binding, "node-a", object(), state_dir=p.directory)
     cloud_observation = runtime.adapter._read_instance("compute-a")
-    rearm = SDKRearmCloudPort(object(), journal=NS(), binding=p.binding, state_dir=p.directory)
+    rearm = SDKRearmCloudPort(
+        cloud_client(), journal=NS(), binding=p.binding, state_dir=p.directory
+    )
     rearm_observation = rearm.observe_instance("compute-a")
     assert cloud_observation == rearm_observation
     assert cloud_observation.resource_version == "43"
@@ -475,7 +491,12 @@ def test_command_prepares_both_guests_before_cas_and_resumes_exact_intent(
         apply.update_member(manager, journal, "gateway-a-0")
         assert state.effects == 1 and state.instance.metadata.resource_version == 8
         for path in paths.values():
-            assert continuity.observe_epoch(state.instance, state_dir=path, binding=binding) == "7"
+            assert (
+                continuity.observe_epoch(
+                    observations.instance(state.instance), state_dir=path, binding=binding
+                )
+                == "7"
+            )
 
 
 @pytest.mark.parametrize("drift", ["revision", "spec-hash", "operation"])
@@ -493,7 +514,9 @@ def test_prepared_command_drift_is_rejected_before_guest_or_cloud_effects(
     with journal:
         journal.begin(plan, scope="a" * 64, approval="b" * 64)
         wanted = apply.member_request(
-            state.instance, plan["members"]["gateway-a-0"], manager._get_client()
+            observations.instance(state.instance, retain_source=True),
+            plan["members"]["gateway-a-0"],
+            manager._get_client(),
         )
         proposal = {
             "schema": continuity.SCHEMA,
@@ -505,7 +528,7 @@ def test_prepared_command_drift_is_rejected_before_guest_or_cloud_effects(
             "before_revision": "7",
             "after_revision": "8",
             "before_spec": message_digest(state.instance.spec),
-            "after_spec": message_digest(wanted.spec),
+            "after_spec": wanted.facts.spec_sha256,
         }
         if drift == "revision":
             state.instance.metadata.resource_version = 8

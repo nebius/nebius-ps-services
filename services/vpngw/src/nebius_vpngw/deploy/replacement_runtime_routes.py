@@ -197,7 +197,7 @@ def enroll(owner: Any, journal: Any, command: Any) -> None:
     from .replacement_cloud import Cloud
     from .vm_ha_cloud import InstanceCloudState, instance_cloud_state
 
-    source = Cloud(owner.sdk, journal, member_index=0).get_instance(
+    source = Cloud(owner.services, journal, member_index=0).get_instance(
         original["infrastructure"]["gateways"]["0"]["compute_id"], absent_ok=True
     )
     if prepared and (
@@ -314,7 +314,9 @@ def before_routes(owner: Any, journal: Any) -> None:
         return
     from .replacement_cloud import Cloud
 
-    cloud = Cloud(owner.sdk, journal, member_index=0)
+    cloud = Cloud(owner.services, journal, member_index=0)
+    # Local receipt evidence first: no writer read for a contradictory history.
+    cloud.require_receipts()
     source = journal.state["transaction"]["plan"]["members"][0]["compute_id"]
     if cloud.get_instance(source, absent_ok=True) is None:
         if cloud.completed("retire-compute") is None:
@@ -342,12 +344,20 @@ def before_routes(owner: Any, journal: Any) -> None:
 
 
 def before_settle(owner: Any, journal: Any) -> None:
-    if _scope(journal) is not None and any(
-        record["request_type"] in {"CreateRouteRequest", "DeleteRouteRequest"}
-        and record["status"] in {"intent", "accepted"}
-        for record in journal.state["transaction"]["operations"].values()
-    ):
-        before_routes(owner, journal)
+    """Exclude both writers before settlement reaches an unsettled route receipt.
+
+    The owner's label binding, not the stored type, decides which receipts are
+    routes: Compute creation records no type. A receipt contradicting its
+    owner's local evidence is refused before any writer read.
+    """
+    if _scope(journal) is None:
+        return
+    for key, record in journal.state["transaction"]["operations"].items():
+        if record["status"] in {"intent", "accepted"} and journal.receipt_request_type(
+            key, record
+        ) in {"CreateRouteRequest", "DeleteRouteRequest"}:
+            before_routes(owner, journal)
+            return
 
 
 class _CandidateManager:
@@ -463,12 +473,11 @@ def released(owner: Any, journal: Any, target: Any) -> bool:
     ) != digest(receipt["binding"]["policy"]):
         raise RuntimeError("Replacement runtime authority changed after release")
     records = ledger.inventory()
-    found = {
-        str(route.metadata.id)
-        for rows in observed["routes"].values()
-        for route in rows
-        if owned(route, records, project=journal.project, gateway=journal.gateway)
-    }
+    found = set()
+    for rows in observed["routes"].values():
+        for route in rows:
+            if owned(route, records, project=journal.project, gateway=journal.gateway):
+                found.add(route.id)
     if found != set(records) or not same_completed_routes(current, link.inspect()):
         raise RuntimeError("Replacement runtime route readback changed or is incomplete")
     return True

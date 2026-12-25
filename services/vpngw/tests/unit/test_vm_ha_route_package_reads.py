@@ -15,12 +15,14 @@ import grpc
 import pytest
 from nebius.aio.service_error import RequestError, RequestStatusExtended
 from nebius.api.nebius.vpc import v1
+from tests import observed
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy import route_manager, vm_ha_cloud
 from nebius_vpngw.deploy.route_manager import NebiusSDKRouteBackend
 from nebius_vpngw.deploy.vm_manager import VMManager
 from nebius_vpngw.nebius.errors import NebiusIdentityError
-from nebius_vpngw.nebius_pagination import NebiusPaginationError
+from nebius_vpngw.nebius.pagination import NebiusPaginationError
 from nebius_vpngw.schema import VMHARouteTarget
 
 PROJECT = "project-test"
@@ -57,8 +59,8 @@ class _RouteService:
         return _Reply(self.pages[request.page_token].pop(0), self.events)
 
 
-def _route(route_id: str, parent: str = "table-a") -> SimpleNamespace:
-    return SimpleNamespace(metadata=SimpleNamespace(id=route_id, parent_id=parent))
+def _route(route_id: str, parent: str = "table-a") -> Any:
+    return observed.route_message(id=route_id, parent_id=parent)
 
 
 def _page(*routes: Any, token: str = "") -> SimpleNamespace:
@@ -79,7 +81,9 @@ def routes(monkeypatch: pytest.MonkeyPatch):
             events.append("runner:exit")
 
     monkeypatch.setattr(route_manager, "read_vm_ha_cloud", runner)
-    return SimpleNamespace(service=service, events=events, backend=NebiusSDKRouteBackend(object()))
+    return SimpleNamespace(
+        service=service, events=events, backend=NebiusSDKRouteBackend(cloud_client())
+    )
 
 
 # --- _raw_routes ------------------------------------------------------------------
@@ -94,7 +98,7 @@ def test_raw_routes_reads_every_page_inside_its_own_runner_call(routes) -> None:
 
     listed = routes.backend._raw_routes("table-a")
 
-    assert [route.metadata.id for route in listed] == ["r1", "r2", "r3", "r4"]
+    assert [route.id for route in listed] == ["r1", "r2", "r3", "r4"]
     assert routes.events == [
         event
         for token in ("", "t2", "t3")
@@ -114,7 +118,7 @@ def test_raw_routes_retries_a_transient_page_inside_the_runner(routes) -> None:
 
     listed = routes.backend._raw_routes("table-a")
 
-    assert [route.metadata.id for route in listed] == ["r1", "r2"]
+    assert [route.id for route in listed] == ["r1", "r2"]
     assert routes.events.count("runner:enter") == 2  # one runner call per page
     assert [request.page_token for request, _ in routes.service.requests] == ["", "t2", "t2"]
 
@@ -163,7 +167,7 @@ def test_a_page_that_runs_out_the_deadline_is_a_pagination_error_from_timeout(
     )
 
     with pytest.raises(NebiusPaginationError) as raised:
-        NebiusSDKRouteBackend(object())._raw_routes("table-a")
+        NebiusSDKRouteBackend(cloud_client())._raw_routes("table-a")
 
     assert str(raised.value) == "VM HA route inventory is unavailable"
     assert type(raised.value.__cause__) is TimeoutError
@@ -210,21 +214,16 @@ def _subnet(
     project: str = PROJECT,
     network: str = NETWORK,
     spec_table: str = "",
-) -> SimpleNamespace:
-    return SimpleNamespace(
-        metadata=SimpleNamespace(id=subnet_id, name=name, parent_id=project),
-        spec=SimpleNamespace(
-            network_id=network,
-            route_table_id=spec_table,
-            ipv4_private_pools=SimpleNamespace(
-                use_network_pools=False,
-                pools=[SimpleNamespace(cidrs=[SimpleNamespace(cidr=cidr)])],
-            ),
-        ),
-        status=SimpleNamespace(
-            ipv4_private_pools=[SimpleNamespace(cidrs=[cidr])],
-            route_table=SimpleNamespace(id=table, default=False),
-        ),
+) -> Any:
+    return observed.subnet_message(
+        id=subnet_id,
+        name=name,
+        parent_id=project,
+        network_id=network,
+        route_table_id=spec_table,
+        cidrs=(cidr,),
+        attached_route_table_id=table,
+        status_pools=(("", (cidr,)),),
     )
 
 
@@ -264,11 +263,13 @@ def _resolve(monkeypatch: pytest.MonkeyPatch, listing: list[Any], *, additional=
     monkeypatch.setattr(
         manager,
         "_resolve_gateway_network",
-        lambda _client, _spec: (object(), NETWORK, "default-network", service),
+        lambda _client, _spec: (object(), NETWORK, "default-network"),
     )
     monkeypatch.setattr(manager, "_gateway_subnet_settings", lambda _spec: {"name": "vpngw-subnet"})
     targets = manager._resolve_vm_ha_route_targets(
-        object(), SimpleNamespace(additional_workload_project_ids=additional), ["10.20.0.0/16"]
+        cloud_client(),
+        SimpleNamespace(additional_workload_project_ids=additional),
+        ["10.20.0.0/16"],
     )
     return targets, service
 
@@ -320,10 +321,7 @@ def test_an_opted_in_foreign_target_requires_exact_table_membership(
     )
     assert targets == (*SINGLE_PROJECT_TARGETS, foreign_target)
 
-    table = SimpleNamespace(
-        metadata=SimpleNamespace(id="rt-f", parent_id=PROJECT),
-        spec=SimpleNamespace(network_id=NETWORK),
-    )
+    table = observed.route_table_message(id="rt-f", parent_id=PROJECT, network_id=NETWORK)
     monkeypatch.setattr(
         v1,
         "SubnetServiceClient",
@@ -335,7 +333,7 @@ def test_an_opted_in_foreign_target_requires_exact_table_membership(
         lambda _sdk: SimpleNamespace(get=lambda *_a, **_k: SimpleNamespace(wait=lambda: table)),
     )
     with pytest.raises(RuntimeError, match="^VM-HA route target membership changed$"):
-        NebiusSDKRouteBackend(object()).verify_target(foreign_target)
+        NebiusSDKRouteBackend(cloud_client()).verify_target(foreign_target)
 
 
 def test_target_tables_still_come_from_the_attached_status_table(monkeypatch) -> None:

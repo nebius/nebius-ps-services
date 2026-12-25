@@ -5,11 +5,12 @@ from __future__ import annotations
 from typing import Any
 
 from ..apply_approval import digest
+from ..nebius.services import CloudServices
 from .apply_command import CommandJournal
 from .apply_plan import CommandPlan, Progress
 from .provisioning_inventory import matches, read
 from .provisioning_journal import ProvisioningJournal, requests_from_plan
-from .replacement_cloud import message_digest
+from .vm_ha_identity import cloud_init_text
 
 
 def completed(command: CommandJournal, child: ProvisioningJournal) -> dict:
@@ -44,7 +45,9 @@ def completed(command: CommandJournal, child: ProvisioningJournal) -> dict:
     return state
 
 
-def compute(sdk: Any, command: CommandJournal, child: ProvisioningJournal, guest: str) -> Any:
+def compute(
+    services: CloudServices, command: CommandJournal, child: ProvisioningJournal, guest: str
+) -> Any:
     """Prove current Compute specification and original private bootstrap by hash."""
     state = completed(command, child)
     recipes = requests_from_plan(state["transaction"]["plan"])
@@ -52,8 +55,8 @@ def compute(sdk: Any, command: CommandJournal, child: ProvisioningJournal, guest
     if recipe is None:
         raise RuntimeError("Derived guest has no approved Compute creation")
     binding = state["bindings"][recipe.key]
-    resource = read(sdk, "compute", binding["resource_id"])
-    request = recipe.resolve(state["bindings"], bootstrap=resource.spec.cloud_init_user_data)
-    if message_digest(request) != binding["request_sha256"] or not matches(resource, request):
+    resource = read(services, "compute", binding["resource_id"], include_user_data=True)
+    request = recipe.resolve(state["bindings"], bootstrap=cloud_init_text(resource))
+    if request.sha256 != binding["request_sha256"] or not matches(resource, request):
         raise RuntimeError("Created Compute changed after its successful provisioning receipt")
     return resource

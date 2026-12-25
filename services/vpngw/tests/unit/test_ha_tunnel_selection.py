@@ -425,6 +425,126 @@ def test_null_connection_destinations_accept_complete_nested_coverage(mode):
     assert policy.eligible and policy.destinations == {"10.1.0.0/16"}
 
 
+@pytest.mark.parametrize("verb,target", [("failover", "backup"), ("failback", "preferred")])
+def test_bgp_activation_takes_first_fresh_sample_without_waiting_another_tick(
+    tmp_path, monkeypatch, verb, target
+):
+    from nebius_vpngw.agent.vm_ha import tunnels
+
+    elapsed = [0.0]
+    monkeypatch.setattr(tunnels, "monotonic", lambda: elapsed[0])
+    path = tmp_path / "state"
+
+    class TimedEffects(Effects):
+        activated = False
+
+        def activate(self, policy, selected, authority):
+            super().activate(policy, selected, authority)
+            elapsed[0] += 12
+            self.activated = True
+
+        def verify(self, policy, selected):
+            if self.activated:
+                assert read_state(path)["operation"]["phase"] == "verify"
+            return super().verify(policy, selected)
+
+    effects = TimedEffects()
+    selector = TunnelController(config("bgp"), path, effects)
+    selector.bind(AUTH)
+    if verb == "failback":
+        selector.state["selected"] = {"site": "backup"}
+        selector._save()
+    operation = selector.request(verb, target, AUTH, 100)
+    selector.tick(AUTH, 100)
+    pending = selector.state["operation"]
+    assert pending["phase"] == "verify" and pending["successes"] == 1
+    assert pending["id"] == operation and pending["deadline"] == 129
+    assert pending["attempt_deadline"] == 110
+
+    # A later scheduled pass supplies the second independent healthy sample.
+    # Waiting for two more passes would cross the original 29-second window.
+    elapsed[0] = 22
+    selector.tick(AUTH, 122)
+    assert selector.state["operation"]["phase"] == "succeeded"
+    assert selector.state["operation"]["successes"] == 2
+    assert selector.state["operation"]["deadline"] == 129
+    assert effects.calls == [("activate", "backup" if verb == "failover" else None)]
+
+
+@pytest.mark.parametrize("first_health", [Health.UNKNOWN, Health.DOWN])
+def test_bgp_first_post_activation_sample_allows_transient_convergence(
+    tmp_path, monkeypatch, first_health
+):
+    from nebius_vpngw.agent.vm_ha import tunnels
+
+    elapsed = [0.0]
+    monkeypatch.setattr(tunnels, "monotonic", lambda: elapsed[0])
+
+    class ConvergingEffects(Effects):
+        def activate(self, policy, target, authority):
+            super().activate(policy, target, authority)
+            elapsed[0] += 12
+            self.health[target] = first_health
+
+    effects = ConvergingEffects()
+    selector = TunnelController(config("bgp"), tmp_path / "state", effects)
+    selector.request("failover", "backup", AUTH, 100)
+    selector.tick(AUTH, 100)
+    assert selector.state["operation"]["phase"] == "verify"
+    assert selector.state["operation"]["verb"] == "failover"
+    assert selector.state["operation"]["successes"] == 0
+    assert selector.state["operation"]["deadline"] == 129
+    effects.health["backup"] = Health.HEALTHY
+    elapsed[0] = 20
+    selector.tick(AUTH, 120)
+    assert selector.state["operation"]["successes"] == 1
+    elapsed[0] = 24
+    selector.tick(AUTH, 124)
+    assert selector.state["operation"]["phase"] == "succeeded"
+
+
+@pytest.mark.parametrize("boundary", ["activation", "authority", "verification", "authority-drift"])
+def test_first_bgp_observation_preserves_deadline_and_exact_authority(
+    tmp_path, monkeypatch, boundary
+):
+    from nebius_vpngw.agent.vm_ha import tunnels
+
+    elapsed = [0.0]
+    monkeypatch.setattr(tunnels, "monotonic", lambda: elapsed[0])
+
+    class DelayedEffects(Effects):
+        activated = False
+
+        def activate(self, policy, target, authority):
+            super().activate(policy, target, authority)
+            self.activated = True
+            elapsed[0] = 30 if boundary == "activation" else 12
+
+        def revalidate(self, authority):
+            if self.activated and boundary == "authority":
+                elapsed[0] = 30
+            if self.activated and boundary == "authority-drift":
+                return False
+            return super().revalidate(authority)
+
+        def verify(self, policy, target):
+            if self.activated and boundary == "verification":
+                elapsed[0] = 30
+            return super().verify(policy, target)
+
+    selector = TunnelController(config("bgp"), tmp_path / "state", DelayedEffects())
+    selector.request("failover", "backup", AUTH, 100)
+    selector.tick(AUTH, 100)
+    operation = selector.state["operation"]
+    assert operation["successes"] == 0 and operation["deadline"] == 129
+    if boundary == "authority-drift":
+        assert operation["phase"] == "verify"
+    else:
+        assert operation["verb"] == "release"
+        assert operation["phase"] == "activate"
+        assert operation["result"] == "target-failed-restoring-policy"
+
+
 def test_manual_progress_is_persisted_and_retry_is_idempotent(tmp_path):
     effects = Effects()
     path = tmp_path / "state.json"
@@ -560,6 +680,38 @@ def test_unchanged_failback_requires_fresh_active_evidence(tmp_path, mode, failu
     assert effects.calls == []
 
 
+@pytest.mark.parametrize("mode", ["static", "bgp"])
+def test_unchanged_verification_discards_sample_after_authority_loss(tmp_path, mode):
+    """R8-5: active authority must still hold after each unchanged observation."""
+    effects = Effects()
+    path = tmp_path / "state"
+    selector = TunnelController(config(mode), path, effects)
+    operation_id = selector.request("failback", "preferred", AUTH, 100)
+    selector.tick(AUTH, 101)
+    assert selector.state["operation"]["phase"] == "verify-unchanged"
+    assert selector.state["operation"]["successes"] == 1
+    verify = effects.verify
+    calls = []
+    # BGP health is sampled once before the operation's own observation.
+    operation_call = 2 if mode == "bgp" else 1
+
+    def fenced_during_observation(policy, target):
+        calls.append(target)
+        observed = verify(policy, target)
+        if len(calls) == operation_call:
+            effects.active = lambda authority: False
+        return observed
+
+    effects.verify = fenced_during_observation
+    selector.tick(AUTH, 102)
+    operation = read_state(path)["operation"]
+    assert operation["id"] == operation_id
+    assert operation["phase"] == "verify-unchanged"
+    assert operation["successes"] == 0
+    assert len(calls) == operation_call
+    assert effects.calls == []
+
+
 def test_consumed_episode_rejects_healthy_manual_switch_without_fencing(tmp_path):
     effects = Effects()
     selector = TunnelController(config(), tmp_path / "state", effects)
@@ -601,6 +753,8 @@ def test_pending_unknown_does_not_restore_at_candidate_attempt_deadline(
     path = tmp_path / "state"
     selector = TunnelController(config(mode), path, effects)
     operation_id = selector.request("failover", "backup", AUTH, 100)
+    # Keep the accepted operation pending even when activation takes a sample.
+    effects.health["backup"] = Health.UNKNOWN
     for now in (101, 102):
         selector.tick(AUTH, now)
     assert selector.state["operation"]["phase"] == "verify"
@@ -851,6 +1005,8 @@ def test_bgp_restart_after_deadline_restores_policy_before_terminal_result(tmp_p
     path = tmp_path / "state"
     selector = TunnelController(config("bgp"), path, effects)
     selector.request("failover", "backup", AUTH, 100)
+    # This tests interrupted work, not an override already verified before restart.
+    effects.health["backup"] = Health.UNKNOWN
     if phase_time:
         for now in range(101, phase_time + 1):
             selector.tick(AUTH, now)
@@ -1668,6 +1824,40 @@ def test_completed_unnamed_retry_does_not_toggle_path(tmp_path):
         selector.tick(AUTH, now)
     assert selector.state["selected"] == {"site": "backup"}
     assert submit_request(cfg, tmp_path, payload, now=106)["operation_id"] == first["operation_id"]
+    assert read_request(tmp_path) is None
+
+
+@pytest.mark.parametrize("target", [None, "preferred"])
+def test_completed_static_failback_retry_reports_same_operation(tmp_path, target):
+    """#335 keeps the Static completed-retry contract; only BGP failback re-verifies."""
+    from dataclasses import asdict
+
+    from nebius_vpngw.agent.vm_ha.tunnel_requests import read_request, submit_request
+    from nebius_vpngw.agent.vm_ha.tunnel_runtime import ControllerTunnelRuntime
+
+    cfg = request_config()
+    cfg["connections"][0]["routing_mode"] = "static"
+    effects = Effects()
+    runtime = object.__new__(ControllerTunnelRuntime)
+    runtime.state_dir = tmp_path
+    now = [100]
+    runtime.clock = lambda: now[0]
+    path = tmp_path / "tunnel-selection.json"
+    for verb, name in (("failover", "backup"), ("failback", target)):
+        payload = {"authority": asdict(AUTH), "verb": verb, "target": name}
+        receipt = submit_request(cfg, tmp_path, payload, now=now[0])
+        for _ in range(6):
+            now[0] += 1
+            selector = TunnelController(cfg, path, effects)
+            runtime._consume_request(selector, AUTH)
+            selector.tick(AUTH, now[0])
+        assert selector.state["operation"]["id"] == receipt["operation_id"]
+        assert selector.state["operation"]["phase"] == "succeeded"
+    assert selector.state["selected"].get("site", "preferred") == "preferred"
+    assert submit_request(cfg, tmp_path, payload, now=now[0]) == {
+        "operation_id": receipt["operation_id"],
+        "result": "succeeded",
+    }
     assert read_request(tmp_path) is None
 
 

@@ -2,11 +2,14 @@ from copy import deepcopy
 from types import SimpleNamespace
 
 import pytest
+from tests.sdk_boundary import cloud_client, serve
 
 from nebius_vpngw import repair_guest, repair_state
 from nebius_vpngw.agent.ordinary_route_authority import RouteAuthority
 from nebius_vpngw.apply_approval import digest
 from nebius_vpngw.deploy.ordinary_route_ownership import RouteJournal
+from nebius_vpngw.nebius import observations
+from nebius_vpngw.nebius.prepared import PreparedRequest
 
 
 @pytest.fixture
@@ -175,8 +178,8 @@ def test_repair_settles_copied_routes_without_claiming_gateway_ownership(
     from nebius_vpngw.deploy import repair_routes
     from nebius_vpngw.deploy.ordinary_route_ownership import labels, owned
     from nebius_vpngw.deploy.ordinary_route_plan import request_record
-    from nebius_vpngw.deploy.replacement_cloud import Cloud, message_digest
-    from nebius_vpngw.deploy.vm_ha_cloud import clone_nebius_sdk_message
+    from nebius_vpngw.deploy.replacement_cloud import Cloud
+    from nebius_vpngw.nebius.mutations import clone_nebius_sdk_message, message_digest
 
     journal = RouteJournal("project", "gateway", root=tmp_path / "routes")
     destination = "192.168.0.0/24" if gateway_route else "0.0.0.0/0"
@@ -201,7 +204,9 @@ def test_repair_settles_copied_routes_without_claiming_gateway_ownership(
         ),
         spec=clone_nebius_sdk_message(request.spec),
     )
-    wanted = request_record(request, **({"instance_index": 0} if gateway_route else {}))
+    wanted = request_record(
+        PreparedRequest(request), **({"instance_index": 0} if gateway_route else {})
+    )
     plan = {
         "project": "project",
         "gateway": "gateway",
@@ -224,6 +229,7 @@ def test_repair_settles_copied_routes_without_claiming_gateway_ownership(
             wait=lambda: SimpleNamespace(
                 id="operation",
                 resource_id="route",
+                done=lambda: True,
                 successful=lambda: True,
                 sync_wait=lambda **kwargs: None,
             )
@@ -236,24 +242,28 @@ def test_repair_settles_copied_routes_without_claiming_gateway_ownership(
     monkeypatch.setattr(vpc, "RouteServiceClient", lambda _sdk: SimpleNamespace(get=get))
     with journal:
         journal.begin(plan, approval="a" * 64)
-        Cloud(object(), journal).mutate("create", request, create)
+        serve(monkeypatch, create)
+        Cloud(cloud_client(), journal).mutate("create", PreparedRequest(request))
     original = clone_nebius_sdk_message(route)
-    result = repair_routes.settle(journal, object())
+    result = repair_routes.settle(journal, cloud_client())
     # Retrying a settled ledger must preserve the same ownership without
     # constructing an operation owner for a nonexistent transaction.
-    repeated = repair_routes.settle(journal, object())
+    repeated = repair_routes.settle(journal, cloud_client())
     assert repeated["bindings"] == result["bindings"]
     assert result["transaction"] is None
     assert len(creates) == 1
     assert message_digest(route) == message_digest(original)
     assert set(result["bindings"]) == ({"route"} if gateway_route else set())
-    assert owned(route, result["bindings"], project="project", gateway="gateway") is gateway_route
+    assert (
+        owned(observations.route(route), result["bindings"], project="project", gateway="gateway")
+        is gateway_route
+    )
 
 
 def test_repair_accepts_empty_route_ledger(tmp_path):
     from nebius_vpngw.deploy import repair_routes
 
     journal = RouteJournal("project", "gateway", root=tmp_path / "routes")
-    result = repair_routes.settle(journal, object())
+    result = repair_routes.settle(journal, cloud_client())
     assert result["transaction"] is None
     assert result["bindings"] == {}

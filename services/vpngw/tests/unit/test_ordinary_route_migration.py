@@ -5,6 +5,7 @@ from copy import deepcopy
 from dataclasses import replace
 
 import pytest
+from tests.sdk_boundary import cloud_client
 from tests.unit.test_ordinary_route_plan import world  # noqa: F401
 from tests.unit.test_ordinary_route_runtime import bound
 from tests.unit.test_vm_manager_allocations import (
@@ -24,7 +25,7 @@ from nebius_vpngw.deploy.vm_manager import VMManager
 @pytest.mark.parametrize("runtime", (False, True))
 def test_capture_uses_exact_current_writer_receipts(request, monkeypatch, runtime):
     _cloud, journal, _policy, plan, observe = request.getfixturevalue("world")
-    execute(object(), journal, plan(), approval="d" * 64, observe=observe)
+    execute(cloud_client(), journal, plan(), approval="d" * 64, observe=observe)
     expected = journal.snapshot()
     monkeypatch.setattr(migration, "RouteJournal", lambda *args: journal)
     admission = {"gateway-0": {"route_runtime": {"authority": None, "journal": None}}}
@@ -61,7 +62,7 @@ def test_existing_two_member_ordinary_conversion_preserves_both_source_receipts(
     request, monkeypatch
 ):
     _cloud, journal, _policy, plan, observe = request.getfixturevalue("world")
-    execute(object(), journal, plan(), approval="d" * 64, observe=observe)
+    execute(cloud_client(), journal, plan(), approval="d" * 64, observe=observe)
     monkeypatch.setattr(migration, "RouteJournal", lambda *args: journal)
     value = migration.capture("project", "gateway", {"gateway-0": {}, "gateway-1": {}})
     assert set(value["sources"]) == {"gateway-0", "gateway-1"}

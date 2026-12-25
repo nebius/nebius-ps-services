@@ -800,6 +800,8 @@ def test_public_command_parameter_and_alias_manifest_is_exact() -> None:
             ("--summarize",),
             ("--swap-route-table",),
             ("--yes", "-y"),
+            ("--rollback-file",),
+            ("--gateway",),
         ),
         ("list-routes-local",): (("--local-config-file", "-c"), ("--project-id",)),
         ("list-routes-remote",): (("--local-config-file", "-c"), ("--connection",)),

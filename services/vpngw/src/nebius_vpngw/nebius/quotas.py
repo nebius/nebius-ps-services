@@ -1,8 +1,7 @@
 """Exact reads of Nebius quota allowances.
 
-Layering: like the rest of this package, this module imports only
-``nebius_vpngw.nebius_pagination`` and its siblings, and builds SDK clients and
-requests inside functions so tests can monkeypatch them. Quota is read for
+This module depends only on sibling modules and the SDK. It builds SDK
+clients and requests inside functions so tests can monkeypatch them. Quota is read for
 workstation planning only (``WORKSTATION_READ``); the agent never calls it.
 
 An allowance is one named limit per region under a parent (the tenant, and
@@ -19,8 +18,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from .errors import NebiusIdentityError, NebiusReadUnavailable, nebius_request_error_code_is
+from .errors import NebiusIdentityError, NebiusReadUnavailable
 from .policy import WORKSTATION_READ, ReadPolicy
+from .reads import read_exact_name
 
 ROUTE_TABLE_ALLOWANCE = "vpc.routetable.count"
 ROUTE_ALLOWANCE = "vpc.route.count"
@@ -109,22 +109,17 @@ def read_allowance(
         request = GetByNameRequest(parent_id=parent_id, name=name, region=region)
         return service.get_by_name(request, **kwargs).wait()
 
-    try:
-        resource = policy.issue(read)
-    except TimeoutError:
-        raise
-    except Exception as error:
-        if nebius_request_error_code_is(error, "NOT_FOUND"):
-            return None
-        if policy.runner is not None:
-            raise
-        raise NebiusReadUnavailable("Quota allowance", cause=error) from error
-    metadata = getattr(resource, "metadata", None)
-    returned_parent = _text(metadata, "parent_id")
-    if _text(metadata, "name") != name:
-        raise NebiusIdentityError("Quota allowance", "name")
-    if returned_parent and returned_parent != parent_id:
-        raise NebiusIdentityError("Quota allowance", "parent")
+    resource = read_exact_name(
+        read,
+        kind="Quota allowance",
+        service_name=getattr(QuotaAllowanceServiceClient, "__service_name__", None),
+        project_id=parent_id,
+        name=name,
+        policy=policy,
+        allow_absence=True,
+    )
+    if resource is None:
+        return None
     spec = getattr(resource, "spec", None)
     if _text(spec, "region") != region:
         raise NebiusIdentityError("Quota allowance", "region")

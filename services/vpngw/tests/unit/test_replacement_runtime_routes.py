@@ -4,6 +4,7 @@ from types import SimpleNamespace as NS
 from unittest.mock import Mock
 
 import pytest
+from tests.sdk_boundary import cloud_client
 from tests.unit.test_ordinary_credential_recovery import recovery  # noqa: F401
 from tests.unit.test_replacement import plan as replacement_plan
 
@@ -13,6 +14,7 @@ from nebius_vpngw.deploy import apply_command, credential_enrollment
 from nebius_vpngw.deploy import replacement_runtime_routes as runtime
 from nebius_vpngw.deploy.ordinary_route_ownership import RouteJournal
 from nebius_vpngw.deploy.replacement import Journal
+from nebius_vpngw.nebius.observations import NetworkInterfaceStatus
 from nebius_vpngw.vm_ha_managed_credentials import OrdinaryCredentialRecovery
 
 
@@ -83,7 +85,7 @@ def transfer(recovery, tmp_path, monkeypatch):  # noqa: F811
 
     source_link, candidate_link = Link(source), Link(candidate)
     owner = NS(
-        sdk=object(),
+        services=cloud_client(),
         manager=NS(project_id=desired.project_id),
         deployment=NS(gateway_group=NS(name=desired.gateway_name)),
         local={},
@@ -160,7 +162,9 @@ def test_replacement_enrolls_first_runtime_without_starting_it_before_retirement
     runtime.validate(desired.route_runtime, desired)
     from nebius_vpngw.deploy import replacement_cloud
 
-    cloud = NS(get_instance=lambda *a, **kw: object(), require_stopped=Mock())
+    cloud = NS(
+        get_instance=lambda *a, **kw: object(), require_stopped=Mock(), require_receipts=Mock()
+    )
     monkeypatch.setattr(replacement_cloud, "Cloud", lambda *a, **kw: cloud)
     with journal:
         runtime.verify_source(s.owner, journal, step="prepare")
@@ -239,7 +243,9 @@ def test_route_replay_rechecks_stopped_source_and_candidate_reservation(
     s = transfer
     from nebius_vpngw.deploy import replacement_cloud
 
-    cloud = NS(get_instance=lambda *a, **kw: object(), require_stopped=Mock())
+    cloud = NS(
+        get_instance=lambda *a, **kw: object(), require_stopped=Mock(), require_receipts=Mock()
+    )
     monkeypatch.setattr(replacement_cloud, "Cloud", lambda *a, **kw: cloud)
     with s.journal:
         runtime.reserve_source(s.owner, s.journal)
@@ -383,7 +389,7 @@ def test_serving_verification_uses_runtime_receipt_after_release(monkeypatch):
     from nebius_vpngw.deploy import replacement_ordinary as module
 
     owner = module.OrdinaryReplacement.__new__(module.OrdinaryReplacement)
-    owner.sdk = object()
+    owner.services = cloud_client()
     owner.ssh = object()
     owner.local = {}
     owner.instances = {"gateway-0": object()}
@@ -402,7 +408,15 @@ def test_serving_verification_uses_runtime_receipt_after_release(monkeypatch):
     )
     monkeypatch.setattr(module, "Cloud", lambda *a, **kw: NS(get_instance=lambda _: object()))
     monkeypatch.setattr(
-        module, "single_nic_status", lambda _: NS(ip_address=NS(allocation_id="new-allocation"))
+        module,
+        "single_nic_status",
+        lambda _: NetworkInterfaceStatus(
+            name="eth0",
+            address="",
+            allocation_id="new-allocation",
+            public_address="",
+            public_allocation_id="",
+        ),
     )
     monkeypatch.setattr(runtime, "released", lambda *a: True)
     rebind = Mock(side_effect=AssertionError("must not replay historical routes"))

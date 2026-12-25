@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from types import SimpleNamespace
+from dataclasses import replace
 
 import pytest
+from tests import observed
 
 from nebius_vpngw.deploy.vm_diff import ChangeType, VMDiffAnalyzer, VMSpec
 
@@ -56,20 +57,21 @@ def test_compare_treats_shrinks_and_disk_type_changes_as_destructive() -> None:
 
 
 def test_from_live_vm_uses_actual_disk_status_and_image_family() -> None:
-    vm_obj = SimpleNamespace(
-        spec=SimpleNamespace(
-            resources=SimpleNamespace(platform="cpu-e2", preset=None, cores=8, memory_gb=32),
-            network_interfaces=[SimpleNamespace(), SimpleNamespace()],
-        )
+    # The supported schema has no cores/memory_gb; a source schema that still
+    # defines them reaches the observation as legacy fields.
+    vm_obj = replace(
+        observed.instance(
+            platform="cpu-e2", preset=None, interfaces=(observed.nic(), observed.nic(name="eth1"))
+        ),
+        legacy_cores=8,
+        legacy_memory_gb=32,
     )
-    disk_obj = SimpleNamespace(
-        spec=SimpleNamespace(
-            type="NETWORK_SSD",
-            size_gibibytes=1,
-        ),
-        status=SimpleNamespace(
-            size_bytes=250 * (1 << 30), block_size_bytes=8192, source_image_id="computeimage-123"
-        ),
+    disk_obj = observed.disk(
+        type="NETWORK_SSD",
+        spec_size_bytes=1 << 30,
+        size_bytes=250 * (1 << 30),
+        block_size_bytes=8192,
+        source_image_id="computeimage-123",
     )
 
     spec = VMSpec.from_live_vm(vm_obj, disk_obj, image_family="ubuntu24.04-driverless")
@@ -77,6 +79,8 @@ def test_from_live_vm_uses_actual_disk_status_and_image_family() -> None:
     assert spec.platform == "cpu-e2"
     assert spec.cores == 8
     assert spec.memory_gb == 32
+    # The pre-boundary value was the SDK enum, an int subclass.
+    assert spec.disk_type == 1 and type(spec.disk_type) is int
     assert spec.disk_boot_image == "ubuntu24.04-driverless"
     assert spec.source_image_id == "computeimage-123"
     assert spec.disk_gb == 250
@@ -87,7 +91,9 @@ def test_from_live_vm_uses_actual_disk_status_and_image_family() -> None:
 def test_sparse_live_metadata_cannot_fabricate_a_matching_default():
     with pytest.raises(RuntimeError, match="incomplete"):
         VMSpec.from_live_vm(
-            SimpleNamespace(), SimpleNamespace(), image_family="ubuntu24.04-driverless"
+            observed.instance(platform="", preset=None, interfaces=()),
+            observed.disk(type=None),
+            image_family="ubuntu24.04-driverless",
         )
 
 

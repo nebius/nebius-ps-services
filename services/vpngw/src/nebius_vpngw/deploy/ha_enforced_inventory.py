@@ -5,17 +5,14 @@ from __future__ import annotations
 import ipaddress
 import json
 from collections.abc import Collection
-from typing import Any, cast
 
 from ..enforced_routing import Policy, prefixes, resolve_sources
 from ..nebius.errors import NebiusIdentityError
 from ..nebius.policy import ReadPolicy
+from ..nebius.services import CloudServices
 from ..nebius.vpc import (
     Scope,
     exact_or_none,
-    get_route_table,
-    list_subnets_on,
-    verify_workload_tenants,
 )
 from ..schema import VMHARouteTarget
 from .ha_enforced_tables import TableJournal, freeze
@@ -113,7 +110,7 @@ def _vpngw_routes(plan: dict, table: str) -> int:
     return len(owned)
 
 
-def source_defaults(client: Any, plan: dict) -> frozenset[str]:
+def source_defaults(client: CloudServices, plan: dict) -> frozenset[str]:
     """The plan's source tables that are the VPC default now (``status.default``).
 
     Read-only, with the exact reads ``observe`` used to plan them; the plan
@@ -123,9 +120,9 @@ def source_defaults(client: Any, plan: dict) -> frozenset[str]:
     defaults = set()
     for table in sorted({source["table"] for source in plan["sources"].values()}):
         actual = exact_or_none(
-            get_route_table, client, policy=VM_HA_EXACT_READ, route_table_id=table
+            client.vpc.get_route_table, policy=VM_HA_EXACT_READ, route_table_id=table
         )
-        if actual is not None and actual.status.default:
+        if actual is not None and actual.default:
             defaults.add(table)
     return frozenset(defaults)
 
@@ -303,7 +300,9 @@ def declarations(spec) -> tuple[Policy, ...]:
     )
 
 
-def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict | None:
+def observe(
+    manager, client: CloudServices, spec, local_prefixes, *, allocation: str
+) -> dict | None:
     """Plan each managed workload subnet onto its own route table (REQ-048).
 
     Selected subnets must share the gateway project's tenant. Every listed
@@ -315,8 +314,6 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
     are already isolated gets no plan and no audit, so its observation is
     unchanged.
     """
-    from nebius.api.nebius.vpc.v1 import Subnet
-
     journal = TableJournal(manager.project_id, spec.name)
     saved = journal.snapshot()
     from .ordinary_route_ownership import RouteJournal
@@ -366,21 +363,21 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
         or (transaction is not None and transaction["plan"].get("desired"))
         or (retained_plan is not None and retained_plan.get("desired"))
     )
-    _, network, _, _ = manager._resolve_gateway_network(client, spec)
+    _, network, _ = manager._resolve_gateway_network(client, spec)
     scope = Scope(manager.project_id, spec.additional_workload_project_ids)
     try:
-        raw_subnets: tuple | None = list_subnets_on(
-            client,
+        raw_subnets = client.vpc.list_subnets_on(
             network_id=network,
             policy=_SUBNET_READS,
             list_context="HA enforced source subnets",
+            retain_source=True,
         )
     except NebiusIdentityError:
         # A subnet listed on another network.
         raw_subnets = None
     if raw_subnets is None:
         raise RuntimeError("HA table inventory crossed exact project and network authority")
-    subnets = cast(tuple[Subnet, ...], raw_subnets)
+    subnets = raw_subnets
     route_manager = RouteManager(project_id=manager.project_id)
     gateway_name = str(manager._gateway_subnet_settings(spec)["name"])
     # Selection sees every subnet on the VPC, of any project, as plain VM-HA
@@ -392,32 +389,28 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
         target_network_id=network,
         gateway_subnet_name=gateway_name,
     )
-    verify_workload_tenants(
-        client, manager.project_id, (s for s, _ in selected), policy=_SUBNET_READS
+    client.vpc.verify_workload_tenants(
+        manager.project_id, (s for s, _ in selected), policy=_SUBNET_READS
     )
-    selected_ids = {str(s.metadata.id) for s, _ in selected}
+    selected_ids = {s.id for s, _ in selected}
     sources: dict[str, tuple[str, ...]] = {}
     if enforced:
-        gateways = [
-            str(s.metadata.id) for s in subnets if scope.owns(s) and s.metadata.name == gateway_name
-        ]
+        gateways = [s.id for s in subnets if scope.owns(s) and s.name == gateway_name]
         if len(gateways) > 1:
             raise RuntimeError("HA enforced gateway subnet identity is ambiguous")
-        sources = resolve_sources(
-            policies,
-            {
-                str(s.metadata.id): tuple(str(p) for p in route_manager._effective_subnet_cidrs(s))
-                for s in subnets
-                if (scope.owns(s) or str(s.metadata.id) in selected_ids)
-                and not s.spec.ipv4_private_pools.use_network_pools
-            },
-            gateway_subnet_id=next(iter(gateways), ""),
-        )
+        candidates: dict[str, tuple[str, ...]] = {}
+        for s in subnets:
+            if (scope.owns(s) or s.id in selected_ids) and not s.private_pools.use_network_pools:
+                cidrs = []
+                for p in route_manager._effective_subnet_cidrs(s):
+                    cidrs.append(str(p))
+                candidates[s.id] = tuple(cidrs)
+        sources = resolve_sources(policies, candidates, gateway_subnet_id=next(iter(gateways), ""))
     desired: dict[str, list[str]] = {}
     for policy in policies:
         for subnet in sources[policy.connection]:
             desired[subnet] = sorted(set(desired.get(subnet, [])) | set(policy.destinations))
-    if not enforced and any(not str(s.status.route_table.id) for s, _ in selected):
+    if not enforced and any(not s.attached_route_table_id for s, _ in selected):
         # Plain VM-HA plans nothing here: its own target resolution refuses a
         # selected subnet without an attached table, exactly as before.
         audit = transaction["plan"] if transaction else None
@@ -428,8 +421,8 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
                 VMHARouteTarget(
                     project_id=manager.project_id,
                     network_id=network,
-                    workload_subnet_id=str(s.metadata.id),
-                    route_table_id=str(s.status.route_table.id),
+                    workload_subnet_id=s.id,
+                    route_table_id=s.attached_route_table_id,
                 )
                 for s, _ in selected
             ),
@@ -442,13 +435,13 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
     for table in sorted({t.route_table_id for t in targets}):
         # None: the table came back with another (or no) id.
         actual = exact_or_none(
-            get_route_table, client, policy=VM_HA_EXACT_READ, route_table_id=table
+            client.vpc.get_route_table, policy=VM_HA_EXACT_READ, route_table_id=table
         )
         # Membership is the attached table as reported (status), with no
         # default-table fallback, as the targets above. Every subnet listed on
         # the VPC counts, whatever its project: a table is shared if any
         # subnet uses it.
-        assigned = {str(s.metadata.id) for s in subnets if str(s.status.route_table.id) == table}
+        assigned = {s.id for s in subnets if s.attached_route_table_id == table}
         if actual is not None and not scope.owns(actual):
             from .recovery import ForeignRouteTable
 
@@ -457,19 +450,17 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
             )
         if (
             actual is None
-            or actual.spec.network_id != network
-            or set(actual.status.assignment.subnets) != assigned
+            or actual.network_id != network
+            or set(actual.assigned_subnet_ids) != assigned
             or any(
-                s.spec.route_table_id and s.spec.route_table_id != table
-                for s in subnets
-                if str(s.metadata.id) in assigned
+                s.route_table_id and s.route_table_id != table for s in subnets if s.id in assigned
             )
         ):
             raise RuntimeError("HA source table membership is not authoritative")
         consumers[table] = assigned
-        if actual.status.default:
+        if actual.default:
             default_tables.add(table)
-        routes[table] = tuple(backend._raw_routes(table))
+        routes[table] = backend._raw_routes(table, retain_source=True)
     plan = None
     if pending is not None or retained_plan is not None:
         if pending is not None:
@@ -500,7 +491,7 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
             cluster=spec.vm_ha.cluster_id,
             allocation=allocation,
             targets=targets,
-            subnets={str(s.metadata.id): s for s in subnets},
+            subnets={s.id: s for s in subnets},
             routes=routes,
             consumers=consumers,
             desired=desired,

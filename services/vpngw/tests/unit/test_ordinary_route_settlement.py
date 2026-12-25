@@ -2,6 +2,7 @@ from copy import deepcopy
 from types import SimpleNamespace as NS
 
 import pytest
+from tests.sdk_boundary import cloud_client
 from tests.unit import test_ordinary_route_conversion as conversion_tests
 from tests.unit import test_ordinary_route_plan as route_tests
 from tests.unit.test_ordinary_route_emptied_source import as_selected_by_e0ddd8ba
@@ -56,7 +57,7 @@ def interrupted(world, tmp_path, monkeypatch):
         local={"generation": 2},
         targets={"node": ("compute", "transport")},
         artifact="d" * 64,
-        route_factory=lambda _: (object(), observe),
+        route_factory=lambda _: (cloud_client(), observe),
     )
 
     def start(boundary):
@@ -73,8 +74,8 @@ def interrupted(world, tmp_path, monkeypatch):
 
         monkeypatch.setattr(routes, "save", interrupted_save)
         state.lost = boundary == "lost-response"
-        with pytest.raises((OSError, TimeoutError), match="injected|lost"):
-            execute(object(), routes, approved, approval=plan.approval, observe=observe)
+        with pytest.raises((OSError, TimeoutError), match="injected|acknowledgement timed out"):
+            execute(cloud_client(), routes, approved, approval=plan.approval, observe=observe)
         monkeypatch.setattr(routes, "save", save)
         return ordinary_replan.inspect(command, **inputs)
 
@@ -200,7 +201,7 @@ def test_cli_route_settlement_dry_run_and_decline_are_read_only(interrupted, mon
         inspect_ordinary_targets=lambda _: world.inputs["targets"],
         project_id="project",
         auth_token=None,
-        _get_client=lambda: object(),
+        _get_client=cloud_client,
     )
     monkeypatch.setattr(Discovery, "observe", lambda _: proposal.pending_routes.observe())
     monkeypatch.setattr(cli.sys.stdin, "isatty", lambda: True)
@@ -336,7 +337,7 @@ def refused_copy(copying, tmp_path, monkeypatch):
         command.started("routes")
     effects = len(state.effects)
     with pytest.raises(CloudOperationRejected):
-        execute(object(), routes, approved, approval=plan.approval, observe=observation)
+        execute(cloud_client(), routes, approved, approval=plan.approval, observe=observation)
     (record,) = routes.transaction()["operations"].values()
     assert record["failure"] == {"kind": "request", "code": "ALREADY_EXISTS"}
     assert record["submission_count"] == 1 and len(state.effects) == effects
@@ -366,7 +367,7 @@ def refused_copy(copying, tmp_path, monkeypatch):
         local={"generation": 2},
         targets={"node": ("compute", "transport")},
         artifact="d" * 64,
-        route_factory=lambda _: (object(), observation),
+        route_factory=lambda _: (cloud_client(), observation),
     )
     return NS(
         state=state,

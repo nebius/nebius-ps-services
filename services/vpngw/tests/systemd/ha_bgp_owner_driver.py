@@ -13,6 +13,7 @@ import sys
 import time
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import yaml
 from tests.systemd.ha_bgp_owner_observation import wait_for_owner_coverage
@@ -117,17 +118,17 @@ def dataplane(**kwargs):
     return result
 
 
-ports = build_runtime_ports(
-    config,
-    state_dir=root / "state",
-    replay_store=MemoryReplayStore(),
-    sdk_factory=lambda **k: FakeSDK(),
-    credential_bundle_factory=_fake_credential_bundle,
-    route_backend_factory=lambda sdk: Backend(),
-    route_admission=lambda: "a" * 64,
-    data_plane_factory=dataplane,
-    monotonic_clock=time.monotonic,
-)
+with patch("nebius_vpngw.nebius.sdk.build_credentials_file_sdk", side_effect=lambda **k: FakeSDK()):
+    ports = build_runtime_ports(
+        config,
+        state_dir=root / "state",
+        replay_store=MemoryReplayStore(),
+        credential_bundle_factory=_fake_credential_bundle,
+        route_backend_factory=lambda _services: Backend(),
+        route_admission=lambda: "a" * 64,
+        data_plane_factory=dataplane,
+        monotonic_clock=time.monotonic,
+    )
 # The declared active checkpoint includes the product's persistent protection,
 # established from real BGP route provenance before the path-loss trial starts.
 # Charon startup creates a table-220 rule even with install_routes=no. Apply

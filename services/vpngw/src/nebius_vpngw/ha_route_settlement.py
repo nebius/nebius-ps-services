@@ -106,18 +106,18 @@ def settle_locked(expected: dict, *, artifact: str) -> None:
         backend: Any = routes.backend
         accepted = backend._accepted_operation
 
-        def accepted_operation(action, current, submit):
+        def admitted_accept(action, current, build_request):
             admit()
             if routes.store._mutation_payload(current) != frozen:
                 raise RuntimeError("predecessor settlement attempted another route mutation")
 
-            def submit_original():
+            def build_admitted_request():
                 admit()
-                return submit()
+                return build_request()
 
-            return accepted(action, current, submit_original)
+            return accepted(action, current, build_admitted_request)
 
-        backend._accepted_operation = accepted_operation
+        backend._accepted_operation = admitted_accept
         backend.admit_effect = admit
         # This object is deployment-owned and cannot enter general reconcile.
         # The runtime gate remains mandatory on every production-built object.

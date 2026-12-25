@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import importlib
 import re
+from collections.abc import Iterator
 from pathlib import Path
 
 import nebius_vpngw
@@ -26,6 +27,8 @@ def test_subpackage_name_does_not_shadow_the_nebius_sdk() -> None:
         "nebius_vpngw.nebius",
         "nebius_vpngw.nebius.policy",
         "nebius_vpngw.nebius.errors",
+        "nebius_vpngw.nebius.pagination",
+        "nebius_vpngw.nebius.compute",
         "nebius_vpngw.nebius.vpc",
     ):
         importlib.import_module(name)
@@ -68,11 +71,21 @@ def _package_of(relative: str) -> str:
     return ".".join(("nebius_vpngw", *parts))
 
 
+def _adapter_imports(root: Path) -> Iterator[tuple[str, str, tuple[str, ...]]]:
+    """Resolve relative imports in the containing package, including nested __init__.py."""
+    for path in sorted(root.rglob("*.py")):
+        relative = path.relative_to(root).as_posix()
+        for module, names in _absolute_imports(path, _package_of(f"nebius/{relative}")):
+            yield relative, module, names
+
+
 def test_nebius_subpackage_modules_exist() -> None:
-    assert {path.name for path in NEBIUS_DIR.glob("*.py")} >= {
+    assert {path.relative_to(NEBIUS_DIR).as_posix() for path in NEBIUS_DIR.rglob("*.py")} >= {
         "__init__.py",
         "policy.py",
         "errors.py",
+        "pagination.py",
+        "compute.py",
         "vpc.py",
         "quotas.py",
     }
@@ -80,28 +93,24 @@ def test_nebius_subpackage_modules_exist() -> None:
 
 def test_nebius_subpackage_never_imports_upper_layers() -> None:
     offenders: list[str] = []
-    for path in sorted(NEBIUS_DIR.glob("*.py")):
-        for module, names in _absolute_imports(path, "nebius_vpngw.nebius"):
-            candidates = [module, *(f"{module}.{name}" for name in names)]
-            for candidate in candidates:
-                for layer in FORBIDDEN_LAYERS:
-                    forbidden = f"nebius_vpngw.{layer}"
-                    if candidate == forbidden or candidate.startswith(forbidden + "."):
-                        offenders.append(f"{path.name}: {candidate}")
+    for relative, module, names in _adapter_imports(NEBIUS_DIR):
+        candidates = [module, *(f"{module}.{name}" for name in names)]
+        for candidate in candidates:
+            for layer in FORBIDDEN_LAYERS:
+                forbidden = f"nebius_vpngw.{layer}"
+                if candidate == forbidden or candidate.startswith(forbidden + "."):
+                    offenders.append(f"{relative}: {candidate}")
     assert offenders == []
 
 
-def test_nebius_subpackage_imports_only_pagination_and_siblings_from_vpngw() -> None:
-    allowed = {"nebius_vpngw.nebius_pagination"}
+def test_nebius_subpackage_imports_only_siblings_from_vpngw() -> None:
     offenders: list[str] = []
-    for path in sorted(NEBIUS_DIR.glob("*.py")):
-        for module, _names in _absolute_imports(path, "nebius_vpngw.nebius"):
-            if not (module == "nebius_vpngw" or module.startswith("nebius_vpngw.")):
-                continue
-            if module == "nebius_vpngw.nebius" or module.startswith("nebius_vpngw.nebius."):
-                continue
-            if module not in allowed:
-                offenders.append(f"{path.name}: {module}")
+    for relative, module, _names in _adapter_imports(NEBIUS_DIR):
+        if not (module == "nebius_vpngw" or module.startswith("nebius_vpngw.")):
+            continue
+        if module == "nebius_vpngw.nebius" or module.startswith("nebius_vpngw.nebius."):
+            continue
+        offenders.append(f"{relative}: {module}")
     assert offenders == []
 
 
@@ -138,7 +147,7 @@ def _nebius_modules_imported_by(relative: str) -> set[str]:
         if module == "nebius_vpngw.nebius":
             needed.update(f"nebius/{name}.py" for name in names)
         elif module.startswith("nebius_vpngw.nebius."):
-            needed.add("nebius/" + module.split(".")[2] + ".py")
+            needed.add(module.removeprefix("nebius_vpngw.").replace(".", "/") + ".py")
     return needed
 
 
@@ -219,3 +228,156 @@ def test_shadowing_audit_detects_package_directory_roots() -> None:
     assert _path_insertions_of_package('sys.path.insert(0, "src/nebius_vpngw")')
     assert _path_insertions_of_package("PYTHONPATH=/srv/src/nebius_vpngw python x.py")
     assert not _path_insertions_of_package('sys.path.insert(0, "src")')
+
+
+_SDK_LIFETIME_CALLS = frozenset(
+    {
+        "_sdk",
+        "build_credentials_file_sdk",
+        "build_operator_sdk_client",
+        "build_route_read_sdk",
+        "close_sdk",
+        "close_sdk_quietly",
+        "optional_sdk_closer",
+    }
+)
+
+
+def _called_names(path: Path) -> set[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    aliases = {
+        alias.asname: alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom)
+        for alias in node.names
+        if alias.asname
+    }
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            func = node.func
+            if isinstance(func, ast.Name):
+                names.add(aliases.get(func.id, func.id))
+            elif isinstance(func, ast.Attribute):
+                names.add(func.attr)
+    return names
+
+
+def _sdk_importers(root: Path) -> set[str]:
+    return {
+        relative
+        for relative, module, names in _adapter_imports(root)
+        if module == "nebius.sdk" or (module == "nebius" and "sdk" in names)
+    }
+
+
+def _sdk_owners(root: Path) -> set[str]:
+    return {
+        path.relative_to(root).as_posix()
+        for path in root.rglob("*.py")
+        if path != root / "sdk.py" and _called_names(path) & _SDK_LIFETIME_CALLS
+    }
+
+
+def test_only_the_sdk_module_constructs_the_public_sdk() -> None:
+    assert _sdk_importers(NEBIUS_DIR) == {"sdk.py"}
+
+
+def test_inside_the_package_only_the_client_owns_sdk_lifetimes() -> None:
+    assert _sdk_owners(NEBIUS_DIR) == {"client.py"}
+
+
+def test_nested_modules_cannot_inherit_root_sdk_exceptions(tmp_path: Path) -> None:
+    nested = tmp_path / "nested"
+    nested.mkdir()
+    (nested / "sdk.py").write_text(
+        "from nebius.sdk import SDK\nbuild_operator_sdk_client()\n", encoding="utf-8"
+    )
+    (nested / "client.py").write_text(
+        "from ..sdk import close_sdk as release\nrelease(handle)\n", encoding="utf-8"
+    )
+    (nested / "__init__.py").write_text(
+        "from ...deploy import vm_manager\nfrom ..policy import ReadPolicy\n", encoding="utf-8"
+    )
+
+    assert _sdk_importers(tmp_path) == {"nested/sdk.py"}
+    assert _sdk_owners(tmp_path) == {"nested/sdk.py", "nested/client.py"}
+    imports = set(_adapter_imports(tmp_path))
+    assert ("nested/__init__.py", "nebius_vpngw.deploy", ("vm_manager",)) in imports
+    assert ("nested/__init__.py", "nebius_vpngw.nebius.policy", ("ReadPolicy",)) in imports
+
+
+# Calling forms the typed client replaced. Inside ``nebius/`` none may be defined,
+# assigned or imported; elsewhere none may be imported or used as an attribute.
+_RETIRED_CALLING_FORMS = frozenset(
+    {
+        "ClientServices",
+        "accepted_operation",
+        "authorized_key_service",
+        "bind_service",
+        "for_bound_request",
+        "iam_services",
+        "observed_outcome",
+        "operation_done",
+        "operation_success",
+        "originating_endpoint",
+        "poll_listed_operation",
+        "read_instance",
+        "read_instance_by_name",
+        "submit_on",
+        "wait_for_completion",
+    }
+)
+# Legal names elsewhere; inside the package a mutation descriptor exposes only the
+# typed ``accept`` forms, and ``submit`` exists only on ``OperationServices``.
+_PACKAGE_ONLY_RETIRED = {"bind": None, "submit": "nebius/services.py"}
+
+
+def test_retired_calling_forms_are_gone_from_the_package_and_its_importers() -> None:
+    found: list[str] = []
+    for path in sorted(PACKAGE_ROOT.rglob("*.py")):
+        relative = path.relative_to(PACKAGE_ROOT).as_posix()
+        inside = relative.startswith("nebius/")
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            names: set[str] = set()
+            if isinstance(node, ast.FunctionDef) and inside:
+                names = {node.name}
+                if _PACKAGE_ONLY_RETIRED.get(node.name, relative) != relative:
+                    found.append(f"{relative}:{node.name}")
+            elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store) and inside:
+                names = {node.id}
+            elif isinstance(node, ast.alias):
+                names = {node.asname or node.name, node.name} if inside else {node.name}
+            elif isinstance(node, ast.Attribute):
+                names = {node.attr} & {"bind_service", "submit_on"}
+            found.extend(f"{relative}:{name}" for name in sorted(names & _RETIRED_CALLING_FORMS))
+    assert not found, found
+
+
+def test_borrowed_capabilities_have_no_lifecycle_or_raw_transport():
+    services = importlib.import_module("nebius_vpngw.nebius.services")
+    client = importlib.import_module("nebius_vpngw.nebius.client")
+    assert not hasattr(services.CloudServices, "over")
+    assert not hasattr(client.NebiusClient, "sdk")
+    assert not hasattr(client.NebiusClient, "cloud")
+    assert "sdk_factory" not in client.CredentialsFile.__dataclass_fields__
+    assert not hasattr(services.CloudServices, "close")
+    for name in ("compute", "vpc", "iam", "operations"):
+        for owner in (services.CloudServices, client.NebiusClient):
+            capability = getattr(owner, name)
+            assert isinstance(capability, property)
+            assert capability.fset is None
+
+
+def test_only_the_adapter_knows_the_proxy_status_signature() -> None:
+    offenders = []
+    for path in PACKAGE_ROOT.rglob("*.py"):
+        if path.is_relative_to(NEBIUS_DIR):
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                if "header with status: 52" in node.value:
+                    offenders.append(path.relative_to(PACKAGE_ROOT))
+    assert offenders == []

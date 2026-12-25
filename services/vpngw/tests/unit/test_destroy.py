@@ -6,8 +6,15 @@ import os
 from dataclasses import dataclass, replace
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 import pytest
+from grpc import StatusCode
+from nebius.aio.service_error import RequestError
+from nebius.api.nebius.compute import v1 as compute
+from nebius.api.nebius.vpc import v1 as vpc
+from tests import observed
+from tests.sdk_boundary import cloud_client, serve
 
 import nebius_vpngw.deploy.destroy as destroy_module
 from nebius_vpngw.deploy.destroy import (
@@ -35,6 +42,13 @@ from nebius_vpngw.deploy.vm_ha_lifecycle import (
     normalize_vm_ha_observation,
     vm_ha_destroyed_retained_public_bindings,
 )
+from nebius_vpngw.deploy.vm_manager import VMManager
+from nebius_vpngw.nebius.client import NebiusClient
+from nebius_vpngw.nebius.prepared import PreparedRequest
+
+
+def _test_nebius_client() -> NebiusClient:
+    return cloud_client()
 
 
 @pytest.fixture(autouse=True)
@@ -561,21 +575,19 @@ def retained_repair(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     plan = _plan()
     backend = _Backend(plan)
-    instance = SimpleNamespace(
-        metadata=SimpleNamespace(id="compute-0", name="gateway-0", parent_id="project-a"),
-        spec=SimpleNamespace(
-            boot_disk=SimpleNamespace(existing_disk=SimpleNamespace(id="disk-0")),
-            network_interfaces=[
-                SimpleNamespace(
-                    name="eth0",
-                    subnet_id="subnet",
-                    ip_address=SimpleNamespace(allocation_id="private"),
-                    public_ip_address=SimpleNamespace(allocation_id="public"),
-                )
-            ],
+    instance = observed.instance(
+        id="compute-0",
+        name="gateway-0",
+        parent_id="project-a",
+        boot_disk_id="disk-0",
+        interfaces=(
+            observed.nic(subnet_id="subnet", allocation_id="private", public_allocation_id="public"),
         ),
     )
-    backend.client, backend.instances = object(), object()
+    backend.client = _test_nebius_client()
+    monkeypatch.setattr(
+        compute, "InstanceServiceClient", lambda _: SimpleNamespace(operation_service=object)
+    )
     backend._get_instance_by_id = lambda target: instance if target in backend.compute else None
     backend.command_compute_absent = lambda target: target not in backend.compute
     backend.build_plan = lambda _: plan
@@ -681,7 +693,7 @@ def test_completed_repair_does_not_block_authorized_replacement_destruction(
         disks=(replace(plan.disks[0], resource_id="replacement-disk"),),
     )
     backend = _Backend(current)
-    backend.client = object()
+    backend.client = _test_nebius_client()
     backend._get_instance_by_id = lambda target: (
         None
         if target != "replacement"
@@ -746,6 +758,75 @@ def test_destroy_rechecks_every_member_after_resource_settlement(
     assert backend.compute and backend.routes and journal.load() is not None
 
 
+@pytest.mark.parametrize("raised", [None, TimeoutError], ids=["returned", "waiter-failed"])
+@pytest.mark.parametrize("moved_to", ["compute-other", ""], ids=["other", "missing"])
+def test_repair_resource_settlement_refuses_another_resource_before_retirement(
+    tmp_path, retained_repair, monkeypatch, raised, moved_to
+):
+    """The real repair settlement binds each polled operation to its exact target.
+
+    A waiter that leaves a response for another (or no) resource, even while
+    raising, is a contradiction: destruction keeps every resource and the
+    repair journal, and gains no authority to retire it.
+    """
+    from nebius.aio.operation import Operation
+
+    from nebius_vpngw.deploy import destroy_repair, repair_cloud
+    from nebius_vpngw.nebius.identities import OperationResourceIdentityError
+    from nebius_vpngw.nebius.mutations import MUTATIONS
+
+    plan, backend, journal, _ = retained_repair
+    original = journal.load()
+    monkeypatch.setattr(destroy_repair, "settle_resource", repair_cloud.settle_resource)
+    service_name = MUTATIONS["DeleteInstanceRequest"].service_name.lstrip(".")
+    pending = Operation(
+        service_name,
+        Mock(),
+        observed.operation_message(id="operation-old", resource_id="compute-0"),
+    )
+
+    def moved(**_options):
+        pending._set_new_operation(
+            observed.operation_message(id="operation-old", resource_id=moved_to, status_code=0)
+        )
+        if raised is not None:
+            raise raised("waiter failed after its read")
+
+    pending.sync_wait = moved
+    calls = []
+
+    class Endpoint:
+        def list(self, request, **_options):
+            calls.append(("list", request.resource_id))
+            return SimpleNamespace(
+                wait=lambda: SimpleNamespace(
+                    operations=[
+                        observed.operation_message(id="operation-old", resource_id="compute-0")
+                    ],
+                    next_page_token="",
+                )
+            )
+
+        def get(self, request, **_options):
+            calls.append(("get", request.id))
+            return SimpleNamespace(wait=lambda: pending)
+
+    endpoint = Endpoint()
+    monkeypatch.setattr(
+        compute,
+        "InstanceServiceClient",
+        lambda _sdk: SimpleNamespace(operation_service=lambda: endpoint),
+    )
+    admission = destroy_repair.inspect(plan, backend)
+    receipts = _ordinary_journal(tmp_path, plan)
+    with pytest.raises(OperationResourceIdentityError):
+        DestroyCoordinator(backend, receipts, repair=admission).run()
+    assert calls == [("list", "compute-0"), ("get", "operation-old")]
+    assert not any(event.startswith(("submit:", "complete:")) for event in backend.events)
+    assert backend.compute and backend.routes and journal.load() == original
+    assert not receipts.receipt.terminal
+
+
 @pytest.mark.parametrize("accepted", [False, True])
 @pytest.mark.parametrize("action", ["start", "update"])
 def test_destroy_settles_original_request_identity_before_final_fencing(
@@ -755,12 +836,12 @@ def test_destroy_settles_original_request_identity_before_final_fencing(
     from nebius.api.nebius.compute import v1 as compute
 
     from nebius_vpngw.deploy import destroy_repair
-    from nebius_vpngw.deploy.replacement_cloud import message_digest
+    from nebius_vpngw.nebius.mutations import message_digest
 
     plan, backend, journal, _ = retained_repair
     admission = destroy_repair.inspect(plan, backend)
     keys = []
-    request = (
+    request = PreparedRequest(
         compute.StartInstanceRequest(id="compute-0")
         if action == "start"
         else compute.UpdateInstanceRequest(
@@ -768,7 +849,7 @@ def test_destroy_settles_original_request_identity_before_final_fencing(
             spec=compute.InstanceSpec(),
         )
     )
-    original_request = message_digest(request)
+    original_request = request.sha256
 
     def operation(*, pending=False):
         def wait(**_):
@@ -789,8 +870,15 @@ def test_destroy_settles_original_request_identity_before_final_fencing(
             raise TimeoutError("lost reply")
         return SimpleNamespace(wait=lambda: operation(pending=True))
 
+    serve(monkeypatch, submit)
     with pytest.raises(TimeoutError):
-        admission.cloud.mutate("old-" + action, request, submit)
+        # The repair owner's own labels bind each receipt's request type.
+        admission.cloud.mutate(
+            "repair-start-gateway-0-1"
+            if action == "start"
+            else "repair-owner-attach-gateway-0-eth0",
+            request,
+        )
 
     def replay(request, **kwargs):
         assert message_digest(request) == original_request
@@ -815,15 +903,8 @@ def test_destroy_settles_original_request_identity_before_final_fencing(
             )
         )
 
-    monkeypatch.setattr(
-        compute,
-        "InstanceServiceClient",
-        lambda _: SimpleNamespace(
-            **{action: replay},
-            get=get,
-            operation_service=lambda: SimpleNamespace(get=lookup),
-        ),
-    )
+    monkeypatch.setattr(compute, "InstanceServiceClient", lambda _: SimpleNamespace(get=get))
+    serve(monkeypatch, replay, operation_get=lookup)
     DestroyCoordinator(backend, _ordinary_journal(tmp_path, plan), repair=admission).run()
     assert journal.load() is None
     assert backend.events.index("settle-old-" + action) < next(
@@ -1155,18 +1236,7 @@ def test_terminal_verification_requires_retained_public_allocation_detached() ->
         allocations=(),
         routes=(),
     )
-    retained = SimpleNamespace(
-        status=SimpleNamespace(
-            state="ASSIGNED",
-            assignment=SimpleNamespace(
-                network_interface=SimpleNamespace(
-                    instance_id="deleted-compute",
-                    name="eth0",
-                ),
-                load_balancer=None,
-            ),
-        )
-    )
+    retained = observed.allocation(state="ASSIGNED", owner=("deleted-compute", "eth0"))
     backend = object.__new__(NebiusDestroyBackend)
     backend._get_instance_by_name = lambda _name: None
     backend._get_disk_by_name = lambda _name: None
@@ -1189,7 +1259,7 @@ def test_terminal_verification_accepts_detached_retained_public_allocation() -> 
         allocations=(),
         routes=(),
     )
-    retained = SimpleNamespace(status=SimpleNamespace(state="ALLOCATED", assignment=None))
+    retained = observed.allocation(state="ALLOCATED")
     backend = object.__new__(NebiusDestroyBackend)
     backend._get_instance_by_name = lambda _name: None
     backend._get_disk_by_name = lambda _name: None
@@ -1300,7 +1370,7 @@ def test_preflight_rejects_new_unplanned_route_reference() -> None:
     backend._get_allocation_by_name = lambda _name: None
     backend._strict_resource = lambda _resource: object()
     backend._route_inventory = lambda: (
-        ("route-table-0", SimpleNamespace(metadata=SimpleNamespace(id="foreign-route"))),
+        ("route-table-0", observed.route(id="foreign-route", parent_id="route-table-0")),
     )
     backend._route_allocation_id = lambda _route: "allocation-private"
 
@@ -1312,19 +1382,15 @@ def test_vm_ha_destroy_owns_canonical_unlabeled_product_route_to_bound_allocatio
     plan = _plan(topology="vm-ha")
     lifecycle = _lifecycle(VMHALifecycleStatus.ACTIVE, plan)
     allocation_id = lifecycle.members[0].primary_allocation_id
-    route = SimpleNamespace(
-        metadata=SimpleNamespace(
-            id="route-product",
-            name="vpngw-10.20.0.0-16",
-            labels={},
-            resource_version="7",
-        ),
-        spec=SimpleNamespace(
-            destination=SimpleNamespace(cidr="10.20.0.0/16"),
-            next_hop=SimpleNamespace(
-                allocation=SimpleNamespace(id=allocation_id),
-            ),
-        ),
+    route = observed.route(
+        id="route-product",
+        parent_id="route-table-0",
+        name="vpngw-10.20.0.0-16",
+        labels={},
+        resource_version=7,
+        destination="10.20.0.0/16",
+        allocation_id=allocation_id,
+        state=None,
     )
     backend = object.__new__(NebiusDestroyBackend)
     backend.lifecycle_state = lifecycle
@@ -1338,19 +1404,15 @@ def test_vm_ha_destroy_rejects_partial_labels_on_canonical_product_route() -> No
     plan = _plan(topology="vm-ha")
     lifecycle = _lifecycle(VMHALifecycleStatus.ACTIVE, plan)
     allocation_id = lifecycle.members[0].primary_allocation_id
-    route = SimpleNamespace(
-        metadata=SimpleNamespace(
-            id="route-ambiguous",
-            name="vpngw-10.20.0.0-16",
-            labels={"nebius-vpngw-managed": "vm-ha-v1"},
-            resource_version="7",
-        ),
-        spec=SimpleNamespace(
-            destination=SimpleNamespace(cidr="10.20.0.0/16"),
-            next_hop=SimpleNamespace(
-                allocation=SimpleNamespace(id=allocation_id),
-            ),
-        ),
+    route = observed.route(
+        id="route-ambiguous",
+        parent_id="route-table-0",
+        name="vpngw-10.20.0.0-16",
+        labels={"nebius-vpngw-managed": "vm-ha-v1"},
+        resource_version=7,
+        destination="10.20.0.0/16",
+        allocation_id=allocation_id,
+        state=None,
     )
     backend = object.__new__(NebiusDestroyBackend)
     backend.lifecycle_state = lifecycle
@@ -1374,19 +1436,15 @@ def test_vm_ha_destroy_does_not_adopt_noncanonical_or_foreign_route(
 ) -> None:
     plan = _plan(topology="vm-ha")
     lifecycle = _lifecycle(VMHALifecycleStatus.ACTIVE, plan)
-    route = SimpleNamespace(
-        metadata=SimpleNamespace(
-            id="route-foreign",
-            name=route_name,
-            labels={},
-            resource_version="7",
-        ),
-        spec=SimpleNamespace(
-            destination=SimpleNamespace(cidr="10.20.0.0/16"),
-            next_hop=SimpleNamespace(
-                allocation=SimpleNamespace(id=allocation_id),
-            ),
-        ),
+    route = observed.route(
+        id="route-foreign",
+        parent_id="route-table-0",
+        name=route_name,
+        labels={},
+        resource_version=7,
+        destination="10.20.0.0/16",
+        allocation_id=allocation_id,
+        state=None,
     )
     backend = object.__new__(NebiusDestroyBackend)
     backend.lifecycle_state = lifecycle
@@ -1398,12 +1456,10 @@ def test_vm_ha_destroy_does_not_adopt_noncanonical_or_foreign_route(
 
 def test_strict_resource_rejects_private_allocation_shape_change() -> None:
     resource = _plan().allocations[0]
-    observed = SimpleNamespace(
-        metadata=SimpleNamespace(id=resource.resource_id, name=resource.name)
-    )
+    allocation = observed.allocation(id=resource.resource_id, name=resource.name)
     backend = object.__new__(NebiusDestroyBackend)
-    backend._get_allocation_by_id = lambda _resource_id: observed
-    backend._get_allocation_by_name = lambda _name: observed
+    backend._get_allocation_by_id = lambda _resource_id: allocation
+    backend._get_allocation_by_name = lambda _name: allocation
     backend._allocation_shape = lambda _allocation: "public"
 
     with pytest.raises(RuntimeError, match="shape changed"):
@@ -1412,22 +1468,16 @@ def test_strict_resource_rejects_private_allocation_shape_change() -> None:
 
 def test_allocation_delete_rejects_foreign_compute_assignment() -> None:
     resource = _plan().allocations[0]
-    observed = SimpleNamespace(
-        metadata=SimpleNamespace(id=resource.resource_id, name=resource.name),
-        status=SimpleNamespace(
-            state="ASSIGNED",
-            assignment=SimpleNamespace(
-                network_interface=SimpleNamespace(
-                    instance_id="foreign-compute",
-                    name="eth0",
-                ),
-                load_balancer=None,
-            ),
-        ),
+    observed_allocation = observed.allocation(
+        id=resource.resource_id,
+        name=resource.name,
+        family="ipv4_private",
+        state="ASSIGNED",
+        owner=("foreign-compute", "eth0"),
     )
     backend = object.__new__(NebiusDestroyBackend)
-    backend._get_allocation_by_id = lambda _resource_id: observed
-    backend._get_allocation_by_name = lambda _name: observed
+    backend._get_allocation_by_id = lambda _resource_id: observed_allocation
+    backend._get_allocation_by_name = lambda _name: observed_allocation
     backend._allocation_shape = lambda _allocation: "private"
 
     with pytest.raises(RuntimeError, match="remains assigned"):
@@ -1436,13 +1486,11 @@ def test_allocation_delete_rejects_foreign_compute_assignment() -> None:
 
 def test_route_identity_rejects_in_place_ownership_change() -> None:
     route = _plan().routes[0]
-    observed = SimpleNamespace(
-        metadata=SimpleNamespace(
-            id=route.route_id,
-            name=route.name,
-            parent_id=route.route_table_id,
-            resource_version=route.revision,
-        )
+    current = observed.route(
+        id=route.route_id,
+        name=route.name,
+        parent_id=route.route_table_id,
+        resource_version=int(route.revision),
     )
     backend = object.__new__(NebiusDestroyBackend)
     backend.lifecycle_state = object()
@@ -1450,7 +1498,7 @@ def test_route_identity_rejects_in_place_ownership_change() -> None:
     backend._ha_route_is_owned = lambda *_args: False
 
     with pytest.raises(RuntimeError, match="ownership changed"):
-        backend._validate_route_identity(route, observed)
+        backend._validate_route_identity(route, current)
 
 
 def _lifecycle(status: VMHALifecycleStatus, plan: DestroyPlan) -> VMHALifecycleState:
@@ -2097,9 +2145,7 @@ def test_destroy_plan_includes_archived_repair_disk_and_rejects_foreign_name(tmp
 
     state, _owner, _intent, append, _first, _path = _repair_disk_history(tmp_path, monkeypatch)
     append(state)
-    disk = SimpleNamespace(
-        metadata=SimpleNamespace(id="disk-retired", name="gateway-1-boot", resource_version="7")
-    )
+    disks = {"disk": observed.disk(id="disk-retired", name="gateway-1-boot", resource_version=7)}
     backend = object.__new__(NebiusDestroyBackend)
     backend.lifecycle_state = state
     backend.resolved_predecessor_effect = backend.resolved_predecessor_resource_id = None
@@ -2112,8 +2158,10 @@ def test_destroy_plan_includes_archived_repair_disk_and_rejects_foreign_name(tmp
     backend.project_id = "project-a"
     backend._get_instance_by_name = lambda _name: None
     backend._get_instance_by_id = lambda _id: None
-    backend._get_disk_by_name = lambda name: disk if name == "gateway-1-boot" else None
-    backend._get_disk_by_id = lambda identifier: disk if identifier == "disk-retired" else None
+    backend._get_disk_by_name = lambda name: disks["disk"] if name == "gateway-1-boot" else None
+    backend._get_disk_by_id = lambda identifier: (
+        disks["disk"] if identifier == "disk-retired" else None
+    )
     backend._get_allocation_by_name = lambda _name: None
     backend._get_allocation_by_id = lambda _id: None
     backend._route_inventory = lambda: ()
@@ -2126,7 +2174,7 @@ def test_destroy_plan_includes_archived_repair_disk_and_rejects_foreign_name(tmp
     plan = backend.build_plan("a" * 64)
     assert not plan.blockers
     assert [(d.resource_id, d.name) for d in plan.disks] == [("disk-retired", "gateway-1-boot")]
-    disk.metadata.id = "foreign-disk"
+    disks["disk"] = observed.disk(id="foreign-disk", name="gateway-1-boot", resource_version=7)
     plan = backend.build_plan("a" * 64)
     assert plan.blockers and not plan.disks
 
@@ -2153,13 +2201,13 @@ def test_vm_ha_destroy_plans_present_retired_compute_for_deletion(cycle) -> None
             ),
         ),
     )
-    retired = SimpleNamespace(
-        metadata=SimpleNamespace(
-            id="compute-retired",
-            name="gateway-1",
-            resource_version="7",
-        ),
-        spec=SimpleNamespace(boot_disk=None, network_interfaces=()),
+    retired = observed.instance(
+        id="compute-retired",
+        name="gateway-1",
+        parent_id="project-a",
+        resource_version=7,
+        boot_disk_id=None,
+        interfaces=(),
     )
     backend = object.__new__(NebiusDestroyBackend)
     backend.lifecycle_state = lifecycle
@@ -2182,66 +2230,49 @@ def test_vm_ha_destroy_plans_present_retired_compute_for_deletion(cycle) -> None
     backend._get_allocation_by_id = lambda _resource_id: None
     backend._route_inventory = lambda: ()
 
-    observed = backend.build_plan("a" * 64)
+    plan = backend.build_plan("a" * 64)
 
-    assert observed.blockers == ()
-    assert {(resource.name, resource.resource_id) for resource in observed.compute} == {
+    assert plan.blockers == ()
+    assert {(resource.name, resource.resource_id) for resource in plan.compute} == {
         ("gateway-1", "compute-retired")
     }
 
 
 def _ordinary_build_plan_backend(*, route_name: str) -> NebiusDestroyBackend:
-    private = SimpleNamespace(
-        metadata=SimpleNamespace(
-            id="allocation-private",
-            name="gateway-0-eth0-private-ip",
-            resource_version="3",
-        ),
-        spec=SimpleNamespace(ipv4_private=object(), ipv4_public=None),
+    private = observed.allocation(
+        id="allocation-private",
+        name="gateway-0-eth0-private-ip",
+        resource_version=3,
+        family="ipv4_private",
     )
-    public = SimpleNamespace(
-        metadata=SimpleNamespace(
-            id="allocation-public",
-            name="gateway-0-eth0-public-ip",
-            resource_version="4",
-        ),
-        spec=SimpleNamespace(ipv4_private=None, ipv4_public=object()),
+    public = observed.allocation(
+        id="allocation-public",
+        name="gateway-0-eth0-public-ip",
+        resource_version=4,
+        family="ipv4_public",
     )
-    disk = SimpleNamespace(
-        metadata=SimpleNamespace(
-            id="disk-0",
-            name="gateway-0-boot",
-            resource_version="2",
-        )
+    disk = observed.disk(
+        id="disk-0", parent_id="project-a", name="gateway-0-boot", resource_version=2
     )
-    instance = SimpleNamespace(
-        metadata=SimpleNamespace(
-            id="compute-0",
-            name="gateway-0",
-            resource_version="1",
-        ),
-        spec=SimpleNamespace(
-            boot_disk=SimpleNamespace(existing_disk=SimpleNamespace(id="disk-0")),
-            network_interfaces=(
-                SimpleNamespace(
-                    name="eth0",
-                    ip_address=SimpleNamespace(allocation_id="allocation-private"),
-                    public_ip_address=SimpleNamespace(allocation_id="allocation-public"),
-                ),
+    instance = observed.instance(
+        id="compute-0",
+        parent_id="project-a",
+        name="gateway-0",
+        resource_version=1,
+        boot_disk_id="disk-0",
+        interfaces=(
+            observed.nic(
+                allocation_id="allocation-private", public_allocation_id="allocation-public"
             ),
         ),
     )
-    route = SimpleNamespace(
-        metadata=SimpleNamespace(
-            id="route-0",
-            name=route_name,
-            resource_version="5",
-        ),
-        spec=SimpleNamespace(
-            next_hop=SimpleNamespace(
-                allocation=SimpleNamespace(id="allocation-private"),
-            )
-        ),
+    route = observed.route(
+        id="route-0",
+        parent_id="route-table-0",
+        name=route_name,
+        resource_version=5,
+        allocation_id="allocation-private",
+        state=None,
     )
     backend = object.__new__(NebiusDestroyBackend)
     backend.lifecycle_state = None
@@ -2263,7 +2294,7 @@ def _ordinary_build_plan_backend(*, route_name: str) -> NebiusDestroyBackend:
         "allocation-public": public,
     }
     backend._get_allocation_by_name = lambda name: next(
-        (allocation for allocation in allocations.values() if allocation.metadata.name == name),
+        (allocation for allocation in allocations.values() if allocation.name == name),
         None,
     )
     backend._get_allocation_by_id = lambda resource_id: allocations.get(resource_id)
@@ -2324,19 +2355,27 @@ def test_ordinary_destroy_build_plan_fails_closed_on_inventory_drift(
         backend._get_allocation_by_id = lambda resource_id: (
             None if resource_id == "allocation-private" else original_get_allocation(resource_id)
         )
-    elif fault == "wrong-private-shape":
-        private.spec.ipv4_private = None
-        private.spec.ipv4_public = object()
-    elif fault == "unconfigured-private":
-        private.metadata.name = "foreign-private"
+    elif fault in {"wrong-private-shape", "unconfigured-private"}:
+        changed = observed.allocation(
+            id="allocation-private",
+            name="foreign-private" if fault == "unconfigured-private" else private.name,
+            resource_version=3,
+            family="ipv4_public" if fault == "wrong-private-shape" else "ipv4_private",
+        )
+        original_get_allocation = backend._get_allocation_by_id
+        backend._get_allocation_by_id = lambda resource_id: (
+            changed if resource_id == "allocation-private" else original_get_allocation(resource_id)
+        )
     elif fault == "missing-disk":
         backend._get_disk_by_id = lambda _resource_id: None
     elif fault == "nameless-disk":
-        disk.metadata.name = ""
+        nameless = replace(disk, name="")
+        backend._get_disk_by_id = lambda resource_id: nameless if resource_id == "disk-0" else None
     elif fault == "unbound-disk-name":
         backend._get_disk_by_name = lambda _name: None
     elif fault == "missing-route-id":
-        route.metadata.id = ""
+        idless = replace(route, id="")
+        backend._route_inventory = lambda: (("route-table-0", idless),)
     else:  # pragma: no cover - the parameter table is closed above
         raise AssertionError(f"unknown fault: {fault}")
 
@@ -2350,14 +2389,11 @@ def destroy_table_consumers(monkeypatch):
     from nebius.api.nebius.vpc import v1 as vpc
 
     subnets = []
-    table = SimpleNamespace(
-        metadata=SimpleNamespace(id="route-table-0", parent_id="project-a"),
-        spec=SimpleNamespace(network_id="network"),
-        status=SimpleNamespace(assignment=SimpleNamespace(subnets=[])),
+    table = observed.route_table_message(
+        id="route-table-0", parent_id="project-a", network_id="network"
     )
-    network = SimpleNamespace(
-        metadata=SimpleNamespace(id="network", parent_id="project-a"),
-        status=SimpleNamespace(default_route_table_id="route-table-0"),
+    network = observed.network_message(
+        id="network", parent_id="project-a", name="", default_route_table_id="route-table-0"
     )
 
     def reply(value):
@@ -2389,21 +2425,17 @@ def test_ordinary_destroy_preflight_rechecks_the_exact_plan_and_route_set(
     plan = backend.build_plan("a" * 64)
     planned_route = backend._route_inventory()[0][1]
     backend._route_by_id = lambda _route: planned_route
-    backend.client = object()
+    backend.client = _test_nebius_client()
 
     backend.preflight(plan, require_revisions=True)
 
-    unexpected_route = SimpleNamespace(
-        metadata=SimpleNamespace(
-            id="route-unplanned",
-            name="foreign-route",
-            resource_version="6",
-        ),
-        spec=SimpleNamespace(
-            next_hop=SimpleNamespace(
-                allocation=SimpleNamespace(id="allocation-private"),
-            )
-        ),
+    unexpected_route = observed.route(
+        id="route-unplanned",
+        parent_id="route-table-0",
+        name="foreign-route",
+        resource_version=6,
+        allocation_id="allocation-private",
+        state=None,
     )
     backend._route_inventory = lambda: (
         ("route-table-0", planned_route),
@@ -2418,25 +2450,32 @@ def test_ordinary_destroy_preflight_rechecks_the_exact_plan_and_route_set(
 
 
 def test_destroy_rechecks_new_cross_tenant_table_consumer_before_delete(
-    destroy_table_consumers, workload_iam
+    destroy_table_consumers, workload_iam, monkeypatch
 ):
     backend = _ordinary_build_plan_backend(route_name="vpngw-remote-prefix")
     plan = backend.build_plan("a" * 64)
     planned_route = backend._route_inventory()[0][1]
     backend._route_by_id = lambda _route: planned_route
-    backend.client = object()
-    backend.routes = SimpleNamespace(
-        delete=lambda *a, **kw: pytest.fail("Deleted a cross-tenant route")
+    backend.client = _test_nebius_client()
+    monkeypatch.setattr(
+        vpc,
+        "RouteServiceClient",
+        lambda _: SimpleNamespace(
+            delete=lambda *a, **kw: pytest.fail("Deleted a cross-tenant route")
+        ),
     )
     backend.preflight(plan)
 
     assigned, subnets = destroy_table_consumers
     assigned.append("new-consumer")
     subnets.append(
-        SimpleNamespace(
-            metadata=SimpleNamespace(id="new-consumer", parent_id="other-project"),
-            spec=SimpleNamespace(network_id="network", route_table_id="route-table-0"),
-            status=SimpleNamespace(route_table=SimpleNamespace(id="route-table-0")),
+        observed.subnet_message(
+            id="new-consumer",
+            parent_id="other-project",
+            name="",
+            network_id="network",
+            route_table_id="route-table-0",
+            attached_route_table_id="route-table-0",
         )
     )
     parents, _ = workload_iam
@@ -2447,50 +2486,48 @@ def test_destroy_rechecks_new_cross_tenant_table_consumer_before_delete(
         backend.preflight(plan)
 
 
-def test_destroy_inventory_reads_every_page_and_rejects_token_cycles() -> None:
-    class Request:
-        def __init__(self, *, parent_id: str, page_size: int, page_token: str) -> None:
-            self.parent_id = parent_id
-            self.page_size = page_size
-            self.page_token = page_token
+def test_destroy_inventory_reads_every_page_and_rejects_token_cycles(monkeypatch) -> None:
+    from nebius.api.nebius.vpc import v1 as vpc
 
-    class Client:
-        def __init__(self) -> None:
-            self.cycle = False
+    cycle = False
 
-        def list(self, request: Request, **_kwargs):
-            assert request.parent_id == "project-a"
-            assert request.page_size == 1000
-            if request.page_token == "":
-                return SimpleNamespace(items=["first"], next_page_token="second")
-            return SimpleNamespace(
-                items=["second"],
-                next_page_token="second" if self.cycle else "",
-            )
+    def tables(request, **options):
+        assert request.parent_id == "project-a"
+        assert request.page_size == 1000
+        page = "first" if not request.page_token else "second"
+        token = "second" if page == "first" or cycle else ""
+        table = observed.route_table_message(id=page, parent_id="project-a")
+        return SimpleNamespace(items=[table], next_page_token=token)
 
-    client = Client()
-    assert NebiusDestroyBackend._list_items(
-        client,
-        Request,
-        parent_id="project-a",
-    ) == ("first", "second")
-    client.cycle = True
+    def routes(request, **options):
+        table = request.parent_id
+        route = observed.route_message(id="route-" + table, parent_id=table)
+        return SimpleNamespace(items=[route], next_page_token="")
 
+    monkeypatch.setattr(vpc, "RouteTableServiceClient", lambda sdk: SimpleNamespace(list=tables))
+    monkeypatch.setattr(vpc, "RouteServiceClient", lambda sdk: SimpleNamespace(list=routes))
+    backend = object.__new__(NebiusDestroyBackend)
+    backend.client = _test_nebius_client()
+    backend.project_id = "project-a"
+    assert [(table, route.id) for table, route in backend._route_inventory()] == [
+        ("first", "route-first"),
+        ("second", "route-second"),
+    ]
+    cycle = True
     with pytest.raises(RuntimeError, match="inventory is unavailable"):
-        NebiusDestroyBackend._list_items(client, Request, parent_id="project-a")
+        backend._route_inventory()
 
 
 @pytest.mark.parametrize(
-    ("client_attribute", "lookup_name"),
+    ("module", "service_name", "lookup_name"),
     (
-        ("instances", "_get_instance_by_name"),
-        ("disks", "_get_disk_by_name"),
-        ("allocations", "_get_allocation_by_name"),
+        (compute, "InstanceServiceClient", "_get_instance_by_name"),
+        (compute, "DiskServiceClient", "_get_disk_by_name"),
+        (vpc, "AllocationServiceClient", "_get_allocation_by_name"),
     ),
 )
 def test_destroy_exact_name_reads_reject_foreign_parent(
-    client_attribute: str,
-    lookup_name: str,
+    module, service_name: str, lookup_name: str, monkeypatch
 ) -> None:
     resource = SimpleNamespace(
         metadata=SimpleNamespace(
@@ -2499,12 +2536,13 @@ def test_destroy_exact_name_reads_reject_foreign_parent(
             parent_id="foreign-project",
         )
     )
-    client = SimpleNamespace(
+    service = SimpleNamespace(
         get_by_name=lambda _request, **_kwargs: SimpleNamespace(wait=lambda: resource)
     )
+    monkeypatch.setattr(module, service_name, lambda _: service)
     backend = object.__new__(NebiusDestroyBackend)
     backend.project_id = "project-a"
-    setattr(backend, client_attribute, client)
+    backend.client = _test_nebius_client()
 
     with pytest.raises(RuntimeError, match="inexact identity"):
         getattr(backend, lookup_name)("gateway-resource")
@@ -2524,6 +2562,7 @@ def test_destroy_exact_name_reads_reject_foreign_parent(
 def test_cloud_fence_deletes_every_non_stopped_compute_state(
     raw_state: str,
     deleted: bool,
+    monkeypatch,
 ) -> None:
     operation = SimpleNamespace(id="cloud-operation")
     rpc_waits = 0
@@ -2544,15 +2583,19 @@ def test_cloud_fence_deletes_every_non_stopped_compute_state(
             return Request()
 
     backend = object.__new__(NebiusDestroyBackend)
-    backend.instances = Instances()
-    backend._strict_resource = lambda _resource: SimpleNamespace(
-        status=SimpleNamespace(state=raw_state)
-    )
+    backend.client = _test_nebius_client()
+    monkeypatch.setattr(compute, "InstanceServiceClient", lambda _: Instances())
+    # An unrecognized state is one this SDK cannot name; the read keeps its text.
+    current = replace(observed.instance(id="compute-0"), state=raw_state)
+    backend._strict_resource = lambda _resource: current
     resource = DestroyResource("compute", "gateway-0", "compute-0")
 
-    observed = backend.submit_stop(resource, "operation-key")
+    accepted = backend.submit_stop(resource, "operation-key")
 
-    assert (observed is operation) is deleted
+    assert (accepted is not None) is deleted
+    if accepted is not None:
+        assert accepted.id == operation.id
+        assert accepted.mutation.request_name == "DeleteInstanceRequest"
     assert delete_requests == (["compute-0"] if deleted else [])
     assert rpc_waits == int(deleted)
 
@@ -2570,10 +2613,12 @@ def test_terminal_failed_predecessor_operation_is_resolved_for_destroy(
     resource_id: str,
 ) -> None:
     operation = SimpleNamespace(
+        id="cloud-operation",
         done=lambda: True,
         successful=lambda: False,
         result=None,
         resource_id=resource_id,
+        sync_wait=lambda **_: None,
     )
 
     class Service:
@@ -2581,11 +2626,11 @@ def test_terminal_failed_predecessor_operation_is_resolved_for_destroy(
             return operation
 
     backend = object.__new__(NebiusDestroyBackend)
-    backend.client = object()
-    backend.vm_manager = SimpleNamespace(
-        _vm_ha_operation_service=lambda _client, _effect: Service()
+    backend.client = _test_nebius_client()
+    backend.vm_manager = VMManager
+    monkeypatch.setattr(
+        compute, "InstanceServiceClient", lambda _sdk: SimpleNamespace(operation_service=Service)
     )
-    monkeypatch.setattr(destroy_module, "wait_vm_ha_operation", lambda _operation: None)
 
     resolution = backend.resume_prior_vm_ha_operation(effect, "cloud-operation")
 
@@ -2596,15 +2641,22 @@ def test_terminal_failed_predecessor_operation_is_resolved_for_destroy(
 def test_destroy_owned_terminal_failed_operation_is_typed_for_supersession(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    operation = SimpleNamespace(done=lambda: True, successful=lambda: False)
+    operation = SimpleNamespace(
+        id="cloud-operation",
+        done=lambda: True,
+        successful=lambda: False,
+        sync_wait=lambda **_: None,
+    )
 
     class Service:
         def get(self, _request, **_kwargs):
             return operation
 
     backend = object.__new__(NebiusDestroyBackend)
-    backend._operation_service = lambda _kind: Service()
-    monkeypatch.setattr(destroy_module, "wait_vm_ha_operation", lambda _operation: None)
+    backend.client = _test_nebius_client()
+    monkeypatch.setattr(
+        compute, "InstanceServiceClient", lambda _: SimpleNamespace(operation_service=Service)
+    )
 
     resolution = backend.resume_operation("compute", "cloud-operation")
 
@@ -2614,24 +2666,75 @@ def test_destroy_owned_terminal_failed_operation_is_typed_for_supersession(
     )
 
 
+@pytest.mark.parametrize("predecessor", [False, True], ids=["destroy-owned", "predecessor"])
+@pytest.mark.parametrize(
+    ("done", "result"),
+    [(False, "remains ambiguous"), (True, "status is unavailable"), (True, False)],
+)
+def test_destroy_recovers_only_readable_terminal_status_after_wait_error(
+    monkeypatch, predecessor, done, result
+):
+    wait_error = TimeoutError("wait interrupted")
+    status_error = ValueError("status unreadable")
+
+    def successful():
+        assert done, "a pending operation has no terminal status"
+        if result == "status is unavailable":
+            raise status_error
+        return result
+
+    def wait(**_kwargs):
+        raise wait_error
+
+    operation = SimpleNamespace(
+        id="accepted",
+        sync_wait=wait,
+        done=lambda: done,
+        successful=successful,
+        resource_id="direct",
+    )
+    endpoint = SimpleNamespace(get=lambda *_args, **_kwargs: operation)
+    service = SimpleNamespace(operation_service=lambda: endpoint)
+    backend = object.__new__(NebiusDestroyBackend)
+    backend.client = _test_nebius_client()
+    monkeypatch.setattr(compute, "InstanceServiceClient", lambda _sdk: service)
+    if predecessor:
+        backend.vm_manager = VMManager
+        resume = backend.resume_prior_vm_ha_operation
+        effect = "replace-failed-gateway-1-delete-compute"
+        context = "VM-HA predecessor cloud operation"
+    else:
+        resume = backend.resume_operation
+        effect = "compute"
+        context = "Destroy accepted cloud operation"
+
+    if isinstance(result, str):
+        with pytest.raises(RuntimeError, match=f"^{context} {result}$") as raised:
+            resume(effect, "accepted")
+        if done:
+            assert raised.value.__cause__ is status_error
+        else:
+            assert isinstance(raised.value.__cause__, TimeoutError)
+            assert raised.value.__cause__.__cause__ is wait_error
+        return
+    resolution = resume(effect, "accepted")
+    assert resolution.succeeded is False
+    if predecessor:
+        assert resolution.resource_id == "direct"
+
+
 def test_destroy_owned_unsupported_operation_lookup_requires_idempotent_replay(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    class UnsupportedLookup(RuntimeError):
-        pass
-
     class Service:
         def get(self, _request, **_kwargs):
-            raise UnsupportedLookup
+            raise RequestError(SimpleNamespace(code=StatusCode.UNIMPLEMENTED))
 
     backend = object.__new__(NebiusDestroyBackend)
-    backend._operation_service = lambda _kind: Service()
+    backend.client = _test_nebius_client()
     monkeypatch.setattr(
-        destroy_module,
-        "operation_status_lookup_unsupported",
-        lambda error: isinstance(error, UnsupportedLookup),
+        vpc, "RouteServiceClient", lambda _: SimpleNamespace(operation_service=Service)
     )
-
     resolution = backend.resume_operation("route", "cloud-operation")
 
     assert resolution == DestroyOperationResume(
@@ -2826,17 +2929,13 @@ def test_destroyed_vm_ha_lifecycle_can_start_clean_reprovision(tmp_path: Path) -
 
 
 def _fresh_enforced_plan(project="project-a"):
-    from nebius.api.nebius.common.v1 import ResourceMetadata
-    from nebius.api.nebius.vpc.v1 import Subnet, SubnetSpec
-
     from nebius_vpngw.deploy.ha_enforced_tables import freeze
     from nebius_vpngw.schema import VMHARouteTarget
 
     target = VMHARouteTarget(project_id=project, network_id="network",
                             workload_subnet_id="workload", route_table_id="table")
-    subnet = Subnet(metadata=ResourceMetadata(id="workload", parent_id=project,
-                                             resource_version=1),
-                    spec=SubnetSpec(network_id="network", route_table_id="table"))
+    subnet = observed.subnet(id="workload", parent_id=project, name="", network_id="network",
+                             route_table_id="table")
     return freeze(project=project, gateway="gateway", cluster="cluster-b", allocation="",
                   targets=(target,), subnets={"workload": subnet}, routes={"table": ()},
                   consumers={"table": {"workload"}}, desired={"workload": ["0.0.0.0/0"]},
@@ -3159,3 +3258,49 @@ def test_union_retirement_still_requires_absence_of_both_candidates(
     backend.command_compute_absent = lambda target: target != "foreign"
     with pytest.raises(DestroyFailure, match="admission could not be retired"):
         execute_destroy(**args)
+
+
+def test_destroy_blocks_when_an_accepted_delete_has_no_operation_identity() -> None:
+    resource = SimpleNamespace(kind="compute", resource_id="computeinstance-owned", name="gateway")
+    key = "owned-destroy-attempt"
+    effect = "destroy-compute-owned"
+    state = {"absent": False}
+    checks: list[bool] = []
+    journal = SimpleNamespace(
+        completed_effects=(),
+        accepted_operation=None,
+        begin=Mock(return_value=key),
+        complete=Mock(),
+        record_cloud_operation=Mock(),
+    )
+    backend = object.__new__(NebiusDestroyBackend)
+    backend.client = cloud_client()
+
+    def resource_absent(_resource) -> bool:
+        checks.append(state["absent"])
+        return state["absent"]
+
+    def delete(request, **options):
+        assert options["metadata"] == (("x-idempotency-key", key),)
+        state["absent"] = True  # the delete took effect, but its reply lost the ID
+        return SimpleNamespace(wait=lambda: SimpleNamespace(id=""))
+
+    backend.resource_absent = resource_absent  # type: ignore[method-assign]
+    service = Mock()
+    service.delete.side_effect = delete
+    with (
+        patch.object(compute, "InstanceServiceClient", return_value=service),
+        pytest.raises(DestroyFailure, match="no operation identity"),
+    ):
+        DestroyCoordinator(backend, journal)._run_effect(
+            effect=effect,
+            kind=resource.kind,
+            reason_code="destroy-compute-delete-failed",
+            postcondition=lambda: backend.resource_absent(resource),
+            submit=lambda key: backend.submit_delete_resource(resource, key),
+        )
+    # No absence read may turn the identity loss into completion.
+    assert checks == [False, False]
+    journal.complete.assert_not_called()
+    journal.record_cloud_operation.assert_not_called()
+    service.delete.assert_called_once()

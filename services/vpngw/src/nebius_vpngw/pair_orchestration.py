@@ -155,9 +155,8 @@ def review_table(value: dict, plans: dict, *, network: bool) -> None:
         record = value["deployments"][side]
         review = plans[side]
         if network:
-            from google.protobuf.json_format import MessageToDict  # type: ignore[import-untyped]
-
             from .deploy.provisioning_plan import Request
+            from .nebius.prepared import describe
 
             effects = [
                 "Network(s): "
@@ -170,9 +169,7 @@ def review_table(value: dict, plans: dict, *, network: bool) -> None:
             for frozen in review["plan"]["requests"]:
                 recipe = Request.parse(frozen)
                 effects.append(
-                    recipe.type
-                    + " "
-                    + json.dumps(MessageToDict(recipe.template().__pb2_message__), sort_keys=True)
+                    recipe.type + " " + json.dumps(describe(recipe.template()), sort_keys=True)
                 )
             effects += [
                 f"Endpoint {e['member']}: {e['allocation']} ({e['address'] or 'automatic address'})"

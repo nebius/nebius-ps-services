@@ -11,6 +11,7 @@ from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 import yaml
@@ -245,6 +246,17 @@ class NativeCommands:
         prefixes = re.findall(r"ip prefix-list ADVERTISE-LOCAL seq \d+ permit (\S+)", self.applied)
         return [] if match[1] == "ADVERTISE-NONE" else prefixes
 
+    def advertised_med(self, peer):
+        """FRR reports the MED set by the peer's export map on each advertised route."""
+        match = re.search(rf"neighbor {re.escape(peer)} route-map (\S+) out", self.applied)
+        assert match is not None
+        med = re.search(
+            rf"^route-map {re.escape(match[1])} permit \d+\n(?: .*\n)*? set metric (\d+)$",
+            self.applied,
+            re.MULTILINE,
+        )
+        return None if med is None else int(med[1])
+
     def command(self, argv):
         argv = (Path(argv[0]).name, *argv[1:])
         if argv[0] == "sysctl":
@@ -296,7 +308,9 @@ class NativeCommands:
                 self.trace.append(("exports", self.forwarding, peer, tuple(prefixes)))
                 return json.dumps(
                     {
-                        "advertisedRoutes": dict.fromkeys(prefixes, {}),
+                        "advertisedRoutes": {
+                            prefix: {"metric": self.advertised_med(peer)} for prefix in prefixes
+                        },
                         "totalPrefixCounter": len(prefixes),
                     }
                 )
@@ -410,19 +424,21 @@ def composed(tmp_path, monkeypatch, *, advertise=True, protected_checkpoint=True
         def apply_mutation(self, mutation):
             raise AssertionError("same-owner restart must preserve the existing route")
 
-    ports = build_runtime_ports(
-        vm,
-        state_dir=state_dir,
-        replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **kw: FakeSDK(),
-        credential_bundle_factory=lambda *a: FakeCredentialBundle(),
-        route_backend_factory=lambda sdk: ExistingRoute(),
-        data_plane_factory=data_plane,
-        runner=native.run,
-        active_preparer=prepare_active,
-        blocked_preparer=prepare_blocked,
-        clock=lambda: now[0],
-    )
+    with patch(
+        "nebius_vpngw.nebius.sdk.build_credentials_file_sdk", side_effect=lambda **kw: FakeSDK()
+    ):
+        ports = build_runtime_ports(
+            vm,
+            state_dir=state_dir,
+            replay_store=MemoryReplayStore(),
+            credential_bundle_factory=lambda *a: FakeCredentialBundle(),
+            route_backend_factory=lambda _services: ExistingRoute(),
+            data_plane_factory=data_plane,
+            runner=native.run,
+            active_preparer=prepare_active,
+            blocked_preparer=prepare_blocked,
+            clock=lambda: now[0],
+        )
     cloud = replace(
         _owned_cloud(),
         observed_owner_node_id="node-a",

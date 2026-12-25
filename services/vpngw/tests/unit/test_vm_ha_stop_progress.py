@@ -83,7 +83,7 @@ class StopModel:
             allocation = self.binding.shared_allocation_id
         return _instance(
             self.former_state if former else "RUNNING",
-            resource_version="9" if former else "3",
+            resource_version=9 if former else 3,
             attachments=(("eth0", allocation),),
         )
 
@@ -339,7 +339,8 @@ def test_pending_stop_is_deferred_by_the_production_effect_adapter(tmp_path):
     assert not model.allocation_writes
 
 
-@pytest.mark.parametrize("state", ["ERROR", "UNKNOWN"])
+# 99 is a state number this SDK does not name.
+@pytest.mark.parametrize("state", ["ERROR", 99])
 def test_uncertain_former_owner_never_authorizes_transfer(tmp_path, state):
     model = StopModel(tmp_path, state)
 

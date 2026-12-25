@@ -64,6 +64,7 @@ class OrdinarySelectionRuntime:
         self.config_path, self.state_dir = config_path, state_dir
         self.preferred_observations: dict[str, Any] = {}
         self.proven_operation: dict | None = None
+        self.restart_pending = True
 
     def step(self, request: dict | None = None) -> dict | None:
         if not self.config_path.exists():
@@ -126,6 +127,8 @@ class OrdinarySelectionRuntime:
                         return selector.state
                     if not protection.ready():
                         protection.install()
+                    if self.restart_pending:
+                        self._discard_restart_samples(selector, bound)
                     selector.tick(bound, time.time())
                 after = selector.state["operation"]
                 if (
@@ -139,6 +142,22 @@ class OrdinarySelectionRuntime:
                 return selector.state
             finally:
                 CURRENT.reset(token)
+
+    def _discard_restart_samples(
+        self, selector: TunnelController, bound: OrdinaryAuthority
+    ) -> None:
+        """Require fresh BGP samples from this process; keep ID and deadlines."""
+        # Binding first fails an operation left by another boot or configuration.
+        selector.bind(bound)
+        operation = selector.state["operation"]
+        if (
+            selector._pending()
+            and selector.policies[operation["connection"]].mode == "bgp"
+            and operation["successes"]
+        ):
+            operation["successes"] = 0
+            selector._save()
+        self.restart_pending = False
 
     def _refresh_proof(self, cfg, raw, selector, bound) -> None:
         from . import ordinary

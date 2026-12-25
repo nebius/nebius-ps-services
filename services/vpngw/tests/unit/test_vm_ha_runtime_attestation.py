@@ -5,13 +5,14 @@ import os
 import stat
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
 from nebius_vpngw.agent.vm_ha.runtime import (
     RUNTIME_IDENTITY_FILENAME,
     InstalledCredentialBundle,
-    build_identity_bound_sdk,
+    build_identity_bound_client,
     runtime_identity_public_status,
 )
 from nebius_vpngw.schema import (
@@ -105,7 +106,9 @@ def _private_credentials(path: Path) -> Path:
     return path
 
 
-def test_exact_current_boot_attestation_reuses_online_identity_proof(tmp_path: Path) -> None:
+def test_exact_current_boot_attestation_reuses_online_identity_proof(
+    tmp_path: Path, monkeypatch
+) -> None:
     binding, local = _binding(_private_credentials(tmp_path / "credentials.json"))
     bundle = _Bundle()
     sdks: list[_SDK] = []
@@ -115,37 +118,36 @@ def test_exact_current_boot_attestation_reuses_online_identity_proof(tmp_path: P
         sdks.append(sdk)
         return sdk
 
-    first = build_identity_bound_sdk(
+    monkeypatch.setattr("nebius_vpngw.nebius.sdk.build_credentials_file_sdk", factory)
+
+    first = build_identity_bound_client(
         binding=binding,
         local=local,
         credential_bundle=bundle,
         state_dir=tmp_path / "state",
         boot_id="boot-a",
-        factory=factory,
         identity_proof_mode="systemd-preflight",
         systemd_invocation_id="1" * 32,
         clock=lambda: 100.0,
     )
     first.close()
-    second = build_identity_bound_sdk(
+    second = build_identity_bound_client(
         binding=binding,
         local=local,
         credential_bundle=bundle,
         state_dir=tmp_path / "state",
         boot_id="boot-a",
-        factory=factory,
         identity_proof_mode="systemd-controller",
         systemd_invocation_id="1" * 32,
         clock=lambda: 101.0,
     )
     second.close()
-    repeated_controller = build_identity_bound_sdk(
+    repeated_controller = build_identity_bound_client(
         binding=binding,
         local=local,
         credential_bundle=bundle,
         state_dir=tmp_path / "state",
         boot_id="boot-a",
-        factory=factory,
         identity_proof_mode="systemd-controller",
         systemd_invocation_id="1" * 32,
         clock=lambda: 102.0,
@@ -159,7 +161,9 @@ def test_exact_current_boot_attestation_reuses_online_identity_proof(tmp_path: P
     ) == {"state": "verified", "reason": "exact-current-boot"}
 
 
-def test_same_boot_restart_cannot_reuse_a_previous_systemd_preflight(tmp_path: Path) -> None:
+def test_same_boot_restart_cannot_reuse_a_previous_systemd_preflight(
+    tmp_path: Path, monkeypatch
+) -> None:
     binding, local = _binding(_private_credentials(tmp_path / "credentials.json"))
     sdks: list[_SDK] = []
 
@@ -168,25 +172,25 @@ def test_same_boot_restart_cannot_reuse_a_previous_systemd_preflight(tmp_path: P
         sdks.append(sdk)
         return sdk
 
-    preflight = build_identity_bound_sdk(
+    monkeypatch.setattr("nebius_vpngw.nebius.sdk.build_credentials_file_sdk", factory)
+
+    preflight = build_identity_bound_client(
         binding=binding,
         local=local,
         credential_bundle=_Bundle(),
         state_dir=tmp_path / "state",
         boot_id="boot-a",
-        factory=factory,
         identity_proof_mode="systemd-preflight",
         systemd_invocation_id="1" * 32,
         clock=lambda: 100.0,
     )
     preflight.close()
-    restarted = build_identity_bound_sdk(
+    restarted = build_identity_bound_client(
         binding=binding,
         local=local,
         credential_bundle=_Bundle(),
         state_dir=tmp_path / "state",
         boot_id="boot-a",
-        factory=factory,
         identity_proof_mode="systemd-controller",
         systemd_invocation_id="2" * 32,
         clock=lambda: 101.0,
@@ -196,7 +200,7 @@ def test_same_boot_restart_cannot_reuse_a_previous_systemd_preflight(tmp_path: P
     assert [sdk.whoami_calls for sdk in sdks] == [1, 1]
 
 
-def test_expired_systemd_preflight_requires_fresh_online_proof(tmp_path: Path) -> None:
+def test_expired_systemd_preflight_requires_fresh_online_proof(tmp_path: Path, monkeypatch) -> None:
     binding, local = _binding(_private_credentials(tmp_path / "credentials.json"))
     sdks: list[_SDK] = []
 
@@ -205,25 +209,25 @@ def test_expired_systemd_preflight_requires_fresh_online_proof(tmp_path: Path) -
         sdks.append(sdk)
         return sdk
 
-    preflight = build_identity_bound_sdk(
+    monkeypatch.setattr("nebius_vpngw.nebius.sdk.build_credentials_file_sdk", factory)
+
+    preflight = build_identity_bound_client(
         binding=binding,
         local=local,
         credential_bundle=_Bundle(),
         state_dir=tmp_path / "state",
         boot_id="boot-a",
-        factory=factory,
         identity_proof_mode="systemd-preflight",
         systemd_invocation_id="1" * 32,
         clock=lambda: 100.0,
     )
     preflight.close()
-    expired = build_identity_bound_sdk(
+    expired = build_identity_bound_client(
         binding=binding,
         local=local,
         credential_bundle=_Bundle(),
         state_dir=tmp_path / "state",
         boot_id="boot-a",
-        factory=factory,
         identity_proof_mode="systemd-controller",
         systemd_invocation_id="1" * 32,
         clock=lambda: 161.0,
@@ -233,7 +237,7 @@ def test_expired_systemd_preflight_requires_fresh_online_proof(tmp_path: Path) -
     assert [sdk.whoami_calls for sdk in sdks] == [1, 1]
 
 
-def test_direct_controller_cannot_reuse_a_systemd_preflight(tmp_path: Path) -> None:
+def test_direct_controller_cannot_reuse_a_systemd_preflight(tmp_path: Path, monkeypatch) -> None:
     binding, local = _binding(_private_credentials(tmp_path / "credentials.json"))
     sdks: list[_SDK] = []
 
@@ -242,25 +246,25 @@ def test_direct_controller_cannot_reuse_a_systemd_preflight(tmp_path: Path) -> N
         sdks.append(sdk)
         return sdk
 
-    preflight = build_identity_bound_sdk(
+    monkeypatch.setattr("nebius_vpngw.nebius.sdk.build_credentials_file_sdk", factory)
+
+    preflight = build_identity_bound_client(
         binding=binding,
         local=local,
         credential_bundle=_Bundle(),
         state_dir=tmp_path / "state",
         boot_id="boot-a",
-        factory=factory,
         identity_proof_mode="systemd-preflight",
         systemd_invocation_id="1" * 32,
         clock=lambda: 100.0,
     )
     preflight.close()
-    direct = build_identity_bound_sdk(
+    direct = build_identity_bound_client(
         binding=binding,
         local=local,
         credential_bundle=_Bundle(),
         state_dir=tmp_path / "state",
         boot_id="boot-a",
-        factory=factory,
         clock=lambda: 101.0,
     )
     direct.close()
@@ -310,7 +314,7 @@ def test_installed_credential_bundle_rejects_oversized_payload_before_read(
     assert close.calls == 1
 
 
-def test_stale_boot_attestation_requires_fresh_online_proof(tmp_path: Path) -> None:
+def test_stale_boot_attestation_requires_fresh_online_proof(tmp_path: Path, monkeypatch) -> None:
     binding, local = _binding(_private_credentials(tmp_path / "credentials.json"))
     sdks: list[_SDK] = []
 
@@ -319,21 +323,23 @@ def test_stale_boot_attestation_requires_fresh_online_proof(tmp_path: Path) -> N
         sdks.append(sdk)
         return sdk
 
+    monkeypatch.setattr("nebius_vpngw.nebius.sdk.build_credentials_file_sdk", factory)
+
     for boot_id in ("boot-a", "boot-b"):
-        sdk = build_identity_bound_sdk(
+        client = build_identity_bound_client(
             binding=binding,
             local=local,
             credential_bundle=_Bundle(),
             state_dir=tmp_path / "state",
             boot_id=boot_id,
-            factory=factory,
         )
-        sdk.close()
+        client.close()
 
     assert [sdk.whoami_calls for sdk in sdks] == [1, 1]
 
 
 def test_legacy_runtime_binding_blocks_production_boot_before_sdk_creation(
+    monkeypatch,
     tmp_path: Path,
 ) -> None:
     binding, local = _binding(_private_credentials(tmp_path / "credentials.json"))
@@ -352,14 +358,15 @@ def test_legacy_runtime_binding_blocks_production_boot_before_sdk_creation(
         calls += 1
         return _SDK()
 
+    monkeypatch.setattr("nebius_vpngw.nebius.sdk.build_credentials_file_sdk", factory)
+
     with pytest.raises(VMHACredentialIdentityError, match="migration-required"):
-        build_identity_bound_sdk(
+        build_identity_bound_client(
             binding=binding,
             local=local,
             credential_bundle=_Bundle(),
             state_dir=tmp_path / "state",
             boot_id="boot-a",
-            factory=factory,
         )
 
     assert calls == 0
@@ -372,14 +379,16 @@ def test_identity_mismatch_closes_sdk_and_persists_safe_blocked_state(tmp_path: 
     binding, local = _binding(_private_credentials(tmp_path / "credentials.json"))
     sdk = _SDK(service_account_id="service-account-b")
 
-    with pytest.raises(VMHACredentialIdentityError) as captured:
-        build_identity_bound_sdk(
+    with (
+        pytest.raises(VMHACredentialIdentityError) as captured,
+        patch("nebius_vpngw.nebius.sdk.build_credentials_file_sdk", return_value=sdk),
+    ):
+        build_identity_bound_client(
             binding=binding,
             local=local,
             credential_bundle=_Bundle(),
             state_dir=tmp_path / "state",
             boot_id="boot-a",
-            factory=lambda **_kwargs: sdk,
         )
 
     assert captured.value.reason == "service-account-mismatch"

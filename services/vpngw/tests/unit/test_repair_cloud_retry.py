@@ -3,10 +3,12 @@ from types import SimpleNamespace
 import pytest
 from grpc import StatusCode
 from nebius.api.nebius.compute import v1 as compute
+from tests.sdk_boundary import cloud_client, serve
 
 from nebius_vpngw.deploy.repair_cloud import CloudJournal
 from nebius_vpngw.deploy.repair_cloud_retry import RepairCloud
 from nebius_vpngw.deploy.replacement_cloud import CloudOperationRejected
+from nebius_vpngw.nebius.prepared import PreparedRequest
 
 
 def owner(tmp_path):
@@ -15,7 +17,7 @@ def owner(tmp_path):
         operation="a" * 32,
         intent={"project": "project-fixture", "targets": [{"compute": "compute-retained"}]},
     )
-    return RepairCloud(object(), journal, member_index=0, operation_scope=journal.operation)
+    return RepairCloud(cloud_client(), journal, member_index=0, operation_scope=journal.operation)
 
 
 def operation(identifier, *, success):
@@ -29,10 +31,12 @@ def operation(identifier, *, success):
     )
 
 
-def test_confirmed_repair_retries_terminal_failure_with_new_key_and_preserves_evidence(tmp_path):
+def test_confirmed_repair_retries_terminal_failure_with_new_key_and_preserves_evidence(
+    tmp_path, monkeypatch
+):
     cloud = owner(tmp_path)
     keys = []
-    request = compute.StopInstanceRequest(id="compute-retained")
+    request = PreparedRequest(compute.StopInstanceRequest(id="compute-retained"))
 
     def submit(_request, **kwargs):
         keys.append(kwargs["metadata"])
@@ -40,16 +44,17 @@ def test_confirmed_repair_retries_terminal_failure_with_new_key_and_preserves_ev
             wait=lambda: operation("operation-" + str(len(keys)), success=len(keys) > 1)
         )
 
+    serve(monkeypatch, submit)
     with pytest.raises(CloudOperationRejected):
-        cloud.mutate("stop", request, submit)
+        cloud.mutate("repair-stop-gateway-0-1", request)
     failed = next(iter(cloud.records.values())).copy()
-    assert cloud.mutate("stop", request, submit) == "compute-retained"
+    assert cloud.mutate("repair-stop-gateway-0-1", request) == "compute-retained"
     assert keys[0] != keys[1]
     assert len(cloud.records) == 2
     assert next(iter(cloud.records.values())) == failed
     assert failed["status"] == "failed" and failed["cloud_operation_id"] == "operation-1"
-    assert cloud.completed("stop") == "compute-retained"
-    assert cloud.mutate("stop", request, submit) == "compute-retained"
+    assert cloud.completed("repair-stop-gateway-0-1") == "compute-retained"
+    assert cloud.mutate("repair-stop-gateway-0-1", request) == "compute-retained"
     assert len(keys) == 2
 
 
@@ -57,28 +62,25 @@ def test_settlement_accepts_newly_observed_terminal_failure_without_faking_succe
     tmp_path, monkeypatch
 ):
     cloud = owner(tmp_path)
-    request = compute.StopInstanceRequest(id="compute-retained")
+    request = PreparedRequest(compute.StopInstanceRequest(id="compute-retained"))
     accepted = operation("operation-accepted", success=False)
     monkeypatch.setattr(
         accepted, "sync_wait", lambda **kwargs: (_ for _ in ()).throw(TimeoutError())
     )
+    serve(monkeypatch, lambda *_a, **_k: SimpleNamespace(wait=lambda: accepted))
     with pytest.raises(TimeoutError):
-        cloud.mutate("stop", request, lambda *_a, **_k: SimpleNamespace(wait=lambda: accepted))
+        cloud.mutate("repair-stop-gateway-0-1", request)
     assert next(iter(cloud.records.values()))["status"] == "accepted"
-    monkeypatch.setattr(
-        compute,
-        "InstanceServiceClient",
-        lambda _: SimpleNamespace(
-            operation_service=lambda: SimpleNamespace(
-                get=lambda *_a, **_k: SimpleNamespace(
-                    wait=lambda: operation("operation-accepted", success=False)
-                )
-            )
+    serve(
+        monkeypatch,
+        lambda *_a, **_k: accepted,
+        operation_get=lambda *_a, **_k: SimpleNamespace(
+            wait=lambda: operation("operation-accepted", success=False)
         ),
     )
     cloud.settle()
     assert next(iter(cloud.records.values()))["status"] == "failed"
-    assert cloud.completed("stop") is None
+    assert cloud.completed("repair-stop-gateway-0-1") is None
 
 
 def test_uncertain_receipt_does_not_gain_new_retry_identity(tmp_path, monkeypatch):
@@ -89,14 +91,12 @@ def test_uncertain_receipt_does_not_gain_new_retry_identity(tmp_path, monkeypatc
         keys.append(kwargs["metadata"])
         raise TimeoutError("provider response unavailable")
 
-    request = compute.StopInstanceRequest(id="compute-retained")
+    request = PreparedRequest(compute.StopInstanceRequest(id="compute-retained"))
+    serve(monkeypatch, unavailable)
     with pytest.raises(TimeoutError):
-        cloud.mutate("stop", request, unavailable)
-    monkeypatch.setattr(
-        compute, "InstanceServiceClient", lambda _: SimpleNamespace(stop=unavailable)
-    )
+        cloud.mutate("repair-stop-gateway-0-1", request)
     with pytest.raises(TimeoutError):
-        cloud.mutate("stop", request, unavailable)
+        cloud.mutate("repair-stop-gateway-0-1", request)
     assert keys[0] == keys[1]
     assert len(cloud.records) == 1
     assert next(iter(cloud.records.values()))["status"] == "intent"
