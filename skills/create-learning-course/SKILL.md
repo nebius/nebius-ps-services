@@ -1,6 +1,6 @@
 ---
 name: create-learning-course
-description: "Use only when explicitly invoked to create or revise public-safe courses, syllabi, lessons and practical labs with definition-first teaching and a self-contained HTML textbook. Not for live tutoring, product docs, LMS deployment or publishing."
+description: "Use only when explicitly invoked to create or revise public-safe courses, syllabi, lessons and practical labs with named topics, practical quizzes, worked answers, tips and a self-contained HTML textbook. Not for live tutoring, product docs, LMS deployment or publishing."
 disable-model-invocation: true
 ---
 
@@ -45,10 +45,9 @@ $create-learning-course -h | --help
 
 ## Outcome And Scope
 
-Produce complete, understandable teaching and purposeful practice, not an
-expanded outline. Default to one public-safe, self-contained HTML textbook,
+Teach the complete subject and give learners practical decisions to make. Default to one public-safe, self-contained HTML textbook,
 backed by canonical Markdown and complete practical-work sources. Use the
-bundled light design, side TOC, contextual diagrams and lab-guide structure.
+bundled light design, side TOC and topic fragments. Add figures and guides where useful.
 The standard works across subjects; it does not prescribe GPUs, a vendor,
 programming language, infrastructure, fixed word counts or lesson counts.
 
@@ -71,7 +70,8 @@ Before authoring or revising:
 6. For full-course builds or downloads, read `references/portable-publication.md`.
 7. Inspect the relevant files under `assets/course-workspace-template/`
    before reuse. Use `assets/textbook-shell.html` and `assets/styles.css`
-   for presentation; `assets/diagram-example.svg` demonstrates SVG structure.
+   with `assets/lesson-fragment.html` and `assets/topic-fragment.html`.
+   See `assets/diagram-example.svg` for an optional figure.
 
 For an existing course, read its instructions, requirements/design if present,
 mission, syllabus, complete affected teaching, practical guides, metadata and
@@ -100,11 +100,12 @@ source claims. Research core concepts and current version-sensitive behavior
 using official documentation, standards, primary research and source code.
 Use original explanations; retain license notices for permitted reused assets.
 
-Design backward from observable outcomes and matching assessments. Build the
-prerequisite sequence before numbering lessons. Define the concept before its
-applications; teach a worked example before removing support in practice.
-Include delayed retrieval and a transfer task. Explain unfamiliar terminology
-in context before using notation, commands or abbreviations.
+Map the supplied material to outcomes, prerequisites and topics before
+numbering lessons. Account for every in-scope concept, including distinctions,
+exceptions and limitations. Verify decisive claims against primary sources.
+Keep any private source inventory out of the course and respect exclusions
+in filenames, metadata, captions and links as well as prose. Plan delayed
+retrieval and a transfer task that uses what learners have actually studied.
 
 For revisions, inventory useful explanations, examples, labs, diagrams and
 safety boundaries before editing. Consolidate only actual repeated teaching.
@@ -114,11 +115,33 @@ and supporting assets. Keep the preservation audit out of learner content.
 
 ### 3. Author The Complete Course
 
-Use the template inventory and lesson order from `course-format.md` for
-**every lesson**: **Objective → How it works → Practice → Mental model →
-References (if included)**. References always come last.
-Name lessons for the concept or relationship taught, not an inventory of tools
-or components. Keep titles specific enough to signal the learning scope.
+Use `references/course-format.md` throughout. Give each lesson a numbered
+title naming the subject or relationship. Follow it with **Objective** and
+one short sentence that names an observable action. Put the **key concept**
+in bold. Match the number, title, objective and emphasis in the syllabus.
+Show links to all topics below the objective, in teaching order.
+
+Repeat this sequence for each topic, including a lesson with only one topic.
+
+1. **Name the subject directly.** Define it in the opening sentence before
+   posing a question or introducing an example. Keep related ideas together.
+   For a classification, explain the dimensions, overlaps and choice they inform.
+2. **Explain the idea at the reader's level.** Keep familiar concepts brief.
+   For difficult mechanisms, trace what each part receives, what changes, why
+   the next step follows and where the reasoning breaks down. Explain unfamiliar
+   terms by their role. Use concrete reasoning before notation. Include a
+   worked example or original, accessible diagram when it clarifies a step.
+3. **Link any related labs** by exact number and title immediately before the
+   quiz. Each guide lives once in Practical work and can serve several topics.
+4. **Quiz.** Ask one practical question that tests the central decision or
+   mechanism. Give the answer and reasoning immediately below it in one
+   initially closed `details` block with the summary **Read the answer**.
+5. **Tips.** Add brief, visible advice about a consequential pitfall,
+   trade-off or check the learner can apply. Avoid a recap or a new prerequisite.
+
+Only optional, numbered **References** may follow the last topic. Preserve
+first-use definitions and relevant examples when restructuring teaching.
+Keep full instructions, evidence and troubleshooting in the practical guide.
 
 Use the same shared stylesheet, fonts and heading hierarchy for every course.
 Keep mission and syllabus as authoring inputs, out of the learner-facing page
@@ -129,18 +152,6 @@ one Glossary, in that order before final Official references, with their own
 sections and TOC entries. Do not create either section per lesson or guide.
 Use numbered lists for Official references and bullets for each distinct
 course-level Where to Go Next option.
-
-Put the observable Objective first. In How it works, define concepts, connect
-necessary prior knowledge, explain purpose and mechanism step by step, and
-work through concrete examples and limitations in coherent prose. Integrate
-former Start here, What it is, Prerequisite bridge, Recall, Why it matters and
-Mechanism content; do not recreate these as standalone lesson headings.
-Expand unfamiliar abbreviations at first meaningful use and explain what the
-term does; omit expansions only for vocabulary obvious to the stated audience.
-Verify wording in context, never by global replacement. A glossary or link
-cannot substitute for the teaching. Put practice, feedback and retrieval in the
-owning activity. End the teaching with a concise Mental model that synthesizes concepts
-already explained; it must not introduce prerequisites or new mechanisms.
 
 Collect concrete onward learning options in the single course Where to Go Next,
 tied to completed course competencies. Optional study must not add required
@@ -160,12 +171,10 @@ source. Lab numbering is identity, not a substitute for prerequisite order.
 Explain each lab's purpose immediately after its title, then use all seven
 guide sections. Distinguish supplied behavior from optional extensions.
 
-Include at least one original core-concept diagram **inside every How it
-works**, beside the prose it explains. Show the lesson's actual relationships,
-sequence or decisions, and explain the notation and conclusion in visible
-text. A link to another lesson's figure or a decorative image does not satisfy
-this requirement. Give each diagram one primary inline home; link secondary
-mentions. Diagram semantics, captions and prose must agree.
+Place each figure once beside the explanation it supports. Match the lesson
+and topic in metadata. Check the labels, connectors, caption, accessibility
+text and conclusion together. Omit figures for topics that read clearly in
+prose. A whole lesson can be diagram-free.
 
 ### 4. Build The Publication
 
@@ -173,8 +182,10 @@ Reuse the bundled shell and CSS; do not hand-maintain a second abbreviated
 course in HTML. Adapt the existing project renderer, or create a small
 course-owned deterministic builder that embeds all canonical prose, inline
 SVGs, CSS and full selected source listings. Give it an atomic build and a
-read-only stale/parity check. The shell is a layout template, not a Markdown
-renderer or a finished course; follow the build contract in `course-format.md`.
+read-only freshness check. Use the same ordered topic records for headings
+and links. Reject mismatched syllabus objectives, misplaced figures, broken
+guide links and missing feedback before writing output. The shell supplies
+layout. The course renderer owns source-to-output fidelity.
 
 Use the bundled executable build scaffold for new projects; adapt existing sound
 builders without replacing their renderer. Keep bulky downloads external and
@@ -187,20 +198,20 @@ or dependency matrix for a nontechnical course.
 
 ### 5. Verify And Refine
 
-Use the checklist in `publication-safety.md` and the course's own tests:
+Use `references/publication-safety.md` and the course's own tests.
 
-- Review every lesson semantically and grammatically, not merely by headings
-  or length: conceptual title, lesson-section order, definitions before use,
-  causal completeness, contextual abbreviations and a Mental model that adds
-  no new teaching. Verify exactly one course Where to Go Next and one Glossary,
-  with no lesson/guide-local copies. Check onward options, glossary coverage,
-  accurate expansions and A–Z keys; keep course Official references last.
-  Test whether the outcome
-  can be learned from the text.
-- Check a meaningful core diagram inside each How it works; global figure
-  counts, headings, captions and word counts cannot prove teaching quality.
-- Verify prerequisites, topic ownership, numbering, TOC targets and practice
-  alignment. Retain useful depth when removing genuine duplicates.
+- First review every concept for accuracy, coverage and prerequisite order.
+  Work through each quiz independently. Verify its reasoning, the usefulness
+  of its tips and any stated limits against the sources and implementation.
+- In a separate language pass, read the whole course for grammar, clarity and
+  consistent terms. Include headings, objectives, captions, alternative text,
+  tables, answers, tips, guide instructions, the glossary and navigation.
+- Match every numbered title, emphasized objective, topic link, lab identity
+  and optional lesson reference to its source. Check diagram relevance where
+  figures exist. Retain useful depth when merging duplicate material.
+- Verify one course Where to Go Next and one Glossary, with no local copies.
+  Check onward options, full term coverage, expansions and A–Z order. Keep
+  course Official references last.
 - Check complete source/prose parity, rebuild, then run the read-only check.
 - For code, verify documented flags, imports/help, outputs and error paths;
   execute only authorized local checks. Keep external and target runs separate.
@@ -208,9 +219,10 @@ Use the checklist in `publication-safety.md` and the course's own tests:
   For permitted full-course browser verification, default to headless
   Playwright Test with an owned Chrome process and isolated context. Render
   the full page at desktop, 390px and 320px widths.
-  Check keyboard use, zoom/reflow, mobile TOC and local scrollers separately
-  from asset-only inspection. Combine repeatable assertions with visual review;
-  screenshots alone do not establish interaction correctness. Record artifact
+  Follow topic and lab links. Verify offline keyboard access to each closed
+  answer, independent toggling and visible tips. Check zoom, reflow, mobile
+  TOC and local scrollers. Combine repeatable assertions with visual review.
+  Screenshots alone do not establish interaction correctness. Record artifact
   identity, actual browser/version, headless mode, viewports, assertion results,
   screenshots/traces and cleanup in the publication review. Close owned browser
   resources on success or failure; never reuse a personal browser profile.

@@ -12,6 +12,16 @@ enough that learners can explain causality. A modeled exercise, microbenchmark,
 end-to-end run and live service experiment are different evidence; name which
 one this activity supplies.
 
+## Links From Topics
+
+Link the exact guide number, title and local ID from the end of each relevant
+explanation, immediately before Quiz. Keep a single full guide in Practical
+work. If multiple topics use it, point all of them to the same guide and
+check the topic, lesson, guide and TOC associations together. Give every
+topic its own question, answer and advice even when it has no guide.
+Keep setup, procedures, evidence and troubleshooting in the guide. A reader
+should be able to answer the topic quiz without running an expensive lab.
+
 ## Seven Sections
 
 ### Before you start
@@ -25,7 +35,7 @@ Use synthetic/public inputs. Non-code cases identify the scenario and worksheet.
 
 Explain the technology, method and important unfamiliar terms first. Then
 describe the architecture: inputs, major components/functions, transformations,
-outputs and correctness check. Include a diagram for a nontrivial workflow.
+outputs and correctness check. Add a diagram when it clarifies a dependency or decision.
 Describe decision points and reuse patterns, not every source line. For
 non-code work explain the reasoning/process path instead.
 

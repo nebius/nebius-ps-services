@@ -1,12 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-29-t fig-29-d" font-family="system-ui, sans-serif">
-<title id="fig-29-t">What gets refined or extended?</title>
-<desc id="fig-29-d">Text decoding. Append a token to a growing sequence. Latent diffusion. Refine a noisy representation over steps.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 301" role="img" aria-labelledby="fig-29-t fig-29-d" font-family="system-ui, sans-serif">
+<title id="fig-29-t">How text, speech and images are generated</title>
+<desc id="fig-29-d">The language model scores possible next tokens. The generation software selects one and appends it to the reply. In the speech example, a model predicts a spectrogram, which a vocoder converts into a waveform. In latent diffusion, a scheduler uses the denoiser’s prediction to update the latent at each step. An image decoder turns the final latent into pixels.</desc>
 <rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Text decoding</text>
-<text x="15" y="52" font-size="17" fill="#24343d">Append a token to a growing</text>
-<text x="15" y="73" font-size="17" fill="#24343d">sequence.</text>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Text generation</text>
+<text x="15" y="52" font-size="17" fill="#24343d">The model scores possible tokens.</text>
+<text x="15" y="73" font-size="17" fill="#24343d">The software picks and appends one.</text>
 <rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
-<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">Latent diffusion</text>
-<text x="15" y="144" font-size="17" fill="#24343d">Refine a noisy representation</text>
-<text x="15" y="165" font-size="17" fill="#24343d">over steps.</text>
+<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">Speech synthesis example</text>
+<text x="15" y="144" font-size="17" fill="#24343d">Predict a spectrogram. A vocoder</text>
+<text x="15" y="165" font-size="17" fill="#24343d">converts it into a waveform.</text>
+<rect x="4" y="190" width="302" height="105" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="214" font-size="18" font-weight="650" fill="#193f45">Latent diffusion</text>
+<text x="15" y="236" font-size="17" fill="#24343d">The scheduler uses the denoiser’s</text>
+<text x="15" y="257" font-size="17" fill="#24343d">prediction to update the latent.</text>
+<text x="15" y="278" font-size="17" fill="#24343d">Decode the final latent into pixels.</text>
 </svg>

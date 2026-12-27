@@ -21,8 +21,9 @@ a:hover { color: var(--teal); }
 :focus-visible { outline: 3px solid var(--teal); outline-offset: 4px; }
 .skip-link { position: absolute; top: .5rem; left: 1rem; transform: translateY(-180%); padding: .5rem; background: white; z-index: 10; }
 .skip-link:focus { transform: none; }
-header { padding: 3rem max(5vw, 1.25rem) 2.5rem; text-align: center; background: linear-gradient(115deg, var(--mint-wash), var(--blue-wash)); border-bottom: 1px solid var(--line); }
-h1 { max-width: 1000px; margin: 0 auto; font-size: clamp(2.1rem, 4.2vw, 3.3rem); line-height: 1.18; letter-spacing: -.035em; text-wrap: balance; }
+.course-opening { padding: 3rem max(5vw, 1.25rem) 2.5rem; text-align: center; background: linear-gradient(115deg, var(--mint-wash), var(--blue-wash)); border-bottom: 1px solid var(--line); }
+h1 { margin: 0 auto; font-size: clamp(2.1rem, 3.6vw, 3.3rem); line-height: 1.18; letter-spacing: -.035em; text-wrap: balance; }
+.course-introduction { max-width: 68ch; margin: 1.5rem auto 0; text-align: start; }
 .guided-hours { margin: 1rem 0 0; color: var(--muted); font-size: .95rem; }
 .course-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 1.5rem; max-width: 1800px; margin: auto; padding: 2rem 1.5rem 5rem; }
 aside, main { min-width: 0; }
@@ -46,8 +47,20 @@ main p, .lesson > div, .lesson > details, .supporting-guide > ul, .supporting-gu
 main > section:target, article:target, figure:target { border-color: var(--teal); }
 .course-subtitle { color: var(--muted); }
 .lesson > div, .lesson > details { margin: 1.15rem 0; }
-.lesson > .how-it-works { max-width: none; }
-.how-it-works > ul, .how-it-works > ol { max-width: var(--reading-width); }
+.topic > ul, .topic > ol, .quiz, .tips { max-width: var(--reading-width); }
+.topic-links { list-style: none; display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; padding: 0; font-size: .94rem; }
+.topic-links a { display: inline-block; padding-block: .15rem; }
+.topic + .topic { border-top: 1px solid var(--line); margin-top: 2rem; }
+.topic > h3 { font-size: 1.45rem; margin-bottom: .75rem; letter-spacing: -.015em; }
+.topic:target > h3 { color: var(--teal); }
+.topic h4 { margin: 0; font-size: 1rem; }
+.quiz { padding: .85rem 1.1rem; background: var(--mint-wash); border-left: 3px solid var(--teal); }
+.quiz h4, .quiz summary { color: var(--teal); }
+.quiz summary { font-weight: 650; }
+.quiz p { margin: .35rem 0; }
+.tips { margin-top: 1rem; }
+.tips h4 { color: var(--blue); }
+.tips p { margin: .25rem 0 0; }
 .lesson > div > strong, .lesson > details > summary { color: var(--ink); }
 .lesson .lesson-outcome { border-bottom: 1px solid var(--line); padding-bottom: .75rem; }
 .lesson .worked-example, .lesson .exercise, .lesson .answer-key, .lesson .warning { border-left: 3px solid var(--blue); border-radius: 6px; padding: .85rem 1.1rem; background: var(--blue-wash); }
@@ -72,7 +85,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .lab-guide { display: block; }
 .lab-guide-section { margin: 1.5rem 0; }
 .lab-guide-section h4 { font-size: 1.1rem; color: var(--teal); margin-bottom: .5rem; }
-.practice-links, .lab-lessons { border-left: 3px solid var(--teal); padding-left: 1rem; }
+.lab-lessons { border-left: 3px solid var(--teal); padding-left: 1rem; }
 .lab-scope { display: inline-block; margin-top: 0; padding: .1rem .6rem; border-radius: 20px; color: var(--teal); background: var(--mint-wash); font-size: .85rem; }
 .lab-source { margin-top: 1.2rem; border: 1px solid var(--line); padding: .65rem 1rem; border-radius: 8px; }
 .lab-source > summary { color: var(--blue); overflow-wrap: anywhere; }
@@ -97,7 +110,7 @@ footer { border-top: 1px solid var(--line); padding: 1rem .4rem; color: var(--mu
 }
 @media (max-width: 600px) {
   body { font-size: 16px; }
-  header { padding: 2.3rem 1.2rem 2rem; }
+  .course-opening { padding: 2.3rem 1.2rem 2rem; }
   .course-layout { padding: 1rem .65rem 3rem; }
   main > section { padding: 1.2rem 1rem; }
   nav > details > ol { columns: 1; }
@@ -109,7 +122,7 @@ footer { border-top: 1px solid var(--line); padding: 1rem .4rem; color: var(--mu
   body { background: white; font-size: 11pt; }
   .course-layout { display: block; padding: 0; }
   aside, .skip-link { display: none; }
-  header { padding: 1rem; }
+  .course-opening { padding: 1rem; }
   main > section { border: 0; padding: 0; box-shadow: none; }
   pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 }

@@ -13,7 +13,7 @@ module.exports = {
     channel: 'chrome',
     headless: true,
     javaScriptEnabled: false,
-    reducedMotion: 'reduce',
+    contextOptions: { reducedMotion: 'reduce' },
     trace: { mode: 'on', snapshots: false, screenshots: false, sources: false },
   },
 };

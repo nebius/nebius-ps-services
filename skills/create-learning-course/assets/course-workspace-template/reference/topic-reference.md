@@ -14,4 +14,4 @@
 
 ## Official References
 
-- [{Public source title}]({public-url})
+1. [{Public source title}]({public-url})

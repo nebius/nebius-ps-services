@@ -1,17 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 279" role="img" aria-labelledby="fig-5-t fig-5-d" font-family="system-ui, sans-serif">
-<title id="fig-5-t">The moment when learning changes the model</title>
-<desc id="fig-5-d">Forward pass. Score the observed next tokens. Backward pass. Compute gradients for trainable weights. Optimizer step. Apply the update to the weights.</desc>
-<rect x="4" y="6" width="302" height="63" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Forward pass</text>
-<text x="15" y="52" font-size="17" fill="#24343d">Score the observed next tokens.</text>
-<path d="M155 71 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
-<rect x="4" y="87" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
-<text x="15" y="111" font-size="18" font-weight="650" fill="#193f45">Backward pass</text>
-<text x="15" y="133" font-size="17" fill="#24343d">Compute gradients for trainable</text>
-<text x="15" y="154" font-size="17" fill="#24343d">weights.</text>
-<path d="M155 173 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
-<rect x="4" y="189" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="213" font-size="18" font-weight="650" fill="#193f45">Optimizer step</text>
-<text x="15" y="235" font-size="17" fill="#24343d">Apply the update to the</text>
-<text x="15" y="256" font-size="17" fill="#24343d">weights.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 342" role="img" aria-labelledby="fig-5-t fig-5-d" font-family="system-ui, sans-serif">
+<title id="fig-5-t">How a next-token prediction leads to a weight update</title>
+<desc id="fig-5-d">The model scores possible tokens after “at”. The observed next token, ID 9, supplies the target for the loss. Backpropagation computes the gradients. In this gradient descent example, a gradient of +0.20 and a learning rate of 0.10 reduce one weight from 0.40 to 0.38.</desc>
+<rect x="4" y="6" width="302" height="105" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Forward pass and loss</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Score all possible next tokens.</text>
+<text x="15" y="73" font-size="17" fill="#24343d">Use ID 9 as the observed target</text>
+<text x="15" y="94" font-size="17" fill="#24343d">when computing the loss.</text>
+<path d="M155 113 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="129" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="153" font-size="18" font-weight="650" fill="#193f45">Backward pass</text>
+<text x="15" y="175" font-size="17" fill="#24343d">Compute the loss gradient</text>
+<text x="15" y="196" font-size="17" fill="#24343d">for each trainable weight.</text>
+<path d="M155 215 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="231" width="302" height="105" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="255" font-size="18" font-weight="650" fill="#193f45">Optimizer step</text>
+<text x="15" y="277" font-size="17" fill="#24343d">Gradient +0.20, learning rate 0.10.</text>
+<text x="15" y="298" font-size="17" fill="#24343d">Subtract 0.02 from the weight.</text>
+<text x="15" y="319" font-size="17" fill="#24343d">0.40 → 0.38</text>
 </svg>

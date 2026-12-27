@@ -1,23 +1,15 @@
 # Syllabus
 
-## Learning Route
+## 1. Process inputs and controlled comparisons
 
-{Explain the beginner route, experienced readiness check and core versus
-optional work. Lesson order follows prerequisites, not source filenames.}
+Decide whether a **controlled comparison** supports a claim about a process.
 
-| Lesson | Topic and competency | Prerequisites | Practice | Ready to continue when |
-| --- | --- | --- | --- | --- |
-| 1 | {Exact title and observable outcome} | {Capability or none} | {Exact ID/title} | {Check} |
+- No prior lessons are required.
+- Check inputs and results in [Lab 01: Compare two cases](reference/labs/lab-01.md).
+- Continue when you can explain which change a comparison isolates.
 
-## Practice And Review
+## Review and transfer
 
-{Worked examples, guided practice, delayed retrieval, progressively independent
-tasks and feedback. Identify which earlier ideas each review revisits.}
-
-## Transfer Assessment
-
-{An authentic changed scenario, required evidence, correctness/quality rubric
-and limitations. Learners must be prepared for each assessed competency.}
-
-Use the exact conceptual lesson titles from COURSE.md. Name the learning
-subject or relationship rather than enumerating tools or components.
+{Revisit a previous decision after intervening topics. Give an authentic
+scenario with a changed constraint, evidence to collect, success criteria
+and feedback. Distinguish required work from optional extensions.}

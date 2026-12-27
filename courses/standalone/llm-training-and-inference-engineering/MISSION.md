@@ -1,10 +1,5 @@
 # Learning mission
 
-Help a curious reader follow a piece of text through a language model and explain
-what changes during learning, what happens during a single request and what a
-serving system can reuse. Familiarity with typing a prompt is sufficient.
+This course follows a large language model (LLM) from a training example to a live request. You’ll trace how it learns, what it reuses during generation and where a service spends time and memory.
 
-Readers can follow the explanations in order or use the readiness questions in
-the orientation to choose a subject. Every lesson has a worked example and
-a short comprehension check with feedback. Readers can answer in their own
-words, silently or aloud. All required reading works offline.
+Each topic starts with the concept, then gives you a practical decision to make. Try the **Quiz**, open the worked answer and use the **Tips** to spot a pitfall in your own experiments.

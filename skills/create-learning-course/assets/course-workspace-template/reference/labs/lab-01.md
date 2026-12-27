@@ -1,42 +1,44 @@
-# Lab 01: {Exact practical-work title}
+# Lab 01: Compare two cases
 
-{Explain the problem, capability learned, baseline, intended variation and
-why the activity is useful. Name the actual supported scope of the supplied
-implementation; distinguish simulation or analysis from real-system evidence.}
+Check two proposed results from the same sorting task. Decide which result
+preserves every input card and show why a count alone can miss an error.
 
 ## Before you start
 
-{Prerequisite lessons, input scenario/data, tools and target if any, cost,
-safety, setup, core versus optional status and clear unsupported conditions.}
+Read **Inputs and results**. You can do this core activity on paper.
+The cards have distinct numbers. The example results are hypothetical.
 
 ## Concepts and code path
 
-{Define the method/technology, then explain inputs, major components,
-transformations, outputs and checks. Include a workflow diagram if complex.
-For a non-code case, explain its process instead of inventing source code.}
+The rule places the cards in increasing order. Each card must appear once.
+Compare the result with the input to check membership, then read adjacent
+pairs to check the order.
 
 ## Run the experiment
 
-{Reproducible ordered baseline steps, working directory and exact commands or
-case instructions. Change one factor. Identify output locations. Label any
-student-implemented extension separately from runnable supplied steps.}
+1. Write down the input sequence `4, 1, 3, 2`.
+2. Check result A, which reads `1, 2, 3, 4`. Mark each matching input card once.
+3. Reset the marks. Check result B, which reads `1, 2, 2, 4`.
+4. For each result, record its length, missing cards, repeated cards and any
+   adjacent pair that breaks increasing order.
 
 ## Check your results
 
-{Expected qualitative behavior, units/fields, correctness criterion or rubric,
-and variation. Label a synthetic example as illustrative, not measured.}
+Both results have four cards. A passes every check. B repeats card 2 and
+omits card 3. The repeated pair also breaks strictly increasing order.
 
 ## Investigate the behavior
 
-{Specific comparisons, observations and questions that connect mechanism to
-evidence. State confounders and what the activity cannot prove.}
+Would checking only for pairs in descending order catch the error in B?
+Explain which other check would still identify the missing card.
 
 ## If something goes wrong
 
-{Likely symptom, probable cause, discriminating diagnostic and safe recovery.
-Never solve a policy/environment limitation by bypassing safeguards.}
+If B looks correct, cross out each input card as you match it. The second
+2 has no match. The 3 remains on the page.
 
 ## Takeaways and next step
 
-{Reasoned answer or rubric, transferable lesson, limits and one new scenario
-to attempt independently. Link to the next competency.}
+A tie can pass a check for descending pairs. Matching each card once exposes
+the loss. Try a stack with two cards labeled 2 and decide how the expected
+counts change. Then use **Controlled comparisons** to plan a timing test.

@@ -16,9 +16,12 @@ MAX_SITE_BYTES = None  # GitHub Pages conservative cap: 1_000_000_000.
 def plan_outputs(project_root: Path) -> dict[str, bytes]:
     """Keys are PUBLICATION_ROOT-relative paths, values complete output bytes.
 
-    Use the copied tools/assets shell and CSS. Render all canonical prose and
-    selected source listings, validate local navigation, and reject unsupported
-    Markdown or unresolved authoring placeholders. For results downloads call
+    Use the copied shell, CSS and lesson/topic fragments. Derive topic links
+    from the ordered headings. Verify syllabus objectives, diagram ownership,
+    guide targets and one question, worked answer and tip block per topic.
+    Render complete prose and selected source listings. Check local links and
+    reject unsupported Markdown or unresolved authoring placeholders. Map each
+    source guide path to its published fragment. For result downloads call
     publication.results_zip with an explicit member-to-source path inventory.
     """
     raise ValueError(

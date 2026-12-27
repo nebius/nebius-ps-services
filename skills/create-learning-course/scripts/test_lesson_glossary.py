@@ -4,7 +4,7 @@ import re
 import unittest
 
 from test_course_assets import fixture, lesson_fixture
-from test_lesson_contract import errors as lesson_errors, field
+from test_lesson_contract import errors as lesson_errors
 from test_presentation_contract import errors
 
 ENTRIES = (
@@ -34,12 +34,7 @@ class CourseGlossary(unittest.TestCase):
     def test_course_glossary_is_required_exactly_once(self):
         page = course()
         self.assertEqual(errors(page), [])
-        self.assertEqual(
-            errors(
-                page.replace(lesson_fixture(), lesson_fixture() + lesson_fixture(2))
-            ),
-            [],
-        )
+        self.assertEqual(errors(fixture(lessons=2)), [])
         for replacement in (
             "",
             glossary() + glossary().replace('id="glossary"', 'id="second"'),
@@ -55,20 +50,21 @@ class CourseGlossary(unittest.TestCase):
             '<div class="tools-glossary"><dl>' + ENTRIES + "</dl></div>",
         ):
             page = course().replace(
-                "<h3>How it works</h3>", "<h3>How it works</h3>" + local
+                "<h3>Inputs and results</h3>", "<h3>Inputs and results</h3>" + local
             )
             self.assertTrue(errors(page))
 
     def test_optional_lesson_references_are_last(self):
         base = lesson_fixture()
-        valid = base.replace("</section>", REFERENCES + "</section>")
+        valid = base.removesuffix("</section>\n") + REFERENCES + "</section>"
         self.assertEqual(lesson_errors(valid), [])
         for invalid in (
             base.replace(
-                field("mental-model", base), REFERENCES + field("mental-model", base)
+                '<section class="topic"', REFERENCES + '<section class="topic"'
             ),
             valid.replace(REFERENCES, REFERENCES + REFERENCES),
-            valid.replace("</section>", "<p>Extra teaching.</p></section>"),
+            valid.replace(REFERENCES, REFERENCES + "<p>Extra teaching.</p>"),
+            valid.replace("</ol>  </div>", "</ol><p>Trailing lesson content</p></div>"),
         ):
             self.assertTrue(lesson_errors(invalid))
 

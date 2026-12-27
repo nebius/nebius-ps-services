@@ -5819,7 +5819,7 @@ only the existing public syntax and public-safe placeholders.
   inferred from source verification; the installed skill remains unchanged.
 
 <!-- /FEATURE: FEAT-025 -->
-<!-- FEATURE: FEAT-026 reqs=REQ-027 status=ready delivery=implemented priority=P1 version=12 -->
+<!-- FEATURE: FEAT-026 reqs=REQ-027 status=ready delivery=implemented priority=P1 version=13 -->
 ### FEAT-026: Portable digital-textbook authoring kit
 
 #### Requirements Covered
@@ -5828,10 +5828,10 @@ only the existing public syntax and public-safe placeholders.
 
 #### Context Evidence
 
-The current course requirements and design define substantive concept primers,
-prerequisite sequencing, seven-part lab guides, inline SVGs, source parity and
-separate proof lanes. The skill's existing split-page, narrow lesson template
-and learning-record defaults do not express that contract.
+A lesson can contain several distinct decisions. Readers need to see the
+subjects before reading and get feedback while each subject is still in
+context. The former fixed-section checker rejects the topic-based textbook
+even when all topics have their own explanations and feedback.
 
 #### Design Details
 
@@ -5859,18 +5859,27 @@ the skill specifies and validates that boundary rather than adding an LMS.
 Research-backed teaching guidance and project visual conventions are labeled
 separately. Technical execution requirements are selected in a course profile.
 
-Use concise conceptual lesson titles, synchronized across syllabus and page.
-Replace the many standalone teaching labels with Objective, How it works,
-Practice and Mental model as the final teaching section. Retain definitions, prerequisite links,
-purpose, mechanisms, worked reasoning and limitations in connected explanatory
-prose; practical steps, evidence, feedback and retrieval belong to the owning
-practice activity. The final mental model summarizes already-taught concepts.
-Every How it works contains its own meaningful accessible SVG diagram.
-Introduce unfamiliar abbreviations by their full wording and meaning in context;
-avoid global substitutions that confuse mathematical terms with product names.
+Use a numbered conceptual title and one short action-oriented Objective with
+an emphasized key concept. Match both in the syllabus. List links in reading
+order below the objective. Each link names one lesson-local topic and targets
+its unique ID. Generate the links from the same headings used for teaching.
 
-Lessons have four required sections, ending with Mental model, followed only
-by optional References. Provide exactly one independent course Where to Go Next
+Each topic starts with its concept and explanation. Give simple distinctions
+briefly and trace difficult mechanisms in plain language. Place optional
+accessible figures in that explanation, with matching lesson and topic
+metadata. Link relevant lab numbers and titles immediately before the Quiz.
+Keep their complete seven-section guides in Practical work. Use one practical
+question, one initially closed native disclosure with a worked answer and
+visible Tips about a decision or pitfall. Only optional numbered References
+may follow the final topic. Require separate technical and language reviews.
+
+Use the read-only HTML parser to validate lesson and topic boundaries, visible
+content, ordered labels and links, lab targets, figure placement and answer
+disclosures. Keep source-to-output fidelity and diagram registration checks
+in course-owned renderers. Keep the starter adapter unconfigured until a
+project chooses a renderer. Share presentation assets with the copied kit.
+
+Provide exactly one independent course Where to Go Next
 section with a TOC entry after teaching and practical guides, before the single
 Glossary and final Official references. NEXT-STEPS.md owns concrete optional
 onward learning tied to completed course competencies; use one option per bullet.
@@ -5926,11 +5935,11 @@ Reuse its headless ownership and evidence pattern through concise guidance.
 
 #### Implementation Boundaries
 
-For the course-appendix consolidation, change only source `create-learning-course`, its
-skills-catalog README entry, changelog and this canonical spec pair. Preserve
-unrelated work and installed copies. The courses project owns course consolidation. Leave other skills, hooks
-and Codex/browser configuration unchanged. Use public sources and generic paths; no external publication,
-dependency installation or live labs.
+Change the source skill, skill catalog entry, changelog and project spec pair.
+Use the existing topic-based textbook as a read-only integration check.
+Keep all course files, installed copies, hooks and browser configuration
+unchanged. Preserve explicit invocation, existing checker arguments, exit
+codes, safety and evidence boundaries.
 
 #### Test-First Success Criteria
 
@@ -5938,10 +5947,11 @@ dependency installation or live labs.
   lab structure and accessible diagram pattern; revised assets pass.
 - TDD-002: Mutated navigation, unsafe HTML and mismatched embedded code fail
   focused checks without executing learner code or fetching resources.
-- TDD-003: Missing, duplicate, reordered or mislabeled lesson sections, trailing
-  lesson content and absent, caption-only or misplaced core diagrams fail;
-  diagrams in another lesson never satisfy local coverage. Nested explanatory
-  containers remain valid and diagram captions cannot stand in for prose.
+- TDD-003: Accept single and multiple topics with zero or more useful diagrams.
+  Reject old layouts, empty or misplaced content, missing or exposed answers,
+  incorrect links, stale topic labels, invalid lab targets and incomplete
+  figures. Captions, headings and link labels cannot substitute for prose.
+  Verify keyboard operation, reflow and offline access to each answer.
 - TDD-004: Every full course has exactly one top-level Glossary; local or nested
   glossary sections fail. Optional lesson References remain last. Mixed-case
   abbreviation keys sort by displayed spelling, not expansion. Reject blank,
@@ -5970,17 +5980,15 @@ cases. Capture working bytes before edits; compare fresh output only when a
 clean authorized runner exists. Report missing routing, quality, token and
 browser evidence explicitly.
 
-The browser-default clarification extends existing full-course cases 1-3 and
-preserves restricted-scope cases 4-5. Review permitted headless checks, unavailable
-or denied evidence remaining pending, and absence of implicit browser work in
-restricted requests. Static validation does not prove browser execution or lock
-behavior; no fresh browser trial or complete SDLC rerun is required for this
-bounded documentation change.
+Check technical and nontechnical examples for appropriate depth, practical
+quiz reasoning and useful tips. Retain review-only and lesson-only boundaries.
+Use headless, isolated offline checks on disposable outputs at desktop, 390px
+and 320px. Distinguish structural checks from live skill activation.
 
 #### Rollout And Rollback
 
-Review and validate source first. The glossary extension does not refresh an
-installed skill or existing courses. Rollback restores only this task's source
+Review and validate source first. Leave installed skills and existing
+courses unchanged. Rollback restores only this task's source
 edits; preserve all unrelated working-tree changes. No commit or external publication is part
 of this change.
 
@@ -5990,6 +5998,21 @@ Core instructions, references, templates, checks and evaluations describe one
 course standard; required local checks pass and unexecuted gates remain visible.
 
 #### Implementation Evidence
+
+Version 13 updates the reusable authoring instructions, lesson and topic
+fragments, shared styles, starter example, review guidance and evaluations.
+The HTML checker validates ordered topic navigation, local explanations,
+independently collapsible answers, visible tips, optional figures and links
+to shared practical guides. The starter renderer remains project-owned.
+The public invocation and checker arguments are unchanged. Existing courses
+and installed skill copies were left intact.
+
+The checker compares displayed lesson numbers across groups, excludes hidden
+text from required content and rejects empty Practical work sections. Each
+SVG must include a shape or nonempty text outside its definitions. Hidden
+markup remains subject to safety and source checks.
+
+The remaining implementation notes describe earlier versions.
 
 Implemented reusable build/check wrapper, project-owned adapter scaffold, stdlib publication/archive helpers, copied presentation assets and portable packaging tests. Exact companion-link manifests and an explicit publication root extend the checker without permitting active resources. Updated source instructions, references, README/changelog, eval definitions and fixture paths; retained explicit-only invocation, Help, Learning Loop and native metadata. Real installed skill unchanged. Earlier evidence below applies to preceding revisions.
 
@@ -6066,6 +6089,28 @@ responsibility of each course's builder. Existing safe-path, active-content,
 malformed-input and exact escaped-source byte checks are preserved.
 
 #### Verification Evidence
+
+Version 13 passed 78 skill tests and six starter packaging tests. The previous
+checker rejected three valid topic-based examples that now pass. Negative
+cases cover the retired structure, missing or reordered feedback, hidden
+content, mismatched links and misplaced figures. New regression tests caught
+incorrect list numbering, hidden ancestors, SVGs containing only definitions
+and empty lab sections before the checker was corrected. Valid grouped lists,
+decorative icons and prose-only lessons pass. Core and both host policies,
+24 routing definitions, eight output case definitions, scoped lint and
+code and security review passed. The explicit-only host extension is retained.
+Disposable Codex and Claude copy checks passed discovery, file parity,
+repeatability and isolation.
+
+Four headless Playwright tests passed. The template renders supported offline
+keyboard navigation and independent answer toggles at 1440, 390 and 320 pixels.
+The existing course passed the read-only checker and browser inspection with
+30 lessons, 113 topics and 159 working local links. The course tree matched
+its pre-change fingerprint. Fresh-session activation and independent
+model-generated quality and token comparisons were not run. These results
+cover the source, copies and rendered examples only.
+
+The remaining verification notes describe earlier versions.
 
 Alignment follow-up: six copied-template tests plus 69 skill tests pass after correcting empty linked-root validation and virtual ZIP member names. Source/template helpers match; source containment and traversal rejection remain strict. Copied-template README now states Bash/Python and optional Git/renderer dependencies and separates renderer responsibility from publication orchestration. Final code/security review found no blocker. Invocation, real installed copies and previous runtime/quality limitations are unchanged.
 

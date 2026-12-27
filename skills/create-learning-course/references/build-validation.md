@@ -1,4 +1,23 @@
-# Build and Download Alignment Evidence
+# Course Authoring and Build Checks
+
+## Topic-Based Lessons
+
+The source passes 78 skill tests and six copied-starter packaging tests.
+The checks cover grouped lesson numbering, per-topic questions and feedback,
+hidden content, optional diagrams and shared guides. All 24 routing prompts and eight
+output cases are definitions. The actual quality of generated courses still
+requires clean, independent authoring trials.
+
+Headless Playwright checked local template renders at 1440, 390 and 320
+pixels with networking and page scripts disabled. The sample uses the shared
+lesson and topic fragments. The checks cover local links, keyboard operation,
+independent answer toggles, visible tips, reflow and a local code scroller.
+The starter adapter still requires project configuration. These checks cover
+the templates and leave deployment and fresh-session routing unverified.
+
+## Earlier Build and Download Checks
+
+The results below describe the previous build scaffold revision.
 
 Source changes add reusable build/check orchestration, explicit-inventory ZIPs,
 configured hosting budgets, copied presentation assets and project-owned renderer

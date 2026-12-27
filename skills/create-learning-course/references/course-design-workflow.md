@@ -9,7 +9,9 @@ not an assessable outcome; "trace a request and identify which link limits it"
 is. Match the assessment to that verb: recall questions alone do not assess
 diagnosis or design. The research basis is in `research-basis.md`.
 
-Map each outcome to teaching, a worked example, practice and a success rubric.
+Map each outcome to the necessary topics, a realistic decision and a success
+criterion. Compare the outline with all in-scope source material. Account for
+each distinct concept and reconcile conflicting claims before writing.
 Use this mapping for author review, not a published source-coverage table.
 Estimate guided effort from setup, teaching, core practice and feedback, with
 reasonable learner uncertainty. Show only the concise estimate in the banner;
@@ -21,17 +23,18 @@ A mixed-audience course is not an advanced course with a glossary attached.
 
 1. State the subject, problem it solves, inputs, outputs and whole workflow.
 2. Define the smallest vocabulary needed to follow that workflow.
-3. Provide a small concrete example, including units and assumptions.
+3. For an unfamiliar process, trace a small example with its assumptions.
 4. Teach the mechanism, components and distinctions from related concepts.
 5. Demonstrate a complete task and explain the decisions.
 6. Guide a similar task, then fade support for independent transfer.
 7. Add optimization, exceptions and advanced trade-offs after prerequisites.
 
 Build a prerequisite graph before lesson numbers. Check every technical noun,
-equation and required tool at its first meaningful use. Within How it works,
-briefly explain the needed prior idea and its connection, not simply "see
-lesson 2"; do not create a separate prerequisite heading. A readiness check lets
-experienced learners skip familiar explanations without skipping new evidence.
+equation and required tool at its first meaningful use. Put the needed
+prior idea and its connection inside the topic that depends on it. Use the
+objective to state the action and the topic links to preview the route.
+A readiness check lets experienced learners skip familiar explanations while
+still reviewing new evidence.
 
 Keep one primary competency per lesson where practical. Split an overloaded
 lesson at a real conceptual boundary; do not split merely to hit a word limit.
@@ -40,7 +43,10 @@ connected explanation and worked reasoning to support the stated outcome.
 
 ## Explanations That Teach
 
-Begin every core concept with what it is, what it acts on and what it produces.
+Use the subject as the heading. Start with its meaning or defining relationship.
+A question makes a good quiz once the learner has the context to answer it.
+For experienced readers, use familiar vocabulary directly. For new mechanisms,
+identify what each part acts on and what it produces.
 Explain its operation before applications. Contrast likely confusions: a
 logical abstraction versus physical machinery, capacity versus rate, modeled
 bound versus measured outcome, or an interface versus its implementation.
@@ -56,10 +62,16 @@ unexplained acronyms, ambiguous pronouns, fragments, mixed units and claims
 that exceed supplied code. Review wording in context, not with replacement
 lists that can silently change meaning.
 
-## Practice, Feedback And Retention
+## Topic Quizzes, Tips And Retention
 
-- Use a worked example before the learner solves a comparable new problem.
-  Gradually remove hints rather than alternating unrelated difficulty.
+Test one consequential judgment per topic. For example, after explaining
+controlled comparisons, ask whether a faster run on a smaller input proves
+an improvement. In the answer, name the competing explanation and describe
+a fair comparison. In Tips, suggest recording the input order so another
+person can reproduce the comparison. Each part teaches something distinct.
+
+- Work through unfamiliar reasoning before asking learners to transfer it.
+  Gradually reduce hints as the learner gains experience.
 - Include short retrieval prompts and delayed review after intervening topics.
   Give feedback or an answer key after a genuine attempt opportunity.
 - Mix related problem types once foundational procedures are established.
@@ -81,11 +93,12 @@ Before a redesign, inspect complete affected prose, implementation, guide and
 diagram sources. Inventory unique concepts, assumptions, worked examples,
 failure explanations, supported experiment capabilities and safety checks.
 Use a private, bounded task audit when permitted, not learner-facing history.
-When adopting the lesson pattern, move useful definitions,
-prerequisite connections, purpose and mechanisms into How it works rather
-than deleting their teaching. Move operational evidence and feedback with the
-owning practice. Rewrite Mental model only after the explanation is complete;
-move any first-time teaching found in a summary back into How it works.
+Group the definitions, prerequisites, purpose, mechanism and limitations
+of each subject under its own heading. Keep essential teaching visible before
+the quiz. Move operational procedures, evidence and troubleshooting to the
+correct guide. Retain an independent question, reasoned answer and useful
+advice in every topic, even if several topics share the same lab.
+
 Consolidate onward learning into one course Where to Go Next and taught terms
 into one course Glossary. Merge repeated entries without losing distinct
 meanings or useful onward options. Preserve first-use explanations in lessons,
@@ -122,8 +135,5 @@ are competency relationships, not simply the visual catalog order.
 
 ## Attribution
 
-The early mission-led workflow drew high-level inspiration from the public
-[teach pattern](https://github.com/mattpocock/skills/tree/main/skills/productivity/teach).
-The current textbook format and verification contract are independently
-maintained. If substantial upstream implementation or text is reused, check
-its current license and retain the required notices.
+Before reusing third-party text or code, check the license and preserve any
+required notices.

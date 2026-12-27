@@ -5,18 +5,18 @@ experience, not the subject, course length, hardware or programming language.
 
 ## Package And Single Source Of Truth
 
-Use `assets/course-workspace-template/` as an authoring starter:
+Start with the files in `assets/course-workspace-template/`.
 
 | Artifact | Authority |
 | --- | --- |
 | `MISSION.md` | Authoring input: audience, real-world goal, constraints and exclusions |
-| `SYLLABUS.md` | Authoring input: ordered competencies, prerequisites, practice and readiness |
+| `SYLLABUS.md` | Ordered lesson titles and emphasized objectives, prerequisites and readiness checks |
 | `COURSE.md` | Complete canonical lesson prose, not an outline |
 | `GLOSSARY.md` | The course's single A–Z glossary for all lessons and guides |
 | `RESOURCES.md` | Public official/primary references grouped by topic |
 | `NEXT-STEPS.md` | The course's single Where to Go Next, containing optional self-study |
 | `PUBLICATION-REVIEW.md` | Review gates, evidence and unresolved limitations |
-| `reference/course.json` | Identity and source associations |
+| `reference/course.json` | Lesson and topic order, IDs, lab links and figure associations |
 | `reference/labs/` | Authored practical guides |
 | `reference/diagrams/` | Original SVG sources |
 | `index.html` | Generated complete self-contained publication |
@@ -40,25 +40,31 @@ never discards distinct teaching or practical context.
 
 ## Lesson Pattern
 
-Apply this pattern to every lesson, including the first, across all subjects.
-Use plain headings without trailing periods and these sections in order:
+Give learners a map before asking them to reason. Follow the same pattern for
+the first lesson, every later lesson and a standalone lesson. Use plain
+headings without trailing periods. See the [two-topic example](../assets/course-workspace-template/COURSE.md).
 
-1. **Objective** — first after the lesson title. State an observable capability
-   and its success conditions in concise language; detailed teaching follows.
-2. **How it works** — the complete explanation, with concepts defined before
-   application, connected prerequisite knowledge, purpose, mechanism, concrete
-   worked reasoning, assumptions and limitations. Include at least one
-   meaningful diagram of this lesson's core concepts inside this section.
-3. **Practice** — link the exact owning lab, case or exercise and say what the
-   learner will apply. For a lesson-only request, include the activity and
-   feedback here instead of creating an unrequested course package.
-4. **Mental model** — last teaching section. Give a concise synthesis of the relationships or
-   process already taught, with any necessary qualification. Introduce no new
-   concept, abbreviation, prerequisite or mechanism here.
-5. **References** — optional per lesson, always last when included. Place
-   public sources after Mental model; retain course-level References as the final
-   supporting section of the full publication.
-   Use numbered lists, including for course-level Official references.
+1. Start with `## 1. {Conceptual title}`. Number lessons in prerequisite order.
+2. Write `### Objective` and one short, action-oriented sentence. Emphasize the
+   **key concept**. Repeat the exact title, number, sentence and emphasis in
+   the syllabus. In HTML, generate topic links immediately below the sentence
+   from the same ordered headings that introduce the topics.
+3. Use a distinct `### {Topic title}` for each subject within the lesson.
+   Introduce the named concept immediately, then explain it. Include a figure only if it helps.
+   End the explanation with links to any related practical guides.
+4. Under `#### Quiz`, write one practical question in one paragraph. Ask the
+   learner to choose, predict, diagnose or interpret evidence. Follow it
+   immediately with a paragraph starting with `**Answer.**` followed by a space and the reasoning.
+   Show why the answer follows or which missing evidence would decide it.
+5. Use `#### Tips` for concise, visible advice. Choose a useful diagnostic,
+   trade-off, exception or failure to avoid. Do not repeat the answer.
+6. Repeat steps 3–5 for every topic. Only an optional `### References` with
+   a numbered list of public sources may follow the final topic.
+
+In a standalone Markdown response, put each answer in a native disclosure
+when the medium supports it. In canonical course Markdown keep the answer
+marker as the renderer input. The published answer starts closed. In formats
+without disclosures, keep the answer immediately after the question.
 
 ### Course Appendices
 
@@ -96,18 +102,25 @@ title across syllabus, TOC and lesson; update affected references on revision.
 
 ### Connected Explanations
 
-Begin How it works by explaining what the concept is, what acts on what and
-what results. The first lesson also establishes the subject's whole workflow
-and beginner vocabulary. Later lessons briefly restate necessary prior ideas
-and explain the dependency before adding the new concept. A prerequisite link
-is supplemental; do not assume the reader already knows the needed concept.
+Start with the idea behind the heading. A reader scanning the topic list
+should know which section answers their question. For example, group
+**Inputs and results** and **Controlled comparisons** under a lesson about
+evaluating a process. A step in the same explanation can stay in a paragraph
+or list. Give a distinct decision its own topic, quiz and tips.
 
-Connect steps causally: explain what changes, why the next step follows, and
-how the result supports the objective. Introduce terms before notation; define
-symbols, units and assumptions, then work through a concrete example. Explain
-where the approach helps and where it fails. Select current authoritative
-sources for the actual claims and use original prose, not stitched summaries.
-Depth follows conceptual difficulty and the objective, not a word quota.
+Keep simple definitions short for readers who know the field. For mixed
+audiences, orient newcomers to the workflow and offer a readiness check for
+experienced readers. Briefly reconnect a prior idea where it becomes necessary.
+For a classification, identify the dimensions, explain overlapping categories
+and show how a choice depends on the task.
+
+For a difficult mechanism, follow one input through the actual steps. Name
+the role of each part, what it receives, what it contributes and how that
+affects the next step. For example, when teaching a lookup, distinguish the
+request, the attribute used to match stored entries and the information each
+match supplies. Explain what happens if two entries match. Only then introduce
+notation that helps answer the learner's question. Define units, assumptions
+and limits. Check the explanation against authoritative sources.
 
 Expand unfamiliar abbreviations at first meaningful use in each lesson and
 explain their meaning or role. For example, introduce
@@ -118,25 +131,40 @@ explanation, not an invented full name. Check ambiguous abbreviations and
 product names in context; never apply blind global substitutions. The glossary
 reinforces the local explanation and never replaces it.
 
-Do not add standalone Start here, What it is, Prerequisite bridge, Recall,
-Why it matters or Mechanism sections. Preserve their useful substance in How
-it works. Integrate examples and trade-offs into that prose. If a long
-explanation needs subheadings, use a few specific conceptual h4 headings,
-not a repeated checklist of authoring roles. A separate course-level orientation
-may still be called Start here; it is not a lesson section. Keep commands, experiment setup,
-evidence collection, result interpretation, troubleshooting, answer keys and
-retrieval/transfer tasks in their owning practice guides. A worked conceptual
-example stays in How it works so the learner is prepared before practice.
+### Source And Rendered Structure
 
-### Rendered Structure
+Use the [lesson](../assets/lesson-fragment.html) and
+[topic](../assets/topic-fragment.html) fragments as the shared HTML structure.
+Parse Markdown blocks by level and parent. Read structural markers only at
+the top level of their own section. Literal examples in code, quotations or
+nested lists cannot start a topic or supply its answer. Reject missing,
+duplicate, empty or out-of-order sections. Preserve all supported prose,
+links, lists, tables, code and emphasis.
 
-Use `section.lesson` with its title in a direct `h2`, followed by four direct
-`div` containers in order: `.lesson-outcome`, `.how-it-works`, `.practice-links`,
-and `.mental-model`. Each starts with
-one direct `h3` with the matching visible
-label above and contains substantive content. All other lesson content belongs
-inside those sections. Only an optional `.lesson-references` div with a direct
-`h3` labeled References may follow Mental model; nothing follows References.
+- Each `main > section.lesson` has a unique ID and a direct numbered `h2`.
+  Follow with `div.lesson-outcome` containing `h3` Objective, one `p` with
+  `strong` emphasis and `ul.topic-links`. Use one `li > a` per topic with
+  its exact title and local target. The course TOC links to the lessons in
+  order. Show each number once. With an ordered list, use decimal markers
+  and the title alone in the link. Set `start` on each later group to its
+  first lesson number. Without a numbered list, include the number in the
+  link label. Check any `li` value overrides against the lesson sequence.
+- Repeat `section.topic` as a direct child of the lesson. Give each a unique,
+  stable ID and direct `h3` title. Include explanatory prose before feedback.
+  Place figures and worked examples inside that explanation. Reserve lesson
+  `h4` headings for Quiz and Tips. Use paragraphs or lists for intermediate steps.
+- In Markdown, link the guide file by its full label, for example
+  `[Lab 01: Compare two cases](reference/labs/lab-01.md)`. Resolve the path
+  through metadata to the guide ID (`#lab-01`) in the published page.
+  Render one optional `ul.topic-labs` of `li > a`
+  links immediately before the quiz. Omit it for topics without a lab.
+- Render `div.quiz` with `h4` Quiz, one question `p` and one native `details`
+  without `open`. Its first child is `<summary>Read the answer</summary>`.
+  Render the worked answer inside it, consuming the Markdown marker. Follow
+  with a visible sibling `div.tips` containing `h4` Tips and substantive advice.
+  The quiz and tips are the last two children of each topic.
+- End the lesson after its topics or with one `div.lesson-references` containing
+  `h3` References and an `ol`. Keep appendices outside the lesson.
 
 Render the single course Glossary as one direct `dl` after its heading, containing alternating
 nonempty `dt`/`dd` pairs. Put only the term or abbreviation in `dt`; put its
@@ -150,12 +178,12 @@ or another appendix. Render next-step options as `ul > li` and references as
 procedures may use numbered steps inside a next-step bullet without changing
 the outer option list. The bundled shell supplies example anchors; existing builders may retain their
 own stable IDs when the TOC targets the actual sections.
-Place every lesson figure inside `.how-it-works`, near its explanatory prose.
-The starter metadata's diagram `section` names the enclosing section, not a
-sibling after which to append the figure. A real inline SVG in a contextual
-figure is required for each lesson; a
-caption-only placeholder or a linked figure elsewhere does not count.
-Use consistent classes without adding a rainbow of boxes. The bundled checker
+
+Register a figure with its lesson ID, exact topic title, path and caption.
+Render it only where that topic references it. Compare metadata with the
+actual Markdown and output to catch missing, repeated or misplaced figures.
+
+Use the shared styles for each section. The bundled checker
 verifies this bounded structure for a complete standard HTML course. It does
 not evaluate title quality, concept accuracy, prose completeness, glossary
 coverage, abbreviation meaning or diagram usefulness. Review those semantically. Syllabus-only and
@@ -163,8 +191,11 @@ review-only requests do not require this complete-HTML checker.
 
 ## Practical Guide Pattern
 
-Every guide has an exact ID/title, a detailed purpose paragraph immediately
-after the title, and these seven headings in order:
+Put each `article.lab` directly under the Practical work section. Use its
+stable ID, exact numbered `h3` title and a detailed purpose paragraph. Link
+each lab from the TOC and every relevant topic. Keep one full guide even if
+several topics use it. Omit the Practical work section and its navigation
+when there are no guides. Use these seven direct `h4` headings in order.
 
 1. Before you start
 2. Concepts and code path
@@ -187,8 +218,8 @@ identity. Keep essential meaning independent of color.
 
 Use one shared stylesheet across a series. Keep the same system font stack,
 type scale, line height, reading measure, spacing and heading weights for
-equivalent roles: one banner h1, h2 topics, h3 lesson fields and h4 conceptual
-subtopics. Keep prose, lists, tables, code and glossary definitions consistent
+equivalent roles. Use one banner h1, h2 for lessons and main sections, h3 for
+named topics and lab titles, and h4 for Quiz, Tips and guide sections. Keep prose, lists, tables, code and glossary definitions consistent
 across subjects; do not add per-course fonts or one-off heading overrides.
 
 - Banner: main course title and a short estimated guided-hours line only.
@@ -211,16 +242,17 @@ across subjects; do not add per-course fonts or one-off heading overrides.
 
 ## Diagram Contract
 
-Every lesson needs at least one original inline SVG inside How it works that
-explains the core concept. Use workflows, hierarchy, timelines, comparisons,
-branching decisions or other forms appropriate to the subject. A nontechnical
-lesson might show evidence leading to a decision, cause and effect, or a case
-comparison. Never force a hardware diagram into another domain or add a
-cosmetic diagram merely to meet the count.
+Use an original diagram when a reader needs to see a sequence, dependency,
+comparison or decision that prose alone makes hard to follow. A topic or an
+entire lesson may have no figures. Multiple figures are useful when they
+explain distinct relationships. Remove decorative or redundant figures while
+preserving any unique information in the text.
 
-Each figure has a unique ID, SVG viewBox, accessible title and description,
+Each figure has a unique ID, one inline SVG with a viewBox, accessible title and description,
 visible caption, readable labels and one primary inline placement immediately
-after the relevant explanation. Secondary mentions link to the primary figure.
+after the relevant explanation. Include a drawing or visible text outside
+SVG definitions. A title, description and marker alone leave a blank figure.
+Secondary mentions link to the primary figure.
 Define the notation: arrows mean a stated flow/order/dependency, boxes mean
 stated entities/containment, scales have units. Do not draw arrows between
 unrelated list items or imply physical wiring for a logical relationship.
@@ -255,6 +287,9 @@ The generator must:
 2. Render all supported Markdown blocks without dropping paragraphs, tables,
    fences, lists or links. Reject unsupported input instead of truncating it.
 3. Generate unique stable IDs, the TOC and local reference rewrites together.
+   Generate the topic index from the headings and verify the full lesson
+   sequence and emphasized objectives against the syllabus. Check every lab
+   link, figure registration and local target against its owner.
    Preserve external official links and internal destinations.
 4. Embed CSS, original SVGs and complete escaped source files. Include helpers
    needed to understand/run a lab; no ellipses standing in for real source.
@@ -271,9 +306,9 @@ Mark embedded source as `<code data-source="labs/example.py">...</code>`.
 Use one such marker per included file; repeat mentions link to the primary
 listing. `scripts/check_course.py` checks exact UTF-8 bytes after HTML entity
 decoding against a separate allowlist, along with selected navigation/safety
-properties and the lesson-section, glossary-order and per-lesson diagram contract. It does not
-render Markdown or verify full prose parity; the
-course-owned generator and tests own that additional gate.
+properties, topic order, quiz disclosures, lab links, glossary order and
+placement of optional figures. The course generator and its tests must also
+verify the Markdown, syllabus, metadata and full prose parity.
 
 The starter's metadata is illustrative, not a prescribed runtime API. A course
 may retain a sound existing schema while satisfying these same invariants.

@@ -149,7 +149,12 @@ class PortableBuild(unittest.TestCase):
             self.assertNotIn("rebuilt and verified", result.stdout)
 
     def test_copied_presentation_assets_match_shared_authority(self):
-        for asset in (self.root / "tools/assets").iterdir():
+        copied = self.root / "tools/assets"
+        self.assertEqual(
+            {p.name for p in copied.iterdir()},
+            {p.name for p in (ROOT / "assets").iterdir() if p.is_file()},
+        )
+        for asset in copied.iterdir():
             self.assertEqual(
                 asset.read_bytes(), (ROOT / "assets" / asset.name).read_bytes()
             )

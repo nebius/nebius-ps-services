@@ -1,141 +1,141 @@
 # Syllabus
 
-Follow the subjects in order on a first reading. The readiness questions in the textbook let an experienced reader enter at any familiar subject. The objective beside each lesson is its completion check.
+The 30 lessons follow a model from training through deployment and troubleshooting. Each lesson opens with a short objective. Each topic includes a quiz, a worked answer and practical tips.
 
-## The model and its input
+## Models and representations
 
-### 1. What changes when a model learns?
+### 1. Model types, training and inference
 
-Tell a change to the model apart from a change to the text it is reading.
+Choose a **model type** and **inference mode** for a task, and explain when the weights change.
 
-### 2. How text becomes an ordered input
+### 2. Tokenization and the context window
 
-Trace a short message from visible text to the first numbers a model processes.
+Trace **token IDs** from input to output and budget the **context window** for a reply.
 
-### 3. How a word acquires context
+### 3. Transformer layers and causal attention
 
-Explain how two occurrences of the same token can acquire different meanings inside a decoder.
+Trace how **self-attention** and **feed-forward layers** give a token a context-dependent representation.
 
-## How training works
+## Training and optimization
 
-### 4. How documents become training examples
+### 4. Training data, splits and prediction targets
 
-Prepare a small collection for next-token learning and identify a misleading evaluation split.
+Prepare independent **data splits** and assign valid **next-token targets** to each example.
 
-### 5. A prediction becomes a weight update
+### 5. From prediction loss to weight updates
 
-Follow one training step and distinguish its feedback signal from the actual change to the weights.
+Follow **cross-entropy loss** through **backpropagation** to an optimizer step.
 
-### 6. What a training run needs to remember
+### 6. Training memory and checkpoint recovery
 
-Choose a memory-saving method and explain what must be saved to resume a run.
+Distinguish **activation checkpointing** and **mixed precision** from the **training checkpoints** needed for recovery.
 
-### 7. Reading the progress of a training run
+### 7. Training throughput and stability
 
-Use observations from a run to tell a slow input pipeline apart from a problem with the updates.
+Use **token throughput**, batch wait times and **validation loss** to diagnose slow or unstable training.
 
-### 8. Sharing training across devices
+### 8. Distributed training and model parallelism
 
-Decide what to split when the limiting factor is examples, model state, layer size or context length.
+Choose a **parallelism strategy** by identifying what must fit on each device and what must move between devices.
 
 ## Adaptation and evaluation
 
-### 9. Teaching a base model a task
+### 9. Prompting, fine-tuning and adapters
 
-Choose between supplying facts in a prompt, continuing pretraining and fine-tuning on demonstrations.
+Choose between **prompting**, **fine-tuning** and **continued pretraining** for a specific failure.
 
-### 10. Learning from preferences and from a teacher
+### 10. Preference learning and distillation
 
-Distinguish a demonstration, a preference and a teacher's predictions as sources of training feedback.
+Distinguish **preference learning** from **distillation** by the feedback available for training.
 
-### 11. Choosing evidence that a model learned the task
+### 11. Model evaluation and selection
 
-Distinguish better next-token prediction from better answers on a real task.
+Compare a candidate model with a **baseline** using task-specific errors on **held-out examples**.
 
-## From prompt to generated text
+## Token generation and caching
 
-### 12. Prefill turns a prompt into reusable state
+### 12. Prefill and the KV cache
 
-Explain what prefill computes for a specific prompt and identify where the first output token comes from.
+Trace **prefill** to the first output token and identify what the **KV cache** holds at that instant.
 
-### 13. Decode grows one sequence
+### 13. Autoregressive decoding and streaming
 
-Trace the next two model steps without losing track of which token is being read and which is being selected.
+Predict how many **decode steps** a reply requires and when a **streaming** client can display it.
 
-### 14. What makes a long context expensive?
+### 14. Long-context attention and memory
 
-Explain why longer prompts cost more and distinguish faster attention from changes to visibility or stored state.
+Separate **attention work**, memory traffic and **cache size** when comparing long-context designs.
 
-### 15. Where cached prompt state lives
+### 15. KV cache paging, reuse and routing
 
-Decide when two requests can share prompt work and when the saved work is more expensive to move than to recompute.
+Decide which **KV cache blocks** a request can reuse and whether fetching them saves time.
 
-### 16. Choosing a token from the scores
+### 16. Token sampling and constrained generation
 
-Predict how a decoding rule can change an answer when the prompt and weights are fixed.
+Choose a **decoding strategy** and identify which output constraints still require validation.
 
-### 17. When guessing ahead saves work
+### 17. Speculative decoding and draft verification
 
-Trace a proposed sequence through verification and identify a workload where speculation can lose time.
+Predict which tokens survive **speculative decoding** and when drafting can reduce latency.
 
-## Hardware and data movement
+## Hardware and performance
 
-### 18. When moving numbers takes longer than using them
+### 18. GPU memory, bandwidth and compute limits
 
-Distinguish a shortage of storage, a slow transfer and a shortage of arithmetic capacity.
+Estimate a **GPU memory budget** and diagnose whether memory traffic or arithmetic limits a model step.
 
-## Quantization, step by step
+## Quantization
 
-### 19. Quantization begins with a coarser set of values
+### 19. Quantization, rounding and clipping
 
-Describe how rounding can reduce the space used to store a weight and why the original number cannot always be recovered.
+Reconstruct a **quantized weight** and explain which distinctions rounding or clipping can erase.
 
-### 20. Choosing what gets rounded and at what scale
+### 20. Quantization targets, scale groups and calibration
 
-Separate the quantization target from the group of numbers that shares a scale.
+Choose **what to quantize** and how to **calibrate** it for the intended workload.
 
-### 21. How quantizers protect important information
+### 21. Quantization methods and pruning
 
-Explain what a calibration-based method uses and when training with rounding in the loop is worth considering.
+Choose a **quantization method** or **pruning** strategy and test its effect on critical outputs.
 
-### 22. Matching low-precision formats to the device
+### 22. Low-precision formats and hardware support
 
-Read a low-precision model description and specify what must be verified before selecting it.
+Match a **number format** to the device and verify the effect on memory, latency and quality.
 
-## Running a service
+## Inference systems
 
-### 23. What runs when a model file is opened?
+### 23. Inference runtimes, kernels and serving engines
 
-Follow a checkpoint through a runtime and describe two ways the runtime can reduce overhead.
+Trace a **checkpoint** through the **inference engine** to the kernels that run a request.
 
-### 24. Sharing a worker among short and long requests
+### 24. Batch scheduling and admission control
 
-Predict how a scheduling decision changes the wait for a new request and the pace of an answer already streaming.
+Use **continuous batching** and **chunked prefill** to protect active streams under load.
 
-### 25. Placing a model and its requests across workers
+### 25. Replicas, model placement and disaggregated serving
 
-Choose between adding a replica, splitting a model and separating the two phases of a request.
+Decide when to use **replication**, **model parallelism** or separate prefill and decode workers.
 
-### 26. Measuring the wait a reader experiences
+### 26. Inference latency, throughput and workload testing
 
-Read a request timeline and a workload heat map to choose which part of a serving system to measure or change.
+Use **request traces** and **goodput** to compare serving configurations under realistic traffic.
 
-### 27. Keeping a service responsive through change
+### 27. Production capacity, rollouts and reliability
 
-Plan a traffic increase or model rollout while accounting for startup, failure and the cost of useful responses.
+Plan **autoscaling**, failure recovery and a **canary rollout** against a measurable service target.
 
-## Beyond text
+## Multimodal models
 
-### 28. When the input is an image, a video or a search query
+### 28. Vision-language models and retrieval
 
-Distinguish an input representation used for generation from an embedding used for retrieval.
+Trace how visual features and retrieved passages guide a **vision-language model** or a **text generator**.
 
-### 29. From speech to text and from text to sound or pictures
+### 29. Speech, image and video generation
 
-Compare text generation with two different ways of producing continuous media.
+Identify bottlenecks and choose quality checks for **speech synthesis**, transcription and **diffusion**.
 
-## Putting it together
+## Case study
 
-### 30. A decision from prompt to passenger
+### 30. Diagnosing latency and quality regressions
 
-Use a service trace and task results to choose one intervention, one comparison and a condition for reversing it.
+Use a **controlled comparison** to isolate a serving regression and decide whether to keep the change.
