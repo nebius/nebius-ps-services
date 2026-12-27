@@ -104,7 +104,11 @@ class ReconciledOriginTests(unittest.TestCase):
 
     def test_first_delivery_requires_the_recorded_reconciliation(self):
         self.reconcile()
+        status = self.call("status")
+        self.assertEqual(status["destination"]["ref"], "refs/heads/feature/human")
         self.assertEqual(self.bind()["status"], "bound")
+        destination = self.call("status")["destination"]
+        self.assertEqual(destination, dict(worktree=str(self.root), ref="refs/heads/feature/new", head=self.head))
         self.assertEqual(self.bind()["status"], "bound")
         self.call(
             "deliver", expected_origin_ref="refs/heads/feature/new", expected_origin_head=self.head,
@@ -250,7 +254,12 @@ class LinkedTaskCheckoutTests(unittest.TestCase):
 
 class MilestoneTests(unittest.TestCase):
     tearDown = fixture.ImplementLocalTests.tearDown
-    begin = fixture.ImplementLocalTests.begin
+    def begin(self, human=False):
+        result = self.call("begin", intent_sha256=self.receipt, plan_sha256="a" * 64,
+                           objective_contract_sha256=self.acceptance_helper.fixture_scope()[2],
+                           project_scope="task", allow_human_capture=human, allow_slice=["slice-one", "slice-two"])
+        self.task = result["task"]
+        return result
     call = fixture.ImplementLocalTests.call
     register = fixture.ImplementLocalTests.register
     issue_receipt = fixture.ImplementLocalTests.issue_receipt
@@ -261,6 +270,10 @@ class MilestoneTests(unittest.TestCase):
         self.prepare_milestone()
 
     def prepare_milestone(self):
+        path = Path(__file__).parents[2] / "implement/scripts/test_objective_acceptance.py"
+        spec = importlib.util.spec_from_file_location("receipt_fixture", path)
+        self.acceptance_helper = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.acceptance_helper)
         self.integration_base = self.handoff_head
         git(self.root, "update-ref", "refs/remotes/origin/main", self.integration_base)
         git(self.root, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
@@ -300,9 +313,9 @@ class MilestoneTests(unittest.TestCase):
     def deliver(self, **changes):
         return self.call("deliver", **{**self.options, **self.delivery, **changes})
 
-    def handoff(self):
+    def handoff(self, message="One completed, one pending. Keep original plan and budgets."):
         summary = self.base / "summary"
-        summary.write_text("One completed, one pending. Keep original plan and budgets.")
+        summary.write_text(message)
         summary.chmod(0o600)
         self.saved = checkpoint.save(
             self.home,
@@ -311,7 +324,7 @@ class MilestoneTests(unittest.TestCase):
             summary,
             "absent",
             "verified",
-            "codex",
+            getattr(self, "handoff_host", "codex"),
             self.session,
             self.delivery_key,
             self.delivery.get("drafts_sha256"),
@@ -376,7 +389,11 @@ class MilestoneTests(unittest.TestCase):
             self.restart(intent_sha256=intent)
         result = self.restart(intent_sha256=intent, takeover=True)
         self.assertEqual(result["base"], git(self.root, "rev-parse", "HEAD"))
-        self.assertEqual(self.call("status")["owner_session_sha256"], tx._digest_text(self.session))
+        status = self.call("status")
+        self.assertEqual(status["owner_session_sha256"], tx._digest_text(self.session))
+        self.assertEqual(status["milestone"]["branch"], "refs/heads/feature/human")
+        self.assertEqual(status["destination"]["ref"], "refs/heads/feature/next")
+        self.assertEqual(status["destination"]["head"], result["base"])
         self.session = "competing-receiver"
         with self.assertRaises(tx.TransactionError):
             self.restart(intent_sha256=self.issue_receipt(self.session), takeover=True)
@@ -489,6 +506,439 @@ class MilestoneTests(unittest.TestCase):
         self.assertEqual(self.call("status")["milestone"]["status"], "DELIVERED_PAUSED")
         self.assertEqual((self.root / "task/remove.txt").read_text(), "restored\n")
 
+    def test_relocate_released_task_to_sibling(self):
+        self.pause()
+        source = self.root
+        branch = git(source, "branch", "--show-current")
+        target = self.base / "delivery sibling"
+        git(source, "worktree", "add", "-qb", "transfer", str(target), self.tip)
+        settings = {**self.options, "milestone_sha256": self.key, "worktree": target}
+        git(target, "commit", "--allow-empty", "-qm", "wrong target")
+        with self.assertRaisesRegex(tx.TransactionError, "released commit"):
+            self.call("relocate", **settings)
+        git(target, "switch", "-qc", "matching-transfer", self.tip)
+        git(source, "worktree", "lock", str(target))
+        with self.assertRaisesRegex(tx.TransactionError, "locked"):
+            self.call("relocate", **settings)
+        git(source, "worktree", "unlock", str(target))
+        managed = source.parent / (source.name + "-worktrees") / "reserved"
+        git(source, "worktree", "add", "-qb", "reserved", str(managed), self.tip)
+        with self.assertRaisesRegex(tx.TransactionError, "managed namespace"):
+            self.call("relocate", **{**settings, "worktree": managed})
+        (source / "scratch note").write_text("preserve")
+        with self.assertRaisesRegex(tx.TransactionError, "preserve and verify"):
+            self.call("relocate", **settings)
+        (target / "scratch note").write_text("preserve")
+        for root in (source, target):
+            (root / "other/code.txt").write_text("staged")
+            git(root, "add", "other/code.txt")
+            (root / "other/code.txt").write_text("unstaged")
+            (root / "empty").touch()
+        git(source, "add", "-N", "empty")
+        git(target, "add", "empty")
+        with self.assertRaisesRegex(tx.TransactionError, "preserve and verify"):
+            self.call("relocate", **settings)
+        git(target, "reset", "--", "empty")
+        git(target, "add", "-N", "empty")
+        self.call("relocate", **settings)
+        self.assertEqual(git(source, "branch", "--show-current"), "matching-transfer")
+        self.assertEqual(git(target, "branch", "--show-current"), branch)
+        self.assertIsNone(tx._implement.retained_checkout(tx, source, switching=True))
+        self.assertEqual(tx._implement.retained_checkout(tx, target, switching=True), "Implement delivery checkout")
+        with self.assertRaises(tx.TransactionError):
+            self.restart()
+        self.root = target
+        self.assertEqual(self.call("status")["destination"]["worktree"], str(target))
+        self.options["intent_sha256"] = self.issue_receipt(self.session, turn="resume-at-sibling")
+        self.assertEqual(self.restart()["status"], "RESUMED")
+        self.assertEqual(self.call("status")["destination"]["worktree"], str(target))
+
+    def setup_branch_recovery(self, *, takeover=False, relocate=False):
+        self.pause()
+        if relocate:
+            sibling = self.base / "relocated feature"
+            git(self.root, "worktree", "add", "-qb", "transfer", str(sibling), self.tip)
+            self.call("relocate", **self.options, milestone_sha256=self.key, worktree=sibling)
+            with self.assertRaises(tx.TransactionError):
+                self.restart()
+            self.root = sibling
+        self.restart(intent_sha256=self.issue_receipt(self.session, turn="resume-before-drift"))
+        if takeover:
+            previous_owner = self.call("status")["owner_sha256"]
+            self.session = "authorized-successor"
+            self.call("resume", expected_owner_sha256=previous_owner,
+                      intent_sha256=self.issue_receipt(self.session, turn="takeover"),
+                      expected_origin_ref="refs/heads/feature/human",
+                      expected_origin_head=self.tip, quiescence_verified=True)
+        git(self.root, "switch", "-qc", "feature/drift")
+        (self.root / "other/code.txt").write_text("independent branch commit\n")
+        git(self.root, "commit", "-qam", "Independent history")
+        backup = self.base / "preservation sibling"
+        git(self.root, "worktree", "add", "--detach", str(backup), "HEAD")
+        for tree in (self.root, backup):
+            (tree / "other/code.txt").write_text("preserve stage\n")
+            git(tree, "add", "other/code.txt")
+            (tree / "other/code.txt").write_text("preserve working bytes\n")
+            (tree / "local note").write_text("untracked\n")
+        summary = self.base / "recovery-summary"
+        summary.write_text("Verified manual checkpoint; all writers quiescent.")
+        summary.chmod(0o600)
+        manual = checkpoint.save(self.home, self.root / "task", "manual-recovery", summary,
+                                 "absent", "verified", "codex", self.session)
+        options = {**self.options, "expected_owner_sha256": self.call("status")["owner_sha256"],
+                   "intent_sha256": self.issue_receipt(self.session, turn="restore-recorded-branch"),
+                   "milestone_sha256": self.key, "checkpoint_id": "manual-recovery",
+                   "checkpoint_sha256": manual["sha256"], "project_scope": "task",
+                   "worktree": backup, "expected_origin_ref": "refs/heads/feature/drift",
+                   "expected_origin_head": git(self.root, "rev-parse", "HEAD"),
+                   "expected_recorded_head": self.tip}
+        return backup, options
+
+    def test_restore_recorded_branch_after_relocation(self):
+        _, options = self.setup_branch_recovery(relocate=True)
+        self.assertEqual(self.call("restore-branch", **options)["status"], "restored")
+        self.assertEqual(git(self.root, "rev-parse", "HEAD"), self.tip)
+
+    def test_restore_recorded_branch(self):
+        backup, options = self.setup_branch_recovery()
+        (backup / "local note").write_text("different")
+        with self.assertRaises(tx.TransactionError):
+            self.call("restore-branch", **options)
+        self.assertEqual(git(self.root, "branch", "--show-current"), "feature/drift")
+        (backup / "local note").write_text("untracked\n")
+        with self.assertRaises(tx.TransactionError):
+            self.call("restore-branch", **{**options, "checkpoint_sha256": "0" * 64})
+        with self.assertRaises(tx.TransactionError):
+            self.call("restore-branch", **{**options, "expected_recorded_head": options["expected_origin_head"]})
+        before = self.call("status")
+        result = self.call("restore-branch", **options)
+        self.assertEqual(result["status"], "restored")
+        self.assertEqual(git(self.root, "symbolic-ref", "HEAD"), "refs/heads/feature/human")
+        self.assertEqual(git(self.root, "rev-parse", "HEAD"), self.tip)
+        self.assertEqual(git(self.root, "rev-parse", "feature/drift"), options["expected_origin_head"])
+        self.assertEqual(git(backup, "show", ":other/code.txt"), "preserve stage")
+        self.assertEqual((backup / "other/code.txt").read_text(), "preserve working bytes\n")
+        self.assertEqual((self.root / "local note").read_text(), "untracked\n")
+        self.assertEqual(self.call("status")["milestone"], before["milestone"])
+        self.assertEqual(self.call("status")["owner_sha256"], before["owner_sha256"])
+
+    def test_branch_recovery_after_supported_owner_transfer(self):
+        _, options = self.setup_branch_recovery(takeover=True)
+        before = self.call("status")
+        with self.assertRaises(tx.TransactionError):
+            self.call("restore-branch", **{**options, "intent_sha256": self.receipt})
+        self.assertEqual(git(self.root, "branch", "--show-current"), "feature/drift")
+        self.assertEqual(self.call("restore-branch", **options)["status"], "restored")
+        after = self.call("status")
+        self.assertEqual(after["owner_session_sha256"], tx._digest_text(self.session))
+        self.assertEqual(after["milestone"], before["milestone"])
+        self.assertEqual(after["owner_sha256"], before["owner_sha256"])
+
+    def test_interrupted_branch_recovery_preserves_later_edits(self):
+        backup, options = self.setup_branch_recovery()
+        module = tx._implement.milestone
+        real_git = module.git
+        def cut(owner, root, *args, **kwargs):
+            if args[0] == "switch":
+                raise OSError("fixture interrupted before branch switch")
+            return real_git(owner, root, *args, **kwargs)
+        with mock.patch.object(module, "git", cut), self.assertRaises(tx.TransactionError):
+            self.call("restore-branch", **options)
+        self.assertEqual(git(self.root, "branch", "--show-current"), "feature/drift")
+        note = self.root / "local note"
+        note.write_text("new independent edit")
+        with self.assertRaises(tx.TransactionError):
+            self.call("restore-branch", **options)
+        self.assertEqual(note.read_text(), "new independent edit")
+        note.write_bytes((backup / "local note").read_bytes())
+        def after_switch(owner, root, *args, **kwargs):
+            result = real_git(owner, root, *args, **kwargs)
+            if args[0] == "switch":
+                raise OSError("fixture interrupted after native switch")
+            return result
+        with mock.patch.object(module, "git", after_switch), self.assertRaises(tx.TransactionError):
+            self.call("restore-branch", **options)
+        self.assertEqual(git(self.root, "branch", "--show-current"), "feature/human")
+        options["intent_sha256"] = self.issue_receipt(self.session, turn="verify-restoration")
+        self.assertEqual(self.call("restore-branch", **options)["status"], "restored")
+        self.assertEqual(self.call("restore-branch", **options)["status"], "restored")
+
+    def test_branch_recovery_checks_occupied_and_ignored_paths_before_writes(self):
+        _, options = self.setup_branch_recovery()
+        elsewhere = self.base / "recorded-checkout"
+        git(self.root, "worktree", "add", str(elsewhere), "feature/human")
+        with self.assertRaisesRegex(tx.TransactionError, "checked out elsewhere"):
+            self.call("restore-branch", **options)
+        (elsewhere / "keep.local").write_text("incoming")
+        git(elsewhere, "add", "keep.local")
+        git(elsewhere, "commit", "-qm", "Advanced recorded branch")
+        options["expected_recorded_head"] = git(elsewhere, "rev-parse", "HEAD")
+        git(self.root, "worktree", "remove", str(elsewhere))
+        (self.root / ".git/info/exclude").write_text("keep.local\n")
+        (self.root / "keep.local").write_text("ignored independent file")
+        with self.assertRaisesRegex(tx.TransactionError, "ignored data"):
+            self.call("restore-branch", **options)
+        self.assertEqual((self.root / "other/code.txt").read_text(), "preserve working bytes\n")
+        self.assertEqual((self.root / "keep.local").read_text(), "ignored independent file")
+        self.assertNotIn("branch_recovery", self.call("status"))
+        git(self.root, "worktree", "add", str(elsewhere), "feature/human")
+        (elsewhere / ".gitignore").write_text("local note\n")
+        git(elsewhere, "add", ".gitignore")
+        git(elsewhere, "commit", "-qm", "Changed target ignore rules")
+        options["expected_recorded_head"] = git(elsewhere, "rev-parse", "HEAD")
+        git(self.root, "worktree", "remove", str(elsewhere))
+        with self.assertRaisesRegex(tx.TransactionError, "ignore or attribute rules"):
+            self.call("restore-branch", **options)
+        self.assertNotIn("branch_recovery", self.call("status"))
+
+    def test_relocation_recovers_after_source_detaches(self):
+        self.pause()
+        source = self.root
+        target = self.base / "recovery"
+        git(source, "worktree", "add", "-qb", "transfer", str(target), self.tip)
+        settings = {**self.options, "milestone_sha256": self.key, "worktree": target}
+        milestone = tx._implement.milestone
+        git_operation = milestone.git
+
+        def interrupted(owner, checkout, *args, **kwargs):
+            if checkout == target and args[0] == "switch":
+                raise OSError("fixture interruption")
+            return git_operation(owner, checkout, *args, **kwargs)
+
+        with mock.patch.object(milestone, "git", interrupted), self.assertRaises(tx.TransactionError):
+            self.call("relocate", **settings)
+        self.assertEqual(git(source, "branch", "--show-current"), "")
+        self.assertEqual(tx._implement.retained_checkout(tx, target, switching=True), "Implement delivery checkout")
+        self.assertEqual(tx._implement.retained_checkout(tx, source, switching=True), "Implement delivery checkout")
+        self.root = target
+        settings["intent_sha256"] = self.issue_receipt(self.session, turn="recover-interruption")
+        git(source, "update-index", "--assume-unchanged", "other/code.txt")
+        with self.assertRaisesRegex(tx.TransactionError, "assume-unchanged"):
+            self.call("relocate", **settings)
+        self.assertEqual(git(target, "branch", "--show-current"), "transfer")
+        git(source, "update-index", "--no-assume-unchanged", "other/code.txt")
+        self.call("relocate", **settings)
+        self.assertEqual(git(target, "branch", "--show-current"), "feature/human")
+        settings["intent_sha256"] = self.issue_receipt(self.session, turn="confirm-relocated")
+        self.assertEqual(self.call("relocate", **settings)["destination"], str(target))
+        self.assertEqual(self.call("status")["milestone"]["status"], "DELIVERED_PAUSED")
+
+    def setup_manual_move(self):
+        source = self.root
+        target = self.base / "sibling"
+        git(source, "worktree", "add", "-qb", "transfer", str(target))
+        lane = self.base / "unfinished"
+        git(source, "worktree", "add", "-qb", "unfinished", str(lane))
+        # Preserve a real unmerged index and all its stages.
+        (lane / "task/code.txt").write_text("lane edit\n")
+        git(lane, "commit", "-qam", "lane")
+        (source / "task/code.txt").write_text("other side\n")
+        git(source, "switch", "-qc", "other-side")
+        git(source, "commit", "-qam", "side")
+        git(source, "switch", "-q", "feature/human")
+        side = git(source, "rev-parse", "other-side")
+        self.register(lane, ["task/code.txt"], slice_id="slice-two", merge_parent=side)
+        self.assertEqual(self.call("merge", slice_id="slice-two")["status"], "conflicts")
+        stages = git(lane, "ls-files", "-u")
+        self.assertTrue(stages)
+        store = tx._implement.milestone.queue_store(tx, source, self.session)
+        generation = store.start("absent", "absent")["generation"]
+        request = store.path / f"implement-queue-request-{uuid.uuid4().hex}.json"
+        request.write_text(json.dumps({"request_id": uuid.uuid4().hex, "operation": "put",
+                           "payload": queue_fixtures.put_payload([queue_fixtures.task_spec("pending")])}))
+        request.chmod(0o600)
+        store.queue_apply(generation, store.queue_status()["revision"], str(request))
+        store.invalidate(generation)
+        summary = self.base / "manual-checkpoint"
+        summary.write_text("All workers stopped; keep both merge sides.")
+        summary.chmod(0o600)
+        saved = checkpoint.save(self.home, source / "task", "move", summary,
+                                "absent", "verified", "codex", self.session)
+        settings = dict(**self.options, checkpoint_id="move", checkpoint_sha256=saved["sha256"],
+                        project_scope="task", expected_origin_ref="refs/heads/feature/human",
+                        expected_origin_head=self.handoff_head, worktree=target)
+        settings["intent_sha256"] = self.issue_receipt(self.session, turn="move-checkpoint")
+        return source, target, lane, side, stages, store, settings
+
+    def test_manual_relocation_keeps_open_merge_and_queue_paused(self):
+        source, target, lane, side, stages, store, settings = self.setup_manual_move()
+        original = self.call("status")
+        result = self.call("relocate", **settings)
+        self.assertEqual(result["status"], "relocated_paused")
+        self.assertEqual(git(lane, "ls-files", "-u"), stages)
+        self.assertEqual(git(lane, "rev-parse", "MERGE_HEAD"), side)
+        with self.assertRaises(tx.TransactionError):
+            self.call("status")
+        self.root = target
+        current = self.call("status")
+        self.assertEqual(current["owner_sha256"], original["owner_sha256"])
+        self.assertEqual(current["destination"]["worktree"], str(target))
+        self.assertEqual(git(target, "symbolic-ref", "HEAD"), "refs/heads/feature/human")
+        receiver = tx._implement.milestone.queue_store(tx, target, self.session)
+        with receiver.directory() as fd:
+            self.assertFalse(receiver.current(fd)[2])
+            queue, _ = receiver._milestone_read(fd)
+            self.assertIn("pending", queue["tasks"])
+        with self.assertRaises(ValueError):
+            store.start("absent", "absent")
+        # In a later explicit continuation the same owner can act from the sibling.
+        self.call("resume", expected_owner_sha256=current["owner_sha256"],
+                  intent_sha256=self.issue_receipt(self.session, turn="resume-in-sibling"),
+                  quiescence_verified=True)
+        (lane / "task/code.txt").write_text("resolved by fixture\n")
+        git(lane, "add", "task/code.txt")
+        self.assertIn("candidate_tree", self.call("prepare", slice_id="slice-two"))
+        generation = receiver.start("absent", "absent")["generation"]
+        revision = receiver.queue_status()["revision"]
+        queued = receiver.path / f"implement-queue-request-{uuid.uuid4().hex}.json"
+        queued.write_text(json.dumps({"request_id": uuid.uuid4().hex, "operation": "put",
+                          "payload": queue_fixtures.put_payload([queue_fixtures.task_spec("next")])}))
+        queued.chmod(0o600)
+        receiver.queue_apply(generation, revision, str(queued))
+        self.assertEqual(receiver.queue_status()["revision"], revision + 1)
+
+    def test_paused_move_after_takeover_preserves_existing_allocation(self):
+        self.pause()
+        self.restart(intent_sha256=self.issue_receipt(self.session, turn="restart"))
+        self.session = "successor"
+        self.receipt = self.issue_receipt(self.session, turn="takeover")
+        self.call("resume", expected_owner_sha256=self.call("status")["owner_sha256"],
+                  expected_origin_head=self.tip, intent_sha256=self.receipt, quiescence_verified=True)
+        child = fixture.ImplementLocalTests.allocate(self)["task"]
+        parent = self.task
+        lane = self.base / "unfinished-allocation"
+        git(self.root, "worktree", "add", "-qb", "next-slice", str(lane))
+        self.task = child
+        (lane / "task/code.txt").write_text("pending allocated work\n")
+        self.register(lane, ["task/code.txt"], slice_id="followup-one")
+        child_owner = self.call("status")["owner_sha256"]
+        self.task = parent
+        # A fresh authorization of the same parent leaves existing child
+        # grants intact until each one is independently resumed.
+        self.call("resume", expected_owner_sha256=self.call("status")["owner_sha256"],
+                  expected_origin_head=self.tip, intent_sha256=self.issue_receipt(self.session, turn="new-intent"),
+                  quiescence_verified=True)
+        self.task = child
+        with self.assertRaisesRegex(tx.TransactionError, "resume the allocation"):
+            self.call("prepare", slice_id="followup-one")
+        self.task = parent
+        target = self.base / "receiver"
+        git(self.root, "worktree", "add", "-qb", "transfer", str(target))
+        note = self.base / "verified"
+        note.write_text("Paused with one open allocated lane.")
+        note.chmod(0o600)
+        saved = checkpoint.save(self.home, self.root / "task", "relocation", note,
+                                "absent", "verified", "codex", self.session)
+        before = self.call("status")
+        options = dict(expected_owner_sha256=before["owner_sha256"], quiescence_verified=True,
+                       intent_sha256=self.issue_receipt(self.session, turn="relocate"),
+                       checkpoint_id="relocation", checkpoint_sha256=saved["sha256"], project_scope="task",
+                       expected_origin_ref="refs/heads/feature/human", expected_origin_head=self.tip,
+                       milestone_sha256=self.key, worktree=target)
+        self.assertEqual(self.call("relocate", **options)["status"], "relocated_paused")
+        self.root = target
+        self.assertEqual(before["milestone"], self.call("status")["milestone"])
+        self.task = child
+        self.assertEqual(self.call("status")["owner_sha256"], child_owner)
+        with self.assertRaisesRegex(tx.TransactionError, "resume the allocation"):
+            self.call("prepare", slice_id="followup-one")
+        fresh = self.issue_receipt(self.session, turn="continue-sibling")
+        self.task = parent
+        self.call("resume", expected_owner_sha256=before["owner_sha256"],
+                  expected_origin_head=self.tip, intent_sha256=fresh, quiescence_verified=True)
+        self.task = child
+        self.call("resume", expected_owner_sha256=child_owner, expected_origin_head=self.tip,
+                  intent_sha256=fresh, quiescence_verified=True)
+        self.assertIn("candidate_tree", self.call("prepare", slice_id="followup-one"))
+
+    def test_recover_completed_manual_move_uses_original_proof_and_owner(self):
+        source, target, _, _, _, store, settings = self.setup_manual_move()
+        generation = store.status()["generation"]
+        self.call("relocate", **settings)
+        self.root = target
+        receiver = tx._implement.milestone.queue_store(tx, target, self.session)
+        proof = receiver.path / "implement-heartbeat-relocated-stop.json"
+        # Fixture represents a completed move made before stop evidence was retained.
+        evidence = proof.read_bytes()
+        proof.unlink()
+        queue = receiver.path / "implement-ready-queue.json"
+        before = queue.read_bytes()
+        arguments = {"expected_owner_sha256": settings["expected_owner_sha256"]}
+        with mock.patch.object(self, "session", "other-owner"), self.assertRaises(tx.TransactionError):
+            self.call("recover-paused-queue", **arguments)
+        with self.assertRaises(tx.TransactionError):
+            self.call("recover-paused-queue", expected_owner_sha256="0" * 64)
+        self.assertFalse(proof.exists())
+        for damaged, replacement in ((queue, before + b" "), (store.relocation_fence, b"{}")):
+            original = damaged.read_bytes()
+            damaged.write_bytes(replacement)
+            with self.assertRaises(tx.TransactionError):
+                self.call("recover-paused-queue", **arguments)
+            self.assertFalse(proof.exists())
+            damaged.write_bytes(original)
+        # A native lifecycle interruption can revoke an otherwise unstarted target.
+        receiver.invalidate()
+        self.assertEqual(self.call("recover-paused-queue", **arguments)["status"], "stopped_queue_verified")
+        self.call("recover-paused-queue", **arguments)
+        self.assertEqual(proof.read_bytes(), evidence)
+        self.assertEqual(receiver.status()["recovery_generation"], generation)
+        self.assertEqual(receiver.status()["generation"], "absent")
+        self.assertEqual(queue.read_bytes(), before)
+        with self.assertRaises(ValueError):
+            store.status()
+        proof.unlink()
+        (store.path / "implement-heartbeat.json").unlink()
+        with self.assertRaises(tx.TransactionError):
+            self.call("recover-paused-queue", **arguments)
+        self.assertFalse(proof.exists())
+        self.assertEqual(queue.read_bytes(), before)
+
+    def test_manual_relocation_fences_bound_family_until_queue_receipt(self):
+        _, target, _, _, _, _, settings = self.setup_manual_move()
+        real_unlink = os.unlink
+        def power_loss(name, *args, **kwargs):
+            if name == "implement-paused-relocation.json":
+                raise OSError("interrupted before receiving queue was released")
+            return real_unlink(name, *args, **kwargs)
+        with mock.patch.object(os, "unlink", power_loss), self.assertRaises(tx.TransactionError):
+            self.call("relocate", **settings)
+        self.root = target
+        settings["intent_sha256"] = self.issue_receipt(self.session, turn="recover-bound")
+        with self.assertRaisesRegex(tx.TransactionError, "prepared relocation"):
+            self.call("resume", intent_sha256=settings["intent_sha256"],
+                      expected_owner_sha256=settings["expected_owner_sha256"], quiescence_verified=True)
+        self.assertEqual(self.call("relocate", **settings)["status"], "relocated_paused")
+
+    def test_manual_relocation_fences_interrupted_move_and_recovers(self):
+        source, target, lane, _, stages, store, settings = self.setup_manual_move()
+        module = tx._implement.milestone
+        with self.assertRaises(tx.TransactionError):
+            self.call("relocate", **{**settings, "expected_origin_head": self.tip})
+        real_git = module.git
+        def interrupt(owner, checkout, *command, **options):
+            if checkout == target and command[0] == "switch":
+                raise OSError("interrupted during branch handoff")
+            return real_git(owner, checkout, *command, **options)
+        with mock.patch.object(module, "git", interrupt), self.assertRaises(tx.TransactionError):
+            self.call("relocate", **settings)
+        self.assertEqual(git(source, "branch", "--show-current"), "")
+        with self.assertRaisesRegex(tx.TransactionError, "prepared relocation"):
+            self.call("prepare", slice_id="slice-two")
+        with self.assertRaises(ValueError):
+            store.start("absent", "absent")
+        self.root = target
+        settings["intent_sha256"] = self.issue_receipt(self.session, turn="finish-paused-transfer")
+        local = lane / "task/code.txt"
+        before = local.read_bytes()
+        local.write_text("later edit")
+        with self.assertRaisesRegex(tx.TransactionError, "registered work changed"):
+            self.call("relocate", **settings)
+        local.write_bytes(before)
+        self.assertEqual(self.call("relocate", **settings)["status"], "relocated_paused")
+        settings["intent_sha256"] = self.issue_receipt(self.session, turn="verify-target")
+        self.assertEqual(self.call("relocate", **settings)["status"], "relocated_paused")
+        self.assertEqual(git(lane, "ls-files", "-u"), stages)
+
     def test_restart_refuses_hidden_edits_without_consuming_release(self):
         self.pause()
         git(self.root, "update-index", "--assume-unchanged", "task/code.txt")
@@ -559,6 +1009,8 @@ class MilestoneTests(unittest.TestCase):
 
     def test_interrupted_queue_claim_can_use_new_turn_receipt(self):
         self.pause()
+        delivered = self.call("status")["destination"]
+        git(self.root, "switch", "-c", "feature/receiver")
         self.session = "next-session"
         intent = self.issue_receipt(self.session)
         store = tx._implement.milestone.queue_store(tx, self.root, self.session)
@@ -579,8 +1031,13 @@ class MilestoneTests(unittest.TestCase):
             self.assertRaises(fixture.DeclaredInterruption),
         ):
             self.restart(intent_sha256=intent, takeover=True)
+        interrupted = self.call("status")
+        self.assertEqual(interrupted["milestone"]["status"], "RESUMING")
+        self.assertEqual(interrupted["destination"], delivered)
         result = self.restart(intent_sha256=self.issue_receipt(self.session, turn="new-turn"), takeover=True)
         self.assertEqual(result["base"], self.tip)
+        self.assertEqual(self.call("status")["destination"],
+                         {"worktree": str(self.root), "ref": "refs/heads/feature/receiver", "head": self.tip})
 
     def retire_during_change(self, phase, change):
         key = self.deliver()["milestone_sha256"]
@@ -646,6 +1103,7 @@ class MilestoneTests(unittest.TestCase):
         self.assertEqual(git(self.root, "rev-list", "--count", f"{self.handoff_head}..HEAD"), "1")
 
     def test_complete_only_after_verified_retirement(self):
+        self.prepare_acceptance()
         self.pause()
         final = self.call("release", **self.release, **self.options, completed=True)
         self.assertEqual(final["status"], "COMPLETED")
@@ -653,6 +1111,54 @@ class MilestoneTests(unittest.TestCase):
         self.assertEqual(self.call("status")["status"], "closed")
         with self.assertRaises(tx.TransactionError):
             self.restart(intent_sha256=self.issue_receipt(self.session, turn="late"))
+
+    def test_final_delivery_on_first_release(self):
+        self.prepare_acceptance()
+        self.delivery_key = self.deliver()["milestone_sha256"]
+        self.retire()
+        release = self.handoff("Accepted scope complete. Verified delivery on the original feature branch.")
+        self.call("release", **release, **self.options, completed=True)
+        status = self.call("status")
+        self.assertEqual(status["status"], "closed")
+        self.assertEqual(status["milestone"]["status"], "COMPLETED")
+        self.assertEqual(status["destination"]["ref"], git(self.root, "symbolic-ref", "HEAD"))
+        self.assertEqual(git(self.root, "rev-parse", "HEAD"), self.tip)
+        self.assertEqual((self.root / "task/code.txt").read_text(), "tested\n")
+        self.assertFalse((self.root / "task/remove.txt").exists())
+
+    def prepare_acceptance(self, **options):
+        receipt = self.acceptance_helper.receipt_fixture(self.worker / "task", self.home, self.tip, "a" * 64,
+                                                         self.base, **options)
+        self.delivery["verification_sha256"] = receipt["sha256"]
+
+    def test_final_release_rejects_substituted_scope(self):
+        self.prepare_acceptance(authority="different/request")
+        self.pause()
+        with self.assertRaisesRegex(tx.TransactionError, "granted objective"):
+            self.call("release", **self.release, **self.options, completed=True)
+
+    def test_final_release_rejects_new_unreviewed_project_file(self):
+        self.prepare_acceptance()
+        self.pause()
+        (self.root / "task/new").write_text("changed contract\n")
+        git(self.root, "add", "task/new")
+        git(self.root, "commit", "-qm", "New project behavior")
+        with self.assertRaisesRegex(tx.TransactionError, "project changed"):
+            self.call("release", **self.release, **self.options, completed=True)
+
+    def test_paused_release_without_objective_evidence_cannot_be_completed(self):
+        self.pause()
+        with self.assertRaisesRegex(tx.TransactionError, "acceptance receipt"):
+            self.call("release", **self.release, **self.options, completed=True)
+
+    def test_claude_release_without_queue_validates_the_same_candidate(self):
+        self.handoff_host = "claude"
+        with mock.patch.dict(os.environ, {"SKILLS_AGENT": "claude", "CLAUDE_CONFIG_DIR": str(self.home),
+                                          "SKILLS_SESSION_ID": self.session}):
+            os.environ.pop("CODEX_THREAD_ID", None)
+            self.prepare_acceptance()
+            self.pause()
+            self.assertEqual(self.call("release", **self.release, **self.options, completed=True)["status"], "COMPLETED")
 
     def test_second_delivery_keeps_family_and_cumulative_evidence(self):
         allocation = fixture.ImplementLocalTests.allocate(self)
@@ -751,6 +1257,13 @@ class MilestoneTests(unittest.TestCase):
         self.assertEqual(git(self.root, "rev-parse", "HEAD"), self.tip)
 
     def test_git_release_carries_pending_queue_through_takeover(self):
+        self.check_pending_queue_after_release(relocate=False)
+
+    def test_git_release_relocates_same_session_with_pending_queue(self):
+        self.check_pending_queue_after_release(relocate=True)
+
+    def check_pending_queue_after_release(self, *, relocate):
+        self.prepare_acceptance()
         store = tx._implement.milestone.queue_store(tx, self.root, self.session)
         generation = store.start("absent", "absent")["generation"]
 
@@ -792,8 +1305,14 @@ class MilestoneTests(unittest.TestCase):
         with self.assertRaises(tx.TransactionError):
             self.call("release", **handoff, **self.options, completed=True)
         self.assertEqual(self.call("status")["milestone"]["status"], "DELIVERED_PAUSED")
-        self.session = "next-receiver"
-        self.restart(intent_sha256=self.issue_receipt(self.session), takeover=True)
+        if relocate:
+            target = self.base / "queue receiver"
+            git(self.root, "worktree", "add", "-qb", "transfer", str(target), self.tip)
+            self.call("relocate", **self.options, milestone_sha256=self.key, worktree=target)
+            self.root = target
+        else:
+            self.session = "next-receiver"
+        self.restart(intent_sha256=self.issue_receipt(self.session), takeover=not relocate)
         self.assertEqual(store.queue_status(), prior)
         store = tx._implement.milestone.queue_store(tx, self.root, self.session)
         self.assertEqual(store.queue_status()["revision"], prior["revision"] + 1)

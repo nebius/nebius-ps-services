@@ -54,6 +54,11 @@ selected-project worker commits. Deliver selected-project changes there through
 the native milestone owner. On continuation use the recorded destination.
 Discovering a checkpoint from a sibling worktree does not transfer its ownership.
 
+At start, identify the project, feature branch and exact checkout, and say whether
+the accepted request covers final local delivery. Record that decision with the task.
+On resume compare the recorded destination with the current branch and checkout.
+Report a changed destination or a read-only limit before promising delivery.
+
 ## Invocation Policy
 
 Explicit invocation is required; keep `allow_implicit_invocation: false`.
@@ -90,7 +95,10 @@ $implement --continue --test-in-container [project-folder]
 $implement --continue --takeover --test-in-container [project-folder]
 $implement --deliver [project-folder]
 $implement --deliver --takeover [project-folder]
+$implement --relocate-delivery <new-checkout>
+$implement --restore-delivery-branch <preservation-checkout>
 $implement --checkpoint [project-folder]
+$implement progress-report [project-folder]
 $implement status [project-folder]
 $implement pause [project-folder]
 $implement cancel [project-folder]
@@ -100,7 +108,9 @@ $implement --help
 
 - Bare invocation uses the current unambiguous plan. Resolve a missing or
   materially ambiguous objective before dependent work.
-- An inline request supplies the scoped objective in the current project.
+- An inline request supplies the scoped objective in the current project. Match
+  the named actions before interpreting an inline request. Both reporting actions
+  are observations, including when no task is found. Reject incompatible flags.
 - `--test-in-container` explicitly selects `test-software-in-container` for
   [disposable deployment checks](references/implementation-loop.md#optional-container-testing).
   Default to installation and smoke checks for a package. Use source tests
@@ -121,7 +131,7 @@ $implement --help
 - `--continue --takeover` automatically discovers the other session for the
   current project's recorded task, requests its checkpoint/release, verifies
   quiescence and transfers ownership before continuing here. No session ID is
-  required. `--takeover` requires `--continue` or `--deliver`. Help/status and quoted
+  required. `--takeover` requires `--continue` or `--deliver`. Help, reporting actions and quoted
   examples never authorize takeover. Resolve genuinely ambiguous tasks instead
   of choosing by title or recency. Preserve all explicit limits.
   Distinguish source release communication from source-state writes and receiver
@@ -136,6 +146,15 @@ $implement --help
   session acts unless `--deliver --takeover` explicitly acquires the task.
   Follow [milestone delivery](references/milestone-delivery.md) before acting.
   Reject all other combinations. Never infer delivery from examples or timing.
+- `--restore-delivery-branch <preservation-checkout>` restores a manually
+  paused task's recorded feature branch in its original checkout before
+  delivery. Require a resumed milestone, the current owner's explicit
+  authorization and a verified preservation sibling. Follow
+  [branch recovery](references/milestone-delivery.md#restore-the-recorded-branch).
+- `--relocate-delivery <new-checkout>` moves the current owner's delivery checkout
+  to a sibling after a verified manual checkpoint or a paused milestone. Use the
+  [relocation procedure](references/milestone-delivery.md#relocate-a-paused-milestone).
+  Keep isolated work and the queue paused. Reject other flags.
 - After verified delivery, both continuation paths use the
   [one-use release](references/milestone-delivery.md#continue-after-delivery)
   before creating fresh isolation. Ordinary checkpoint rules stay unchanged.
@@ -143,8 +162,12 @@ $implement --help
   durable private handoff for a new session. Separate temporary stop instructions
   from continuing limits and missing evidence. It does not exit the CLI or resume
   implementation; report safe to exit only after verified quiescence and storage.
-- `status` reports observed progress and blockers without starting work or
-  changing state.
+- `progress-report` returns the workstation timestamp and the existing eight
+  progress fields on demand. Read current evidence without dispatch, heartbeat
+  acknowledgment or a change to the reporting interval.
+- `status` returns [local delivery status](references/implementation-loop.md#local-delivery-status):
+  recorded and observed destinations, final-delivery authority, verified result,
+  blockers and the PR handoff. Both reports are read-only.
 - `pause` stops new launches and safely checkpoints owned work. `cancel` stops
   exact owned work through its normal controls and preserves candidates/evidence.
 - The optional folder selects the project; a new task defaults to its invocation
@@ -163,9 +186,9 @@ a formal increment contract, SDLC phase artifacts or a new plan document before
 ordinary coding. Use a short plan only when it helps the actual task.
 
 Use `global-context-management` for concise checkpoints and host resources.
-The lead uses `maintain-project-specs` when accepted intent or proven delivery
-changes an existing canonical pair. Do not create a new specification pair just
-to implement a small change. Workers return gaps to the lead.
+For a supplied design or durable product behavior, the lead uses `maintain-project-specs`
+to establish or update the canonical pair. A bounded formatting or maintenance fix can
+use its accepted inline checks. Workers return gaps and evidence to the lead.
 
 For checkpoint, continuation or preparing to exit an active Implement task, read
 [checkpoint and handoff](references/checkpoint-handoff.md). Request checkpoint
@@ -363,7 +386,9 @@ Skills supply on-demand guidance.
   PRs, remote merge, release, deployment or cloud changes.
 - Required development checks remain mandatory. Optional unrequested UAT is
   not an added gate; requested live or release proof remains separate.
-- Progress hooks are report-only. The combined Codex heartbeat asks the lead to
+- Progress hooks are report-only. At voluntary Stop the synchronous Codex
+  arbiter also checks whether the lead has a concrete coordination action.
+  The combined Codex heartbeat asks the lead to
   review queue refill and dispatch and issue one eight-field progress report from
   the same observations; only the lead may launch work after current ownership and
   resource checks. Recheck active epoch, generation and pending token before
@@ -386,8 +411,9 @@ Use the combined heartbeat for periodic reporting during active Codex work:
 reporting and dispatch review. Keep no competing reporting clock. Without
 supported heartbeat delivery, report about every 30 minutes at ordinary execution
 opportunities. Also report at meaningful milestones,
-including a complete lead-accepted slice or substantial verified chunk. Also
-report on request and at handoff; promptly surface help needed to unblock work.
+including a complete lead-accepted slice or substantial verified chunk. Use this
+format on `progress-report` and for progress at handoff. Delivery-only `status`
+uses its own short report. Promptly surface help needed to unblock work.
 Prefix each report with **Report time:** and a fresh reading of the user's
 laptop/workstation date, local time, time zone and UTC offset. If that clock is
 unavailable, say so; never label a remote execution clock as the laptop clock.
@@ -399,7 +425,7 @@ report, even when all workers have finished. Distinguish retries, planning and
 review. Use unknown for missing evidence. Show queue depth only for explicit
 queue diagnostics. Flag a preparation gap only when verified idle capacity is
 waiting for work to be prepared. Name the actual constraint and next action.
-Done names the existing accepted plan's completion unit and scope, current
+Done names the authorized design criteria or bounded request checks, current
 complete/partial/blocked/not-started/unassessed counts, known unfinished work and
 change since the last report. Unassessed means unknown evidence, not no work.
 Use a completion percentage only for a current, fully assessed finite scope;
@@ -420,6 +446,13 @@ worker messages. Required host updates remain separate. Follow the
 Reporting adds no runtime or execution gate; `status` remains read-only.
 
 ## Continuous coordination
+
+Follow the [task dispatch loop](references/task-dispatch-loop.md) on each
+implementation start or continuation. Review the selected project's nested
+docs, trace accepted criteria to source and verification, and bind the full
+reviewed catalog to the queue. Reuse current assessment on unchanged inputs.
+The Codex Stop arbiter checks the same criterion coverage before voluntary
+disarm and asks the lead to continue actionable work in the active turn.
 
 During ordinary development, at start/resume, results, dependency/resource changes, heartbeat delivery and
 before waiting or lengthy lead work, use the typed cycle procedure in

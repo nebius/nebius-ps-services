@@ -31,7 +31,6 @@ SECRET_NAME_RE = re.compile(
     r"(?:^|_)(?:API_?KEY|AUTH|CREDENTIAL|PASSWORD|PRIVATE_?KEY|SECRET|TOKEN)(?:_|$)",
     re.IGNORECASE,
 )
-FROM_RE = re.compile(r"^\s*FROM(?:\s+--[^\s]+)*\s+([^\s]+)", re.IGNORECASE)
 INSTRUCTION_RE = re.compile(
     r"^\s*(ARG|ENV|ENTRYPOINT|CMD|USER|ADD)\b(.*)$", re.IGNORECASE
 )
@@ -133,6 +132,14 @@ def discover_container_files(
     return groups, False, findings
 
 
+def _from_image(line: str) -> str | None:
+    """Read a logical FROM instruction in one pass, skipping leading flags."""
+    fields = iter(line.split())
+    if next(fields, "").casefold() != "from":
+        return None
+    return next((field for field in fields if not field.startswith("--")), None)
+
+
 def _image_is_exact(reference: str) -> bool:
     if "@sha256:" in reference:
         return bool(re.search(r"@sha256:[0-9a-f]{64}$", reference))
@@ -222,14 +229,13 @@ def audit_dockerfile(path: Path, root: Path) -> list[Finding]:
     has_explicit_gid = False
     label_names: set[str] = set()
     for number, line in _logical_dockerfile_lines(lines):
-        from_match = FROM_RE.match(line)
-        if from_match:
+        reference = _from_image(line)
+        if reference is not None:
             has_user = False
             has_non_root_user = False
             has_unresolved_user = False
             has_explicit_gid = False
             label_names = set()
-            reference = from_match.group(1)
             if reference.casefold() == "scratch":
                 continue
             if reference.casefold().endswith(":latest"):

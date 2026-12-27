@@ -109,8 +109,46 @@ def _load_skill_support(group, anchor_file, declared_path, *, source_only=False)
 # END shared runtime bootstrap
 
 
+def native_stop():
+    from pathlib import Path
+
+    anchor = "implement/assets/hooks/implement_dispatch_heartbeat.py"
+    projector = _load_skill_support("projector", __file__, anchor, source_only=True)
+    runtime = projector["agent_runtime"]
+    root = runtime.validate_plugin_root(Path(__file__).resolve().parents[3], "codex")
+    directory = projector["hook_runtime"].plugin_runtime(root, "codex", "stop_lifecycle_arbiter.py")
+    arbiter = _load_skill_support("stop-arbiter", __file__, anchor, source_only=True)["stop_lifecycle_arbiter"]
+    raw = sys.stdin.buffer.read(1024 * 1024 + 1)
+    if len(raw) > 1024 * 1024:
+        raise ValueError("native Stop input exceeds limit")
+    payload = runtime.normalize_payload(json.loads(raw), "codex")
+    if payload.get("hook_event_name") != "Stop":
+        raise ValueError("native Stop event required")
+    decision, settle = {}, None
+    try:
+        owner = _load_skill_support("implement-heartbeat", __file__, anchor, source_only=True)["implement_heartbeat_state"]
+        store = owner.arbiter_store(__file__, payload)
+        if store is not None:
+            observation, decision = store.stop_review(continued=payload.get("stop_hook_active") is True)
+            if observation is not None:
+                def settle(outcome):
+                    try:
+                        return store.finish_stop(observation, outcome, local_terminal=outcome is decision)
+                    except (ValueError, OSError):
+                        warning = "Implement Stop finalization is unconfirmed. Reconcile the saved state on resumption."
+                        if outcome.get("continue") is False:
+                            return {**outcome, "systemMessage": " ".join(filter(None, (outcome.get("systemMessage"), warning)))}
+                        return {"continue": False, "stopReason": warning}
+    except (ImportError, ValueError, OSError):
+        decision = {"continue": False, "stopReason": "Implement Stop state is unavailable. Preserve work for reconciliation."}
+    print(json.dumps(arbiter.evaluate(payload, directory, implement_decision=decision, settle=settle)))
+    return 0
+
+
 def main():
     try:
+        if sys.argv[1:] == ["--native-stop"]:
+            return native_stop()
         support = _load_skill_support(
             "implement-heartbeat", __file__,
             "implement/assets/hooks/implement_dispatch_heartbeat.py",
@@ -118,6 +156,9 @@ def main():
         runtime = support["implement_heartbeat_state"]
         return runtime.run_cli(sys.argv[1:], __file__) if len(sys.argv) > 1 else runtime.run_hook(__file__)
     except (ImportError, OSError, ValueError):
+        if sys.argv[1:] == ["--native-stop"]:
+            print(json.dumps({"continue": False, "stopReason": "The native Stop arbiter is unavailable. Review installation."}))
+            return 0
         if len(sys.argv) > 1:
             print("Implement heartbeat unavailable; reconcile installed runtime and identity.", file=sys.stderr)
             return 1

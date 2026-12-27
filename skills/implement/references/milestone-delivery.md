@@ -5,6 +5,11 @@ checkout receives accepted delivery and explicitly authorized shared edits.
 An existing session keeps its recorded delivery directory and branch. Use
 `$implement --continue` from its recorded context.
 
+For a fully accepted plan with final local delivery already requested, the lead
+uses the same destination checks, scoped publication, retirement and completed
+release during [final delivery](implementation-loop.md#final-local-delivery).
+The explicit milestone command below is for a requested cut during development.
+
 Use `$implement --deliver [project-folder]` to bring the selected project's
 verified work into its recorded local human checkout and pause for a fresh
 start. `$implement --deliver --takeover [project-folder]` first requires the
@@ -123,6 +128,32 @@ feature may be held. Missing accepted work cannot be reclassified as a draft.
 
 ## Publish locally and retire
 
+For final delivery on either host, freeze the whole authorized catalog after
+updating canonical evidence. Independently test its definitions on the integrated
+Git candidate. Record JSON checks with `criterion_pins` (criterion ID to
+definition digest), exact `candidate`, `result: passed`, `method`, `observed`,
+`reviewer` and achieved `boundary`. Group checks only where the same observation
+actually establishes each claim. Save the catalog and checks as private files.
+
+```text
+python3 -B IMPLEMENT/scripts/objective_acceptance.py --project-root PROJECT --agent-home AGENT_HOME --candidate COMMIT --plan-sha256 PLAN_DIGEST --catalog CATALOG --checks CHECKS
+```
+
+The helper rebuilds the scoped canonical obligations from committed bytes and
+publishes the verified receipt in the existing checkpoint bucket. For a
+verification-only Stop, run it from the integration checkout or pass
+`--integration-ref refs/heads/BRANCH` if the candidate is on another branch.
+Stop rechecks that ref before accepting the completed objective. If the
+execution plan advanced, pass its current digest and supply the original local
+task's plan digest with `--grant-plan-sha256`. On active
+Codex queues, copy its exact bytes as mode 0600 to the current private task
+directory under the returned basename. Use its digest as `acceptance_sha256`
+on the all-verified `close-cycle` and as `--verification-sha256` at local
+delivery. Final release checks the frozen grant, original receipt, candidate,
+scope and current project tree again. A resumable milestone can carry partial
+verification and outstanding work. Distribution and live qualification require
+their own authority and evidence.
+
 Use only the installed primary commit transaction entry in the human checkout.
 All private operations below take `--origin-root`, parent `--task`, native
 `--session-id`, current genuine `--intent-sha256`, observed
@@ -202,13 +233,134 @@ Report the actual branch and before/after commits, checks and limits, removed
 and retained owned paths and refs with reasons, unrelated edits, remaining
 work, release and exit readiness separately. Say all owned trees are gone
 only after re-enumeration. `COMPLETED` requires independent final acceptance,
-no remaining obligations and normal task closure. For a fully finished plan,
+no remaining obligations and normal task closure. For an accepted objective,
 close all children and add private `--completed` to `implement-release` after
 verified retirement and final acceptance. The queue must contain only
 accepted or retired tasks, with no outstanding planner submissions or decisions.
 If work remains, release it as paused and preserve it for continuation.
 Verify the terminal parent owner
 before reporting completion. A closed task cannot claim a release.
+
+## Restore the recorded branch
+
+Use `$implement --restore-delivery-branch <preservation-checkout>` in the
+current owning session when a manually checkpointed task has a `RESUMED`
+milestone and its human checkout is on a different feature. The argument is
+the verified sibling copy of pending files and staging. The owner derives
+the destination branch from the milestone receiver. After a supported
+takeover, the current owner supplies its own direct intent and checkpoint.
+The historical receiver continues to identify the destination.
+
+1. Verify the direct user's branch-restoration authorization, current native
+   root receipt, task and owner digest. Read the parent's status and the
+   verified manual checkpoint for the same project and session. Reconcile
+   all writers, queue attempts, live jobs, protected drafts and other
+   sessions using either checkout. Keep the task paused.
+2. Verify the original directory, its current feature ref and tip, the
+   recorded ref and its forward tip, and the sibling registration at the
+   starting commit. Refresh the preserved copy only after checking it has no
+   independent edits. Confirm the staged entries, pending file bytes, modes,
+   links and deletions. Check for ignored or untracked obstructions.
+   A transition that changes ignore or attribute rules with pending edits
+   requires separate reconciliation of the destination's file visibility.
+3. From the original checkout invoke the installed commit owner's
+   `implement-restore-branch` with the normal task, native session, current
+   intent, expected owner and verified quiescence arguments. Supply the
+   resumed `--milestone-sha256`, manual `--checkpoint-id`,
+   `--checkpoint-sha256`, `--project-scope`, absolute sibling `--worktree`,
+   `--expected-origin-ref` and `--expected-origin-head` observed on the
+   starting checkout, and `--expected-recorded-head` observed on the receiver
+   ref. Keep both branch tips pinned throughout recovery.
+4. The owner records the preservation evidence before restoring conflicting
+   tracked paths to their starting versions and switching branches. Those
+   pending edits and their staging remain in the sibling. Independent
+   nonconflicting edits also remain in the original checkout. After
+   interruption, inspect `implement-status` and retry the same plan with
+   current native intent. Hold on changed evidence.
+5. Verify the original checkout's branch and HEAD, the sibling contents and
+   both sets of retained work. Report the exact paths and keep the manual
+   pause in effect. Milestone delivery is a separate action in the restored
+   checkout with its own applicable user intent.
+
+## Relocate a paused milestone
+
+For a verified **manual checkpoint**, keep all workers and jobs stopped. Read
+the current parent's effective destination and tip. Check direct owner intent
+for the exact move, the manual checkpoint under that session, and the inactive
+queue. A pending delivery, sealed queue or unresolved worker requires its
+existing owner to finish that transition. Open isolated registrations and
+merge conflicts may remain in their lanes. Reconcile any open human-checkout
+registration or incomplete allocation publication first.
+An isolated grant pinned to the same session's immediately preceding parent
+authorization travels unchanged. It still needs normal child resumption before use.
+
+Create a fresh sibling on its own temporary feature at the current recorded
+feature tip. Preserve the working files, staging and required ignored inputs.
+Verify both directory identities, the original branch and its forward history.
+From the recorded checkout call the installed commit owner's `implement-relocate`
+with its normal owner, session, intent and quiescence arguments. Supply
+`--worktree`, `--checkpoint-id`, `--checkpoint-sha256`, `--project-scope`,
+`--expected-origin-ref` and `--expected-origin-head`. Include the current
+`--milestone-sha256` if the journal is RESUMED. An initial task has no milestone
+digest. The owner fences family writes, verifies reservations and merge state,
+moves the paused queue, and transfers the feature branch. The historical
+queue stays fenced. Retain its archive storage.
+
+If interrupted, retry the exact checkpoint, target and pinned tips through
+the owner. Obtain current root intent in the sibling if the source is
+detached. Confirm the final binding, both branch tips, registered lanes,
+queue revision and worktree images. Change the session directory to the
+sibling project for future requests. Stay paused until an explicit continuation.
+
+### After a delivered milestone
+
+Use `$implement --relocate-delivery <new-checkout>` in the original owning
+session after a verified `DELIVERED_PAUSED` release. Read the effective
+checkout from the owner's `destination.worktree`. Use `milestone.branch`,
+`milestone.commit` and `milestone.milestone_sha256` to identify the released
+branch, commit and release. Pause all writers using either checkout. If the target does not
+exist, create a linked sibling with a new temporary feature branch at the
+exact released commit. Use an existing target only if the user designated it
+and its owners released it. Preserve both working trees, including index state,
+untracked files and required ignored inputs. Verify copied edits before
+removing any source copy. Hold on overlapping independent edits.
+
+From the recorded checkout, call the installed commit owner's
+`implement-relocate` with the usual task, native session, current intent,
+expected owner, verified quiescence, milestone digest and absolute
+`--worktree`. It records the source, destination, branches, contents and staging under
+the shared repository lock. It detaches the source at the released commit,
+attaches the released branch in the sibling and puts the temporary branch in
+the source, checking the postconditions before publishing the new binding.
+The operation owns those branch switches. After interruption inspect status
+and rerun the same relocation with the same target. If the source was already
+detached, obtain a fresh native intent in the designated sibling and retry
+there. The prepared record fences a competing resume in either checkout.
+
+Print a Codex `/cd` to the target project for the owning session. Resume with
+`$implement --continue` there. The same-session claim needs a fresh native
+root receipt for that destination. A manual pause preserves an unsealed queue.
+A delivered milestone reads the sealed source queue once. Both preserve
+remaining attempts and archived evidence. Keep a temporary branch
+until its exact tip and lack of independent work have been verified.
+
+### Recover a relocated queue for takeover
+
+The original Codex owner finalizes its inactive queue in the recorded sibling.
+Read the installed heartbeat status there. When it reports
+`recovery_generation`, use that value for inactive queue operations. If both
+the ordinary and recovery generations are absent for an existing unsealed
+queue, invoke the installed commit owner's private `implement-recover-paused-queue`
+with `--origin-root`, `--session-id`, `--task` and `--expected-owner-sha256`
+from the current owner status. This verifies the completed transfer, the exact
+queue projection and the predecessor's recorded revocation. Missing or
+inconsistent evidence keeps the handoff paused.
+
+Reread heartbeat status. Reconcile the full observed worker roster, then
+observe it again after that first reconciliation establishes the recovery
+boundary. Use the ordinary seal and requester-bound release from
+[checkpoint handoff](checkpoint-handoff.md). Only the winning receiver can
+continue. Leave the timer stopped throughout source finalization.
 
 ## Continue after delivery
 
@@ -221,8 +373,8 @@ Do not contact other sessions during same-session continuation.
 
 Use `implement-restart --milestone-sha256 <digest>` with the release's original
 owner digest and the common arguments. Add private `--takeover` only for an
-explicit cross-session continuation. Recheck a non-default branch in the same
-checkout. On the original branch require delivered ancestry. A different
+explicit cross-session continuation. Recheck a non-default branch in the bound
+checkout. An explicitly relocated release requires the original owner and exact delivered ref and commit. On the original branch require delivered ancestry. A different
 feature branch after a merge or squash must retain the recorded history base
 and exact committed delivered path contents, modes and deletions, or proven
 delivered ancestry with the same path checks. Do not accept a commit message,

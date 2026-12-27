@@ -63,6 +63,13 @@ def branch_slug(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
 
 
+def task_worktree_path(parent: Path, branch: str) -> Path:
+    """Return the independent worktree path for an exact branch name."""
+    slug = re.sub(r"[^a-zA-Z0-9_-]+", "-", branch).strip("-")[:80] or "task"
+    suffix = hashlib.sha256(os.fsencode(branch)).hexdigest()[:10]
+    return parent / f"{slug}-{suffix}"
+
+
 def repository_slug(url: str) -> str:
     path = urlsplit(url).path if "://" in url else url.rsplit(":", 1)[-1]
     name = path.rstrip("/").rsplit("/", 1)[-1]
@@ -324,10 +331,7 @@ class Workflow:
         if branch is not None:
             self.validate_name(branch)
         self.select_name(branch, self.discover())
-        # A branch can contain slashes, Unicode, or names that collapse to the same slug.
-        slug = re.sub(r"[^a-zA-Z0-9_-]+", "-", self.name).strip("-")[:80] or "task"
-        suffix = hashlib.sha256(os.fsencode(self.name)).hexdigest()[:10]
-        self.destination = parent / f"{slug}-{suffix}"
+        self.destination = task_worktree_path(parent, self.name)
 
         self.phase = "fetch"
         tracking = f"refs/remotes/origin/{self.default}"
@@ -347,7 +351,8 @@ class Workflow:
         self.phase = "verify"
         self.check_caller()
         ref = f"refs/heads/{self.name}"
-        matching = [row for row in self.registrations() if row.get(b"branch") == ref]
+        records = self.registrations()
+        matching = [row for row in records if row.get(b"branch") == ref]
         if (len(matching) != 1 or Path(matching[0][b"worktree"]).resolve() != self.destination
                 or matching[0].get(b"HEAD") != self.target
                 or output(git(self.destination, "symbolic-ref", "--quiet", "HEAD")) != ref
@@ -356,10 +361,21 @@ class Workflow:
                 or output(git(self.root, "for-each-ref", "--format=%(upstream)", ref))):
             raise Blocked("The new worktree failed branch, commit, upstream or clean-status checks")
         self.phase = "complete"
-        return {"status": "created", "branch": self.name, "worktree": str(self.destination),
+        return {**self.checkout_layout(records), "status": "created", "branch": self.name, "worktree": str(self.destination),
                 "default_branch": self.default, "fetched_commit": self.target, "head": self.target,
                 "previous_branch": self.previous_ref.removeprefix("refs/heads/"),
                 "previous_head": self.previous_sha, "clean": True, "default_update": "untouched"}
+
+    def checkout_layout(self, records: list[dict[bytes, str]]) -> dict:
+        primary = records[0]
+        primary_ref = primary.get(b"branch")
+        return {
+            "primary_checkout": primary[b"worktree"],
+            "primary_branch": primary_ref.removeprefix("refs/heads/") if primary_ref else None,
+            "default_checkouts": [row[b"worktree"] for row in records
+                                  if row.get(b"branch") == f"refs/heads/{self.default}"
+                                  and b"prunable" not in row and Path(row[b"worktree"]).is_dir()],
+        }
 
     def run(self, branch: str | None, *, no_worktree: bool = False) -> dict:
         self.verify_owner(switching=no_worktree)
@@ -428,7 +444,8 @@ class Workflow:
         if upstream:
             raise Blocked("The new branch unexpectedly has upstream tracking")
         self.phase = "complete"
-        return {"status": "created", "branch": self.name, "worktree": str(self.root), "default_branch": self.default,
+        return {**self.checkout_layout(self.registrations()), "status": "created", "branch": self.name,
+                "worktree": str(self.root), "default_branch": self.default,
                 "fetched_commit": self.target, "head": self.expected_sha,
                 "previous_branch": self.previous_ref.removeprefix("refs/heads/"),
                 "previous_head": self.previous_sha, "clean": True,

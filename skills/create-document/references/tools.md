@@ -3,8 +3,16 @@
 Python 3.11+ is required for helpers. Use an existing suitable environment or
 announce dependency preparation in an isolated task environment. Install only
 selected requirements; helpers never install packages or change applications.
-Direct library versions were checked against official package metadata on
-2026-11-26. Revalidate APIs before changing pins.
+Revalidate direct library APIs before changing pins.
+
+The render requirements build Pillow from the SHA-256-pinned
+[upstream ImageMath fix](https://github.com/python-pillow/Pillow/pull/10641)
+until a patched release is available. This requires a C compiler and
+development headers for Python, libjpeg and zlib. On Debian or Ubuntu, use `build-essential`,
+`libjpeg-dev`, `zlib1g-dev` and headers matching the selected Python. On macOS,
+use Xcode Command Line Tools and Homebrew `jpeg-turbo`. If the compiler cannot
+find JPEG, set `CPPFLAGS` and `LDFLAGS` to include its header and library paths.
+See [Pillow build instructions](https://pillow.readthedocs.io/en/stable/installation/building-from-source.html).
 
 | Route | Python requirements | Additional capability |
 | --- | --- | --- |

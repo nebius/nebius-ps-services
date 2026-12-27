@@ -1,6 +1,8 @@
 # Create Branch
 
-Start an independently mergeable task in its own Git worktree.
+Start an independently mergeable task in its own Git worktree. The result
+lists the task path and branch, the primary path and branch, and any checkout
+holding the local default branch.
 
 ## Start a task
 

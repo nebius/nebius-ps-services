@@ -157,6 +157,47 @@ class ArchivePolicyTests(QueueFixture):
                 self.reject("put", **put_payload([{**spec, "priority": 99}]))
                 self.reject("retry", task_id="original", reason_ref="evidence/retry")
 
+    def test_changed_producer_blocks_transitive_consumers_across_archival(self):
+        for archive in (False, True):
+            with self.subTest(archive=archive):
+                self.setUp()
+                self.put(task_spec("input", criterion_pins={"source": "a" * 64}),
+                         task_spec("middle", depends_on=["input"], criterion_pins={"consumer": "b" * 64}),
+                         *(task_spec(key, depends_on=["middle"], criterion_pins={"consumer": "b" * 64})
+                           for key in ("queued", "draft")),
+                         task_spec("independent", criterion_pins={"consumer": "b" * 64}))
+                self.reconcile()
+                rows = [{"id": key, "unit_id": "area", "definition_sha256": digest * 64}
+                        for key, digest in (("source", "a"), ("consumer", "b"))]
+                basis = dict(heartbeat_token=None, backlog_ref="review/basis", eligible_areas=[],
+                             unit_catalog=[{"id": "area", "definition_sha256": "e" * 64}])
+                self.apply("open-cycle", **basis, trigger="start", backlog_sha256="c" * 64, criterion_catalog=rows)
+                for key in ("input", "middle"):
+                    self.propose(key, worker_id="worker-" + key)
+                    self.accept(key)
+                self.propose("draft", worker_id="worker-draft")
+                self.epoch, self.generation = "3" * 32, "4" * 32
+                self.reconcile()
+                if archive:
+                    self.archive_now()
+                    self.assertNotIn("input", self.state["tasks"])
+                    self.assertNotIn("middle", self.state["tasks"])
+                self.apply("open-cycle", **basis, trigger="resume", backlog_sha256="d" * 64,
+                           criterion_catalog=[{**rows[0], "definition_sha256": "f" * 64}, rows[1]])
+                self.reconcile()
+                view = queue.summary(self.state, identity=self.identity, epoch=self.epoch,
+                                     generation=self.generation, now=self.now, history=self.lookup)
+                self.assertEqual(view["dispatchable_ids"], ["independent"])
+                detail = next(row for row in view["tasks"] if row["id"] == "queued")
+                self.assertEqual(detail["readiness_reason"], "dependency_criterion_changed")
+                self.assertEqual(detail["waiting_for"], ["middle"])
+                self.reject("claim", task_id="queued", worker_id=None)
+                with self.assertRaisesRegex(ValueError, "dependency criteria changed"):
+                    self.accept("draft")
+                self.assertEqual(self.state["tasks"]["draft"]["state"], "proposed")
+                self.propose("independent")
+                self.accept("independent")
+
     def test_archive_lookup_missing_node_is_not_authenticated_absence(self):
         self.put(task_spec("task"))
         self.reconcile()
@@ -573,6 +614,55 @@ class ArchiveStoreTests(dispatch.HeartbeatFixture):
         self.assertEqual(io.read(reference), value)
         with self.assertRaises(ValueError):
             draft.put_bytes("receipt", b"x" * (queue.MAX_LOGICAL_BYTES + 1))
+
+    def test_paused_relocation_preserves_archived_history_and_queue_revision(self):
+        self.prepared()
+        self.archive()
+        original = self.queue_state()
+        target = heartbeat.Store(self.home, str(self.root.parent / "paused-target"), "session")
+        checkpoints = []
+        with self.assertRaises(ValueError):
+            with self.store.relocate_paused(target, "7" * 64, prepared=False, bound=False,
+                                           prepare=checkpoints.append):
+                self.fail("active queue moved")
+        self.store.invalidate(self.generation)
+        with self.store.relocate_paused(target, "7" * 64, prepared=False, bound=False,
+                                       prepare=checkpoints.append):
+            pass
+        with target.directory() as fd:
+            result, _ = target._milestone_read(fd)
+            self.assertEqual(result["revision"], original["revision"])
+            for key in ("tasks", "receipts", "dependencies", "carry", "lineage", "roster"):
+                self.assertEqual(result[key], original[key])
+            self.assertEqual(result["history"]["roots"], original["history"]["roots"])
+            self.assertEqual(result["history"]["family"]["origin_root"], str(self.root))
+        self.assertEqual(len(checkpoints), 1)
+        with self.assertRaises(ValueError):
+            self.store.start("absent", "absent")
+
+    def test_relocated_milestone_keeps_verified_archive_and_replays_once(self):
+        self.prepared()
+        self.archive()
+        key = "7" * 64
+        self.apply_queue("seal", handoff_ref="milestone/" + key)
+        self.store.invalidate(self.generation)
+        snapshot = self.store.milestone_snapshot(key)
+        target_root = str(self.root.parent / "relocated")
+        target = heartbeat.Store(self.home, target_root, "session")
+        calls = []
+        self.store.resume_milestone(snapshot, "session", key, receiver_root=target_root,
+                                    before_write=lambda: calls.append("claimed"))
+        self.store.resume_milestone(snapshot, "session", key, receiver_root=target_root)
+        self.assertEqual(calls, ["claimed"])
+        with target.directory() as directory:
+            restored, _ = target._milestone_read(directory)
+        self.assertEqual(restored["revision"], snapshot["source_revision"] + 1)
+        self.assertEqual(restored["history"]["roots"], self.queue_state()["history"]["roots"])
+        self.assertEqual(restored["history"]["family"]["origin_root"], str(self.root))
+        self.assertEqual(self.store.milestone_snapshot(key), snapshot)
+        self.store.path.rename(self.store.path.with_name("retired-session"))
+        with target.directory() as directory:
+            self.assertEqual(target._milestone_read(directory)[0], restored)
 
     def test_archive_store_adoption_keeps_shared_roots_after_old_queue_removal(self):
         self.prepared()

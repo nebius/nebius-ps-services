@@ -179,6 +179,8 @@ def generated_hooks(root: Path, agent: str) -> dict:
                         f'python3 "${{{variable}}}/global-context-management/scripts/hook_runtime.py" '
                         f'--agent {agent} --hook {name} --plugin-root "${{{variable}}}"'
                         + (" --native-stream" if name in NATIVE_STREAM else "")
+                        + (" --implement-owner implement_dispatch_heartbeat.py"
+                           if agent == "codex" and event == "Stop" and name == "stop_lifecycle_arbiter.py" else "")
                     )
                     if agent == "claude":
                         handler.pop("statusMessage", None)
@@ -457,10 +459,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--hook", required=True, choices=HOOKS)
     parser.add_argument("--plugin-root", type=Path)
     parser.add_argument("--native-stream", action="store_true")
+    parser.add_argument("--implement-owner", choices=("implement_dispatch_heartbeat.py",))
     args = parser.parse_args(argv)
     try:
         if (args.hook in NATIVE_STREAM) != args.native_stream:
             raise ValueError("hook execution mode differs from catalog")
+        if args.implement_owner:
+            if args.agent != "codex" or args.hook != "stop_lifecycle_arbiter.py" or args.plugin_root is None:
+                raise ValueError("invalid native Stop registration")
+            root = validate_plugin_root(args.plugin_root, "codex")
+            registered_plugin_owners(root, "codex", args.implement_owner)
+            entry = root / "implement/assets/hooks" / args.implement_owner
+            env = {**os.environ, "SKILLS_AGENT": "codex", "PYTHONDONTWRITEBYTECODE": "1"}
+            os.execve(sys.executable, [sys.executable, "-B", str(entry), "--native-stop"], env)
         if args.native_stream:
             if args.agent not in NATIVE_STREAM[args.hook] or args.plugin_root is None:
                 raise ValueError("native hook requires its supported plugin host")
@@ -500,7 +511,7 @@ def main(argv: list[str] | None = None) -> int:
             output = bind_claude_bash(payload, output)
         print(json.dumps(output))
         return 0
-    except (OSError, ValueError, TypeError, AttributeError, KeyError, subprocess.TimeoutExpired):
+    except (ImportError, OSError, ValueError, TypeError, AttributeError, KeyError, subprocess.TimeoutExpired):
         # Advisory lifecycle/context hooks must never become blocking hooks.
         advisory = args.hook in {"project_specs_lifecycle.py", "session_start_context.py",
                                  "user_prompt_context.py", "session_start_local_workflow.py"}

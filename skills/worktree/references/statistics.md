@@ -157,9 +157,10 @@ immutable `terminal/` reports, and deduplicated `notifications/`. These files ar
 outside decision evidence and plan fingerprint inputs. Initializer admission is
 limited to this recognized safe storage shape and pre-execution observations.
 
-Existing `$sdlc-start status [project-folder]` and
-`$implement status [project-folder]` return the same deterministic
-projection. It acquires an existing read lock without creating files and reports
+Standalone Implement uses `$implement progress-report [project-folder]` for
+development progress and `$implement status [project-folder]` for local delivery.
+The historical scheduler used the following statistics projection.
+It acquires an existing read lock without creating files and reports
 unavailable on contention or incomplete checkpoint publication. It never advances
 execution or refreshes reports. Submission, independent acceptance, integration,
 promotion and cleanup are separate outcomes.

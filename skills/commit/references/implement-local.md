@@ -20,6 +20,11 @@ changing module search paths or selecting an ambient module of the same name.
 Before HEAD movement, call private `implement-begin` with `--origin-root`,
 `--session-id`, the current `--intent-sha256`, accepted `--plan-sha256`, repeated
 `--project-scope` prefixes and finite repeated `--allow-slice` identifiers.
+Pass `--objective-contract-sha256` from the design catalog's `--scope-only`
+output to freeze the objective and its selection at grant time. A task without
+an explicit binding uses its original intent receipt and whole-design scope.
+Use the same binding for queue enrollment. Final local delivery validates this
+grant against the portable criterion receipt in the project checkpoint bucket.
 Use `--allow-human-capture` only when existing user authority explicitly covers
 scoped capture in that checkout. Ordinary slices always execute in owned native
 worktrees. Store the returned task path in the existing Implement checkpoint.
@@ -146,7 +151,12 @@ ownership guard, not permission to commit or a replacement for quiescence.
 ## Resume and closure
 
 `implement-status` reads task/owner/slice state, including the validated current
-`owner_session_sha256`. It starts no Git work. Private `implement-discover`
+`owner_session_sha256`. For a parent it also returns the recorded destination
+worktree, ref and base commit. Before the first milestone it uses the original
+branch or its verified initial reconciliation. After a release is acquired it
+uses the receiver; the milestone branch and commit still describe the earlier
+delivery. Compare the projection with read-only Git observations separately.
+Private `implement-discover`
 requires origin/session and one literal `--project-scope`; it returns active
 parent tasks owned by the current session by default. Only explicit takeover
 uses `--include-foreign`. Match native session IDs by their SHA-256 digest,
@@ -228,3 +238,25 @@ reconciled the original history onto the recorded human branch. Follow the
 Never infer that reconciliation from a matching branch name or commit alone.
 Use `implement-status` to reconcile interruptions. No install, push, PR or
 remote merge is included. Standalone commit allowances remain separate.
+
+A verified paused milestone may bind its original owner's task to a sibling
+checkout at the exact delivered commit. Use the private `implement-relocate`
+action through the installed owner. Verify the returned destination, hand off
+the existing branch and resume from a fresh receipt at that checkout. See
+[relocation and one-use continuation](../../implement/references/milestone-delivery.md#relocate-a-paused-milestone).
+
+For a manually checkpointed owner with a resumed milestone, the installed
+`implement-restore-branch` action can restore the recorded receiver branch
+in the original checkout. It verifies a preservation sibling and fences
+other task mutations during an interrupted restore. Use the
+[recorded-branch recovery procedure](../../implement/references/milestone-delivery.md#restore-the-recorded-branch).
+
+A verified manual checkpoint also permits `implement-relocate` before delivery.
+The parent binding follows the current owner and the recorded feature tip.
+Registered execution lanes retain their index and reservations, including
+unfinished merges. See the [checkout move](../../implement/references/milestone-delivery.md#relocate-a-paused-milestone).
+
+The same native parent owner can recover the stopped queue generation after
+a completed manual move with `implement-recover-paused-queue`. The commit
+owner verifies the bound directory, feature tip, owner and fenced queue before
+restoring evidence for inactive cleanup. See the [handoff procedure](../../implement/references/milestone-delivery.md#recover-a-relocated-queue-for-takeover).

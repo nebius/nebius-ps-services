@@ -1053,6 +1053,31 @@ class RemediationAttemptGuardTest(unittest.TestCase):
         self.assertEqual(result["stopReason"], terminal["stopReason"])
         self.assertIn("delivery could not be recorded", result["systemMessage"])
 
+    def test_implement_reconciliation_precedes_report_finalization(self):
+        directory = Path(self.tmp.name)
+        for delegate in arbiter.DELEGATES:
+            (directory / delegate).touch()
+        observed = []
+        def run(path, payload, deadline):
+            observed.append(path.name)
+            self.assertNotIn(arbiter.REPORT_FINALIZE_FIELD, payload)
+            return {arbiter.REPORT_READY_FIELD: True} if path.name == arbiter.DELEGATES[0] else {}
+        block = {"decision": "block", "reason": "Reconcile the next task."}
+        with patch.object(arbiter, "_run_delegate", side_effect=run):
+            result = arbiter.evaluate({"hook_event_name": "Stop"}, directory, settle=lambda outcome: block)
+        self.assertEqual(result, block)
+        self.assertEqual(observed, list(arbiter.DELEGATES))
+
+    def test_final_report_preserves_implement_waiting_notice(self):
+        directory = Path(self.tmp.name)
+        (directory / arbiter.DELEGATES[0]).touch()
+        ready = {arbiter.REPORT_READY_FIELD: True}
+        final = {arbiter.REPORT_FINALIZED_FIELD: True, "systemMessage": "Report saved."}
+        with patch.object(arbiter, "_run_delegate", side_effect=[ready, final]):
+            result = arbiter.evaluate({"hook_event_name": "Stop"}, directory,
+                                      settle=lambda outcome: {**outcome, "systemMessage": "Waiting for review."})
+        self.assertEqual(result["systemMessage"], "Report saved. Waiting for review.")
+
     def test_missing_finalization_ack_fails_closed_without_terminal_peer(
         self,
     ) -> None:

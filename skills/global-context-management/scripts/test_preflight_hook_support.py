@@ -61,7 +61,7 @@ class HookSupportPreflightTests(unittest.TestCase):
             bundle = root / "bundle"
             bundle.mkdir()
             dependencies = [bundle / name for name in (
-                "implement_ready_queue.py", "implement_heartbeat_state.py"
+                "implement_ready_queue.py", "objective_acceptance.py", "implement_heartbeat_state.py"
             )]
             for dependency in dependencies:
                 dependency.write_text("# selected heartbeat dependency\n")

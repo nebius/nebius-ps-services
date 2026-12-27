@@ -24,6 +24,7 @@ TEST_SCRIPTS = (
     "implement/scripts/test_delivery_drafts.py",
     "implement/scripts/test_ready_queue.py",
     "implement/scripts/test_orchestration_cycle.py",
+    "implement/scripts/test_objective_acceptance.py",
 )
 
 
@@ -69,7 +70,10 @@ def contract(source: Path) -> tuple[str, str]:
         "$implement --continue --takeover --test-in-container [project-folder]",
         "$implement --deliver [project-folder]",
         "$implement --deliver --takeover [project-folder]",
+        "$implement --relocate-delivery <new-checkout>",
+        "$implement --restore-delivery-branch <preservation-checkout>",
         "$implement --checkpoint [project-folder]",
+        "$implement progress-report [project-folder]",
         "$implement status [project-folder]",
         "$implement pause [project-folder]",
         "$implement cancel [project-folder]",
@@ -211,8 +215,9 @@ def verify(source: Path, installed: Path | None = None):
         if installed is not None:
             if installed.name != "implement":
                 raise ValueError("installed root must name the Implement skill")
-            installed_record = catalog.snapshot(installed.parent)
-            equal = installed_record["files"] == frozen["files"]
+            coverage_record = catalog.snapshot(source.parent, installed_parity=True)
+            installed_record = catalog.snapshot(installed.parent, installed_parity=True)
+            equal = installed_record["files"] == coverage_record["files"] == catalog.snapshot(installed_parity=True)["files"]
             checks.append(
                 {
                     "name": "installed parity",
@@ -246,7 +251,8 @@ def verify(source: Path, installed: Path | None = None):
             raise ValueError("source changed during checks")
         if (
             installed_record is not None
-            and catalog.snapshot(installed.parent) != installed_record
+            and (catalog.snapshot(installed.parent, installed_parity=True) != installed_record
+                 or catalog.snapshot(source.parent, installed_parity=True) != coverage_record)
         ):
             raise ValueError("installed closure changed during checks")
     except (OSError, ValueError, RuntimeError, ImportError) as error:

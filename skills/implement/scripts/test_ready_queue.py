@@ -39,7 +39,7 @@ def put_payload(tasks):
             "prior_queue": None, "tasks": tasks}
 
 
-def action_spec(identifier="refill", cause="backlog_exhausted"):
+def action_spec(identifier="refill", cause="scope_review"):
     return {"id": identifier, "cause": cause, "owner": "lead",
             "next_action_ref": "plan/remaining", "revisit_ref": "event/result",
             "evidence_ref": "evidence/preserved", "evidence_sha256": "d" * 64}
@@ -302,7 +302,7 @@ class CoordinationTests(QueueFixture):
         before = copy.deepcopy(self.state)
         stale = self.debt()
         self.assertEqual(stale["counts"], {"reconcile": 1, "settle": 0, "decide": 0, "dispatch": 0, "plan": 0,
-                                          "unblock": 0})
+                                          "unblock": 0, "lead": 0})
         self.assertEqual(self.state, before)
         self.reconcile()
         self.assertEqual(self.debt()["counts"]["dispatch"], 1)
@@ -1054,8 +1054,10 @@ class RetirementTests(QueueFixture):
                                              spec={**self.state["tasks"]["obsolete"]["spec"], "base_id": new_base}),
                     expected_revision=self.state["revision"], identity=self.identity,
                     epoch=self.epoch, generation=self.generation, now=self.now)
-                self.assertEqual(queue._readiness_reason(requeued, requeued["tasks"]["obsolete"],
-                                                        self.epoch, self.generation, self.now), "attempt_budget")
+                view = queue.summary(requeued, identity=self.identity, epoch=self.epoch,
+                                     generation=self.generation, now=self.now)
+                obsolete = next(task for task in view["tasks"] if task["id"] == "obsolete")
+                self.assertEqual(obsolete["readiness_reason"], "attempt_budget")
                 before = copy.deepcopy(self.state)
                 payload = self.retire_payload()
                 result = self.apply("retire", **payload)
@@ -1465,6 +1467,31 @@ class PoolPolicyTests(QueueFixture):
         for kind in ("code", "plan"):
             self.reject("claim", task_id=kind, worker_id=None)
             self.reject("claim", task_id=kind, worker_id="unmanaged-idle")
+
+    def test_bound_worker_missing_from_first_roster_holds_new_claims(self):
+        self.put(task_spec("busy"), task_spec("independent"))
+        self.reconcile()
+        claim = self.apply("claim", task_id="busy", worker_id=None)
+        self.apply("bind", task_id="busy", token=claim["token"], worker_id="new-worker")
+        self.reconcile([])
+        view = self.summary()
+        self.assertEqual(self.state["tasks"]["busy"]["state"], "unknown")
+        self.assertIsNone(view["total_active"])
+        self.assertIsNone(view["pools"]["implementation"]["active"])
+        self.assertEqual(view["total_charged"], 2)
+        self.assertEqual(view["native_capacity"]["open_count"], 1)
+        self.assertEqual(view["native_capacity"]["charged"], 2)
+        self.assertFalse(view["dispatchable_all_ids"])
+        self.reject("claim", task_id="independent", worker_id=None)
+
+        self.reconcile([{"id": "new-worker", "state": "quiescent"}])
+        self.apply("settle", task_id="busy", token=claim["token"], outcome="failed",
+                   evidence_ref="evidence/failed", evidence_sha256="a" * 64,
+                   quiescence_ref="evidence/returned", unlaunched=False)
+        self.apply("retry", task_id="busy", reason_ref="evidence/retry")
+        self.assertEqual(self.summary()["total_charged"], 1)
+        self.assertEqual([a["id"] for a in self.state["tasks"]["busy"]["attempts"]], [claim["token"]])
+        self.assertIn("busy", self.summary()["dispatchable_all_ids"])
 
     def test_fresh_unknown_worker_does_not_become_a_known_inactive_worker_in_totals(self):
         self.put(task_spec("code"))

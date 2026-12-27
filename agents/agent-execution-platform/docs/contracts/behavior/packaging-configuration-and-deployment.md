@@ -934,9 +934,9 @@ Ordinary application and C-33 controls remain the default. Native image builds u
 
 Implement the existing C-08 custom assembly under `deploy/temporal`, as one Go
 module, without an engine fork, proxy, policy service or additional scheduler.
-Pin upstream server `v1.32.2` and its API dependency `v1.63.5`; use Go `1.26.11`.
-The upstream module requires Go `1.26.10`; the selected patch contains subsequent
-security fixes. These are implementation inputs, not qualified release images.
+Pin upstream server `v1.32.3` and its API dependency `v1.63.5`. Use the upstream
+Go version `1.26.11` and OpenTelemetry Go `v1.47.0` for the attribute length
+fix. Release images require separate qualification.
 The Python SDK candidate is not introduced by this server-only contribution.
 Keep `go.mod` and `go.sum` in this component and tool/cache/build output private.
 Use ordinary upstream server construction with `WithClaimMapper` and
@@ -1053,16 +1053,16 @@ downloads. The project-level check-offline remains a portable-test selection,
 not a network sandbox: its Python wheel build may still fetch isolated build
 dependencies. See the [component guide](../../../deploy/temporal/README.md).
 
-Sources: [upstream module](https://github.com/temporalio/temporal/blob/v1.32.2/go.mod),
+Sources: [upstream module](https://github.com/temporalio/temporal/blob/v1.32.3/go.mod),
 [Go security patch](https://go.dev/doc/devel/release#go1.26.11),
-[server extensions](https://github.com/temporalio/temporal/blob/v1.32.2/temporal/server_option.go),
-[TLS and stream interceptor](https://github.com/temporalio/temporal/blob/v1.32.2/common/authorization/interceptor.go),
-[CallTarget and authorizer](https://github.com/temporalio/temporal/blob/v1.32.2/common/authorization/authorizer.go),
-[internal frontend mapping](https://github.com/temporalio/temporal/blob/v1.32.2/temporal/fx.go),
+[server extensions](https://github.com/temporalio/temporal/blob/v1.32.3/temporal/server_option.go),
+[TLS and stream interceptor](https://github.com/temporalio/temporal/blob/v1.32.3/common/authorization/interceptor.go),
+[CallTarget and authorizer](https://github.com/temporalio/temporal/blob/v1.32.3/common/authorization/authorizer.go),
+[internal frontend mapping](https://github.com/temporalio/temporal/blob/v1.32.3/temporal/fx.go),
 [pinned RPC declarations](https://github.com/temporalio/api-go/blob/v1.63.5/workflowservice/v1/service_grpc.pb.go),
-[frontend interceptor wiring](https://github.com/temporalio/temporal/blob/v1.32.2/service/frontend/fx.go),
-[health registration](https://github.com/temporalio/temporal/blob/v1.32.2/service/frontend/service.go),
-[immutable dynamic settings](https://github.com/temporalio/temporal/blob/v1.32.2/common/dynamicconfig/static_client.go).
+[frontend interceptor wiring](https://github.com/temporalio/temporal/blob/v1.32.3/service/frontend/fx.go),
+[health registration](https://github.com/temporalio/temporal/blob/v1.32.3/service/frontend/service.go),
+[immutable dynamic settings](https://github.com/temporalio/temporal/blob/v1.32.3/common/dynamicconfig/static_client.go).
 
 ## Deployment ownership observation — 2026-12-04
 

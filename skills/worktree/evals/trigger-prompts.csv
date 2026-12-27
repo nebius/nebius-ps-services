@@ -1,4 +1,6 @@
 id,should_trigger,prompt
+worktree-delete-merged,true,$worktree --delete
+worktree-merged-no-request,false,My task PR merged. Show the current branch name.
 worktree-python-quote-inspection-no-workflow,false,"Inspect Markdown quote prefixes with a read-only Python startswith('>') check; do not start a Worktree workflow or authorize shell writes."
 worktree-source-search-no-workflow,false,Search the commit helper source for private Implement action names without invoking a transaction or changing a worktree.
 worktree-current-retention,true,Qualify the exact current-generation stopped and integrated failed workers for protected retention before delivery; preserve their failed history and capacity charges.

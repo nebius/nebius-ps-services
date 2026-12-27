@@ -17066,8 +17066,10 @@ The projection itself never restores access.
 #### Temporal frontend assembly implementation inputs — 2026-12-04
 
 The [packaging contract](contracts/behavior/packaging-configuration-and-deployment.md#temporal-server-implementation-selection--2026-12-04)
-selects the existing C-08 module at deploy/temporal with upstream server v1.32.2,
-API v1.63.5 and Go 1.26.11. The first implementation supports only frontend.
+selects the existing C-08 module at deploy/temporal with upstream server v1.32.3,
+API v1.63.5 and Go 1.26.11. This patch supports OpenTelemetry Go v1.47.0,
+which enforces the span attribute length limit for Unicode replacement characters.
+The first implementation supports only frontend.
 Use the upstream mapper/authorizer extensions, exact verified SAN and approved
 leaf bindings, a protected immutable startup policy and compiled method rules.
 The authorizer rechecks TLS peer identity for each call; caller Claims and headers
@@ -17079,7 +17081,7 @@ authorization on, with dynamic files rejected in this initial mode. Health is
 authenticated and scoped to the exact upstream frontend service. Initial streams,
 internal-frontend and other service selections deny. Source review confirms these
 extension and interceptor paths. The frontend-only assembly is implemented:
-245 distinct component test cases pass, with module verification, formatting,
+component tests pass, with module verification, formatting,
 vet, actual Darwin ARM64 compilation and linked-version inspection. The binary
 links the exact selected server, API and Go versions. Startup also rejects the
 frontend HTTP gateway, debug/development logging and pprof. Prometheus listeners
@@ -17088,8 +17090,8 @@ qualify every listener or complete upstream log redaction.
 
 The existing Makefile and portable CI now include this component with exact Go
 selection, explicit networked dependency preparation and checks that disable Go
-module/toolchain downloads. The later local frontend smoke below verifies a
-bounded running-server subset. Internal identities, Linux images and full P-38
+module/toolchain downloads. The local frontend smoke below covers v1.32.2.
+Live startup on v1.32.3, internal identities, Linux images and full P-38
 qualification remain open. Component and local proof do not bypass C-10,
 application authority or worker-build verification.
 

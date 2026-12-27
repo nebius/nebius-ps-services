@@ -71,11 +71,26 @@ when installing the feature. Do not silently install missing dependencies during
 an extraction.
 
 ```text
-python3 -B scripts/design_intake.py snapshot --source-folder SOURCE --project-root TARGET
-python3 -B scripts/design_intake.py validate-review --snapshot SNAPSHOT --review REVIEW [--requirements-candidate REQ --design-candidate DES]
+python3 -B scripts/design_intake.py snapshot --project-root TARGET [--source-folder SOURCE]
+python3 -B scripts/design_intake.py spec-index --snapshot SNAPSHOT [--record ID]
+python3 -B scripts/design_intake.py validate-review --snapshot SNAPSHOT --review REVIEW [--requirements-candidate REQ --design-candidate DES [--compare-project TARGET]]
+python3 -B scripts/design_intake.py dispatch-catalog --snapshot SNAPSHOT --review REVIEW --objective-sha256 DIGEST
 python3 -B scripts/design_intake.py progress --state PRIVATE_STATE --stage research --layer API --reviewed 12 --total 40 --findings 2
 python3 -B scripts/design_intake.py publish-assets --package PACKAGE --project-root TARGET --revision REVIEW_DIGEST --snapshot SNAPSHOT --review REVIEW
 ```
+
+The default source is the project's `docs/` tree. Implement uses
+`dispatch-catalog` to review raw or already-sliced designs. During
+`--compare-project`, a raw review can omit a roadmap and exclude an incidental
+unsupported file with a documented objective reference. Supported and unresolved
+items must still map to the candidate requirements and covering features.
+
+The snapshot also freezes the selected project's canonical pair. The derived
+index supplies record line ranges, requirement mappings, semantic fingerprints
+and individually qualified checks. Select the relevant records for a worker.
+The full-design catalog includes every current canonical obligation even when
+the supplied plan mentions only a subset. A missing pair for durable behavior
+produces the actionable `specification.pair` gap.
 
 Start progress before intake. Keep review candidates, source copies and progress
 state in task-owned private scratch; checkpoint only concise decisions and paths

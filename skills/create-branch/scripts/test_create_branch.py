@@ -132,7 +132,12 @@ class BranchTests(unittest.TestCase):
         original = (self.value("HEAD"), self.value("main"))
         remote = self.advance_remote()
 
+        default_checkout = self.directory / "default checkout"
+        self.command(self.root, "worktree", "add", str(default_checkout), "main")
         first = skill.Workflow(self.root).run("fix/vpn-routing")
+        self.assertEqual(first["primary_checkout"], str(self.root))
+        self.assertEqual(first["primary_branch"], "work")
+        self.assertEqual(first["default_checkouts"], [str(default_checkout)])
         path = Path(first["worktree"])
         self.assertEqual(path.parent, self.root.with_name(self.root.name + "-tasks"))
         self.assertEqual(self.command(path, "rev-parse", "HEAD"), remote)

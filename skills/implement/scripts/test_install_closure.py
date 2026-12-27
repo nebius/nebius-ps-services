@@ -79,7 +79,9 @@ class InstalledImplementTests(unittest.TestCase):
                                       "--origin-root", str(project), "--session-id", "fixture-root",
                                       *options, cwd=project).stdout)
 
+            from test_objective_acceptance import fixture_scope, receipt_fixture
             task = call("begin", "--intent-sha256", digest, "--plan-sha256", "a" * 64,
+                        "--objective-contract-sha256", fixture_scope()[2],
                         "--project-scope", "task", "--allow-slice", "first")["task"]
             baseline = base / "baseline"
             git("worktree", "add", "-qb", "feature/baseline", str(baseline))
@@ -108,9 +110,10 @@ class InstalledImplementTests(unittest.TestCase):
             self.assertEqual((project / "other").read_text(), "unstaged\n")
             self.assertEqual(git("show", ":other"), "staged")
             git("-C", str(baseline), "merge", "--ff-only", result["commit"])
+            receipt = receipt_fixture(worker / "task", agent, result["commit"], "a" * 64, base, package=catalog)
             delivery = call("deliver", *shared, "--expected-origin-ref", "refs/heads/feature/human",
                             "--expected-origin-head", git("rev-parse", "HEAD"), "--accepted-commit", result["commit"],
-                            "--reviewed-tree", prepared["candidate_tree"], "--verification-sha256", "f" * 64,
+                            "--reviewed-tree", prepared["candidate_tree"], "--verification-sha256", receipt["sha256"],
                             "--worktree", str(worker), "--worktree", str(baseline))
             key = delivery["milestone_sha256"]
             self.assertEqual(git("rev-parse", "HEAD"), result["commit"])

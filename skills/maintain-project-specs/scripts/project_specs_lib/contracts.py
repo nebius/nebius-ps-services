@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from .coverage import markdown_contract, record_index
+
 import hashlib
 import json
 import os
@@ -525,6 +527,10 @@ def _parse_rich_requirements(body: str) -> list[dict[str, Any]]:
         records.append(
             {
                 "id": identifier,
+                **record_index(identifier, block, {
+                    heading: _section(block, heading, identifier)
+                    for heading in ("Acceptance Criteria", "Negative Criteria")
+                }, canonical_digest),
                 "status": status,
                 "priority": marker.group(3),
                 "type": marker.group(4),
@@ -682,6 +688,9 @@ def _parse_rich_design(body: str) -> list[dict[str, Any]]:
         records.append(
             {
                 "id": identifier,
+                **record_index(identifier, block, {
+                    "Test-First Success Criteria": _section(block, "Test-First Success Criteria", identifier)
+                }, canonical_digest),
                 "requirements": requirements,
                 "status": design_status,
                 "delivery_status": delivery_status,
@@ -791,6 +800,27 @@ def inspect_document_bytes(
     records = (
         _parse_requirements(parsed_body) if kind == "requirements" else _parse_design(parsed_body)
     )
+    marker = "REQUIREMENT" if kind == "requirements" else "FEATURE"
+    locations = {}
+    for line, content in enumerate(parsed_body.splitlines(), start=prefix.count("\n") + 1):
+        opening = re.match(rf"^<!-- {marker}: (\S+) ", content)
+        closing = re.match(rf"^<!-- /{marker}: (\S+) -->$", content)
+        if opening:
+            locations[opening[1]] = [line, line]
+        if closing and closing[1] in locations:
+            locations[closing[1]][1] = line
+    for record in records:
+        record["lines"] = locations[record["id"]]
+    # Normative prose outside individual records (including an imported
+    # human design) constrains their interpretation. Keep source spans and
+    # publication bytes independent of these reusable semantic definitions.
+    shared = re.sub(rf"(?ms)^<!-- {marker}: (\S+) [^\n]* -->.*?^<!-- /{marker}: \1 -->[^\n]*",
+                    "", parsed_body)
+    shared_digest = canonical_digest([markdown_contract(s) for s in (prefix, shared, suffix)])
+    for record in records:
+        context = [shared_digest, sorted(record.get("requirements", [])), record.get("type")]
+        record["contract_sha256"] = canonical_digest([context, record["contract_sha256"]])
+        record["criteria"] = {key: canonical_digest([context, pin]) for key, pin in record["criteria"].items()}
     mappings = {
         str(record["id"]): list(map(str, record.get("requirements", [])))
         for record in records

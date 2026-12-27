@@ -2,16 +2,33 @@
 
 ## Using this skill
 
-1. Open the selected project inside its task worktree. For VPN, use
-   `<printed-worktree>/services/vpngw`. Enter `$skills:implement` with the accepted plan.
-2. When a milestone is ready, enter `$skills:implement --deliver` and review the
-   delivered changes. The task worktree receives the project and any explicitly
-   authorized shared edits.
-3. Resume from the recorded project and branch. In the owning conversation use
-   `$skills:implement --continue`. In a new conversation, use
-   `$skills:implement --continue --takeover` when you intend to transfer ownership.
-4. Review and test the result. Use `$skills:commit` for any pending changes,
-   then `$skills:update-branch` before creating the PR.
+Give Implement a design or a bounded change request. For an accepted design,
+the lead checks all authorized features and acceptance criteria, including
+features omitted from an earlier plan. It verifies existing behavior before
+scheduling new code. A small formatting fix can use its own acceptance checks.
+A stale feature goes back to design review. A requirement can proceed when
+another ready feature covers it. Rewrapping an ordinary criterion bullet
+preserves its acceptance evidence.
+
+1. Run `$skills:create-branch` and open the project folder inside the printed
+   worktree, for example `<printed-worktree>/services/vpngw`.
+2. Enter `$skills:implement` with “Implement the accepted plan and deliver the
+   completed changes to this feature branch.” Check the destination in the
+   startup report. Implement verifies final delivery there after acceptance.
+3. Once Implement confirms the branch, commit and PR handoff, run
+   `$skills:create-pr` from the same worktree.
+
+Use `$skills:implement progress-report` for the timestamped development report.
+If a manually paused owner finds its original checkout on the wrong feature,
+use `$skills:implement --restore-delivery-branch <preservation-checkout>` after
+verifying the sibling copy. See [restoring the recorded branch](references/milestone-delivery.md#restore-the-recorded-branch).
+Use `$skills:implement status` for the recorded and current destination,
+authorization, delivery blockers and next PR step. Use `$skills:implement --deliver`
+to pause at an intermediate milestone. To move a manually checkpointed task or a paused milestone to another
+checkout in the same repository, use `$skills:implement --relocate-delivery <new-checkout>`
+in the owning session and follow the [branch handoff](references/milestone-delivery.md#relocate-a-paused-milestone). Resume existing work from its recorded
+project and branch with `--continue`, or use `--continue --takeover` to transfer ownership.
+After a manual move, the original owner can [seal the stopped queue for takeover](references/milestone-delivery.md#recover-a-relocated-queue-for-takeover) from that sibling.
 
 [Full workflow from branch to merge](https://github.com/nebius/nebius-ps-services/blob/main/skills/README.md#develop-a-change)
 
@@ -40,7 +57,10 @@ $implement --continue --test-in-container [project-folder]
 $implement --continue --takeover --test-in-container [project-folder]
 $implement --deliver [project-folder]
 $implement --deliver --takeover [project-folder]
+$implement --relocate-delivery <new-checkout>
+$implement --restore-delivery-branch <preservation-checkout>
 $implement --checkpoint [project-folder]
+$implement progress-report [project-folder]
 $implement status [project-folder]
 $implement pause [project-folder]
 $implement cancel [project-folder]
@@ -54,6 +74,13 @@ directory; continuation preserves this canonical repository-relative boundary.
 Changing cwd, entering a sibling or repairing a skill does not retarget it.
 A repository-root target isolates everything; an explicit wider-isolation
 instruction still applies. Claude uses `/implement` or `/skills:implement`.
+At each start or continuation, review the assigned design under the selected
+project's `docs/` directory, including nested sources. Reuse existing
+requirements and slices, and derive missing requirements from the reviewed
+design. A criterion describes what to verify. A plan groups tasks that
+deliver those criteria. Each task gives a worker a bounded change and an
+acceptance check. Reconcile retained work against the current review before
+dispatch. See the [task dispatch loop](references/task-dispatch-loop.md).
 Ordinary `continue` and `--continue` resume only a task already owned by this
 native session. They never list or contact other sessions. When no owned task
 is available, use `$implement --continue --takeover` explicitly. Both flags
@@ -96,7 +123,7 @@ read-only mode does not become the receiver's mode; necessary source writes and
 canonical transfer retain their own restrictions. See the
 [effect-specific handoff rules](references/checkpoint-handoff.md#release-communication-and-session-modes).
 
-These actions are instructions, not a runtime CLI. Status is read-only; help
+These actions are instructions, not a runtime CLI. Both reports are read-only; help
 stops before project inspection. Pause and cancel preserve changes and evidence
 while using only exact owned controls.
 
@@ -315,7 +342,7 @@ separate cleanup reserves and a 32-MiB decoded-state limit. The existing owner
 deduplicates repeated cycle rows and compresses snapshots of at least 1 MiB when
 smaller, without losing logical receipts or results. Decoding is bounded;
 status and exact replay remain nonmutating. Storage-aware admission limits the shared launch batch
-without removing intrinsically ready coding from the buffer. Status reports
+without removing intrinsically ready coding from the buffer. The private queue status reports
 storage usage and a specific hold; immutable history and attempt budgets are never pruned.
 Scan the remaining accepted backlog beyond the current slice. For a shortage,
 name and perform or queue the missing-contract or unblocking action; do not stop
@@ -378,6 +405,18 @@ heartbeat and queue activation are unsupported; ordinary lead work remains
 available without queue enforcement claims. Installation, native hook trust and observed
 delivery are separate checks; copying skill files is insufficient. See
 [dispatch heartbeat](references/dispatch-heartbeat.md).
+
+At voluntary Stop, the shared Codex arbiter considers actionable criteria,
+owned workers and undecided results. When continuation is required, the
+lead takes the recorded next action in the same generation. A repeated
+continuation without material progress ends with an unfinished-work report.
+The queue can establish exhaustion only with current coverage for the full
+reviewed design and evidence for each remaining external prerequisite.
+After refreshing the roster and native capacity, assess the current cycle.
+Review settled results, eligible assignments and unplanned criteria before
+closing it. A fresh observation after a close requires a new cycle. If only
+external prerequisites remain, Stop reports an outstanding criterion, its
+owner and the event that warrants another look. The queue retains the full list.
 
 Heartbeat start and generation-bound stop are serialized, so an old stop cannot
 disable a newer generation. Native lifecycle interruption remains independent
@@ -469,7 +508,9 @@ separate proof boundaries. Current Task names the stage and next unmet condition
 Field three shows planning active/charged/4, implementation active/charged/16
 including reviewers, lead 1 and total active/charged/21, plus effective native
 total ceiling and open-slot usage. Active excludes proven quiescent workers; charged
-retains unresolved reservations and jobs. Stale observations are unknown. Explain
+retains unresolved reservations and jobs. If a bound worker disappears before
+its first roster observation, active counts are unknown and new claims wait for
+reconciliation. Stale observations are unknown. Explain
 lower native limits and material dependencies without claiming spare capacity.
 Keep the preparation target internal. Report a preparation gap only when
 available workers are demonstrably waiting for eligible work to be prepared.
@@ -489,8 +530,9 @@ full report after minor checks or worker messages. Routine reports omit extra
 tables, evidence inventories and unrelated resource thresholds unless requested.
 There is one existing heartbeat timer, with no competing procedural reporting
 clock or reporting process. The queue owns dispatch metadata, while product
-completion continues to use existing accepted evidence. A simultaneous milestone/on-request
-report may satisfy the current heartbeat when it covers the same observations.
+completion continues to use existing accepted evidence. The scheduled review
+may reuse a simultaneous progress report that covers the same observations.
+Running `progress-report` leaves the token and its deadline intact.
 Discard consumed or revoked tokens; reconcile an already-sent report or uncertain
 dispatch before retrying. Required host updates remain separate. See the
 [progress rules](references/implementation-loop.md#lightweight-progress).

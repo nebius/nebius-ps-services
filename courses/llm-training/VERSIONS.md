@@ -25,6 +25,11 @@ establish CUDA/H100 behavior. No additional dependency is needed for the lab.
 | Transformer Engine | 2.19.0, isolated for Lab 22 using `te.autocast` | H100 ABI and runtime pending |
 | GPU and Slurm | One full H100; distributed qualification belongs to Advanced Labs | Live validation pending |
 
+Install the pins in `requirements.txt` together. Transformers 5.25 needs
+Hugging Face Hub 2.4 or later in the 2.x series. Datasets 5.2 supports that
+range, while Datasets 5.0.1 requires a Hub version below 2.0. Use the
+5.25.1 patch release because TRL 1.20 excludes Transformers 5.25.0.
+
 Do not use deprecated `fp8_autocast` examples. Record the actual
 Transformer Engine recipe, warm-up, PyTorch ABI, and kernels with FP8 results.
 

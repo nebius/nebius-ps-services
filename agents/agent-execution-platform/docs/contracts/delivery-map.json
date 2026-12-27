@@ -18892,7 +18892,7 @@
         "source": "docs/design.md"
       },
       "FEAT-026": {
-        "definition_sha256": "1b2febbcaa6f53b728a9b257e6a03417f121118dbd77c6389307c7bceac9bdbb",
+        "definition_sha256": "b18c2c6e67fa4eadd289c6c98a7d9e21957f05101168e5fa6b4cdbebd5cef7cb",
         "first_packages": [],
         "locator": "#feat-026-packaging-configuration-and-deployment",
         "original_definition_relation": "no-retained-direct-definition",
@@ -102990,7 +102990,7 @@
       ],
       "role": "behavior-contract",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "96f2b0f4cc09777a8c74d420fa1d39de6740ac8b4301c09d8de7d9478c814e44",
+      "sha256": "2cda6aa65693d2265e5e4e9304b81b0ee939d07751719cdc41af67052c618e3f",
       "slices": [
         "SLICE-008",
         "SLICE-014",
@@ -102998,7 +102998,7 @@
         "SLICE-170"
       ],
       "unit_count": 228,
-      "unit_manifest_sha256": "1e9331ab89b831b82d2bf8c7f8f496ee388990818091ab9c10b7460996c6d0c2"
+      "unit_manifest_sha256": "be5d369861bb256516c522eac134c09f0cee81019145135843d0fedb06329e6a"
     },
     "docs/contracts/behavior/platform-and-agents.md": {
       "authority": "current",
@@ -121369,7 +121369,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "ab24388fe898485cb11440b6cb9275bce19148e6b36e57a65c653f5aa3843a08",
+      "sha256": "8d6703cbd30b406e6197688cda40d1c1569546493ba5fe5102e7c61cd9203a49",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -121382,7 +121382,7 @@
         "SLICE-179"
       ],
       "unit_count": 4505,
-      "unit_manifest_sha256": "90094c2929853ea475597dcbd5bcd86b3980f47e7d8df690cf1a8a8ab3993acf"
+      "unit_manifest_sha256": "54cf060beb229448675ed8329a150fd8dd1dad51ad0bf42919ebc7a76af9855a"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -122933,10 +122933,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "74dddc59d1a1fbc1187eb712da041108916ab5957642be660098f44fa1121544",
+      "sha256": "83ad735f151a9ba60ceb64a539a8e87efd02f0fca30a8c85bdfa5020465b5e56",
       "slices": [],
       "unit_count": 202,
-      "unit_manifest_sha256": "08a7eae578839a33b880574b760abb863717abe153389017981573bc5435a3dd"
+      "unit_manifest_sha256": "16eaac81357fe2529cd53b87df7677362c47f67fa76e71ea6c54176d554d6bec"
     },
     "docs/development/custom-access-roles.md": {
       "authority": "mixed",

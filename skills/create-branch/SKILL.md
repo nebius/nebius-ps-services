@@ -53,7 +53,9 @@ before starting it. A single task can span projects and shared files.
    checkout. The invoking checkout may have staged, unstaged or untracked work.
    Its local default may lag origin. Verify the new checkout's registration,
    branch, commit, upstream and clean status. Report the absolute directory
-   and tell the user to start the task's terminal or agent there.
+   and tell the user to start the task's terminal or agent there. Report
+   the primary path and branch and the registered default-branch checkout(s)
+   in both modes. If the list is empty, say the default has no local checkout.
 5. With `--no-worktree`, require the ordinary clean primary checkout.
    Check untracked files, submodules, index flags that hide work, pending
    operations and affected linked registrations. Fast-forward the local default

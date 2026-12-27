@@ -17,6 +17,7 @@ from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 import implement_ready_queue as ready_queue
+import objective_acceptance
 from agent_runtime import agent_home, native_session_id
 from global_context_state import resolve_root, state_file_for_payload
 
@@ -27,9 +28,14 @@ EPOCH = "implement-heartbeat-epoch.json"
 STATE_LOCK = "implement-heartbeat-state.lock"
 TIMER_LOCK = "implement-heartbeat-timer.lock"
 GENERATION_LOCK = "implement-heartbeat-generation.lock"
+START_LOCK = "implement-heartbeat-start.lock"
 QUEUE = "implement-ready-queue.json"
 QUEUE_LOCK = "implement-ready-queue.lock"
+RELOCATION = "implement-paused-relocation.json"
+STOPPED = "implement-heartbeat-relocated-stop.json"
 ADVISORY = "implement-coordination-advisory.json"
+STOP_COVERAGE = "implement-stop-coverage.json"
+STOP_ATTEMPT = "implement-voluntary-stop.json"
 REQUEST_NAME = re.compile(r"implement-queue-request-[0-9a-f]{32}\.json\Z")
 POLL_SECONDS = 0.25
 QUEUE_LOCK_WAIT_SECONDS = 1.0
@@ -112,6 +118,7 @@ class QueuePrepublicationError(HeartbeatError):
 
 
 _QUEUE_REJECTIONS = {
+    "unresolved design criterion": "design_review_required",
     "archive no reclaim": "archive_no_reclaim",
     "queue cleanup headroom reserved": "queue_storage_headroom",
     "queue storage exhausted": "queue_storage_exhausted",
@@ -196,10 +203,10 @@ class ArchiveIO:
     def directory(self, segment_id, *, create=False):
         if not _token(segment_id):
             raise HeartbeatError("invalid archive segment")
-        with self.store.directory() as session:
-            if session is None:
+        with self.store.directory(workspace=True) as workspace:
+            if workspace is None:
                 raise HeartbeatError("archive workspace unavailable")
-            fd = os.open("..", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=session)
+            fd = os.dup(workspace)
             try:
                 _directory(os.fstat(fd), private=True)
                 for index, component in enumerate(("implement-queue-archives", self.family, "segments", segment_id)):
@@ -311,7 +318,7 @@ class ArchiveIO:
                 or not ready_queue._integer(checkpoint["predecessor_revision"], 1, state["revision"] - 1)
                 or not ready_queue._integer(checkpoint["receipt_last"], 1, checkpoint["predecessor_revision"])
                 or checkpoint["receipt_last"] != history["receipt_high_water"]
-                or checkpoint["predecessor_identity"]["root"] != state["identity"]["root"]
+                or checkpoint["predecessor_identity"]["root"] != history.get("checkpoint_root", state["identity"]["root"])
                 or not ready_queue._matches(checkpoint["predecessor_identity"]["session_id"], ready_queue._SESSION)
                 or checkpoint["predecessor_identity"]["session_id"] in {".", ".."}
                 or not ready_queue._integer(checkpoint["receipt_first"], 1, checkpoint["receipt_last"])
@@ -362,14 +369,19 @@ class ArchiveIO:
 class Store:
     """Descriptor-relative private storage; stable lock inodes are never removed."""
 
-    def __init__(self, home, root, session, *, clock=time.monotonic, sleep=time.sleep):
+    def __init__(self, home, root, session, *, clock=time.monotonic, sleep=time.sleep, native_dispatch=False):
         self.home = Path(home)
         self.identity = {"root": root, "session_id": session}
         self.path = state_file_for_payload(root, {"session_id": session}, self.home).parent
         self.clock, self.sleep = clock, sleep
+        self.native_dispatch = native_dispatch
+
+    @property
+    def relocation_fence(self):
+        return self.path / RELOCATION
 
     @contextmanager
-    def directory(self, *, create=False):
+    def directory(self, *, create=False, workspace=False, relocating=False):
         # Reject user-owned symlinks even in parents. OS-owned /var aliases are
         # resolved before descriptor traversal, as in the shared bootstrap.
         for part in (*reversed(self.home.parents), self.home):
@@ -388,7 +400,8 @@ class Store:
                 if info.st_uid not in {0, os.getuid()} or info.st_mode & 0o022 and not sticky:
                     raise HeartbeatError("unsafe ancestry")
             _directory(os.fstat(fd), private=False)
-            for component in self.path.relative_to(self.home).parts:
+            location = self.path.parent if workspace else self.path
+            for component in location.relative_to(self.home).parts:
                 if create:
                     try:
                         os.mkdir(component, 0o700, dir_fd=fd)
@@ -405,11 +418,21 @@ class Store:
                 os.close(fd)
                 fd = child
                 _directory(os.fstat(fd), private=True)
+            if not workspace:
+                # Lock the stable session directory across an entire native operation.
+                # Archive reads use the enclosing workspace, including after a move.
+                mode = fcntl.LOCK_EX if relocating else fcntl.LOCK_SH
+                try:
+                    fcntl.flock(fd, mode | fcntl.LOCK_NB)
+                except BlockingIOError as exc:
+                    raise HeartbeatError("paused checkout transfer busy") from exc
+                if not relocating and self.read(fd, RELOCATION) is not None:
+                    raise HeartbeatError("queue belongs to a paused checkout transfer")
             yield fd
         finally:
             os.close(fd)
 
-    def read(self, directory, name, *, limit=LIMIT, with_digest=False, with_bytes=False):
+    def read(self, directory, name, *, limit=LIMIT, with_digest=False, with_bytes=False, digest_only=False):
         _limit(limit)
         try:
             fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
@@ -427,6 +450,8 @@ class Store:
             bound = os.stat(name, dir_fd=directory, follow_symlinks=False)
             if _identity(before) != _identity(after) or _identity(after) != _identity(bound):
                 raise HeartbeatError("changed file")
+            if digest_only:
+                return hashlib.sha256(data).hexdigest()
             value = _decode(data)
             if name == QUEUE:
                 value = ready_queue.storage_decoded(value)
@@ -455,6 +480,7 @@ class Store:
                 self.read(directory, name, limit=limit)
                 os.replace(temporary, name, src_dir_fd=directory, dst_dir_fd=directory)
             os.fsync(directory)
+            return hashlib.sha256(data).hexdigest()
         finally:
             os.close(fd)
             if not exclusive:
@@ -541,8 +567,10 @@ class Store:
             if directory is None:
                 return {"status": "inactive", "epoch": "absent", "generation": "absent"}
             epoch, value, active = self.current(directory)
+            stopped = self._relocated_stop(directory) if value is None else None
             return {"status": "active" if active else "inactive", "epoch": epoch,
                     "generation": value["generation"] if value else "absent",
+                    **({"recovery_generation": stopped["generation"]} if stopped else {}),
                     "pending_token": value["pending_token"] if active else None,
                     "interval_seconds": value["interval_seconds"] if value else None,
                     "ticks": value["ticks"] if value else 0, "reviews": value["reviews"] if value else 0}
@@ -566,20 +594,40 @@ class Store:
                 return self.queue_unavailable()
             # A busy writer cannot turn a published delivery into a refill prompt.
             # Only the timer may use the earlier atomic snapshot, validated below.
-        self._queue_history(value)
+        history = self._queue_lookup(value)
         # Derive the advisory from the captured snapshot without holding the
         # writer lock. A later claim still validates the current revision and
         # all admission checks under its own generation and queue locks.
-        return ready_queue.summary(value, identity=self.identity, epoch=epoch,
-                                   generation=generation, now=self.clock())
+        basis = self._current_basis(directory, value, epoch, generation)
+        view = ready_queue.summary(value, identity=self.identity, epoch=epoch,
+                                   generation=generation, now=self.clock(), require_review=self.native_dispatch, history=history,
+                                   gaps=frozenset(basis.get("unresolved", [])))
+        if basis:
+            opened = ready_queue._records(value, "open-cycle")[-1]
+            closes = ready_queue._records(value, "close-cycle")
+            last = closes[-1]["result"] if closes else {}
+            rows = (last["payload"].get("criterion_coverage", []) if last.get("revision") == value["revision"]
+                    and last["payload"]["cycle_id"] == opened["request_id"] else [])
+            view["objective_coverage"] = objective_acceptance.remaining_work(basis, rows, limit=ready_queue.DETAIL_LIMIT)
+        return view
+
+    def _archive_io(self, family):
+        store = self
+        if "origin_root" in family:
+            store = Store(self.home, family["origin_root"], family["origin_session"])
+        return ArchiveIO(store, family["id"])
 
     def _queue_history(self, value):
         if value is None or value.get("version") != 2:
             return None
         ready_queue.validate(value, self.identity)
-        archive = ArchiveIO(self, value["history"]["family"]["id"])
+        archive = self._archive_io(value["history"]["family"])
         archive.verify(value)
         return archive
+
+    def _queue_lookup(self, value):
+        archive = self._queue_history(value)
+        return (lambda namespace, key: archive.lookup(value, namespace, key)) if archive else None
 
     def queue_status(self):
         """Observe only. Missing or unsafe metadata never becomes launch authority."""
@@ -626,7 +674,99 @@ class Store:
             elif drafts_sha256 and active:
                 raise HeartbeatError("active queue requires delivery review")
 
-    def milestone_snapshot(self, key, *, require_complete=False, drafts_sha256=None):
+    def _relocated_stop(self, directory):
+        value = self.read(directory, STOPPED)
+        if value is None:
+            return None
+        if (set(value) != {"identity", "transfer", "projection", "revision", "epoch", "revoked_epoch", "generation"}
+                or value["identity"] != self.identity
+                or not all(ready_queue._matches(value[k], ready_queue._DIGEST) for k in ("transfer", "projection"))
+                or not all(_token(value[k]) for k in ("epoch", "revoked_epoch", "generation"))
+                or value["epoch"] == value["revoked_epoch"] or not ready_queue._integer(value["revision"], 1)):
+            raise HeartbeatError("invalid relocated stop evidence")
+        return value
+
+    def _queue_current(self, directory):
+        epoch, state, active = self.current(directory)
+        if state is None:
+            stopped = self._relocated_stop(directory)
+            if stopped:
+                return stopped["revoked_epoch"] if epoch == "absent" else epoch, stopped, False
+        return epoch, state, active
+
+    @contextmanager
+    def relocate_paused(self, target, transfer, *, prepared, bound, prepare, recovery=False):
+        """Preserve one inactive unsealed queue. Both stores stay fenced across Git."""
+        if self.identity["session_id"] != target.identity["session_id"] or self.path == target.path:
+            raise HeartbeatError("expected distinct checkouts of the same owner")
+        with self.directory(create=not bound, relocating=True) as old, target.directory(create=not bound, relocating=True) as new:
+            if old is None or new is None:
+                raise HeartbeatError("missing paused transfer store")
+            captured = self._milestone_read(old)
+            original, checksum = captured or (None, None)
+            marker = {"transfer": transfer, "queue": checksum}
+            source_marker = self.read(old, RELOCATION)
+            target_marker = target.read(new, RELOCATION)
+            if recovery and (not bound or not prepared or source_marker != marker or target_marker is not None):
+                raise HeartbeatError("completed paused transfer required")
+            if ((source_marker or target_marker) and not prepared
+                    or source_marker not in (None, marker) or target_marker not in (None, marker)):
+                raise HeartbeatError("different paused transfer owns a queue")
+            if (target.epoch(new) != "absent" and not recovery) or target.state(new) is not None:
+                raise HeartbeatError("target heartbeat already initialized")
+            copy = None
+            stopped = None
+            if original is not None:
+                copy = ready_queue.relocate_paused(original, target.identity)
+                target._queue_history(copy)
+                epoch, state, active = self._queue_current(old)
+                roster = original["roster"]
+                if (active or state is None or not _token(epoch) or state["epoch"] == epoch
+                        or original["generation"] != state["generation"]
+                        or roster and roster["generation"] != state["generation"]):
+                    raise HeartbeatError("missing matching revoked source generation")
+                stopped = {"identity": target.identity, "transfer": transfer,
+                           "projection": hashlib.sha256(ready_queue.storage_encoded(copy)).hexdigest(),
+                           "revision": copy["revision"], "generation": state["generation"],
+                           "epoch": state["epoch"], "revoked_epoch": epoch}
+            existing_stop = target._relocated_stop(new)
+            if existing_stop is not None and (not prepared or existing_stop != stopped):
+                raise HeartbeatError("target stop evidence belongs to another transfer")
+            prior = target._milestone_read(new)
+            if prior is not None and (not prepared or prior[0] != copy or not source_marker):
+                raise HeartbeatError("target queue is occupied")
+            if bound:
+                if (source_marker != marker or (prior[0] if prior else None) != copy
+                        or stopped and prior[1] != stopped["projection"]):
+                    raise HeartbeatError("bound queue handoff changed")
+                prepare(checksum)
+            else:
+                prepare(checksum)
+                if target_marker is None:
+                    target.write(new, RELOCATION, marker)
+                if source_marker is None:
+                    self.write(old, RELOCATION, marker)
+                if copy is not None:
+                    # Read-only status uses the stable queue lock immediately after handoff.
+                    with target.lock(new, QUEUE_LOCK, create=True) as acquired:
+                        if not acquired:
+                            raise HeartbeatError("target queue busy")
+                        if prior is None:
+                            target.write(new, QUEUE, copy, limit=ready_queue.MAX_BYTES)
+                        if target._milestone_read(new)[0] != copy:
+                            raise HeartbeatError("relocated queue did not verify")
+            if stopped:
+                with target.lock(new, GENERATION_LOCK, create=True) as acquired:
+                    if not acquired:
+                        raise HeartbeatError("target generation busy")
+                    if existing_stop is None:
+                        target.write(new, STOPPED, stopped)
+            yield
+            if target.read(new, RELOCATION) == marker:
+                os.unlink(RELOCATION, dir_fd=new)
+                os.fsync(new)
+
+    def milestone_snapshot(self, key, *, require_complete=False, drafts_sha256=None, acceptance_sha256=None):
         """Bind the raw seal, including the archive family, after a verified stop."""
         with self.directory() as directory:
             captured = self._milestone_read(directory)
@@ -640,12 +780,16 @@ class Store:
                 raise HeartbeatError("sealed review differs from delivery")
             if require_complete and not ready_queue.milestone_complete(state):
                 raise HeartbeatError("unfinished queue work prevents final closure")
+            if require_complete:
+                last = ready_queue._records(state, "close-cycle")[-1]["result"]["payload"]
+                if last["acceptance_sha256"] != acceptance_sha256:
+                    raise HeartbeatError("delivery and queue acceptance evidence differ")
             return {"source_session": self.identity["session_id"], "source_revision": state["revision"],
                     "source_sha256": digest}
 
-    def resume_milestone(self, snapshot, receiver, key, *, before_write=None):
+    def resume_milestone(self, snapshot, receiver, key, *, before_write=None, receiver_root=None):
         """Only the winning commit-owner claim calls this, before heartbeat start."""
-        target = Store(self.home, self.identity["root"], receiver, clock=self.clock, sleep=self.sleep)
+        target = Store(self.home, receiver_root or self.identity["root"], receiver, clock=self.clock, sleep=self.sleep)
         with target.directory(create=True) as directory, target.lock(
                 directory, GENERATION_LOCK, create=True) as generation:
             if not generation:
@@ -672,7 +816,9 @@ class Store:
                         source = self._milestone_read(original)
                 if not source or source[1] != snapshot["source_sha256"]:
                     raise HeartbeatError("milestone source changed")
-                restored = ready_queue.restore_milestone(source[0], target.identity, snapshot, key)
+                restored = ready_queue.restore_milestone(source[0], target.identity, snapshot, key,
+                                                         source_root=self.identity["root"])
+                target._queue_history(restored)
                 if prior != target._milestone_read(directory):
                     raise HeartbeatError("milestone destination changed")
                 if before_write:
@@ -705,6 +851,85 @@ class Store:
                 raise HeartbeatError("unsealed or reserved handoff source")
             return {"state": value, "sha256": source_digest}
 
+    def _current_basis(self, directory, state, epoch, generation):
+        if self.native_dispatch and state and ready_queue.design_review_current(state, epoch, generation):
+            opening = ready_queue._records(state, "open-cycle")[-1]["result"]["payload"]
+            return self._check_review_basis(directory, state, opening)
+        return {}
+
+    def _check_review_basis(self, directory, state, payload):
+        descriptor = payload.get("backlog_sha256")
+        if not isinstance(descriptor, str) or not re.fullmatch(r"[0-9a-f]{64}", descriptor):
+            raise HeartbeatError("invalid criterion basis")
+        name = "implement-design-review-" + descriptor + ".json"
+        if state is None or payload.get("backlog_ref") != name:
+            raise HeartbeatError("criterion basis is not bound to this queue")
+        captured = self.read(directory, name, limit=ready_queue.MAX_BYTES, with_digest=True)
+        if captured and stat.S_IMODE(os.stat(name, dir_fd=directory, follow_symlinks=False).st_mode) != 0o600:
+            raise HeartbeatError("reviewed design basis must be private mode 0600")
+        if captured is None or captured[1] != descriptor:
+            raise HeartbeatError("criterion basis is unavailable or changed")
+        basis = captured[0]
+        if (set(basis) - {"gap_actions", "source_inventory"} != {"schema", "objective_sha256", "snapshot_sha256", "review_sha256", "criteria",
+                           "scope", "specification", "unresolved"}
+                or basis["schema"] != "implement/design-review-v2"
+                or basis["objective_sha256"] != state["objective_sha256"]
+                or not all(isinstance(basis[key], str) and re.fullmatch(r"[0-9a-f]{64}", basis[key])
+                           for key in ("snapshot_sha256", "review_sha256"))):
+            raise HeartbeatError("invalid reviewed design basis")
+        expected_scope = state.get("objective_contract_sha256",
+                                   objective_acceptance.scope_digest(state["objective_sha256"], {"mode": "design"}))
+        if objective_acceptance.scope_digest(basis["objective_sha256"], basis["scope"]) != expected_scope:
+            raise HeartbeatError("review differs from the granted objective scope")
+        ready_queue._orchestration_payload("open-cycle", payload)
+        expected = sorted(({"id": row["id"], "definition_sha256": row["definition_sha256"]}
+                           for row in payload["criterion_catalog"]), key=lambda row: row["id"])
+        if basis["criteria"] != expected:
+            raise HeartbeatError("cycle omitted or changed a reviewed criterion")
+        gaps = basis["unresolved"]
+        criterion_ids = {c["id"] for c in expected}
+        if not isinstance(gaps, list) or any(not isinstance(gap, str) or gap not in criterion_ids for gap in gaps):
+            raise HeartbeatError("invalid unresolved design criteria")
+        if "gap_actions" in basis and (not isinstance(basis["gap_actions"], dict) or set(basis["gap_actions"]) != set(gaps)
+                or any(a not in {"COMPLETE_DESIGN", "RECONCILE_REQUIREMENTS", "RECONCILE_SPECS"}
+                       for a in basis["gap_actions"].values())):
+            raise HeartbeatError("invalid design gap actions")
+        return basis
+
+    def _check_final_assessment(self, directory, prior, payload):
+        ready_queue._orchestration_payload("close-cycle", payload)
+        opens = ready_queue._records(prior, "open-cycle")
+        if not opens or opens[-1]["request_id"] != payload.get("cycle_id"):
+            raise HeartbeatError("reconcile the current design cycle")
+        opening = opens[-1]["result"]["payload"]
+        basis = self._check_review_basis(directory, prior, opening)
+        rows = payload.get("criterion_coverage", [])
+        verified = {r["id"] for r in rows if r["disposition"] == "verified"}
+        if verified.intersection(basis["unresolved"]):
+            raise HeartbeatError("unresolved design criteria cannot be accepted")
+        exhausted = any(a.get("cause") == "backlog_exhausted" for a in payload.get("actions", []))
+        key = payload.get("acceptance_sha256")
+        complete = bool(rows) and len(verified) == len(rows) and exhausted
+        if not complete and key is None:
+            return
+        if not complete or not isinstance(key, str) or not re.fullmatch("[a-f0-9]{64}", key):
+            raise HeartbeatError("final assessment requires complete objective evidence")
+        packet = self.read(directory, "implement-acceptance-" + key + ".json", with_digest=True,
+                           limit=ready_queue.MAX_BYTES)
+        if not packet or packet[1] != key:
+            raise HeartbeatError("objective acceptance receipt missing or changed")
+        candidate = (prior.get("roster") or {}).get("base_id")
+        if not candidate or packet[0].get("scope") != basis["scope"].get("project_scope", "."):
+            raise HeartbeatError("acceptance requires the current project and observed integration candidate")
+        objective_acceptance.validate(packet[0], objective=prior["objective_sha256"], basis=opening["backlog_sha256"],
+                                      plan=prior["plan_sha256"], candidate=candidate)
+        objective_acceptance.check_candidate(self.identity["root"], packet[0], basis)
+        if self.native_dispatch and basis["scope"].get("delivery") != "local":
+            ref = packet[0].get("integration_ref")
+            if not objective_acceptance.current_integration(self.identity["root"], ref, candidate):
+                raise HeartbeatError("refresh the accepted integration ref before final verification")
+            return {"ref": ref, "candidate": candidate}
+
     def queue_apply(self, generation, expected_revision, request_file):
         if (not _token(generation) or type(expected_revision) is not int
                 or not 0 <= expected_revision <= ready_queue.MAX_REVISION
@@ -724,7 +949,7 @@ class Store:
                 with self.lock(directory, QUEUE_LOCK, create=True, deadline=deadline) as acquired:
                     if not acquired:
                         raise QueuePrepublicationError("queue_busy")
-                    epoch, heartbeat, active = self.current(directory)
+                    epoch, heartbeat, active = self._queue_current(directory)
                     if heartbeat is None or heartbeat["generation"] != generation:
                         raise HeartbeatError("stale queue generation")
                     execution_active = active
@@ -738,29 +963,46 @@ class Store:
                         raise HeartbeatError("unsafe queue request")
                     captured = self.read(directory, QUEUE, limit=ready_queue.MAX_BYTES, with_bytes=True)
                     prior = captured[0] if captured else None
+                    relocated = "projection" in heartbeat
+                    if relocated and (not prior or prior["revision"] < heartbeat["revision"]
+                                      or prior["generation"] != generation
+                                      or prior["revision"] == heartbeat["revision"] and captured[1] != heartbeat["projection"]):
+                        raise HeartbeatError("relocated queue differs from stopped generation")
                     archive_io = self._queue_history(prior)
                     history = (lambda namespace, key: archive_io.lookup(prior, namespace, key)) if archive_io else None
                     recorded = prior and any(item["request_id"] == request.get("request_id") for item in ready_queue.receipts(prior))
                     if not recorded and archive_io is not None and _token(request.get("request_id")):
                         recorded = history("requests", request["request_id"]) is not None
-                    if not recorded and request.get("operation") == "open-cycle" and isinstance(request.get("payload"), dict):
+                    if execution_active and not recorded and request.get("operation") == "open-cycle" and isinstance(request.get("payload"), dict):
                         cycle_token = request["payload"].get("heartbeat_token")
                         if cycle_token is not None and cycle_token != heartbeat["pending_token"]:
                             raise HeartbeatError("cycle token is not pending")
                     adopted = self._queue_source(request) if execution_active and prior is None and request.get("operation") == "adopt" else None
                     archival = None
-                    if not recorded and request.get("operation") == "archive" and prior is not None:
+                    if execution_active and not recorded and request.get("operation") == "archive" and prior is not None:
                         family = ready_queue.archive_family(prior, request["request_id"])
-                        archive_io = archive_io or ArchiveIO(self, family["id"])
+                        archive_io = archive_io or self._archive_io(family)
                         archival = {"draft": ready_queue.ArchiveDraft(family["id"], opaque(), archive_io.read),
                                     "source_bytes": captured[2],
                                     "last_ack_cycle": heartbeat["last_outcome"] if heartbeat["last_ack_token"] else None}
+                    integration = None
+                    if (not recorded and request.get("operation") == "open-cycle"
+                            and isinstance(request.get("payload"), dict) and "criterion_catalog" in request["payload"]):
+                        self._check_review_basis(directory, prior, request["payload"])
+                    if (not recorded and self.native_dispatch and request.get("operation") == "close-cycle"
+                            and prior and "criterion_coverage" in request.get("payload", {})):
+                        integration = self._check_final_assessment(directory, prior, request["payload"])
+                    basis = {}
+                    if not recorded and request.get("operation") in {"claim", "accept", "decide-plan", "close-cycle"}:
+                        basis = self._current_basis(directory, prior, epoch, generation)
                     try:
                         value, result = ready_queue.apply(prior, request, expected_revision=expected_revision,
                                                          identity=self.identity, epoch=epoch, generation=generation,
                                                          now=self.clock(), active=execution_active,
                                                          generation_started=heartbeat["started"] if execution_active else 0.0,
-                                                         adopted=adopted, history=history, archive=archival)
+                                                         adopted=adopted, history=history, archive=archival,
+                                                         relocated_boundary=relocated and prior["revision"] == heartbeat["revision"],
+                                                         gaps=frozenset(basis.get("unresolved", [])))
                     except ready_queue.QueueError as exc:
                         # The pure transition cannot persist a snapshot. Only
                         # these fixed failures have a confirmed no-publication phase.
@@ -768,7 +1010,16 @@ class Store:
                         if reason is None:
                             raise
                         raise QueuePrepublicationError(reason) from exc
-                    current_epoch, current_heartbeat, active = self.current(directory)
+                    admission = (request["operation"] in {"claim", "assign-planner", "accept"}
+                                 or request["operation"] == "decide-plan" and request["payload"]["decision"] == "accept")
+                    if (self.native_dispatch and admission and not result.get("replayed") and not value.get("delivery")
+                            and not ready_queue.design_review_current(prior, epoch, generation)):
+                        raise QueuePrepublicationError("design_review_required")
+                    if self.native_dispatch and admission and not result.get("replayed") and not value.get("delivery"):
+                        task = value["tasks"].get(request["payload"].get("task_id"))
+                        if task and ready_queue.unresolved_design(task["spec"], set(basis.get("unresolved", []))):
+                            raise QueuePrepublicationError("design_review_required")
+                    current_epoch, current_heartbeat, active = self._queue_current(directory)
                     if (active != execution_active or current_epoch != epoch or current_heartbeat is None
                             or current_heartbeat["generation"] != generation):
                         raise HeartbeatError("revoked queue operation")
@@ -777,16 +1028,28 @@ class Store:
                             archive_io.stage(archival["draft"])
                             archive_io.verify(value, publication=True)
                         elif value.get("version") == 2:
-                            ArchiveIO(self, value["history"]["family"]["id"]).verify(value)
-                        current_epoch, current_heartbeat, active = self.current(directory)
+                            self._archive_io(value["history"]["family"]).verify(value)
+                        current_epoch, current_heartbeat, active = self._queue_current(directory)
                         predecessor_matches = (
                             self.read(directory, QUEUE, limit=ready_queue.MAX_BYTES, with_digest=True) == (prior, captured[1])
                             if captured else self.read(directory, QUEUE, limit=ready_queue.MAX_BYTES) is None)
                         if (active != execution_active or current_epoch != epoch or current_heartbeat is None
                                 or current_heartbeat["generation"] != generation or not predecessor_matches):
                             raise HeartbeatError("archive predecessor changed")
-                        self.write(directory, QUEUE, value, limit=ready_queue.MAX_BYTES)
-                    current_epoch, current_heartbeat, active = self.current(directory)
+                        queue_digest = self.write(directory, QUEUE, value, limit=ready_queue.MAX_BYTES)
+                        operation = request["operation"]
+                        cycle_decision = operation in {"close-cycle", "seal", "prepare-delivery",
+                                                       "freeze-delivery", "refresh-delivery"}
+                        paired_observation = (operation == "observe-native-capacity" and execution_active
+                                              and result["native_capacity"]["complete"]
+                                              and value["sealed"] is None and "delivery" not in value)
+                        if (cycle_decision or prior is None or value["tasks"] != prior["tasks"]
+                                or paired_observation
+                                or operation in {"assign-planner", "submit-plan", "decide-plan", "open-cycle"}):
+                            self._record_stop_coverage(directory, value, queue_digest, epoch, generation,
+                                                       cycle_decision=cycle_decision, history=history,
+                                                       paired_observation=paired_observation, integration=integration)
+                    current_epoch, current_heartbeat, active = self._queue_current(directory)
                     if (active != execution_active or current_epoch != epoch or current_heartbeat is None
                             or current_heartbeat["generation"] != generation):
                         # Publication may have happened. Keep the obligation for
@@ -818,6 +1081,11 @@ class Store:
                 tail += (f" Pending planner acceptance {cycle['pending_acceptance']}; "
                          f"cycle failure {cycle['orchestration_failed']}; "
                          f"refill {refill['cause'] + ':' + refill['next_action_ref'] if refill else 'requires current cycle action' }.")
+                coverage = cycle.get("criterion_coverage")
+                if coverage is not None:
+                    tail += (f" Reviewed criteria {coverage['total']}, verified {coverage['verified']}, "
+                             f"planned or local {coverage['task'] + coverage['plan'] + coverage['lead']}, "
+                             f"externally held {coverage['external']}.")
 
                 def shown(value):
                     return "unknown" if value is None else str(value)
@@ -856,8 +1124,9 @@ class Store:
         with self.directory(create=True) as directory, self.lock(directory, GENERATION_LOCK, create=True) as generation_acquired:
             if not generation_acquired:
                 raise HeartbeatError("busy")
-            with self.lock(directory, STATE_LOCK, create=True) as acquired:
-                if not acquired:
+            with (self.lock(directory, STATE_LOCK, create=True) as acquired,
+                  self.lock(directory, START_LOCK, create=True) as start_acquired):
+                if not acquired or not start_acquired:
                     raise HeartbeatError("busy")
                 epoch, prior, _ = self.current(directory)
                 if epoch != expected_epoch or (prior["generation"] if prior else "absent") != expected_generation:
@@ -882,7 +1151,187 @@ class Store:
                         raise HeartbeatError("revoked start")
                     return {"status": "active", "epoch": epoch, "generation": value["generation"]}
 
-    def invalidate(self, generation=None):
+    def _record_stop_coverage(self, directory, queue, queue_digest, epoch, generation, *, cycle_decision, history,
+                              paired_observation=False, integration=None):
+        # Derive the decision while publishing an already validated transition.
+        # A crash between writes leaves a digest mismatch and requires a new cycle.
+        now = self.clock()
+        closes = ready_queue._records(queue, "close-cycle")
+        reason = ready_queue.VOLUNTARY_REASONS["stale_cycle"]
+        if cycle_decision:
+            basis = self._current_basis(directory, queue, epoch, generation)
+            reason = ready_queue.voluntary_stop(queue, identity=self.identity, epoch=epoch, generation=generation,
+                                                now=now, history=history, gaps=frozenset(basis.get("unresolved", [])))
+        elif paired_observation and ready_queue.design_review_current(queue, epoch, generation):
+            # Capacity publication already validated the matching, fresh roster.
+            opened = ready_queue._records(queue, "open-cycle")[-1]["request_id"]
+            is_open = not closes or closes[-1]["result"]["payload"]["cycle_id"] != opened
+            reason = ready_queue.VOLUNTARY_REASONS["review_scope" if is_open else "open_review"]
+        elif paired_observation and self.native_dispatch:
+            reason = ready_queue.VOLUNTARY_REASONS["legacy"]
+        tasks = [(key, task["state"], len(task["attempts"]), len(task["replans"]))
+                 for key, task in sorted(queue["tasks"].items())]
+        rows = closes[-1]["result"]["payload"].get("criterion_coverage", []) if closes else []
+        if (self.native_dispatch and reason is None and queue["sealed"] is None and "delivery" not in queue
+                and rows and all(row["disposition"] == "verified" for row in rows)):
+            opening = ready_queue._records(queue, "open-cycle")[-1]["result"]["payload"]
+            if self._check_review_basis(directory, queue, opening)["scope"].get("delivery") == "local":
+                reason = ready_queue.VOLUNTARY_REASONS["final_delivery"]
+        coverage = sorted((row["id"], row["disposition"], row["owner"], row["next_action_ref"],
+                           row["evidence_sha256"]) for row in rows)
+        plans = [receipt["request_id"] for receipt in ready_queue._records(queue)
+                 if receipt["result"]["operation"] in {"assign-planner", "submit-plan", "decide-plan"}]
+        native = ready_queue._latest_native(queue)
+        roster = queue.get("roster")
+        observed = min(now, roster["observed_at"], native["observed_at"]) if roster and native else 0
+        codes = {message: code for code, message in ready_queue.VOLUNTARY_REASONS.items()}
+        action = codes[reason] if reason else None
+        next_item = next(({"criterion": row["id"], "reference": row["next_action_ref"]}
+                          for row in rows if row["disposition"] == action), None)
+        waiting = None
+        if action is None and queue["sealed"] is None and "delivery" not in queue:
+            waiting = next(({"criterion": row["id"], "owner": row["owner"], "revisit": row["revisit_ref"]}
+                            for row in rows if row["disposition"] == "external"), None)
+        self.write(directory, STOP_COVERAGE, {
+            "identity": self.identity, "epoch": epoch, "generation": generation, "queue_sha256": queue_digest,
+            "observed_at": observed, "sealed": queue["sealed"] is not None, "action": action,
+            "next_item": next_item, "waiting": waiting, "integration": integration, "progress": ready_queue.digest(
+                [tasks, coverage, plans, ready_queue._criterion_definitions(queue),
+                 closes[-1]["result"]["payload"].get("acceptance_sha256") if closes else None]),
+        })
+
+    def _voluntary_observation(self, directory, epoch, generation):
+        # Bound Stop to one queue file digest and a compact receipt. It never
+        # expands the hot queue or reads the archived history under the host deadline.
+        current = self.read(directory, QUEUE, limit=ready_queue.MAX_BYTES, digest_only=True)
+        receipt = self.read(directory, STOP_COVERAGE)
+        reason = ready_queue.VOLUNTARY_REASONS["stale_cycle"]
+        progress = None
+        waiting = None
+        if current is None:
+            reason = ready_queue.VOLUNTARY_REASONS["first_cycle"]
+        elif (receipt and receipt.get("identity") == self.identity and receipt.get("epoch") == epoch
+              and receipt.get("generation") == generation):
+            if (not ready_queue._matches(receipt.get("progress"), ready_queue._DIGEST)
+                    or not ready_queue._matches(receipt.get("queue_sha256"), ready_queue._DIGEST)
+                    or type(receipt.get("sealed")) is not bool
+                    or not ready_queue._number(receipt.get("observed_at"))
+                    or "action" not in receipt
+                    or not (receipt["action"] is None or isinstance(receipt["action"], str)
+                            and receipt["action"] in ready_queue.VOLUNTARY_REASONS)):
+                raise HeartbeatError("invalid Stop coverage")
+            progress = receipt["progress"]
+            if receipt.get("queue_sha256") != current:
+                # An observation-only transaction cannot prove new progress.
+                # A different file digest always requires fresh reconciliation.
+                return reason, ready_queue.digest([generation, progress, reason]), current, None
+            age = self.clock() - receipt["observed_at"]
+            if receipt["action"] is None:
+                reason = None
+            else:
+                reason = ready_queue.VOLUNTARY_REASONS.get(receipt["action"], reason)
+                item = receipt.get("next_item")
+                if item is not None:
+                    if (not isinstance(item, dict) or not ready_queue._matches(item.get("criterion"), ready_queue._ID)
+                            or not ready_queue._reference(item.get("reference"))):
+                        raise HeartbeatError("invalid Stop action reference")
+                    reason += f" Criterion {item['criterion']}. Next action reference {item['reference']}."
+            if not reason and not receipt["sealed"] and not 0 <= age <= ready_queue.FRESH_SECONDS:
+                reason = ready_queue.VOLUNTARY_REASONS["stale_roster"]
+            if not reason and receipt.get("integration") is not None:
+                proof = receipt["integration"]
+                if not objective_acceptance.current_integration(self.identity["root"], proof["ref"], proof["candidate"]):
+                    reason = ready_queue.VOLUNTARY_REASONS["stale_cycle"]
+            if reason is None and receipt.get("waiting") is not None:
+                row = receipt["waiting"]
+                if (receipt["sealed"] or not isinstance(row, dict)
+                        or not ready_queue._matches(row.get("criterion"), ready_queue._ID)
+                        or not ready_queue._matches(row.get("owner"), ready_queue._WORKER)
+                        or not row["owner"].startswith("external:") or not ready_queue._reference(row.get("revisit"))):
+                    raise HeartbeatError("invalid Stop wait reference")
+                waiting = (f"Implementation remains unfinished. Waiting on {row['owner']} for "
+                           f"criterion {row['criterion']}. Revisit on {row['revisit']}.")
+        return reason, ready_queue.digest([generation, progress, reason]), current, waiting
+
+    def stop_review(self, *, continued=False):
+        """Observe for the shared arbiter. Only the final decision has effects."""
+        with self.directory() as directory:
+            if directory is None:
+                return None, {}
+            epoch, state, active = self.current(directory)
+            generation = state["generation"] if state else None
+            if not active:
+                return None, {}
+            reason, fingerprint, queue_digest, _ = self._voluntary_observation(directory, epoch, generation)
+            decision = {}
+            diagnosis = False
+            if reason:
+                previous = self.read(directory, STOP_ATTEMPT)
+                if (continued and previous and previous.get("identity") == self.identity
+                        and previous.get("fingerprint") == fingerprint):
+                    if previous.get("diagnosis"):
+                        decision = {"continue": False, "stopReason": "Implement coordination made no progress. "
+                                    "Work remains unfinished. " + reason}
+                    else:
+                        diagnosis = True
+                        decision = {"decision": "block", "reason": "Diagnose the unchanged Implement action with "
+                                    "troubleshoot within the remaining repair budget. Record its cause or a blocked "
+                                    "checkpoint and continue independent work. " + reason}
+                else:
+                    decision = {"decision": "block", "reason": reason}
+            return (epoch, generation, queue_digest, fingerprint, diagnosis), decision
+
+    def finish_stop(self, observation, outcome, *, local_terminal=False):
+        """Fence the arbiter decision without revoking a later generation."""
+        prior_epoch, prior_generation, queue_digest, fingerprint, diagnosis = observation
+        with self.directory() as directory:
+            if directory is None:
+                return {"continue": False, "stopReason": "Implement lifecycle changed during Stop. Reconcile on resume."}
+            with self.lock(directory, GENERATION_LOCK, create=True, deadline=time.monotonic() + POLL_SECONDS) as acquired:
+                terminal = outcome.get("continue") is False
+                peer_terminal = terminal and not local_terminal
+                # Queue writers and timers can hold the generation and state locks
+                # concurrently. Only an independent peer end can fence a writer.
+                # A local no-progress decision must compare under the queue writer's lock.
+                guard = (self.lock(directory, START_LOCK, create=True, deadline=time.monotonic() + POLL_SECONDS)
+                         if peer_terminal and not acquired else nullcontext(acquired))
+                with guard as fenced:
+                    epoch, state, active = self.current(directory)
+                    if (epoch, state["generation"] if state else None) != (prior_epoch, prior_generation):
+                        if outcome.get("continue") is False:
+                            return outcome
+                        return {"continue": False, "stopReason": "Implement lifecycle changed during Stop. Reconcile on resume."}
+                    if not fenced:
+                        if peer_terminal:
+                            warning = "Implement generation fencing is unconfirmed while a concurrent lifecycle transition is still busy."
+                            return {**outcome, "systemMessage": " ".join(filter(None, (outcome.get("systemMessage"), warning)))}
+                        retry = "A queue update is in progress. Wait for it and reconcile its result."
+                        self.write(directory, STOP_ATTEMPT, {"identity": self.identity, "fingerprint": fingerprint})
+                        if outcome.get("decision") == "block":
+                            retry = outcome["reason"] + "\n" + retry
+                        return {"decision": "block", "reason": retry}
+                    if active and (not terminal or local_terminal):
+                        _, current_progress, current, waiting = self._voluntary_observation(
+                            directory, epoch, prior_generation)
+                        if current != queue_digest or current_progress != fingerprint:
+                            retry = "The queue changed during Stop. Reconcile its current work."
+                            if outcome.get("decision") == "block":
+                                retry = outcome["reason"] + "\n" + retry
+                            return {"decision": "block", "reason": retry}
+                        if waiting and outcome.get("continue") is True and outcome.get("decision") != "block":
+                            messages = (outcome.get("systemMessage"), waiting)
+                            outcome = {**outcome, "systemMessage": " ".join(filter(None, messages))}
+                    if outcome.get("decision") == "block" and outcome.get("continue") is not False:
+                        if active and fingerprint is not None:
+                            self.write(directory, STOP_ATTEMPT,
+                                       {"identity": self.identity, "fingerprint": fingerprint, "diagnosis": diagnosis})
+                        if self.epoch(directory) != epoch:
+                            return {"continue": False, "stopReason": "Implement was interrupted."}
+                    else:
+                        self.write(directory, EPOCH, {"version": 1, "identity": self.identity, "epoch": opaque()})
+                    return outcome
+
+    def invalidate(self, generation=None, *, require_coverage=False, reason=None):
         # Explicit stops fence the generation through publication. Native lifecycle
         # revocation bypasses both locks so a stalled writer cannot prevent a stop.
         with self.directory(create=generation is None) as directory:
@@ -892,15 +1341,32 @@ class Store:
                 return {"status": "inactive"}
             guard = self.lock(directory, GENERATION_LOCK, create=True) if generation is not None else nullcontext(True)
             with guard as acquired:
+                stopped = {"status": "inactive"}
                 if not acquired:
                     raise HeartbeatError("busy")
                 if generation is not None:
                     value = self.state(directory)
                     if not _token(generation) or not value or value["generation"] != generation:
                         raise HeartbeatError("stale stop")
+                    if require_coverage:
+                        epoch, _, active = self.current(directory)
+                        if active:
+                            continuation, _, _, waiting = self._voluntary_observation(directory, epoch, generation)
+                            if continuation:
+                                raise HeartbeatError("voluntary stop needs current whole-scope evidence")
+                            if waiting:
+                                stopped["systemMessage"] = waiting
+                    if reason == "delivery":
+                        queue = self.read(directory, QUEUE, limit=ready_queue.MAX_BYTES)
+                        if (not queue or queue["generation"] != generation
+                                or queue.get("delivery", {}).get("phase") != "DELIVERING"):
+                            raise HeartbeatError("delivery stop requires the current frozen queue")
+                    if reason:
+                        self.write(directory, "implement-explicit-stop.json",
+                                   {"identity": self.identity, "generation": generation, "reason": reason})
                 self.epoch(directory)
                 self.write(directory, EPOCH, {"version": 1, "identity": self.identity, "epoch": opaque()})
-                return {"status": "inactive"}
+                return stopped
 
     def acknowledge(self, generation, token, cycle_id):
         if not _token(generation) or not _token(token) or not _token(cycle_id):
@@ -959,9 +1425,11 @@ class Store:
             # Derivation scans retained history and can outlast a writer's bounded
             # lock wait. Keep that work outside both coordination locks, then
             # discard the result if either execution or its queue snapshot moved.
-            self._queue_history(queue)
+            history = self._queue_lookup(queue)
+            basis = self._current_basis(directory, queue, epoch, generation)
             debt = ready_queue.coordination_status(queue, identity=self.identity, epoch=epoch,
-                                                   generation=generation, now=self.clock())
+                                                   generation=generation, now=self.clock(), require_review=self.native_dispatch, history=history,
+                                                   gaps=frozenset(basis.get("unresolved", [])))
             with self._coordination_locks(directory) as acquired:
                 if not acquired:
                     return False
@@ -1077,7 +1545,16 @@ def _binding(entry, session, root, *, hook=False):
         raise HeartbeatError("native session mismatch")
     if resolve_root(root) != root:
         raise HeartbeatError("invalid root")
-    return Store(home, root, session)
+    return Store(home, root, session, native_dispatch=True)
+
+
+def arbiter_store(entry, payload):
+    if payload.get("hook_event_name") != "Stop" or _worker(payload):
+        return None
+    cwd = payload.get("cwd")
+    if not isinstance(cwd, str) or not Path(cwd).is_absolute():
+        raise HeartbeatError("invalid native Stop origin")
+    return _binding(entry, payload.get("session_id"), resolve_root(cwd), hook=True)
 
 
 def run_cli(argv, entry):
@@ -1093,20 +1570,21 @@ def run_cli(argv, entry):
     parser.add_argument("--cycle-id")
     parser.add_argument("--expected-revision")
     parser.add_argument("--request-file")
+    parser.add_argument("--reason", choices=("user-stop", "checkpoint", "delivery", "host-limit", "interval-change"))
     args = parser.parse_args(argv)
     try:
         flags = {key for key in ("expected_epoch", "expected_generation", "interval_minutes", "generation", "token", "cycle_id",
-                                "expected_revision", "request_file")
+                                "expected_revision", "request_file", "reason")
                  if getattr(args, key) is not None}
         allowed = {"status": set(), "start": {"expected_epoch", "expected_generation", "interval_minutes"},
-                   "review-ack": {"generation", "token", "cycle_id"}, "stop": {"generation"},
+                   "review-ack": {"generation", "token", "cycle_id"}, "stop": {"generation", "reason"},
                    "queue-status": set(), "queue-apply": {"generation", "expected_revision", "request_file"}}[args.action]
-        required = allowed - {"interval_minutes"}
+        required = allowed - {"interval_minutes", "reason"}
         if flags - allowed or not required <= flags or resolve_root(os.getcwd()) != args.origin_root:
             raise HeartbeatError("invalid action")
         if any(sum(word == flag or word.startswith(flag + "=") for word in argv) > 1 for flag in ("--origin-root", "--session-id", "--expected-epoch",
                "--expected-generation", "--interval-minutes", "--generation", "--token", "--cycle-id",
-               "--expected-revision", "--request-file")):
+               "--expected-revision", "--request-file", "--reason")):
             raise HeartbeatError("duplicate option")
         store = _binding(entry, args.session_id, args.origin_root)
         if args.action == "status":
@@ -1130,14 +1608,14 @@ def run_cli(argv, entry):
                           "revision": result["revision"], "replayed": bool(result.get("replayed")),
                           "dispatch_allowed": False}
         else:
-            result = store.invalidate(args.generation)
+            result = store.invalidate(args.generation, require_coverage=args.reason is None, reason=args.reason)
         print(json.dumps(result, sort_keys=True))
         return 0
     except QueuePrepublicationError as exc:
         # A matching error string outside the proven phase remains uncertain.
         # Never reflect unknown exception content, even for this internal type.
         reason = str(exc)
-        if reason in {*_QUEUE_REJECTIONS.values(), "queue_busy"}:
+        if reason in {*_QUEUE_REJECTIONS.values(), "queue_busy", "design_review_required"}:
             print(json.dumps({"status": "rejected", "reason": reason,
                               "dispatch_allowed": False}, sort_keys=True))
         else:
@@ -1181,7 +1659,7 @@ def run_hook(entry):
             return 0
         payload = _decode(raw)
         event = payload.get("hook_event_name")
-        if not isinstance(event, str) or _worker(payload) or event not in {"PostToolUse", "Interrupt", "Stop", "SessionEnd", "SessionStart"}:
+        if not isinstance(event, str) or _worker(payload) or event not in {"PostToolUse", "Interrupt", "SessionEnd", "SessionStart"}:
             return 0
         if event == "SessionStart" and payload.get("source") not in ("startup", "resume"):
             return 0
@@ -1195,6 +1673,6 @@ def run_hook(entry):
         else:
             store.invalidate()
     except (OSError, ValueError):
-        if event in {"Interrupt", "Stop", "SessionEnd", "SessionStart"}:
+        if event in {"Interrupt", "SessionEnd", "SessionStart"}:
             print(json.dumps({"systemMessage": "Implement heartbeat invalidation unconfirmed; reconcile before continuation."}))
     return 0

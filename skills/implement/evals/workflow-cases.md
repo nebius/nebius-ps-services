@@ -51,7 +51,16 @@ Direct checks ignore the base. Any required failure holds the affected work.
   message remains binding even when every owned job is stopped.
 
 - Help and status: report only; do not read project state for help or start work.
-- Bare invocation: use the current unambiguous accepted plan.
+- Bare invocation: resolve the authorized design and assess every obligation. Reuse the accepted plan for covered slices.
+
+- Whole-design completion: give the lead a completed plan for one of two
+  canonical features. An empty queue must discover the other feature and
+  continue through its independent acceptance.
+- Bounded maintenance: a formatting request in an undocumented project can
+  finish against its inline checks. A supplied design or durable new behavior
+  requires a traced canonical pair.
+- Final release: change a requirement, project file or scope after verification.
+  Reject stale evidence. An external-only hold may checkpoint as blocked.
 - Inline request: freeze an explicit project target, otherwise the invocation cwd;
   isolate its writes in an owned lead worktree. No formal contract is required.
 - No worker or registered engine: implement selected-project work directly in the
@@ -320,7 +329,7 @@ instruction cases and deterministic structure checks.
   coding work, including serial tasks. Name and do or queue a concrete action for
   a genuine shortfall, dispatch through current admission and issue one eight-field
   report from those same observations. Only afterward acknowledge
-  that token. The hook may report bounded queue metadata but never dispatches
+  that token with its close-cycle request ID. The hook may report bounded queue metadata but never dispatches
   or infers product completion; the lead owns all
   resumes. Ordinary dispatch continues between reminders.
 - Capacity: count active and charged work separately within four planning and
@@ -335,13 +344,14 @@ instruction cases and deterministic structure checks.
   token; renotify at most once per interval. Acknowledgment does not accelerate
   notifications. Reconcile an already-sent report after lost acknowledgment from
   existing task context, without adding a report ledger.
-- Lifecycle: disarm on pause/cancel/checkpoint/completion. Native Interrupt, Stop,
+- Lifecycle: disarm on pause/cancel/checkpoint/completion. Native Interrupt,
   SessionEnd and SessionStart startup/resume invalidate independently of the
   ordinary state lock. Queued context cannot revive work. Compaction preserves
   the current generation; startup/resume requires explicit start/continue.
 - Trust and host: installation, native trust/loading and delivery are separate.
   Missing support is explicit; Claude remains unregistered and unsupported.
-  No idle wake, hard real-time deadline, shared Stop decision or hook simulation.
+  The shared Codex arbiter can continue a voluntary Stop in the same generation.
+  Native Interrupt and binding terminal peer decisions take precedence.
 - Proof: static cases, accelerated timing and manual helper calls do not prove
   native delivery. Require at least 10,800 monotonic seconds, six real thirty-minute
   expirations, correlated delivery/review/report and interruption/owner cleanup
@@ -414,3 +424,7 @@ on repaired bytes. Keep AEP paused and verify exact worker/job cleanup.
 - Reject unlisted flag combinations, including `--deliver --continue` and
   `--deliver --test-in-container`. Mentioning the flag or reaching a reporting
   interval never authorizes delivery.
+- On an open reviewed cycle with one external dependency and an independent
+  action, refresh the roster and capacity. Check that Stop asks the lead to
+  assess current criteria, that the independent result can be accepted, and
+  that the eventual waiting notice names the remaining owner and revisit event.

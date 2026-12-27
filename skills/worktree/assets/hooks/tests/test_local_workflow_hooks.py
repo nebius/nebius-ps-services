@@ -768,7 +768,7 @@ class LocalHookTests(unittest.TestCase):
                 "--task fixture.json", "--project-scope task --include-foreign")
             discovery_payload = {**payload, "tool_input": {"command": discovery}}
             self.assertEqual(PRE.evaluate(discovery_payload), {})
-            for action in ("baseline", "deliver", "retire", "release", "restart"):
+            for action in ("baseline", "deliver", "retire", "release", "restart", "relocate", "restore-branch", "recover-paused-queue"):
                 invocation = command.replace("implement-status", "implement-" + action)
                 request = {**payload, "tool_input": {"command": invocation}}
                 self.assertEqual(PRE.evaluate(request), {})
@@ -933,6 +933,38 @@ class LocalHookTests(unittest.TestCase):
         payload = self.payload("Bash", cwd=self.project, values={"command": command})
         payload.update(session_id="fixture-native", agent_type="root")
         return helper, payload
+
+    def test_queue_status_explains_unexpected_action_option(self):
+        _, valid = self.heartbeat_fixture("queue-status")
+        self.assertEqual(PRE.evaluate(valid), {})
+        _, payload = self.heartbeat_fixture("queue-status", "--generation", "1" * 32)
+        result = PRE.evaluate(payload)
+        self.denied(result)
+        self.assertEqual(
+            result["hookSpecificOutput"]["permissionDecisionReason"],
+            "Invalid queue-status options. This read-only query takes no action options.",
+        )
+
+    def test_transaction_diagnostics_for_source_lookup_and_missing_session_help(self):
+        self.complete_root()
+        catalog = Path(PRE.__file__).resolve().parents[3]
+        helper = catalog / "commit/scripts/commit_transaction.py"
+        examples = [
+            (f"rg -n 'implement-status|implement-register' {helper} | head -10",
+             "Implement could not verify a direct transaction or a supported source read. "
+             "This tool call was denied before execution."),
+            (f"python3 -B {helper} implement-status --help",
+             "Implement could not identify a unique session selector for this transaction call. "
+             "Help requests are checked too."),
+        ]
+        with mock.patch.object(sys.modules["agent_runtime"], "installed_skills_dir", return_value=catalog):
+            for command, expected in examples:
+                with self.subTest(expected=expected):
+                    payload = self.payload("Bash", cwd=self.project, values={"command": command})
+                    payload.update(session_id="fixture-native", agent_type="root")
+                    result = PRE.evaluate(payload)
+                    self.denied(result)
+                    self.assertEqual(result["hookSpecificOutput"]["permissionDecisionReason"], expected)
 
     def queue_request_fixture(self):
         checkpoint = self.checkpoint_fixture()
@@ -1631,7 +1663,7 @@ PY
         target = self.checkpoint_fixture()
         # Classification only: this unsupported writer is never executed.
         cases = (
-            ("commit_transaction.py implement-status", "Implement transaction commands must be direct and unambiguous."),
+            ("commit_transaction.py implement-status", "Implement could not verify a direct transaction or a supported source read. This tool call was denied before execution."),
             ("implement_dispatch_heartbeat.py status", "Implement heartbeat requires one direct command without shell composition, expansion, or redirection. Capture the tool result instead. Inline code mentioning the helper cannot be proven data-only. For source hashes, use /usr/bin/shasum -a 256 -- <literal-path>; prepare data separately."),
         )
         for literal, reason in cases:

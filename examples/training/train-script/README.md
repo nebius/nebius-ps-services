@@ -5,10 +5,21 @@ PyTorch, locally or across Slurm GPU nodes.
 It does not implement causal-language-model training or model sharding.
 
 Python **3.14** is required. The current locked stack uses PyTorch 2.15,
-Transformers 5.24 and Datasets 5.2. Models must fit on each worker's device.
+Transformers 5.25 and Datasets 5.2. Models must fit on each worker's device.
 Linux is the Slurm target; macOS supports explicit CPU validation.
 
 ## First local run
+
+Both `cpu` and `ml` use TensorBoard. The uv lock builds its Pillow dependency
+from the SHA-256-pinned [upstream ImageMath fix](https://github.com/python-pillow/Pillow/pull/10641)
+until a patched release is available. Use the locked environment to get this fix.
+
+Build prerequisites include a C compiler, Python development headers, libjpeg
+and zlib development headers. On Debian or Ubuntu, use `build-essential`,
+`libjpeg-dev`, `zlib1g-dev` and headers matching the selected Python. On macOS,
+use Xcode Command Line Tools and Homebrew `jpeg-turbo`. If the compiler cannot
+find JPEG, set `CPPFLAGS` and `LDFLAGS` to include its header and library paths.
+See [Pillow build instructions](https://pillow.readthedocs.io/en/stable/installation/building-from-source.html).
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run
 these commands from this directory. Setup never runs sudo or installs OS packages.
@@ -119,7 +130,8 @@ uv run --locked --extra ml nebius-train-script train --config config.yaml --resu
 
 Resume restores the last complete epoch, optimizer, scheduler, AMP scaler and
 per-rank random states. It checks configuration, dependency versions and input
-hashes. Work after the last checkpoint is replayed. Completed runs are not
+hashes. To resume an older run, use its original lockfile and training extra.
+Work after the last checkpoint is replayed. Completed runs are not
 resumed. Checkpoints are always retained; remove your own outputs deliberately
 when they are no longer needed. Inputs and run directories must be trusted,
 immutable during a run, and protected from concurrent writers.
