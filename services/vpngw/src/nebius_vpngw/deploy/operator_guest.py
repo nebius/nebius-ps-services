@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import ctypes
 import fcntl
+import grp
 import hashlib
 import json
 import os
@@ -631,6 +632,18 @@ def main() -> None:
         ):
             raise ValueError("Unsafe guest access lock")
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if request["action"].endswith("-replacement") or request.get("replacement") is True:
+            try:
+                name = grp.getgrgid(account["gid"]).gr_name
+                if (
+                    not re.fullmatch(r"[a-z_][a-z0-9_-]{0,63}", name)
+                    or (name == "root") != (account["gid"] == 0)
+                    or grp.getgrnam(name).gr_gid != account["gid"]
+                ):
+                    raise ValueError("Invalid management group binding")
+            except KeyError:
+                raise ValueError("Missing management group binding") from None
+            account["group"] = name
         if request["action"].endswith("-replacement"):
             result = replacement_access(account, compute_id, request)
         elif (ROOT / "replacement.json").exists():

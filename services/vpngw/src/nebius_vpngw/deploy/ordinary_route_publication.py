@@ -236,11 +236,14 @@ class Publication:
                 retirement is None
                 or not self.journal.retirement_completed(retirement["proof"])
                 or self.instance.hostname not in retirement["proof"]["route_authority"]
-                or self.predecessor != transferred_snapshot(retirement["proof"], self.instance.hostname)
+                or self.predecessor
+                != transferred_snapshot(retirement["proof"], self.instance.hostname)
                 or self.journal.state["bindings"].get(RESERVATION) != self.desired
             ):
                 raise RuntimeError("Route reservation lacks a settled, approved predecessor")
-            current = self.transport.supersede_reservation(previous["holder"], self.holder, self.predecessor)
+            current = self.transport.supersede_reservation(
+                previous["holder"], self.holder, self.predecessor
+            )
         else:
             current = self.transport.reserve(self.holder, self.predecessor)
         if self.predecessor["authority"] and self.predecessor["authority"]["writer"] == "runtime":
@@ -350,9 +353,13 @@ class Publication:
             if self.runtime_enabled:
                 # The binding the runtime owner verifies every tick: observed as
                 # it observes (no forced copy, its conversion rule).
-                observation = replace(
-                    routes.discovery, force_copy=False, isolate_tables=False
-                ).observe()
+                from .ordinary_route_plan import retains_detached
+
+                installed = replace(routes.discovery, force_copy=False, isolate_tables=False)
+                observation = installed.observe()
+                selected = routes.discovery.journal.transaction()
+                if selected and selected.get("plan") and retains_detached(selected["plan"]):
+                    installed.require_detached_agent()
                 # REQ-048 version skew: the runtime owner must reproduce this
                 # binding, so it must support the VPC's subnets of other projects.
                 if observation.get("cross_project_subnets"):

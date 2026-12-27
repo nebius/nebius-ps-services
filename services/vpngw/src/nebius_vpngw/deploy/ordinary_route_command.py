@@ -185,6 +185,15 @@ class PreparedRoutes:
         )
         return True
 
+    def require_detached_support(self, selected: dict | None = None) -> None:
+        if (
+            self.publication is not None
+            and ordinary_route_plan.retains_detached(self.preview if selected is None else selected)
+            and self.publication.runtime_enabled
+            and not self.publication.released()
+        ):
+            self.discovery.require_detached_agent()
+
     def require_quota(self) -> None:
         """Refuse, before approval and any effect, a plan its quota cannot hold."""
         refusal = self.quota.blocked() if self.quota is not None else None
@@ -297,6 +306,7 @@ class PreparedRoutes:
         # ``run`` gates earlier still, since it upgrades no gateway.
         if self.cross_project:
             self.discovery.require_cross_project_agents(self.cross_project)
+        self.require_detached_support()
         if self.publication is not None:
             self.publication.before_routes(self)
             journal = self.discovery.journal
@@ -323,6 +333,7 @@ class PreparedRoutes:
                     )
         else:
             selected = self.preview
+        self.require_detached_support(selected)
         admissions: dict[str, str] | None = None
 
         def admit_request(_request: Any) -> None:
@@ -582,6 +593,22 @@ def run(
             # runtime writer is reserved: this command upgrades no gateway.
             if prepared.cross_project:
                 prepared.discovery.require_cross_project_agents(prepared.cross_project)
+            prepared.require_detached_support()
+            if force_copy and rollback_dir is not None:
+                # Refuse an unsafe destination before any route or subnet changes.
+                # The writer checks it again against the post-cutover revision.
+                import os
+
+                from .operator_keys import protected_directory
+
+                protected_directory(rollback_dir)
+                if rollback_dir.stat().st_mode & 0o300 != 0o300 or not os.access(
+                    rollback_dir, os.W_OK | os.X_OK
+                ):
+                    raise ValueError("Rollback directory must be writable and searchable")
+                for record in prepared.preview["requests"].values():
+                    if record["type"] == "UpdateSubnetRequest":
+                        _rollback_payload(prepared.discovery, record, prepared.preview)
             if command.plan.effects:
                 with command_journal:
                     command.begin()
@@ -605,17 +632,57 @@ def run(
             manager.close()
 
 
+def _rollback_payload(
+    discovery: Discovery, record: dict, plan: dict, *, current_metadata: Any = None
+) -> bytes:
+    """Check JSON fidelity before cutover and again with the verified subnet revision."""
+    from google.protobuf.json_format import ParseDict  # type: ignore[import-untyped]
+    from google.protobuf.unknown_fields import UnknownFieldSet  # type: ignore[import-untyped]
+
+    from ..apply_lock import encode
+    from ..nebius.vpc import get_subnet_by_name
+    from .ordinary_route_conversion import resolve
+    from .vm_ha_cloud import clone_nebius_sdk_message
+
+    rollback = resolve(dict(record, table_source=None), plan, {})
+    if current_metadata is not None:
+        rollback.metadata = clone_nebius_sdk_message(current_metadata)
+    metadata = rollback.metadata
+    frozen = ordinary_route_plan.request_record(rollback)
+    original = frozen["request"]
+    projected = type(rollback)()
+    ParseDict(original, projected.__pb2_message__)
+    unknown = list(UnknownFieldSet(metadata.__pb2_message__))
+    # Nebius common.v1.ResourceMetadata field 9 is immutable region. The
+    # pinned SDK can't name it. Omission selects the project's default, so
+    # prove that exact lookup before omitting only this one field.
+    if len(unknown) == 1 and unknown[0].field_number == 9 and unknown[0].wire_type == 2:
+        region = discovery.local.get("region_id")
+        if not region or unknown[0].data != region.encode():
+            raise RuntimeError("Rollback subnet region differs from the configured region")
+        regional = get_subnet_by_name(
+            discovery.manager._get_client(), project_id=metadata.parent_id, name=metadata.name
+        )
+        if regional is None or regional.metadata.id != metadata.id:
+            raise RuntimeError("Rollback subnet is not in the owning project's default region")
+        # Restore just that field for the round-trip comparison. Recursively
+        # discarding unknown fields would also erase evidence of nested loss.
+        region_only = clone_nebius_sdk_message(metadata).__pb2_message__
+        for field, _ in region_only.ListFields():
+            region_only.ClearField(field.name)
+        projected.metadata.__pb2_message__.MergeFrom(region_only)
+    if ordinary_route_plan.request_record(projected)["sha256"] != frozen["sha256"]:
+        raise RuntimeError("Rollback JSON cannot preserve unknown cloud fields")
+    return encode(original)
+
+
 def _write_rollbacks(prepared: PreparedRoutes, directory: Any) -> None:
     """Exact post-cutover CAS files; never overwrite later customer subnet edits."""
     import os
     from pathlib import Path
 
-    from google.protobuf.json_format import ParseDict  # type: ignore[import-untyped]
-
-    from ..apply_lock import encode
     from .operator_keys import protected_directory
     from .ordinary_route_conversion import readback_matches, resolve
-    from .vm_ha_cloud import clone_nebius_sdk_message
 
     directory = Path(directory)
     protected_directory(directory)
@@ -630,18 +697,9 @@ def _write_rollbacks(prepared: PreparedRoutes, directory: Any) -> None:
         observed = current["subnet_resources"][request.metadata.id]
         if not readback_matches(observed, request):
             raise RuntimeError("Subnet changed before rollback guidance could be recorded")
-        rollback = resolve(dict(record, table_source=None), transaction["plan"], {})
-        rollback.metadata = clone_nebius_sdk_message(observed.metadata)
-        frozen = ordinary_route_plan.request_record(rollback)
-        original = frozen["request"]
-        projected = type(request)()
-        ParseDict(original, projected.__pb2_message__)
-        if ordinary_route_plan.request_record(projected)["sha256"] != frozen["sha256"]:
-            raise RuntimeError(
-                "Subnet cutover is verified, but rollback JSON cannot preserve unknown cloud "
-                "fields; retain the completed route journal instead of applying a lossy update"
-            )
-        payload = encode(original)
+        payload = _rollback_payload(
+            prepared.discovery, record, transaction["plan"], current_metadata=observed.metadata
+        )
         path = directory / ("rollback-" + digest(payload.hex())[:32] + ".json")
         try:
             descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)

@@ -497,6 +497,7 @@ def _subnet_network_id(subnet: Any) -> str:
 # when its route owner observes workload subnets of other projects under the
 # REQ-048 rule below. A workstation refuses to plan route effects that depend
 # on such subnets against a gateway without it (version skew).
+DETACHED_ROUTE_RECEIPTS_CAPABILITY = "ordinary-detached-route-receipts-v1"
 CROSS_PROJECT_WORKLOAD_SUBNETS_CAPABILITY = "same-tenant-workload-subnets-v1"
 
 

@@ -169,12 +169,100 @@ def installed_ha(monkeypatch):
     return state, observation, hosts, tuple(instances), context, targets
 
 
+def _promoted_owner(state, host):
+    from nebius_vpngw.agent.vm_ha.progress import TRANSFER_PROGRESS_SCHEMA
+
+    owner, peer = state.members
+    identity = {
+        **host["generation"],
+        "allocation_id": state.allocation_id,
+        "route_runtime_id": state.route_runtime_id,
+    }
+    host["checkpoint"].update(
+        ownership_incarnation=1,
+        established_ownership_context={
+            "allocation_id": state.allocation_id,
+            "owner_node_id": owner.node_id,
+            "ownership_epoch": "12",
+        },
+    )
+    host["rearm"] = {
+        "schema": "nebius-vpngw/vm-ha-rearm-checkpoint-v1",
+        "phase": "running",
+        "completed_at": 42,
+        "failure_reason": None,
+    }
+    host["transfer"] = {
+        **identity,
+        "schema": TRANSFER_PROGRESS_SCHEMA,
+        "cluster_id": state.cluster_id,
+        "candidate_node_id": owner.node_id,
+        "former_owner_node_id": peer.node_id,
+        "first_operation_id": "stop",
+        "intent": "automatic-failover",
+        "request_fingerprint": None,
+        "ownership_incarnation": 1,
+        "history": [
+            {
+                "sequence": 1,
+                "recorded_at": 10.0,
+                "action": "stop-former-owner",
+                "state": "failed",
+                "operation_id": "stop",
+                "boot_id": host["boot_id"],
+                "ownership_epoch": "11",
+                "error_type": "effect-failed",
+            }
+        ],
+    }
+    return {
+        **identity,
+        "node_id": owner.node_id,
+        "observed_owner_node_id": owner.node_id,
+        "promotion_ready": True,
+        "promotion_committed": True,
+        "state": "active",
+        "data_plane_mode": "active",
+        "ownership_epoch": "12",
+        "apply_locked": False,
+        "pending_operation_id": None,
+        "guard_boot_id": host["boot_id"],
+        "controller_ready_boot_id": host["boot_id"],
+        "rearm_phase": "running",
+        "route_reconciliation": {
+            **identity,
+            "operation_id": "reconcile",
+            "owner_node_id": owner.node_id,
+            "ownership_epoch": "12",
+            "ownership_incarnation": 1,
+        },
+    }
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "normal",
+        "promoted",
+        "pending",
+        "uncommitted",
+        "current-epoch",
+        "peer",
+        "boot",
+        "receipt",
+        "rearm",
+        "checkpoint",
+        "second-read",
+        "unfinished",
+    ],
+)
 def test_paired_ha_observation_hashes_actual_installed_renderer(
-    installed_ha, monkeypatch, tmp_path
+    installed_ha, monkeypatch, tmp_path, case
 ):
     import json
 
     from nebius_vpngw import cli, config_loader
+    from nebius_vpngw.deploy.vm_ha_prehost import validate_prehost_hosts
 
     state, observation, hosts, instances, context, targets = installed_ha
     local = {
@@ -185,11 +273,36 @@ def test_paired_ha_observation_hashes_actual_installed_renderer(
     plan = NS(vm_ha=object(), gateway_group=object(), iter_instance_configs=lambda: instances)
     observation["routes"][0].update(prefix="10.20.0.0/16", allocation_id=state.allocation_id)
     manager = NS(observe_vm_ha_migration_state=lambda *a: observation)
+    host = hosts["gateway-0"]
+    record = {}
+    if case != "normal":
+        record = _promoted_owner(state, host)
+        with pytest.raises(ValueError, match="transfer is not complete"):
+            validate_prehost_hosts(state, hosts)
+        if case == "pending":
+            record["pending_operation_id"] = "stop"
+        elif case == "uncommitted":
+            record["promotion_committed"] = False
+        elif case == "current-epoch":
+            host["transfer"]["history"][0]["ownership_epoch"] = "12"
+        elif case == "peer":
+            host["transfer"]["former_owner_node_id"] = "other"
+        elif case == "boot":
+            host["transfer"]["history"][0]["boot_id"] = "other"
+        elif case == "receipt":
+            record["route_reconciliation"]["ownership_incarnation"] = 0
+        elif case == "rearm":
+            host["rearm"] = None
+        elif case == "checkpoint":
+            host["checkpoint"]["established_ownership_context"] = None
+        elif case == "unfinished":
+            host["transfer"]["history"][0].update(state="attempting", error_type=None)
     inspected = NS(
         snapshot=NS(
             view=NS(overall="HEALTHY"),
             lifecycle_state=state,
-            authority=NS(owner_name="gateway-0", ownership_digest="a" * 64),
+            authority=NS(owner_name="gateway-0", owner_node_id="node-0", ownership_digest="a" * 64),
+            members=(NS(name="gateway-0", node_id="node-0", record=record),),
         ),
         targets=targets,
         ssh_context=context,
@@ -205,6 +318,8 @@ def test_paired_ha_observation_hashes_actual_installed_renderer(
     def remote(argv, **kwargs):
         request = json.loads(kwargs["input"])
         requests.append(request)
+        if case == "second-read":
+            record["promotion_committed"] = False
         assert request["generation"] == hosts["gateway-0"]["config_sha256"]
         assert (
             request["generation"] != hashlib.sha256(instances[0].config_yaml.encode()).hexdigest()
@@ -212,6 +327,11 @@ def test_paired_ha_observation_hashes_actual_installed_renderer(
         return NS(returncode=0, stdout=kwargs["input"])
 
     monkeypatch.setattr(readiness.subprocess, "run", remote)
+    if case not in {"normal", "promoted"}:
+        with pytest.raises(readiness.ReadinessFailure):
+            readiness._observe(tmp_path / "config.yaml")
+        assert len(requests) == (1 if case == "second-read" else 0)
+        return
     assert readiness._observe(tmp_path / "config.yaml")["connection"] == "ready"
     assert len(requests) == 1
 

@@ -351,8 +351,16 @@ def validate_prehost_cloud(
 
 
 def validate_prehost_hosts(state: VMHALifecycleState, hosts: Mapping[str, object]) -> None:
-    """Inspect installed state independently of target-generation capabilities."""
+    """Recovery requires conclusive transfer completion on both hosts."""
+    if validate_installed_hosts(state, hosts):
+        raise ValueError("VM-HA pre-host recovery transfer is not complete")
 
+
+def validate_installed_hosts(
+    state: VMHALifecycleState, hosts: Mapping[str, object]
+) -> dict[str, dict[str, Any]]:
+    """Check installed authority and return incomplete transfer displays for adjudication."""
+    incomplete = {}
     if set(hosts) != {member.instance_name for member in state.members}:
         raise ValueError("VM-HA pre-host recovery requires both pinned hosts")
     generations: set[str] = set()
@@ -432,9 +440,12 @@ def validate_prehost_hosts(state: VMHALifecycleState, hosts: Mapping[str, object
             raise ValueError("VM-HA pre-host recovery controller is not quiescent")
         progress = raw.get("transfer")
         if progress is not None:
-            latest = validate_transfer_progress(progress)["history"][-1]
+            if not isinstance(progress, Mapping):
+                raise ValueError("VM-HA transfer progress record is invalid")
+            transfer = validate_transfer_progress(progress)
+            latest = transfer["history"][-1]
             if latest["state"] != "completed" or latest["action"] != "enable-active":
-                raise ValueError("VM-HA pre-host recovery transfer is not complete")
+                incomplete[member.instance_name] = transfer
         rearm = raw.get("rearm")
         if rearm is not None and (
             not isinstance(rearm, dict)
@@ -451,6 +462,7 @@ def validate_prehost_hosts(state: VMHALifecycleState, hosts: Mapping[str, object
             raise ValueError("VM-HA pre-host recovery staged configuration observation is missing")
     if len(generations) != 1:
         raise ValueError("VM-HA pre-host recovery installed generations disagree")
+    return incomplete
 
 
 def recover_prehost(

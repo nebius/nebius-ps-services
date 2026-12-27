@@ -25,6 +25,7 @@ from .ordinary_runtime_handoff import (
     import_journal,
     same_completed_routes,
 )
+from .recovery import DeploymentPrerequisite
 from .route_manager import RouteManager
 
 RESERVED = "route-writer-reservation"
@@ -165,15 +166,21 @@ def inspect(owner: Any, members: list) -> tuple[dict | None, RouteJournal | None
         raise RuntimeError("Runtime route replacement requires exact single-member authority")
     member, link, observed = captured[0]
     original = binding.validate(observed["authority"]["binding"])
+    ledger = ObservedJournal(
+        owner.manager.project_id, owner.deployment.gateway_group.name, observed["journal"]
+    )
+    # A subnet rollback can restore its previous attachment without changing
+    # the installed writer. Detect this before reserving or stopping the source.
+    current = _bound_discovery(owner, owner.manager, ledger, original).observe_infrastructure()
+    if not _matches_scope(original, current):
+        raise DeploymentPrerequisite("replacement-route-binding-changed")
     plan = credential_plan(owner, original, lambda: link.read_credential(original))
     return {
         "predecessor": observed,
         "credentials": plan.approval_record(),
         "intent": {key: item for key, item in original.items() if key != "credentials"},
         "journal": observed["journal"],
-    }, ObservedJournal(
-        owner.manager.project_id, owner.deployment.gateway_group.name, observed["journal"]
-    )
+    }, ledger
 
 
 def holder(journal: Any) -> str:
@@ -342,8 +349,10 @@ def before_routes(owner: Any, journal: Any) -> None:
 
 
 def before_settle(owner: Any, journal: Any) -> None:
+    # Compute creates deliberately omit the private request. Cloud.settle
+    # checks their effect keys independently of the route writer's admission.
     if _scope(journal) is not None and any(
-        record["request_type"] in {"CreateRouteRequest", "DeleteRouteRequest"}
+        record.get("request_type") in {"CreateRouteRequest", "DeleteRouteRequest"}
         and record["status"] in {"intent", "accepted"}
         for record in journal.state["transaction"]["operations"].values()
     ):
@@ -367,18 +376,30 @@ def discovery(owner: Any, journal: Any, target: Any, ledger: RouteJournal) -> Di
     scope = _scope(journal)
     if scope is None:
         raise RuntimeError("Replacement has no runtime route discovery authority")
-    original = scope["intent"]
+    return _bound_discovery(
+        owner, _CandidateManager(owner.manager, target), ledger, scope["intent"]
+    )
+
+
+def _bound_discovery(owner: Any, manager: Any, ledger: RouteJournal, original: dict) -> Discovery:
     return Discovery(
-        _CandidateManager(owner.manager, target),
+        manager,
         owner.deployment,
         owner.local,
         ledger,
         RouteManager(
-            journal.project, auth_token=owner.manager.auth_token, ssh_policy=owner.ssh._ssh_policy
+            ledger.project, auth_token=owner.manager.auth_token, ssh_policy=owner.ssh._ssh_policy
         ),
         summarize=original["policy"]["summarize"],
         admitted_foreign=bound_subnets(original["infrastructure"]),
     )
+
+
+def _matches_scope(original: dict, observation: dict) -> bool:
+    before, after = original["infrastructure"], observation["infrastructure"]
+    return {k: v for k, v in before.items() if k != "gateways"} == {
+        k: v for k, v in after.items() if k != "gateways"
+    } and digest(original["policy"]) == digest(observation["policy"].mapping())
 
 
 def candidate_binding(owner: Any, journal: Any, target: Any) -> dict:
@@ -389,10 +410,7 @@ def candidate_binding(owner: Any, journal: Any, target: Any) -> dict:
     observation = discovery(
         owner, journal, target, RouteJournal(journal.project, journal.gateway)
     ).observe()
-    before, after = original["infrastructure"], observation["infrastructure"]
-    if {k: v for k, v in before.items() if k != "gateways"} != {
-        k: v for k, v in after.items() if k != "gateways"
-    } or digest(original["policy"]) != digest(observation["policy"].mapping()):
+    if not _matches_scope(original, observation):
         raise RuntimeError("Replacement route infrastructure or policy changed")
     value = binding.build(
         project=journal.project,

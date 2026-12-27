@@ -982,6 +982,50 @@ def test_each_selected_subnet_receives_its_own_complete_private_copy(copying):
     assert state.subnets["unrelated"].spec.route_table_id == "source"
 
 
+@pytest.mark.parametrize("mode", [0o500, 0o600])
+def test_swap_requires_usable_rollback_directory_before_command_begin(tmp_path, monkeypatch, mode):
+    from unittest.mock import MagicMock, Mock
+
+    from nebius_vpngw.deploy import (
+        apply_command,
+        ordinary_command,
+        ordinary_route_command,
+        ordinary_route_publication,
+        ssh_push,
+        vm_ha_lifecycle,
+        vm_manager,
+    )
+
+    journal = MagicMock()
+    journal.pending.return_value = None
+    command = Mock()
+    prepared = Mock(pending=None, cross_project=(), preview={"requests": {}})
+    monkeypatch.setattr(vm_ha_lifecycle, "VMHAApplyLock", MagicMock())
+    monkeypatch.setattr(apply_command, "CommandJournal", Mock(return_value=journal))
+    monkeypatch.setattr(vm_manager, "VMManager", Mock())
+    monkeypatch.setattr(ssh_push, "SSHPush", Mock())
+    monkeypatch.setattr(ordinary_route_publication, "inspect", Mock(return_value=None))
+    monkeypatch.setattr(ordinary_route_command, "prepare", Mock(return_value=prepared))
+    monkeypatch.setattr(ordinary_command, "inspect", Mock(return_value=command))
+    command.begin.side_effect = lambda: pytest.fail("began swap with unusable rollback directory")
+    directory = tmp_path / "rollback"
+    directory.mkdir(mode=mode)
+    try:
+        with pytest.raises(ValueError, match="Rollback directory"):
+            ordinary_route_command.run(
+                NS(project_id="project", auth_token=None, _ssh_policy=None),
+                NS(gateway_group=NS(name="gateway"), vm_ha=None, iter_instance_configs=tuple),
+                {},
+                summarize=False,
+                force_copy=True,
+                rollback_dir=directory,
+            )
+    finally:
+        directory.chmod(0o700)
+    command.begin.assert_not_called()
+    prepared.finish.assert_not_called()
+
+
 def test_rollback_file_binds_post_cutover_revision_and_preserves_original_spec(copying, tmp_path):
     import json
     import stat
@@ -1015,6 +1059,46 @@ def test_rollback_file_binds_post_cutover_revision_and_preserves_original_spec(c
     state.subnets["selected"].spec.network_id = "concurrently-changed"
     with pytest.raises(RuntimeError, match="Subnet changed"):
         _write_rollbacks(prepared, directory)
+    assert len(list(directory.glob("*.json"))) == 1
+
+
+@pytest.mark.parametrize(
+    ("default_region", "nested_unknown"), [(True, False), (False, False), (True, True)]
+)
+def test_rollback_region_requires_exact_default_subnet(
+    copying, tmp_path, monkeypatch, default_region, nested_unknown
+):
+    from nebius_vpngw.deploy.ordinary_route_command import PreparedRoutes, _write_rollbacks
+    from nebius_vpngw.deploy.ordinary_route_plan import intent
+
+    state, journal, plan, read = copying
+    execute(object(), journal, plan, approval="a" * 64, observe=read)
+    selected = state.subnets["selected"]
+    # ResourceMetadata.region as returned by VPC to the pinned SDK.
+    selected.metadata.__pb2_message__.MergeFromString(b"\x4a\x09eu-north1")
+    if nested_unknown:
+        selected.metadata.__pb2_message__.created_at.MergeFromString(b"\x98\x06\x01")
+    discovery = NS(
+        journal=journal,
+        observe=read,
+        local={"region_id": "eu-north1"},
+        manager=NS(_get_client=object),
+    )
+    prepared = PreparedRoutes(
+        discovery, intent(plan), plan, True, None, journal.transaction(), False
+    )
+    monkeypatch.setattr(
+        "nebius_vpngw.nebius.vpc.get_subnet_by_name",
+        lambda *a, **kw: selected if default_region else None,
+    )
+    directory = tmp_path / "rollback"
+    if not default_region or nested_unknown:
+        expected = "cannot preserve unknown" if nested_unknown else "default region"
+        with pytest.raises(RuntimeError, match=expected):
+            _write_rollbacks(prepared, directory)
+        assert not list(directory.glob("*.json"))
+        return
+    _write_rollbacks(prepared, directory)
     assert len(list(directory.glob("*.json"))) == 1
 
 

@@ -348,6 +348,67 @@ def inspect_for_plan(manifest: dict, **kwargs: Any) -> dict:
     return {"observation": observed, "dependency_inventory": inventory}
 
 
+def _candidate_marker(*, released: bool) -> str | None:
+    """Bind the boot fence or its release to the operator reservation."""
+    marker = Path(
+        "/etc/nebius-vpngw/replacement-released.json"
+        if released
+        else "/etc/nebius-vpngw/replacement-guard.json"
+    )
+    reservation = Path("/var/lib/nebius-vpngw/access/replacement.json")
+    for path in (marker, reservation):
+        if path.is_symlink() or not path.is_file():
+            return None
+    value = json.loads(marker.read_bytes())
+    operation = value.get("operation") if isinstance(value, dict) else None
+    if (
+        not isinstance(operation, str)
+        or not re.fullmatch(r"[a-f0-9]{32,64}", operation)
+        or value != {"operation": operation}
+        or json.loads(reservation.read_bytes()) != value
+    ):
+        return None
+    return operation
+
+
+def _passive_operation(manifest: dict) -> str | None:
+    """A guarded package install owns no route envelope until activation."""
+    if _candidate_marker(released=False) is None:
+        return None
+    pending = migration.pending()
+    if not pending or not _owned_resume(manifest, pending):
+        return None
+    return pending["operation"]
+
+
+def _candidate_route_plan(current: dict, manifest: dict, request_id: str) -> Any:
+    observed = current["route_ownership"]
+    plan = routes.RouteRetirementPlan.build(observed, manifest["route_projection"])
+    if plan.payload == manifest["route_plan"]:
+        return plan
+    # A passive stage publishes the resolved config before it can run the
+    # agent. Prove that publication is the only change to the approved input.
+    pending = current.get("runtime_pending")
+    if (
+        pending
+        and pending["operation"] == request_id
+        and pending["manifest"] == manifest
+        and current["config_sha256"] == manifest["config_sha256"]
+        and observed["status"] == "missing"
+        and observed["configured"]
+        and observed["current"] == manifest["route_projection"]
+        and not plan.retirement
+        and not plan.payload["obligations"]
+        and (_candidate_marker(released=False) or _candidate_marker(released=True))
+    ):
+        before = routes.RouteRetirementPlan.build(
+            dict(observed, configured=False, current=[]), manifest["route_projection"]
+        )
+        if before.payload == manifest["route_plan"]:
+            return before
+    raise RuntimeError("route_plan_changed")
+
+
 def _inspect_once(
     manifest: dict[str, Any],
     *,
@@ -440,6 +501,7 @@ def _inspect_once(
                 boot,
                 proof=CONFIG.parent / "ordinary-verification.json",
                 future=manifest["route_projection"],
+                passive_operation=_passive_operation(manifest),
             )
     # This read-only projection preserves the caller's approved closure before a
     # guest transaction exists. Execution still proves the original predecessor
@@ -744,18 +806,14 @@ def execute(request: dict[str, Any]) -> dict[str, Any]:
             if "predecessors" in item and current["assets"].get(path) not in item["predecessors"]:
                 raise RuntimeError("ordinary_asset_conflict")
         resume = (current.get("operation") or {}).get("id") == request["request_id"]
-        if resume:
+        if resume and replacement is None:
             previous_operation = operations.Journal().read()
             envelope = routes.RouteStore().envelope(previous_operation)
             if envelope["plan"] != manifest["route_plan"]:
                 raise RuntimeError("route_plan_changed")
             route_plan = routes.RouteRetirementPlan(envelope["plan"])
         else:
-            route_plan = routes.RouteRetirementPlan.build(
-                current["route_ownership"], manifest["route_projection"]
-            )
-            if route_plan.payload != manifest["route_plan"]:
-                raise RuntimeError("route_plan_changed")
+            route_plan = _candidate_route_plan(current, manifest, request["request_id"])
         stage = "stage"
         migration.stage_payload(manifest, request, deadline=DEADLINE)
         migration.begin(manifest["runtime_plan"], request["request_id"], manifest)
@@ -796,6 +854,7 @@ def execute(request: dict[str, Any]) -> dict[str, Any]:
                     current["boot_id"],
                     proof=CONFIG.parent / "ordinary-verification.json",
                     future=manifest["route_projection"],
+                    passive_operation=_passive_operation(manifest),
                 )
                 if fresh_routes != current["route_ownership"]:
                     raise RuntimeError("route_predecessor_changed")
@@ -999,20 +1058,21 @@ def release_runtime(request: dict) -> dict:
     return {"status": "released"}
 
 
-def release_resume(manifest: dict) -> dict:
-    pending = migration.pending(manifest.get("ha_parent"))
+def _owned_resume(manifest: dict, pending: dict | None) -> bool:
     owner = operations.Journal().read()
-    return {
-        "owned_resume": bool(
-            pending
-            and owner
-            and pending["manifest"] == manifest
-            and pending["operation"] == owner["id"]
-            and owner["state"] != "complete"
-            and owner["config"] == manifest["config_sha256"]
-            and owner["artifact"] == manifest["package_identity"]
-        )
-    }
+    return bool(
+        pending
+        and owner
+        and pending["manifest"] == manifest
+        and pending["operation"] == owner["id"]
+        and owner["state"] != "complete"
+        and owner["config"] == manifest["config_sha256"]
+        and owner["artifact"] == manifest["package_identity"]
+    )
+
+
+def release_resume(manifest: dict) -> dict:
+    return {"owned_resume": _owned_resume(manifest, migration.pending(manifest.get("ha_parent")))}
 
 
 def replacement_resume(request: dict) -> dict:

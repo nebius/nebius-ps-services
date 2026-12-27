@@ -1010,6 +1010,12 @@ Make `nebius-vpngw destroy` the single idempotent teardown workflow for ordinary
 
 #### Acceptance Criteria
 
+- Include replacement-created ordinary static private allocations across
+  successive replacements even after Compute disappears. Only a connected
+  chain of exact creation receipts and fresh resource evidence may authorize
+  deletion. Verify detachment and removal of managed references before
+  deleting each private allocation. Archive authority after verified teardown.
+
 - Successful destroy retires repair and deployment authority for the deleted
   incarnation automatically, retaining evidence as history. Ordinary apply with
   the unchanged YAML creates fresh VMs without repair flags, stale-checkpoint
@@ -3650,6 +3656,14 @@ identity, customer security attachments, operator access and recoverable progres
 
 #### Acceptance Criteria
 
+- Preserve the actual primary group name and numeric identity for each
+  management account. Revalidate ownership before reservation and cutover.
+- Distinguish an unsent candidate intent from a lost response. Recover the
+  latter only through unique successful Compute API evidence matching the
+  exact approved creation, disk and allocations. Never adopt by name.
+- Freeze route consumers and verify them before fencing, every route change
+  or replay, and final verification. Stop on drift, preserving recovery state.
+
 - apply --recreate-gw stages and verifies replacements before retiring old VMs.
   Platform, effective sizing, image, disk type/block size/size changes converge;
   same-family image aging alone does not force replacement. Freeze an exact image ID.
@@ -3710,6 +3724,11 @@ Repair the twenty proven outstanding findings without undoing the prior twelve
 repairs or weakening supported configuration, authentication and HA invariants.
 
 #### Acceptance Criteria
+
+- An accepted VM creation is never submitted again. Require terminal success
+  for its exact operation and independent VM and dependency readback. When
+  direct lookup is unsupported, only matching Instance operation history can
+  establish completion. Incomplete evidence keeps recovery pending.
 
 - cli_core-02/cli_apply-02: private no-follow conditional publication with
   cooperative locking and recoverable conflicts, mode 0600 before first byte.
@@ -5387,6 +5406,11 @@ Cross-project selection is explicit opt-in. Single-project deployments retain
 their existing safe route plans and configuration fingerprints.
 
 #### Acceptance Criteria
+
+- Before placing retained rollback route receipts under an installed BGP
+  writer, prove it supports detached tables. Require an approved in-place
+  upgrade when missing. Never withdraw or rebind routes on behalf of a new,
+  unselected consumer.
 
 - `gateway_group.additional_workload_project_ids` is the only new configuration
   key. It is an optional list of distinct project IDs excluding `project_id`.

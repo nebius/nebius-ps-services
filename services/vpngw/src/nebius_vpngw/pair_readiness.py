@@ -88,10 +88,80 @@ def _native(context, instance, target, required):
     return expected
 
 
+def _superseded_stop(state, owner, host, binding, incomplete):
+    """Only a settled owner can supersede a failed stop from a prior epoch."""
+    from .checkpoint_upgrade import inspect_checkpoint
+
+    if not incomplete:
+        return None
+    if set(incomplete) != {owner}:
+        raise ValueError("Paired HA standby transfer is incomplete")
+    progress = incomplete[owner]
+    latest = progress["history"][-1]
+    checkpoint = inspect_checkpoint(host["checkpoint"])
+    established = checkpoint.established_ownership_context
+    node = host["node_id"]
+    if not (
+        progress["intent"] == "automatic-failover"
+        and latest["action"] == "stop-former-owner"
+        and latest["state"] == "failed"
+        and latest["boot_id"] == host["boot_id"]
+        and progress["candidate_node_id"] == node
+        and {node, progress["former_owner_node_id"]} == {m.node_id for m in state.members}
+        and progress["cluster_id"] == state.cluster_id
+        and progress["allocation_id"] == state.allocation_id
+        and progress["route_runtime_id"] == state.route_runtime_id
+        and progress["generation_id"] == binding.generation_id
+        and progress["digests"] == host["generation"]["digests"]
+        and progress["ownership_incarnation"] == checkpoint.ownership_incarnation
+        and checkpoint.state.value == "active"
+        and checkpoint.transfer_continuity is None
+        and established is not None
+        and established.owner_node_id == node
+        and established.allocation_id == state.allocation_id
+        and established.ownership_epoch != latest["ownership_epoch"]
+        and host.get("rearm") is not None
+    ):
+        raise ValueError("Paired HA transfer is not settled")
+    return established, checkpoint.ownership_incarnation, host["boot_id"], binding
+
+
+def _verify_promotion(snapshot, promotion):
+    """Recheck the same committed promotion on both sides of the native probe."""
+    from . import cli
+
+    if promotion is None:
+        return
+    established, incarnation, boot, binding = promotion
+    node = established.owner_node_id
+    (member,) = (m for m in snapshot.members if m.name == snapshot.authority.owner_name)
+    record = member.record
+    if not (
+        member.node_id == snapshot.authority.owner_node_id == node
+        and record
+        and record.get("node_id") == record.get("observed_owner_node_id") == node
+        and record.get("ownership_epoch") == established.ownership_epoch
+        and record.get("guard_boot_id") == record.get("controller_ready_boot_id") == boot
+        and record.get("state") == record.get("data_plane_mode") == "active"
+        and record.get("promotion_ready") is True
+        and record.get("promotion_committed") is True
+        and record.get("apply_locked") is False
+        and record.get("pending_operation_id") is None
+        and record.get("rearm_phase") == "running"
+        and cli._vm_ha_active_route_receipt_matches(
+            record,
+            active_node_id=node,
+            runtime_binding=binding,
+            expected_ownership_incarnation=incarnation,
+        )
+    ):
+        raise ValueError("Paired HA promotion is not verified")
+
+
 def _ha_instance(context, state, instances, targets, local, owner):
     """Join the desired manifests to independently validated installed authority."""
     from .deploy.ssh_push import SSHPush
-    from .deploy.vm_ha_prehost import validate_prehost_hosts
+    from .deploy.vm_ha_prehost import validate_installed_hosts
     from .schema import VMHARuntimeBinding
 
     if state.record_version != 4 or state.transaction is None:
@@ -102,7 +172,7 @@ def _ha_instance(context, state, instances, targets, local, owner):
         ).inspect_vm_ha_prehost(targets[member.instance_name], member.instance_name, local)
         for member in state.members
     }
-    validate_prehost_hosts(state, hosts)
+    incomplete = validate_installed_hosts(state, hosts)
     bindings = {
         name: VMHARuntimeBinding.model_validate(host["runtime_binding"])
         for name, host in hosts.items()
@@ -119,7 +189,7 @@ def _ha_instance(context, state, instances, targets, local, owner):
         if hashlib.sha256(raw.encode()).hexdigest() != hosts[name]["config_sha256"]:
             raise RuntimeError("Paired HA installed configuration differs from desired generation")
         rendered[name] = replace(instance, config_yaml=raw)
-    return rendered[owner]
+    return rendered[owner], _superseded_stop(state, owner, hosts[owner], binding, incomplete)
 
 
 def _admitted_foreign(authority: dict | None, ledger) -> frozenset[str] | None:
@@ -250,7 +320,7 @@ def _observe(path: Path) -> dict:
             ),
             required,
         )
-        instance = checked(
+        instance, promotion = checked(
             "pair-native",
             "installed-generation-unverified",
             _ha_instance,
@@ -261,6 +331,7 @@ def _observe(path: Path) -> dict:
             local,
             name,
         )
+        checked("pair-owner", "promotion-unverified", _verify_promotion, snapshot, promotion)
         native_proof = checked(
             "pair-native",
             "encrypted-forwarding-unverified",
@@ -284,6 +355,7 @@ def _observe(path: Path) -> dict:
             or again.snapshot.authority.ownership_digest != snapshot.authority.ownership_digest
         ):
             raise ReadinessFailure("pair-owner", "owner-changed-during-verification")
+        checked("pair-owner", "promotion-unverified", _verify_promotion, again.snapshot, promotion)
         checked(
             "pair-cloud",
             "required-route-coverage-unverified",

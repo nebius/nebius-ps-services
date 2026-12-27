@@ -98,6 +98,12 @@ class HAReplacement(OrdinaryReplacement):
         if deployment.vm_ha is None:
             raise ValueError("HA replacement requires an explicit HA deployment")
         super().__init__(manager, ssh, deployment, instances, local, vm_ha=True)
+        from . import vm_ha_package
+
+        # Use the installer's own compatibility check before reserving a
+        # source or creating a candidate, including on a different resume host.
+        for instance in instances:
+            vm_ha_package.artifact(self.wheel, instance.config_yaml)
         self.config_path = config_path
         self.store = VMHALifecycleStore(config_path)
         self.state: VMHALifecycleState | None = None
@@ -186,7 +192,7 @@ class HAReplacement(OrdinaryReplacement):
                 )
             current.append(observed)
             access, target = self.access(old.compute_id, old.instance_name)
-            keys = access.inspect(target)
+            keys = access.inspect(target, replacement=True)
             if keys.get("pending"):
                 raise RuntimeError("Complete pending operator grants before HA replacement")
             self.snapshots[old.instance_name] = keys
@@ -326,6 +332,9 @@ class HAReplacement(OrdinaryReplacement):
             True,
             owner.instance_name,
             ha,
+            route_ledger=replacement_routes.capture_ledger(
+                self.manager.project_id, self.deployment.gateway_group.name, routes
+            ),
         )
         self.validate_candidate_cloud_init(plan)
         return plan
@@ -486,7 +495,7 @@ class HAReplacement(OrdinaryReplacement):
                 try:
                     snapshot = access.inspect(target, operation=plan["operation_id"])
                 except RuntimeError:
-                    snapshot = access.inspect(target)
+                    snapshot = access.inspect(target, replacement=True)
                 if snapshot["digest"] != member["authorization_sha256"]:
                     raise RuntimeError("HA source operator authorization changed")
                 configured = Runtime(self, journal).config(
@@ -536,6 +545,9 @@ class HAReplacement(OrdinaryReplacement):
         if step == "stop-old":
             if cloud.completed("stop-old") is None:
                 self._prepared(journal)
+                replacement_routes.verify_consumers(
+                    self.sdk, journal.project, tuple(journal.state["transaction"]["plan"]["routes"])
+                )
                 Runtime(self, journal).fence_sources()
             cloud.stop(member["compute_id"], "stop-old")
             return {"compute_id": member["compute_id"], "state": "stopped"}

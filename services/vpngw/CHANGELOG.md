@@ -11,6 +11,68 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+## [nebius-vpngw-v0.9.1] - 2026-12-27
+
+### Fixed
+
+- Verify the current HA owner and route receipt before and after the forwarding
+  probe when a failed stop remains in the history of a completed automatic
+  failover. Keep recovery checks strict.
+- Verify the installed BGP writer can preserve detached route receipts before
+  a table swap, on resume and when handing back route ownership.
+- Keep exact route ownership in portable replacement bundles. Recheck subnet
+  assignments and the candidate next hop before stopping the source and
+  submitting or replaying route changes.
+- Preserve the actual SSH primary group name and ID, including when the group
+  differs from the username. Reject conflicting guest ownership.
+- Use successful per-instance operation history when direct lookup is unavailable.
+  Recover a lost private create only with matching request, VM, disk and address
+  evidence. Leave ambiguous creates pending without another submission.
+- Carry ordinary static private allocation receipts across successive replacements.
+  Verify exact detached IDs through teardown even after the VM disappears.
+- Check rollback directory access and subnet JSON before route-table swaps. Write private
+  rollback files beside relative and absolute configs, including when the
+  service reports the subnet's immutable default region.
+- Keep creation records for owned routes on fully detached rollback tables
+  so VM replacement can distinguish them from external routes. Block retirement
+  and replacement plans if an unselected subnet takes over a detached table. Require
+  `add-routes-local` if rollback leaves the BGP writer bound to the wrong table.
+- Use names for authorized keys file owners in replacement cloud-init so
+  candidates can accept the original operators' SSH keys.
+- Verify the selected HA package before creating a replacement. Keep
+  ordinary candidates passive while staging their approved configuration.
+  Resume private Compute operations without requiring a route request.
+- Recognize a detached public IP when Compute omits the interface's address
+  object. Resume from the settled detach without resubmitting it.
+- Reserve a static private next hop for ordinary replacement candidates and
+  verify it before cutover. Require the completed replacement receipts before
+  including that allocation in teardown.
+- Keep the operator roster and access lock through software repair so
+  later enrollment and replacement can verify the retained SSH keys.
+- Block `destroy` while replacement is pending so it cannot delete the
+  source and leave a running candidate outside the verified teardown.
+- Recognize detached source private IPs at teardown after HA replacement.
+  Require the matching completed lifecycle and original allocation identities.
+- Reconcile accepted HA operations with the exact cloud resource. On a
+  resumed VM creation, verify the attached disk and addresses directly
+  before recording completion.
+- Preserve the retained member's apply lock during replacement and verify the same
+  operation ID through activation and release on both members.
+- Complete package activation before unlocking an HA replacement pair so
+  the former owner can restart as a standby after promotion.
+- Scope package reservations to each member replacement so a candidate
+  cannot inherit the previous VM's package transport through its hostname.
+- Preserve verified release records during peer-rotation continuation.
+  A retry now checks which members restarted under the continuation itself.
+- Wait for a newly created pair endpoint's public address and resume from its
+  recorded allocation if publication is delayed.
+- Reject manual BGP targets without verified destination coverage before
+  suspending the working policy.
+- Let `restart-tunnel` wait up to five seconds for ordinary routing work
+  before validating the request. Keep the original restart deadline.
+- Reject unrelated migration and recovery approvals on an active HA gateway,
+  including when an ordinary apply would report no changes.
+
 ## [nebius-vpngw-v0.9.0] - 2026-12-18
 
 - Require Nebius Python SDK 0.3.101 or later in the 0.3 series so installed

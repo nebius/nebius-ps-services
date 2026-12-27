@@ -40,6 +40,28 @@ def request_record(request: Any, **scope: Any) -> dict:
     }
 
 
+def retains_detached(plan: dict) -> bool:
+    """Will the selected plan leave an owned route on a table with no consumers?"""
+    from .ordinary_route_conversion import emptied_sources
+
+    detached = emptied_sources(plan, plan.get("conversions", {}))
+    detached.update(
+        table
+        for table, state in plan.get("infrastructure", {}).get("tables", {}).items()
+        if state.get("subnets") == []
+    )
+    removed = set(plan.get("released", ())) | set(plan.get("absent", ()))
+    removed.update(
+        item["request"]["id"]
+        for item in plan.get("requests", {}).values()
+        if item["type"] == "DeleteRouteRequest"
+    )
+    return any(
+        identifier not in removed and receipt["snapshot"]["parent_id"] in detached
+        for identifier, receipt in plan.get("ownership", {}).items()
+    )
+
+
 def intent(plan: dict) -> dict:
     """The pre-activation authority; BGP selection happens only inside it."""
     result = {
@@ -173,6 +195,12 @@ def inspect(
             desired[table][destination] = index
         if identifier not in observed:
             absent.append(identifier)
+        elif table not in desired:
+            # A detached rollback table is neither live coverage nor a request
+            # to withdraw its routes. A new consumer cannot authorize retirement.
+            if infrastructure.get("tables", {}).get(table, {}).get("subnets") != []:
+                raise RuntimeError("Cannot retire routes on a table used by an unselected subnet")
+            continue
         elif not retained:
             # Ordinary previews supply no absence evidence, so only the runtime
             # owner can admit a learned-prefix withdrawal.

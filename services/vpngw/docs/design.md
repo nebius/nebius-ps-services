@@ -2149,10 +2149,17 @@ The mapped requirements, validation, and evaluation all pass.
   child paths and fails closed.
 - The current Nebius operation service may return typed `UNIMPLEMENTED` for an
   accepted operation lookup. VM-HA cloud and route effects treat only that
-  exact code as a lookup-capability boundary: they resubmit the same mutation
+  exact code as a lookup-capability boundary. Except for accepted VM
+  creation, which requires read-only operation proof, they resubmit the same mutation
   with the persisted idempotency key, require the same operation ID, and still
   prove the exact resource postcondition before completing the journaled
   effect. Other lookup failures remain fatal.
+- Persist the operation ID before waiting. For a supported lookup, verify the
+  exact operation ID, successful completion and resource ID. Reconcile the
+  resource against the approved binding and postcondition before completing
+  the effect. Delayed visibility does not authorize another submission.
+  Refuse migration or recovery approval flags on normal active convergence,
+  including when there are no changes to apply.
 - Exact typed `ALREADY_EXISTS` responses for deterministic private or public
   allocations are recoverable only through an exact-name reread and complete
   project, subnet, address, shape, state, and unattached-owner validation.
@@ -4419,7 +4426,7 @@ because its pre-apply baseline lost a reply before the candidate was deployed.
 <!-- /FEATURE: TI-DES-026 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: TI-DES-027 reqs=REQ-012,REQ-016,TI-REQ-006 status=ready delivery=implemented priority=P1 version=6 -->
+<!-- FEATURE: TI-DES-027 reqs=REQ-012,REQ-016,TI-REQ-006 status=ready delivery=implemented priority=P1 version=7 -->
 ### TI-DES-027: Identity-bound topology-aware destruction
 
 #### Requirements Covered
@@ -4434,6 +4441,12 @@ Migrated from a validated Task Implementer design record.
 
 #### Design Details
 
+Carry validated predecessor primary receipts in the existing replacement
+transaction results when the next plan replaces the same member. Recheck the
+chain on import. Include current and prior exact IDs in destroy even without
+an attached VM. Reject name reuse, drift and unexpected consumers. Retain
+the receipts through both final absence observations, then archive them.
+
 A new destruction operation is validated before corrective-release dispatch,
 following the prepared-replacement guard. Retained corrective authority is
 predecessor history, not a request to start another corrective upgrade. Exact
@@ -4445,6 +4458,15 @@ enter the same canonical destruction workflow as other approved predecessors.
 Replace the ordinary-only best-effort loop with one immutable `DestroyPlan` and ordered coordinator shared by ordinary and explicit VM-HA gateways. Every invocation holds the canonical project/gateway writer lock. Ordinary gateways persist an owner-controlled config-adjacent receipt; VM-HA gateways start a v4 `destruction` transaction and finish in the explicit `DESTROYED` state.
 
 **Authority and scope:** Resolve only configured Compute and allocation names and bind every selected cloud ID and revision before effects. VM-HA additionally requires current lifecycle bindings. Routes with HA authority labels require the complete exact label set. An unlabeled route is eligible only when its name exactly matches the canonical ordinary `vpngw-<destination>` product name and its next hop is an exact lifecycle-bound private allocation. This admits product routes surviving an ordinary-to-HA lifecycle without treating an arbitrary `vpngw-` prefix as authority. Partial/conflicting labels, noncanonical names, foreign allocations, public allocations, foreign routes, VPC/subnet/route-table containers, peer/IAM resources, local configuration, trust material, and receipts remain outside delete authority.
+
+After staged HA replacement, distinguish the new Compute-assigned primary
+from the detached static reservation under the original configured name.
+Teardown of the reservation requires a completed replacement journal with the
+same operation, approval and terminal lifecycle as the active deployment.
+Check the source lifecycle digest and match the original member, Compute,
+allocation ID, project, private subnet, static flag and absence of an owner.
+A missing receipt, changed binding or reassigned address blocks that deletion.
+This check grants no additional route ownership.
 
 **Control and failure flow:** Resolve any predecessor accepted cloud operation first. A terminal failure releases the predecessor checkpoint just like terminal success, without pretending it created or deleted a resource; an exact returned resource ID is admitted into the fresh inventory in either case, while an unreadable or nonterminal operation remains blocked. Fail closed on an unrecorded guarded effect, resource drift, same-name replacement, or new unplanned route reference. Teardown uses the immutable destroy plan itself as its approval observation and never depends on a member public address, SSH, guest service, or controller response. Current, replacement, and retired lifecycle-bound Compute IDs are independently read, name-bound, and added to the immutable plan. Already-stopped Compute is fenced; every other exact member is deleted and proved absent as the fence before managed routes are removed. Any remaining stopped Compute, boot disks, and private allocations then follow dependency order, checkpointing each accepted operation before waiting. If generic operation lookup is unsupported, the coordinator replays the same durable effect idempotency key and accepts only the same operation identity. A submit, wait, or resume exception is accepted only when a fresh exact read proves the effect postcondition. A destroy-owned operation proven terminally failed while that postcondition remains false is durably appended to the ordinary v2 receipt or to sequence-qualified VM-HA lifecycle audit bindings. The still-pending effect then derives a new deterministic attempt key; an ambiguous or in-flight operation cannot take this path. Reprove every private allocation is authoritatively detached immediately before delete submission; a foreign Compute assignment is never adopted. Typed `NOT_FOUND` is idempotent only for the exact bound identity. Closed phase-specific destroy reason codes distinguish predecessor resume, Compute fence/delete, route/disk/allocation deletion, terminal verification, authority conflict, and unexpected operation failure without rendering provider details. Two fresh agreeing absence reads precede the terminal receipt; each read also requires every retained public allocation to retain its exact identity and report stable detached ownership. A completed ordinary receipt may begin a new operation only for newly bound identities; a terminal VM-HA lifecycle may begin only a clean resource-empty provisioning successor. That successor carries the exact retained public allocation IDs as the only predecessor cloud-resource bindings, so provisioning can reprove and reuse them even when `external_ips` was omitted; every deleted cloud identity remains excluded.
 
@@ -4507,12 +4529,26 @@ The mapped requirements, validation, and evaluation all pass.
 
 #### Implementation Evidence
 
+The replacement journal carries the exact private allocation creation
+receipts through successive ordinary replacements. `replacement_primaries.py`
+checks the approval chain, candidate identity and request. `destroy.py`
+requires matching ownership and a fresh detachment check before deletion.
+It retires that authority only after teardown verifies absence.
+
 `deploy/vm_ha_lifecycle.py` dispatches an explicit new destruction operation
 before interpreting retained corrective authority. The prepared-replacement
 exclusion remains first; no lifecycle format, public interface, or cleanup
 scope changes.
 
 #### Verification Evidence
+
+Unit tests cover a third replacement, missing or contradictory receipts,
+changed labels, an attached predecessor and a vanished Compute owner.
+The tests also exercise teardown retries and retention of public addresses.
+After two live replacements of one BGP gateway, the destroy plan selected
+the three independently observed private allocation IDs. Cloud readback
+confirmed removal of all three, both owned routes, the VMs and their
+boot disks. The public address remained detached until fixture cleanup.
 
 Local regressions reproduce rejection of completed and host-only failed
 corrective predecessors before the repair, then prove exact destruction
@@ -6703,7 +6739,9 @@ and return attempts cannot extend or create a second repair budget. Sole-path
 outage may remain safely degraded. VM ownership failback remains independent.
 
 Keep FRR automatic BGP selection, native backups/imports, exact received/selected/
-advertised coverage, and connection-level export policy. Share observation and
+advertised coverage, and connection-level export policy. Before admitting a
+manual BGP target, verify the path and complete received destination coverage.
+A warm peer with no required imports cannot trigger policy suspension. Share observation and
 policy rather than duplicating health logic. Preserve the existing 30-second
 Static episode and five-second BGP repair, including the final fencing reserve,
 restart persistence, peer grace rules and former-owner-Stopped transfer checks.
@@ -8537,6 +8575,12 @@ local key paths. operator_keys, operator_guest and operator_access own encrypted
 local material, private publication, rosters, serialization and retry. The root
 --ssh-identity selector is excluded from configuration generation. Replacement
 uses the complete source authorization projection and preserves its account shell.
+Resolve root and management file owners to names for cloud-init `write_files`.
+Reject unrepresentable ownership during rendering. Verify the account's UID
+and primary group at boot before trusting the new authorization projection.
+Software repair retains the entire access directory, including the operator
+roster, in-flight reservations and lock inode, with the SSH authorization
+files they describe. Continue to reject mismatches during access inspection.
 Fresh-member admission requires resolved bootstrap authorization; an explicit
 operator selector must match that key. Ordinary creation and additions during
 HA removal check before VM/network/disk provisioning or guest teardown. Fresh HA
@@ -8557,7 +8601,7 @@ Automated enrollment against live customer VMs was not run.
 
 <!-- /FEATURE: FEAT-029 -->
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-030 reqs=REQ-031 status=ready delivery=implemented priority=P0 version=2 -->
+<!-- FEATURE: FEAT-030 reqs=REQ-031 status=ready delivery=implemented priority=P0 version=3 -->
 ### FEAT-030: Prepared and verified gateway replacement
 
 #### Requirements Covered
@@ -8571,6 +8615,22 @@ provisioning, delete-first replacement and outstanding owner-review behavior.
 
 #### Design Details
 
+Capture the source primary group by GID and verify its name in both
+directions. Bind it to replacement approval, boot and guest readback. Use
+named ownership in cloud-init. Reject UID or group conflicts before cutover.
+
+An uncertain private create uses a candidate-only lookup and the Instance
+operation list. Require exact approved metadata, disk, addresses and one
+successful create matching the recorded request digest. Keep provider
+requests in memory only. Preserve ordinary logical binding checks and wait
+for authenticated bootstrap before accepting the guest.
+
+Freeze per-table network and consumer IDs with approved routes. Recheck
+effective subnet attachments against table assignments before stopping the
+source and at every route submission, including replay. Verify again before
+retirement. Route deletion has no table assignment precondition. Require an
+exclusive maintenance window and stop on any observed drift.
+
 - apply --recreate-gw stages and verifies replacements before retiring old VMs.
   Platform, effective sizing, image, disk type/block size/size changes converge;
   same-family image aging alone does not force replacement. Freeze an exact image ID.
@@ -8583,8 +8643,25 @@ provisioning, delete-first replacement and outstanding owner-review behavior.
 - Plan one temporary candidate, disk and management public IP at a time. Create it
   with preserved groups and operator keys and a persistent passive boot guard;
   prepare without VPN initiation, forwarding, BGP export or route/election writers.
+  Verify the selected HA wheel before reserving either member. For a guarded
+  ordinary install, only its matching pending package and operation may be
+  inspected without an active route plan envelope. Accept publication of the
+  exact staged config only when the original route snapshot still matches
+  every other input. Activation owns the first route commit. Recover private
+  Compute creation through its own effect receipt without requiring a route
+  request or persisting the private payload.
 - Quiesce writers and independently prove the former Compute Stopped before moving
-  exclusive public/shared addresses. Primary private IPs may change; update only
+  exclusive public/shared addresses. After a settled public detachment,
+  including on resume, require the original NIC count and absence of each
+  optional public address object before attaching the approved allocations.
+  Reserve an ordinary candidate's primary as a dedicated private allocation
+  on its reviewed subnet. Bind the static allocation to its creation receipt,
+  candidate identity, NIC and subnet before stopping the old VM and before
+  retiring routes. A dynamic allocation cannot serve as a route next hop.
+  Destruction of a replacement-specific private allocation requires the
+  completed transaction, matching member and exact cloud creation receipt.
+  HA routes continue to use the shared allocation.
+  Primary private IPs may change. Update only
   exact approved product routes and disclose external consumers requiring attention.
 - Verify fresh pinned SSH, operator access, effective SGs, exact configuration,
   routes and tunnel/HA behavior before deleting the captured old Compute and its
@@ -8592,9 +8669,25 @@ provisioning, delete-first replacement and outstanding owner-review behavior.
 - HA replaces the observed nonowner first, commits explicit new membership,
   performs canonical fenced promotion, then replaces the former owner. Preserve
   new local mTLS identity, generation agreement and sole rearm-start ownership.
+  During activation, bind the retained member's checkpoint conversion to
+  its existing pair apply operation and cluster. Pass the same expected
+  operation ID during locked status and release verification so a foreign
+  lock cannot satisfy the check. A newly created candidate cannot inherit
+  a retained member's lock. After proving fresh peer heartbeats and locked
+  passive status on both nodes, require the artifact-bound runtime release
+  on each before the mTLS checkpoint or any unlock. This verifies the native
+  services and removes boot-specific startup inhibition before promotion
+  can reboot the former owner. On a lost reply, recheck both locked nodes
+  and repeat the idempotent runtime release. Scope both retained and candidate
+  package recovery to this member's pair apply operation. Reuse the exact
+  reservation within a retry. A later member replacement cannot consume its
+  predecessor's reservation even when the logical hostname is the same.
 - One logical-to-physical member binding drives apply/status/routes/recovery/destroy.
   A private project/gateway journal and registry retain exact operation receipts,
   candidates and checkpoints. Cloud transaction markers expose pending replacement.
+  Refuse destruction under the apply lock for a pending journal. Check the
+  logical member's cloud marker and any rename gap even without a local bundle.
+  A teardown of only the old VM cannot establish that replacement is complete.
 - apply --resume-replacement PATH accepts a matching recovery bundle after the
   former writer is quiescent. Any authorized operator may perform routine work;
   interruption recovery may require the bundle. No additional cloud state storage.
@@ -8651,6 +8744,11 @@ or live evidence gaps explicitly rather than declaring them verified.
 
 #### Implementation Evidence
 
+Replacement rechecks the actual primary group, candidate disk and addresses,
+the approved route consumers and the effective next hop. The portable
+journal retains route creation evidence across replay. A lost creation
+response requires matching successful Compute history before adoption.
+
 replacement.py and its cloud/ordinary/HA/guard/route/trust/binding adapters now
 implement staged replacement and private portable recovery. SDK requests bind
 exact bytes and stable idempotency keys; accepted operations are settled before
@@ -8661,6 +8759,18 @@ bundle. Pending logical bindings block conflicting normal operations. Boot guard
 normalize product sysctl inputs before cloud-init can transiently enable forwarding.
 
 #### Verification Evidence
+
+Focused regressions cover independent user and group names, group mismatch,
+lost responses, changed consumers, candidate drift on replay and the
+post-rollback binding check. The negative cases use isolated fixtures.
+The live BGP replacements resumed from the product recovery bundle after
+interruptions. Both completed with the public address preserved. Each
+changed both the attached and detached tables to the new private next hop,
+and both directions of workload traffic passed after each replacement.
+A staged BGP HA replacement completed after three supported resume
+commands with two new VM and disk identities. The public addresses and
+shared next hop were unchanged. FEAT-036 covers the separate readiness
+check after replacement.
 
 Local regressions reject an oversized authorization projection on a later ordinary
 member during read-only inspection and reject ordinary/HA preparation before any
@@ -8692,7 +8802,7 @@ complete cloud-init reboot trial was performed; local tests do not qualify them.
 
 <!-- /FEATURE: FEAT-030 -->
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-031 reqs=REQ-032 status=ready delivery=implemented priority=P0 version=2 -->
+<!-- FEATURE: FEAT-031 reqs=REQ-032 status=ready delivery=implemented priority=P0 version=3 -->
 ### FEAT-031: Resolve whole-source review correctness findings
 
 #### Requirements Covered
@@ -8705,6 +8815,12 @@ The accepted implementation plan supersedes the prior local-only single-key
 provisioning, delete-first replacement and outstanding owner-review behavior.
 
 #### Design Details
+
+For new provisioning and both standby recovery paths, settle accepted VM
+creation through the Instance service before checking detached prerequisites.
+On typed unsupported lookup, list all operations on the independently located
+VM and require a unique matching successful operation and resource ID. Verify
+the full approved footprint. Missing or ambiguous evidence remains pending.
 
 - cli_core-02/cli_apply-02: private no-follow conditional publication with
   cooperative locking and recoverable conflicts, mode 0600 before first byte.
@@ -8719,6 +8835,12 @@ provisioning, delete-first replacement and outstanding owner-review behavior.
   retained/private/provisioning authority before permitted network enrollment.
 - deploy_ha-01: terminalize the exact accepted cloud receipt before advancing state;
   require terminal success and resource postconditions, never blind resubmission.
+  For a pending Compute creation with a recorded operation, query its original
+  Instance service before replaying any prerequisites. Once accepted, never
+  reissue the create or require detached addresses. Match the returned VM ID
+  to the security group target and the final stable observation. Require the
+  original disk, NIC, subnet, public and private allocations and aliases
+  before completing the effect. Unverified outcomes remain pending.
 - guest_ordinary-02: every monitor mutation checks installed topology under lock;
   HA repair remains controller-owned.
 - guest_ordinary-03: encode literal UTF-8 PSKs as strongSwan 0s Base64, preserving bytes.
@@ -8776,6 +8898,11 @@ or live evidence gaps explicitly rather than declaring them verified.
 
 #### Implementation Evidence
 
+Provisioning and standby recovery use `compute_history.py` to verify an
+accepted VM creation when the Instance operation lookup is unsupported.
+They bind the exact operation to the observed VM before checking the rest
+of the deployment. A pending operation cannot trigger a second creation.
+
 Implemented the twenty approved review remediations across CLI publication, IAM
 dry-run inspection, requested-target accounting/convergence, VM diff and staged
 replacement, route copying/quota behavior, SSH trust recovery, pending cloud
@@ -8784,6 +8911,18 @@ The ordinary GCP shell helper retains each tunnel credential before creation
 and uses private descriptor-based flags instead of secret command arguments.
 
 #### Verification Evidence
+
+Unit tests exercise accepted creation with an attached public IP and
+unsupported operation lookup. They cover contradictory and incomplete
+history. The complete local unit suite passed.
+A disposable Linux runner passed all 147 native cases after fixture
+corrections. Initial provisioning and recovery were also exercised on
+paired Static and BGP deployments in both Single and HA configurations.
+For each HA configuration, both sides completed failover and failback.
+Cloud observations showed a stopped former owner during address transfer,
+and each completed transfer passed bidirectional workload probes. These
+trials establish service recovery, without measuring packet loss during
+cutover or injecting a lost Compute response.
 
 Focused causal regression suites and the complete local unit suite pass. The
 actual GCP shell entrypoint retries a simulated lost creation response without
@@ -10053,9 +10192,14 @@ effect. Only a provably unused attachment prelude can follow that successor.
 Successful peer preparation records fresh current-boot passive guards and exact
 apply locks on both members after reciprocal peer and managed-mTLS verification.
 Normal apply reviews a continuation bound to that successful preparation and
-persists its authority before proceeding through existing release gates. Changed
-artifact, intent or member identity cannot reuse it. Attachment reconciliation
-precedes peer preparation; the preparation checkpoint never claims forwarding.
+persists its authority before proceeding through existing release gates.
+Keep the preparation's verified release records immutable. If the coordinated
+continuation stops services again, use its own command history to track
+activation per member. Reconstruct the locks on retry and continue from
+the first unverified restart. Never replay a completed owner transition.
+A change to the artifact, intent or member identity invalidates the preparation.
+Attachment reconciliation precedes peer preparation. The preparation checkpoint
+never claims forwarding.
 
 For retained members, publish the preparation command before staging and bind
 its execution to the existing lifecycle. Complete it with the exact prepared
@@ -10806,7 +10950,7 @@ No live re-run of the race has been recorded.
 
 <!-- /FEATURE: FEAT-035 -->
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=implemented priority=P1 version=23 -->
+<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=implemented priority=P1 version=24 -->
 ### FEAT-036: Paired regional configuration and resumable deployment
 
 #### Requirements Covered
@@ -10868,6 +11012,9 @@ Help distinguishes the two ordinary regional YAML files (`a.config.yaml` and
 or the explicitly selected directory. Private assignment, generation and lock
 files remain part of the retained directory. Creation is offline; peer endpoint
 placeholders are resolved by pair network preparation before ordinary admission.
+A settled public allocation can still be publishing its address. Recheck the
+same approved resource and assignment within a bounded wait. On timeout,
+retain the settled receipt for resume without issuing another create.
 
 After successful pair deployment, ordinary `apply`, `apply --repair` and `status`
 accept either saved regional YAML through the existing loader and command owners.
@@ -11054,6 +11201,14 @@ SingleVM, mixed-topology and migration qualification are required in this campai
 
 #### Implementation Evidence
 
+A read-only HA readiness check can now distinguish an old failed stop
+from an unfinished transfer after automatic failover. Both pinned hosts
+must have settled controllers. The stop must match the owner, former
+owner, runtime, generation, boot and incarnation, with a different
+ownership epoch from the active checkpoint. Before and after the native
+probe, require the same committed owner and its exact route receipt.
+Recovery still requires completed transfer progress on both hosts.
+
 The pair group and subcommands distinguish regional YAML inputs from the JSON
 manifest and explain retained private files, endpoint binding, separately selected
 regional authentication and unchanged pair intent. Help and README show ordinary
@@ -11205,6 +11360,15 @@ This restores the existing prepare-before-converge contract; live paired startup
 and qualification of the changed artifact remain open.
 
 #### Verification Evidence
+
+The original observer rejected a retained stop failure after a completed
+BGP HA replacement and automatic standby restoration. The local regression
+reproduced that failure. Tests also reject pending work, foreign or
+incomplete evidence and lost promotion on the final read. From the
+completed replacement, the updated observer verified both regions without
+guest changes. Independent probes then delivered five of five packets in
+each direction between matching cloud observations. Only the observer ran
+the corrected build. Deployed agents kept the original build.
 
 The regional writer repair passes local contention regressions in both directions
 for Single/HA apply and repair, execution/settlement, read-only inspection, fresh
@@ -15377,7 +15541,7 @@ customer deployment and release publication remain outside this focused scope.
 
 <!-- /FEATURE: FEAT-049 -->
 
-<!-- FEATURE: FEAT-050 reqs=REQ-048,REQ-049 status=ready delivery=implemented priority=P1 version=5 -->
+<!-- FEATURE: FEAT-050 reqs=REQ-048,REQ-049 status=ready delivery=implemented priority=P1 version=6 -->
 ### FEAT-050: Cross-project workload subnets on one Nebius VPC read layer
 
 #### Requirements Covered
@@ -15395,6 +15559,12 @@ zone, where the VPC and route tables belong to one project and workload subnets 
 others, each gateway mode therefore fails differently.
 
 #### Design Details
+
+Require the installed ordinary BGP writer to advertise
+`ordinary-detached-route-receipts-v1` before reserving it for a command
+that retains owned routes on detached tables. Check the selected plan on
+resume and before handoff. A missing capability requires approved in-place
+upgrade. A completed handoff remains completed.
 
 The package `nebius_vpngw.nebius` owns every Nebius API call. `policy.py` holds the
 per-request timeout constants and `ReadPolicy`. `vpc.py` holds exact single-object
@@ -15486,7 +15656,17 @@ every subnet has moved); such a plan lists the source in the plan option
 `emptied_sources`, which an older release refuses to resume before any effect. The
 table is kept and routes vpngw does not own are untouched. A source that keeps
 other consumers is released as before, and `--swap-route-table`
-plans never retire because the old table stays for rollback. Redistributed routes
+plans never retire because the old table stays for rollback. Keep exact route
+creation receipts for fully detached swap tables through rollback and VM
+replacement. Release ownership when unselected consumers remain.
+Compare the installed writer's scope with current subnet assignments before
+admitting a replacement. When a rollback changes that scope, require the
+operator to reconcile it with `add-routes-local` before approving replacement.
+Check the private rollback directory beside the absolute config path and
+verify lossless JSON before cutover. Recheck the subnet revision after
+attachment. Omit the immutable region only when it matches the configured
+region and a default-region read returns the identical subnet. Reject
+other unrepresentable fields. Redistributed routes
 (`status.type == REDISTRIBUTED`, added to every table by the platform) are never
 copied or retired, and a subnet is attached to its copy only once the copy holds
 the source's redistributed routes (else `private-copy-incomplete`, nothing
@@ -15881,6 +16061,10 @@ mode, and aligned requirements, design, README and changelog.
 
 #### Implementation Evidence
 
+The installed BGP writer advertises `ordinary-detached-route-receipts-v1`.
+Route planning, resumption and publication check the installed capability
+when transferring ownership of routes on detached tables.
+
 Stages 1 to 4 are delivered. `src/nebius_vpngw/nebius/` (`vpc`, `policy`, `errors`,
 `quotas`) holds one gateway-network resolver, `VpcObservation` and `Scope`.
 Ordinary discovery, VM-HA target selection and verification, the HA table
@@ -15894,6 +16078,13 @@ moves them. VM-HA approvals bind `vm_ha_approval_view`, which leaves out the liv
 owner's BGP churn and retained-table rows.
 
 #### Verification Evidence
+
+Local tests reject an incompatible writer even when it supports
+cross-project subnets, including on resume. A live single-VM BGP pair
+passed reciprocal workload checks before a table swap, after the swap
+and after restoring the original table and refreshing its binding.
+These workloads used a separate project per gateway and local workload
+subnets. They do not exercise shared-VPC cross-project placement.
 
 A live wrong-region admission check exposed a diagnostic gap: public apply
 reported an unknown failure after refusing the configuration. Provider identity
@@ -17706,7 +17897,11 @@ nebius-vpngw restart-tunnel all --local-config-file my-config.yaml
 
 For multi-VM topologies, `restart-tunnel <name>` targets only the gateway VM(s)
 that own the named tunnel. `restart-tunnel all` still iterates over every
-gateway VM that has at least one enabled tunnel.
+gateway VM that has at least one enabled tunnel. Before admission, wait
+at most five seconds for the ordinary routing lock, capped by the remaining
+restart deadline. Recheck the pending writer and installed configuration
+under the lock before any mutation. Never retry an issued restart as part
+of lock acquisition.
 
 This manual command is supported only for ordinary gateways. Explicit VM HA
 keeps tunnel recovery controller-owned: the CLI rejects either `all` or a named

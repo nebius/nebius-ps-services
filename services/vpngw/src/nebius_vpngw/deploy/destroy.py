@@ -56,6 +56,7 @@ _DESTROY_REASON_CODES = frozenset(
         "destroy-disk-delete-failed",
         "destroy-operation-failed",
         "destroy-predecessor-resume-failed",
+        "destroy-replacement-pending",
         "destroy-route-delete-failed",
         "destroy-terminal-verification-failed",
     }
@@ -1445,6 +1446,8 @@ class NebiusDestroyBackend:
     def _get_instance_by_name(self, name: str) -> object | None:
         from nebius.api.nebius.common.v1 import GetByNameRequest  # type: ignore
 
+        from .replacement_binding import ReplacementPending, admit, admit_absence
+
         try:
             value = self._wait(
                 self.instances.get_by_name(
@@ -1454,6 +1457,10 @@ class NebiusDestroyBackend:
             )
         except Exception as error:
             if self._not_found(error):
+                try:
+                    admit_absence(self.client, self.project_id, name)
+                except ReplacementPending as pending:
+                    raise DestroyFailure("destroy-replacement-pending", str(pending)) from pending
                 return None
             raise RuntimeError(f"Compute {name} could not be classified") from error
         if (
@@ -1462,6 +1469,10 @@ class NebiusDestroyBackend:
             or _resource_parent_id(value) != self.project_id
         ):
             raise RuntimeError(f"Compute {name} returned an inexact identity")
+        try:
+            admit(value, name)
+        except ReplacementPending as pending:
+            raise DestroyFailure("destroy-replacement-pending", str(pending)) from pending
         return value
 
     def _get_instance_by_id(self, resource_id: str) -> object | None:
@@ -1866,6 +1877,20 @@ class NebiusDestroyBackend:
         allocations: dict[str, DestroyResource] = {}
         public: dict[str, DestroyResource] = {}
         blockers: list[str] = []
+        from . import replacement_primaries
+
+        primaries: dict[str, dict] = {}
+        if not ha:
+            try:
+                primaries = replacement_primaries.inventory(self.project_id, self.spec.name)
+            except (KeyError, TypeError, ValueError):
+                blockers.append("incomplete ordinary replacement allocation receipts")
+            for primary in primaries.values():
+                if primary["name"] in allocation_names or primary["logical"] not in compute_names:
+                    blockers.append("replacement primary scope conflicts with the destroy plan")
+                if primary["current"]:
+                    expected_compute_ids[primary["logical"]] = primary["compute_id"]
+        attached: dict[str, t.Any] = {}
 
         for name in compute_names:
             instance = self._get_instance_by_name(name)
@@ -1883,7 +1908,7 @@ class NebiusDestroyBackend:
                     blockers.append(f"VM-HA Compute identity changed for {name}")
                     continue
             elif expected_id and actual_id != expected_id:
-                blockers.append(f"VM-HA Compute identity changed for {name}")
+                blockers.append(f"Compute identity changed for {name}")
                 continue
             compute.append(
                 DestroyResource("compute", name, actual_id, _resource_revision(instance))
@@ -1916,7 +1941,18 @@ class NebiusDestroyBackend:
                 else:
                     expected_allocation_id = expected_allocation_ids.get(resource.name, "")
                     if resource.name not in allocation_names:
-                        blockers.append(f"unconfigured private allocation is attached to {name}")
+                        receipt = primaries.get(resource.name)
+                        if (
+                            receipt is None
+                            or receipt["allocation_id"] != allocation_id
+                            or allocation_kind != "primary:" + receipt["nic"]
+                            or name != receipt["logical"]
+                        ):
+                            blockers.append(
+                                f"unconfigured private allocation is attached to {name}"
+                            )
+                        else:
+                            attached[resource.name] = instance
                         continue
                     if (
                         ha
@@ -2013,6 +2049,30 @@ class NebiusDestroyBackend:
                     DestroyResource("disk", actual_name, actual_id, _resource_revision(disk))
                 )
 
+        for name, receipt in primaries.items():
+            identifier = receipt["allocation_id"]
+            by_id = self._get_allocation_by_id(identifier)
+            by_name = self._get_allocation_by_name(name)
+            if by_id is None and by_name is None and name not in attached:
+                continue
+            if (
+                by_id is None
+                or by_name is None
+                or _resource_id(by_name) != identifier
+                or self._allocation_shape(by_id) != "private"
+            ):
+                blockers.append(f"replacement primary identity changed for {name}")
+                continue
+            try:
+                replacement_primaries.verify(receipt, by_id, attached.get(name))
+                replacement_primaries.verify(receipt, by_name, attached.get(name))
+            except (AttributeError, RuntimeError, ValueError):
+                blockers.append(f"replacement primary ownership changed for {name}")
+                continue
+            allocations[identifier] = DestroyResource(
+                "allocation", name, identifier, _resource_revision(by_id)
+            )
+
         for name in sorted(allocation_names):
             allocation = self._get_allocation_by_name(name)
             expected_id = expected_allocation_ids.get(name, "")
@@ -2028,8 +2088,11 @@ class NebiusDestroyBackend:
                 blockers.append(f"unbound VM-HA allocation occupies {name}")
                 continue
             if expected_id and actual_id != expected_id:
-                blockers.append(f"VM-HA allocation identity changed for {name}")
-                continue
+                from .replacement_binding import owns_retired_ha_primary
+
+                if not owns_retired_ha_primary(self.lifecycle_state, allocation):
+                    blockers.append(f"VM-HA allocation identity changed for {name}")
+                    continue
             allocations[actual_id] = DestroyResource(
                 "allocation", name, actual_id, _resource_revision(allocation)
             )
@@ -2102,7 +2165,7 @@ class NebiusDestroyBackend:
             config_digest=config_digest,
             expected_compute_names=compute_names,
             expected_disk_names=tuple(sorted(expected_disk_names)),
-            expected_allocation_names=tuple(sorted(allocation_names)),
+            expected_allocation_names=tuple(sorted(allocation_names | primaries.keys())),
             compute=tuple(sorted(compute, key=lambda item: (item.name, item.resource_id))),
             disks=tuple(sorted(disks, key=lambda item: (item.name, item.resource_id))),
             allocations=tuple(
@@ -2162,7 +2225,8 @@ class NebiusDestroyBackend:
         if consumers != set(table.status.assignment.subnets):
             raise RuntimeError("Destroy route table assignments are unsettled")
         verify_workload_tenants(
-            self.client, self.project_id,
+            self.client,
+            self.project_id,
             (subnet for subnet in observation.subnets if subnet.metadata.id in consumers),
             policy=policy,
         )
@@ -2206,6 +2270,23 @@ class NebiusDestroyBackend:
     def preflight(self, plan: DestroyPlan, *, require_revisions: bool = False) -> None:
         if plan.project_id != self.project_id or plan.gateway_name != self.spec.name:
             raise RuntimeError("Destroy plan scope changed")
+        if plan.topology == "ordinary":
+            from . import replacement_primaries
+
+            primaries = replacement_primaries.inventory(self.project_id, self.spec.name)
+            if not primaries.keys() <= set(plan.expected_allocation_names):
+                raise RuntimeError("Replacement primary authority changed after destroy planning")
+            for name, item in primaries.items():
+                primary = self._get_allocation_by_id(item["allocation_id"])
+                if primary is None:
+                    continue
+                if not any(
+                    r.name == name and r.resource_id == item["allocation_id"]
+                    for r in plan.allocations
+                ):
+                    raise RuntimeError("An unplanned replacement primary appeared")
+                instance = self._get_instance_by_name(item["logical"]) if item["current"] else None
+                replacement_primaries.verify(item, primary, instance)
         if plan.enforced_restore is not None:
             from .enforced_destroy import verify_sources
 
@@ -2291,6 +2372,17 @@ class NebiusDestroyBackend:
                 raise RuntimeError(
                     f"private allocation {resource.name} remains assigned to Compute"
                 )
+            if self.spec.vm_ha is None and not re.fullmatch(
+                rf"{re.escape(self.spec.name)}-[0-9]+-eth[0-9]+-private-ip", resource.name
+            ):
+                from . import replacement_primaries
+
+                receipt = replacement_primaries.inventory(self.project_id, self.spec.name).get(
+                    resource.name
+                )
+                if not receipt:
+                    raise RuntimeError("Replacement primary receipt is unavailable")
+                replacement_primaries.verify(receipt, observed)
         return False
 
     def submit_stop(self, resource: DestroyResource, operation_id: str) -> object | None:
@@ -2477,6 +2569,12 @@ class NebiusDestroyBackend:
 
             verify(self, plan)
         present: list[str] = []
+        if plan.topology == "ordinary":
+            from .replacement_primaries import inventory
+
+            for name, item in inventory(plan.project_id, plan.gateway_name).items():
+                if self._get_allocation_by_id(item["allocation_id"]) is not None:
+                    present.append(f"replacement allocation:{name}")
         for name in plan.expected_compute_names:
             if self._get_instance_by_name(name) is not None:
                 present.append(f"compute:{name}")
@@ -2522,6 +2620,13 @@ def execute_destroy(
     if not project_id or not spec.name:
         raise ValueError("Destroy requires exact project and gateway identities")
     with VMHAApplyLock(project_id=project_id, gateway_name=spec.name):
+        from .replacement import Journal
+
+        # A candidate can exist before the logical name moves. Destroying
+        # just the source would strand it and invalidate the recovery bundle.
+        replacement = Journal(project_id, spec.name).snapshot()
+        if replacement and (replacement.get("transaction") or {}).get("phase") == "pending":
+            raise DestroyFailure("destroy-replacement-pending", "Resume staged replacement first")
         lifecycle_store = VMHALifecycleStore(config_path)
         snapshot = lifecycle_store.read_hardened(
             expected_project_id=project_id,
@@ -2592,7 +2697,10 @@ def execute_destroy(
                     )
                 backend.preflight(plan, require_revisions=True)
                 journal = OrdinaryDestroyJournal.load_or_start(receipt_store, plan)
-            return _execute_plan(backend, journal)
+            result = _execute_plan(backend, journal)
+            if replacement and replacement.get("transaction"):
+                Journal(project_id, spec.name).retire(expected=replacement)
+            return result
 
         if lifecycle_state is None:
             plan = backend.build_plan(config_digest)

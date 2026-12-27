@@ -17,7 +17,7 @@ from .vm_ha_identity import recover_product_host_key
 
 def resolve(manager: Any, journal: Journal, scope: Any) -> Any:
     cloud = Cloud(manager._get_client(), journal)
-    cloud.settle()
+    # Trust discovery must not replay cloud effects before writer and release admission.
     transaction = journal.state["transaction"]
     observed = {}
     for index, member in enumerate(transaction["plan"]["members"]):

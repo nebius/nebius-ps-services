@@ -56,7 +56,9 @@ def test_inspection_checks_later_member_before_admitting_group(monkeypatch, tmp_
     value.wheel = tmp_path / "agent.whl"
     value.wheel.write_bytes(b"offline artifact")
     value.access = lambda _identifier, logical: (
-        SimpleNamespace(inspect=lambda _: value.snapshots[logical]),
+        SimpleNamespace(
+            inspect=lambda _, *, replacement: value.snapshots[logical] if replacement else None
+        ),
         SimpleNamespace(address="192.0.2.1", compute_id="compute-source"),
     )
     monkeypatch.setattr(
@@ -117,3 +119,13 @@ def test_prepare_revalidates_final_cloud_init_before_any_effect(monkeypatch, kin
         value.execute(state, step="prepare", effect_id="effect")
     assert cloud.mock_calls == []
     value.request.assert_not_called()
+
+
+def test_marked_source_requires_completed_predecessor_bundle():
+    from nebius_vpngw.deploy.replacement_cloud import TRANSACTION_LABEL
+    from nebius_vpngw.deploy.replacement_primaries import require_source
+
+    vm = instance()
+    vm.metadata.labels = {TRANSACTION_LABEL: "a" * 32}
+    with pytest.raises(RuntimeError, match="predecessor"):
+        require_source(None, "gateway-0", vm)

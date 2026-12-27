@@ -43,6 +43,9 @@ def render(cloud_init: str, *, operation: str, authorization: dict[str, Any]) ->
         or account["uid"] <= 0
         or type(account["gid"]) is not int
         or account["gid"] < 0
+        or not isinstance(account.get("group"), str)
+        or not re.fullmatch(r"[a-z_][a-z0-9_-]{0,63}", account["group"])
+        or (account["group"] == "root") != (account["gid"] == 0)
         or not Path(account["shell"]).is_absolute()
         or ".." in Path(account["shell"]).parts
         or not Path(account["home"]).is_absolute()
@@ -76,6 +79,7 @@ def render(cloud_init: str, *, operation: str, authorization: dict[str, Any]) ->
         {
             "name": account["username"],
             "uid": account["uid"],
+            "primary_group": account["group"],
             "homedir": account["home"],
             "shell": account["shell"],
             "lock_passwd": True,
@@ -86,17 +90,23 @@ def render(cloud_init: str, *, operation: str, authorization: dict[str, Any]) ->
     files = [
         entry for entry in document.get("write_files", []) if entry["path"] not in captured_paths
     ]
+    # cloud-init write_files resolves names with getpwnam/getgrnam. Numeric
+    # strings fail that lookup and leave the guarded candidate inaccessible.
+    owners = {account["uid"]: account["username"], 0: "root"}
+    groups = {account["gid"]: account["group"], 0: "root"}
     for path, item in authorization["files"].items():
         if item is None:
             continue
         if not Path(path).is_relative_to(Path(account["home"])):
             raise ValueError("Authorization projection is outside the management home")
+        if item["uid"] not in owners or item["gid"] not in groups:
+            raise ValueError("Replacement cannot reproduce authorization file ownership")
         files.append(
             {
                 "path": path,
                 "content": item["content"],
                 "permissions": f"{item['mode']:04o}",
-                "owner": f"{item['uid']}:{item['gid']}",
+                "owner": f"{owners[item['uid']]}:{groups[item['gid']]}",
             }
         )
     roster = {"schema": 1, "username": account["username"], "operators": authorization["operators"]}
@@ -159,8 +169,15 @@ else:
     subprocess.run(["systemctl","daemon-reload"],check=True)
     subprocess.run(["sysctl","-w","net.ipv4.ip_forward=0","net.ipv6.conf.all.forwarding=0"],check=True)
     try: group=grp.getgrgid(account["gid"])
-    except KeyError:
-        subprocess.run(["groupadd","--gid",str(account["gid"]),account["username"]],check=True)
+    except KeyError: group=None
+    try: named=grp.getgrnam(account["group"])
+    except KeyError: named=None
+    if group is None and named is None:
+        subprocess.run(["groupadd","--gid",str(account["gid"]),account["group"]],check=True)
+        group=grp.getgrgid(account["gid"])
+        named=grp.getgrnam(account["group"])
+    if group is None or named is None or group.gr_name != account["group"] or named.gr_gid != account["gid"]:
+        raise SystemExit("replacement management group differs from source")
     try: user=pwd.getpwnam(account["username"])
     except KeyError:
         subprocess.run(["useradd","--uid",str(account["uid"]),"--gid",str(account["gid"]),"--home-dir",account["home"],"--create-home","--shell",account["shell"],account["username"]],check=True)

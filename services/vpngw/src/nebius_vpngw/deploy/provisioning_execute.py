@@ -6,6 +6,7 @@ creation ownership from a name, clear uncertain operations, or activate guests.
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -57,6 +58,27 @@ def _effects(sdk, journal, command, plan, approved_bootstrap, key):
         authority=lambda: _parent(command, plan, key),
         approved_bootstrap=approved_bootstrap,
     )
+
+
+def _read_created(sdk: Any, kind: str, identifier: str, request: Any, *, endpoint: bool) -> Any:
+    """Compute needs the allocation ID. Pair binding also needs its public address."""
+    for attempt in range(4):
+        resource = read(sdk, kind, identifier)
+        if not matches(resource, request):
+            raise RuntimeError("Created resource differs from its approved request")
+        if not endpoint or kind != "allocation" or resource.spec.ipv4_public is None:
+            return resource
+        state = resource.status.state.name
+        if state not in {"CREATING", "ALLOCATED"}:
+            return resource  # Assignment policy rejects unexpected states.
+        if state == "ALLOCATED" and resource.status.details.allocated_cidr:
+            return resource
+        if resource.status.assignment.__pb2_message__.ByteSize():
+            raise RuntimeError("Pending public allocation has an unexpected assignment")
+        if attempt < 3:
+            time.sleep(1)
+    # Preserve the settled receipt. A missing address is not predecessor drift.
+    raise TimeoutError("Public allocation is not ready. Resume the approved operation.")
 
 
 def resource_effects(
@@ -141,9 +163,13 @@ def resource_effects(
             else:
                 creations.append((kind, record, request))
                 if record["status"] == "settled":
-                    resource = read(sdk, kind, record["resource_id"])
-                    if not matches(resource, request):
-                        raise RuntimeError("Created resource differs from its approved request")
+                    resource = _read_created(
+                        sdk,
+                        kind,
+                        record["resource_id"],
+                        request,
+                        endpoint=allocation_policy is not None,
+                    )
                     if kind == "allocation":
                         allocation_admission(resource)
         for identifier, expected in plan["observed"].items():

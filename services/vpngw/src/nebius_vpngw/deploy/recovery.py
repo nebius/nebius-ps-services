@@ -73,6 +73,12 @@ class CrossProjectAgentRequired(DiagnosticFailure):
     first = Failure("ordinary-route-execute", "cross-project-agent-required")
 
 
+class DetachedRouteAgentRequired(DiagnosticFailure):
+    """An installed route writer cannot retain detached rollback receipts."""
+
+    first = Failure("ordinary-route-execute", "detached-route-agent-required")
+
+
 class RuntimeRoutesPending(DiagnosticFailure):
     """The single gateway's route agent has a cloud route change it has not finished.
 
@@ -195,6 +201,7 @@ class DeploymentPrerequisite(DiagnosticFailure):
         if code not in {
             "attached-boot-disk-unavailable",
             "gateway-targets-incomplete",
+            "replacement-route-binding-changed",
             "ha-removal-required",
             "approval-required",
         }:
@@ -1046,6 +1053,12 @@ CAUSES = {
         "same command. Nothing was changed.",
         "Every route table vpngw manages must belong to the gateway project.",
     ),
+    "detached-route-agent-required": (
+        "The installed BGP route writer cannot verify detached rollback tables.",
+        "Run an approved in-place apply upgrade before switching route tables. "
+        "Keep any pending command journal and resume the same command.",
+        "The writer must preserve exact route receipts on detached tables.",
+    ),
     "cross-project-agent-required": (
         "The VPC has subnets of other projects, and a gateway's installed release does "
         "not support workload subnets of other projects.",
@@ -1143,6 +1156,11 @@ CAUSES = {
         "Apply VM-HA removal separately before replacing gateway infrastructure.",
         "Review and complete the supported VM-HA removal workflow before requesting infrastructure replacement.",
         "Repair retains the existing VMs; it does not replace their infrastructure.",
+    ),
+    "replacement-route-binding-changed": (
+        "The installed route binding differs from the current VPC or routing policy.",
+        "Review the subnet attachments, run add-routes-local with the same config, then request a fresh replacement plan.",
+        "Verify the route binding before replacing the source gateway.",
     ),
     "approval-required": (
         "This plan requires its displayed exact approval option or interactive confirmation.",

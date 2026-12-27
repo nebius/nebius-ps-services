@@ -444,11 +444,13 @@ class TunnelController(Generic[AuthorityT]):
             raise RuntimeError(
                 "Static recovery budget is consumed; 60 seconds of continuous health is required"
             )
-        if (
-            policy.mode == "bgp"
-            and self.effects.observe(policy, resolved, selected=False) is not Health.HEALTHY
-        ):
-            raise RuntimeError("manual BGP target health is not proven")
+        if policy.mode == "bgp":
+            if self.effects.observe(policy, resolved, selected=False) is not Health.HEALTHY:
+                raise RuntimeError("manual BGP target health is not proven")
+            # A warm standby can establish IPsec and BGP without advertising
+            # any destinations. Keep the current policy until imports are proven.
+            if self.effects.candidate(policy, resolved) is not Health.HEALTHY:
+                raise RuntimeError("manual BGP target destination coverage is not proven")
         self._begin(
             policy,
             resolved,

@@ -344,6 +344,9 @@ def test_cloud_receipt_survives_timeout_and_settles_without_resubmission(tmp_pat
     with workflow.Journal(
         desired.project_id, desired.gateway_name, root=tmp_path / "state"
     ) as journal:
+        from nebius_vpngw.deploy import replacement_routes
+
+        monkeypatch.setattr(replacement_routes, "candidate_primary", lambda *_: "primary")
         journal.start(desired, workflow.digest(desired.mapping()))
         bundle = tmp_path / "before-accepted-effect.json"
         bundle.write_bytes(journal.path.read_bytes())
@@ -426,6 +429,7 @@ def test_candidate_preserves_implicit_default_without_pinning_it(tmp_path, monke
             logical="gateway-test-0",
             disk_id="disk-candidate",
             public_allocation="allocation-temp",
+            private_allocation="allocation-primary",
             desired={"platform": "cpu-d3", "preset": "4vcpu-16gb"},
             security_groups=groups,
             cloud_init="#cloud-config\n",
@@ -435,5 +439,6 @@ def test_candidate_preserves_implicit_default_without_pinning_it(tmp_path, monke
     assert nic.subnet_id == "subnet-captured"
     assert [group.id for group in nic.security_groups] == []
     assert nic.public_ip_address.allocation_id == "allocation-temp"
+    assert nic.ip_address.allocation_id == "allocation-primary"
     assert checked[0][0].create_ids == ()
     assert checked[0][0].effective_ids == ("sg-original-default",)

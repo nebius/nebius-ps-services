@@ -17,12 +17,11 @@ from nebius_vpngw.deploy.apply_plan import CommandPlan, Effect
 @pytest.fixture
 def public_replacement(tmp_path, monkeypatch):
     desired = plan()
-    child_type = replacement.Journal
-    parent_type = apply_command.CommandJournal
-    child = child_type(desired.project_id, desired.gateway_name, root=tmp_path / "child")
-    parent = parent_type(desired.project_id, desired.gateway_name, root=tmp_path / "parent")
-    monkeypatch.setattr(replacement, "Journal", lambda *args, **kwargs: child)
-    monkeypatch.setattr(apply_command, "CommandJournal", lambda *args, **kwargs: parent)
+    # Exercise the real store paths without exporting a fake Journal class
+    # to modules imported during approval or bundle validation.
+    monkeypatch.setenv("HOME", str(tmp_path))
+    child = replacement.Journal(desired.project_id, desired.gateway_name)
+    parent = apply_command.CommandJournal(desired.project_id, desired.gateway_name)
     monkeypatch.setattr(
         security_group_apply, "AttachmentJournal", lambda *args: NS(pending=lambda: None)
     )

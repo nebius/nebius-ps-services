@@ -443,7 +443,9 @@ FRR packages behind an `apt-get purge` simulation that aborts on any removal
 outside that set (shared infrastructure such as nftables and the Python
 packaging tools is reinstalled, never removed), replaces the product Python
 distribution, and reinstalls configuration, certificates and operational state
-from scratch. Repair archives and payloads are retained for the current and one
+from scratch. Repair keeps the operator roster, enrollment records and access
+lock alongside the retained SSH authorization. Repair archives and payloads
+are retained for the current and one
 previous operation only, and each member's verified release is recorded in the
 lifecycle. It asks
 `Continue with software repair? [y/N]:`; answering Yes starts repair in the same
@@ -1114,9 +1116,29 @@ table with no consumers, vpngw retires the routes it owns there (reason
 untouched, and a source that other subnets still use is only released.
 Redistributed routes, which the platform adds to every table, are never copied or
 retired; a subnet is attached to its copy only once the copy holds them.
-`add-routes-local --swap-route-table` uses this same transaction and writes private
-rollback files bound to the verified subnet revision. A later subnet change
-invalidates those rollback requests. `--summarize` uses exact prefix unions through
+`add-routes-local --swap-route-table` checks that the operator can write to and
+traverse the private rollback directory and that the subnet can be represented
+in JSON before cutover. Relative and absolute config paths
+both place private rollback files in `.nebius-vpngw-rollbacks/` beside the config.
+Each file targets the verified subnet revision. A later subnet change invalidates
+the request. When all consumers move, the gateway retains its exact route creation
+records for the detached table so replacement can still identify those routes.
+If an unselected subnet starts using the detached table, route reconciliation
+and VM replacement planning stop. Check the subnet assignments before retrying.
+
+For single-VM BGP, upgrade the gateway with an approved in-place `apply` before
+swapping tables. The installed route writer must advertise
+`ordinary-detached-route-receipts-v1` when it will inherit routes on a detached
+table. This also applies when refreshing the binding after rollback. If a prior
+command is already pending, preserve its journal and recover it with the original
+approved package before starting a different command.
+
+After restoring a subnet with a rollback file, run
+`nebius-vpngw add-routes-local -c gateway.config.yaml` to refresh the running
+BGP gateway's route binding. Then preview `apply --recreate-gw`. Replacement
+stops before creating a candidate if the binding still references the other table.
+
+`--summarize` uses exact prefix unions through
 the same gateway and verifies summary coverage before retiring working specifics.
 
 #### Workload subnets in other projects (landing zones)
@@ -1609,6 +1631,10 @@ Open any ports and protocols required by your application on your network so tra
 For example, if you want to test connectivity with `ping`, create an ingress firewall rule for the `icmp` protocol that allows traffic from the source `local_prefixes` (the Nebius source subnets) to your network.
 
 ### 8. Optional: manual failover/failback (BGP active/passive)
+
+Manual selection requires a healthy path that receives every required prefix.
+A BGP session to a warm peer can be established while the peer advertises no
+workload routes. Check `list-routes-remote` before requesting a switch.
 
 ```bash
 nebius-vpngw failover tunnel tunnel-2 --local-config-file my-vpn.config.yaml
@@ -3443,8 +3469,10 @@ For retained pairs, its outer command completes with a prepared receipt while
 both members stay fenced. Repeating preparation verifies installed parity and
 fresh guards without restarting services or changing the journals. Drift or
 unknown evidence blocks that no-op. The subsequent normal apply reviews a new
-command and binds its continuation to the original preparation before effects;
-interruption resumes that same authority. Reconcile Security Group attachment
+command and binds its continuation to the original preparation before effects.
+It keeps the original release records and tracks service restarts separately.
+After interruption, retry normal apply with that same configuration to finish
+the remaining restarts and verify both members. Reconcile Security Group attachment
 changes before starting peer preparation.
 
 ```bash
@@ -4010,6 +4038,10 @@ Workload prefixes and public endpoints must remain disjoint. Each side is still
 managed by its own project/gateway deployment owner. If both sides use one
 project, their gateway subnet names must also differ.
 
+If an allocation is still being prepared when its create operation finishes,
+the command checks the same allocation for its public address. If that check
+times out, keep the pair directory and rerun the same command to resume.
+
 The offline wizard asks shared routing and VM defaults once, then each region's
 project, optional CLI profile, network/subnet, workload prefixes and explicit
 Single-VM or VM-HA choice. All four Single/HA orientations work with BGP or Static
@@ -4088,6 +4120,11 @@ retained VMs/disks and can interrupt VPN traffic; the peer's runtime may react.
 VM-HA repair recreates managed node certificates and runtime state while keeping
 the saved regional YAML unchanged.
 Readiness still depends on actual observations and, where required, peer availability.
+After automatic HA failover, a failed stop shown for the previous ownership
+epoch can remain in the progress history. Pair readiness checks the current
+owner, committed promotion, restored standby and route receipt again after
+the encrypted forwarding probe. Pending controller work still blocks readiness.
+Recovery and upgrades continue to require completed transfer evidence.
 HA progress and recovery output distinguish initial health-check failures from
 failures after deployment effects may have started.
 An interrupted regional repair resumes with the same `apply --repair -c ...` command.
@@ -4513,6 +4550,11 @@ nebius-vpngw failover tunnel gcp-ha-tunnel-2 --local-config-file <file>
 nebius-vpngw failback tunnel --local-config-file <file>
 nebius-vpngw failback tunnel gcp-ha-tunnel-1 --local-config-file <file>
 ```
+
+`restart-tunnel` waits up to five seconds for the ordinary routing lock
+within its existing deadline. It rechecks the installed configuration under
+that lock before unloading any tunnel. If the lock stays busy, no restart
+begins. Check gateway status before retrying an unverified result.
 
 `failover tunnel [TUNNEL_NAME]` and `failback tunnel [TUNNEL_NAME]` select a
 connection's path on a Single-VM gateway or the current HA owner in Static or BGP
@@ -5349,17 +5391,49 @@ and size. A newer image within the configured family alone does not force a
 replacement; an approved replacement freezes one exact image ID. Apply VPN policy
 or topology changes separately from infrastructure changes.
 
+Keep the recovery bundle and journal until verification completes. HA provisioning
+checks an accepted operation's ID, success and resource identity before using it.
+If Compute already attached the approved disk and addresses, resume verifies
+those bindings on that exact VM. Leave them attached and use the original
+configuration and recovery state.
+During HA replacement the retained member must still hold the matching apply lock
+when the pair activates. The CLI checks both members against the same operation
+ID during activation. While both members are fenced, it verifies the installed
+runtime and clears the package startup restriction on each member. Only then
+does it release the apply locks and verify that both are clear. This allows
+the old owner to restart as a standby after promotion.
+Each member replacement has its own package reservation. A retry must match
+that member's approved transport, even when the next VM reuses its hostname.
+Use migration and recovery approvals only for the matching operation.
+A normal active deployment rejects those flags.
+Use the same agent wheel for the approved plan and its recovery. HA checks
+the package before reserving the source. A private Compute creation receipt
+can identify an accepted operation without storing its cloud-init payload.
+
 1. Inspect every source VM's live Security Groups, effective SSH authorization,
    allocations, configuration, attached boot disk and affected routes. Render
-   every candidate's final cloud-init and reject oversized data before reserving
-   a source or creating resources; repeat this validation before resumed preparation.
+   every candidate's final cloud-init and check its size and file owners before
+   reserving a source or creating resources. Each authorized keys file must use
+   the management account or root as owner and the primary group or root as group.
+   The CLI verifies the primary group's name and numeric ID in both directions.
+   The account and group may have different names. An existing conflicting
+   user or group on the candidate blocks cutover. Repeat this validation before
+   resumed preparation.
 2. Create one temporary candidate VM, boot disk and public management address at
-   a time. Attach the desired YAML Security Groups in the creation request. Prepare
+   a time. An ordinary gateway also needs a separate static private IP allocation
+   on its subnet. The replacement checks that the candidate owns it before
+   stopping the source. Nebius rejects a dynamic private address as a route next
+   hop. Attach the desired YAML Security Groups in the creation request. Prepare
    the candidate behind a persistent boot guard with VPN services, BGP, forwarding
-   and HA mutation services held inactive.
+   and HA mutation services held inactive. A single-VM candidate can stage
+   the approved configuration under that guard. It takes ownership of routes
+   only during activation.
 3. Begin cutover by quiescing writers, then confirm the exact old VM is Stopped
-   before transferring its public address. HA replaces the observed nonowner
-   first and fences both current members while installing the new peer binding.
+   before transferring its public address. If interrupted after detachment,
+   resume with the same bundle. The CLI verifies the old interfaces are free
+   of public addresses before attaching the reserved address to the candidate.
+   HA replaces the observed nonowner first and fences both current members
+   while installing the new peer binding.
 4. Verify fresh pinned SSH, the preserved operator authorization, infrastructure,
    Security Groups, configuration and service/route evidence. HA also verifies
    reciprocal peer readiness and canonical promotion before replacing the former
@@ -5377,6 +5451,13 @@ depends on a source allocation blocks replacement before cutover; move it throug
 its customer route owner first. Route names do not grant product ownership. Update
 other references to old primary private addresses separately.
 
+Reserve an exclusive maintenance window for route and subnet changes. The
+replacement plan records each affected table's network and exact consumers,
+including subnets that inherit a default table. The CLI checks these before
+fencing the source, on every route write or replay and during verification.
+The delete API cannot enforce that subnet assignments are unchanged between
+the last check and the request. Stop other writers until verification finishes.
+
 The CLI prints an absolute path to its private, metadata-only recovery bundle:
 `~/.local/state/nebius-vpngw/replacement/<project>/<gateway>/recovery.json`.
 Keep that file and the exact approved YAML and CLI/agent artifact. An interrupted
@@ -5387,6 +5468,27 @@ the earlier writer, resume with:
 nebius-vpngw apply --local-config-file gateway.config.yaml \
   --resume-replacement /absolute/path/to/recovery.json
 ```
+
+If the replacement journal or cloud binding shows a pending cutover, `destroy`
+stops before deleting the source. Complete the replacement with its original
+recovery bundle first. A staged candidate may still be running and billable.
+If a Compute create reply was lost, leave the VM, disk and addresses in place.
+Recovery requires a unique successful operation on the exact VM. A lost private
+candidate request also requires a matching request digest. If operation evidence
+is unavailable or the candidate is still starting, retain the bundle and retry
+after visibility and bootstrap have settled. An occupied name alone cannot
+authorize recovery.
+
+Keep the completed bundle through the next replacement and teardown. When
+changing workstations, restore the exact private journal before planning another
+replacement. Each successive ordinary replacement carries the earlier static
+private allocation receipts. `destroy` verifies their identity and detachment
+even if the VM is gone. It archives that authority after two fresh absence checks.
+
+After HA replacement, the original
+static private IPs can remain reserved under the configured names. `destroy`
+checks the completed replacement against the current lifecycle before removing
+those exact detached reservations. It stops if ownership cannot be verified.
 
 Replacement and resume retain the apply coordinator's project/gateway writer lock
 through completion, alongside the replacement journal's transaction lock.

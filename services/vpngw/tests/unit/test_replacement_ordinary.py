@@ -45,6 +45,55 @@ def instance():
     )
 
 
+@pytest.mark.parametrize("fault", [None, "dynamic", "wrong-receipt", "foreign", "detached"])
+def test_replacement_needs_exact_static_private_next_hop(monkeypatch, fault):
+    from nebius.api.nebius.vpc import v1 as vpc
+
+    from nebius_vpngw.deploy.replacement_ordinary import _reserve_primary, _verify_primary
+
+    cloud = Mock()
+    cloud.journal.project = "project-test"
+    cloud.mutate.return_value = "allocation-private"
+    cloud.settled_resource.return_value = (
+        "different" if fault == "wrong-receipt" else "allocation-private"
+    )
+    cloud.labels.return_value = {"role": "candidate-primary"}
+    client = Mock()
+    monkeypatch.setattr(vpc, "AllocationServiceClient", lambda sdk: client)
+    member = {
+        "logical_name": "gateway-0",
+        "candidate_name": "gateway-0-r-test",
+        "desired_security_groups": [{"subnet_id": "subnet-test"}],
+    }
+    assert _reserve_primary(cloud, member) == "allocation-private"
+    label, request, submit = cloud.mutate.call_args.args
+    assert label == "create-candidate-primary" and submit == client.create
+    assert request.spec.ipv4_private.subnet_id == "subnet-test"
+    assert request.metadata.name == "gateway-0-r-test-primary"
+    assert dict(request.metadata.labels) == cloud.labels.return_value
+    request.metadata.id = "allocation-private"
+    client.get.return_value.wait.return_value = SimpleNamespace(
+        metadata=request.metadata,
+        spec=request.spec,
+        status=SimpleNamespace(
+            static=fault != "dynamic",
+            state=SimpleNamespace(name="ASSIGNED"),
+            assignment=SimpleNamespace(
+                network_interface=None
+                if fault == "detached"
+                else SimpleNamespace(
+                    instance_id="other" if fault == "foreign" else "compute-source", name="eth0"
+                )
+            ),
+        ),
+    )
+    if fault:
+        with pytest.raises(RuntimeError, match="static private|creation receipt"):
+            _verify_primary(cloud, member, instance())
+    else:
+        assert _verify_primary(cloud, member, instance()) == "allocation-private"
+
+
 def test_live_nic_status_is_authoritative_for_automatically_allocated_addresses():
     source = instance()
     assert not source.spec.network_interfaces[0].public_ip_address.allocation_id
@@ -145,6 +194,9 @@ def test_route_drift_cannot_be_overwritten_at_cutover(monkeypatch):
         "ownership": {"snapshot": snapshot(route), "instance_index": 0},
         "create": request_record(v1.CreateRouteRequest(metadata=route.metadata, spec=route.spec)),
     }
+    scope = {"network": "network", "consumers": []}
+    approved["create"]["table_scope"] = scope
+    monkeypatch.setattr(routes, "_table_scope", lambda *_: scope)
     service = SimpleNamespace(get=lambda *_args, **_kwargs: SimpleNamespace(wait=lambda: route))
     monkeypatch.setattr(v1, "RouteServiceClient", lambda _: service)
     cloud = SimpleNamespace(

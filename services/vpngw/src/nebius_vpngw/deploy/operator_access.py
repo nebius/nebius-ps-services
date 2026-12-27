@@ -118,7 +118,9 @@ class OperatorEnrollment:
             raise RuntimeError("Guest access response is invalid")
         return result
 
-    def inspect(self, target: OperatorTarget, *, operation: str | None = None) -> dict:
+    def inspect(
+        self, target: OperatorTarget, *, operation: str | None = None, replacement: bool = False
+    ) -> dict:
         client = self.connect(target)
         try:
             context = self._read_json(
@@ -135,7 +137,13 @@ class OperatorEnrollment:
                 target,
                 "inspect-replacement" if operation else "inspect",
                 context["connection"],
-                **({"operation": operation} if operation else {}),
+                **(
+                    {"operation": operation}
+                    if operation
+                    else {"replacement": True}
+                    if replacement
+                    else {}
+                ),
             )
             projection = result.get("projection", {})
             if projection.get("compute_id") != target.compute_id or result.get(

@@ -16,6 +16,7 @@ from .vm_ha_cloud import (
     clone_nebius_sdk_message,
     instance_cloud_state,
     nebius_request_error_code_is,
+    operation_status_lookup_unsupported,
     vm_ha_request_kwargs,
     wait_vm_ha_operation,
 )
@@ -222,6 +223,129 @@ class Cloud:
     def records(self) -> dict[str, Any]:
         return self.journal.state["transaction"]["operations"]
 
+    def require_candidate_absent(self) -> None:
+        from nebius.api.nebius.common.v1 import GetByNameRequest
+        from nebius.api.nebius.compute.v1 import InstanceServiceClient
+
+        tx = self.journal.state["transaction"]
+        member = tx["plan"]["members"][self.member_index]
+        record = self.records.get(
+            effect_key(tx["approval"], self.member_index, "create-candidate", self.operation_scope)
+        )
+        if record and (record["status"] != "intent" or record.get("submission_count") != 0):
+            raise RuntimeError("Candidate create is still pending")
+        try:
+            InstanceServiceClient(self.sdk).get_by_name(
+                GetByNameRequest(parent_id=self.journal.project, name=member["candidate_name"]),
+                **vm_ha_request_kwargs(),
+            ).wait()
+        except Exception as error:
+            if nebius_request_error_code_is(error, "NOT_FOUND"):
+                return
+            raise
+        raise RuntimeError("Replacement candidate name is occupied")
+
+    def _recover_candidate(self, record: dict) -> tuple[str, str]:
+        """Prove one lost private create without persisting or replaying user data."""
+        from nebius.api.nebius.common.v1 import GetByNameRequest
+        from nebius.api.nebius.compute.v1 import CreateInstanceRequest, InstanceServiceClient
+
+        from .compute_history import operations, require_success
+
+        tx = self.journal.state["transaction"]
+        plan = tx["plan"]
+        member = plan["members"][self.member_index]
+        key = effect_key(
+            tx["approval"], self.member_index, "create-candidate", self.operation_scope
+        )
+        if (
+            self.records.get(key) is not record
+            or record["label"] != "create-candidate"
+            or record.get("request_type")
+            or record.get("request_metadata")
+            or record["status"] not in {"intent", "accepted"}
+        ):
+            raise RuntimeError("Candidate has no matching private creation receipt")
+        client = InstanceServiceClient(self.sdk)
+        try:
+            found = client.get_by_name(
+                GetByNameRequest(parent_id=self.journal.project, name=member["candidate_name"]),
+                **vm_ha_request_kwargs(),
+            ).wait()
+        except Exception as error:
+            if nebius_request_error_code_is(error, "NOT_FOUND"):
+                raise RuntimeError(
+                    "Candidate creation is uncertain. Retain the checkpoint"
+                ) from None
+            raise
+        identifier = resource_id(found)
+        creations = []
+        for raw in operations(client.operation_service(), identifier):
+            created = CreateInstanceRequest()
+            if raw.request.Unpack(created.__pb2_message__):
+                creations.append((raw, created))
+        if len(creations) != 1:
+            raise RuntimeError("Candidate creation has no unique Compute operation")
+        ((operation, request),) = creations
+        require_success(operation)
+        if (
+            record["status"] == "accepted"
+            and operation.id != record["cloud_operation_id"]
+            or message_digest(request) != record["request_sha256"]
+        ):
+            raise RuntimeError("Candidate creation does not match the approved request")
+
+        def allocation(label: str) -> str:
+            receipt = self.records.get(
+                effect_key(tx["approval"], self.member_index, label, self.operation_scope)
+            )
+            if (
+                not receipt
+                or receipt.get("label") != label
+                or receipt.get("request_type") != "CreateAllocationRequest"
+                or receipt.get("status") != "settled"
+                or not receipt.get("resource_id")
+            ):
+                raise RuntimeError("Candidate has no settled allocation receipt")
+            return receipt["resource_id"]
+
+        disk = self.candidate_boot_receipt()
+        management = allocation("create-management-allocation")
+        primary = None if plan["vm_ha"] else allocation("create-candidate-primary")
+        (expected,) = member["desired_security_groups"]
+        for resource in (request, found):
+            (nic,) = resource.spec.network_interfaces
+            if (
+                resource.metadata.parent_id != self.journal.project
+                or resource.metadata.name != member["candidate_name"]
+                or dict(resource.metadata.labels)
+                != self.labels(member["logical_name"], "candidate")
+                or not disk
+                or resource.spec.boot_disk.existing_disk.id != disk
+                or nic.name != expected["name"]
+                or nic.subnet_id != expected["subnet_id"]
+                or sorted(item.id for item in nic.security_groups)
+                != sorted(expected["explicit_ids"])
+            ):
+                raise RuntimeError("Candidate recovery evidence differs from the approved member")
+        requested = request.spec.network_interfaces[0]
+        observed = single_nic_status(found)
+        if (
+            requested.public_ip_address.allocation_id != management
+            or getattr(observed.public_ip_address, "allocation_id", None) != management
+            or (requested.ip_address.allocation_id or None) != primary
+            or primary
+            and observed.ip_address.allocation_id != primary
+        ):
+            raise RuntimeError("Candidate allocation differs from its creation receipts")
+        return operation.id, identifier
+
+    def _settle_candidate(self, record: dict) -> str:
+        operation_id, identifier = self._recover_candidate(record)
+        record.update(status="settled", cloud_operation_id=operation_id, resource_id=identifier)
+        self.journal.save()
+        return identifier
+
     def observe_compute_completion(self, label: str, *, request: Any = None) -> str | None:
         """Read an accepted receipt without settlement, replay or journal writes."""
         from nebius.api.nebius.common.v1 import GetOperationRequest
@@ -243,18 +367,33 @@ class Cloud:
         if record["status"] == "settled":
             return record["resource_id"]
         if record["status"] == "intent":
+            if (
+                label == "create-candidate"
+                and request is None
+                and record.get("submission_count") != 0
+            ):
+                return self._recover_candidate(record)[1]
             return None
         if record["status"] != "accepted":
             raise RuntimeError("Replacement cloud receipt remains uncertain")
-        operation = (
-            InstanceServiceClient(self.sdk)
-            .operation_service()
-            .get(
-                GetOperationRequest(id=record["cloud_operation_id"]),
-                **vm_ha_request_kwargs(),
+        try:
+            operation = (
+                InstanceServiceClient(self.sdk)
+                .operation_service()
+                .get(
+                    GetOperationRequest(id=record["cloud_operation_id"]),
+                    **vm_ha_request_kwargs(),
+                )
+                .wait()
             )
-            .wait()
-        )
+        except Exception as error:
+            if (
+                label != "create-candidate"
+                or request is not None
+                or not operation_status_lookup_unsupported(error)
+            ):
+                raise
+            return self._recover_candidate(record)[1]
         if (
             str(operation.id) != record["cloud_operation_id"]
             or operation.done()
@@ -326,6 +465,15 @@ class Cloud:
     def _submit(self, record: dict, key: str, request: Any, submit: Callable[..., Any]) -> Any:
         if self.admit_request is not None:
             self.admit_request(request)
+        from .replacement import SCHEMA
+
+        if self.journal.state.get("schema") == SCHEMA and (
+            record["label"] == "stop-old"
+            or type(request).__name__ in {"CreateRouteRequest", "DeleteRouteRequest"}
+        ):
+            from .replacement_routes import admit_submission
+
+            admit_submission(self, key, record, request)
         # Persist submission provenance before transport. A later rejection of
         # an uncertain replay cannot prove the original request had no effects.
         record["submission_count"] = record.get("submission_count", 1) + 1
@@ -524,15 +672,25 @@ class Cloud:
                     _, service_type, _ = replayable[request_name]
                 else:
                     raise RuntimeError("Accepted cloud effect has no operation service binding")
-                operation = (
-                    service_type(self.sdk)
-                    .operation_service()
-                    .get(
-                        GetOperationRequest(id=record["cloud_operation_id"]),
-                        **vm_ha_request_kwargs(),
+                try:
+                    operation = (
+                        service_type(self.sdk)
+                        .operation_service()
+                        .get(
+                            GetOperationRequest(id=record["cloud_operation_id"]),
+                            **vm_ha_request_kwargs(),
+                        )
+                        .wait()
                     )
-                    .wait()
-                )
+                except Exception as error:
+                    if (
+                        self.restore_request is not None
+                        or record["label"] != "create-candidate"
+                        or not operation_status_lookup_unsupported(error)
+                    ):
+                        raise
+                    self._settle_candidate(record)
+                    continue
                 try:
                     self._finish(record, operation)
                 except CloudOperationRejected:
@@ -567,6 +725,12 @@ class Cloud:
                 )
             if record["status"] == "settled":
                 return record["resource_id"]
+            if (
+                label == "create-candidate"
+                and self.restore_request is None
+                and record.get("submission_count") != 0
+            ):
+                return self._settle_candidate(record)
         else:
             terminal = (
                 {"settled", "rejected", "failed"} if allow_terminal_predecessors else {"settled"}
@@ -605,10 +769,18 @@ class Cloud:
 
     def completed(self, label: str) -> str | None:
         self.settle()
+        return self.settled_resource(label)
+
+    def settled_resource(self, label: str) -> str | None:
+        """Read only, including from a transport admission callback."""
         transaction = self.journal.state["transaction"]
         key = effect_key(transaction["approval"], self.member_index, label, self.operation_scope)
         record = self.records.get(key)
-        return record["resource_id"] if record and record["status"] == "settled" else None
+        return (
+            record["resource_id"]
+            if record and record["label"] == label and record["status"] == "settled"
+            else None
+        )
 
     def get_instance(self, identifier: str, *, absent_ok: bool = False) -> Any:
         from nebius.api.nebius.compute.v1 import GetInstanceRequest, InstanceServiceClient
@@ -658,30 +830,30 @@ class Cloud:
 
     def detach_public(self, identifier: str, allocation_ids: tuple[str, ...], label: str) -> None:
         instance = self.require_stopped(identifier)
-        if self.completed(label) is not None:
-            if any(
-                nic.public_ip_address.allocation_id in allocation_ids
-                for nic in instance.spec.network_interfaces
-            ):
-                raise RuntimeError("Settled public allocation detachment no longer holds")
-            return
+        if self.completed(label) is None:
 
-        def edit(metadata: Any, spec: Any) -> None:
-            interfaces = list(spec.network_interfaces)
-            observed = tuple(str(nic.public_ip_address.allocation_id) for nic in interfaces)
-            if observed != allocation_ids:
-                raise RuntimeError("Public allocation attachment changed before cutover")
-            for nic in interfaces:
-                nic.public_ip_address = None
-            spec.network_interfaces = interfaces
+            def edit(metadata: Any, spec: Any) -> None:
+                interfaces = list(spec.network_interfaces)
+                if (
+                    tuple(
+                        getattr(nic.public_ip_address, "allocation_id", None) for nic in interfaces
+                    )
+                    != allocation_ids
+                ):
+                    raise RuntimeError("Public allocation attachment changed before cutover")
+                for nic in interfaces:
+                    nic.public_ip_address = None
+                spec.network_interfaces = interfaces
 
-        self.update(instance, label, edit)
-        observed = self.require_stopped(identifier)
-        if any(
-            nic.public_ip_address.allocation_id in allocation_ids
-            for nic in observed.spec.network_interfaces
+            self.update(instance, label, edit)
+            instance = self.require_stopped(identifier)
+        # A detached optional message is absent, not an empty PublicIPAddress.
+        # Require the same NIC count and no replacement address on either readback.
+        interfaces = list(instance.spec.network_interfaces)
+        if len(interfaces) != len(allocation_ids) or any(
+            nic.public_ip_address is not None for nic in interfaces
         ):
-            raise RuntimeError("Former public allocation attachment did not detach")
+            raise RuntimeError("Settled public allocation detachment no longer holds")
 
     def pin_public(self, identifier: str, allocation_ids: tuple[str, ...]) -> None:
         from nebius.api.nebius.compute.v1 import PublicIPAddress
@@ -839,6 +1011,7 @@ class Cloud:
         logical: str,
         disk_id: str,
         public_allocation: str,
+        private_allocation: str | None,
         desired: dict[str, Any],
         security_groups: list[dict[str, Any]],
         cloud_init: str,
@@ -878,7 +1051,11 @@ class Cloud:
                     NetworkInterfaceSpec(
                         name=source["name"],
                         subnet_id=source["subnet_id"],
-                        ip_address=IPAddress(),
+                        ip_address=(
+                            IPAddress(allocation_id=private_allocation)
+                            if private_allocation is not None
+                            else IPAddress()
+                        ),
                         public_ip_address=PublicIPAddress(
                             allocation_id=public_allocation, static=True
                         ),
@@ -940,7 +1117,10 @@ class Cloud:
             self.update(instance, label, edit)
         candidate = self.get_instance(identifier)
         if (
-            tuple(nic.public_ip_address.allocation_id for nic in candidate.spec.network_interfaces)
+            tuple(
+                getattr(nic.public_ip_address, "allocation_id", None)
+                for nic in candidate.spec.network_interfaces
+            )
             != allocation_ids
         ):
             raise RuntimeError("Candidate public allocation transfer did not verify")

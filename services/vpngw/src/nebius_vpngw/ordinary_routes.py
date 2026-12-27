@@ -634,6 +634,7 @@ class RouteStore:
         *,
         proof: Path | None = None,
         future: list[dict] | None = None,
+        passive_operation: str | None = None,
     ) -> dict:
         status, state_digest, previous = "missing", None, []
         read = _read(state)
@@ -661,6 +662,7 @@ class RouteStore:
             operation is not None
             and operation["purpose"] == "ordinary"
             and operation["state"] != "complete"
+            and operation["id"] != passive_operation
         ):
             pending = self.envelope(operation)
         if proof is not None:

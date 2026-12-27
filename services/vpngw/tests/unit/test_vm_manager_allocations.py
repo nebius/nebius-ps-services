@@ -341,7 +341,9 @@ def test_replacement_accepted_operation_resumes_from_disk_with_real_effect_guard
     resumed = VMManager(project_id="project-1", region="eu-north1")
     resumed.set_vm_ha_lifecycle_journal(VMHALifecycleJournal(store, loaded))
     resumed._get_client = Mock(return_value=object())
-    accepted = SimpleNamespace(resource_id=resource_id, successful=Mock(return_value=True))
+    accepted = SimpleNamespace(
+        id="accepted-operation", resource_id=resource_id, successful=Mock(return_value=True)
+    )
     operation_service = Mock(get=Mock(return_value=Mock(wait=Mock(return_value=accepted))))
     cloud_service = Mock(operation_service=Mock(return_value=operation_service))
     with (
@@ -2338,12 +2340,13 @@ def test_vm_ha_activation_resume_rejects_unknown_pending_effect(tmp_path) -> Non
         vm_mgr.resume_vm_ha_activation(_ha_spec(), ["10.0.0.0/8"])
 
 
-def test_ensure_vm_ha_shared_allocation_reuses_one_approved_identity(tmp_path) -> None:
+@pytest.mark.parametrize("accepted", [False, True])
+def test_ensure_vm_ha_shared_allocation_reuses_one_approved_identity(tmp_path, accepted) -> None:
     vm_mgr = VMManager(project_id="project-1", region="eu-north1")
-    _install_vm_ha_journal(
+    journal = _install_vm_ha_journal(
         vm_mgr,
         tmp_path,
-        bindings={"shared-allocation-id": "shared-private"},
+        bindings={} if accepted else {"shared-allocation-id": "shared-private"},
     )
     allocation = SimpleNamespace(
         id="shared-private",
@@ -2358,7 +2361,8 @@ def test_ensure_vm_ha_shared_allocation_reuses_one_approved_identity(tmp_path) -
         ),
         status=SimpleNamespace(state="ALLOCATED", assignment=None),
     )
-    client = SimpleNamespace()
+    client = Mock()
+    client.create.side_effect = AssertionError("accepted allocation was resubmitted")
 
     stable_observation = {
         "members": [],
@@ -2366,6 +2370,23 @@ def test_ensure_vm_ha_shared_allocation_reuses_one_approved_identity(tmp_path) -
         "routes": [],
         "shared_allocation": {"present": False},
     }
+    if accepted:
+        effect = "provision-shared-allocation"
+        journal.begin(
+            effect,
+            observation=stable_observation,
+            permitted_paths=vm_mgr._vm_ha_effect_permitted_paths(effect, stable_observation),
+        )
+        journal.record_cloud_operation(effect, "cloud-operation")
+        op = SimpleNamespace(
+            id="cloud-operation",
+            resource_id="shared-private",
+            successful=lambda: True,
+            sync_wait=Mock(),
+        )
+        vm_mgr._get_client = Mock(return_value=object())
+        vm_mgr._vm_ha_operation_service = Mock()
+        vm_mgr._vm_ha_operation_service.return_value.get.return_value.wait.return_value = op
     with (
         patch.object(vm_mgr, "get_ha_allocation", return_value=allocation),
         patch.object(
@@ -2382,6 +2403,8 @@ def test_ensure_vm_ha_shared_allocation_reuses_one_approved_identity(tmp_path) -
 
     assert allocation_id == "shared-private"
     assert vm_mgr._vm_ha_shared_allocation_id == "shared-private"
+    client.create.assert_not_called()
+    assert vm_mgr._vm_ha_resource_binding("shared-allocation-id") == allocation_id
 
 
 def test_ensure_vm_ha_shared_allocation_propagates_ambiguous_sdk_failure(tmp_path) -> None:
@@ -2977,20 +3000,8 @@ def test_vm_ha_attach_effect_rejects_an_extra_unrelated_alias(tmp_path) -> None:
             vm_mgr._complete_vm_ha_effect("attach-shared-allocation-active")
 
 
-@pytest.mark.parametrize(
-    ("changed_field", "changed_value"),
-    (
-        (None, None),
-        ("aliases", ["foreign-alias"]),
-        ("boot_disk_id", "foreign-disk"),
-        ("primary_allocation_id", "foreign-primary"),
-        ("public_allocation_id", "foreign-public"),
-        ("subnet_id", "foreign-subnet"),
-    ),
-)
-def test_vm_ha_compute_effect_validates_exact_create_footprint(
-    tmp_path, changed_field: str | None, changed_value: object
-) -> None:
+@pytest.fixture
+def ha_compute_creation(tmp_path):
     vm_mgr = VMManager(project_id="project-1", region="eu-north1")
     _install_vm_ha_journal(
         vm_mgr,
@@ -3032,6 +3043,24 @@ def test_vm_ha_compute_effect_validates_exact_create_footprint(
         "state": "RUNNING",
         "subnet_id": "subnet-1",
     }
+    return vm_mgr, before, after
+
+
+@pytest.mark.parametrize(
+    ("changed_field", "changed_value"),
+    (
+        (None, None),
+        ("aliases", ["foreign-alias"]),
+        ("boot_disk_id", "foreign-disk"),
+        ("primary_allocation_id", "foreign-primary"),
+        ("public_allocation_id", "foreign-public"),
+        ("subnet_id", "foreign-subnet"),
+    ),
+)
+def test_vm_ha_compute_effect_validates_exact_create_footprint(
+    ha_compute_creation, changed_field: str | None, changed_value: object
+) -> None:
+    vm_mgr, before, after = ha_compute_creation
     if changed_field is not None:
         after["members"][0][changed_field] = changed_value
 
@@ -3048,7 +3077,82 @@ def test_vm_ha_compute_effect_validates_exact_create_footprint(
                 vm_mgr._complete_vm_ha_effect("provision-gateway-0-compute")
 
 
-def test_vm_ha_accepted_compute_operation_uses_instance_service_lookup(tmp_path) -> None:
+@pytest.mark.parametrize("drift", [None, "compute_id", "public_allocation_id"])
+@pytest.mark.parametrize("history", [False, True])
+def test_resume_accepted_compute_after_its_public_ip_is_attached(
+    ha_compute_creation, drift, history
+):
+    manager, before, after = ha_compute_creation
+    if drift:
+        after["members"][0][drift] = "foreign"
+    journal = manager._vm_ha_journal
+    effect = "provision-gateway-0-compute"
+    journal.begin(
+        effect,
+        observation=before,
+        permitted_paths=manager._vm_ha_effect_permitted_paths(effect, before),
+    )
+    journal.record_cloud_operation(effect, "cloud-operation")
+    accepted = SimpleNamespace(
+        id="cloud-operation", resource_id="compute-0", successful=Mock(return_value=True)
+    )
+    service = Mock()
+    service.get.return_value.wait.return_value = accepted
+    if history:
+        from tests.unit.test_vm_ha_cloud import _request_error
+
+        service.get.return_value.wait.side_effect = _request_error(StatusCode.UNIMPLEMENTED)
+        service.list.return_value.wait.return_value = SimpleNamespace(
+            operations=[
+                SimpleNamespace(
+                    id="cloud-operation",
+                    resource_id="compute-0",
+                    status=SimpleNamespace(code=0),
+                    HasField=lambda key: key == "status",
+                )
+            ],
+            next_page_token="",
+        )
+    manager._get_client = Mock(return_value=object())
+    manager._vm_ha_operation_service = Mock(return_value=service)
+    manager._instance_exists = Mock(return_value=True)
+    visible = SimpleNamespace(id="compute-0")
+    manager._get_ha_instance_by_name = Mock(return_value=visible)
+    manager._get_vm_by_name = Mock(return_value=visible)
+    manager.get_vm_public_ip = Mock(return_value="203.0.113.10")
+    manager._ensure_boot_disk = Mock(side_effect=AssertionError("replayed disk prerequisite"))
+    manager._ensure_instance_allocations = Mock(side_effect=AssertionError("IP already attached"))
+    manager._create_instance_with_fallback = Mock(side_effect=AssertionError("duplicate create"))
+    manager._stable_vm_ha_effect_observation = Mock(return_value=after)
+    provisioning = SimpleNamespace(num_nics=1, subnet_id="subnet-1", security_group_ids=[])
+    ips = {}
+    with (
+        patch("nebius_vpngw.deploy.vm_manager.wait_vm_ha_operation"),
+        patch(
+            "nebius_vpngw.deploy.security_groups.capture",
+            return_value=[SimpleNamespace(subnet_id="subnet-1", explicit_ids=())],
+        ),
+    ):
+        args = (object(), None, None, None, _ha_spec(), 0, False, provisioning, {}, ips)
+        if drift:
+            with pytest.raises(
+                RuntimeError, match="Compute create footprint|Compute operation history"
+            ):
+                manager._provision_instance(*args)
+            assert journal.state.transaction.accepted_cloud_operation_id == "cloud-operation"
+        else:
+            manager._provision_instance(*args)
+            assert manager._vm_ha_resource_binding("compute:gateway-0") == "compute-0"
+            assert effect in journal.state.transaction.completed_effects
+            assert ips == {"gateway-0": "203.0.113.10"}
+    assert service.get.call_args.args[0].id == "cloud-operation"
+    service.get.assert_called_once()
+
+
+@pytest.mark.parametrize("returned_id", ["cloud-operation", "other-operation", ""])
+def test_vm_ha_accepted_compute_operation_uses_instance_service_lookup(
+    tmp_path, returned_id
+) -> None:
     vm_mgr = VMManager(project_id="project-1", region="eu-north1")
     journal = _install_vm_ha_journal(vm_mgr, tmp_path)
     vm_mgr._vm_ha_effect_spec = _ha_spec()
@@ -3069,6 +3173,7 @@ def test_vm_ha_accepted_compute_operation_uses_instance_service_lookup(tmp_path)
     )
     journal.record_cloud_operation(effect, "cloud-operation")
     accepted = SimpleNamespace(
+        id=returned_id,
         resource_id="compute-0",
         successful=Mock(return_value=True),
     )
@@ -3085,6 +3190,12 @@ def test_vm_ha_accepted_compute_operation_uses_instance_service_lookup(tmp_path)
         ),
         patch("nebius_vpngw.deploy.vm_manager.wait_vm_ha_operation") as wait_operation,
     ):
+        if returned_id != "cloud-operation":
+            with pytest.raises(RuntimeError, match="operation identity"):
+                vm_mgr._begin_vm_ha_effect(effect)
+            wait_operation.assert_not_called()
+            assert journal.state.transaction.accepted_cloud_operation_id == "cloud-operation"
+            return
         vm_mgr._begin_vm_ha_effect(effect)
 
     instance_service.operation_service.assert_called_once_with()
@@ -3204,6 +3315,31 @@ def test_vm_ha_operation_sync_propagates_failure() -> None:
 
     with pytest.raises(OSError, match="operation failed"):
         vm_mgr._sync_vm_ha_operation(operation)
+
+
+@pytest.mark.parametrize(
+    ("success", "resource_id", "message"),
+    [(False, "compute-0", "did not succeed"), (True, "", "no resource identity")],
+)
+def test_vm_ha_incomplete_receipt_stays_pending(tmp_path, success, resource_id, message):
+    manager = VMManager(project_id="project-1", region="eu-north1")
+    journal = _install_vm_ha_journal(manager, tmp_path)
+    effect = "provision-gateway-0-compute"
+    journal.begin(effect, observation={}, permitted_paths=())
+
+    def check_recorded(**kwargs):
+        assert journal.state.transaction.accepted_cloud_operation_id == "operation-id"
+
+    operation = SimpleNamespace(
+        id="operation-id",
+        resource_id=resource_id,
+        successful=lambda: success,
+        sync_wait=check_recorded,
+    )
+    with pytest.raises(RuntimeError, match=message):
+        manager._sync_vm_ha_operation(operation)
+    assert journal.state.transaction.accepted_cloud_operation_id == "operation-id"
+    assert effect not in manager._vm_ha_accepted_resource_ids
 
 
 def test_build_vm_ha_runtime_binding_rereads_exact_active_owner() -> None:

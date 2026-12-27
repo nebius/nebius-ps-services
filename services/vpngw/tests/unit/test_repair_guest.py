@@ -416,6 +416,13 @@ def test_reset_preserves_lock_inodes_and_opaque_predecessor(host, monkeypatch, l
         path.touch(mode=0o600)
         inodes[relative] = path.stat().st_ino
     (guest.PRODUCT_STATE / "vm-ha/guard.json").write_bytes(b"malformed old state")
+    access = guest.PRODUCT_STATE / "access"
+    access.mkdir(mode=0o700)
+    roster = access / "operators.json"
+    roster.write_bytes(b"operator roster bound to retained authorized_keys")
+    access_lock = access / "access.lock"
+    access_lock.touch(mode=0o600)
+    lock_inode = access_lock.stat().st_ino
     network_root = guest.ROOT.parent / "network"
     monkeypatch.setattr(guest.underlay_state, "NETWORK_ROOT", network_root)
     dropin = network_root / "10-netplan-eth0.network.d" / guest.underlay_state.DROPIN
@@ -459,6 +466,8 @@ def test_reset_preserves_lock_inodes_and_opaque_predecessor(host, monkeypatch, l
         guest.ROOT / "archives" / operation / "state/routing-semantics.json"
     ).read_text() == "old readiness"
     assert not (guest.PRODUCT_STATE / "vm-ha/guard.json").exists()
+    assert roster.read_bytes() == b"operator roster bound to retained authorized_keys"
+    assert access_lock.stat().st_ino == lock_inode
     for relative, inode in inodes.items():
         assert (guest.PRODUCT_STATE / relative).stat().st_ino == inode
     assert (

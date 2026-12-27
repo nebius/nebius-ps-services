@@ -10,6 +10,34 @@ from nebius_vpngw.deploy.replacement import Journal, digest
 from nebius_vpngw.deploy.replacement_cloud import Cloud, CloudOperationRejected, message_digest
 
 
+@pytest.mark.parametrize("settled", [False, True])
+def test_public_detachment_absent_optional_message_is_success(monkeypatch, settled):
+    nic = compute.NetworkInterfaceSpec()
+    if not settled:
+        nic.public_ip_address = compute.PublicIPAddress(allocation_id="original", static=True)
+    source = compute.Instance(spec=compute.InstanceSpec(network_interfaces=[nic]))
+    cloud = object.__new__(Cloud)
+    updates = []
+    monkeypatch.setattr(cloud, "require_stopped", lambda identifier: source)
+    monkeypatch.setattr(cloud, "completed", lambda label: "source" if settled else None)
+
+    def update(instance, label, edit):
+        updates.append(label)
+        edit(instance.metadata, instance.spec)
+
+    monkeypatch.setattr(cloud, "update", update)
+    cloud.detach_public("source", ("original",), "detach")
+    assert source.spec.network_interfaces[0].public_ip_address is None
+    assert updates == ([] if settled else ["detach"])
+    source.spec.network_interfaces = [
+        compute.NetworkInterfaceSpec(
+            public_ip_address=compute.PublicIPAddress(allocation_id="other")
+        )
+    ]
+    with pytest.raises(RuntimeError, match="detachment|attachment changed"):
+        cloud.detach_public("source", ("original",), "detach")
+
+
 @pytest.mark.parametrize("kind", ["stop", "update", "update-opaque"])
 def test_lost_acceptance_receipt_replays_exact_request_before_observing_state(
     tmp_path, monkeypatch, kind
@@ -226,3 +254,151 @@ def test_terminal_operation_failure_is_durable_but_never_success(tmp_path):
         cloud.settle(require_success=False)
         with pytest.raises(CloudOperationRejected):
             cloud.completed("stop")
+
+
+@pytest.mark.parametrize(
+    "drift",
+    [
+        None,
+        "operation",
+        "resource",
+        "status",
+        "pending",
+        "request",
+        "disk",
+        "primary",
+        "management",
+        "ambiguous",
+        "unknown",
+        "absent",
+    ],
+)
+def test_private_candidate_lost_reply_needs_exact_compute_history(monkeypatch, drift):
+    from unittest.mock import Mock
+
+    from google.protobuf.any_pb2 import Any
+    from grpc import StatusCode
+    from tests.unit.test_vm_ha_cloud import _request_error
+
+    from nebius_vpngw.deploy.replacement_cloud import effect_key
+
+    mapping = plan().mapping()
+    member = mapping["members"][0]
+    member["desired_security_groups"] = [
+        dict(
+            name="eth0", subnet_id="subnet", network_id="network", explicit_ids=[], effective_ids=[]
+        )
+    ]
+    tx = dict(member=0, approval=digest(mapping), plan=mapping, operations={})
+    journal = SimpleNamespace(
+        project=mapping["project_id"], state=dict(transaction=tx), save=Mock()
+    )
+    cloud = Cloud(object(), journal)
+    for name, kind, identifier in (
+        ("create-candidate-boot", "Disk", "disk"),
+        ("create-management-allocation", "Allocation", "public"),
+        ("create-candidate-primary", "Allocation", "private"),
+    ):
+        tx["operations"][effect_key(tx["approval"], 0, name)] = dict(
+            label=name,
+            request_type=f"Create{kind}Request",
+            status="settled",
+            resource_id=identifier,
+        )
+    meta = dict(
+        parent_id=journal.project,
+        name=member["candidate_name"],
+        labels=cloud.labels(member["logical_name"], "candidate"),
+    )
+    spec = compute.InstanceSpec(
+        boot_disk=compute.AttachedDiskSpec(existing_disk=compute.ExistingDisk(id="disk")),
+        network_interfaces=[
+            compute.NetworkInterfaceSpec(
+                name="eth0",
+                subnet_id="subnet",
+                ip_address=compute.IPAddress(allocation_id="private"),
+                public_ip_address=compute.PublicIPAddress(allocation_id="public"),
+            )
+        ],
+        cloud_init_user_data="synthetic-bootstrap",
+    )
+    request = compute.CreateInstanceRequest(metadata=ResourceMetadata(**meta), spec=spec)
+    submit = Mock(side_effect=TimeoutError)
+    with pytest.raises(TimeoutError):
+        cloud.mutate("create-candidate", request, submit)
+    record = tx["operations"][effect_key(tx["approval"], 0, "create-candidate")]
+    assert "synthetic-bootstrap" not in json.dumps(record)
+    packed = Any()
+    packed.Pack(
+        (compute.CreateInstanceRequest() if drift == "request" else request).__pb2_message__
+    )
+    op = SimpleNamespace(
+        id="op",
+        resource_id="other" if drift == "resource" else "vm",
+        request=packed,
+        HasField=lambda key: drift != "pending",
+        status=SimpleNamespace(code=1 if drift == "status" else 0),
+    )
+    ops = [op]
+    if drift == "ambiguous":
+        ops.append(SimpleNamespace(**{**vars(op), "id": "duplicate"}))
+    if drift == "unknown":
+        ops = []
+    if drift == "operation":
+        record.update(status="accepted", cloud_operation_id="another")
+    nic = SimpleNamespace(
+        name="eth0",
+        ip_address=SimpleNamespace(allocation_id="other" if drift == "primary" else "private"),
+        public_ip_address=SimpleNamespace(
+            allocation_id="other" if drift == "management" else "public"
+        ),
+    )
+    vm = SimpleNamespace(
+        metadata=ResourceMetadata(id="vm", **meta),
+        spec=compute.InstanceSpec(
+            boot_disk=compute.AttachedDiskSpec(
+                existing_disk=compute.ExistingDisk(id="other" if drift == "disk" else "disk")
+            ),
+            network_interfaces=spec.network_interfaces,
+        ),
+        status=SimpleNamespace(network_interfaces=[nic]),
+    )
+    service = Mock()
+    service.get_by_name.return_value.wait.return_value = vm
+    if drift == "absent":
+        service.get_by_name.return_value.wait.side_effect = _request_error(StatusCode.NOT_FOUND)
+    service.operation_service.return_value.list.return_value.wait.return_value = SimpleNamespace(
+        operations=ops, next_page_token=""
+    )
+    service.operation_service.return_value.get.return_value.wait.side_effect = _request_error(
+        StatusCode.UNIMPLEMENTED
+    )
+    monkeypatch.setattr(compute, "InstanceServiceClient", lambda sdk: service)
+    journal.save.reset_mock()
+    if drift:
+        with pytest.raises(RuntimeError):
+            cloud.mutate("create-candidate", request, submit)
+        assert record["status"] in ("accepted", "intent")
+        journal.save.assert_not_called()
+    else:
+        assert cloud.observe_compute_completion("create-candidate") == "vm"
+        journal.save.assert_not_called()
+        assert cloud.mutate("create-candidate", request, submit) == "vm"
+        assert record["status"] == "settled" and record["cloud_operation_id"] == "op"
+        journal.save.assert_called_once()
+    assert submit.call_count == 1
+
+
+def test_unsubmitted_candidate_name_must_be_free(tmp_path, monkeypatch):
+    from unittest.mock import Mock
+
+    desired = plan()
+    service = Mock()
+    monkeypatch.setattr(compute, "InstanceServiceClient", lambda _: service)
+    with Journal(desired.project_id, desired.gateway_name, root=tmp_path / "state") as journal:
+        journal.start(desired, digest(desired.mapping()))
+        cloud = Cloud(None, journal)
+        with pytest.raises(RuntimeError, match="occupied"):
+            cloud.require_candidate_absent()
+        assert not cloud.records
+        service.create.assert_not_called()

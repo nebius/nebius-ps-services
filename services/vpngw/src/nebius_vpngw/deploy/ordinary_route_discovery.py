@@ -12,6 +12,7 @@ from ..nebius.errors import NebiusIdentityError, NetworkResolutionError
 from ..nebius.policy import ReadPolicy
 from ..nebius.vpc import (
     CROSS_PROJECT_WORKLOAD_SUBNETS_CAPABILITY,
+    DETACHED_ROUTE_RECEIPTS_CAPABILITY,
     Scope,
     VpcObservation,
     exact_or_none,
@@ -128,9 +129,8 @@ class Discovery:
     # frozen binding or intent passes ``bound_subnets`` of it. The default
     # admits none, the rule before stage 4b, so no caller widens by omission.
     admitted_foreign: frozenset[str] | None = frozenset()
-    # Gateways already proven to advertise the cross-project capability in
-    # this command (``require_cross_project_agents``); never copied by replace.
-    _cross_project_capable: set[str] = field(
+    # Never carry capability evidence across discovery instances or Compute IDs.
+    _capable: set[tuple[str, str, str]] = field(
         default_factory=set, init=False, repr=False, compare=False
     )
 
@@ -213,21 +213,23 @@ class Discovery:
         ``CrossProjectAgentRequired``. Call it before any route or runtime
         binding effect. No gateway is contacted when ``subnet_ids`` is empty.
         """
-        if not tuple(subnet_ids):
-            return
+        if tuple(subnet_ids):
+            self._require_feature(CROSS_PROJECT_WORKLOAD_SUBNETS_CAPABILITY)
+
+    def require_detached_agent(self) -> None:
+        self._require_feature(DETACHED_ROUTE_RECEIPTS_CAPABILITY)
+
+    def _require_feature(self, feature: str) -> None:
         import json
         import shlex
 
         from .ordinary_handoff import _connection
-        from .recovery import CrossProjectAgentRequired
+        from .recovery import CrossProjectAgentRequired, DetachedRouteAgentRequired
         from .ssh_push import SSHPush
 
-        instances = tuple(self.deployment.iter_instance_configs())
-        pending = tuple(
-            item for item in instances if item.hostname not in self._cross_project_capable
-        )
+        pending = tuple(self.deployment.iter_instance_configs())
         if not pending:
-            return
+            raise RuntimeError("Routing admission has no configured gateway")
         targets = self.manager.inspect_ordinary_targets(item.hostname for item in pending)
         if set(targets) != {item.hostname for item in pending}:
             raise RuntimeError("Routing admission requires every configured gateway")
@@ -236,6 +238,9 @@ class Discovery:
             "--agent-capabilities"
         )
         for instance in pending:
+            key = (instance.hostname, targets[instance.hostname][0], feature)
+            if key in self._capable:
+                continue
             with _connection(ssh, targets[instance.hostname][1], instance, self.local) as client:
                 _, stdout, _ = client.exec_command(command, timeout=30)
                 raw = stdout.read(65537)
@@ -251,13 +256,17 @@ class Discovery:
                 not isinstance(payload, dict)
                 or payload.get("schema") != AGENT_CAPABILITIES_SCHEMA
                 or not isinstance(features, list)
-                or CROSS_PROJECT_WORKLOAD_SUBNETS_CAPABILITY not in features
+                or feature not in features
             ):
+                if feature == DETACHED_ROUTE_RECEIPTS_CAPABILITY:
+                    raise DetachedRouteAgentRequired(
+                        f"Gateway {instance.hostname} needs an approved in-place upgrade before route swap"
+                    )
                 raise CrossProjectAgentRequired(
                     f"Gateway {instance.hostname} does not support workload subnets of other "
                     "projects on this VPC; run apply with this CLI version first"
                 )
-            self._cross_project_capable.add(instance.hostname)
+            self._capable.add(key)
 
     def observe_infrastructure(self, *, completed: bool = False) -> dict:
         """Read the frozen VPC boundary: network, workload subnets, tables, routes.

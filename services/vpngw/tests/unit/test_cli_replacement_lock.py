@@ -43,20 +43,29 @@ def test_public_replacement_retains_coordinator_lock_without_reacquiring(
     monkeypatch.setattr(replacement_trust, "resolve", Mock())
 
     desired = replacement_plan()
-    journal = replacement.Journal("project-test", "gateway-test", root=tmp_path / "child")
-    envelope = apply_command.CommandJournal(
-        "project-test", "gateway-test", root=tmp_path / "parent"
-    )
+    monkeypatch.setenv("HOME", str(tmp_path))
+    journal = replacement.Journal("project-test", "gateway-test")
+    envelope = apply_command.CommandJournal("project-test", "gateway-test")
     bundle = tmp_path / "recovery.json"
     if resume:
         with journal:
             journal.start(desired, replacement.digest(desired.mapping()))
         bundle.write_bytes(journal.path.read_bytes())
         bundle.chmod(0o600)
-    journal.start = Mock(wraps=journal.start)
-    journal.import_bundle = Mock(wraps=journal.import_bundle)
-    monkeypatch.setattr(replacement, "Journal", lambda *args, **kwargs: journal)
-    monkeypatch.setattr(apply_command, "CommandJournal", lambda *args, **kwargs: envelope)
+    started, imported = Mock(), Mock()
+    start = replacement.Journal.start
+    load = replacement.Journal.import_bundle
+
+    def record_start(self, *args, **kw):
+        started(*args, **kw)
+        return start(self, *args, **kw)
+
+    def record_import(self, *args, **kw):
+        imported(*args, **kw)
+        return load(self, *args, **kw)
+
+    monkeypatch.setattr(replacement.Journal, "start", record_start)
+    monkeypatch.setattr(replacement.Journal, "import_bundle", record_import)
     monkeypatch.setattr(
         security_group_apply,
         "AttachmentJournal",
@@ -75,7 +84,7 @@ def test_public_replacement_retains_coordinator_lock_without_reacquiring(
     real_run = replacement.run
 
     def run(current_journal, current_ports, *, checkpoint):
-        assert current_journal is journal
+        assert current_journal.path == journal.path
         assert current_ports is ports
         # A competing writer must remain excluded throughout replacement.
         with pytest.raises(RuntimeError, match="another gateway apply owns"), lock():
@@ -137,11 +146,11 @@ def test_public_replacement_retains_coordinator_lock_without_reacquiring(
     assert result.exit_code == 0, (result.output, result.exception)
     runner.assert_called_once()
     if resume:
-        journal.import_bundle.assert_called_once_with(bundle, admit=ANY)
-        journal.start.assert_not_called()
+        imported.assert_called_once_with(bundle, admit=ANY)
+        started.assert_not_called()
     else:
-        journal.start.assert_called_once()
-        journal.import_bundle.assert_not_called()
+        started.assert_called_once()
+        imported.assert_not_called()
     assert envelope.pending() is None
     assert journal.snapshot()["transaction"]["phase"] == "complete"
     # The public coordinator releases ownership once the operation returns.

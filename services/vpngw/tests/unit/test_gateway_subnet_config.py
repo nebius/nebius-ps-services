@@ -743,6 +743,7 @@ def test_agent_capability_document_is_read_only_and_machine_readable(
             "vm-ha-authority-bound-force-reconcile-v1",
             "vm-ha-controller-route-reconcile-v1",
             "same-tenant-workload-subnets-v1",
+            "ordinary-detached-route-receipts-v1",
             "vm-ha-mtls-rotation-quiescence-v1",
             "vm-ha-standby-auto-healing-policy-v4",
             "vm-ha-rebound-policy-v1",
