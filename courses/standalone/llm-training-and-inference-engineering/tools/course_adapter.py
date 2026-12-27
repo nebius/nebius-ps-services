@@ -10,7 +10,7 @@ from xml.etree import ElementTree
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
-from course_checks import check_reader_links, check_syllabus
+from course_checks import check_reader_links, read_syllabus_objectives
 from publication import contained_path
 
 
@@ -19,8 +19,7 @@ INVENTORY = "directory"
 MAX_FILE_BYTES = None
 MAX_SITE_BYTES = None
 MARKDOWN = MarkdownIt("commonmark", {"html": False})
-FIELDS = ("Objective", "How it works", "Practice", "Mental model")
-FIELD_CLASSES = ("lesson-outcome", "how-it-works", "practice-links", "mental-model")
+Section = tuple[str, str, str]  # Heading level, heading text and Markdown body.
 
 
 def markdown_body(root: Path, name: str, title: str) -> str:
@@ -29,6 +28,17 @@ def markdown_body(root: Path, name: str, title: str) -> str:
     if first != f"# {title}" or not body.strip():
         raise ValueError(f"{name} needs its declared title and body")
     return body.strip()
+
+
+def reader_navigation(body: str) -> str:
+    """Keep links valid from Markdown, even when readers rename the offline file."""
+    env = {}
+    tokens = MARKDOWN.parse(body, env)
+    for token in tokens:
+        for child in token.children or ():
+            if child.type == "link_open" and child.attrs["href"].startswith("index.html#"):
+                child.attrs["href"] = child.attrs["href"].removeprefix("index.html")
+    return MARKDOWN.renderer.render(tokens, MARKDOWN.options, env)
 
 
 def rendered_resources(root: Path) -> str:
@@ -65,10 +75,11 @@ def render_diagram(root: Path, diagram: dict) -> str:
     if (tree.tag != "{http://www.w3.org/2000/svg}svg"
             or tree.findtext("{*}title") != caption or not tree.findtext("{*}desc")):
         raise ValueError(f"Missing or mismatched diagram description: {path}")
-    return f'<figure class="concept">{svg}<figcaption>{escape(caption)}</figcaption></figure>'
+    return (f'<figure class="concept" id="figure-{Path(path).stem}">{svg}'
+            f'<figcaption>{escape(caption)}</figcaption></figure>')
 
 
-def render_illustrated_text(root: Path, body: str, diagrams: list[dict]) -> str:
+def render_illustrated_text(root: Path, topic: str, body: str, remaining: list[dict]) -> str:
     env = {}
     tokens = MARKDOWN.parse(body, env)
     image_paragraphs = [
@@ -77,45 +88,144 @@ def render_illustrated_text(root: Path, body: str, diagrams: list[dict]) -> str:
         and tokens[i - 1].type == "paragraph_open"
         and token.children and len(token.children) == 1 and token.children[0].type == "image"
     ]
+    # Consume only the next figures in this lesson's registered order.
+    diagrams = remaining[:len(image_paragraphs)]
     expected = [f'![{d["caption"]}]({d["path"]})' for d in diagrams]
-    if [tokens[i].content for i in image_paragraphs] != expected:
-        raise ValueError("Missing, repeated or misplaced diagram: use registered inline diagrams in lesson order")
+    if ([tokens[i].content for i in image_paragraphs] != expected
+            or any(d.get("topic") != topic for d in diagrams)):
+        raise ValueError(f"Missing, repeated or misplaced diagram: check the registered inline diagrams for {topic}")
 
+    del remaining[:len(diagrams)]
     # Replace whole paragraphs from the end so earlier token positions stay valid.
     for i, diagram in zip(reversed(image_paragraphs), reversed(diagrams), strict=True):
         figure = Token("html_block", "", 0)
         figure.content = render_diagram(root, diagram)
         tokens[i - 1:i + 2] = [figure]
+    return render_prose(tokens, env, topic)
+
+
+def has_text(inline: Token, *, bold: bool = False) -> bool:
+    depth = 0
+    for child in inline.children or ():
+        if child.type == "strong_open":
+            depth += 1
+        elif child.type == "strong_close":
+            depth -= 1
+        elif (not bold or depth) and child.type in ("text", "code_inline"):
+            if any(c.isprintable() and not c.isspace() for c in child.content):
+                return True
+    return False
+
+
+def render_prose(tokens: list[Token], env: dict, label: str) -> str:
+    if not any(has_text(token) for token in tokens if token.type == "inline"):
+        raise ValueError(f"{label} needs visible text")
     return MARKDOWN.renderer.render(tokens, MARKDOWN.options, env)
 
 
-def render_lesson(root: Path, body: str, number: int, lesson: dict, diagrams: list[dict]) -> str:
-    sections = re.split(r"^### (.+)$", body, flags=re.MULTILINE)
-    if sections[0].strip() or tuple(sections[1::2]) != FIELDS or any(
-        not value.strip() for value in sections[2::2]
-    ):
-        raise ValueError(f"Lesson {number} needs all four ordered sections")
-    markup = [
+def render_objective(value: str, syllabus_objective: str, number: int) -> str:
+    env = {}
+    tokens = MARKDOWN.parse(value, env)
+    if [token.type for token in tokens] != ["paragraph_open", "inline", "paragraph_close"]:
+        raise ValueError(f"Lesson {number} Objective must be one paragraph")
+    if not has_text(tokens[1], bold=True):
+        raise ValueError(f"Lesson {number} Objective needs a bold term")
+    rendered = MARKDOWN.renderer.render(tokens, MARKDOWN.options, env)
+    # Ordinary Markdown line wrapping does not change a paragraph's wording.
+    if rendered.replace("\n", " ") != syllabus_objective.replace("\n", " "):
+        raise ValueError(f"SYLLABUS.md objective for lesson {number} must match COURSE.md")
+    return rendered
+
+
+def course_sections(course: str) -> tuple[str, list[tuple[str, list[Section]]]]:
+    """Group real Markdown headings by lesson, ignoring examples inside fences."""
+    lines = course.splitlines()
+    tokens = MARKDOWN.parse(course)
+    headings = [
+        (token, tokens[i + 1].content)
+        for i, token in enumerate(tokens) if token.type == "heading_open"
+    ]
+    if not headings or headings[0][0].tag != "h2":
+        raise ValueError("The first course heading after the introduction must be a lesson")
+    orientation = "\n".join(lines[:headings[0][0].map[0]])
+    lessons: list[tuple[str, list[Section]]] = []
+    for i, (heading, title) in enumerate(headings):
+        stop = headings[i + 1][0].map[0] if i + 1 < len(headings) else len(lines)
+        value = "\n".join(lines[heading.map[1]:stop]).strip()
+        if heading.level:
+            raise ValueError(f"Unexpected nested heading: {title}")
+        if heading.tag == "h2":
+            if value:
+                raise ValueError(f"{title} must start with Objective")
+            lessons.append((title, []))
+        else:
+            if not value:
+                raise ValueError(f"Lesson {len(lessons)} needs content under each heading")
+            lessons[-1][1].append((heading.tag, title, value))
+    return orientation, lessons
+
+
+def render_quiz(body: str, label: str) -> str:
+    """Only a top-level answer paragraph starts the disclosure."""
+    env = {}
+    tokens = MARKDOWN.parse(body, env)
+    marker = "**Answer.** "
+    answers = [
+        i for i, token in enumerate(tokens)
+        if token.type == "inline" and token.level == 1 and tokens[i - 1].type == "paragraph_open"
+        and token.content.startswith(marker)
+    ]
+    if len(answers) != 1:
+        raise ValueError(f"{label} needs one question and worked answer")
+    i = answers[0]
+    question = render_prose(tokens[:i - 1], env, f"{label} question")
+    # Remove only the marker. Keep the rest of the paragraph and any later blocks.
+    first = tokens[i]
+    first.content = first.content.removeprefix(marker)
+    first.children = MARKDOWN.parseInline(first.content, env)[0].children
+    answer = render_prose(tokens[i - 1:], env, f"{label} answer")
+    return (
+        f'<div class="quiz"><h4>Quiz</h4>{question}'
+        f'<details><summary>Read the answer</summary>{answer}</details></div>'
+    )
+
+
+def render_lesson(
+    root: Path, sections: list[Section], number: int, lesson: dict, diagrams: list[dict], syllabus_objective: str,
+) -> str:
+    if not sections or sections[0][:2] != ("h3", "Objective"):
+        raise ValueError(f"Lesson {number} must start with Objective")
+    if len(sections) < 4 or (len(sections) - 1) % 3:
+        raise ValueError(f"Lesson {number} needs named topics with Quiz and Tips")
+    objective = render_objective(sections[0][2], syllabus_objective, number)
+    remaining = diagrams.copy()
+    links, topics = [], []
+    for i in range(1, len(sections), 3):
+        (level, title, prose), quiz, tips = sections[i:i + 3]
+        slug = re.sub("[^a-z0-9]+", "-", title.casefold()).strip("-")
+        if (level != "h3" or not slug or slug in
+                {"objective", "how-it-works", "practice", "mental-model", "quiz", "tips"}
+                or quiz[:2] != ("h4", "Quiz") or tips[:2] != ("h4", "Tips")):
+            raise ValueError(f"Lesson {number} needs a named topic followed by Quiz and Tips")
+        tips_env = {}
+        advice = render_prose(MARKDOWN.parse(tips[2], tips_env), tips_env, f"{title} tips")
+        anchor = f'{lesson["id"]}-{slug}'
+        links.append(f'<li><a href="#{anchor}">{escape(title)}</a></li>')
+        topics.append(
+            f'<section class="topic" id="{anchor}"><h3>{escape(title)}</h3>'
+            f'{render_illustrated_text(root, title, prose, remaining)}'
+            f'{render_quiz(quiz[2], title)}'
+            f'<div class="tips"><h4>Tips</h4>{advice}</div></section>'
+        )
+    if remaining:
+        raise ValueError(f"Lesson {number} has a missing or misplaced diagram")
+    return "\n".join([
         f'<section class="lesson" id="{lesson["id"]}">',
         f'<h2>{number}. {escape(lesson["title"])}</h2>',
-    ]
-    for field, css_class, value in zip(FIELDS, FIELD_CLASSES, sections[2::2], strict=True):
-        if field == "How it works":
-            rendered = render_illustrated_text(root, value, diagrams)
-        elif field == "Practice":
-            question, marker, answer = value.partition("\n\n**Answer.** ")
-            if not marker or not answer.strip() or not question.strip():
-                raise ValueError(f"Lesson {number} needs a question and worked answer")
-            rendered = (
-                MARKDOWN.render(question)
-                + "<details><summary>Read the answer</summary>"
-                + MARKDOWN.render(answer)
-                + "</details>"
-            )
-        else:
-            rendered = MARKDOWN.render(value)
-        markup.append(f'<div class="{css_class}"><h3>{field}</h3>{rendered}</div>')
-    return "\n".join([*markup, "</section>"])
+        f'<div class="lesson-outcome"><h3>Objective</h3>{objective}',
+        f'<ul class="topic-links" aria-label="In this lesson">{"".join(links)}</ul></div>',
+        *topics, "</section>",
+    ])
 
 
 def table_of_contents(subjects: list[dict], lessons: list[dict]) -> str:
@@ -163,27 +273,27 @@ def plan_outputs(project_root: Path) -> dict[str, bytes]:
             raise ValueError("Diagram registered to an unknown lesson")
         diagrams[diagram["lesson"]].append(diagram)
     course = markdown_body(root, "COURSE.md", metadata["title"])
-    parts = re.split(r"^## (\d+)\. (.+)$", course, flags=re.MULTILINE)
-    if not lessons or len(parts) != 1 + 3 * len(lessons) or not all(diagrams.values()):
-        raise ValueError("Lesson text, identities and diagrams must correspond")
-    check_syllabus(root, lessons, metadata["subjects"])
+    orientation, parts = course_sections(course)
+    if not lessons or len(parts) != len(lessons):
+        raise ValueError("Lesson text and identities must correspond")
+    objectives = read_syllabus_objectives(root, lessons, metadata["subjects"], MARKDOWN)
     rendered = []
-    for number, lesson in enumerate(lessons, 1):
-        index, heading, body = parts[3 * number - 2:3 * number + 1]
-        if (index != str(number) or heading != lesson["title"]
-                or lesson["id"] != f"lesson-{number:02}"):
+    entries = zip(lessons, objectives, parts, strict=True)
+    for number, (lesson, objective, (heading, sections)) in enumerate(entries, 1):
+        if heading != f'{number}. {lesson["title"]}' or lesson["id"] != f"lesson-{number:02}":
             raise ValueError(f"Lesson identity mismatch at {number}")
-        rendered.append(render_lesson(root, body, number, lesson, diagrams[lesson["id"]]))
+        rendered.append(render_lesson(root, sections, number, lesson, diagrams[lesson["id"]], objective))
     assets = root / "tools/assets"
     shell = (assets / "textbook-shell.html").read_text(encoding="utf-8")
     slots = {
         "COURSE_TITLE": escape(metadata["title"]),
+        "INTRODUCTION_HTML": MARKDOWN.render(markdown_body(root, "MISSION.md", "Learning mission")),
         "GUIDED_HOURS": str(hours),
         "INLINE_CSS": (assets / "styles.css").read_text(encoding="utf-8"),
         "LESSON_TOC": table_of_contents(metadata["subjects"], lessons),
-        "ORIENTATION_HTML": MARKDOWN.render(parts[0]),
+        "ORIENTATION_HTML": reader_navigation(orientation),
         "LESSONS_HTML": "\n".join(rendered),
-        "NEXT_STEPS_HTML": MARKDOWN.render(markdown_body(root, "NEXT-STEPS.md", "Where to Go Next")),
+        "NEXT_STEPS_HTML": reader_navigation(markdown_body(root, "NEXT-STEPS.md", "Where to Go Next")),
         "GLOSSARY_HTML": glossary_html(root),
         "RESOURCES_HTML": rendered_resources(root),
     }

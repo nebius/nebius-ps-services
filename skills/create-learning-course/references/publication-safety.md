@@ -132,10 +132,19 @@ Official references: [headless test execution](https://playwright.dev/docs/runni
 
 ## Final Review
 
-- Read all changed public prose and files, not only keyword scan matches.
-- Check conceptual titles, Objective first, connected How it works, owning
-  Practice and Mental model as the teaching close, then optional References
-  last; no removed standalone authoring labels.
+- Check every in-scope concept against the supplied materials and authoritative
+  sources. Verify assumptions, limits, calculations and quiz answers. Check
+  for missing teaching after consolidation. Keep private source details out
+  of learner files, metadata, figures and links.
+- Read all learner text separately for grammar, clarity and consistent names.
+  Include titles, objectives, questions, answers, tips, tables, captions,
+  accessible labels, diagrams, navigation, guides and appendices.
+- Compare numbered titles and emphasized objectives across the syllabus and
+  lessons. Match the TOC and every ordered topic link to the correct heading.
+  Keep optional lesson References last.
+- Check every topic for a direct introduction, appropriate depth, one useful
+  decision, an initially closed answer with reasoning and visible, actionable
+  tips. Follow each lab link before the quiz to the correct complete guide.
 - Verify exactly one course Where to Go Next followed by exactly one Glossary
   before final Official references, with no lesson/guide-local copies. Onward
   options relate to completed competencies without adding optional-study gates.
@@ -149,13 +158,15 @@ Official references: [headless test execution](https://playwright.dev/docs/runni
 - Check definitions before use cases, supported assumptions and calculation units.
 - Verify unfamiliar abbreviations locally and contextually; preserve official
   names and mathematical meanings instead of mechanically expanding tokens.
-- Confirm each How it works includes a meaningful inline core diagram and
-  explanatory prose; another lesson's figure or a caption alone cannot count.
+- Review each figure in its owning explanation. Match registered topic, lesson,
+  caption and accessible text to the actual visual. Omit unnecessary figures.
 - Confirm every outcome has matching teaching, practice and feedback.
 - Verify real commands, exact flags and actual output destinations against code.
 - Confirm TOC titles/IDs, lab associations and prerequisite order agree.
 - Regenerate HTML and check complete prose and exact embedded-source parity.
-- Review links, SVG semantics/fit, keyboard use and narrow-screen layouts.
+- Review links, SVG semantics, keyboard use and narrow-screen layouts.
+  Offline, open and close answers independently with the keyboard. Check
+  that tips stay visible and no answer needs an external page or script.
 - Scan for private identifiers and accidental raw-output inclusion without
   printing suspected values; report only the path and risk class.
 - Ensure no internal audit, history, time formula or research-review dateline

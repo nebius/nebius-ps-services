@@ -280,7 +280,7 @@ Plugin invocation uses `/skills:skill-name`; local Claude skills use
 | `brainstorm` | Implicit allowed | Explore ideas in chat with relevant source-ranked project, repo, skill, internal, vendor, bounded research for unresolved source conflicts, and advisory design-skill context before implementation. |
 | `code-review` | Implicit allowed | Neutral findings-first review of local code; direct `$code-review` runs fix safe scoped findings and validate them with focused repository-native proof, while implicit and nested runs remain report-only. |
 | `create-document` | Implicit allowed | Create documents, performance feedback reports, resumes, portfolios and presentations in PDF, portable HTML, DOCX, PPTX and Markdown, with exact page counts and render verification. |
-| `create-learning-course` | Explicit only | Create complete, public-safe HTML textbooks with definition-first lessons, a light side-TOC layout, contextual diagrams and practical guides. |
+| `create-learning-course` | Explicit only | Create public-safe HTML textbooks with linked topics, practical quizzes, collapsible answers, visible tips and optional lab guides. |
 | `global-context-management` | Implicit allowed | Keep complex tasks focused with durable state, concise context, authorized read-only helpers, validation and risk review. Repair encountered repository-owned skill, hook or helper defects at source, install and continue authorized work, including small tasks. |
 | `research` | Implicit allowed | Senior-engineer due diligence on one focal subject or disputed claim, with relevant internal context first, vendor verification, alternatives, and bounded findings for an owning decision. |
 
@@ -441,7 +441,7 @@ $brainstorm Explore this architecture idea, gather the relevant project docs, re
 
 $troubleshoot --attempt-limit=10 --time-limit-minutes=180 Diagnose this persistent failure and repair it only after proving the cause.
 
-$create-learning-course Create a public-safe course for engineers learning Kubernetes networking, with definition-first lessons, a light self-contained HTML textbook, side TOC, contextual diagrams, practical guides and publication review.
+$create-learning-course Create a public-safe course for engineers learning Kubernetes networking, with linked topics, practical quizzes, worked answers, visible tips, contextual diagrams, linked labs and publication review.
 
 $research Research Kubernetes Gateway API, search internal Slack and Confluence context first if relevant, explain how it works internally, identify limitations and alternatives, and recommend when we should or should not use it.
 
@@ -670,8 +670,11 @@ and `PUBLICATION-REVIEW.md`. Its reusable light palette, wide responsive frame
 and persistent desktop TOC provide the standard reading experience.
 Invoke it explicitly with `$create-learning-course`; implicit invocation is
 disabled because the workflow can create or revise many local files.
-Every lesson has a conceptual title and follows Objective, How it works,
-Practice and Mental model, followed only by optional References. Each course
+Each numbered lesson opens with a short Objective and links to named topics.
+Match the title, objective and emphasis in the syllabus. Teach each topic
+directly, then give a practical Quiz, a collapsed worked answer and visible
+Tips. Link relevant labs before each quiz. Keep each seven-part guide once
+in Practical work. Optional lesson References come last. Each course
 has exactly one shared Where to Go Next and one Glossary, with no lesson or
 guide copies. Glossary terms and abbreviations sort A–Z by displayed key,
 ignoring case; repeated entries preserve distinct meanings. Onward options
@@ -680,10 +683,9 @@ options use bullets and Official references use numbers. Courses share typograph
 and heading roles. Mission and syllabus
 remain authoring inputs; their unique learner context belongs in the orientation
 or owning lesson, without published planning sections or navigation entries.
-Connected explanations introduce concepts and
-unfamiliar abbreviations in context and contain a meaningful core diagram;
-the final mental model summarizes prior teaching. The workflow preserves
-worked examples, guided practice, feedback and transfer assessment.
+Keep familiar concepts concise and trace difficult mechanisms step by step.
+Use examples and accessible diagrams where helpful. Preserve guided practice
+and transfer tasks. Review subject accuracy and grammar separately.
 Source parity, navigation, practical-work accuracy, visual accessibility and
 publication safety are separate checks. Domain-specific languages, hardware
 and runtime requirements remain course-profile choices. The source kit

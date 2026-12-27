@@ -10,10 +10,15 @@
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to course</a>
-<header>
-  <h1>{{COURSE_TITLE}}</h1>
-  <p class="guided-hours">{{GUIDED_HOURS}} estimated guided hours</p>
-</header>
+<div class="course-opening">
+  <header>
+    <h1>{{COURSE_TITLE}}</h1>
+    <p class="guided-hours">{{GUIDED_HOURS}} estimated guided hours</p>
+  </header>
+  <div class="course-introduction">
+{{INTRODUCTION_HTML}}
+  </div>
+</div>
 <div class="course-layout">
   <aside>
     <nav aria-label="Course contents">

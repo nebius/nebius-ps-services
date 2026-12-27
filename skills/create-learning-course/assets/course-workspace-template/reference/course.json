@@ -1,20 +1,34 @@
 {
-  "title": "Replace with course title",
+  "title": "Reasoning from observations",
   "estimated_guided_hours": 1,
   "lessons": [
     {
       "id": "lesson-01",
-      "title": "Replace with concise conceptual lesson title",
+      "title": "Process inputs and controlled comparisons",
       "prerequisites": [],
       "labs": [
         "lab-01"
+      ],
+      "topics": [
+        {
+          "id": "lesson-01-inputs",
+          "title": "Inputs and results",
+          "labs": [
+            "lab-01"
+          ]
+        },
+        {
+          "id": "lesson-01-comparisons",
+          "title": "Controlled comparisons",
+          "labs": []
+        }
       ]
     }
   ],
   "labs": [
     {
       "id": "lab-01",
-      "title": "Replace with practical-work title",
+      "title": "Compare two cases",
       "guide": "reference/labs/lab-01.md",
       "lessons": [
         "lesson-01"
@@ -26,10 +40,10 @@
   "diagrams": [
     {
       "id": "figure-workflow",
-      "path": "reference/diagrams/workflow.svg",
+      "path": "tools/assets/diagram-example.svg",
       "lesson": "lesson-01",
-      "caption": "Replace with the essential relationship and conclusion",
-      "section": "How it works"
+      "caption": "The arrows trace the input through the process to the result and its check.",
+      "topic": "Inputs and results"
     }
   ]
 }

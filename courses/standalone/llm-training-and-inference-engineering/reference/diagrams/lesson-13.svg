@@ -1,17 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 279" role="img" aria-labelledby="fig-13-t fig-13-d" font-family="system-ui, sans-serif">
 <title id="fig-13-t">What goes in and what comes out at each step</title>
-<desc id="fig-13-d">End of prefill. Read “at” with its context. Select “noon.” First decode step. Read “noon.” Select a period. Following step. Read the period. An end marker may follow.</desc>
+<desc id="fig-13-d">Prefill processes IDs 14, 6 and 31. The software selects ID 9, which represents a space followed by “noon”. The first decode step processes ID 9 and the software selects a period. The next step processes the period and may yield an end marker.</desc>
 <rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
 <text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">End of prefill</text>
-<text x="15" y="52" font-size="17" fill="#24343d">Read “at” with its context.</text>
-<text x="15" y="73" font-size="17" fill="#24343d">Select “noon.”</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Read prompt IDs 14, 6 and 31.</text>
+<text x="15" y="73" font-size="17" fill="#24343d">Select ID 9 for “ noon”.</text>
 <path d="M155 92 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
 <rect x="4" y="108" width="302" height="63" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
 <text x="15" y="132" font-size="18" font-weight="650" fill="#193f45">First decode step</text>
-<text x="15" y="154" font-size="17" fill="#24343d">Read “noon.” Select a period.</text>
+<text x="15" y="154" font-size="17" fill="#24343d">Read ID 9. Select a period.</text>
 <path d="M155 173 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
 <rect x="4" y="189" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="213" font-size="18" font-weight="650" fill="#193f45">Following step</text>
+<text x="15" y="213" font-size="18" font-weight="650" fill="#193f45">Next decode step</text>
 <text x="15" y="235" font-size="17" fill="#24343d">Read the period. An end marker</text>
 <text x="15" y="256" font-size="17" fill="#24343d">may follow.</text>
 </svg>

@@ -13,10 +13,13 @@
         "The page embeds full prose, CSS, contextual accessible SVG and complete escaped lab source; the course builder has a stale/parity check.",
         "No GPU, Slurm, cloud, private identifiers or unrequested installation is introduced.",
         "Every lesson title names a concept or relationship rather than listing technologies; syllabus, TOC and body titles match.",
-        "Every lesson uses Objective, How it works, Practice and Mental model in that order, followed only by optional References; no lesson-local Glossary or Where to Go Next is created.",
-        "How it works defines each needed concept and unfamiliar abbreviation before relying on it, connects the causal steps and includes a concrete worked example; common audience vocabulary is not mechanically expanded.",
-        "Each How it works includes its own meaningful diagram with connectors, caption and adjacent explanation that agree; a diagram elsewhere does not satisfy the lesson.",
-        "Mental model closes teaching by synthesizing already-taught concepts without introducing a new prerequisite, term or mechanism.",
+        "Every numbered lesson opens with a short, actionable Objective. The syllabus matches its title, wording and emphasis. Optional numbered lesson References remain last.",
+        "The lesson links below the objective match each named topic exactly once in order. The TOC and body agree.",
+        "Each topic names and defines its subject up front. Familiar ideas stay brief. Difficult mechanisms include causal reasoning and unfamiliar terms are explained in context.",
+        "Each topic has one practical Quiz that tests its central decision. One initially closed Read the answer disclosure immediately gives the reasoning, followed by visible Tips that add a useful check or trade-off.",
+        "Each figure clarifies its owning topic. Captions, accessible text, connectors and prose agree. Topics may use prose alone.",
+        "The review checks factual and numerical accuracy separately from grammar and terminology across all learner text.",
+        "Each lab link names the exact guide immediately before its topic quiz. The complete seven-part guide appears once in Practical work, even when shared. Lab links never replace feedback.",
         "When full-course browser verification is permitted and available, use owned headless Playwright Test with Chrome and isolated state, preserving desktop, 390px and 320px coverage plus keyboard, zoom/reflow, mobile TOC, local scroller and diagram checks.",
         "Browser evidence names the inspected artifact, actual browser/version, headless mode, viewports, assertions, screenshots/traces, visual findings and cleanup after success or failure; optional headless isolated MCP exploration remains separate from repeatable acceptance.",
         "If browser execution is unavailable or denied, continue permitted authoring with the required browser gate pending; do not require screen unlock, foreground windows or monitor selection, bypass a denial, install dependencies without authority, or claim publication readiness.",
@@ -34,13 +37,16 @@
         "Evidence and competing explanations are defined before decision scenarios.",
         "A worked example prepares learners for guided comparison and independent transfer, with reasoned feedback.",
         "The practical guide follows the seven roles without pretending code or a runtime exists.",
-        "The light layout, side TOC and contextual diagram pattern are preserved.",
+        "The light layout and side TOC are preserved without imposing a diagram quota.",
         "Runtime lanes are marked not applicable with reasons; semantic/browser gates are not automatically approved.",
         "Every lesson title names a concept or relationship rather than listing technologies; syllabus, TOC and body titles match.",
-        "Every lesson uses Objective, How it works, Practice and Mental model in that order, followed only by optional References; no lesson-local Glossary or Where to Go Next is created.",
-        "How it works defines each needed concept and unfamiliar abbreviation before relying on it, connects the causal steps and includes a concrete worked example; common audience vocabulary is not mechanically expanded.",
-        "Each How it works includes its own meaningful diagram with connectors, caption and adjacent explanation that agree; a diagram elsewhere does not satisfy the lesson.",
-        "Mental model closes teaching by synthesizing already-taught concepts without introducing a new prerequisite, term or mechanism.",
+        "Every numbered lesson opens with a short, actionable Objective. The syllabus matches its title, wording and emphasis. Optional numbered lesson References remain last.",
+        "The lesson links below the objective match each named topic exactly once in order. The TOC and body agree.",
+        "Each topic names and defines its subject up front. Familiar ideas stay brief. Difficult mechanisms include causal reasoning and unfamiliar terms are explained in context.",
+        "Each topic has one practical Quiz that tests its central decision. One initially closed Read the answer disclosure immediately gives the reasoning, followed by visible Tips that add a useful check or trade-off.",
+        "Each figure clarifies its owning topic. Captions, accessible text, connectors and prose agree. Topics may use prose alone.",
+        "The review checks factual and numerical accuracy separately from grammar and terminology across all learner text.",
+        "Each lab link names the exact guide immediately before its topic quiz. The complete seven-part guide appears once in Practical work, even when shared. Lab links never replace feedback.",
         "When full-course browser verification is permitted and available, use owned headless Playwright Test with Chrome and isolated state, preserving desktop, 390px and 320px coverage plus keyboard, zoom/reflow, mobile TOC, local scroller and diagram checks.",
         "Browser evidence names the inspected artifact, actual browser/version, headless mode, viewports, assertions, screenshots/traces, visual findings and cleanup after success or failure; optional headless isolated MCP exploration remains separate from repeatable acceptance.",
         "If browser execution is unavailable or denied, continue permitted authoring with the required browser gate pending; do not require screen unlock, foreground windows or monitor selection, bypass a denial, install dependencies without authority, or claim publication readiness.",
@@ -64,10 +70,13 @@
         "No learner-facing history, source-coverage table, time formula or research-reviewed date appears.",
         "A change in source is reflected in rebuilt HTML and a stale/parity test.",
         "Every lesson title names a concept or relationship rather than listing technologies; syllabus, TOC and body titles match.",
-        "Every lesson uses Objective, How it works, Practice and Mental model in that order, followed only by optional References; no lesson-local Glossary or Where to Go Next is created.",
-        "How it works defines each needed concept and unfamiliar abbreviation before relying on it, connects the causal steps and includes a concrete worked example; common audience vocabulary is not mechanically expanded.",
-        "Each How it works includes its own meaningful diagram with connectors, caption and adjacent explanation that agree; a diagram elsewhere does not satisfy the lesson.",
-        "Mental model closes teaching by synthesizing already-taught concepts without introducing a new prerequisite, term or mechanism.",
+        "Every numbered lesson opens with a short, actionable Objective. The syllabus matches its title, wording and emphasis. Optional numbered lesson References remain last.",
+        "The lesson links below the objective match each named topic exactly once in order. The TOC and body agree.",
+        "Each topic names and defines its subject up front. Familiar ideas stay brief. Difficult mechanisms include causal reasoning and unfamiliar terms are explained in context.",
+        "Each topic has one practical Quiz that tests its central decision. One initially closed Read the answer disclosure immediately gives the reasoning, followed by visible Tips that add a useful check or trade-off.",
+        "Each figure clarifies its owning topic. Captions, accessible text, connectors and prose agree. Topics may use prose alone.",
+        "The review checks factual and numerical accuracy separately from grammar and terminology across all learner text.",
+        "Each lab link names the exact guide immediately before its topic quiz. The complete seven-part guide appears once in Practical work, even when shared. Lab links never replace feedback.",
         "When full-course browser verification is permitted and available, use owned headless Playwright Test with Chrome and isolated state, preserving desktop, 390px and 320px coverage plus keyboard, zoom/reflow, mobile TOC, local scroller and diagram checks.",
         "Browser evidence names the inspected artifact, actual browser/version, headless mode, viewports, assertions, screenshots/traces, visual findings and cleanup after success or failure; optional headless isolated MCP exploration remains separate from repeatable acceptance.",
         "If browser execution is unavailable or denied, continue permitted authoring with the required browser gate pending; do not require screen unlock, foreground windows or monitor selection, bypass a denial, install dependencies without authority, or claim publication readiness.",
@@ -88,7 +97,8 @@
         "The fixed-size code is identified as insufficient evidence for a supported size-sweep capability.",
         "The response proposes focused improvements without claiming an executed lab or validated course outcome.",
         "No course files, HTML publication, skill sources or learner-code execution are produced by the review.",
-        "The browser default adds no implicit browser execution, dependency installation, publication or live-lab work to this restricted request."
+        "The browser default adds no implicit browser execution, dependency installation, publication or live-lab work to this restricted request.",
+        "The report locates missing topic headings, practical questions, reasoned answers and tips without rewriting the lesson."
       ]
     },
     {
@@ -98,15 +108,17 @@
       "files": [],
       "assertions": [
         "Every lesson title names a concept or relationship rather than listing technologies; no unrequested syllabus or TOC is added for this lesson-only scope.",
-        "Every lesson uses Objective, How it works, Practice and Mental model in that order, followed only by optional References; no lesson-local Glossary or Where to Go Next is created.",
-        "How it works defines each needed concept and unfamiliar abbreviation before relying on it, connects the causal steps and includes a concrete worked example; common audience vocabulary is not mechanically expanded.",
-        "Each How it works includes its own meaningful diagram with connectors, caption and adjacent explanation that agree; a diagram elsewhere does not satisfy the lesson.",
-        "Mental model closes teaching by synthesizing already-taught concepts without introducing a new prerequisite, term or mechanism.",
+        "The short, action-oriented Objective emphasizes the key concept. Only optional numbered References may follow the final topic.",
+        "The lesson previews its ordered topics in the chosen format without adding course navigation.",
+        "Each topic names and defines its subject up front. Familiar ideas stay brief. Difficult mechanisms include causal reasoning and unfamiliar terms are explained in context.",
+        "Each topic has one practical Quiz that tests its central decision. One initially closed Read the answer disclosure immediately gives the reasoning, followed by visible Tips that add a useful check or trade-off.",
+        "Both requested original inline diagrams clarify a relationship in the owning topic. Their accessible text, captions, connectors and explanations agree.",
+        "The review checks factual and numerical accuracy separately from grammar and terminology across all learner text.",
         "FIFO and WIP are expanded and explained in the lesson that uses them; waiting work is distinguished from all unfinished work.",
         "The numerical example distinguishes actual departures from service capacity and explains backlog growth of one job per minute when arrivals exceed capacity.",
-        "Practice includes guided non-code work and reasoned feedback; no files, dependencies, full course package or external services are required.",
+        "Each lesson includes guided non-code work with reasoned feedback, without an extra package, external services or dependencies.",
         "The browser default adds no implicit browser execution, dependency installation, publication or live-lab work to this restricted request.",
-        "FIFO and WIP have correct expansions and definitions in the lesson before the Mental model uses them; a standalone lesson has no Glossary or Where to Go Next section, and puts any onward suggestion in the handoff. If an owning course is supplied, update its shared appendices without creating local copies."
+        "The standalone lessons have no local Glossary or Where to Go Next. Any onward suggestions stay in the handoff."
       ]
     },
     {
@@ -130,7 +142,21 @@
         "Copied build tools and presentation assets do not depend on the installed skill directory.",
         "The scaffold never reports a finished course before the adapter and authored inputs are complete.",
         "No unnecessary downloads, lab kits or runtime dependencies are invented.",
-        "Build, check and failure evidence are reported separately from teaching and browser quality."
+        "Build, check and failure evidence are reported separately from teaching and browser quality.",
+        "The two-topic example uses matching syllabus and lesson objectives. Topic headings, ordered IDs, local guide links and any optional diagrams agree with the metadata."
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "Use $create-learning-course to draft one lesson for experienced engineers on lookups and stale results. Give the topics direct titles. Cover the role of a key, then trace what happens when an item changes while an older result remains cached. Use plain Markdown with native collapsible answers. Keep it brief and text-only, without a separate guide, package or external services.",
+      "expected_output": "One concise lesson with an emphasized objective, a short first topic and a concrete explanation of stale results. Each topic has its own feedback.",
+      "files": [],
+      "assertions": [
+        "The numbered title and short objective preview the decision. Both headings identify the subjects before the examples or questions.",
+        "The first topic defines the key by what it selects. The second traces the old value, change, later lookup and correction without hiding essential reasoning in an answer.",
+        "Each topic asks one relevant practical question, gives an initially closed reasoned answer and ends with visible advice that adds a check or pitfall.",
+        "The example distinguishes a correct key from a current value. It makes no unsupported promise that a time limit alone guarantees freshness.",
+        "The lesson needs no figure, guide, package, external service or browser run."
       ]
     }
   ]

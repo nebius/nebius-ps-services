@@ -2826,15 +2826,15 @@ guidance and apply them to new subjects without inheriting one domain's stack.
   source, installed skill, fresh routing and output-quality evidence remain
   distinct. The source update does not install or publish the skill.
 
-- AC-007: Every lesson uses a concise concept title and four teaching sections in order:
-  Objective, How it works, Practice, Mental model. Objective states the outcome;
-  How it works defines and connects concepts, prerequisites, purpose, mechanism,
-  examples and limitations; Mental model closes teaching with a concise synthesis.
-- AC-008: Every How it works contains at least one explanatory diagram of that
-  lesson's core relationships. Unfamiliar abbreviations are expanded at first
-  meaningful use and explained in context; common audience vocabulary need not
-  be mechanically expanded. Titles and explanation quality require semantic
-  review as well as structural checks.
+- AC-007: Give each lesson a descriptive numbered title and one short,
+  actionable Objective with its key concept emphasized. Match the title,
+  objective and emphasis in the syllabus. Follow the objective with ordered
+  links to one or more named topics. Teach each concept under its own heading
+  before its Quiz, collapsed worked answer and visible Tips.
+- AC-008: Explain unfamiliar terminology at first use and match depth to prior
+  knowledge. Keep simple concepts brief. Trace difficult mechanisms through
+  concrete reasoning, assumptions and limitations. Use original accessible
+  diagrams only when they clarify the topic. A prose-only lesson is valid.
 
 - AC-009: Permitted full-course browser verification defaults to owned headless
   Playwright Test with Chrome and isolated state. Retain desktop, 390px and
@@ -2851,7 +2851,7 @@ guidance and apply them to new subjects without inheriting one domain's stack.
   expansions where applicable, sorted A–Z by displayed key ignoring case.
   Consolidate repeated entries while preserving distinct meanings. Lessons and
   supporting guides contain no local glossary sections; optional lesson References
-  follow Mental model and remain last. Preserve first-use explanations.
+  follow the last topic and remain last. Preserve first-use explanations.
   A lesson-only revision updates the owning course glossary where available
   without creating an unrequested full course or a duplicate glossary.
 
@@ -2876,6 +2876,16 @@ guidance and apply them to new subjects without inheriting one domain's stack.
 - AC-014: Distinguish self-contained reading from linked companion downloads and separately delivered runtime sources; avoid redundant lab kits. Explicitly declared local links remain bounded by a publication root.
 - AC-015: Supply a generic executable build scaffold with directory-independent build/check wrapper, course-owned renderer adapter, deterministic explicit-inventory ZIPs, path validation, configured exact-byte budgets and atomic per-file outputs. No GPU assumptions, installed-skill runtime dependency or implicit dependency installation.
 
+- AC-016: Each topic asks one practical question about its key decision or
+  mechanism, offers an immediately available reasoned answer in an initially
+  closed native disclosure and ends with concise, actionable advice. A topic
+  with practical work links to the matching guide before the quiz. Keep one
+  complete seven-part guide per activity in Practical work.
+- AC-017: Verify subject accuracy against authoritative sources and review
+  language separately across all learner text. Check topic navigation,
+  feedback and diagram ownership in addition to overall course structure.
+  Preserve distinct teaching and practical capabilities during revisions.
+
 #### Negative Criteria
 
 - NC-001: Do not ship learning histories, source-coverage tables, removed
@@ -2887,6 +2897,10 @@ guidance and apply them to new subjects without inheriting one domain's stack.
 - NC-004: Browser defaults do not authorize dependency installation, external
   publication, live labs, personal-profile reuse or bypassing a denied action.
   Browser assertions and screenshots do not replace semantic visual review.
+
+- NC-005: Do not accept the retired four-section lesson layout, require a
+  diagram quota or substitute lab links for topic feedback. Updating the
+  reusable skill leaves existing courses and installed copies unchanged.
 
 #### Validation Method
 

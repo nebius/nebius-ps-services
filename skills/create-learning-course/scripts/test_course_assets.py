@@ -5,11 +5,14 @@ from __future__ import annotations
 import html
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+from lesson_layout import GUIDE_HEADINGS
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location(
@@ -19,51 +22,107 @@ CHECK = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(CHECK)
 
 
-def lesson_fixture(number: int = 1) -> str:
-    lesson = (ROOT / "assets/lesson-fragment.html").read_text()
-    values = {
-        "LESSON_ID": f"lesson-{number:02}",
-        "LESSON_NUMBER": str(number),
-        "LESSON_TITLE": "Process inputs and results",
-        "OBJECTIVE_HTML": "<p>Trace an input through a process to its result.</p>",
-        "CONNECTED_EXPLANATION_HTML": (
-            "<p>A process transforms inputs into a result. A comparison needs "
-            "a stated baseline and the same result criterion.</p>"
-        ),
-        "FIGURE_ID": f"figure-workflow-{number}",
-        "INLINE_SVG_WITH_UNIQUE_IDS": (ROOT / "assets/diagram-example.svg")
-        .read_text()
-        .replace("workflow-", "workflow-" if number == 1 else f"workflow-{number}-"),
-        "CAPTION_WITH_ESSENTIAL_MEANING": (
-            "Inputs become a checked result; arrows show processing order."
-        ),
-        "PRACTICE_HTML": '<p><a href="#lab-01">Lab 01: Compare two cases</a></p>',
-        "MENTAL_MODEL_HTML": "<p>An input is transformed, then checked.</p>",
-    }
-    for key, value in values.items():
-        lesson = lesson.replace("{{" + key + "}}", value)
-    if "{{" in lesson:
-        raise AssertionError("Unfilled lesson slot")
-    return lesson
+def render(template, **slots):
+    markup = (ROOT / "assets" / template).read_text()
+    for name, value in slots.items():
+        markup = markup.replace("{{" + name + "}}", value)
+    if "{{" in markup:
+        raise AssertionError(f"Unfilled slot in {template}")
+    return markup
 
 
-def fixture() -> str:
-    shell = (ROOT / "assets/textbook-shell.html").read_text()
+GUIDE = "Lab 01: Compare two cases"
+LAB_LINKS = f'<ul class="topic-labs"><li><a href="#lab-01">{GUIDE}</a></li></ul>'
+TITLE = "Process inputs and results"
+CONCEPT = "Inputs and results"
+EXPLANATION = (
+    "<p>A process transforms inputs into a result. A comparison needs "
+    "a stated baseline and the same result criterion.</p>"
+)
+QUESTION = (
+    "<p>Two runs used different inputs. Can you isolate the effect of a change?</p>"
+)
+ANSWER = "<p>No. Repeat both runs on the same inputs and change only one condition.</p>"
+TIPS = "<p>Choose a success criterion before inspecting the results.</p>"
+
+
+def figure_fixture(number=1):
+    prefix = "workflow-" if number == 1 else f"workflow-{number}-"
+    svg = (ROOT / "assets/diagram-example.svg").read_text().replace("workflow-", prefix)
+    return (
+        f'<figure id="figure-workflow-{number}">{svg}'
+        "<figcaption>Arrows trace the input through the process to the check.</figcaption></figure>"
+    )
+
+
+def lesson_fixture(number=1, *, figures=1, topics=1, labs=True):
+    lesson_id = f"lesson-{number:02}"
+    links = []
+    sections = []
+    for i in range(topics):
+        name = CONCEPT if i == 0 else "Controlled comparisons"
+        anchor = f"{lesson_id}-topic-{i + 1}"
+        links.append(f'<li><a href="#{anchor}">{name}</a></li>')
+        pictures = (
+            "".join(figure_fixture(number + j * 100) for j in range(figures))
+            if i == 0
+            else ""
+        )
+        sections.append(
+            render(
+                "topic-fragment.html",
+                TOPIC_ID=anchor,
+                TOPIC_TITLE=name,
+                EXPLANATION_HTML=(
+                    EXPLANATION + pictures
+                    if i == 0
+                    else "<p>A controlled comparison varies one factor while holding the others fixed.</p>"
+                ),
+                TOPIC_LABS_HTML=LAB_LINKS if labs else "",
+                QUESTION_HTML=QUESTION
+                if i == 0
+                else "<p>Which input would you hold constant to compare two sorting methods?</p>",
+                WORKED_ANSWER_HTML=ANSWER
+                if i == 0
+                else "<p>Use the same list in the same order. Sorted input can favor one method.</p>",
+                TIPS_HTML=TIPS
+                if i == 0
+                else "<p>Alternate the order of the runs to detect warm-up effects.</p>",
+            )
+        )
+    return render(
+        "lesson-fragment.html",
+        LESSON_ID=lesson_id,
+        LESSON_NUMBER=str(number),
+        LESSON_TITLE=TITLE,
+        OBJECTIVE_HTML="<p>Trace an <strong>input</strong> through a process to its result.</p>",
+        TOPIC_LINKS_HTML="".join(links),
+        TOPICS_HTML="".join(sections),
+        LESSON_REFERENCES_HTML="",
+    )
+
+
+def fixture(*, topics=1, figures=1, labs=True, lessons=1):
     values = {
         "COURSE_TITLE": "Reasoning from observations",
         "GUIDED_HOURS": "2",
         "INLINE_CSS": (ROOT / "assets/styles.css").read_text(),
-        "LESSON_TOC": '<li><a href="#lesson-01">1. Process inputs and results</a></li>',
+        "LESSON_TOC": "".join(
+            f'<li><a href="#lesson-{n:02}">{TITLE}</a></li>'
+            for n in range(1, lessons + 1)
+        ),
         "LAB_TOC": '<li><a href="#lab-01">Lab 01: Compare two cases</a></li>',
         "ORIENTATION_HTML": "<p>Describe a process before choosing a change.</p>",
-        "LESSONS_HTML": lesson_fixture(),
+        "LESSONS_HTML": "".join(
+            lesson_fixture(n, topics=topics, figures=figures, labs=labs)
+            for n in range(1, lessons + 1)
+        ),
         "LABS_HTML": (
             '<article class="lab" id="lab-01"><h3>Lab 01: Compare two cases</h3>'
             "<p>Compare a baseline with one changed condition and explain the "
             "difference using the same acceptance rule.</p>"
             + "".join(
-                f"<h4>{h}</h4><p>A concrete activity step.</p>"
-                for h in CHECK.GUIDE_HEADINGS
+                f"<h4>{h}</h4><p>A concrete activity step.</p>" for h in GUIDE_HEADINGS
             )
             + "</article>"
         ),
@@ -71,11 +130,15 @@ def fixture() -> str:
         "NEXT_STEPS_HTML": "<ul><li>Study how additional observations test an explanation.</li></ul>",
         "RESOURCES_HTML": '<ol><li><a href="https://www.w3.org/TR/WCAG22/">Accessibility standard</a></li></ol>',
     }
-    for key, value in values.items():
-        shell = shell.replace("{{" + key + "}}", value)
-    if "{{" in shell:
-        raise AssertionError("Unfilled fixture slot")
-    return shell
+    if not labs:
+        values["LAB_TOC"] = values["LABS_HTML"] = ""
+    page = render("textbook-shell.html", **values)
+    if not labs:
+        page = re.sub(r"        <h2>Practical work</h2>.*?</ul>", "", page, flags=re.S)
+        page = re.sub(
+            r'    <section id="practical-work">.*?</section>', "", page, flags=re.S
+        )
+    return page
 
 
 class CourseAssets(unittest.TestCase):
@@ -190,7 +253,7 @@ class CourseAssets(unittest.TestCase):
             ROOT / "assets/course-workspace-template/reference/labs/lab-01.md"
         ).read_text()
         headings = [line[3:] for line in guide.splitlines() if line.startswith("## ")]
-        self.assertEqual(headings, list(CHECK.GUIDE_HEADINGS))
+        self.assertEqual(headings, list(GUIDE_HEADINGS))
         self.assertNotIn("H100", guide)
 
     def test_complete_source_round_trip(self) -> None:
@@ -219,6 +282,20 @@ class CourseAssets(unittest.TestCase):
                 fixture().replace("</main>", listing + "</main>"),
                 {"labs/demo.py": "print(1)\n"},
             ),
+        )
+
+    def test_hidden_markup_still_gets_safety_and_source_checks(self):
+        listing = (
+            '<pre hidden tabindex="0"><code data-source="demo.py">pass</code></pre>'
+        )
+        errors = self.run_check(
+            fixture().replace("</main>", listing + "</main>"), {"demo.py": "pass\n"}
+        )
+        self.assertIn("Source listing is hidden", errors)
+        self.assertIn("Embedded source bytes differ from canonical source", errors)
+        self.assertIn(
+            "Unsupported CSS directive or escape",
+            self.run_check(fixture().replace("<style>", "<style hidden>@import 'x';")),
         )
 
     def test_duplicate_source_rejected(self) -> None:

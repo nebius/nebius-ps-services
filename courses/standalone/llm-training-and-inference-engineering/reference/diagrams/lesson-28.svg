@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-28-t fig-28-d" font-family="system-ui, sans-serif">
-<title id="fig-28-t">Two possible outputs from an encoder</title>
-<desc id="fig-28-d">Generate an answer. Visual features guide text generation. Retrieve a notice. A passage vector helps rank candidates.</desc>
+<title id="fig-28-t">How visual features and passage vectors are used</title>
+<desc id="fig-28-d">The text decoder uses visual features to generate answer tokens. A retriever compares passage vectors with a query vector to rank passages. The generator can then use the selected text as evidence.</desc>
 <rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Generate an answer</text>
-<text x="15" y="52" font-size="17" fill="#24343d">Visual features guide text</text>
-<text x="15" y="73" font-size="17" fill="#24343d">generation.</text>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Visual features</text>
+<text x="15" y="52" font-size="17" fill="#24343d">The decoder uses these features</text>
+<text x="15" y="73" font-size="17" fill="#24343d">to generate an answer.</text>
 <rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
-<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">Retrieve a notice</text>
-<text x="15" y="144" font-size="17" fill="#24343d">A passage vector helps rank</text>
-<text x="15" y="165" font-size="17" fill="#24343d">candidates.</text>
+<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">Passage vectors</text>
+<text x="15" y="144" font-size="17" fill="#24343d">The retriever compares them with</text>
+<text x="15" y="165" font-size="17" fill="#24343d">the query vector to rank passages.</text>
 </svg>

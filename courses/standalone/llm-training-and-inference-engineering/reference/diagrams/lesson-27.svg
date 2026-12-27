@@ -1,12 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-27-t fig-27-d" font-family="system-ui, sans-serif">
-<title id="fig-27-t">A safe way to introduce a new revision</title>
-<desc id="fig-27-d">Small test population. Compare quality, waits and errors with baseline. Broader traffic. Expand after checks, or route back on failure.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 219" role="img" aria-labelledby="fig-27-t fig-27-d" font-family="system-ui, sans-serif">
+<title id="fig-27-t">Deciding whether to expand a canary rollout</title>
+<desc id="fig-27-d">Route a small share of traffic to the new revision. Compare quality, latency and errors with the current revision. Expand traffic if the checks pass. Otherwise, send traffic back to the current revision.</desc>
 <rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Small test population</text>
-<text x="15" y="52" font-size="17" fill="#24343d">Compare quality, waits and</text>
-<text x="15" y="73" font-size="17" fill="#24343d">errors with baseline.</text>
-<rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
-<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">Broader traffic</text>
-<text x="15" y="144" font-size="17" fill="#24343d">Expand after checks, or route</text>
-<text x="15" y="165" font-size="17" fill="#24343d">back on failure.</text>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Start with a small traffic share</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Compare the new revision with the</text>
+<text x="15" y="73" font-size="17" fill="#24343d">current one on comparable requests.</text>
+<path d="M155 92 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="108" width="302" height="105" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="132" font-size="18" font-weight="650" fill="#193f45">Decide whether to expand</text>
+<text x="15" y="154" font-size="17" fill="#24343d">Check quality, latency and errors.</text>
+<text x="15" y="175" font-size="17" fill="#24343d">Expand if checks pass. Otherwise,</text>
+<text x="15" y="196" font-size="17" fill="#24343d">route traffic back.</text>
 </svg>

@@ -1,33 +1,71 @@
-# LLM Training and Inference Engineering
+# An Intuitive Guide to LLM Training and Inference
 
-[Open the textbook](index.html). The complete course works offline from that
-single file. Start with a short prompt, follow a model through training, then
-trace what happens when the model receives a request. Compare training, prefill
-and decode on the same tokens, divide a worker’s memory between weights, working
-space and cache, then use a heat map of 100 requests to test a serving choice.
+Open the [offline textbook](index.html) in a browser. You can save the HTML
+file on its own. The [published course](https://nebius.github.io/nebius-ps-services/courses/standalone/llm-training-and-inference-engineering/)
+is updated separately.
 
-The course assumes you have typed a prompt. You can read it without programming
-experience, special hardware or an account. Each lesson includes a worked example
-and a short question with an answer you can reveal.
+This course is for researchers and engineers familiar with AI. Follow a
+training example through tokenization and a weight update. Trace how an
+attention head uses context and how decoding reuses cached keys and values.
+Divide a worker’s memory among weights, workspace and cache, and use
+a heat map of 100 requests to test a serving decision.
+
+The 30 lessons have linked topics under each objective. Every topic ends
+with a practical **Quiz**, an answer you can reveal immediately and **Tips**
+for applying the idea. Reading requires no account, code or special hardware.
 
 ## Authoring
 
-Edit the [lesson text](COURSE.md), glossary, references and diagrams in this
-directory. When adding, moving or renaming a lesson, update its heading in the
-[syllabus](SYLLABUS.md) and its title and subject position in the
-[course metadata](reference/course.json). Register each lesson’s figures in
-the order they appear in its explanation. The [publication review](PUBLICATION-REVIEW.md)
-records the checks on the delivered edition. The project contract is in
-[requirements](docs/requirements.md) and [design](docs/design.md).
+1. Edit the [introduction](MISSION.md) and [lessons](COURSE.md). Give each
+   numbered lesson a descriptive title. Under `### Objective`, write one
+   short sentence naming the decision or mechanism and bold its key term.
+2. Match the title, objective and emphasis in the [syllabus](SYLLABUS.md).
+   Keep lesson titles, numbers and subject groups in the same order in the
+   [course metadata](reference/course.json). The builder generates the
+   contents and each lesson’s topic links from these sources.
+3. Give each topic its own `###` heading. Explain the idea immediately.
+   Keep simple distinctions brief. For a difficult mechanism, trace a single
+   example through the relevant steps. Add a diagram only where it helps.
+4. Under `#### Quiz`, ask a practical question about that topic. Start a
+   separate paragraph with `**Answer.**` followed by a space and the reasoning.
+   The builder puts it in a disclosure. Follow it with `#### Tips` and a
+   concise diagnostic, tradeoff or pitfall.
+5. Register each figure in reading order in the course metadata. Set
+   `lesson` to its lesson ID and `topic` to the exact topic heading. Match
+   the caption and path to the image in the explanation. Give the image its
+   own paragraph. Check its SVG title, description and labels against the
+   example. A lesson can use prose alone.
+6. Update the [glossary](GLOSSARY.md), [references](RESOURCES.md) and
+   [next steps](NEXT-STEPS.md) as needed. In the opening and next steps,
+   link to `index.html#lesson-12` or a specific topic in the same file.
+   The builder converts those links to fragments so the file can be renamed.
 
-The build checks the syllabus against the table of contents. Put each figure
-in its own Markdown paragraph in **How it works**, with the registered caption
-and path. Figure syntax in a code example appears literally. An omitted or
-misplaced figure stops the build before it replaces the previous textbook.
+## Building and checking
 
-With Python 3.10 or later and the dependency in `requirements-build.txt`
-available, run `./build-courses.sh` from this directory. To check freshness
-without changing files, run `python3 -B tools/build_course_html.py --check`.
-Run `python3 -B -m unittest discover -s tests -p test_build.py` to exercise
-the authoring checks on disposable copies. The browser check is described in
-the publication review. Readers need only the generated HTML.
+Use Python 3.10 or later with the dependency in
+[requirements-build.txt](requirements-build.txt). Run these commands here.
+
+```sh
+./build-courses.sh
+python3 -B tools/build_course_html.py --check
+python3 -B -m unittest discover -s tests -p test_build.py
+playwright test --config=tests/playwright.config.cjs
+```
+
+The first command rebuilds and checks the page. The second checks freshness
+without writing. Both reject misplaced figures and missing visible text in
+an explanation, question, answer or tip. The builder ignores lesson headings
+and answer markers inside fenced code examples. Builder tests use disposable
+copies. The browser tests use Playwright Test and Chrome to open an isolated
+copy offline. They follow each link in the table of contents and each
+lesson’s Objective section by keyboard. They check that each destination
+heading is visible, compare link labels and order with the sections, and
+open and close every answer at desktop and mobile widths.
+
+Check public references separately before sharing an updated edition. Follow
+redirects and confirm that each destination covers the linked subject. Even a
+page that returns HTTP 200 may cover a different version or feature.
+
+The [edition review](PUBLICATION-REVIEW.md) records the results. See the
+[requirements](docs/requirements.md) and [design](docs/design.md) for the
+course contract.

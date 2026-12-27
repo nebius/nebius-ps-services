@@ -1,14 +1,14 @@
 {
-  "title": "LLM Training and Inference Engineering",
+  "title": "An Intuitive Guide to LLM Training and Inference",
   "estimated_guided_hours": 6,
   "subjects": [
     {
       "first": 1,
-      "title": "The model and its input"
+      "title": "Models and representations"
     },
     {
       "first": 4,
-      "title": "How training works"
+      "title": "Training and optimization"
     },
     {
       "first": 9,
@@ -16,311 +16,349 @@
     },
     {
       "first": 12,
-      "title": "From prompt to generated text"
+      "title": "Token generation and caching"
     },
     {
       "first": 18,
-      "title": "Hardware and data movement"
+      "title": "Hardware and performance"
     },
     {
       "first": 19,
-      "title": "Quantization, step by step"
+      "title": "Quantization"
     },
     {
       "first": 23,
-      "title": "Running a service"
+      "title": "Inference systems"
     },
     {
       "first": 28,
-      "title": "Beyond text"
+      "title": "Multimodal models"
     },
     {
       "first": 30,
-      "title": "Putting it together"
+      "title": "Case study"
     }
   ],
   "lessons": [
     {
       "id": "lesson-01",
-      "title": "What changes when a model learns?"
+      "title": "Model types, training and inference"
     },
     {
       "id": "lesson-02",
-      "title": "How text becomes an ordered input"
+      "title": "Tokenization and the context window"
     },
     {
       "id": "lesson-03",
-      "title": "How a word acquires context"
+      "title": "Transformer layers and causal attention"
     },
     {
       "id": "lesson-04",
-      "title": "How documents become training examples"
+      "title": "Training data, splits and prediction targets"
     },
     {
       "id": "lesson-05",
-      "title": "A prediction becomes a weight update"
+      "title": "From prediction loss to weight updates"
     },
     {
       "id": "lesson-06",
-      "title": "What a training run needs to remember"
+      "title": "Training memory and checkpoint recovery"
     },
     {
       "id": "lesson-07",
-      "title": "Reading the progress of a training run"
+      "title": "Training throughput and stability"
     },
     {
       "id": "lesson-08",
-      "title": "Sharing training across devices"
+      "title": "Distributed training and model parallelism"
     },
     {
       "id": "lesson-09",
-      "title": "Teaching a base model a task"
+      "title": "Prompting, fine-tuning and adapters"
     },
     {
       "id": "lesson-10",
-      "title": "Learning from preferences and from a teacher"
+      "title": "Preference learning and distillation"
     },
     {
       "id": "lesson-11",
-      "title": "Choosing evidence that a model learned the task"
+      "title": "Model evaluation and selection"
     },
     {
       "id": "lesson-12",
-      "title": "Prefill turns a prompt into reusable state"
+      "title": "Prefill and the KV cache"
     },
     {
       "id": "lesson-13",
-      "title": "Decode grows one sequence"
+      "title": "Autoregressive decoding and streaming"
     },
     {
       "id": "lesson-14",
-      "title": "What makes a long context expensive?"
+      "title": "Long-context attention and memory"
     },
     {
       "id": "lesson-15",
-      "title": "Where cached prompt state lives"
+      "title": "KV cache paging, reuse and routing"
     },
     {
       "id": "lesson-16",
-      "title": "Choosing a token from the scores"
+      "title": "Token sampling and constrained generation"
     },
     {
       "id": "lesson-17",
-      "title": "When guessing ahead saves work"
+      "title": "Speculative decoding and draft verification"
     },
     {
       "id": "lesson-18",
-      "title": "When moving numbers takes longer than using them"
+      "title": "GPU memory, bandwidth and compute limits"
     },
     {
       "id": "lesson-19",
-      "title": "Quantization begins with a coarser set of values"
+      "title": "Quantization, rounding and clipping"
     },
     {
       "id": "lesson-20",
-      "title": "Choosing what gets rounded and at what scale"
+      "title": "Quantization targets, scale groups and calibration"
     },
     {
       "id": "lesson-21",
-      "title": "How quantizers protect important information"
+      "title": "Quantization methods and pruning"
     },
     {
       "id": "lesson-22",
-      "title": "Matching low-precision formats to the device"
+      "title": "Low-precision formats and hardware support"
     },
     {
       "id": "lesson-23",
-      "title": "What runs when a model file is opened?"
+      "title": "Inference runtimes, kernels and serving engines"
     },
     {
       "id": "lesson-24",
-      "title": "Sharing a worker among short and long requests"
+      "title": "Batch scheduling and admission control"
     },
     {
       "id": "lesson-25",
-      "title": "Placing a model and its requests across workers"
+      "title": "Replicas, model placement and disaggregated serving"
     },
     {
       "id": "lesson-26",
-      "title": "Measuring the wait a reader experiences"
+      "title": "Inference latency, throughput and workload testing"
     },
     {
       "id": "lesson-27",
-      "title": "Keeping a service responsive through change"
+      "title": "Production capacity, rollouts and reliability"
     },
     {
       "id": "lesson-28",
-      "title": "When the input is an image, a video or a search query"
+      "title": "Vision-language models and retrieval"
     },
     {
       "id": "lesson-29",
-      "title": "From speech to text and from text to sound or pictures"
+      "title": "Speech, image and video generation"
     },
     {
       "id": "lesson-30",
-      "title": "A decision from prompt to passenger"
+      "title": "Diagnosing latency and quality regressions"
     }
   ],
   "diagrams": [
     {
       "lesson": "lesson-01",
+      "topic": "Fixed weights during inference",
       "path": "reference/diagrams/lesson-01.svg",
-      "caption": "Two ways a station name can affect an answer"
+      "caption": "How training and a new prompt can change a reply"
     },
     {
       "lesson": "lesson-02",
+      "topic": "Embedding lookup and detokenization",
       "path": "reference/diagrams/lesson-02.svg",
-      "caption": "From a prompt to three starting representations"
+      "caption": "One vocabulary for encoding a prompt and decoding a reply"
     },
     {
       "lesson": "lesson-03",
+      "topic": "Queries, keys and values in self-attention",
       "path": "reference/diagrams/lesson-03.svg",
-      "caption": "One layer updates the description of bank"
+      "caption": "How context changes the hidden state for “bank”"
     },
     {
       "lesson": "lesson-04",
+      "topic": "Curation and data leakage",
       "path": "reference/diagrams/lesson-04.svg",
       "caption": "Preparing a fair test of station notices"
     },
     {
       "lesson": "lesson-05",
+      "topic": "Gradients and the optimizer step",
       "path": "reference/diagrams/lesson-05.svg",
-      "caption": "The moment when learning changes the model"
+      "caption": "How a next-token prediction leads to a weight update"
     },
     {
       "lesson": "lesson-06",
+      "topic": "Training checkpoints and restart state",
       "path": "reference/diagrams/lesson-06.svg",
       "caption": "Two uses of the word checkpoint"
     },
     {
       "lesson": "lesson-07",
+      "topic": "Learning-rate schedules and gradient clipping",
       "path": "reference/diagrams/lesson-07.svg",
-      "caption": "Two observations that call for different changes"
+      "caption": "What to check when training stalls or loss spikes"
     },
     {
       "lesson": "lesson-08",
+      "topic": "Tensor and pipeline parallelism",
       "path": "reference/diagrams/lesson-08.svg",
-      "caption": "Two reasons to use several GPUs"
+      "caption": "Two ways GPUs can share training work"
     },
     {
       "lesson": "lesson-09",
+      "topic": "Supervised fine-tuning and continued pretraining",
       "path": "reference/diagrams/lesson-09.svg",
       "caption": "Two kinds of adaptation data"
     },
     {
       "lesson": "lesson-10",
+      "topic": "Teacher–student distillation",
       "path": "reference/diagrams/lesson-10.svg",
-      "caption": "Two signals for changing a response policy"
+      "caption": "What a preference pair and a teacher prediction tell the model"
     },
     {
       "lesson": "lesson-11",
+      "topic": "Baselines and error analysis",
       "path": "reference/diagrams/lesson-11.svg",
-      "caption": "A test that can reveal an important mistake"
+      "caption": "How to spot errors that an overall score can hide"
     },
     {
       "lesson": "lesson-12",
+      "topic": "First-token selection",
       "path": "reference/diagrams/lesson-12.svg",
-      "caption": "One prompt, two useful results from prefill"
+      "caption": "What prefill caches and how the first reply token is chosen"
+    },
+    {
+      "lesson": "lesson-12",
+      "topic": "Keys and values in the KV cache",
+      "path": "reference/diagrams/query-and-cache.svg",
+      "caption": "How one query uses cached keys and values"
     },
     {
       "lesson": "lesson-13",
+      "topic": "The decode loop and stopping rules",
       "path": "reference/diagrams/lesson-13.svg",
       "caption": "What goes in and what comes out at each step"
     },
     {
       "lesson": "lesson-14",
+      "topic": "FlashAttention and sliding windows",
       "path": "reference/diagrams/lesson-14.svg",
-      "caption": "Two different changes to attention"
+      "caption": "Full attention in tiles and attention through a sliding window"
     },
     {
       "lesson": "lesson-15",
+      "topic": "Exact prefix caching",
       "path": "reference/diagrams/lesson-15.svg",
-      "caption": "A shared beginning with two different endings"
+      "caption": "Which cached prompt blocks can two questions share?"
     },
     {
       "lesson": "lesson-16",
+      "topic": "Top-k, top-p and beam search",
       "path": "reference/diagrams/lesson-16.svg",
       "caption": "Two filters on the same ranked candidates"
     },
     {
       "lesson": "lesson-17",
+      "topic": "Draft proposals and target verification",
       "path": "reference/diagrams/lesson-17.svg",
-      "caption": "A mismatch ends the usable draft prefix"
+      "caption": "Why greedy draft verification stops at the first mismatch"
     },
     {
       "lesson": "lesson-18",
+      "topic": "Capacity, bandwidth and compute throughput",
       "path": "reference/diagrams/lesson-18.svg",
-      "caption": "Two different measurements on the same device"
+      "caption": "Memory capacity and time per model step"
     },
     {
       "lesson": "lesson-18",
+      "topic": "Weight and KV cache budgets",
       "path": "reference/diagrams/memory-budget.svg",
       "caption": "How an 80 GB worker divides its memory"
     },
     {
       "lesson": "lesson-19",
+      "topic": "Integer codes, scales and zero points",
       "path": "reference/diagrams/lesson-19.svg",
       "caption": "Reading a rounded value"
     },
     {
       "lesson": "lesson-20",
+      "topic": "Per-tensor, per-channel and groupwise scales",
       "path": "reference/diagrams/lesson-20.svg",
-      "caption": "One outlier under two scaling choices"
+      "caption": "How one outlier affects shared and groupwise scales"
     },
     {
       "lesson": "lesson-21",
+      "topic": "Quantization-aware training and mixed precision",
       "path": "reference/diagrams/lesson-21.svg",
-      "caption": "Two chances to account for rounding"
+      "caption": "When rounding enters the quantization process"
     },
     {
       "lesson": "lesson-22",
+      "topic": "Kernel support and measured speed",
       "path": "reference/diagrams/lesson-22.svg",
       "caption": "From a precision label to a defensible choice"
     },
     {
       "lesson": "lesson-23",
+      "topic": "Serving engines and request execution",
       "path": "reference/diagrams/lesson-23.svg",
-      "caption": "The path from saved numbers to execution"
+      "caption": "How a checkpoint becomes work on a device"
     },
     {
       "lesson": "lesson-24",
+      "topic": "Concurrency and batch membership",
       "path": "reference/diagrams/lesson-24.svg",
-      "caption": "A slot becomes useful again"
+      "caption": "How a waiting request joins a running batch"
     },
     {
       "lesson": "lesson-25",
+      "topic": "Separate prefill and decode pools",
       "path": "reference/diagrams/lesson-25.svg",
-      "caption": "Two layouts for the same serving model"
+      "caption": "Three ways to distribute serving work"
     },
     {
       "lesson": "lesson-26",
+      "topic": "Time to first token and streaming latency",
       "path": "reference/diagrams/lesson-26.svg",
-      "caption": "One invented client trace"
+      "caption": "Measuring time to first token and inter-token gaps"
     },
     {
       "lesson": "lesson-26",
+      "topic": "Input and output length distributions",
       "path": "reference/diagrams/workload-shapes.svg",
       "caption": "Input and output lengths for 100 station requests"
     },
     {
       "lesson": "lesson-27",
+      "topic": "Canaries, shadow traffic and rollback",
       "path": "reference/diagrams/lesson-27.svg",
-      "caption": "A safe way to introduce a new revision"
+      "caption": "Deciding whether to expand a canary rollout"
     },
     {
       "lesson": "lesson-28",
+      "topic": "Indexing and retrieval-augmented generation",
       "path": "reference/diagrams/lesson-28.svg",
-      "caption": "Two possible outputs from an encoder"
+      "caption": "How visual features and passage vectors are used"
     },
     {
       "lesson": "lesson-29",
+      "topic": "Latent diffusion and the denoising loop",
       "path": "reference/diagrams/lesson-29.svg",
-      "caption": "What gets refined or extended?"
+      "caption": "How text, speech and images are generated"
     },
     {
       "lesson": "lesson-30",
+      "topic": "Testing a prompt-order change",
       "path": "reference/diagrams/lesson-30.svg",
-      "caption": "One change and a way to disprove it"
+      "caption": "Testing whether prompt order prevents prefix reuse"
     }
   ]
 }

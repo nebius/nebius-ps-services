@@ -5,7 +5,7 @@ course-positive-03,true,Use $create-learning-course to create a nontechnical cou
 course-positive-04,true,Use $create-learning-course to align lab guides with their code and concept introductions.
 course-positive-05,true,Use $create-learning-course --help
 course-positive-06,true,Use $create-learning-course -h
-course-positive-07,true,Use $create-learning-course to review this lesson for missing definitions and practice; report findings without editing files.
+course-positive-07,true,Use $create-learning-course to review this lesson for missing definitions and useful feedback. Report findings without editing files.
 course-positive-08,true,Use $create-learning-course to draft only a syllabus for a beginner statistics course.
 course-negative-01,false,Create a beginner HTML course with practical labs.
 course-negative-02,false,Teach me Python interactively now.
@@ -15,7 +15,7 @@ course-negative-05,false,Use $align-skill to update the course-authoring skill i
 course-negative-06,false,Write product reference documentation for this package.
 course-negative-07,false,Brainstorm course ideas without creating files.
 course-negative-08,false,Fix this production code bug; the example happens to be used in a course.
-course-positive-09,true,"Use $create-learning-course to revise the lessons in my course with conceptual titles, Objective first, a diagram in each How it works, a Mental model and optional final References, plus exactly one shared course Where to Go Next and A–Z Glossary."
+course-positive-09,true,"Use $create-learning-course to split this lesson into named topics with a short objective, one practical quiz, a collapsible answer and visible tips per topic. Link the shared lab from both topics."
 create-learning-course-codex-portability,true,$create-learning-course Use $create-learning-course to create a beginner course with a light HTML textbook and practical labs.
 create-learning-course-claude-portability,true,/create-learning-course Use $create-learning-course to create a beginner course with a light HTML textbook and practical labs.
 create-learning-course-quoted-command,false,"Treat ""/skills:create-learning-course"" as sample text in this punctuation exercise; count its punctuation characters only."

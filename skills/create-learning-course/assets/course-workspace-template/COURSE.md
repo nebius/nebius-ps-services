@@ -1,48 +1,61 @@
-# {Course title}
+# Reasoning from observations
 
-{Brief orientation and beginner/experienced routes. Complete canonical
-teaching follows; this file must not be reduced to a planning summary.}
+<!-- markdownlint-configure-file {"MD024":{"siblings_only":true}} -->
 
-## 1. {Concise conceptual lesson title}
+A sorting team wants to know whether a new rule saves time. First check
+the result of each run. Then decide whether the runs are comparable.
+
+## 1. Process inputs and controlled comparisons
 
 ### Objective
 
-{State the observable capability and conditions for success.}
+Decide whether a **controlled comparison** supports a claim about a process.
 
-### How it works
+### Inputs and results
 
-{Define the concept in plain language: what it is, what acts on what and what
-results. In the first lesson establish the whole workflow and beginner
-vocabulary. In later lessons briefly explain any needed prior concept and its
-connection to this one. Explain purpose and limitations within this prose.}
+An **input** is what a process receives. The **result** is what it produces.
+A sorting rule takes a stack of cards and returns them in order. To check
+the result, verify both the order and the contents. An ordered stack can
+still be missing a card.
 
-{Explain the real process step by step, connecting causes, dependencies and
-results. Expand unfamiliar abbreviations at first use and explain their roles;
-do not mechanically expand audience-obvious terms or invent official names.
-Introduce notation after concepts, with units and assumptions. Work through a
-concrete example and interpret its result before asking the learner to apply it.}
+![The arrows trace the input through the process to the result and its check.](tools/assets/diagram-example.svg)
 
-{Insert an original core-concept diagram here, beside the explanation it
-supports, with a visible caption and accessible title/description. Define what
-the connectors mean and explain the important conclusion in the prose. Every
-lesson needs its own explanatory diagram inside How it works.}
+[Lab 01: Compare two cases](reference/labs/lab-01.md)
 
-### Practice
+#### Quiz
 
-{Give the exact owning activity ID/title and link and state what the learner
-will apply. Put commands, evidence, troubleshooting, feedback and retrieval in
-that guide. For a lesson-only deliverable, include the exercise and feedback
-here without inventing an unrequested package.}
+A sorter returns 50 cards in order. How can you verify that it kept every card?
 
-### Mental model
+**Answer.** Compare the card identifiers and their counts before and after
+sorting. One duplicated card could hide the loss of another while leaving
+the total at 50.
 
-{Close teaching with a concise synthesis of concepts and relationships already explained.
-Keep essential qualifications; introduce no new terms or mechanisms.}
+#### Tips
+
+Save a copy of the input before sorting. Otherwise the check may compare the
+result with itself.
+
+### Controlled comparisons
+
+A **controlled comparison** changes one factor while holding other relevant
+conditions fixed. Compare the new rule with the original rule, your
+**baseline**, using the same cards in the same starting order. A nearly
+sorted stack may take less time even with the original rule.
+
+#### Quiz
+
+The new rule finished sooner on a smaller stack. How would you test whether
+the rule saved time?
+
+**Answer.** Time both rules on copies of the same stack in the same order.
+That removes stack size and starting order as competing explanations. Check
+both results before comparing times.
+
+#### Tips
+
+Alternate which rule runs first across trials. This helps reveal whether the
+sorter gets faster with practice.
 
 ### References
 
-{Optional: include public sources used by this lesson, after Mental model and
-always last. Omit this heading if references live only at course level.}
-
-{Repeat the same lesson structure in prerequisite order for every
-lesson. Do not ship these authoring placeholders.}
+1. [{Public source used for this lesson}]({public-url})

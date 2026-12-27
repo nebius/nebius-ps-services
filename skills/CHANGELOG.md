@@ -3436,13 +3436,12 @@ All notable changes to the reusable Agent Skills are tracked here.
   valueless attributes. Added parser and CLI regression controls while keeping
   ordinary HTTPS reference links valid.
 
-- Standardized `create-learning-course` lessons across subjects: conceptual
-  titles; Objective, How it works, Practice and final Mental model; integrated
-  definitions, prerequisite connections, purpose, mechanism and worked examples;
-  contextual abbreviation explanations; and a core diagram inside every How
-  it works. Aligned Markdown/HTML templates, styles, review guidance and evals.
-  Added lesson-local section/diagram validation with malformed-layout controls;
-  preserved complete teaching, seven-section practical guides and safety gates.
+- Updated `create-learning-course` to introduce named topics under a short
+  lesson objective. Each topic now has a practical quiz, a collapsible worked
+  answer and visible tips. Related labs link to full guides in Practical work.
+  Diagrams are optional. The checker catches incorrect lesson numbering in
+  the contents, hidden required text, blank diagrams and empty Practical work.
+  Aligned the starter, authoring guidance and evaluations with these checks.
 
 - Aligned `nebius` partial-operation recovery: group membership failures retain
   both the completed group and pending membership identities with the original
