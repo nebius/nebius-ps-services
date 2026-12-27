@@ -460,8 +460,63 @@ def test_force_copy_keeps_the_source_for_its_rollback_guidance(upgrade):
     plan = _plan(discovery)
 
     assert sorted(plan["conversions"]) == ["wl-1", "wl-3"]
-    assert plan["released"] == upgrade.owned
+    assert plan["released"] == []
     assert not any(record.get("reason") for record in plan["requests"].values())
+
+
+@pytest.fixture
+def swapped(upgrade, monkeypatch):
+    cloud, ledger = upgrade.cloud, upgrade.journal
+    discovery = _discovery(cloud, ledger, isolate_tables=False)
+    original = ledger.inventory()
+    allocation = original[upgrade.owned[0]]["snapshot"]["allocation_id"]
+    discovery.force_copy = True
+    _reconcile(discovery, "2" * 64)
+    discovery.force_copy = False
+    service = vpc.RouteTableServiceClient(object())
+    service.list = lambda request, **kw: _Waitable(
+        NS(
+            items=[t for t in cloud.tables.values() if t.metadata.parent_id == PROJECT],
+            next_page_token="",
+        )
+    )
+    monkeypatch.setattr(vpc, "RouteTableServiceClient", lambda sdk: service)
+    return discovery, original, allocation
+
+
+@pytest.mark.parametrize("action", ["reconcile", "replace"])
+def test_reused_rollback_table_blocks_changes_for_unselected_subnet(upgrade, swapped, action):
+    from nebius_vpngw.deploy.replacement_routes import inventory
+
+    discovery, _, allocation = swapped
+    _attach(upgrade.cloud, "wl-2", SHARED)
+    with pytest.raises(RuntimeError, match="unselected subnet"):
+        if action == "reconcile":
+            _plan(discovery)
+        else:
+            inventory(object(), PROJECT, {allocation}, gateway="gateway", journal=upgrade.journal)
+
+
+def test_swap_and_rollback_keep_exact_route_receipts_for_replacement(upgrade, swapped):
+    from nebius_vpngw.deploy.replacement_routes import inventory
+
+    cloud, ledger = upgrade.cloud, upgrade.journal
+    discovery, original, allocation = swapped
+
+    def check():
+        approved = inventory(object(), PROJECT, {allocation}, gateway="gateway", journal=ledger)
+        assert {item["id"] for item in approved} == set(ledger.inventory())
+        assert len(approved) == 6
+        assert all(ledger.inventory()[key] == original[key] for key in original)
+        assert not _plan(discovery)["requests"]
+
+    check()
+    for subnet in ("wl-1", "wl-3"):
+        _attach(cloud, subnet, SHARED)
+    check()
+    cloud.routes[SHARED].append(_route("foreign", SHARED, "172.18.0.0/16", allocation=allocation))
+    with pytest.raises(RuntimeError, match="externally owned"):
+        inventory(object(), PROJECT, {allocation}, gateway="gateway", journal=ledger)
 
 
 # --- execution ------------------------------------------------------------------
@@ -1212,3 +1267,51 @@ def test_the_runtime_owner_never_executes_an_emptied_source_retirement(
     assert identifier in cloud.routes and identifier in journal.inventory()
     assert journal.transaction()["operations"] == {}
     runtime.close()
+
+
+def test_installation_gate_tracks_actual_retained_receipts(upgrade):
+    from nebius_vpngw.deploy.ordinary_route_plan import retains_detached
+
+    discovery = _discovery(upgrade.cloud, upgrade.journal, isolate_tables=True)
+    assert not retains_detached(_plan(discovery))
+    discovery.force_copy = True
+    plan = _plan(discovery)
+    assert retains_detached(plan)
+    plan["released"] = list(plan["ownership"])
+    assert not retains_detached(plan)
+
+
+def test_installed_writer_must_handle_detached_receipts_on_resume(upgrade, swapped, monkeypatch):
+    discovery, _, _ = swapped
+    prepared = _prepare(discovery)
+    seen = []
+    monkeypatch.setattr(
+        type(discovery), "require_detached_agent", lambda self: seen.append("probe")
+    )
+    prepared.publication = NS(runtime_enabled=True, released=lambda: False)
+    prepared.require_detached_support()
+    assert seen == ["probe"]
+    prepared.publication.runtime_enabled = False
+    prepared.require_detached_support()
+    prepared.publication = NS(runtime_enabled=True, released=lambda: True)
+    prepared.require_detached_support()
+    assert seen == ["probe"]
+
+
+@pytest.mark.parametrize("fault", ["join", "move", "missing-scope"])
+def test_replacement_rechecks_consumers_even_after_approval(upgrade, swapped, fault):
+    from nebius_vpngw.deploy import replacement_routes as routes
+
+    _, _, allocation = swapped
+    approved = routes.inventory(
+        object(), PROJECT, {allocation}, gateway="gateway", journal=upgrade.journal
+    )
+    routes.verify_consumers(object(), PROJECT, approved)
+    if fault == "missing-scope":
+        approved[0]["create"].pop("table_scope")
+    elif fault == "join":
+        _attach(upgrade.cloud, "wl-2", SHARED)
+    else:
+        _attach(upgrade.cloud, "wl-1", SHARED)
+    with pytest.raises(RuntimeError, match="consumer"):
+        routes.verify_consumers(object(), PROJECT, approved)

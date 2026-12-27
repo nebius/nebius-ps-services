@@ -243,7 +243,10 @@ def execute(value: dict[str, Any], *, operation: Restart | None = None) -> dict[
         ):
             raise ValueError("invalid restart budget")
         operation = operation or Restart(time.monotonic() + value["budget"])
-        with ops.mutation_lock():
+        # A brief routing reconciliation can overlap an operator request.
+        # Wait only before validation and use the existing restart budget.
+        remaining = operation.deadline - operation.clock()
+        with ops.mutation_lock(deadline=time.monotonic() + min(5.0, remaining)):
             config = installed_config()
             if request(config, value["selector"]) != value or not shutil.which("swanctl"):
                 raise ValueError("restart admission changed")

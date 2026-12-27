@@ -5172,6 +5172,7 @@ def test_vm_ha_post_compute_refresh_rebinds_exact_current_members() -> None:
                 "parent",
                 "before-authorization",
                 "after-authorization",
+                "after-standby-restart",
                 "receipt-before",
                 "receipt-after",
             )
@@ -6318,6 +6319,10 @@ def test_vm_ha_apply_delivers_nebius_credentials_passive_first_and_never_activat
             # the real engine's typed stop-before-mutation planning boundary here.
             with patch("nebius_vpngw.cli._unchanged_vm_ha_apply", return_value=True):
                 report = owner._plan_vm_ha_apply_convergence(config_path)
+                for flag in ("--approve-vm-ha-migration", "--recover-vm-ha-migration"):
+                    stale = CliRunner().invoke(app, [*apply_args, flag, "a" * 64])
+                    assert stale.exit_code != 0
+                    assert "No migration or recovery approval" in stale.stdout
             assert report.kind == "unchanged"
             assert report.effects == ()
             assert not report.impact.vpn_traffic_interruption
@@ -6470,6 +6475,22 @@ def test_vm_ha_apply_delivers_nebius_credentials_passive_first_and_never_activat
             return
         if (final_transition_fault or "").startswith("retained-prepare"):
             from nebius_vpngw.deploy.apply_command import CommandJournal
+            from nebius_vpngw.deploy.rolling_upgrade import release_record, release_record_key
+
+            # Real installations have per-member version records. This
+            # fixture otherwise omits the manifest version and returns no
+            # binding, masking a second write with a new verification time.
+            def timestamped_release(artifact, hostname, node_id, operation_id):
+                return {
+                    release_record_key(node_id): release_record(
+                        version="1.0.0",
+                        wheel_sha256=artifact.sha256,
+                        verified_at=f"2026-01-01T00:00:0{invocation[0]}Z",
+                        operation_id=operation_id,
+                    )
+                }
+
+            monkeypatch.setattr(cli, "_vm_ha_release_record_update", timestamped_release)
 
             assert first_result.exit_code == 0, first_result.stdout
             invocation[0] = 2
@@ -6497,6 +6518,7 @@ def test_vm_ha_apply_delivers_nebius_credentials_passive_first_and_never_activat
             )
             assert checkpoint.status is VMHALifecycleStatus.ACTIVATING
             assert "heartbeat-upgrade-artifact" in dict(checkpoint.transaction.resource_bindings)
+            prepared_bindings = dict(checkpoint.transaction.resource_bindings)
             parent = CommandJournal("project-test", "gateway")
             prepared_command = parent.snapshot()
             assert prepared_command is not None
@@ -6544,7 +6566,18 @@ def test_vm_ha_apply_delivers_nebius_credentials_passive_first_and_never_activat
             assert observed[boundary:] == []
             continuation_fault = final_transition_fault != "retained-prepare" and not receipt_fault
             if continuation_fault:
-                if final_transition_fault.endswith("-parent"):
+                if final_transition_fault.endswith("-standby-restart"):
+                    from nebius_vpngw.deploy import activation_driver
+
+                    original_activate = activation_driver.activate
+
+                    def interrupt_restart(*args, **kwargs):
+                        original_activate(*args, **kwargs)
+                        raise TimeoutError("interrupted after verified standby restart")
+
+                    with patch.object(activation_driver, "activate", interrupt_restart):
+                        interrupted = CliRunner().invoke(app, apply_args)
+                elif final_transition_fault.endswith("-parent"):
                     with patch(
                         "nebius_vpngw.deploy.ha_command.HACommand.start_runtime",
                         side_effect=TimeoutError("interrupted after continuation parent"),
@@ -6569,10 +6602,19 @@ def test_vm_ha_apply_delivers_nebius_credentials_passive_first_and_never_activat
                     ):
                         interrupted = CliRunner().invoke(app, apply_args)
                 assert interrupted.exit_code != 0, interrupted.stdout
-                assert observed[boundary:] == []
+                if not final_transition_fault.endswith("-standby-restart"):
+                    assert observed[boundary:] == []
                 execution = parent.pending()["execution_id"]
             continued = CliRunner().invoke(app, apply_args)
             assert continued.exit_code == 0, (continued.stdout, continued.exception)
+            final = store.read(expected_project_id="project-test", expected_gateway_name="gateway")
+            for node in ("node-a", "node-b"):
+                key = release_record_key(node)
+                assert dict(final.transaction.resource_bindings)[key] == prepared_bindings[key]
+            assert [role for step, role, _ in observed[boundary:] if step == "activate"] == [
+                "passive",
+                "active",
+            ]
             assert parent.snapshot()["transaction"]["phase"] == "complete"
             assert parent.snapshot()["transaction"]["execution_id"] != prepared_execution
             if continuation_fault:
@@ -16434,11 +16476,14 @@ def test_add_routes_local_swap_route_table_requires_confirmation(
     assert auth_calls["count"] == 0
 
 
+@pytest.mark.parametrize("relative", [False, True])
 def test_add_routes_local_swap_route_table_passes_mode_and_rollback_dir(
     tmp_path: Path,
     monkeypatch,
+    relative: bool,
 ) -> None:
     runner = CliRunner()
+    monkeypatch.chdir(tmp_path)
     config_path = tmp_path / "swap.config.yaml"
     config_path.write_text("version: 1\n", encoding="utf-8")
 
@@ -16490,7 +16535,7 @@ def test_add_routes_local_swap_route_table_passes_mode_and_rollback_dir(
         [
             "add-routes-local",
             "--local-config-file",
-            str(config_path),
+            config_path.name if relative else str(config_path),
             "--swap-route-table",
         ],
         input="yes\n",

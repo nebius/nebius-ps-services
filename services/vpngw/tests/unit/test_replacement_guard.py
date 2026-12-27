@@ -13,6 +13,7 @@ def projection():
             "home": "/home/operator",
             "uid": 1001,
             "gid": 1001,
+            "group": "operator",
             "shell": "/bin/sh",
             "paths": ["/home/operator/.ssh/authorized_keys"],
         },
@@ -59,8 +60,29 @@ def test_guard_precedes_packages_preserves_authorization_and_survives_reboot():
         item for item in document["write_files"] if item["path"].endswith("/authorized_keys")
     )
     assert preserved["content"] == projection()["files"][preserved["path"]]["content"]
-    assert preserved["owner"] == "1001:1001" and preserved["permissions"] == "0600"
+    assert preserved["owner"] == "operator:operator" and preserved["permissions"] == "0600"
     assert document["users"][0]["name"] == "operator"
+
+
+@pytest.mark.parametrize(
+    ("uid", "gid", "owner"),
+    [(0, 0, "root:root"), (1001, 0, "operator:root"), (0, 1001, "root:operator")],
+)
+def test_guard_resolves_cloud_init_file_owners_by_name(uid, gid, owner):
+    source = projection()
+    path = source["account"]["paths"][0]
+    source["files"][path].update(uid=uid, gid=gid)
+    doc = yaml.safe_load(render("write_files: []", operation="a" * 32, authorization=source))
+    entry = next(item for item in doc["write_files"] if item["path"] == path)
+    assert entry["owner"] == owner
+
+
+@pytest.mark.parametrize("field", ["uid", "gid"])
+def test_guard_does_not_guess_unrelated_file_ownership(field):
+    source = projection()
+    source["files"][source["account"]["paths"][0]][field] = 1002
+    with pytest.raises(ValueError, match="owner"):
+        render("write_files: []", operation="a" * 32, authorization=source)
 
 
 def test_foreign_authorization_path_cannot_be_restored():
@@ -95,3 +117,43 @@ def test_product_sysctl_never_transiently_enables_forwarding_during_preparation(
     assert "forward = 1" not in entry["content"] and "forwarding=1" not in entry["content"]
     assert "net.ipv4.ip_forward = 0" in entry["content"]
     assert document["users"][0]["shell"] == "/bin/sh"
+
+
+@pytest.mark.parametrize("conflict", [None, "name", "gid"])
+def test_guard_reproduces_primary_group_independent_of_user(conflict):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    source = projection()
+    account = source["account"]
+    account["group"] = "users"
+    doc = yaml.safe_load(render("write_files: []", operation="a" * 32, authorization=source))
+    assert doc["users"][0]["primary_group"] == "users"
+    assert doc["write_files"][0]["owner"] == "operator:users"
+    boot = doc["bootcmd"][0][2]
+    script = "if True:\n" + boot[boot.index("    try: group=") :]
+    group = SimpleNamespace(gr_name="other" if conflict == "name" else "users", gr_gid=1001)
+    byname = SimpleNamespace(gr_gid=44 if conflict == "gid" else 1001, gr_name="users")
+    user = SimpleNamespace(
+        pw_uid=1001, pw_gid=1001, pw_dir=account["home"], pw_shell=account["shell"]
+    )
+    run = Mock(side_effect=AssertionError("must not change a conflicting group"))
+    scope = dict(
+        account=account,
+        grp=SimpleNamespace(getgrgid=lambda gid: group, getgrnam=lambda name: byname),
+        pwd=SimpleNamespace(getpwnam=lambda name: user),
+        subprocess=SimpleNamespace(run=run),
+    )
+    if conflict:
+        with pytest.raises(SystemExit, match="management group"):
+            exec(script, scope)
+    else:
+        exec(script, scope)
+
+
+@pytest.mark.parametrize("name", ["root", "", None, "users:root", "--help"])
+def test_guard_rejects_unverified_group(name):
+    source = projection()
+    source["account"]["group"] = name
+    with pytest.raises(ValueError, match="account"):
+        render("write_files: []", operation="a" * 32, authorization=source)

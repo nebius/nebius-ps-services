@@ -233,6 +233,7 @@ def test_add_routes_local_gates_before_the_command_reserves_the_runtime_writer(
 
     prepared = NS(
         require_quota=lambda: None,
+        require_detached_support=lambda: None,
         pending=None,
         required=True,
         cross_project=("foreign-1",),

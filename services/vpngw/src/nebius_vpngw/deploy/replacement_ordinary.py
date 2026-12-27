@@ -54,6 +54,59 @@ def projection_digest(projection: dict, old_compute: str) -> str:
     return operator_guest.digest({**projection, "compute_id": old_compute})
 
 
+def _reserve_primary(cloud: Cloud, member: dict) -> str:
+    """An ordinary gateway's primary is the next hop for current and future routes."""
+    from nebius.api.nebius.vpc.v1 import AllocationServiceClient
+
+    from .provisioning_network import create_allocation
+
+    request = create_allocation(
+        cloud.journal.project,
+        member["candidate_name"] + "-primary",
+        member["desired_security_groups"][0]["subnet_id"],
+        public=False,
+    )
+    request.metadata.labels = cloud.labels(member["logical_name"], "candidate-primary")
+    allocation = cloud.mutate(
+        "create-candidate-primary", request, AllocationServiceClient(cloud.sdk).create
+    )
+    if not allocation:
+        raise RuntimeError("Replacement primary allocation has no durable identity")
+    return allocation
+
+
+def _verify_primary(cloud: Cloud, member: dict, candidate: Any) -> str:
+    from nebius.api.nebius.vpc.v1 import AllocationServiceClient, GetAllocationRequest
+
+    identifier = cloud.settled_resource("create-candidate-primary")
+    nic = single_nic_status(candidate)
+    if not identifier or nic.ip_address.allocation_id != identifier:
+        raise RuntimeError("Candidate primary allocation differs from its creation receipt")
+    allocation = (
+        AllocationServiceClient(cloud.sdk)
+        .get(GetAllocationRequest(id=identifier), **vm_ha_request_kwargs())
+        .wait()
+    )
+    assignment = allocation.status.assignment.network_interface
+    if (
+        resource_id(allocation) != identifier
+        or allocation.metadata.parent_id != cloud.journal.project
+        or allocation.metadata.name != member["candidate_name"] + "-primary"
+        or dict(allocation.metadata.labels)
+        != cloud.labels(member["logical_name"], "candidate-primary")
+        or not allocation.status.static
+        or getattr(allocation.status.state, "name", "") != "ASSIGNED"
+        or allocation.spec.ipv4_private is None
+        or allocation.spec.ipv4_private.subnet_id
+        != member["desired_security_groups"][0]["subnet_id"]
+        or assignment is None
+        or assignment.instance_id != resource_id(candidate)
+        or assignment.name != nic.name
+    ):
+        raise RuntimeError("Candidate has no verified static private route next hop")
+    return identifier
+
+
 class OrdinaryReplacement:
     def __init__(
         self,
@@ -147,6 +200,12 @@ class OrdinaryReplacement:
         )
         if not image:
             raise RuntimeError("Replacement requires an exact resolved source image ID")
+        from .replacement_primaries import completed, require_source
+
+        predecessor = Journal(
+            self.manager.project_id, self.deployment.gateway_group.name
+        ).snapshot()
+        prior = completed(predecessor) if predecessor and predecessor.get("transaction") else []
         members = []
         for logical, configuration in self.instances.items():
             instance = self.manager._get_vm_by_name(self.sdk, logical)
@@ -154,6 +213,7 @@ class OrdinaryReplacement:
                 raise RuntimeError(
                     "Infrastructure replacement requires every existing gateway member"
                 )
+            require_source(predecessor, logical, instance)
             if instance_cloud_state(instance) is not InstanceCloudState.RUNNING:
                 raise RuntimeError("Replacement requires authenticated running source gateways")
             disk_id = self.manager._instance_boot_disk_id(instance)
@@ -161,7 +221,7 @@ class OrdinaryReplacement:
             if disk is None:
                 raise RuntimeError("Replacement source boot disk is unavailable")
             access, target = self.access(resource_id(instance), logical)
-            snapshot = access.inspect(target)
+            snapshot = access.inspect(target, replacement=True)
             if snapshot.get("pending"):
                 raise RuntimeError("Complete pending operator enrollment before VM replacement")
             self.snapshots[logical] = snapshot
@@ -241,6 +301,7 @@ class OrdinaryReplacement:
                 [asdict(member) for member in members],
                 routes,
                 runtime,
+                "static-candidate-primary",
             ]
         )
         from dataclasses import replace
@@ -264,6 +325,12 @@ class OrdinaryReplacement:
             tuple(members),
             routes,
             route_runtime=runtime,
+            predecessor_primaries_sha256=digest(prior),
+            route_ledger=replacement_routes.capture_ledger(
+                self.manager.project_id, self.deployment.gateway_group.name, routes
+            )
+            if runtime is None
+            else None,
         )
         self.validate_candidate_cloud_init(plan)
         return plan
@@ -281,6 +348,7 @@ class OrdinaryReplacement:
     def settle(self, journal: Journal) -> None:
         replacement_runtime_routes.before_settle(self, journal)
         cloud = Cloud(self.sdk, journal)
+        replacement_routes.restore_ledger(cloud)
         replacement_routes.admit_replay(
             cloud, tuple(journal.state["transaction"]["plan"]["routes"])
         )
@@ -302,17 +370,7 @@ class OrdinaryReplacement:
             if candidate is None:
                 candidate = cloud.observe_compute_completion("create-candidate")
                 if not candidate:
-                    found = self.manager._get_vm_by_name(self.sdk, member["candidate_name"])
-                    if found is not None:
-                        if (
-                            found.metadata.parent_id != journal.project
-                            or dict(found.metadata.labels)
-                            != cloud.labels(member["logical_name"], "candidate")
-                            or found.spec.boot_disk.existing_disk.id
-                            != cloud.candidate_boot_receipt()
-                        ):
-                            raise RuntimeError("Replacement candidate ownership changed")
-                        candidate = resource_id(found)
+                    cloud.require_candidate_absent()
                 if candidate:
                     created = cloud.get_instance(candidate)
                     if dict(created.metadata.labels) != cloud.labels(
@@ -339,6 +397,12 @@ class OrdinaryReplacement:
                     raise RuntimeError("Replacement release target is unexpectedly absent")
                 if instance_cloud_state(current) is InstanceCloudState.STOPPED:
                     continue  # Frozen replacement authority already gates package reconstruction.
+                if (
+                    identifier == candidate
+                    and transaction["pending"] == "prepare"
+                    and index == transaction["member"]
+                ):
+                    self._wait_for_bootstrap(cloud, candidate, member["logical_name"])
                 _, target = self.access(identifier, member["logical_name"], cloud=cloud)
                 observed = release_policy.inspect(
                     self.ssh,
@@ -427,7 +491,7 @@ class OrdinaryReplacement:
                 try:
                     snapshot = access.inspect(target, operation=plan["operation_id"])
                 except RuntimeError:
-                    snapshot = access.inspect(target)
+                    snapshot = access.inspect(target, replacement=True)
                 if snapshot["digest"] != member["authorization_sha256"]:
                     raise RuntimeError("Source operator authorization changed before cutover")
                 client = access.connect(target)
@@ -487,6 +551,8 @@ class OrdinaryReplacement:
         security_groups.verify_candidate(
             self.sdk, candidate, groups(member["desired_security_groups"])
         )
+        if not plan["vm_ha"]:
+            _verify_primary(cloud, member, candidate)
         return cloud, member, access, target
 
     def _verify_access(
@@ -529,6 +595,29 @@ class OrdinaryReplacement:
             raise RuntimeError("Candidate rebooted during preparation")
         replacement_runtime_routes.prepare_candidate(self, journal, target)
         return {"compute_id": target.compute_id, **receipt["receipt"]}
+
+    def _wait_for_bootstrap(self, cloud: Cloud, candidate: str, logical: str) -> None:
+        deadline = time.monotonic() + 900
+        while True:
+            instance = cloud.get_instance(candidate)
+            address = self.manager._vm_public_ip_from_object(instance)
+            if address and self.manager.wait_for_vm_network(
+                logical, address, timeout=15, username=self.username
+            ):
+                health = self.manager.check_vm_health(logical, address, username=self.username)
+                if (
+                    health.get("cloud_init_complete")
+                    and health.get("strongswan_installed")
+                    and health.get("frr_installed")
+                    and health.get("esp4_ready")
+                    and not health.get("esp4_reboot_pending")
+                ):
+                    break
+            if time.monotonic() >= deadline:
+                raise RuntimeError(
+                    "Candidate bootstrap remains incomplete; source gateway was retained"
+                )
+            time.sleep(5)
 
     def execute(self, journal: Journal, *, step: str, effect_id: str) -> dict:
         del effect_id  # Cloud effects use the same journal-derived stable identities.
@@ -573,6 +662,7 @@ class OrdinaryReplacement:
                 logical=logical,
                 disk_id=disk,
                 public_allocation=allocation,
+                private_allocation=None if plan["vm_ha"] else _reserve_primary(cloud, member),
                 desired=plan["desired"],
                 security_groups=member["desired_security_groups"],
                 cloud_init=cloud_init,
@@ -582,27 +672,7 @@ class OrdinaryReplacement:
                 f"{journal.state['transaction']['member']}:prepare"
             ] = {"compute_id": candidate, "disk_id": disk, "temporary_allocation_id": allocation}
             journal.save()
-            deadline = time.monotonic() + 900
-            while True:
-                instance = cloud.get_instance(candidate)
-                address = self.manager._vm_public_ip_from_object(instance)
-                if address and self.manager.wait_for_vm_network(
-                    logical, address, timeout=15, username=self.username
-                ):
-                    health = self.manager.check_vm_health(logical, address, username=self.username)
-                    if (
-                        health.get("cloud_init_complete")
-                        and health.get("strongswan_installed")
-                        and health.get("frr_installed")
-                        and health.get("esp4_ready")
-                        and not health.get("esp4_reboot_pending")
-                    ):
-                        break
-                if time.monotonic() >= deadline:
-                    raise RuntimeError(
-                        "Candidate bootstrap remains incomplete; source gateway was retained"
-                    )
-                time.sleep(5)
+            self._wait_for_bootstrap(cloud, candidate, logical)
             result = self._prepared(journal)
             return {**self.result(journal, "prepare"), **result}
         if step == "verify-prepared":
@@ -666,9 +736,7 @@ class OrdinaryReplacement:
             finally:
                 prepared.close()
             instance = cloud.get_instance(candidate)
-            new_primary = str(single_nic_status(instance).ip_address.allocation_id)
-            if not new_primary:
-                raise RuntimeError("Candidate has no authoritative primary allocation")
+            new_primary = _verify_primary(cloud, member, instance)
             replacement_routes.rebind(
                 cloud, tuple(plan["routes"]), member["primary_allocations"][0], new_primary
             )
@@ -802,7 +870,7 @@ class OrdinaryReplacement:
                 self.member(journal)["logical_name"], "temporary-management"
             ):
                 raise RuntimeError("Temporary allocation ownership changed; cleanup is pending")
-            if allocation.status.assignment.network_interface.instance_id:
+            if allocation.status.assignment.network_interface is not None:
                 raise RuntimeError("Temporary management allocation remains attached")
             cloud.mutate(
                 "delete-temporary-allocation",

@@ -225,12 +225,44 @@ def test_initial_binding_plan_uses_existing_route_and_credential_discovery(
     assert admissions == [None]
 
 
+def test_rollback_requires_rebinding_before_vm_replacement(transfer, monkeypatch):
+    s = transfer
+    s.owner.manager.auth_token = None
+    s.owner.ssh = NS(_ssh_policy=None)
+    observation = deepcopy(s.observation)
+    monkeypatch.setattr(runtime, "RouteManager", Mock())
+    monkeypatch.setattr(
+        runtime, "Discovery", lambda *a, **kw: NS(observe_infrastructure=lambda: observation)
+    )
+    monkeypatch.setattr(runtime, "credential_plan", Mock())
+    # The peer and gateway may differ after cutover. The workload table may not.
+    runtime.inspect(s.owner, [s.member])
+    observation["infrastructure"]["targets"][0]["table_id"] = "restored-table"
+    with pytest.raises(RuntimeError, match="route binding"):
+        runtime.inspect(s.owner, [s.member])
+    assert not s.source_link.calls
+
+
 def test_foreign_writer_blocks_replacement_without_importing_routes(transfer):
     s = transfer
     s.source.reserve("f" * 64, digest(s.source.snapshot()))
     with s.journal, pytest.raises(RuntimeError, match="Another command"):
         runtime.reserve_source(s.owner, s.journal)
     assert not s.ledger.path.exists()
+
+
+@pytest.mark.parametrize("status", ["intent", "accepted", "settled"])
+def test_route_replay_handles_private_compute_receipt(transfer, monkeypatch, status):
+    check = Mock()
+    monkeypatch.setattr(runtime, "before_routes", check)
+    with transfer.journal as journal:
+        records = journal.state["transaction"]["operations"]
+        records["candidate"] = {"label": "create-candidate", "status": status}
+        runtime.before_settle(transfer.owner, journal)
+        check.assert_not_called()
+        records["route"] = {"request_type": "CreateRouteRequest", "status": "accepted"}
+        runtime.before_settle(transfer.owner, journal)
+        check.assert_called_once_with(transfer.owner, journal)
 
 
 def test_route_replay_rechecks_stopped_source_and_candidate_reservation(

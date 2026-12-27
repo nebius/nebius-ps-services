@@ -723,6 +723,11 @@ class VMManager:
                 "public_allocation_id": member.get("public_allocation_id"),
                 "subnet_id": member.get("subnet_id"),
             }
+            accepted_id = self._vm_ha_accepted_resource_ids.get(effect)
+            if accepted_id and member.get("compute_id") != accepted_id:
+                raise RuntimeError(
+                    "VM-HA Compute create footprint differs from the accepted operation"
+                )
             if actual != expected or any(
                 not isinstance(member.get(key), str) or not member.get(key)
                 for key in ("compute_id", "compute_revision")
@@ -823,6 +828,7 @@ class VMManager:
         journal = self._vm_ha_journal
         if journal is None:
             return None
+        self._vm_ha_accepted_resource_ids.pop(effect, None)
         observation = self._stable_vm_ha_effect_observation()
         operation_id = journal.begin(
             effect,
@@ -840,30 +846,42 @@ class VMManager:
                 raise RuntimeError("VM-HA accepted cloud operation cannot be resumed")
             from nebius.api.nebius.common.v1 import GetOperationRequest  # type: ignore
 
+            service = self._vm_ha_operation_service(client, effect)
             try:
-                accepted = (
-                    self._vm_ha_operation_service(client, effect)
-                    .get(
-                        GetOperationRequest(id=transaction.accepted_cloud_operation_id),
-                        **vm_ha_request_kwargs(),
-                    )
-                    .wait()
-                )
+                accepted = service.get(
+                    GetOperationRequest(id=transaction.accepted_cloud_operation_id),
+                    **vm_ha_request_kwargs(),
+                ).wait()
             except Exception as error:
                 if not operation_status_lookup_unsupported(error):
                     raise
+                if re.fullmatch(
+                    r"(?:provision-.+|replace-(?:failed|missing)-.+-create)-compute", effect
+                ):
+                    from .compute_history import confirm_accepted
+
+                    index = self._vm_ha_effect_member_index(effect, observation)
+                    members = t.cast(list[dict[str, t.Any]], observation["members"])
+                    identifier = members[index].get("compute_id")
+                    if not isinstance(identifier, str) or not identifier:
+                        raise RuntimeError(
+                            "Compute operation history needs a visible member"
+                        ) from None
+                    confirm_accepted(service, identifier, transaction.accepted_cloud_operation_id)
+                    self._vm_ha_accepted_resource_ids[effect] = identifier
             else:
-                wait_vm_ha_operation(accepted)
-                successful = getattr(accepted, "successful", None)
-                if not callable(successful) or not successful():
-                    raise RuntimeError("VM-HA accepted cloud operation did not succeed")
-                resource = getattr(getattr(accepted, "result", None), "resource", None)
-                resource_id = self._resource_id(resource) or str(
-                    getattr(accepted, "resource_id", "") or ""
-                )
-                if resource_id:
-                    self._vm_ha_accepted_resource_ids[effect] = resource_id
+                if getattr(accepted, "id", None) != transaction.accepted_cloud_operation_id:
+                    raise RuntimeError("VM-HA accepted cloud operation identity changed")
+                self._settle_vm_ha_operation(effect, accepted)
         return operation_id
+
+    def _vm_ha_creation_identity(self, effect: str, key: str) -> str | None:
+        """A settled create is read back by ID, even before the binding is committed."""
+        bound = self._vm_ha_resource_binding(key)
+        accepted = self._vm_ha_accepted_resource_ids.get(effect)
+        if bound and accepted and bound != accepted:
+            raise RuntimeError("VM-HA accepted resource differs from its approved binding")
+        return accepted or bound
 
     def _complete_vm_ha_effect(
         self,
@@ -2285,6 +2303,8 @@ class VMManager:
             raise RuntimeError(
                 "VM-HA shared allocation is already attached outside configured active"
             )
+        if effect in self._vm_ha_accepted_resource_ids:
+            raise RuntimeError("VM-HA accepted attachment is not visible on the active member")
         self.set_ha_private_alias(
             active_compute_id,
             active_network_interface_name,
@@ -2716,14 +2736,10 @@ class VMManager:
             asc = AllocationServiceClient(client)
             alloc = asc.get(GetAllocationRequest(id=allocation_id)).wait()
 
-            # Try to extract IP from allocation
-            spec = getattr(alloc, "spec", None)
-            if spec:
-                ipv4_public = getattr(spec, "ipv4_public", None)
-                if ipv4_public:
-                    address = getattr(ipv4_public, "address", None)
-                    if address:
-                        return str(address)
+            if self._resource_id(alloc) == allocation_id and getattr(
+                alloc.spec, "ipv4_public", None
+            ):
+                return self._allocation_ip_from_obj(alloc)
         except Exception:
             pass
         return None
@@ -4475,13 +4491,23 @@ class VMManager:
             if not effect or not cloud_operation_id:
                 raise RuntimeError("VM-HA mutation returned no durable operation identity")
             journal.record_cloud_operation(effect, cloud_operation_id)
+        if effect is None:
+            wait_vm_ha_operation(operation)
+            return
+        self._settle_vm_ha_operation(effect, operation)
+
+    def _settle_vm_ha_operation(self, effect: str, operation: t.Any) -> None:
         wait_vm_ha_operation(operation)
+        successful = getattr(operation, "successful", None)
+        if not callable(successful) or not successful():
+            raise RuntimeError("VM-HA accepted cloud operation did not succeed")
         resource = getattr(getattr(operation, "result", None), "resource", None)
         resource_id = self._resource_id(resource) or str(
             getattr(operation, "resource_id", "") or ""
         )
-        if effect and resource_id:
-            self._vm_ha_accepted_resource_ids[effect] = resource_id
+        if not resource_id:
+            raise RuntimeError("VM-HA accepted operation has no resource identity")
+        self._vm_ha_accepted_resource_ids[effect] = resource_id
 
     @staticmethod
     def _resource_state(resource: t.Any) -> str | None:
@@ -4683,8 +4709,8 @@ class VMManager:
         boot_disk_id = None
         effect = f"provision-{inst_name}-boot-disk"
         binding_key = f"disk:{inst_name}"
-        expected_disk_id = self._vm_ha_resource_binding(binding_key)
         operation_id = self._begin_vm_ha_effect(effect) if spec.vm_ha is not None else None
+        expected_disk_id = self._vm_ha_creation_identity(effect, binding_key)
 
         from nebius.api.nebius.compute.v1 import DiskServiceClient  # type: ignore
 
@@ -5366,7 +5392,6 @@ class VMManager:
         allocation_name = f"{spec.name}-{vm_ha.cluster_id}-shared-private-ip"
         effect = "provision-shared-allocation"
         binding_key = "shared-allocation-id"
-        approved_allocation_id = self._vm_ha_resource_binding(binding_key)
         approved_owner_compute = self._vm_ha_resource_binding("shared-allocation-owner-compute")
         approved_owner_nic = self._vm_ha_resource_binding("shared-allocation-owner-nic")
         approved_owner = (
@@ -5375,6 +5400,7 @@ class VMManager:
             else None
         )
         operation_id = self._begin_vm_ha_effect(effect)
+        approved_allocation_id = self._vm_ha_creation_identity(effect, binding_key)
         allocation = None
         if approved_allocation_id:
             allocation = self.get_ha_allocation(approved_allocation_id)
@@ -5534,7 +5560,7 @@ class VMManager:
                 provisioning.subnet_id,
                 desired_ip,
                 preserved_alloc_id,
-                approved_allocation_id=self._vm_ha_resource_binding(public_key),
+                approved_allocation_id=self._vm_ha_creation_identity(public_effect, public_key),
                 operation_id=public_operation_id,
             )
             alloc_id = self._resource_id(alloc_obj)
@@ -5563,7 +5589,7 @@ class VMManager:
                 inst_name,
                 nic_name,
                 provisioning.subnet_id,
-                approved_allocation_id=self._vm_ha_resource_binding(private_key),
+                approved_allocation_id=self._vm_ha_creation_identity(private_effect, private_key),
                 operation_id=private_operation_id,
             )
             private_alloc_id = self._resource_id(private_alloc_obj)
@@ -5754,10 +5780,12 @@ class VMManager:
         compute_key = f"compute:{inst_name}"
         compute_effect = f"provision-{inst_name}-compute"
         approved_compute_id = self._vm_ha_resource_binding(compute_key)
-        pending_compute = bool(
-            self._vm_ha_journal is not None
-            and self._vm_ha_journal.state.transaction is not None
-            and self._vm_ha_journal.state.transaction.pending_effect == compute_effect
+        transaction = self._vm_ha_journal.state.transaction if self._vm_ha_journal else None
+        pending_compute = transaction is not None and transaction.pending_effect == compute_effect
+        resume_accepted = (
+            transaction is not None
+            and pending_compute
+            and transaction.accepted_cloud_operation_id is not None
         )
         if expected_vm_exists is not None and vm_exists != expected_vm_exists:
             raise RuntimeError(
@@ -5767,7 +5795,7 @@ class VMManager:
             if spec.vm_ha is not None:
                 authoritative = self._get_ha_instance_by_name(client, inst_name)
                 observed_compute_id = self._resource_id(authoritative)
-                if approved_compute_id:
+                if approved_compute_id and not pending_compute:
                     if observed_compute_id != approved_compute_id:
                         raise RuntimeError(f"VM-HA Compute identity changed for {inst_name}")
                 elif not pending_compute:
@@ -5775,8 +5803,8 @@ class VMManager:
                         f"VM-HA Compute {inst_name} exists without approved transaction identity"
                     )
                 else:
-                    # Replay the exact idempotent create below so the accepted
-                    # operation, rather than the resource name, proves ownership.
+                    # Settle the journaled operation below. A name alone is
+                    # never authority to adopt an existing instance.
                     vm_exists = False
             if vm_exists:
                 print(
@@ -5795,37 +5823,46 @@ class VMManager:
                 f"[VMManager] Internal error: provisioning config missing for {inst_name}."
             )
 
-        boot_disk_id = self._ensure_boot_disk(
-            client,
-            spec,
-            inst_name,
-            provisioning,
-            recreate,
-        )
-        alloc_ids = self._ensure_instance_allocations(
-            alloc_api,
-            alloc_client,
-            spec,
-            inst_name,
-            instance_index,
-            provisioning,
-            preserved_allocations.get(inst_name, []),
-            vm_ips,
-        )
-        operation_id = self._begin_vm_ha_effect(compute_effect) if spec.vm_ha is not None else None
-        created = self._create_instance_with_fallback(
-            client,
-            instance_api,
-            inst_name,
-            provisioning,
-            boot_disk_id,
-            alloc_ids,
-            vm_ips,
-            strict_vm_ha=spec.vm_ha is not None,
-            operation_id=operation_id,
-        )
-        if not created:
-            raise RuntimeError("Compute creation did not complete")
+        if resume_accepted:
+            # The accepted create can already own its disk and addresses. Do
+            # not replay detached-allocation admission or submit another create.
+            # The postcondition below proves the original dependency bindings.
+            self._begin_vm_ha_effect(compute_effect)
+            if not self._vm_ha_accepted_resource_ids.get(compute_effect):
+                raise RuntimeError("VM-HA accepted Compute operation could not be proven")
+        else:
+            boot_disk_id = self._ensure_boot_disk(
+                client,
+                spec,
+                inst_name,
+                provisioning,
+                recreate,
+            )
+            alloc_ids = self._ensure_instance_allocations(
+                alloc_api,
+                alloc_client,
+                spec,
+                inst_name,
+                instance_index,
+                provisioning,
+                preserved_allocations.get(inst_name, []),
+                vm_ips,
+            )
+            operation_id = (
+                self._begin_vm_ha_effect(compute_effect) if spec.vm_ha is not None else None
+            )
+            if not self._create_instance_with_fallback(
+                client,
+                instance_api,
+                inst_name,
+                provisioning,
+                boot_disk_id,
+                alloc_ids,
+                vm_ips,
+                strict_vm_ha=spec.vm_ha is not None,
+                operation_id=operation_id,
+            ):
+                raise RuntimeError("Compute creation did not complete")
         from .security_groups import capture
 
         created_instance = self._get_vm_by_name(client, inst_name)
@@ -5833,6 +5870,12 @@ class VMManager:
             raise RuntimeError(
                 "Created gateway identity is unavailable for Security Group verification"
             )
+        if (
+            resume_accepted
+            and self._resource_id(created_instance)
+            != self._vm_ha_accepted_resource_ids[compute_effect]
+        ):
+            raise RuntimeError("VM-HA accepted Compute differs from the security group target")
         groups = capture(client, created_instance)
         if len(groups) != provisioning.num_nics or any(
             group.subnet_id != provisioning.subnet_id
@@ -5847,13 +5890,17 @@ class VMManager:
             compute_id = self._resource_id(authoritative)
             if not compute_id:
                 raise RuntimeError(f"VM-HA Compute {inst_name} has no identity")
-            expected_compute_id = self._vm_ha_resource_binding(compute_key)
+            expected_compute_id = self._vm_ha_creation_identity(compute_effect, compute_key)
             if expected_compute_id and expected_compute_id != compute_id:
                 raise RuntimeError(f"VM-HA Compute identity changed for {inst_name}")
             self._complete_vm_ha_effect(
                 compute_effect,
                 resource_updates={compute_key: compute_id},
             )
+            if resume_accepted:
+                vm_ip = self.get_vm_public_ip(inst_name)
+                if vm_ip:
+                    vm_ips[inst_name] = vm_ip
 
     def _log_scaffold_mode_instances(self, spec: GatewayGroupSpec) -> None:
         for i in range(spec.instance_count):
@@ -6137,7 +6184,7 @@ class VMManager:
             if replacement_disk is not None and not accepted_disk:
                 raise RuntimeError("VM-HA fresh standby disk name is occupied")
             accepted_disk_id = self._vm_ha_accepted_resource_ids.get(create_disk_effect)
-            if replacement_disk is None or (accepted_disk and not accepted_disk_id):
+            if not accepted_disk_id and (replacement_disk is None or accepted_disk):
                 from nebius.api.nebius.compute.v1 import DiskServiceClient  # type: ignore
 
                 image_id = self._resolve_boot_image_id(client, spec, provisioning)
@@ -6200,7 +6247,7 @@ class VMManager:
         vm_ips: dict[str, str] = {}
         self._private_alloc_ids[target_name] = [t.cast(str, primary_id)]
         accepted_compute_id = self._vm_ha_accepted_resource_ids.get(create_compute_effect)
-        if replacement_compute is None or (accepted_compute and not accepted_compute_id):
+        if not accepted_compute_id and (replacement_compute is None or accepted_compute):
             created = self._create_instance_with_fallback(
                 client,
                 instance_api,
@@ -6402,6 +6449,8 @@ class VMManager:
             if current_passive is not None:
                 if self._resource_id(current_passive) != retired_compute_id:
                     raise RuntimeError("VM-HA passive replacement Compute identity changed")
+                if delete_compute_effect in self._vm_ha_accepted_resource_ids:
+                    raise RuntimeError("VM-HA retired passive Compute still exists after deletion")
                 from nebius.api.nebius.compute.v1 import (  # type: ignore
                     DeleteInstanceRequest,
                     InstanceServiceClient,
@@ -6421,16 +6470,33 @@ class VMManager:
             self._complete_vm_ha_effect(delete_compute_effect)
             completed.add(delete_compute_effect)
 
-        self._require_retained_allocation(
-            allocation_client,
-            primary_id,
-            require_detached=True,
+        accepted_compute = (
+            transaction.pending_effect == create_compute_effect
+            and transaction.accepted_cloud_operation_effect == create_compute_effect
+            and bool(transaction.accepted_cloud_operation_id)
         )
-        self._require_retained_allocation(
-            allocation_client,
-            public_id,
-            require_detached=True,
-        )
+        resumed_operation_id = None
+        expected_owner = None
+        if accepted_compute:
+            resumed_operation_id = self._begin_vm_ha_effect(create_compute_effect)
+            identifier = self._vm_ha_accepted_resource_ids.get(create_compute_effect)
+            current = self._get_vm_by_name_for_vm_ha_preflight(client, passive_name)
+            if (
+                not identifier
+                or identifier == retired_compute_id
+                or current is None
+                or self._resource_id(current) != identifier
+                or not passive_member.network_interface_name
+            ):
+                raise RuntimeError("VM-HA accepted passive replacement identity is invalid")
+            expected_owner = AllocationOwner(identifier, passive_member.network_interface_name)
+        for allocation_id in (primary_id, public_id):
+            self._require_retained_allocation(
+                allocation_client,
+                allocation_id,
+                require_detached=expected_owner is None,
+                expected_owner=expected_owner,
+            )
 
         boot_disk_name = f"{passive_name}-boot"
         delete_disk_effect = vm_ha_passive_replacement_effect(
@@ -6449,6 +6515,10 @@ class VMManager:
                     or str(getattr(metadata, "parent_id", "") or "") != (self.project_id or "")
                 ):
                     raise RuntimeError("VM-HA passive replacement boot disk identity changed")
+                if delete_disk_effect in self._vm_ha_accepted_resource_ids:
+                    raise RuntimeError(
+                        "VM-HA retired passive boot disk still exists after deletion"
+                    )
                 from nebius.api.nebius.compute.v1 import (  # type: ignore
                     DeleteDiskRequest,
                     DiskServiceClient,
@@ -6480,7 +6550,11 @@ class VMManager:
         )
         replacement_disk = self._get_ha_disk_by_name(client, boot_disk_name)
         replacement_disk_id = self._resource_id(replacement_disk)
-        if replacement_disk is None:
+        if (
+            replacement_disk is None
+            and create_disk_effect not in completed
+            and create_disk_effect not in self._vm_ha_accepted_resource_ids
+        ):
             from nebius.api.nebius.compute.v1 import DiskServiceClient  # type: ignore
 
             image_id = self._resolve_boot_image_id(client, spec, provisioning)
@@ -6502,6 +6576,8 @@ class VMManager:
             or replacement_disk is None
             or self._resource_id(replacement_disk) != replacement_disk_id
             or replacement_disk_id == retired_disk_id
+            or self._vm_ha_accepted_resource_ids.get(create_disk_effect, replacement_disk_id)
+            != replacement_disk_id
         ):
             raise RuntimeError("VM-HA replacement passive boot disk identity is invalid")
         if create_disk_effect not in completed:
@@ -6519,11 +6595,18 @@ class VMManager:
         elif self._vm_ha_resource_binding(f"disk:{passive_name}") != replacement_disk_id:
             raise RuntimeError("VM-HA replacement passive boot disk identity drifted")
 
-        operation_id = self._begin_vm_ha_effect(create_compute_effect)
+        operation_id = (
+            resumed_operation_id
+            if accepted_compute
+            else self._begin_vm_ha_effect(create_compute_effect)
+        )
         replacement_compute = self._get_vm_by_name_for_vm_ha_preflight(client, passive_name)
         vm_ips: dict[str, str] = {}
         self._private_alloc_ids[passive_name] = [primary_id]
-        if replacement_compute is None:
+        if (
+            replacement_compute is None
+            and create_compute_effect not in self._vm_ha_accepted_resource_ids
+        ):
             created = self._create_instance_with_fallback(
                 client,
                 instance_api,
@@ -6539,7 +6622,12 @@ class VMManager:
                 raise RuntimeError("VM-HA replacement passive Compute was not created")
             replacement_compute = self._get_ha_instance_by_name(client, passive_name)
         replacement_compute_id = self._resource_id(replacement_compute)
-        if not replacement_compute_id or replacement_compute_id == retired_compute_id:
+        if (
+            not replacement_compute_id
+            or replacement_compute_id == retired_compute_id
+            or self._vm_ha_accepted_resource_ids.get(create_compute_effect, replacement_compute_id)
+            != replacement_compute_id
+        ):
             raise RuntimeError("VM-HA replacement passive Compute identity is invalid")
         from .security_groups import verify_desired
 

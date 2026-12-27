@@ -56,8 +56,28 @@ def replacing(request, monkeypatch):
         state={"transaction": {"approval": "b" * 64, "member": 0, "operations": {}}},
         save=Mock(),
     )
+    from nebius_vpngw.deploy.replacement import SCHEMA
+
+    replacement.state["schema"] = SCHEMA
     cloud = Cloud(object(), replacement)
+    monkeypatch.setattr(routes, "candidate_primary", lambda *_: "candidate")
+    monkeypatch.setattr(routes, "_table_scope", lambda *_: {"network": "network", "consumers": []})
     approved = routes.inventory(object(), "project", {"allocation"}, gateway="gateway")
+    replacement.state["transaction"].update(
+        plan=dict(
+            routes=approved, members=[dict(compute_id="source", primary_allocations=["allocation"])]
+        ),
+        results={"0:prepare": {"compute_id": "vm"}},
+    )
+    cloud.require_stopped = Mock()
+    cloud.get_instance = Mock(
+        return_value=NS(
+            spec=NS(network_interfaces=[NS(name="eth0")]),
+            status=NS(
+                network_interfaces=[NS(name="eth0", ip_address=NS(allocation_id="candidate"))]
+            ),
+        )
+    )
     return state, ledger, cloud, approved
 
 
@@ -149,3 +169,72 @@ def test_delete_replay_rechecks_exact_original_object_before_resubmission(replac
         routes.admit_replay(cloud, approved)
     assert state.effects == before
     assert ledger.inventory()[old.metadata.id] == approved[0]["ownership"]
+
+
+@pytest.mark.parametrize("point", ["delete", "create", "replay", "verify"])
+def test_consumer_drift_blocks_route_effects(replacing, monkeypatch, point):
+    state, _, cloud, approved = replacing
+    if point == "replay":
+        state.lost = True
+        with pytest.raises(TimeoutError):
+            routes.rebind(cloud, approved, "allocation", "candidate")
+    if point == "verify":
+        routes.rebind(cloud, approved, "allocation", "candidate")
+    before = len(state.effects)
+
+    def scope(*args, **kwargs):
+        return {
+            "network": "network",
+            "consumers": [] if point == "create" and len(state.effects) == before else ["other"],
+        }
+
+    monkeypatch.setattr(routes, "_table_scope", scope)
+    with pytest.raises(RuntimeError, match="consumer"):
+        routes.rebind(cloud, approved, "allocation", "candidate", verify_only=point == "verify")
+    assert len(state.effects) == before + (point == "create")
+
+
+@pytest.mark.parametrize("point", ["delete", "create", "published"])
+def test_portable_ledger_replays_only_owned_receipts(replacing, monkeypatch, tmp_path, point):
+    from nebius_vpngw.deploy.ordinary_route_ownership import RouteJournal
+
+    state, ledger, cloud, approved = replacing
+    tx = cloud.journal.state["transaction"]
+    tx["plan"]["route_ledger"] = routes.capture_ledger("project", "gateway", approved)
+    if point == "published":
+        routes.rebind(cloud, approved, "allocation", "candidate")
+    else:
+        service = vpc.RouteServiceClient(cloud.sdk)
+        submit = service.create
+
+        def lose(request, **kw):
+            state.lost = True
+            return submit(request, **kw)
+
+        if point == "create":
+            service.create = lose
+        else:
+            state.lost = True
+        with pytest.raises(TimeoutError):
+            routes.rebind(cloud, approved, "allocation", "candidate")
+        service.create = submit
+    fresh = RouteJournal("project", "gateway", root=tmp_path / "fresh")
+    monkeypatch.setattr(routes, "RouteJournal", lambda *_: fresh)
+    routes.restore_ledger(cloud)
+    routes.rebind(cloud, approved, "allocation", "candidate")
+    assert set(fresh.inventory()) == set(state.routes)
+    assert len(state.effects) == 3
+
+
+def test_indirect_replay_cannot_retire_route_with_drifted_candidate(replacing, monkeypatch):
+    state, ledger, cloud, approved = replacing
+    state.lost = True
+    with pytest.raises(TimeoutError):
+        routes.rebind(cloud, approved, "allocation", "candidate")
+    before = deepcopy(state.effects)
+    monkeypatch.setattr(
+        routes, "candidate_primary", Mock(side_effect=RuntimeError("candidate drift"))
+    )
+    with pytest.raises(RuntimeError, match="candidate drift"):
+        cloud.completed("another")
+    assert state.effects == before

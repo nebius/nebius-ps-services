@@ -76,11 +76,10 @@ def emptied_sources(plan: dict, conversions: dict[str, dict]) -> set[str]:
     A source is emptied only when every consumer the observed infrastructure
     records for it (the gateway-project subnets whose effective table it is;
     discovery has already proved the table's own assignment equals them) is a
-    subnet this plan moves to a private copy. A ``--swap-route-table``
-    (``force_copy``) conversion leaves every source as it was, because its
-    rollback guidance restores the subnet to that table.
+    subnet this plan moves to a private copy. A swap keeps the detached
+    source and its exact creation receipts for rollback and VM replacement.
     """
-    if not conversions or plan.get("options", {}).get("force_copy"):
+    if not conversions:
         return set()
     moved: dict[str, set[str]] = {}
     for conversion in conversions.values():
@@ -90,7 +89,9 @@ def emptied_sources(plan: dict, conversions: dict[str, dict]) -> set[str]:
     return {
         source
         for source, subnets in moved.items()
-        if source in tables and set(tables[source]["subnets"]) <= subnets
+        if source in tables
+        and tables[source]["subnets"]
+        and set(tables[source]["subnets"]) <= subnets
     }
 
 
@@ -127,7 +128,8 @@ def convert(
     original_coverage = deepcopy(plan["coverage"])
     policy = Policy.parse(plan["policy"]) if plan["policy"].get("enforced") else None
     sources = {item["source"] for item in conversions.values()}
-    emptied = emptied_sources(plan, conversions) if retire_emptied else set()
+    swap = plan.get("options", {}).get("force_copy", False)
+    emptied = emptied_sources(plan, conversions) if retire_emptied or swap else set()
     retiring: dict[str, tuple[int, str]] = {}  # route id -> (instance index, source)
     plan["requests"] = {
         key: record
@@ -184,12 +186,12 @@ def convert(
                 }
         for identifier, original in sorted(conversion["routes"].items()):
             owned = plan["ownership"].get(identifier)
-            if owned and source in emptied:
+            if owned and source in emptied and not swap:
                 # No subnet uses this table once every attachment settles:
                 # retire vpngw's own route there after them (``SOURCE_EMPTIED``).
                 # The copy inventory never holds a redistributed route.
                 retiring[identifier] = (owned["instance_index"], source)
-            elif owned:
+            elif owned and source not in emptied:
                 # Relinquish original-table authority only after the complete
                 # copy/attachment transaction; never delete from a shared table.
                 plan["released"].append(identifier)

@@ -101,9 +101,19 @@ class Plan:
     observed_owner: str | None = None
     ha: dict[str, Any] | None = None
     route_runtime: dict[str, Any] | None = None
+    predecessor_primaries_sha256: str | None = None
+    route_ledger: dict[str, Any] | None = None
 
     def mapping(self) -> dict[str, Any]:
         result = json.loads(json.dumps(asdict(self)))
+        if self.predecessor_primaries_sha256 is None:
+            result.pop("predecessor_primaries_sha256")
+        if self.route_ledger is None:
+            result.pop("route_ledger")
+        else:
+            from .replacement_routes import validate_ledger
+
+            validate_ledger(self.project_id, self.gateway_name, self.route_ledger, self.routes)
         if self.route_runtime is None:
             result.pop("route_runtime")
         else:
@@ -141,6 +151,8 @@ def _checkpoint_extends(before: dict, after: dict) -> bool:
     """Prove same-operation forward progress, independently of revision numbers."""
     old, new = before["transaction"], after["transaction"]
     if not old or not new or old["plan"] != new["plan"] or old["approval"] != new["approval"]:
+        return False
+    if old["results"].get("predecessor-primaries") != new["results"].get("predecessor-primaries"):
         return False
     if old["phase"] == "complete":
         return old == new and before["bindings"] == after["bindings"]
@@ -309,7 +321,7 @@ class Journal:
             raise ValueError("Deployment journal publications disagree")
         return records[-1]
 
-    def retire(self) -> dict | None:
+    def retire(self, *, expected: dict | None = None) -> dict | None:
         """Archive the live publication: history remains readable, authority ends.
 
         A verified destruction ends this journal's authority over successor
@@ -325,6 +337,8 @@ class Journal:
                 return None
             state = json.loads(record["content"])
             self.validate(state)
+            if expected is not None and state != expected:
+                raise RetirementBlocked("Replacement authority changed during teardown")
             suffix = hashlib.sha256(record["content"].encode()).hexdigest()[:12]
             target = self.root / f"retired-{state['revision']}-{suffix}.json"
             try:
@@ -402,6 +416,9 @@ class Journal:
                     transaction["operations"], dict
                 ):
                     raise ValueError("Invalid receipts")
+                from .replacement_primaries import HISTORY, history
+
+                history(mapping, transaction["results"].get(HISTORY, []))
             except (KeyError, TypeError, AttributeError, ValueError) as error:
                 raise ValueError("Replacement checkpoint structure is invalid") from error
         if transaction and (
@@ -464,6 +481,11 @@ class Journal:
             if transaction["approval"] != approval:
                 raise RuntimeError("A different replacement is pending; resume its recovery bundle")
             return
+        from .replacement_primaries import HISTORY, completed, history
+
+        prior = completed(self.state) if transaction else []
+        history(mapping, prior)
+        results = {HISTORY: prior} if prior else {}
         self.state["transaction"] = {
             "plan": mapping,
             "approval": approval,
@@ -471,7 +493,7 @@ class Journal:
             "step": 0,
             "phase": "pending",
             "pending": None,
-            "results": {},
+            "results": results,
             "operations": {},
         }
         self.save()

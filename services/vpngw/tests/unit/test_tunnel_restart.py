@@ -3,6 +3,7 @@ from __future__ import annotations
 import fcntl
 import json
 import subprocess
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -154,6 +155,37 @@ def test_shared_peer_resets_once_and_budget_scales_per_target(guest):
     assert result["status"] == "complete"
     assert result["completed_tunnels"] == ["edge", "backup"]
     assert sum(args[-1] == "neighbor 192.0.2.2 shutdown" for _, args, _ in runner.commands) == 1
+
+
+def test_restart_waits_for_short_routing_contention_before_unloading(guest, monkeypatch):
+    clock = Clock()
+    runner = Runner(clock)
+    ops.ROUTING_LOCK.parent.mkdir(parents=True, exist_ok=True)
+    with ops.ROUTING_LOCK.open("a") as holder:
+        fcntl.flock(holder, fcntl.LOCK_EX)
+        waited = []
+
+        def release(seconds):
+            assert runner.commands == []
+            waited.append(seconds)
+            fcntl.flock(holder, fcntl.LOCK_UN)
+
+        monkeypatch.setattr(ops.time, "sleep", release)
+        assert run(guest, runner, clock)["status"] == "complete"
+        assert len(waited) == 1
+
+
+def test_restart_never_outlives_its_deadline_waiting_for_routing(guest):
+    runner = Runner(Clock())
+    operation = restart.Restart(time.monotonic() + 0.02, runner=runner)
+    ops.ROUTING_LOCK.parent.mkdir(parents=True, exist_ok=True)
+    with ops.ROUTING_LOCK.open("a") as holder:
+        fcntl.flock(holder, fcntl.LOCK_EX)
+        assert (
+            restart.execute(restart.request(guest, "all"), operation=operation)["status"]
+            == "incomplete"
+        )
+    assert runner.commands == []
 
 
 def test_cancelled_shutdown_restores_under_same_real_writer_lock(guest):

@@ -392,6 +392,18 @@ def test_disjoint_paths_are_preserved_and_switching_unavailable():
     assert all(e["remote_prefixes"] for e in collect_tunnel_state(cfg)[2])
 
 
+@pytest.mark.parametrize("coverage", [Health.UNKNOWN, Health.DOWN])
+def test_manual_bgp_selection_requires_received_coverage_before_suspension(tmp_path, coverage):
+    effects = Effects()
+    selector = TunnelController(config("bgp"), tmp_path / "state.json", effects)
+    selector.bind(AUTH)
+    effects.candidate = lambda policy, target: coverage
+    with pytest.raises(RuntimeError, match="coverage"):
+        selector.request("failover", "backup", AUTH, 100)
+    assert selector.state["operation"] is None
+    assert not effects.calls
+
+
 @pytest.mark.parametrize("prefixes", [None, []])
 def test_unspecified_static_destinations_leave_native_policy_and_reject_switch(tmp_path, prefixes):
     mode = "static"

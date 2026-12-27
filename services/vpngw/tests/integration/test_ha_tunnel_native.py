@@ -373,7 +373,8 @@ state_dir = root / 'state'
 state_dir.mkdir()
 selector = TunnelController(cfg, state_dir / 'tunnel-selection.json',
     SimpleNamespace(revalidate=lambda value: value == authority,
-                    observe=lambda *args, **kwargs: Health.HEALTHY))
+                    observe=lambda *args, **kwargs: Health.HEALTHY,
+                    candidate=lambda policy, target: Health.HEALTHY if target == 'backup' else Health.UNKNOWN))
 selector.bind(authority)
 selector.request('failover', 'backup', authority, time.time())
 selector.state['selected'] = {'site': 'backup'}

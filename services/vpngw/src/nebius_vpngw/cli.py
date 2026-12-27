@@ -7632,6 +7632,8 @@ def _execute_gateway_replacement(
             "  - Stop the former VM before address transfer; verify service before retiring its exact resources."
         )
         print("  - Primary private addresses may change. Update external consumers separately.")
+        if plan.vm_ha is None:
+            print("  - Reserve a static private next hop for each replacement gateway.")
         if plan.vm_ha is not None:
             print(
                 "  - Replace the observed nonowner first; briefly fence both members for each peer-binding cutover, then verify canonical promotion before replacing the former owner."
@@ -7883,7 +7885,9 @@ def _apply_impl(
             verify_workload_projects(
                 sdk,
                 gateway_project=proj_id or "",
-                additional_project_ids=local_cfg["gateway_group"]["additional_workload_project_ids"],
+                additional_project_ids=local_cfg["gateway_group"][
+                    "additional_workload_project_ids"
+                ],
                 tenant_id=tenant_id or "",
                 region_id=region_id or "",
                 network=get_network(sdk, network_id=local_cfg["gateway_group"]["network_id"]),
@@ -9745,6 +9749,9 @@ def _apply_impl(
                 "verify-owner-routes-forwarding-and-standby",
             )
         else:
+            if approve_vm_ha_migration is not None or recover_vm_ha_migration is not None:
+                print("[red]No migration or recovery approval is required for this topology.[/red]")
+                raise typer.Exit(code=1)
             plan_kind = "apply-convergence"
             engine_digest = migration_plan_digest
             plan_effects = (
@@ -13627,7 +13634,25 @@ def _activate_bound_vm_ha(
             with _vm_ha_progress_step(vm_ha_progress_sink, activation_phase):
                 activation_effect = f"activate-{receipt.node_id}"
                 transaction = lifecycle_journal.state.transaction
-                if (
+                continuing_peer_rotation = bool(
+                    ha_command is not None and ha_command.intent.get("continuation")
+                )
+                if continuing_peer_rotation:
+                    # Preparation verified this release under the same lifecycle,
+                    # but continuation has its own command and may have stopped
+                    # both writers again. Only this command's activation history
+                    # can prove that a particular writer was restarted.
+                    if (
+                        transaction is None
+                        or activation_effect not in transaction.completed_effects
+                    ):
+                        raise RuntimeError("Peer continuation lacks prepared activation evidence")
+                    if transition_started or (
+                        activation_history is not None
+                        and activation_history["initial"].get(activation_effect) == "verified"
+                    ):
+                        continue
+                elif (
                     (resuming_activation or rolling_tail_pending)
                     and transaction is not None
                     and activation_effect in transaction.completed_effects
@@ -13638,7 +13663,8 @@ def _activate_bound_vm_ha(
                     # it would submit a freshly timestamped verified-release
                     # record against the recorded one and wedge the rerun.
                     continue
-                lifecycle_journal.begin(activation_effect)
+                if not continuing_peer_rotation:
+                    lifecycle_journal.begin(activation_effect)
                 activation_kwargs: dict[str, t.Any] = {
                     "agent_artifact": approved_agent_artifact,
                     "staged_receipt": receipt,
@@ -13676,6 +13702,10 @@ def _activate_bound_vm_ha(
                     local_cfg,
                     **activation_kwargs,
                 )
+                if continuing_peer_rotation:
+                    # The approved artifact and preparation receipt are immutable.
+                    # A new verification timestamp would conflict with that binding.
+                    continue
                 lifecycle_journal.complete(
                     activation_effect,
                     resource_updates=_vm_ha_release_record_update(
@@ -19704,7 +19734,8 @@ def add_routes_local(
 
     # Resolve project_id
     proj_id = project_id or (local_cfg.get("project_id") or "").strip() or None
-    rollback_dir = local_config_file.parent / ".nebius-vpngw-rollbacks"
+    # Keep symlink components visible to the no-follow directory guard.
+    rollback_dir = local_config_file.absolute().parent / ".nebius-vpngw-rollbacks"
 
     if swap_route_table and not yes:
         print("")
@@ -20039,6 +20070,12 @@ def destroy(
     except Exception as error:
         print("[red]Destroy failed safely.[/red]")
         print(f"[yellow]Reason: {_safe_destroy_reason(error)}[/yellow]")
+        if _safe_destroy_reason(error) == "destroy-replacement-pending":
+            print(
+                "[yellow]Next: preserve both VMs and finish the staged replacement "
+                "with apply --resume-replacement PATH before retrying destroy.[/yellow]"
+            )
+            raise typer.Exit(code=1) from error
         print(
             "[yellow]Next: rerun this exact destroy command to resume its durable "
             "checkpoint. If the same reason repeats, inspect the matching cloud "

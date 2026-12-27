@@ -23,6 +23,7 @@ from ..agent.vm_ha.auto_healing import (
     StandbyAutoHealing,
     encode_policy_request,
 )
+from .checkpoint_conversion import context as checkpoint_context
 from .package_recovery import owner_scope
 from .replacement import Journal, digest
 from .ssh_push import VMHAAgentArtifact, VMHAApplyLockReceipt, VMHAStageReceipt
@@ -104,6 +105,21 @@ class Runtime:
                 nebius_credentials_path=path,
             )
 
+    def _package_scope(self):
+        # A logical hostname can denote the retained VM on one pass and a
+        # different, temporary target on the next. The pair apply operation
+        # is stable across retries and distinct for each member replacement.
+        return owner_scope(
+            self.journal.root,
+            self.tx["plan"]["operation_id"],
+            {
+                "lane": "replacement-runtime",
+                "approval": self.tx["approval"],
+                "artifact": self.artifact.sha256,
+                "pair_operation": self.operation,
+            },
+        )
+
     def prepare(self) -> dict:
         ports, journal = self.ports, self.journal
         cloud, member, access, target = ports._candidate(journal)
@@ -123,15 +139,7 @@ class Runtime:
         )
         if proof["boot_id"] != snapshot["context"]["boot"]:
             raise RuntimeError("HA candidate rebooted during passive preparation")
-        with owner_scope(
-            journal.root,
-            self.tx["plan"]["operation_id"],
-            {
-                "lane": "replacement-runtime",
-                "approval": self.tx["approval"],
-                "artifact": self.artifact.sha256,
-            },
-        ):
+        with self._package_scope():
             ports.ssh.ensure_vm_ha_agent_package(
                 target.address,
                 ports.instances[target.hostname],
@@ -214,6 +222,7 @@ class Runtime:
             inst_cfg=self.ports.instances[member.instance_name],
             runtime_binding=binding,
             expected_apply_locked=locked,
+            expected_operation_id=self.operation if locked is not None else None,
         )
 
     def wait(
@@ -294,20 +303,17 @@ class Runtime:
                 "runtime_binding"
             ]
             node = next(item for item in source["nodes"] if item["compute_id"] == owner.compute_id)
-            with owner_scope(
-                journal.root,
-                self.tx["plan"]["operation_id"],
-                {
-                    "lane": "replacement-runtime",
-                    "approval": self.tx["approval"],
-                    "artifact": self.artifact.sha256,
-                },
-            ):
+            with self._package_scope():
                 ports.ssh.ensure_vm_ha_agent_package(
                     targets[owner.instance_name],
                     ports.instances[owner.instance_name],
                     ports.local,
                     artifact=self.artifact,
+                    checkpoint_conversion=checkpoint_context(
+                        ports.instances[owner.instance_name],
+                        self.operation,
+                        cluster_id=binding.cluster_id,
+                    ),
                 )
             staged = self.stage(
                 owner.compute_id,
@@ -402,6 +408,23 @@ class Runtime:
                 )
                 for member in members
             }
+            # HA package startup is authorized only for this boot and apply
+            # lock until release. Verify native runtime and end inhibition
+            # on both members while they are still fenced, before promotion
+            # can reboot the former owner. A lost release reply is retryable.
+            from .ordinary_apply import remote
+
+            for member in members:
+                name = member.instance_name
+                receipt = remote(
+                    ports.ssh,
+                    targets[name],
+                    ports.instances[name],
+                    ports.local,
+                    {"action": "release-runtime", "artifact": self.artifact.sha256},
+                )
+                if receipt.get("status") != "released":
+                    raise RuntimeError("HA replacement runtime release was not confirmed")
             cli._finalize_vm_ha_managed_mtls(
                 ssh=ports.ssh, transaction=mtls, local_cfg=ports.local, agent_statuses=mtls_statuses
             )

@@ -106,6 +106,21 @@ def pending_destroy_command(tmp_path, monkeypatch):
     return command, backend, args, old_bytes, command_plan, intent
 
 
+def test_destroy_refuses_pending_replacement_before_any_effect(
+    pending_destroy_command, monkeypatch
+):
+    from nebius_vpngw.deploy.replacement import Journal
+
+    command, backend, args, *_ = pending_destroy_command
+    before = command.path.read_bytes()
+    monkeypatch.setattr(Journal, "snapshot", lambda self: {"transaction": {"phase": "pending"}})
+    with pytest.raises(DestroyFailure) as failure:
+        execute_destroy(**args)
+    assert failure.value.reason_code == "destroy-replacement-pending"
+    assert command.path.read_bytes() == before
+    assert backend.old_observations == []
+
+
 def test_destroy_retires_old_pending_command_without_claiming_completion(pending_destroy_command):
     command, backend, args, old_bytes, command_plan, intent = pending_destroy_command
     old_execution = command.pending()["execution_id"]
@@ -1964,7 +1979,9 @@ def test_normal_apply_then_repair_keeps_retired_disk_authority(tmp_path, monkeyp
         state,
         transaction=replace(
             state.transaction,
-            resource_bindings=tuple(sorted({**history, "heartbeat-initial-artifact": "e" * 64}.items())),
+            resource_bindings=tuple(
+                sorted({**history, "heartbeat-initial-artifact": "e" * 64}.items())
+            ),
             completed_effects=("old-completed-action",),
         ),
     )
@@ -2001,9 +2018,12 @@ def test_normal_apply_then_repair_keeps_retired_disk_authority(tmp_path, monkeyp
     append(completed)
     append(state)
     assert destroy_repair.archived_retired_disks(state) == {"disk-retired"}
-    assert not _vm_ha_initial_resource_bindings(
-        observed, previous=replace(previous, status=VMHALifecycleStatus.DESTROYED)
-    ).keys() & history.keys()
+    assert (
+        not _vm_ha_initial_resource_bindings(
+            observed, previous=replace(previous, status=VMHALifecycleStatus.DESTROYED)
+        ).keys()
+        & history.keys()
+    )
 
 
 @pytest.mark.parametrize("change", ("missing", "corrupt", "foreign", "unbound", "unlinked"))
@@ -2190,6 +2210,92 @@ def test_vm_ha_destroy_plans_present_retired_compute_for_deletion(cycle) -> None
     }
 
 
+@pytest.mark.parametrize(
+    "fault",
+    [
+        None,
+        "foreign-id",
+        "other-member",
+        "other-subnet",
+        "assigned",
+        "dynamic",
+        "pending",
+        "wrong-approval",
+        "missing-receipt",
+        "different-successor",
+    ],
+)
+def test_destroy_reconciles_detached_ha_source_primary(monkeypatch, fault):
+    from test_replacement_ha import completed_journal
+
+    from nebius_vpngw.deploy.replacement import Journal, digest
+
+    receipt, state = completed_journal()
+    tx = receipt.state["transaction"]
+    tx["approval"] = digest(tx["plan"])
+    if fault == "pending":
+        tx["phase"] = "pending"
+    if fault == "wrong-approval":
+        tx["approval"] = "9" * 64
+    if fault == "different-successor":
+        tx["results"]["ha-lifecycle"].pop()
+    original_snapshot = Journal.snapshot
+
+    def snapshot(journal):
+        if type(journal) is not Journal:
+            return original_snapshot(journal)
+        return None if fault == "missing-receipt" else receipt.state
+
+    monkeypatch.setattr(Journal, "snapshot", snapshot)
+    name = "gateway-0-eth0-private-ip"
+    retired = SimpleNamespace(
+        metadata=SimpleNamespace(
+            name=name,
+            id={"foreign-id": "foreign", "other-member": "private-1"}.get(fault, "private-0"),
+            parent_id=state.project_id,
+            resource_version="4",
+        ),
+        spec=SimpleNamespace(
+            ipv4_private=SimpleNamespace(
+                subnet_id="other" if fault == "other-subnet" else "subnet-test"
+            ),
+            ipv4_public=None,
+        ),
+        status=SimpleNamespace(
+            static=fault != "dynamic",
+            state="ASSIGNED" if fault == "assigned" else "ALLOCATED",
+            assignment=SimpleNamespace(
+                network_interface=SimpleNamespace(instance_id="foreign", name="eth0")
+            )
+            if fault == "assigned"
+            else None,
+        ),
+    )
+    backend = object.__new__(NebiusDestroyBackend)
+    backend.project_id = state.project_id
+    backend.lifecycle_state = state
+    backend.resolved_predecessor_effect = backend.resolved_predecessor_resource_id = None
+    backend.spec = SimpleNamespace(
+        name=state.gateway_name,
+        instance_count=2,
+        vm_spec={},
+        vm_ha=SimpleNamespace(cluster_id=state.cluster_id),
+    )
+    backend._get_instance_by_name = backend._get_instance_by_id = lambda _: None
+    backend._get_disk_by_name = backend._get_disk_by_id = lambda _: None
+    backend._get_allocation_by_name = lambda key: retired if key == name else None
+    backend._get_allocation_by_id = lambda key: retired if key == retired.metadata.id else None
+    backend._route_inventory = lambda: ()
+    observed = backend.build_plan("a" * 64)
+    if fault:
+        assert observed.blockers and not observed.allocations
+    else:
+        assert not observed.blockers
+        assert [(item.name, item.resource_id) for item in observed.allocations] == [
+            (name, "private-0")
+        ]
+
+
 def _ordinary_build_plan_backend(*, route_name: str) -> NebiusDestroyBackend:
     private = SimpleNamespace(
         metadata=SimpleNamespace(
@@ -2269,6 +2375,57 @@ def _ordinary_build_plan_backend(*, route_name: str) -> NebiusDestroyBackend:
     backend._get_allocation_by_id = lambda resource_id: allocations.get(resource_id)
     backend._route_inventory = lambda: (("route-table-0", route),)
     return backend
+
+
+@pytest.mark.parametrize(
+    "fault", [None, "unsettled", "foreign-vm", "foreign-address", "wrong-role"]
+)
+def test_destroy_replacement_primary_requires_exact_receipts(monkeypatch, fault) -> None:
+    from nebius_vpngw.deploy.replacement import Journal
+    from nebius_vpngw.deploy.replacement_cloud import (
+        LOGICAL_LABEL,
+        ROLE_LABEL,
+        TRANSACTION_LABEL,
+        effect_key,
+    )
+
+    backend = _ordinary_build_plan_backend(route_name="vpngw-remote-prefix")
+    vm = backend._get_instance_by_name("gateway-0")
+    allocation = backend._get_allocation_by_id("allocation-private")
+    operation = "c" * 64
+    labels = {TRANSACTION_LABEL: operation, LOGICAL_LABEL: "gateway-0"}
+    vm.metadata.labels = {**labels, ROLE_LABEL: "active"}
+    allocation.metadata.name = "candidate-primary"
+    allocation.metadata.parent_id = backend.project_id
+    allocation.metadata.labels = {
+        **labels,
+        ROLE_LABEL: "other" if fault == "wrong-role" else "candidate-primary",
+    }
+    allocation.status = SimpleNamespace(
+        static=True,
+        state=SimpleNamespace(name="ASSIGNED"),
+        assignment=SimpleNamespace(
+            network_interface=SimpleNamespace(instance_id="compute-0", name="eth0")
+        ),
+    )
+    allocation.spec.ipv4_private = SimpleNamespace(subnet_id="subnet")
+    state = _completed_primary(backend, operation)
+    tx = state["transaction"]
+    receipt = tx["operations"][effect_key(tx["approval"], 0, "create-candidate-primary")]
+    if fault == "unsettled":
+        receipt["status"] = "accepted"
+    elif fault == "foreign-vm":
+        tx["results"]["0:prepare"]["compute_id"] = "other"
+    elif fault == "foreign-address":
+        receipt["resource_id"] = "other"
+    monkeypatch.setattr(Journal, "snapshot", lambda self: state)
+    plan = backend.build_plan("a" * 64)
+    if fault:
+        assert plan.blockers
+        assert not plan.allocations
+    else:
+        assert not plan.blockers
+        assert [a.resource_id for a in plan.allocations] == ["allocation-private"]
 
 
 def test_ordinary_destroy_build_plan_selects_only_exact_owned_resources() -> None:
@@ -2508,6 +2665,29 @@ def test_destroy_exact_name_reads_reject_foreign_parent(
 
     with pytest.raises(RuntimeError, match="inexact identity"):
         getattr(backend, lookup_name)("gateway-resource")
+
+
+@pytest.mark.parametrize("role", ["source", "candidate", "committed", "active"])
+def test_destroy_checks_cloud_replacement_marker_without_a_local_bundle(role):
+    from nebius_vpngw.deploy.replacement_cloud import LOGICAL_LABEL, ROLE_LABEL, TRANSACTION_LABEL
+
+    resource = SimpleNamespace(
+        metadata=SimpleNamespace(
+            id="instance-1",
+            name="gateway-0",
+            parent_id="project-a",
+            labels={LOGICAL_LABEL: "gateway-0", ROLE_LABEL: role, TRANSACTION_LABEL: "operation"},
+        )
+    )
+    backend = object.__new__(NebiusDestroyBackend)
+    backend.project_id = "project-a"
+    backend.instances = SimpleNamespace(get_by_name=lambda _request, **_kwargs: resource)
+    if role == "active":
+        assert backend._get_instance_by_name("gateway-0") is resource
+    else:
+        with pytest.raises(DestroyFailure) as failure:
+            backend._get_instance_by_name("gateway-0")
+        assert failure.value.reason_code == "destroy-replacement-pending"
 
 
 @pytest.mark.parametrize(
@@ -2832,32 +3012,62 @@ def _fresh_enforced_plan(project="project-a"):
     from nebius_vpngw.deploy.ha_enforced_tables import freeze
     from nebius_vpngw.schema import VMHARouteTarget
 
-    target = VMHARouteTarget(project_id=project, network_id="network",
-                            workload_subnet_id="workload", route_table_id="table")
-    subnet = Subnet(metadata=ResourceMetadata(id="workload", parent_id=project,
-                                             resource_version=1),
-                    spec=SubnetSpec(network_id="network", route_table_id="table"))
-    return freeze(project=project, gateway="gateway", cluster="cluster-b", allocation="",
-                  targets=(target,), subnets={"workload": subnet}, routes={"table": ()},
-                  consumers={"table": {"workload"}}, desired={"workload": ["0.0.0.0/0"]},
-                  previous={})
+    target = VMHARouteTarget(
+        project_id=project,
+        network_id="network",
+        workload_subnet_id="workload",
+        route_table_id="table",
+    )
+    subnet = Subnet(
+        metadata=ResourceMetadata(id="workload", parent_id=project, resource_version=1),
+        spec=SubnetSpec(network_id="network", route_table_id="table"),
+    )
+    return freeze(
+        project=project,
+        gateway="gateway",
+        cluster="cluster-b",
+        allocation="",
+        targets=(target,),
+        subnets={"workload": subnet},
+        routes={"table": ()},
+        consumers={"table": {"workload"}},
+        desired={"workload": ["0.0.0.0/0"]},
+        previous={},
+    )
 
 
-@pytest.mark.parametrize("corruption", [None, "unobserved", "changed-observation", "gateway",
-                                       "cluster", "allocation", "targets", "target-digest",
-                                       "project", "binding-missing"])
+@pytest.mark.parametrize(
+    "corruption",
+    [
+        None,
+        "unobserved",
+        "changed-observation",
+        "gateway",
+        "cluster",
+        "allocation",
+        "targets",
+        "target-digest",
+        "project",
+        "binding-missing",
+    ],
+)
 def test_destroyed_reprovision_binds_only_fresh_observed_enforcement(tmp_path, corruption):
     from nebius_vpngw.apply_approval import digest
 
     plan = _plan(topology="vm-ha")
     previous = _lifecycle(VMHALifecycleStatus.ACTIVE, plan)
     destruction = VMHALifecycleState.start_destruction(
-        previous, operation_id="operation-destroy", approval_digest=plan.digest,
-        desired_state_digest="e" * 64, current_state_digest="f" * 64,
-        destroy_plan_json=plan.to_json(), current_observation={},
+        previous,
+        operation_id="operation-destroy",
+        approval_digest=plan.digest,
+        desired_state_digest="e" * 64,
+        current_state_digest="f" * 64,
+        destroy_plan_json=plan.to_json(),
+        current_observation={},
     )
-    destroyed = destruction.with_status(VMHALifecycleStatus.DESTROYED,
-                                        checkpoint="destruction-verified-absent")
+    destroyed = destruction.with_status(
+        VMHALifecycleStatus.DESTROYED, checkpoint="destruction-verified-absent"
+    )
     enforced = _fresh_enforced_plan("foreign" if corruption == "project" else "project-a")
     assert enforced is not None
     if corruption in {"gateway", "cluster", "allocation"}:
@@ -2866,7 +3076,8 @@ def test_destroyed_reprovision_binds_only_fresh_observed_enforcement(tmp_path, c
     observation = {"enforced_table_plan": raw, "route_targets": enforced["targets"]}
     bindings = {
         **vm_ha_destroyed_retained_public_bindings(destroyed),
-        "route-targets-digest": digest(enforced["targets"]), "enforced-route-plan": raw,
+        "route-targets-digest": digest(enforced["targets"]),
+        "enforced-route-plan": raw,
     }
     if corruption == "unobserved":
         observation.pop("enforced_table_plan")
@@ -2878,8 +3089,9 @@ def test_destroyed_reprovision_binds_only_fresh_observed_enforcement(tmp_path, c
         bindings["route-targets-digest"] = "f" * 64
     elif corruption == "binding-missing":
         bindings.pop("enforced-route-plan")
-    reprovision = _clean_reprovision(destroyed, initial_resource_bindings=bindings,
-                                    current_observation=observation)
+    reprovision = _clean_reprovision(
+        destroyed, initial_resource_bindings=bindings, current_observation=observation
+    )
     store = VMHALifecycleStore(tmp_path / "gateway.config.yaml")
     store.write_verified(previous, predecessor_sha256=None)
     store.write_verified(destruction, predecessor_sha256=previous.record_sha256)
@@ -2889,7 +3101,10 @@ def test_destroyed_reprovision_binds_only_fresh_observed_enforcement(tmp_path, c
             store.write_verified(reprovision, predecessor_sha256=destroyed.record_sha256)
     else:
         store.write_verified(reprovision, predecessor_sha256=destroyed.record_sha256)
-        assert store.read(expected_project_id="project-a", expected_gateway_name="gateway") == reprovision
+        assert (
+            store.read(expected_project_id="project-a", expected_gateway_name="gateway")
+            == reprovision
+        )
 
 
 @pytest.mark.parametrize(
@@ -3109,9 +3324,7 @@ def test_union_retirement_still_requires_absence_of_both_candidates(
     plan = dc_replace(_plan(topology="vm-ha"), expected_compute_names=("gateway-0", "gateway-1"))
     backend.build_plan = lambda _: plan
     lifecycle = _lifecycle(VMHALifecycleStatus.ACTIVATING, plan)
-    members = member_intent(
-        lifecycle.members, created={m.instance_name for m in lifecycle.members}
-    )
+    members = member_intent(lifecycle.members, created={m.instance_name for m in lifecycle.members})
     for member in members.values():
         member["compute_id"] = member["disk_id"] = ""
     intent = {
@@ -3159,3 +3372,217 @@ def test_union_retirement_still_requires_absence_of_both_candidates(
     backend.command_compute_absent = lambda target: target != "foreign"
     with pytest.raises(DestroyFailure, match="admission could not be retired"):
         execute_destroy(**args)
+
+
+def _completed_primary(
+    backend,
+    operation,
+    *,
+    candidate="candidate",
+    compute="compute-0",
+    primary="allocation-private",
+    source="old",
+    previous="first",
+    history=None,
+):
+    from dataclasses import replace
+
+    from test_replacement import plan
+
+    from nebius_vpngw.deploy.provisioning_network import create_allocation
+    from nebius_vpngw.deploy.replacement import digest
+    from nebius_vpngw.deploy.replacement_cloud import Cloud, effect_key, message_digest
+
+    base = plan()
+    member = replace(
+        base.members[0],
+        logical_name="gateway-0",
+        candidate_name=candidate,
+        compute_id=source,
+        primary_allocations=(previous,),
+        desired_security_groups=({"subnet_id": "subnet", "name": "eth0"},),
+    )
+    mapping = replace(
+        base,
+        project_id=backend.project_id,
+        gateway_name="gateway",
+        operation_id=operation,
+        members=(member,),
+        predecessor_primaries_sha256=digest((history or {}).get("predecessor-primaries", [])),
+    ).mapping()
+    tx = dict(
+        plan=mapping,
+        phase="complete",
+        member=1,
+        step=0,
+        pending=None,
+        approval=digest(mapping),
+        operations={},
+        results={
+            "0:prepare": dict(compute_id=compute, disk_id="disk-0"),
+            "0:activate": dict(compute_id=compute, primary_allocation_id=primary),
+            **(history or {}),
+        },
+    )
+    state = {
+        "transaction": tx,
+        "bindings": {
+            "gateway-0": dict(compute_id=compute, disk_id="disk-0", operation_id=operation)
+        },
+    }
+    cloud = Cloud(None, SimpleNamespace(state=state), member_index=0)
+    request = create_allocation(backend.project_id, candidate + "-primary", "subnet", public=False)
+    request.metadata.labels = cloud.labels("gateway-0", "candidate-primary")
+    label = "create-candidate-primary"
+    tx["operations"][effect_key(tx["approval"], 0, label)] = dict(
+        status="settled",
+        label=label,
+        request_type="CreateAllocationRequest",
+        resource_id=primary,
+        cloud_operation_id="op-" + primary,
+        request_sha256=message_digest(request),
+    )
+    return state
+
+
+@pytest.mark.parametrize(
+    "drift",
+    [
+        None,
+        "name",
+        "attached",
+        "labels",
+        "subnet",
+        "not-static",
+        "lost-proof",
+        "reused-id",
+        "foreign-route",
+    ],
+)
+def test_destroy_multiple_replacements_without_compute(tmp_path, monkeypatch, drift):
+    from nebius_vpngw.deploy.replacement import Journal, Member, Plan
+    from nebius_vpngw.deploy.replacement_cloud import Cloud
+    from nebius_vpngw.deploy.replacement_primaries import completed
+
+    backend = _ordinary_build_plan_backend(route_name="foreign-route")
+    backend._get_instance_by_name = backend._get_instance_by_id = lambda _: None
+    backend._get_disk_by_name = backend._get_disk_by_id = lambda _: None
+    route = backend._route_inventory()[0][1]
+    backend._route_inventory = lambda: ()
+    resources = {}
+    history = {}
+    with Journal(backend.project_id, "gateway", root=tmp_path / "state") as journal:
+        for i in range(3):
+            name = f"candidate-{i}"
+            identifier = f"private-{i}"
+            state = _completed_primary(
+                backend,
+                str(i) * 32,
+                candidate=name,
+                compute=f"compute-{i}",
+                primary=identifier,
+                source=f"compute-{i - 1}",
+                previous=f"private-{i - 1}",
+                history={"predecessor-primaries": completed(journal.state)} if i else {},
+            )
+            tx = state["transaction"]
+            mapping = tx["plan"]
+            desired = Plan(**{**mapping, "members": tuple(Member(**m) for m in mapping["members"])})
+            journal.start(desired, tx["approval"])
+            history = journal.state["transaction"]["results"]
+            tx["results"].update(history)
+            journal.state.update(state)
+            journal.save()
+            labels = Cloud(None, journal, member_index=0).labels("gateway-0", "candidate-primary")
+            resources[identifier] = SimpleNamespace(
+                metadata=SimpleNamespace(
+                    id=identifier,
+                    parent_id=backend.project_id,
+                    name=name + "-primary",
+                    labels=labels,
+                    resource_version="1",
+                ),
+                spec=SimpleNamespace(
+                    ipv4_private=SimpleNamespace(subnet_id="subnet"), ipv4_public=None
+                ),
+                status=SimpleNamespace(
+                    state=SimpleNamespace(name="ALLOCATED"), static=True, assignment=None
+                ),
+            )
+        assert len(history["predecessor-primaries"]) == 2
+        if drift == "lost-proof":
+            from copy import deepcopy
+
+            for prefix in (1, 2):
+                changed = deepcopy(journal.state)
+                del changed["transaction"]["results"]["predecessor-primaries"][:prefix]
+                with pytest.raises(ValueError):
+                    journal.validate(changed)
+            history["predecessor-primaries"][0]["allocation_id"] = "substitute"
+            with pytest.raises(ValueError):
+                journal.validate(journal.state)
+            return
+        frozen = journal.snapshot()
+    monkeypatch.setattr(Journal, "snapshot", lambda self: frozen)
+    backend._get_allocation_by_id = resources.get
+    backend._get_allocation_by_name = lambda name: next(
+        (a for a in resources.values() if a.metadata.name == name), None
+    )
+    prior = resources["private-0"]
+    if drift == "name":
+        prior.metadata.name = "changed"
+    elif drift == "attached":
+        prior.status.state.name = "ASSIGNED"
+        prior.status.assignment = SimpleNamespace(
+            network_interface=SimpleNamespace(instance_id="other", name="eth0")
+        )
+    elif drift == "labels":
+        prior.metadata.labels = {}
+    elif drift == "subnet":
+        prior.spec.ipv4_private.subnet_id = "other"
+    elif drift == "not-static":
+        prior.status.static = False
+    elif drift == "reused-id":
+        prior.metadata.id = "foreign"
+    elif drift == "foreign-route":
+        route.spec.next_hop.allocation.id = prior.metadata.id
+        backend._route_inventory = lambda: (("table", route),)
+    plan = backend.build_plan("a" * 64)
+    if drift:
+        assert plan.blockers
+    else:
+        assert not plan.blockers
+        assert {a.resource_id for a in plan.allocations} == set(resources)
+        backend.preflight(plan)
+        prior.metadata.labels = {}
+        with pytest.raises(RuntimeError):
+            backend.resource_absent(plan.allocations[0])
+
+
+def test_compute_managed_source_never_authorizes_static_deletion():
+    from nebius_vpngw.deploy.replacement import digest
+    from nebius_vpngw.deploy.replacement_primaries import completed
+
+    state = _completed_primary(_ordinary_build_plan_backend(route_name="unused"), "a" * 32)
+    tx = state["transaction"]
+    tx["operations"].clear()
+    with pytest.raises(ValueError):
+        completed(state)
+    mapping = tx["plan"]
+    mapping.pop("predecessor_primaries_sha256")
+    source = [dict(m, candidate_name="", candidate_disk_name="") for m in mapping["members"]]
+    mapping["operation_id"] = digest(
+        [
+            mapping[k]
+            for k in (
+                "project_id",
+                "desired",
+                "image_id",
+                "configuration_sha256",
+                "artifact_sha256",
+            )
+        ]
+        + [source, mapping["routes"], None]
+    )
+    tx["approval"] = digest(mapping)
+    assert completed(state) == []

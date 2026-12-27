@@ -18,6 +18,24 @@ from nebius_vpngw.deploy.replacement_ha_runtime import Runtime
 from nebius_vpngw.deploy.vm_ha_lifecycle import VMHALifecycleStore
 
 
+@pytest.mark.parametrize("locked", [True, False, None])
+def test_replacement_status_binds_the_expected_apply_operation(monkeypatch, locked):
+    obj = Runtime.__new__(Runtime)
+    obj.operation = "e" * 64
+    obj.ports = SimpleNamespace(
+        access=Mock(return_value=(None, object())), instances={"gateway-0": object()}
+    )
+    obj.command = Mock(return_value={})
+    validate = Mock()
+    monkeypatch.setattr(ha.cli, "_validate_vm_ha_agent_status", validate)
+    member = SimpleNamespace(compute_id="compute-0", instance_name="gateway-0")
+    obj.status(member, object(), locked=locked)
+    assert validate.call_args.kwargs["expected_apply_locked"] is locked
+    assert validate.call_args.kwargs.get("expected_operation_id") == (
+        obj.operation if locked is not None else None
+    )
+
+
 def test_policy_comparison_excludes_only_generation_metadata_and_runtime_binding():
     base = {
         "connections": [{"tunnels": [{"psk": "fixture-only", "remote_public_ip": "192.0.2.4"}]}],
@@ -56,6 +74,26 @@ def test_cloud_source_digest_allows_only_exact_shared_alias_and_public_pin_chang
     source.spec.network_interfaces[0].aliases = [IPAlias(allocation_id="foreign-alias")]
     with pytest.raises(RuntimeError, match="unrelated secondary"):
         ha.spec_digest(source, "shared")
+
+
+def test_ha_replacement_rejects_incompatible_wheel_before_planning(tmp_path, monkeypatch):
+    from nebius_vpngw.deploy import replacement_ordinary, vm_ha_package
+
+    monkeypatch.setattr(replacement_ordinary, "resolve_ssh_client_auth", Mock())
+    artifact = Mock(side_effect=vm_ha_package.VMHAAgentWheelMismatch("package owner"))
+    monkeypatch.setattr(vm_ha_package, "artifact", artifact)
+    ssh = Mock()
+    ssh._build_wheel.return_value = tmp_path / "candidate.whl"
+    with pytest.raises(vm_ha_package.VMHAAgentWheelMismatch, match="package owner"):
+        ha.HAReplacement(
+            Mock(),
+            ssh,
+            SimpleNamespace(vm_ha=object()),
+            (SimpleNamespace(hostname="gateway-0", config_yaml="test config"),),
+            {"gateway_group": {"vm_spec": {}}},
+            config_path=tmp_path / "gateway.yaml",
+        )
+    artifact.assert_called_once_with(ssh._build_wheel.return_value, "test config")
 
 
 def state_journal(base):
@@ -245,6 +283,8 @@ def test_failed_pair_fence_cannot_stop_or_retire_source(monkeypatch):
     base = active_state()
     journal = state_journal(base)
     journal.state["transaction"]["member"] = 0
+    journal.project = base.project_id
+    journal.state["transaction"]["plan"]["routes"] = []
     with pytest.raises(RuntimeError, match="quiesce"):
         obj.execute(journal, step="stop-old", effect_id="effect")
     cloud.stop.assert_not_called()
@@ -297,7 +337,87 @@ def test_source_locks_are_nonowner_first_and_reproved_on_retry():
     assert events == [("drain", standby.instance_name), ("drain", owner.instance_name)]
 
 
-def test_activation_retry_after_unlock_does_not_restart_or_relock_pair(monkeypatch):
+def test_activation_carries_the_retained_owners_exact_lock_to_package_admission(
+    tmp_path, monkeypatch
+):
+    from contextlib import nullcontext
+
+    from nebius_vpngw.deploy import replacement_ha_runtime as runtime_module
+
+    base = active_state()
+    owner = base.members[0]
+    obj = Runtime.__new__(Runtime)
+    obj.operation = "a" * 64
+    obj.tx = {"approval": "b" * 64, "plan": {"operation_id": "replacement"}}
+    obj.artifact = SimpleNamespace(sha256="c" * 64)
+    obj.journal = SimpleNamespace(root=tmp_path)
+    obj.record = {}
+    ssh = Mock()
+    obj.ports = SimpleNamespace(
+        members=lambda *a, **kw: base.members,
+        runtime_binding=lambda *a, **kw: base,
+        owner=lambda members: owner,
+        access=lambda compute, name: (None, SimpleNamespace(address=name)),
+        ssh=ssh,
+        instances={
+            m.instance_name: SimpleNamespace(
+                hostname=m.instance_name,
+                vm_ha_node=m,
+                vm_ha_generation=SimpleNamespace(generation_id="d" * 64),
+            )
+            for m in base.members
+        },
+        local={},
+    )
+    obj.config = Mock(
+        return_value={
+            "config": {
+                "vm_ha": {
+                    "runtime_binding": {
+                        "nodes": [
+                            {"compute_id": owner.compute_id, "nebius_credentials_path": "fixture"}
+                        ]
+                    }
+                }
+            }
+        }
+    )
+    scopes = Mock(side_effect=lambda *args: nullcontext())
+    monkeypatch.setattr(runtime_module, "owner_scope", scopes)
+    obj.stage = Mock(side_effect=RuntimeError("stop after admission"))
+    with pytest.raises(RuntimeError, match="stop after admission"):
+        obj.activate()
+    assert ssh.ensure_vm_ha_agent_package.call_args.kwargs["checkpoint_conversion"] == {
+        "operation_id": obj.operation,
+        "cluster_id": base.cluster_id,
+        "generation_id": "d" * 64,
+        "node_id": owner.node_id,
+        "host_id": owner.instance_name,
+    }
+    ssh.clear_vm_ha_apply_lock.assert_not_called()
+    # The retained hostname becomes the candidate on the second pass. Its
+    # old package transport must not be reused for the newly created VM.
+    with pytest.raises(RuntimeError, match="stop after admission"):
+        obj.activate()
+    assert scopes.call_args_list[0] == scopes.call_args_list[1]
+    obj.operation = "e" * 64
+    obj.ports._candidate = Mock(
+        return_value=(
+            None,
+            {},
+            SimpleNamespace(inspect=lambda *a, **kw: {"context": {"boot": "fresh"}}),
+            SimpleNamespace(compute_id="new", hostname=owner.instance_name, address="temporary"),
+        )
+    )
+    obj.json = Mock(return_value={"boot_id": "fresh"})
+    ssh.ensure_vm_ha_agent_package.side_effect = RuntimeError("candidate admission")
+    with pytest.raises(RuntimeError, match="candidate admission"):
+        obj.prepare()
+    assert scopes.call_args_list[0] != scopes.call_args_list[2]
+
+
+@pytest.fixture
+def activated_pair(monkeypatch):
     from dataclasses import asdict
 
     from nebius_vpngw.deploy import replacement_ha_runtime as runtime_module
@@ -337,10 +457,17 @@ def test_activation_retry_after_unlock_does_not_restart_or_relock_pair(monkeypat
         require_owner=Mock(),
     )
     obj.ports = ports
+    obj.artifact = SimpleNamespace(sha256="e" * 64)
     obj.status = Mock(return_value={"apply_locked": False})
     obj.wait = Mock(return_value={})
     mtls = Mock(return_value=SimpleNamespace(operation_id=None))
     monkeypatch.setattr(runtime_module.cli, "_prepare_vm_ha_managed_mtls", mtls)
+    return obj, base, owner, candidate
+
+
+def test_activation_retry_after_unlock_does_not_restart_or_relock_pair(activated_pair):
+    obj, base, owner, candidate = activated_pair
+    ports, ssh = obj.ports, obj.ports.ssh
     assert obj.activate()["compute_id"] == candidate.compute_id
     ssh.clear_vm_ha_apply_lock.assert_not_called()
     ssh.install_vm_ha_apply_lock.assert_not_called()
@@ -348,6 +475,37 @@ def test_activation_retry_after_unlock_does_not_restart_or_relock_pair(monkeypat
     assert ports.require_owner.call_count == 2
     assert obj.wait.call_count == 2
     assert all(obj.record["unlocked:" + member.instance_name] for member in base.members)
+
+
+def test_release_runtime_before_unlock_and_retry_on_incomplete_receipt(activated_pair, monkeypatch):
+    from nebius_vpngw.deploy import ordinary_apply
+
+    obj, base, owner, candidate = activated_pair
+    del obj.record["mtls-finalized"]
+    finalized = Mock()
+    monkeypatch.setattr(ha.cli, "_finalize_vm_ha_managed_mtls", finalized)
+    release = Mock(side_effect=[{"status": "released"}, {"status": "pending"}])
+    monkeypatch.setattr(ordinary_apply, "remote", release)
+    obj.status.return_value = {"apply_locked": True}
+    with pytest.raises(RuntimeError, match="runtime release"):
+        obj.activate()
+    obj.ports.ssh.clear_vm_ha_apply_lock.assert_not_called()
+    finalized.assert_not_called()
+    assert "mtls-finalized" not in obj.record
+    assert all(call.kwargs["locked"] for call in obj.wait.call_args_list)
+    release.side_effect = None
+    release.return_value = {"status": "released"}
+    assert obj.activate()["compute_id"] == candidate.compute_id
+    assert {call.args[1] for call in release.call_args_list} == {
+        owner.instance_name,
+        candidate.instance_name,
+    }
+    assert all(
+        call.args[4] == {"action": "release-runtime", "artifact": obj.artifact.sha256}
+        for call in release.call_args_list
+    )
+    finalized.assert_called_once()
+    assert obj.ports.ssh.clear_vm_ha_apply_lock.call_count == len(base.members)
 
 
 def test_activation_never_unlocks_candidate_before_owner_is_proven(monkeypatch):

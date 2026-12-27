@@ -2047,6 +2047,56 @@ def test_real_060_nonempty_state_and_tunnel_identity_remain_compatible(tmp_path,
         assert current == fixture["interfaces"]
 
 
+def test_only_owned_guarded_install_can_inspect_before_route_preparation(tmp_path, monkeypatch):
+    guard = tmp_path / "replacement-guard.json"
+    monkeypatch.setattr(ordinary_remote, "Path", lambda p: tmp_path / Path(p).name)
+    manifest = {"config_sha256": "b" * 64, "package_identity": "c" * 64}
+    journal = {"id": "a" * 32, "config": "b" * 64, "artifact": "c" * 64, "state": "active"}
+    pending = {"operation": journal["id"], "manifest": manifest}
+    monkeypatch.setattr(ordinary_remote.migration, "pending", lambda *a: pending)
+    monkeypatch.setattr(ordinary_remote.operations.Journal, "read", lambda self: journal)
+    assert ordinary_remote._passive_operation(manifest) is None
+    guard.write_text(json.dumps({"operation": "d" * 64}))
+    reservation = tmp_path / "replacement.json"
+    assert ordinary_remote._passive_operation(manifest) is None
+    reservation.write_text(json.dumps({"operation": "e" * 64}))
+    assert ordinary_remote._passive_operation(manifest) is None
+    reservation.write_bytes(guard.read_bytes())
+    assert ordinary_remote._passive_operation(manifest) == journal["id"]
+    assert ordinary_remote._passive_operation(dict(manifest, other=True)) is None
+    pending["operation"] = "f" * 32
+    assert ordinary_remote._passive_operation(manifest) is None
+    pending["operation"] = journal["id"]
+    journal["state"] = "complete"
+    assert ordinary_remote._passive_operation(manifest) is None
+
+
+@pytest.mark.parametrize("marker", ["replacement-guard.json", "replacement-released.json"])
+def test_candidate_staging_allows_only_its_own_config_publication(marker, tmp_path, monkeypatch):
+    monkeypatch.setattr(ordinary_remote, "Path", lambda p: tmp_path / Path(p).name)
+    request = "a" * 32
+    initial = dict(empty_routes(), configured=False)
+    approved = ordinary_routes.RouteRetirementPlan.build(initial, []).payload
+    manifest = {"route_projection": [], "route_plan": approved, "config_sha256": "b" * 64}
+    current = {
+        "runtime_pending": {"operation": request, "manifest": manifest},
+        "config_sha256": manifest["config_sha256"],
+        "route_ownership": empty_routes(),
+    }
+    with pytest.raises(RuntimeError, match="route_plan_changed"):
+        ordinary_remote._candidate_route_plan(current, manifest, request)
+    (tmp_path / marker).write_text(json.dumps({"operation": "c" * 64}))
+    with pytest.raises(RuntimeError, match="route_plan_changed"):
+        ordinary_remote._candidate_route_plan(current, manifest, request)
+    (tmp_path / "replacement.json").write_bytes((tmp_path / marker).read_bytes())
+    assert ordinary_remote._candidate_route_plan(current, manifest, request).payload == approved
+    with pytest.raises(RuntimeError, match="route_plan_changed"):
+        ordinary_remote._candidate_route_plan(current, manifest, "d" * 32)
+    current["route_ownership"]["kernel"]["boot"] = "changed"
+    with pytest.raises(RuntimeError, match="route_plan_changed"):
+        ordinary_remote._candidate_route_plan(current, manifest, request)
+
+
 def test_replacement_preparation_never_starts_dataplane_or_commits_routes(
     transaction, tmp_path, monkeypatch
 ):

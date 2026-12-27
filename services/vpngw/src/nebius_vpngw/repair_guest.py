@@ -484,9 +484,7 @@ def prune_reconstruction_history(operation: str) -> dict[str, list[str]]:
     for base in (ROOT / "archives", ROOT / "payload"):
         if not base.is_dir() or base.is_symlink():
             continue
-        entries = [
-            entry for entry in base.iterdir() if entry.is_dir() and not entry.is_symlink()
-        ]
+        entries = [entry for entry in base.iterdir() if entry.is_dir() and not entry.is_symlink()]
         others = sorted(
             (entry for entry in entries if entry.name != operation),
             key=lambda entry: entry.stat().st_mtime,
@@ -742,6 +740,9 @@ def reset(operation: str, *, run=command) -> dict:
             archive / "state",
             preserve=(
                 *PRESERVED_LOCKS,
+                # Repair retains the login account and its authorized_keys.
+                # Keep its matching roster, reservations and access lock together.
+                Path("access"),
                 Path("underlay.json"),
                 *(ORDINARY_AUTHORITY if ordinary else ()),
             ),

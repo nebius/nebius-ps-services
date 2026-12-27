@@ -121,6 +121,39 @@ def test_native_network_receipts_reconcile_lost_reply_without_duplicate_resource
     assert len(journal["bindings"]) == 4
 
 
+@pytest.mark.parametrize("state", ["CREATING", "ALLOCATED"])
+@pytest.mark.parametrize("delay", [2, 4])
+def test_prepare_waits_for_the_created_public_address_without_resubmission(
+    tmp_path, monkeypatch, state, delay
+):
+    manager, review, resources, submissions = fixture(monkeypatch)
+    service = vpc.AllocationServiceClient(object())
+    original = service.get
+    reads = 0
+
+    def delayed(request, **kwargs):
+        nonlocal reads
+        reads += 1
+        value = clone_nebius_sdk_message(original(request, **kwargs).wait())
+        if reads <= delay:
+            value.status.state = state
+            value.status.details.allocated_cidr = ""
+        return SimpleNamespace(wait=lambda: value)
+
+    service.get = delayed
+    monkeypatch.setattr(vpc, "AllocationServiceClient", lambda _: service)
+    monkeypatch.setattr("time.sleep", lambda seconds: None)
+    kwargs = dict(root=tmp_path / "journal", approval=digest(review))
+    if delay == 4:
+        with pytest.raises(TimeoutError, match="not ready"):
+            owner.execute(manager, object(), review, **kwargs)
+        assert reads == 4
+        assert len(submissions) == 4
+    result = owner.execute(manager, object(), review, **kwargs)
+    assert result["addresses"] == [["192.0.2.17"]]
+    assert [kind for kind, *_ in submissions].count("allocation") == 1
+
+
 def test_changed_source_guard_stops_before_cloud_effects(tmp_path, monkeypatch):
     manager, review, resources, _ = fixture(monkeypatch)
 

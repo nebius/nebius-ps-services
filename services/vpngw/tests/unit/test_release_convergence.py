@@ -481,11 +481,11 @@ def test_replacement_gate_discovers_candidate_after_lost_create_receipt(
         metadata=NS(id="candidate", parent_id="project", labels=labels),
         spec=NS(boot_disk=NS(existing_disk=NS(id="disk"))),
     )
-    ports.manager = NS(_get_vm_by_name=lambda *_: candidate)
+    ports._wait_for_bootstrap = lambda *_: None
     ports.access = lambda identifier, logical, **_: (None, NS(address=identifier, hostname=logical))
     ports.package_resume = lambda *_: {"frozen": "manifest"} if owned else None
     cloud = NS(
-        observe_compute_completion=lambda *_: None,
+        observe_compute_completion=lambda *_: "candidate",
         candidate_boot_receipt=lambda: "disk",
         labels=lambda *_: labels,
         get_instance=lambda identifier, **_: candidate,

@@ -256,6 +256,29 @@ def test_renamed_live_interface_is_not_mistaken_for_a_retired_incarnation(guest)
         store.verify(config(), kernel.run, boot)
 
 
+def test_passive_install_without_route_envelope_is_scoped_to_its_exact_journal(guest):
+    _, kernel, state, store, boot, manager = guest
+    state.unlink()
+    operation = ops.Operation.begin(
+        request="a" * 32,
+        config="b" * 64,
+        artifact="c" * 64,
+        predecessor="d" * 64,
+        manager=manager,
+        network=manager.network(),
+    )
+    operation.phase("install")
+    observed = store.snapshot(
+        None, state, kernel.run, boot, passive_operation=operation.value["id"]
+    )
+    assert observed["pending_digest"] is None
+    assert observed["pending_sources"] == []
+    assert not kernel.deletes and store.ledger() is None
+    for other in (None, "e" * 32):
+        with pytest.raises(RuntimeError, match="plan_missing"):
+            store.snapshot(None, state, kernel.run, boot, passive_operation=other)
+
+
 def test_missing_pending_sidecar_never_discards_prospective_successor_ownership(guest):
     old, kernel, state, store, boot, _ = guest
     desired = config("10.40.0.0/16")

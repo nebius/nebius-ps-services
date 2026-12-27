@@ -1308,3 +1308,21 @@ def test_the_agent_advertises_the_cross_project_capability(monkeypatch, capsys):
     assert (
         CROSS_PROJECT_WORKLOAD_SUBNETS_CAPABILITY in json.loads(capsys.readouterr().out)["features"]
     )
+
+
+def test_cross_project_agent_is_not_necessarily_detached_route_capable(monkeypatch):
+    from nebius_vpngw.deploy.recovery import DetachedRouteAgentRequired
+    from nebius_vpngw.nebius.vpc import (
+        CROSS_PROJECT_WORKLOAD_SUBNETS_CAPABILITY,
+        DETACHED_ROUTE_RECEIPTS_CAPABILITY,
+    )
+
+    discovery = _stage4a_discovery(_stage4a(monkeypatch), ("10.0.1.0/24",), isolate_tables=True)
+    _capability_probe(monkeypatch, features=[CROSS_PROJECT_WORKLOAD_SUBNETS_CAPABILITY])
+    discovery.require_cross_project_agents(("foreign",))
+    with pytest.raises(DetachedRouteAgentRequired, match="upgrade"):
+        discovery.require_detached_agent()
+    commands = _capability_probe(monkeypatch, features=[DETACHED_ROUTE_RECEIPTS_CAPABILITY])
+    discovery.require_detached_agent()
+    discovery.require_detached_agent()
+    assert len(commands) == 1
