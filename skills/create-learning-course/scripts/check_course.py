@@ -10,6 +10,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+from lesson_layout import LessonLayout
+
 ALLOWED_TAGS = set(
     "html head meta title style body a header h1 h2 h3 h4 h5 h6 p div aside "
     "nav details summary ul ol li main section article strong em code pre "
@@ -18,23 +20,23 @@ ALLOWED_TAGS = set(
     "line polyline polygon g text tspan".split()
 )
 VOID_TAGS = {"meta", "br", "hr"}
-GUIDE_HEADINGS = (
-    "Before you start",
-    "Concepts and code path",
-    "Run the experiment",
-    "Check your results",
-    "Investigate the behavior",
-    "If something goes wrong",
-    "Takeaways and next step",
-)
-LESSON_FIELDS = {
-    "lesson-outcome": "Objective",
-    "how-it-works": "How it works",
-    "practice-links": "Practice",
-    "mental-model": "Mental model",
-}
-OPTIONAL_LESSON_FIELDS = {"lesson-references": "References"}
-LESSON_LABELS = LESSON_FIELDS | OPTIONAL_LESSON_FIELDS
+SVG_SHAPES = {"path", "rect", "circle", "ellipse", "line", "polyline", "polygon"}
+
+
+def hidden(attrs: dict[str, str]) -> bool:
+    """Check HTML attributes and explicit inline hiding, not computed styles."""
+    return (
+        "hidden" in attrs
+        or "inert" in attrs
+        or attrs.get("aria-hidden", "").strip().casefold() == "true"
+        or bool(
+            re.search(
+                r"(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\b",
+                attrs.get("style", ""),
+                re.I,
+            )
+        )
+    )
 
 
 def safe_file(root: Path, relative: str) -> Path:
@@ -61,6 +63,7 @@ class CoursePage(HTMLParser):
         self.fragments: list[str] = []
         self.references: list[str] = []
         self.stack: list[str] = []
+        self.hidden_depth: int | None = None
         self.tags: dict[str, int] = {}
         self.listings: dict[str, str] = {}
         self.source: str | None = None
@@ -72,18 +75,7 @@ class CoursePage(HTMLParser):
         self.figure: dict[str, object] | None = None
         self.has_viewport = False
         self.has_skip = False
-        self.lesson_count = 0
-        self.lesson_depth: int | None = None
-        self.lesson_fields: list[str] = []
-        self.lesson_titles = 0
-        self.lesson_diagrams = 0
-        self.field: str | None = None
-        self.field_depth: int | None = None
-        self.field_headings: list[str] = []
-        self.field_has_text = False
-        self.field_children = 0
-        self.heading_depth: int | None = None
-        self.heading_text: list[str] = []
+        self.layout = LessonLayout(self.errors)
         self.glossary_section_depth: int | None = None
         self.glossary_lists = 0
         self.glossary_depth: int | None = None
@@ -129,7 +121,7 @@ class CoursePage(HTMLParser):
                 "id": identity,
                 "teaching": is_teaching,
             }
-        if tag == "a" and "nav" in self.stack:
+        if tag == "a" and "nav" in self.stack and self.hidden_depth is None:
             target = attributes.get("href", "")
             if target.startswith("#"):
                 self.nav_fragments.add(unquote(target[1:]))
@@ -183,6 +175,9 @@ class CoursePage(HTMLParser):
                     "Keep mission and syllabus out of course headings and navigation"
                 )
             section = heading["course_section"]
+            if heading["tag"] == "h2" and section and label == "practical work":
+                section["practical"] = True
+                self.layout.practical_sections += 1
             if (
                 heading["tag"] == "h2"
                 and section
@@ -216,48 +211,6 @@ class CoursePage(HTMLParser):
                 self.errors.append(
                     "Next steps and references need nonempty semantic lists"
                 )
-
-    def start_lesson_element(self, tag: str, attributes: dict[str, str]) -> None:
-        """Track ownership by depth, so nested containers cannot end a field."""
-        classes = attributes.get("class", "").split()
-        if "lesson" in classes:
-            if self.lesson_depth is not None:
-                self.errors.append("Nested lessons are not supported")
-            else:
-                self.lesson_count += 1
-                self.lesson_depth = len(self.stack) + 1
-                self.lesson_fields = []
-                self.lesson_titles = self.lesson_diagrams = 0
-                if tag != "section" or not attributes.get("id"):
-                    self.errors.append("Lesson needs a section and unique ID")
-            return
-        if self.lesson_depth is None:
-            return
-        if len(self.stack) == self.lesson_depth:
-            fields = [name for name in classes if name in LESSON_LABELS]
-            if tag == "h2" and not self.lesson_fields:
-                self.lesson_titles += 1
-            elif tag == "div" and len(fields) == 1:
-                self.field = fields[0]
-                self.lesson_fields.append(self.field)
-                self.field_depth = len(self.stack) + 1
-                self.field_headings = []
-                self.field_has_text = False
-                self.field_children = 0
-            else:
-                self.errors.append("Lesson content must use canonical sections")
-        elif self.field_depth is not None and len(self.stack) == self.field_depth:
-            self.field_children += 1
-            if self.field_children == 1 and tag != "h3":
-                self.errors.append("Lesson section must start with its visible heading")
-        if tag == "h3":
-            if self.field_depth is None or len(self.stack) != self.field_depth:
-                self.errors.append("Lesson section heading must be a direct h3")
-            else:
-                self.heading_depth = len(self.stack) + 1
-                self.heading_text = []
-        if tag == "figure" and self.field != "how-it-works":
-            self.errors.append("Lesson figures must be inside How it works")
 
     def start_glossary_element(self, tag: str) -> None:
         if tag == "dl":
@@ -306,36 +259,20 @@ class CoursePage(HTMLParser):
             self.check_glossary()
             self.glossary_section_depth = None
 
-    def end_lesson_element(self) -> None:
-        if self.heading_depth == len(self.stack):
-            self.field_headings.append(" ".join("".join(self.heading_text).split()))
-            self.heading_depth = None
-        if self.field_depth == len(self.stack):
-            if self.field_headings != [LESSON_LABELS[self.field]]:
-                self.errors.append("Lesson section needs its matching visible heading")
-            if not self.field_has_text:
-                self.errors.append(
-                    "Lesson section needs content outside its heading and figures"
-                )
-            self.field = self.field_depth = None
-        if self.lesson_depth == len(self.stack):
-            required = list(LESSON_FIELDS)
-            if self.lesson_fields not in (required, required + ["lesson-references"]):
-                self.errors.append(
-                    "Lesson needs canonical sections in order, with References last if present"
-                )
-            if self.lesson_titles != 1:
-                self.errors.append("Lesson needs exactly one opening h2 title")
-            if not self.lesson_diagrams:
-                self.errors.append("Each How it works needs its own inline SVG figure")
-            self.lesson_depth = None
-
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         # HTMLParser uses None for attributes without a value. Normalize at
         # the input boundary; required-value checks still reject empty values.
         attributes = {key: value or "" for key, value in attrs}
+        if self.hidden_depth is None and tag not in VOID_TAGS and hidden(attributes):
+            self.hidden_depth = len(self.stack) + 1
         self.start_presentation_element(tag, attributes)
-        self.start_lesson_element(tag, attributes)
+        section = self.course_section
+        practical = bool(
+            section and section.get("practical") and section["depth"] == len(self.stack)
+        )
+        self.layout.start(tag, attributes, self.stack, practical)
+        if tag in VOID_TAGS:
+            self.layout.end(tag, len(self.stack))
         if {"lesson-glossary", "tools-glossary", "lesson-next-steps"} & set(
             attributes.get("class", "").split()
         ):
@@ -404,7 +341,9 @@ class CoursePage(HTMLParser):
         if tag == "nav" and not attributes.get("aria-label"):
             self.errors.append("Navigation lacks an accessible label")
         if tag == "a" and "skip-link" in attributes.get("class", "").split():
-            self.has_skip = attributes.get("href") == "#main"
+            self.has_skip = (
+                self.hidden_depth is None and attributes.get("href") == "#main"
+            )
         if tag == "pre" and attributes.get("tabindex") != "0":
             self.errors.append("Code scroller is not keyboard-focusable")
         if "header" in self.stack and tag not in {"h1", "p"}:
@@ -415,6 +354,8 @@ class CoursePage(HTMLParser):
         if tag == "code" and "data-source" in attributes:
             if not self.stack or self.stack[-1] != "pre":
                 self.errors.append("Source listing must be inside a code scroller")
+            if self.hidden_depth is not None:
+                self.errors.append("Source listing is hidden")
             self.source = attributes["data-source"]
             if not self.source or self.source in self.listings:
                 self.errors.append("Missing or duplicate source identity")
@@ -429,12 +370,6 @@ class CoursePage(HTMLParser):
             else:
                 self.figure["captions"] += 1
         if tag == "svg":
-            if (
-                self.field == "how-it-works"
-                and self.figure is not None
-                and self.figure["depth"] > self.field_depth
-            ):
-                self.lesson_diagrams += 1
             if self.current_svg is not None:
                 self.errors.append("Nested SVG is not supported")
             self.current_svg = {
@@ -443,11 +378,14 @@ class CoursePage(HTMLParser):
                 "title_id": None,
                 "desc_id": None,
                 "refs": attributes.get("aria-labelledby", "").split(),
+                "drawing": False,
             }
             if not attributes.get("viewbox") or attributes.get("role") != "img":
                 self.errors.append("SVG needs a viewBox and image role")
             if "figure" not in self.stack:
                 self.errors.append("SVG must be inside a contextual figure")
+        if tag in SVG_SHAPES and self.in_svg_drawing():
+            self.current_svg["drawing"] = True
         if self.current_svg is not None and tag in {"title", "desc"}:
             self.svg_label = tag
             self.current_svg[tag + "_id"] = identity
@@ -483,7 +421,7 @@ class CoursePage(HTMLParser):
             return
         self.end_presentation_element()
         self.end_glossary_element()
-        self.end_lesson_element()
+        self.layout.end(tag, len(self.stack) - 1)
         if tag == "code":
             self.source = None
         if tag in {"title", "desc"}:
@@ -495,9 +433,27 @@ class CoursePage(HTMLParser):
             if self.figure["captions"] != 1 or not self.figure["text"].strip():
                 self.errors.append("Figure needs exactly one nonempty local caption")
             self.figure = None
+        if self.hidden_depth == len(self.stack):
+            self.hidden_depth = None
         self.stack.pop()
 
+    def in_svg_drawing(self) -> bool:
+        return (
+            self.current_svg is not None
+            and self.hidden_depth is None
+            and self.svg_label is None
+            and "defs" not in self.stack
+            and "marker" not in self.stack
+        )
+
     def handle_data(self, data: str) -> None:
+        # Hidden markup still undergoes safety and exact source-byte checks.
+        if self.source is not None:
+            self.listings[self.source] += data
+        if "style" in self.stack:
+            self.style.append(data)
+        if self.hidden_depth is not None:
+            return
         for heading in self.presentation_headings:
             heading["text"].append(data)
         for scope in self.presentation_lists:
@@ -507,23 +463,8 @@ class CoursePage(HTMLParser):
             self.glossary_text.append(data)
         elif self.glossary_section_depth is not None and data.strip():
             self.errors.append("Glossary text must be inside a term/definition pair")
-        if self.heading_depth is not None:
-            self.heading_text.append(data)
-        elif self.field is not None and data.strip():
-            if not any(
-                tag in self.stack for tag in ("figure", "svg", "h3", "h4", "h5", "h6")
-            ):
-                self.field_has_text = True
-                if not self.field_headings:
-                    self.errors.append(
-                        "Lesson section must start with its visible heading"
-                    )
-        elif self.lesson_depth == len(self.stack) and data.strip():
-            self.errors.append("Lesson text must be inside a canonical section")
-        if self.source is not None:
-            self.listings[self.source] += data
-        if "style" in self.stack:
-            self.style.append(data)
+        if self.source is None:
+            self.layout.data(data)
         if "header" in self.stack:
             self.header_text.append(data)
             if self.stack[-1] == "header" and data.strip():
@@ -532,6 +473,8 @@ class CoursePage(HTMLParser):
             self.figure["text"] += data
         if self.current_svg is not None and self.svg_label:
             self.current_svg[self.svg_label] += data
+        elif "text" in self.stack and data.strip() and self.in_svg_drawing():
+            self.current_svg["drawing"] = True
 
     def check_css(self, css: str) -> None:
         # The format has no imported assets. Local SVG marker references are OK.
@@ -565,8 +508,7 @@ class CoursePage(HTMLParser):
             self.errors.append(
                 "Course navigation must link to each actual supporting section"
             )
-        if not self.lesson_count:
-            self.errors.append("Expected at least one lesson")
+        self.layout.finish()
         if self.stack:
             self.errors.append("Unclosed HTML element")
         for tag in ("html", "head", "body", "header", "h1", "nav", "main", "style"):
@@ -579,6 +521,8 @@ class CoursePage(HTMLParser):
         if self.tags.get("figure", 0) != self.tags.get("figcaption", 0):
             self.errors.append("Every figure needs a visible caption")
         for svg in self.svg:
+            if not svg["drawing"]:
+                self.errors.append("SVG needs a shape or text outside definitions")
             if not str(svg["title"]).strip() or not str(svg["desc"]).strip():
                 self.errors.append("SVG needs a nonempty title and description")
             label_ids = {svg["title_id"], svg["desc_id"]}

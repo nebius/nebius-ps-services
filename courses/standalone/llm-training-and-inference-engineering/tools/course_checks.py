@@ -1,22 +1,45 @@
 """Check the authoring outline and the standalone reader's links before writing."""
 
 from html.parser import HTMLParser
+from itertools import pairwise
 from pathlib import Path
-import re
 from urllib.parse import unquote, urlsplit
 
+from markdown_it import MarkdownIt
 
-def check_syllabus(root: Path, lessons: list[dict], subjects: list[dict]) -> None:
+
+def read_syllabus_objectives(
+    root: Path, lessons: list[dict], subjects: list[dict], markdown: MarkdownIt,
+) -> list[str]:
     syllabus = (root / "SYLLABUS.md").read_text(encoding="utf-8")
     subject_starts = {subject["first"]: subject["title"] for subject in subjects}
-    headings = re.findall(r"^(#{2,3}) (.+)$", syllabus, flags=re.MULTILINE)
     expected = []
     for number, lesson in enumerate(lessons, 1):
         if number in subject_starts:
-            expected.append(("##", subject_starts[number]))
-        expected.append(("###", f"{number}. {lesson['title']}"))
+            expected.append(("h2", subject_starts[number]))
+        expected.append(("h3", f"{number}. {lesson['title']}"))
+
+    env = {}
+    tokens = markdown.parse(syllabus, env)
+    headings = []
+    objectives = []
+    starts = [
+        i for i, token in enumerate(tokens)
+        if token.type == "heading_open" and token.level == 0 and token.tag in ("h2", "h3")
+    ]
+    for i, end in pairwise([*starts, len(tokens)]):
+        token = tokens[i]
+        title = tokens[i + 1].content
+        headings.append((token.tag, title))
+        if token.tag == "h3":
+            # The three heading tokens are followed by the complete lesson entry.
+            paragraph = tokens[i + 3:end]
+            if [part.type for part in paragraph] != ["paragraph_open", "inline", "paragraph_close"]:
+                raise ValueError(f"SYLLABUS.md needs exactly one objective paragraph under {title}")
+            objectives.append(markdown.renderer.render(paragraph, markdown.options, env))
     if headings != expected:
         raise ValueError("SYLLABUS.md headings must match the course subjects and numbered lessons")
+    return objectives
 
 
 class ReaderLinks(HTMLParser):

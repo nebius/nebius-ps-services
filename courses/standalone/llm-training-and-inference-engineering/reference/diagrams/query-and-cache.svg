@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 328" role="img" aria-labelledby="query-cache-t query-cache-d" font-family="system-ui, sans-serif">
+<title id="query-cache-t">How one query uses cached keys and values</title>
+<desc id="query-cache-d">At “noon”, one attention head compares its query with three cached keys and the new key for “noon”. In this example, the head assigns 20 percent to the value at “Gate”, 50 percent to “opens”, 10 percent to “at” and 20 percent to “noon”. Only the new key and value join the cache.</desc>
+<rect x="4" y="4" width="302" height="62" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="29" font-size="18" font-weight="650" fill="#193f45">New query at “noon”</text>
+<text x="15" y="51" font-size="17">Compare with each visible key.</text>
+<path d="M155 68 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="84" width="302" height="154" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="15" y="108" font-size="17" font-weight="650" fill="#193f45">Key at</text>
+<text x="108" y="108" font-size="17" font-weight="650" fill="#193f45">Weight</text>
+<text x="189" y="108" font-size="17" font-weight="650" fill="#193f45">Value from</text>
+<text x="15" y="134" font-size="17">Gate</text>
+<text x="113" y="134" font-size="17">20%</text>
+<text x="189" y="134" font-size="17">Gate</text>
+<text x="15" y="160" font-size="17" font-weight="650">opens</text>
+<text x="113" y="160" font-size="17" font-weight="650">50%</text>
+<text x="189" y="160" font-size="17" font-weight="650">opens</text>
+<text x="15" y="186" font-size="17">at</text>
+<text x="113" y="186" font-size="17">10%</text>
+<text x="189" y="186" font-size="17">at</text>
+<path d="M15 196 H294" stroke="#52626b" stroke-width="1"/>
+<text x="15" y="221" font-size="17">noon</text>
+<text x="113" y="221" font-size="17">20%</text>
+<text x="189" y="221" font-size="17">noon</text>
+<path d="M155 240 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
+<rect x="4" y="256" width="302" height="68" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="15" y="283" font-size="18" font-weight="650" fill="#193f45">Blend the four values</text>
+<text x="15" y="308" font-size="17">“opens” has the largest weight.</text>
+</svg>

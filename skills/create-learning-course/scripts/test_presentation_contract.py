@@ -109,10 +109,6 @@ class PresentationContract(unittest.TestCase):
         page = page.replace(
             "<h2>1. Process inputs and results</h2>", "<h2>Where to Go Next</h2>"
         )
-        page = page.replace(
-            "<p>An input is transformed, then checked.</p>",
-            "<ul><li>Explore another process.</li></ul>",
-        )
         self.assertIn(
             "Course needs independent next steps, Glossary and Official references sections",
             errors(page),

@@ -13,7 +13,8 @@ open. This author review is not learner-facing banner content.
 | Runtime activation | Pending | {Startup/correctness evidence or reason} |
 | Live target | Pending | {Declared target evidence or reason} |
 | Browser/visual | Pending | {Headless browser evidence below; desktop, 390px, 320px, keyboard, zoom, figures} |
-| Semantic/expert | Pending | {Concept accuracy, assessments and required expertise} |
+| Semantic/expert | Pending | {Coverage, concept accuracy, assessments and required expertise} |
+| Language | Pending | {Separate review of all text, including labels, answers, figures and guides} |
 
 ## Browser Evidence
 
@@ -27,6 +28,7 @@ Review-only and lesson-only scope does not implicitly require browser work.
 - Actual browser/version and headless mode: {pending}
 - Viewports and results for desktop, 390px and 320px: {pending}
 - Assertions for keyboard, zoom/reflow, mobile TOC and local scrollers: {pending}
+- Offline topic and lab links, keyboard answer toggles and visible tips checked at each width. {pending}
 - Screenshot and trace paths: {pending}
 - Visual findings for diagram meaning, text fit, overlap and reading: {pending}
 - Owned-browser cleanup, including after failures: {pending}
@@ -41,19 +43,22 @@ Review-only and lesson-only scope does not implicitly require browser work.
   top-level sections and TOC entries; no lesson/guide-local copies exist.
 - [ ] Mission/syllabus are absent from published headings/navigation; unique
   learner context is retained in the orientation or owning lesson.
-- [ ] Conceptual titles match authoring sources, TOC and lesson body.
-- [ ] Every lesson follows Objective, How it works, Practice, Mental model.
-- [ ] How it works connects definitions, prerequisites, purpose and mechanism.
-- [ ] Unfamiliar abbreviations are expanded and explained in context.
-- [ ] Definitions precede use cases, notation and practical work.
-- [ ] Each How it works includes a meaningful core diagram and worked example.
-- [ ] Mental model closes teaching without adding new concepts.
+- [ ] Numbered lesson titles match the syllabus, metadata, TOC and body.
+- [ ] Each short, actionable Objective matches the syllabus, including emphasis.
+- [ ] Topic links match local headings and targets in reading order.
+- [ ] Each heading names the subject. Define it before asking a question.
+- [ ] Familiar concepts stay brief. Hard mechanisms include concrete reasoning.
+- [ ] Unfamiliar terms and abbreviations are explained before use.
+- [ ] Every topic has one practical Quiz and one initially closed worked answer.
+- [ ] Every topic ends with visible Tips that add useful advice.
+- [ ] Lab links immediately before Quiz lead to the exact guide in Practical work.
+- [ ] Each figure clarifies an idea and matches its registered lesson and topic.
 - [ ] The course Where to Go Next offers concrete onward options before Glossary.
 - [ ] Optional onward study relates to completed competencies and adds no gates.
 - [ ] The shared Glossary covers all taught terms and preserves distinct meanings.
 - [ ] Glossary entries have accurate expansions/definitions and A–Z displayed keys.
 - [ ] Abbreviations sort without case sensitivity, not by their expansions.
-- [ ] Optional lesson References follow Mental model; course Official references
+- [ ] Optional lesson References follow the last topic. Course Official references
   follow Glossary and remain last.
 - [ ] Outcomes, prerequisites, syllabus order and assessment agree.
 - [ ] Unique material is preserved; purposeful refreshers are distinguished.

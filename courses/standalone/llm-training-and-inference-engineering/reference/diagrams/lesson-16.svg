@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 188" role="img" aria-labelledby="fig-16-t fig-16-d" font-family="system-ui, sans-serif">
 <title id="fig-16-t">Two filters on the same ranked candidates</title>
-<desc id="fig-16-d">Top-k. Keep a fixed number of candidates. Top-p. Keep enough to reach the probability target.</desc>
+<desc id="fig-16-d">With probabilities of 60%, 25% and 15%, top-k of two keeps the first two candidates. Top-p of 90% keeps all three because the first two sum to 85%.</desc>
 <rect x="4" y="6" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Top-k</text>
-<text x="15" y="52" font-size="17" fill="#24343d">Keep a fixed number of</text>
-<text x="15" y="73" font-size="17" fill="#24343d">candidates.</text>
+<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Top-k of 2</text>
+<text x="15" y="52" font-size="17" fill="#24343d">Keep noon (60%) and dawn (25%).</text>
+<text x="15" y="73" font-size="17" fill="#24343d">Drop six (15%).</text>
 <rect x="4" y="98" width="302" height="84" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
-<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">Top-p</text>
-<text x="15" y="144" font-size="17" fill="#24343d">Keep enough to reach the</text>
-<text x="15" y="165" font-size="17" fill="#24343d">probability target.</text>
+<text x="15" y="122" font-size="18" font-weight="650" fill="#193f45">Top-p of 90%</text>
+<text x="15" y="144" font-size="17" fill="#24343d">60% + 25% reaches only 85%.</text>
+<text x="15" y="165" font-size="17" fill="#24343d">Keep all three candidates.</text>
 </svg>

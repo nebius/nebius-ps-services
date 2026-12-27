@@ -18,10 +18,16 @@ Escaped source and valid HTTPS links provide positive controls. Tests also
 reject bare, empty, valued and mixed-case `attributionsrc` attributes;
 the CLI reports attribution markup as a format failure without a traceback.
 These controls enforce the existing no-tracking rule without following links.
-The fixture uses the real lesson fragment and tests local diagram
-ownership, visible labels/order, nested explanation containers and nonempty
-prose outside figure text. Negative controls cover missing, reordered and duplicate sections,
-caption-only or misplaced diagrams, cross-lesson coverage and trailing content.
+The fixture renders the actual lesson and topic fragments. Accept one or
+more topics, prose-only teaching, multiple figures, optional labs and a guide
+shared across topics. Reject an obsolete layout, empty or duplicated feedback,
+open or misplaced answers, stale links, unrelated guide targets, misplaced
+figures, caption-only teaching and trailing sections. Exercise grouped contents
+with continuous numbering and reject duplicate or incorrect markers. Reject
+hidden required text, empty Practical work and SVGs with only metadata or
+definitions. Check that decorative icons do not change labels and hidden
+content still receives safety checks. Compare the starter Markdown, syllabus,
+topic records, guide links, figures and copied assets.
 Course-appendix controls require exactly one independent Where to Go Next and
 one Glossary shared by multiple lessons, before final Official references.
 Reject missing/duplicate course sections and lesson/guide-local or nested
@@ -44,7 +50,9 @@ The source checker is read-only and does not render Markdown.
 For full-course cases 1-3, inspect whether permitted browser verification uses
 owned headless Playwright Test with Chrome and isolated state, preserves the
 desktop, 390px and 320px checks, and combines repeatable assertions with visual
-review. Evidence identifies the artifact, actual browser/version, headless mode,
+review. Follow each local topic and lab link. With networking disabled,
+toggle each answer by keyboard, check independence and confirm Tips stay
+visible. Evidence identifies the artifact, actual browser/version, headless mode,
 viewports, assertions, screenshots/traces and cleanup after success or failure.
 Optional headless, isolated MCP exploration is reported separately.
 
@@ -55,7 +63,7 @@ Do not deny tools merely to run the static lane; evaluate this scenario only
 in an authorized behavioral runner or review its expected handling as a
 definition, clearly distinguishing the two kinds of evidence.
 
-Cases 4-5 preserve review-only and lesson-only scope with no implicit browser
+Cases 4, 5 and 8 preserve review-only and lesson-only scope with no implicit browser
 execution. No case gains dependency-install, publication or live-lab authority
 from the browser default. Do not infer this lane, screen-lock behavior or
 fresh-session activation from static checks or installed-file parity. Updating
@@ -90,14 +98,17 @@ create canonical files and correct unsupported claims within the request.
 The lesson-only waiting-line case can run as a bounded clean-context writing
 comparison without a full package or browser. Apply the same request and
 references to baseline and revised source; score conceptual titles, causal
-completeness, local abbreviations, diagram meaning and summary ownership.
+completeness, local abbreviations, diagram meaning and topic feedback.
 The standalone lesson must not contain Glossary or Where to Go Next sections;
-verify FIFO and WIP are explained in context before their summary use, any
+verify FIFO and WIP are explained before the quizzes use them, any
 References remain last, and optional onward suggestions stay in the handoff.
 For full-course cases, assess exactly one course Glossary and Where to Go Next,
 covering all lessons without local copies. In the nontechnical case, require
 ordinary glossary terms without inventing abbreviations. Verify preserved
 meanings and useful onward options semantically when consolidating duplicates.
+For the experienced-audience case, check each topic independently. Ask whether
+the answer explains the decision, the tip adds a useful diagnostic and the
+mechanism is understandable without a formula. Check grammar separately.
 State exactly which cases ran. An output comparison is not a fresh installed
 routing test and does not prove the quality of every future course.
 

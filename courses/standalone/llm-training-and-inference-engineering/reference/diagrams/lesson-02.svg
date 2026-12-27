@@ -1,16 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 258" role="img" aria-labelledby="fig-2-t fig-2-d" font-family="system-ui, sans-serif">
-<title id="fig-2-t">From a prompt to three starting representations</title>
-<desc id="fig-2-d">The prompt “Gate opens at” maps to token IDs 14, 6 and 31 in this example. Each ID selects a learned embedding row. A repeated ID selects the same row.</desc>
-<rect x="4" y="6" width="302" height="63" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="30" font-size="18" font-weight="650" fill="#193f45">Text</text>
-<text x="15" y="52" font-size="17" fill="#24343d">Gate opens at</text>
-<path d="M155 71 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
-<rect x="4" y="87" width="302" height="63" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
-<text x="15" y="111" font-size="18" font-weight="650" fill="#193f45">Token IDs</text>
-<text x="15" y="133" font-size="17" fill="#24343d">14, 6, 31 in this example</text>
-<path d="M155 152 v12 m-4 -4 l4 4 4 -4" fill="none" stroke="#406460" stroke-width="2"/>
-<rect x="4" y="168" width="302" height="84" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
-<text x="15" y="192" font-size="18" font-weight="650" fill="#193f45">Embedding lookup</text>
-<text x="15" y="214" font-size="17" fill="#24343d">Each ID selects a learned row.</text>
-<text x="15" y="235" font-size="17" fill="#24343d">Repeated IDs reuse that row.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 370" role="img" aria-labelledby="fig-2-t fig-2-d" font-family="system-ui, sans-serif">
+<title id="fig-2-t">One vocabulary for encoding a prompt and decoding a reply</title>
+<desc id="fig-2-d">The tokenizer encodes “Gate opens at” as IDs 14, 6 and 31. The model scores possible next tokens, and the generation software selects ID 9 in this example. To decode it, the tokenizer uses the same vocabulary to look up the piece “ noon”. The pieces “ opens”, “ at” and “ noon” each begin with a space.</desc>
+<rect x="4" y="6" width="302" height="163" rx="9" fill="#eef8f2" stroke="#aac5c0"/>
+<text x="16" y="34" font-size="18" font-weight="650" fill="#193f45">Token piece</text>
+<text x="196" y="34" font-size="18" font-weight="650" fill="#193f45">Token ID</text>
+<path d="M16 44 H292" fill="none" stroke="#aac5c0"/>
+<text x="16" y="69" font-size="17" fill="#24343d">“Gate”</text>
+<text x="196" y="69" font-size="17" fill="#24343d">14</text>
+<text x="16" y="98" font-size="17" fill="#24343d">“ opens”</text>
+<text x="196" y="98" font-size="17" fill="#24343d">6</text>
+<text x="16" y="127" font-size="17" fill="#24343d">“ at”</text>
+<text x="196" y="127" font-size="17" fill="#24343d">31</text>
+<text x="16" y="156" font-size="17" fill="#24343d">“ noon”</text>
+<text x="196" y="156" font-size="17" fill="#24343d">9</text>
+<rect x="4" y="181" width="302" height="182" rx="9" fill="#eef5fc" stroke="#aac5c0"/>
+<text x="16" y="206" font-size="17" font-weight="650" fill="#193f45">Encode the prompt</text>
+<text x="16" y="228" font-size="17" fill="#24343d">“Gate opens at” → [14, 6, 31]</text>
+<text x="16" y="256" font-size="17" font-weight="650" fill="#193f45">Select the next token</text>
+<text x="16" y="278" font-size="17" fill="#24343d">The model scores the candidates.</text>
+<text x="16" y="299" font-size="17" fill="#24343d">Generation software selects ID 9.</text>
+<text x="16" y="328" font-size="17" font-weight="650" fill="#193f45">Decode the selected token ID</text>
+<text x="16" y="350" font-size="17" fill="#24343d">9 → “ noon”</text>
 </svg>

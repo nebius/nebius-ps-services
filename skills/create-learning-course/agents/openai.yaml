@@ -1,6 +1,6 @@
 interface:
   display_name: "Create Learning Course"
   short_description: "Create complete HTML learning courses"
-  default_prompt: "Use $create-learning-course to create or refine a complete, public-safe course with definition-first lessons, a light HTML textbook, contextual diagrams and purposeful practical guides."
+  default_prompt: "Use $create-learning-course to create or refine a complete, public-safe course with titled topics, concise objectives, practical quizzes, collapsible answers, visible tips and linked guides in a self-contained HTML textbook."
 policy:
   allow_implicit_invocation: false
