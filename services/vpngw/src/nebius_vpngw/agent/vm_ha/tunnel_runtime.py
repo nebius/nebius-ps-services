@@ -12,8 +12,8 @@ import re
 import subprocess
 import tempfile
 import time
-from collections.abc import Callable, Iterator, Sequence
-from dataclasses import asdict, replace
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any, Generic
 
@@ -24,6 +24,7 @@ from ...deploy.vm_ha_cloud import AmbiguousHACloudError, RetryableHACloudError
 from ...enforced_routing import bgp_import_map_name, compile_policies
 from ...ha_tunnel_policy import (
     ConnectionPolicy,
+    TunnelPath,
     connection_policies,
     selections,
     tunnel_exports,
@@ -66,6 +67,7 @@ from .tunnels import (
     Health,
     TunnelController,
     TunnelScopeError,
+    _authority,
     effective_config,
     read_state,
 )
@@ -103,6 +105,203 @@ def _selection_context(
     if checkpoint.ownership_continuity_invalidated:
         return None
     return state, authority
+
+
+def bgp_forwarding_paths(policy: ConnectionPolicy, routes: object) -> dict[str, TunnelPath | None]:
+    """Match one installed BGP next hop per destination in its expected table."""
+    if not isinstance(routes, list) or not all(isinstance(row, dict) for row in routes):
+        raise ValueError("Kernel route inventory is incomplete")
+    paths = {(path.interface, path.peer): path for path in policy.paths}
+    result: dict[str, TunnelPath | None] = dict.fromkeys(policy.destinations)
+    seen: set[str] = set()
+    for row in routes:
+        prefix = route_destination(row)
+        if not table_matches(row, policy.table_for(prefix)):
+            continue
+        path = paths.get((row.get("dev"), row.get("gateway")))
+        if prefix in result or path is not None:
+            flags = row.get("flags", [])
+            result[prefix] = (
+                path
+                if prefix not in seen
+                and row.get("protocol") == "bgp"
+                and not row.get("nexthops")
+                and isinstance(flags, list)
+                and all(isinstance(flag, str) for flag in flags)
+                and not {"dead", "linkdown"}.intersection(flags)
+                else None
+            )
+        seen.add(prefix)
+    return result
+
+
+def _received_path_health(value: dict[str, Any]) -> dict[str, Health]:
+    """Index valid FRR paths once per peer, preserving unknown validity."""
+    _learned_bgp_prefixes(value)  # Validate the RIB shape, including empty tables.
+    result: dict[str, Health] = {}
+    for key, paths in value.get("routes", {}).items():
+        prefix = str(ipaddress.IPv4Network(str(key), strict=False))
+        if prefix in result:
+            raise ValueError("Ambiguous BGP prefix")
+        flags = [path.get("valid") for path in paths]
+        if any(flag is True for flag in flags):
+            result[prefix] = Health.HEALTHY
+        elif all(flag is False for flag in flags):
+            result[prefix] = Health.DOWN
+        else:
+            result[prefix] = Health.UNKNOWN
+    return result
+
+
+# Neighbor statements that neither filter nor rewrite routes. FRR may move them,
+# for example maximum-prefix into the address family, so they are not compared.
+NON_FILTERING_NEIGHBOR_KEYWORDS = frozenset(
+    {
+        "bfd",
+        "description",
+        "maximum-prefix",
+        "next-hop-self",
+        "password",
+        "timers",
+    }
+)
+# IPv4 unicast statements that originate routes toward every peer.
+ORIGINATION_KEYWORDS = frozenset({"aggregate-address", "network", "redistribute"})
+IPV4_UNICAST = frozenset({"address-family ipv4", "address-family ipv4 unicast"})
+
+
+@dataclass(frozen=True)
+class PeerRoutePolicy:
+    """The effective IPv4 unicast policy of some BGP peers in the default instance.
+
+    ``statements`` holds (scope, line) for each of these peers' neighbor
+    statements at router level and in IPv4 unicast, except the known
+    non-filtering keywords, plus IPv4 unicast origination. ``route_maps`` and
+    ``prefix_lists`` hold every entry of the maps and lists that those
+    statements reference, directly or through map clauses and calls.
+
+    Rendered intent uses only a small subset of this. Any other filter, peer
+    group, moved or conflicting binding, extra clause or extra list entry
+    therefore compares unequal and fails closed. Identical repeated statements
+    collapse into one set member and do not differ. Other address families,
+    other BGP instances and unreferenced maps or lists are ignored.
+    """
+
+    statements: frozenset[tuple[str, str]]
+    route_maps: dict[str, frozenset[str]]
+    prefix_lists: dict[str, frozenset[str]]
+
+    @classmethod
+    def parse(cls, text: str, peers: frozenset[str]) -> PeerRoutePolicy:
+        statements: set[tuple[str, str]] = set()
+        route_maps: dict[str, set[str]] = {}
+        prefix_lists: dict[str, set[str]] = {}
+        entry: tuple[set[str], str] | None = None
+        scope: str | None = None
+        for raw in text.splitlines():
+            line = " ".join(raw.split())
+            if not line:
+                continue
+            if not raw[0].isspace():
+                # A top-level line, including "!" or "exit", ends any block.
+                entry, scope = None, None
+                words = line.split()
+                if words[0] == "route-map" and len(words) == 4:
+                    header = f"{words[2]} {words[3]}"
+                    rows = route_maps.setdefault(words[1], set())
+                    rows.add(header)
+                    entry = (rows, header)
+                elif words[:2] == ["ip", "prefix-list"] and len(words) > 2:
+                    prefix_lists.setdefault(words[2], set()).add(line)
+                elif words[:2] == ["router", "bgp"] and len(words) == 3:
+                    scope = "router"
+                continue
+            if line.startswith("!"):
+                continue
+            if entry is not None:
+                rows, header = entry
+                rows.add(f"{header} {line}")
+            elif scope is not None:
+                scope = cls._bgp_line(line, scope, peers, statements)
+        map_names, list_names = cls._references(statements, route_maps)
+        return cls(
+            frozenset(statements),
+            {name: frozenset(route_maps.get(name, ())) for name in map_names},
+            {name: frozenset(prefix_lists.get(name, ())) for name in list_names},
+        )
+
+    @staticmethod
+    def _bgp_line(
+        line: str, scope: str, peers: frozenset[str], statements: set[tuple[str, str]]
+    ) -> str:
+        """Record one router bgp line and return the scope for the next line."""
+        if line.startswith("address-family "):
+            return "ipv4-unicast" if line in IPV4_UNICAST else "other-address-family"
+        if line == "exit-address-family":
+            return "router"
+        if scope == "other-address-family":
+            return scope
+        words = line.split()
+        peer_policy = (
+            words[0] == "neighbor"
+            and len(words) > 2
+            and words[1] in peers
+            and words[2] not in NON_FILTERING_NEIGHBOR_KEYWORDS
+        )
+        origination = scope == "ipv4-unicast" and words[0] in ORIGINATION_KEYWORDS
+        if peer_policy or origination:
+            statements.add((scope, line))
+        return scope
+
+    @staticmethod
+    def _references(
+        statements: set[tuple[str, str]], route_maps: dict[str, set[str]]
+    ) -> tuple[set[str], set[str]]:
+        """Return the route-maps and prefix-lists the statements depend on."""
+        map_names: set[str] = set()
+        list_names: set[str] = set()
+        for _scope, line in statements:
+            words = line.split()
+            for keyword, name in zip(words, words[1:], strict=False):
+                if keyword in {"route-map", "unsuppress-map"}:
+                    map_names.add(name)
+                elif keyword == "prefix-list":
+                    list_names.add(name)
+        pending = list(map_names)
+        while pending:
+            for row in route_maps.get(pending.pop(), ()):
+                words = row.split()
+                for keyword, name in zip(words, words[1:], strict=False):
+                    if keyword == "call" and name not in map_names:
+                        map_names.add(name)
+                        pending.append(name)
+                    elif keyword == "prefix-list":
+                        list_names.add(name)
+        return map_names, list_names
+
+    def export_med(self, peer: str) -> int | None:
+        """Return the MED set by the peer's IPv4 export route-map, if any."""
+        name = None
+        for scope, line in self.statements:
+            words = line.split()
+            if scope == "ipv4-unicast" and words[1:3] == [peer, "route-map"] and words[-1] == "out":
+                name = words[3]
+        if name is None:
+            return None
+        for row in self.route_maps.get(name, frozenset()):
+            words = row.split()
+            if words[2:4] == ["set", "metric"]:
+                return int(words[4])
+        return None
+
+
+def _advertised_meds(value: Mapping[str, Any]) -> set[int | None]:
+    """Return the MEDs on advertised routes. None marks a missing or malformed MED."""
+    meds: set[int | None] = set()
+    for route in (value.get("advertisedRoutes") or {}).values():
+        metric = route.get("metric") if isinstance(route, Mapping) else None
+        meds.add(metric if type(metric) is int else None)
+    return meds
 
 
 def tunnel_operation_pending(cfg: dict[str, Any], state_dir: Path) -> bool:
@@ -1064,6 +1263,26 @@ class NativeTunnelEffects(Generic[AuthorityT]):
             return health
         try:
             policy = self._observed_policy(policy)
+            state = read_state(self.state_dir / STATE_NAME)
+            operation = state["operation"]
+            installed_policy = None
+            if (
+                operation is not None
+                and operation["connection"] == policy.name
+                and operation["requested_verb"] == "failback"
+                and operation["phase"] in {"verify", "verify-unchanged"}
+            ):
+                # Empty dynamic inventory cannot prove connectivity. An expired
+                # operation may still clean up, but cannot become successful.
+                if operation["verb"] == "failback" and not policy.destinations:
+                    return Health.UNKNOWN
+                # A reload acknowledgement cannot prove installation, especially
+                # on a down peer where there is no live export to inspect.
+                if policy.name in state["selected"]:
+                    return Health.DOWN
+                installed_policy = self._expected_route_policy(policy, state)
+                if self._running_route_policy(policy) != installed_policy:
+                    return Health.DOWN
             summary = json.loads(self.run(("vtysh", "-c", "show bgp summary json")))
             configured = _configured_bgp_summary_sessions(summary)
             established = _established_bgp_sessions(summary)
@@ -1099,40 +1318,26 @@ class NativeTunnelEffects(Generic[AuthorityT]):
                     )
                 )
             )
+            forwarding = bgp_forwarding_paths(policy, routes)
+            received_by_peer: dict[str, dict[str, Health]] = {}
             for prefix in policy.destinations:
-                matches = [
-                    r
-                    for r in routes
-                    if route_destination(r) == prefix and table_matches(r, policy.table_for(prefix))
-                ]
-                if (
-                    len(matches) != 1
-                    or matches[0].get("protocol") != "bgp"
-                    or matches[0].get("nexthops")
-                ):
+                selected = forwarding[prefix]
+                if selected is None or selected not in available:
                     return Health.DOWN
-                selected = next(
-                    (
-                        p
-                        for p in available
-                        if matches[0].get("dev") == p.interface
-                        and matches[0].get("gateway") == p.peer
-                    ),
-                    None,
-                )
-                if selected is None:
-                    return Health.DOWN
-                received = json.loads(
-                    self.run(
-                        (
-                            "vtysh",
-                            "-c",
-                            f"show bgp ipv4 unicast neighbors {selected.peer} routes json",
+                if selected.peer not in received_by_peer:
+                    received = json.loads(
+                        self.run(
+                            (
+                                "vtysh",
+                                "-c",
+                                f"show bgp ipv4 unicast neighbors {selected.peer} routes json",
+                            )
                         )
                     )
-                )
-                if prefix not in _learned_bgp_prefixes(received):
-                    return Health.DOWN
+                    received_by_peer[selected.peer] = _received_path_health(received)
+                health = received_by_peer[selected.peer].get(prefix, Health.DOWN)
+                if health is not Health.HEALTHY:
+                    return health
             connection = next(c for c in self.cfg["connections"] if c["name"] == policy.name)
             permits = connection.get("bgp", {}).get("advertise_local_prefixes", True)
             local = frozenset(
@@ -1142,17 +1347,16 @@ class NativeTunnelEffects(Generic[AuthorityT]):
             for candidate in policy.paths:
                 if candidate.peer in down:
                     continue
-                exports = _advertised_bgp_prefixes(
-                    json.loads(
-                        self.run(
-                            (
-                                "vtysh",
-                                "-c",
-                                f"show bgp ipv4 unicast neighbors {candidate.peer} advertised-routes json",
-                            )
+                advertised = json.loads(
+                    self.run(
+                        (
+                            "vtysh",
+                            "-c",
+                            f"show bgp ipv4 unicast neighbors {candidate.peer} advertised-routes json",
                         )
                     )
                 )
+                exports = _advertised_bgp_prefixes(advertised)
                 expected = (
                     local
                     if permits and (target is None or candidate.name == target)
@@ -1160,9 +1364,36 @@ class NativeTunnelEffects(Generic[AuthorityT]):
                 )
                 if exports != expected:
                     return Health.UNKNOWN if exports is None else Health.DOWN
+                if (
+                    installed_policy is not None
+                    and exports
+                    and _advertised_meds(advertised)
+                    != {installed_policy.export_med(candidate.peer)}
+                ):
+                    # Adjacent routes can lag a policy change; never certify them.
+                    return Health.UNKNOWN
             return Health.HEALTHY
         except (RuntimeError, ValueError, TypeError, KeyError):
             return Health.UNKNOWN
+
+    def _expected_route_policy(self, policy: ConnectionPolicy, state: dict) -> PeerRoutePolicy:
+        """Render the intended FRR policy for this connection's peers."""
+        if state["authority"] is None:
+            raise RuntimeError("BGP policy intent is unbound")
+        effective = effective_config(self.cfg, state, _authority(state["authority"]))
+        rendered: dict[Path, str | None] = {}
+        with contextlib.redirect_stdout(io.StringIO()):
+            # The same rendering as activation, without writing or reloading.
+            FRRRenderer().render_and_apply(effective, rendered_files=rendered)
+        content = rendered[FRR_CONF]
+        if content is None:
+            raise RuntimeError("HA BGP policy was not rendered")
+        return PeerRoutePolicy.parse(content, frozenset(p.peer for p in policy.paths))
+
+    def _running_route_policy(self, policy: ConnectionPolicy) -> PeerRoutePolicy:
+        """Read FRR's installed policy for this connection's peers."""
+        running = self.run(("vtysh", "-c", "show running-config"))
+        return PeerRoutePolicy.parse(running, frozenset(p.peer for p in policy.paths))
 
     def fence(self) -> None:
         # Never wait for the routing writer when the episode reserves its final second.
@@ -1219,6 +1450,7 @@ class ControllerTunnelRuntime:
         ports.data_plane.ipsec_reload_preparer = self.prepare_daemon_reload
 
         self.restart_pending = True
+        self.bgp_confirmation_gap = True
         self.preferred_observations: dict[str, Any] = {}
         self.static_recovery_observations: dict[str, Any] = {}
         self._last_authority_snapshot: ControllerSnapshot | None = None
@@ -1692,6 +1924,10 @@ class ControllerTunnelRuntime:
     def _step(self) -> None:
         from ..vm_ha_rearm import REARM_LOCK_PATH, _acquire_rearm_lock
 
+        # Any skipped or interrupted pass breaks continuity. Keep this local
+        # until the writer has fresh authority to update the selection record.
+        previous_gap = self.bgp_confirmation_gap
+        self.bgp_confirmation_gap = True
         if not connection_policies(self.cfg):
             diagnostic("step-skipped", reason="no-policies")
             return
@@ -1755,19 +1991,15 @@ class ControllerTunnelRuntime:
                     selector._save()
                 return
             if self.restart_pending:
-                if (
-                    selector._pending()
-                    and selector.policies[selector.state["operation"]["connection"]].mode == "bgp"
-                ):
-                    selector.state["operation"]["successes"] = 0
-                    selector._save()
                 if selector.state["episode"] is not None:
                     selector.state["episode"]["healthy_since"] = None
                     selector._save()
                 self.restart_pending = False
             diagnostic("step-admitted")
             with diagnostic_scope("selector-tick-started", "selector-tick-finished"):
+                selector.bgp_confirmation_gap = previous_gap
                 selector.tick(authority, self.clock())
+                self.bgp_confirmation_gap = selector.bgp_confirmation_gap
             effective = effective_config(self.cfg, selector.state, authority)
             # Export expectations follow exactly the rendered operational policy.
             exports = dict(self.base_exports)

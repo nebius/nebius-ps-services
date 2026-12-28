@@ -22,6 +22,10 @@ Cisco IOS, and custom peers.
   matching configurations, then `pair apply` to provision and configure both
   gateways automatically.
 
+- **High availability (HA)** — In an optional [active-standby deployment](#two-node-vm-level-ha),
+  a dedicated HA agent monitors gateway health. If the active VM fails, the
+  standby automatically takes over to restore VPN connectivity.
+
 - **Network throughput** — Under ideal conditions, such as when both endpoints
   are in the same region, the VPN Gateway can achieve throughput of up to
   **1.7 Gbps**.
@@ -1632,9 +1636,14 @@ For example, if you want to test connectivity with `ping`, create an ingress fir
 
 ### 8. Optional: manual failover/failback (BGP active/passive)
 
-Manual selection requires a healthy path that receives every required prefix.
+Manual failover requires a healthy target that receives every required prefix.
 A BGP session to a warm peer can be established while the peer advertises no
-workload routes. Check `list-routes-remote` before requesting a switch.
+workload routes. Check `list-routes-remote` before requesting failover.
+
+Manual BGP failback releases that connection's override and restores its
+normal advertisements first. The preferred tunnel name identifies the
+connection. Traffic may continue over the backup until the preferred peer
+returns its routes. No second failback command is needed.
 
 ```bash
 nebius-vpngw failover tunnel tunnel-2 --local-config-file my-vpn.config.yaml
@@ -4403,9 +4412,12 @@ apply, route, destroy, IAM, VM-HA, failover, and failback paths stop without a
 success result. Known configured resources use exact name or ID lookups and
 validate the returned project/name/identity binding.
 
-For multi-connection configs, `status` keeps configured role in the primary
-table and prints a `Traffic Override` panel when runtime behavior differs from
-the configured active/passive preference. If live BGP multipath is detected
+For multi-connection configs, `status` keeps the configured role in the primary
+table. The selection table identifies controller overrides. For BGP, check
+the installed path for each destination beneath the table. A path is unknown
+when the gateway cannot identify one unambiguous route through a configured
+tunnel. Established sessions alone cannot identify the forwarding path.
+If live BGP multipath is detected
 for the same prefix across different active connections, `status` also prints
 an `ECMP Warning` panel that lists the overlapping prefix and active tunnel
 names currently carrying it.
@@ -4614,9 +4626,17 @@ separately. A ready owner with a failed redundant path remains eligible for ordi
 agent reconciliation, preserving forwarding through its healthy path.
 A manual override prefers the target's received routes and restricts that
 connection's local-prefix advertisements to the target. It preserves
-`advertise_local_prefixes: false`. Target failure releases the override; failback
-requires a healthy preferred path before restoring normal policy. Both route
-selection and actual advertisements must verify before completion.
+`advertise_local_prefixes: false`. Target failure releases the override.
+Manual BGP failback restores the configured local preference, MED (including
+HA member offsets) and export filters before waiting for peer routes. This
+allows a peer that depends on local advertisements to recover. Success requires
+two fresh checks of installed policy, eligible advertisements and encrypted
+forwarding for every required destination. A healthy backup can satisfy these
+checks. FRR returns traffic to the preferred path when it becomes eligible.
+If the command times out, inspect the same operation with `status`. A failed
+operation reporting `normal-policy-restored` means cleanup restored policy
+without certifying the requested failback.
+
 Ongoing manual-override health uses that same route evidence: an Established
 target that withdraws required destinations releases its override. Unavailable
 route observations remain unknown and do not authorize automatic release.
@@ -6915,8 +6935,10 @@ is refreshed through the existing checkpointed controller transition, so retaine
 failed-peer routes cannot block recovery. The cold Static readiness exception
 still requires complete BGP evidence. The VM controller installs and
 verifies active exports before enabling forwarding; tunnel completion then requires
-fresh active route/export verification. Failback rechecks the preferred path, and
-cleanup preserves the original operation identity and deadline. No additional
+fresh active route/export verification. That earlier qualification required
+preferred-path recovery before BGP failback. The current policy-first behavior
+is described above. Cleanup preserves the original operation identity and
+deadline. No additional
 configuration or SingleVM migration is required. The complete local suite passed
 3,186 tests, followed by two added crash replay tests; all 27 composed restart
 cases pass. The final native Linux/systemd/strongSwan/FRR lane passed all 86 tests,

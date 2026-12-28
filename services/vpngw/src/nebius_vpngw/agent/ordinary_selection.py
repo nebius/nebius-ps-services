@@ -64,8 +64,12 @@ class OrdinarySelectionRuntime:
         self.config_path, self.state_dir = config_path, state_dir
         self.preferred_observations: dict[str, Any] = {}
         self.proven_operation: dict | None = None
+        self.bgp_confirmation_gap = True
 
     def step(self, request: dict | None = None) -> dict | None:
+        previous_gap = self.bgp_confirmation_gap
+        if request is None:
+            self.bgp_confirmation_gap = True
         if not self.config_path.exists():
             return None
         # This is the guest operation/routing lock used by apply and streamed
@@ -126,7 +130,9 @@ class OrdinarySelectionRuntime:
                         return selector.state
                     if not protection.ready():
                         protection.install()
+                    selector.bgp_confirmation_gap = previous_gap
                     selector.tick(bound, time.time())
+                    self.bgp_confirmation_gap = selector.bgp_confirmation_gap
                 after = selector.state["operation"]
                 if (
                     request is None

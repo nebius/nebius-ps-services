@@ -898,63 +898,6 @@ def _normalize_role_value(value: t.Any) -> str:
     return value or "unknown"
 
 
-def _select_carrying_tunnel_for_connection(
-    hostname: str,
-    connection_name: str | None,
-    tunnel_names: list[str],
-    tunnel_statuses: dict[str, str],
-    bgp_states: dict[str, str],
-    tunnel_bgp_map: dict[str, dict[str, str]],
-    tunnel_role_map: dict[str, dict[str, str]],
-    tunnel_connection_map: dict[str, dict[str, str]],
-) -> str | None:
-    established: list[str] = []
-
-    def _belongs_to_connection(tunnel_name: str) -> bool:
-        if not connection_name:
-            return True
-        mapped_name = tunnel_connection_map.get(hostname, {}).get(tunnel_name)
-        return mapped_name == connection_name
-
-    if bgp_states:
-        for name in tunnel_names:
-            if not _belongs_to_connection(name):
-                continue
-            peer_ip = tunnel_bgp_map.get(hostname, {}).get(name)
-            if not peer_ip:
-                continue
-            state = str(bgp_states.get(peer_ip, "")).strip().lower()
-            if state == "established":
-                established.append(name)
-    if not established:
-        for name in tunnel_names:
-            if not _belongs_to_connection(name):
-                continue
-            if str(tunnel_statuses.get(name, "")).upper() == "ESTABLISHED":
-                established.append(name)
-    if len(established) == 1:
-        return established[0]
-    if len(established) > 1:
-        for name in established:
-            role_value = _normalize_role_value(tunnel_role_map.get(hostname, {}).get(name))
-            if role_value == "active":
-                return name
-        return established[0]
-    return None
-
-
-def _bgp_state_for_tunnel(
-    hostname: str,
-    tunnel_name: str,
-    bgp_states: dict[str, str],
-    tunnel_bgp_map: dict[str, dict[str, str]],
-) -> str:
-    peer_ip = tunnel_bgp_map.get(hostname, {}).get(tunnel_name)
-    if not peer_ip:
-        return ""
-    return str(bgp_states.get(peer_ip, "")).strip()
-
-
 def _format_configured_tunnel_role(role: str | None) -> str:
     role_value = _normalize_role_value(role or "-")
     if role_value == "active":
@@ -1044,102 +987,6 @@ def _ipsec_status_reports_no_active_tunnels(output: str) -> bool:
             and re.search(r"(?m)^\s*none\s*$", normalized)
         )
     )
-
-
-def _detect_connection_role_overrides(
-    hostname: str,
-    tunnel_names: list[str],
-    tunnel_statuses: dict[str, str],
-    bgp_states: dict[str, str],
-    tunnel_bgp_map: dict[str, dict[str, str]],
-    tunnel_role_map: dict[str, dict[str, str]],
-    tunnel_connection_map: dict[str, dict[str, str]],
-) -> list[dict[str, str]]:
-    overrides: list[dict[str, str]] = []
-    connection_names = sorted(
-        {
-            connection_name
-            for tunnel_name in tunnel_names
-            if (connection_name := tunnel_connection_map.get(hostname, {}).get(tunnel_name))
-        }
-    )
-
-    for connection_name in connection_names:
-        carrying_tunnel = _select_carrying_tunnel_for_connection(
-            hostname,
-            connection_name,
-            tunnel_names,
-            tunnel_statuses,
-            bgp_states,
-            tunnel_bgp_map,
-            tunnel_role_map,
-            tunnel_connection_map,
-        )
-        if not carrying_tunnel:
-            continue
-
-        configured_active = next(
-            (
-                tunnel_name
-                for tunnel_name in tunnel_names
-                if tunnel_connection_map.get(hostname, {}).get(tunnel_name) == connection_name
-                and _normalize_role_value(tunnel_role_map.get(hostname, {}).get(tunnel_name))
-                == "active"
-            ),
-            None,
-        )
-        if not configured_active or carrying_tunnel == configured_active:
-            continue
-
-        active_bgp_state = _bgp_state_for_tunnel(
-            hostname, configured_active, bgp_states, tunnel_bgp_map
-        )
-        active_ipsec_state = str(tunnel_statuses.get(configured_active, "")).strip().upper()
-
-        if "admin" in active_bgp_state.lower():
-            reason = "manual failover"
-            detail = "configured active tunnel BGP is administratively down"
-        elif active_bgp_state and active_bgp_state.lower() != "established":
-            reason = "failover active"
-            detail = f"configured active tunnel BGP is {active_bgp_state}"
-        elif active_ipsec_state and active_ipsec_state != "ESTABLISHED":
-            reason = "failover active"
-            detail = f"configured active tunnel IPsec is {active_ipsec_state.lower()}"
-        else:
-            reason = "runtime override"
-            detail = "runtime traffic selection differs from configured preference"
-
-        overrides.append(
-            {
-                "connection": connection_name,
-                "configured_active_tunnel": configured_active,
-                "selected_tunnel": carrying_tunnel,
-                "reason": reason,
-                "detail": detail,
-            }
-        )
-
-    return overrides
-
-
-def _format_role_override_lines(
-    overrides_by_vm: dict[str, list[dict[str, str]]],
-) -> list[str]:
-    lines = [
-        "Traffic is currently using a tunnel that differs from the configured active/passive preference.",
-        "Configured roles remain unchanged by design. Manual failover is an operational override; run 'nebius-vpngw failback tunnel' to restore steady state.",
-    ]
-
-    for hostname, overrides in sorted(overrides_by_vm.items()):
-        lines.append("")
-        lines.append(f"Gateway VM: {hostname}")
-        for override in overrides:
-            lines.append(f"  Connection: {override['connection']}")
-            lines.append(f"    Configured active tunnel: {override['configured_active_tunnel']}")
-            lines.append(f"    Current traffic path: {override['selected_tunnel']}")
-            lines.append(f"    Reason: {override['reason']} ({override['detail']})")
-
-    return lines
 
 
 def _detect_cross_connection_ecmp_warnings(
@@ -18326,12 +18173,10 @@ def status(
     tunnel_bgp_map: dict[str, dict[str, str]] = {}
     tunnel_peer_map: dict[str, dict[str, str]] = {}
     tunnel_role_map: dict[str, dict[str, str]] = {}
-    tunnel_connection_map: dict[str, dict[str, str]] = {}
     peer_connection_map: dict[str, dict[str, str]] = {}
     peer_tunnel_map: dict[str, dict[str, str]] = {}
     peer_role_map: dict[str, dict[str, str]] = {}
     ecmp_warnings_by_vm: dict[str, list[dict[str, t.Any]]] = {}
-    role_overrides_by_vm: dict[str, list[dict[str, str]]] = {}
 
     def _normalize_mode(value: t.Any) -> str:
         if hasattr(value, "value"):
@@ -18354,7 +18199,6 @@ def status(
             tunnel_bgp_map.setdefault(hostname, {})
             tunnel_peer_map.setdefault(hostname, {})
             tunnel_role_map.setdefault(hostname, {})
-            tunnel_connection_map.setdefault(hostname, {})
             peer_connection_map.setdefault(hostname, {})
             peer_tunnel_map.setdefault(hostname, {})
             peer_role_map.setdefault(hostname, {})
@@ -18371,7 +18215,6 @@ def status(
                 tunnel_peer_map[hostname][tunnel_name] = str(remote_public_ip)
             ha_role = _normalize_role_value(tun.get("ha_role") or "active")
             tunnel_role_map[hostname][tunnel_name] = ha_role
-            tunnel_connection_map[hostname][tunnel_name] = conn_name
             if conn_mode == "bgp":
                 peer_ip = tun.get("inner_remote_ip")
                 if peer_ip:
@@ -18656,15 +18499,6 @@ def status(
                 else "DOWN"
                 for name in names
             }
-            role_overrides_by_vm[inst_cfg.hostname] = _detect_connection_role_overrides(
-                inst_cfg.hostname,
-                names,
-                statuses,
-                bgp_states,
-                tunnel_bgp_map,
-                tunnel_role_map,
-                tunnel_connection_map,
-            )
             for name in _configured_and_runtime_tunnel_names(
                 inst_cfg.hostname, tunnel_role_map, names
             ):
@@ -18810,18 +18644,6 @@ def status(
             Panel.fit(
                 "\n".join(dict.fromkeys(status_notes)),
                 title="[yellow]Status notes[/yellow]",
-                border_style="yellow",
-            )
-        )
-
-    active_role_overrides = {
-        hostname: overrides for hostname, overrides in role_overrides_by_vm.items() if overrides
-    }
-    if active_role_overrides:
-        console.print(
-            Panel.fit(
-                "\n".join(_format_role_override_lines(active_role_overrides)),
-                title="[yellow]Traffic Override[/yellow]",
                 border_style="yellow",
             )
         )
@@ -19490,7 +19312,53 @@ def _render_ordinary_route_status(
     console.print(table)
 
 
-def _render_tunnel_selection_table(console: Console, table: Table, cfg: dict, state: dict) -> None:
+def _bgp_forwarding_lines(
+    cfg: dict, state: dict, ssh: list[str], connection: str | None = None
+) -> list[str]:
+    """Report the current kernel choice separately from controller intent."""
+    from .agent.vm_ha.tunnel_runtime import bgp_forwarding_paths
+    from .ha_tunnel_policy import connection_policies
+
+    policies = [
+        p
+        for p in connection_policies(cfg)
+        if p.mode == "bgp" and (connection is None or p.name == connection)
+    ]
+    if not policies:
+        return []
+    try:
+        observed = subprocess.run(
+            ssh + ["ip -j -4 route show table all"],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=5,
+        )
+        if observed.returncode:
+            raise ValueError("route lookup failed")
+        routes = json.loads(observed.stdout)
+        lines = []
+        for policy in policies:
+            override = state["selected"].get(policy.name)
+            intent = f"exclusive override to {override}" if override else "normal policy"
+            op = state.get("operation") or {}
+            if op.get("connection") == policy.name and op.get("phase") != "succeeded":
+                outcome = "failed" if op.get("phase") == "failed" else "pending"
+                intent = f"desired {intent}, verification {outcome}"
+            lines.append(f"BGP {policy.name}: {intent}")
+            paths = bgp_forwarding_paths(policy, routes)
+            if not paths:
+                lines.append("  Current forwarding path unknown")
+            for destination, path in sorted(paths.items()):
+                lines.append(f"  {destination} via {path.name if path else 'unknown'}")
+        return lines
+    except (OSError, subprocess.TimeoutExpired, KeyError, ValueError, TypeError):
+        return ["Current BGP forwarding path unknown"]
+
+
+def _render_tunnel_selection_table(
+    console: Console, table: Table, cfg: dict, state: dict, ssh: list[str]
+) -> None:
     from .ha_tunnel_policy import connection_policies
 
     episode = state.get("episode")
@@ -19521,6 +19389,9 @@ def _render_tunnel_selection_table(console: Console, table: Table, cfg: dict, st
             else "idle",
         )
     console.print(table)
+    if state.get("authority") is not None:
+        for line in _bgp_forwarding_lines(cfg, state, ssh):
+            console.print(line, markup=False)
 
 
 def _render_ordinary_tunnel_selection(
@@ -19566,7 +19437,7 @@ def _render_ordinary_tunnel_selection(
                 "Result",
             ):
                 table.add_column(column, overflow="fold")
-            _render_tunnel_selection_table(console, table, cfg, state)
+            _render_tunnel_selection_table(console, table, cfg, state, prefix)
         except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
             console.print(
                 f"[yellow]Tunnel selection for {instance.hostname} is unavailable.[/yellow]"
@@ -19636,7 +19507,7 @@ def _render_ha_tunnel_selection(
                 raise ValueError
         instance = next(i for i in plan.iter_instance_configs() if i.hostname == owner.name)
         cfg = yaml.safe_load(instance.config_yaml)
-        _render_tunnel_selection_table(console, table, cfg, state)
+        _render_tunnel_selection_table(console, table, cfg, state, prefix)
     except (OSError, ValueError, KeyError, TypeError, StopIteration, subprocess.TimeoutExpired):
         console.print("[yellow]HA tunnel selection is unavailable.[/yellow]")
 
@@ -20374,6 +20245,14 @@ def _ordinary_tunnel_command(
                 )
             if operation.get("phase") == "succeeded":
                 print(f"[green]Tunnel {verb} verified[/green] ({operation_id})")
+                if verb == "failback":
+                    for line in _bgp_forwarding_lines(
+                        yaml.safe_load(instance.config_yaml),
+                        status,
+                        prefix,
+                        operation.get("connection"),
+                    ):
+                        typer.echo(line)
                 return
             if operation.get("phase") == "failed":
                 raise RuntimeError(
@@ -20523,6 +20402,11 @@ def _ha_tunnel_command(config_path: Path, verb: str, target: str | None) -> None
                     raise RuntimeError("HA tunnel operation was superseded")
                 if operation.get("phase") == "succeeded":
                     print(f"[green]Tunnel {verb} verified[/green] ({operation_id})")
+                    if verb == "failback":
+                        for line in _bgp_forwarding_lines(
+                            cfg, status, prefix, operation.get("connection")
+                        ):
+                            typer.echo(line)
                     return
                 if operation.get("phase") == "failed":
                     raise RuntimeError(
@@ -20602,7 +20486,12 @@ def tunnel_failback(
         show_default="nebius-vpngw.config.yaml in current directory",
     ),
 ) -> None:
-    """Restore a preferred tunnel on the HA owner (Static/BGP), or on a Single-VM gateway (Static/BGP)."""
+    """Restore routing on the HA owner (Static/BGP) or Single-VM gateway (Static/BGP).
+
+    Static failback restores the preferred path. BGP failback restores normal
+    policy and permitted advertisements before verifying connectivity.
+    The backup can carry traffic until the preferred path recovers automatically.
+    """
     try:
         config_path = _resolve_local_config(
             local_config_file, create_if_missing=False, exit_after_create=False

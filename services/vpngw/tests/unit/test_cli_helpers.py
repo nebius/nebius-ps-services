@@ -41,14 +41,12 @@ from nebius_vpngw.cli import (
     _build_status_ssh_context,
     _canonical_digest,
     _configured_gateway_vms_exist,
-    _detect_connection_role_overrides,
     _detect_cross_connection_ecmp_warnings,
     _ensure_gateway_vms_exist,
     _existing_gateway_ssh_policy,
     _external_ips_assigned,
     _fetch_vm_ha_agent_status,
     _format_ecmp_warning_lines,
-    _format_role_override_lines,
     _gateway_tunnel_uptime,
     _GatewayVMDiscoveryError,
     _ipsec_status_reports_no_active_tunnels,
@@ -71,7 +69,6 @@ from nebius_vpngw.cli import (
     _run_vm_ha_operator_command,
     _run_vm_ha_planned_transfer,
     _safe_vm_ha_reason,
-    _select_carrying_tunnel_for_connection,
     _select_existing_public_allocations,
     _serialize_explicit_vm_ha_apply,
     _should_prompt_add_routes_after_apply,
@@ -3045,124 +3042,68 @@ def test_prep_network_reports_region_failure_before_cloud_access(
     assert "Nebius region authority region_id must resolve" in result.stdout
 
 
-def test_select_carrying_tunnel_is_scoped_per_connection() -> None:
-    tunnel_bgp_map = {
-        "nebius-vpn-gw-0": {
-            "conn1-active": "169.254.10.2",
-            "conn1-passive": "169.254.11.2",
-            "conn2-active": "169.254.12.2",
-            "conn2-passive": "169.254.13.2",
-        }
-    }
-    tunnel_role_map = {
-        "nebius-vpn-gw-0": {
-            "conn1-active": "active",
-            "conn1-passive": "passive",
-            "conn2-active": "active",
-            "conn2-passive": "passive",
-        }
-    }
-    tunnel_connection_map = {
-        "nebius-vpn-gw-0": {
-            "conn1-active": "conn1",
-            "conn1-passive": "conn1",
-            "conn2-active": "conn2",
-            "conn2-passive": "conn2",
-        }
-    }
-    tunnel_statuses = {
-        "conn1-active": "ESTABLISHED",
-        "conn1-passive": "ESTABLISHED",
-        "conn2-active": "ESTABLISHED",
-        "conn2-passive": "ESTABLISHED",
-    }
-    bgp_states = {
-        "169.254.10.2": "Established",
-        "169.254.11.2": "Established",
-        "169.254.12.2": "Established",
-        "169.254.13.2": "Established",
-    }
-    tunnel_names = list(tunnel_statuses.keys())
+def test_bgp_forwarding_reports_routes_independently_of_override(monkeypatch):
+    from tests.unit.test_ha_tunnel_selection import config
 
-    assert (
-        _select_carrying_tunnel_for_connection(
-            "nebius-vpn-gw-0",
-            "conn1",
-            tunnel_names,
-            tunnel_statuses,
-            bgp_states,
-            tunnel_bgp_map,
-            tunnel_role_map,
-            tunnel_connection_map,
-        )
-        == "conn1-active"
-    )
-    assert (
-        _select_carrying_tunnel_for_connection(
-            "nebius-vpn-gw-0",
-            "conn2",
-            tunnel_names,
-            tunnel_statuses,
-            bgp_states,
-            tunnel_bgp_map,
-            tunnel_role_map,
-            tunnel_connection_map,
-        )
-        == "conn2-active"
-    )
+    from nebius_vpngw import cli
+    from nebius_vpngw.ha_tunnel_policy import connection_policies
 
-
-def test_detect_connection_role_overrides_reports_manual_failover() -> None:
-    tunnel_bgp_map = {
-        "nebius-vpn-gw-0": {
-            "conn-active": "169.254.10.2",
-            "conn-passive": "169.254.11.2",
-        }
-    }
-    tunnel_role_map = {
-        "nebius-vpn-gw-0": {
-            "conn-active": "active",
-            "conn-passive": "passive",
-        }
-    }
-    tunnel_connection_map = {
-        "nebius-vpn-gw-0": {
-            "conn-active": "gcp-ha-vpn",
-            "conn-passive": "gcp-ha-vpn",
-        }
-    }
-    tunnel_statuses = {
-        "conn-active": "ESTABLISHED",
-        "conn-passive": "ESTABLISHED",
-    }
-    bgp_states = {
-        "169.254.10.2": "Idle (Admin)",
-        "169.254.11.2": "Established",
-    }
-
-    overrides = _detect_connection_role_overrides(
-        "nebius-vpn-gw-0",
-        ["conn-active", "conn-passive"],
-        tunnel_statuses,
-        bgp_states,
-        tunnel_bgp_map,
-        tunnel_role_map,
-        tunnel_connection_map,
-    )
-
-    assert overrides == [
-        {
-            "connection": "gcp-ha-vpn",
-            "configured_active_tunnel": "conn-active",
-            "selected_tunnel": "conn-passive",
-            "reason": "manual failover",
-            "detail": "configured active tunnel BGP is administratively down",
-        }
+    cfg = config("bgp")
+    preferred, backup = connection_policies(cfg)[0].paths
+    rows = [
+        {"dst": "10.1.0.0/16", "protocol": "bgp", "dev": backup.interface, "gateway": backup.peer},
+        {"dst": "10.3.0.0/16", "protocol": "bgp", "dev": "foreign", "gateway": "169.254.88.2"},
     ]
+    monkeypatch.setattr(
+        cli.subprocess,
+        "run",
+        lambda *a, **kw: SimpleNamespace(returncode=0, stdout=json.dumps(rows)),
+    )
+    state = {"selected": {}}
 
-    warning_lines = _format_role_override_lines({"nebius-vpn-gw-0": overrides})
-    assert "Configured roles remain unchanged by design." in warning_lines[1]
-    assert "Current traffic path: conn-passive" in "\n".join(warning_lines)
+    def report():
+        return "\n".join(cli._bgp_forwarding_lines(cfg, state, ["ssh", "owner"]))
+
+    assert "10.1.0.0/16 via backup" in report()
+    assert "normal policy" in report()
+    assert "10.3.0.0" not in report()
+    assert "failback tunnel" not in report()
+    state["operation"] = {"connection": "site", "phase": "activate", "result": "outstanding"}
+    assert "pending" in report()
+    state["operation"] = {
+        "connection": "site",
+        "phase": "failed",
+        "result": "normal-policy-restored",
+    }
+    assert "failed" in report()
+    state.pop("operation")
+    state["selected"]["site"] = "backup"
+    assert "override" in report()
+    assert "normal policy" not in report()
+    rows[0]["gateway"] = preferred.peer
+    assert "via backup" not in report()
+    assert "unknown" in report()
+    rows[0]["gateway"] = backup.peer
+    rows[0]["table"] = 999
+    assert "unknown" in report()
+    rows[0]["table"] = 254
+    rows[0]["flags"] = ["dead"]
+    assert "unknown" in report()
+    rows[0]["flags"] = ["onlink"]
+    assert "via backup" in report()
+    rows.append(dict(rows[0]))
+    assert "unknown" in report()
+
+
+def test_bgp_forwarding_unknown_when_observation_fails(monkeypatch):
+    from tests.unit.test_ha_tunnel_selection import config
+
+    from nebius_vpngw import cli
+
+    monkeypatch.setattr(cli.subprocess, "run", lambda *a, **kw: SimpleNamespace(returncode=1))
+    lines = cli._bgp_forwarding_lines(config("bgp"), {"selected": {}}, ["ssh", "owner"])
+    assert "unknown" in " ".join(lines)
+    assert not cli._bgp_forwarding_lines(config("static"), {"selected": {}}, ["ssh", "owner"])
 
 
 def test_detect_cross_connection_ecmp_warnings_for_active_paths() -> None:
@@ -16423,6 +16364,7 @@ def test_route_and_operator_help_mentions_multi_connection_behavior() -> None:
     assert "Eligible alternative tunnel on the current gateway owner (Static/BGP)" in failover_help
     failback_help = failback_command.params[0].help or ""
     assert "Configured preferred tunnel on the current gateway owner (Static/BGP)" in failback_help
+    assert "The backup can carry traffic" in failback_command.help
     for command in (failover_command, failback_command):
         assert "Required when selection is ambiguous" in command.params[0].help
         command_help = command.help or ""

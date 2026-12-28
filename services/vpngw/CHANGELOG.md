@@ -11,6 +11,15 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Restore normal BGP policy before verifying manual tunnel failback on
+  Single-VM and HA gateways. A healthy backup can carry traffic while the
+  preferred peer waits for advertisements. Report the installed path for
+  each destination. Thanks to [Jeffrey Kwong (@jkwong888)](https://github.com/jkwong888)
+  for the [original implementation and regression tests](https://github.com/nebius/nebius-ps-services/pull/315)
+  for [#335](https://github.com/nebius/nebius-ps-services/issues/335).
+
 ## [nebius-vpngw-v0.9.2] - 2026-12-27
 
 ### Fixed
