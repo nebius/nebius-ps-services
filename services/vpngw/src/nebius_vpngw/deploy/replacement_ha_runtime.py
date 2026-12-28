@@ -12,7 +12,7 @@ import os
 import shlex
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import Path
@@ -26,8 +26,10 @@ from ..agent.vm_ha.auto_healing import (
     encode_policy_request,
 )
 from .checkpoint_conversion import context as checkpoint_context
-from .package_reservation import SCOPE
-from .replacement import Journal, ReplacementRecovery, digest
+from .package_reservation import PORTABLE, SCOPE
+from .replacement import Journal, digest
+from .replacement_cloud import Cloud
+from .replacement_recovery import ReplacementRecovery
 from .ssh_push import SSHPush, VMHAAgentArtifact, VMHAApplyLockReceipt, VMHAStageReceipt
 
 
@@ -114,10 +116,13 @@ class Runtime:
         recovery = ReplacementRecovery(self.journal)
         recovery.history()  # Missing or invalid authority must block admission.
         authority = digest([self.tx["approval"], self.operation, self.artifact.sha256])
+        reservations = self.tx["results"].setdefault("ha-package-reservations", {})
         token = SCOPE.set((self.journal.root, self.operation[:32], authority))
+        portable = PORTABLE.set((reservations, self.journal.save))
         try:
             yield recovery
         finally:
+            PORTABLE.reset(portable)
             SCOPE.reset(token)
 
     def prepare(self) -> dict:
@@ -286,6 +291,46 @@ class Runtime:
             result.append(response)
         return result
 
+    def _publish_locked_owner(
+        self, owner: Any, candidate: Any, locked_status: Callable[..., dict]
+    ) -> str:
+        # The first replacement now owns the shared allocation. Publishing its
+        # final label advances the Compute revision used as the ownership epoch.
+        # Do it during second-leg adoption while both guests are still locked.
+        results = self.tx["results"]
+        if (
+            owner.compute_id != results["0:prepare"]["compute_id"]
+            or candidate.compute_id != results["1:prepare"]["compute_id"]
+        ):
+            raise RuntimeError("HA replacement promotion changed before owner publication")
+
+        def admit(_request: Any) -> None:
+            locked_status(candidate)
+            locked_status(owner, owner.compute_revision)
+            self.ports.require_owner(self.journal, owner.compute_id)
+
+        cloud = Cloud(self.ports.sdk, self.journal, member_index=0, admit_request=admit)
+        # Keep the second member pending until the whole pair proves service.
+        cloud.require_binding(
+            candidate.compute_id,
+            candidate.instance_name,
+            logical=candidate.instance_name,
+            role="committed",
+        )
+        self.ports.require_owner(self.journal, owner.compute_id)
+        cloud.rename(
+            owner.compute_id,
+            owner.instance_name,
+            logical=owner.instance_name,
+            role="active",
+            label="complete-candidate",
+            locked_owner_revision=owner.compute_revision,
+        )
+        current = self.ports.owner(self.ports.members(self.journal, candidate=True))
+        if current.compute_id != owner.compute_id:
+            raise RuntimeError("HA replacement owner changed during publication")
+        return current.compute_revision
+
     def activate(self) -> dict:
         ports, journal = self.ports, self.journal
         members = ports.members(journal, candidate=True)
@@ -409,22 +454,47 @@ class Runtime:
                 )
                 self.record[key] = True
                 journal.save()
+
+        def locked_status(member: Any, epoch: str | None = None) -> dict:
+            return self.wait(
+                member,
+                binding,
+                lambda value: bool(
+                    value.get("data_plane_mode") == "passive"
+                    and value.get("heartbeat", {}).get("peer_v6_fresh") is True
+                    and (
+                        epoch is None
+                        or (
+                            value.get("ownership_epoch") == epoch
+                            and value.get("observed_owner_node_id") == owner.node_id
+                            and value.get("ownership_re_read_exact") is True
+                        )
+                    )
+                    and cli._vm_ha_mtls_agent_evidence_matches(
+                        mtls, str(value.get("node_id")), value
+                    )
+                ),
+                locked=True,
+            )
+
+        releases = {
+            f"runtime-released:{member.instance_name}": digest(
+                [self.operation, member.compute_id, self.artifact.sha256]
+            )
+            for member in members
+        }
         if "mtls-finalized" not in self.record:
             mtls_statuses = {
-                member.node_id: self.wait(
-                    member,
-                    binding,
-                    lambda value: bool(
-                        value.get("data_plane_mode") == "passive"
-                        and value.get("heartbeat", {}).get("peer_v6_fresh") is True
-                        and cli._vm_ha_mtls_agent_evidence_matches(
-                            mtls, str(value.get("node_id")), value
-                        )
-                    ),
-                    locked=True,
+                member.node_id: locked_status(
+                    member, owner.compute_revision if self.index == 1 and member == owner else None
                 )
                 for member in members
             }
+            if self.index == 1:
+                epoch = self._publish_locked_owner(owner, candidate, locked_status)
+                mtls_statuses[owner.node_id] = locked_status(owner, epoch)
+                if self.record.setdefault("published-owner-revision", epoch) != epoch:
+                    raise RuntimeError("HA owner publication revision changed on resume")
             # HA package startup is authorized only for this boot and apply
             # lock until release. Verify native runtime and end inhibition
             # on both members while they are still fenced, before promotion
@@ -434,7 +504,7 @@ class Runtime:
             for member in members:
                 name = member.instance_name
                 key = f"runtime-released:{name}"
-                identity = digest([self.operation, member.compute_id, self.artifact.sha256])
+                identity = releases[key]
                 if key in self.record:
                     if self.record[key] != identity:
                         raise RuntimeError("HA replacement runtime release receipt changed")
@@ -455,6 +525,17 @@ class Runtime:
             )
             self.record["mtls-finalized"] = True
             journal.save()
+        if self.record["mtls-finalized"] is not True or any(
+            self.record.get(key) != identity for key, identity in releases.items()
+        ):
+            raise RuntimeError("HA replacement runtime release receipt changed")
+        if self.index == 1:
+            results = self.tx["results"]
+            if (
+                owner.compute_id != results["0:prepare"]["compute_id"]
+                or candidate.compute_id != results["1:prepare"]["compute_id"]
+            ):
+                raise RuntimeError("HA replacement promotion changed before unlock")
         for member in (owner, candidate):
             key = f"unlocked:{member.instance_name}"
             if key not in self.record:
@@ -463,6 +544,27 @@ class Runtime:
                 # only a fresh, exact generation/configuration/identity status;
                 # the serving proof below must still pass before progressing.
                 if self.status(member, binding).get("apply_locked") is not False:
+                    if self.index == 1 and member == owner:
+                        # An interruption after mTLS finalization must not turn an
+                        # old owner observation into permission to unlock.
+                        current = ports.owner(ports.members(journal, candidate=True))
+                        cloud = Cloud(ports.sdk, journal, member_index=0)
+                        if (
+                            current.compute_id != owner.compute_id
+                            or current.compute_revision
+                            != self.record.get("published-owner-revision")
+                            or cloud.completed("complete-candidate") != current.compute_id
+                        ):
+                            raise RuntimeError("HA owner publication changed before unlock")
+                        cloud.require_binding(
+                            owner.compute_id,
+                            owner.instance_name,
+                            logical=owner.instance_name,
+                            role="active",
+                        )
+                        locked_status(candidate)
+                        locked_status(current, current.compute_revision)
+                        ports.require_owner(journal, current.compute_id)
                     ports.ssh.clear_vm_ha_apply_lock(
                         targets[member.instance_name],
                         ports.instances[member.instance_name],

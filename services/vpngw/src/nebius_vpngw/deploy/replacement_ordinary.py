@@ -849,7 +849,6 @@ class OrdinaryReplacement:
     def _cleanup(self, journal: Journal) -> None:
         from nebius.api.nebius.vpc.v1 import (
             AllocationServiceClient,
-            AllocationStatus,
             DeleteAllocationRequest,
             GetAllocationRequest,
         )
@@ -867,15 +866,12 @@ class OrdinaryReplacement:
             if not nebius_request_error_code_is(error, "NOT_FOUND"):
                 raise
         else:
-            if dict(allocation.metadata.labels) != cloud.labels(
-                self.member(journal)["logical_name"], "temporary-management"
-            ):
-                raise RuntimeError("Temporary allocation ownership changed; cleanup is pending")
-            status = allocation.status
-            if status.state != AllocationStatus.State.ALLOCATED or status.check_presence(
-                "assignment"
-            ):
-                raise RuntimeError("Temporary management allocation is not confirmed unassigned")
+            from .replacement_cloud import require_free_temporary
+
+            require_free_temporary(
+                allocation,
+                cloud.labels(self.member(journal)["logical_name"], "temporary-management"),
+            )
             cloud.mutate(
                 "delete-temporary-allocation",
                 DeleteAllocationRequest(id=identifier),

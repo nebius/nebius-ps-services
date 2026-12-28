@@ -13,6 +13,9 @@ All notable changes to this project are tracked here. This changelog follows
 
 ### Fixed
 
+- Publish the promoted HA owner's final label while both guests are locked.
+  Verify the new Compute revision before unlock and avoid a second update
+  to the serving owner during completion.
 - Preserve the HA package repair limit across both member replacements and
   operator handoffs. Check the retained owner's exact apply lock before
   package work and record runtime release separately for each guest.

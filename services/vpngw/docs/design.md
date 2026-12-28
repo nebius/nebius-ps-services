@@ -8752,6 +8752,13 @@ or live evidence gaps explicitly rather than declaring them verified.
 
 #### Implementation Evidence
 
+The HA journal retains the original guarded package request metadata and
+worker source digest for each swap, with one validated repair history across
+both members. A resumed activation checks per-guest runtime release evidence
+even after mTLS finalization. A pending owner update waits for locked admission
+before replay. Temporary address deletion rechecks the exact resource and
+assignment at submission, including after an interrupted request.
+
 Replacement rechecks the actual primary group, candidate disk and addresses,
 the approved route consumers and the effective next hop. The portable
 journal retains route creation evidence across replay. A lost creation
@@ -8799,6 +8806,11 @@ trust admission. A CLI regression exercises the real fresh-host policy gate with
 an unavailable original laptop key; retained replacement passes that gate while
 genuinely absent members still require bootstrap authorization. This correction
 does not change replacement approval, STOPPED fencing or shared-allocation proof.
+
+Local regressions cover owner publication before unlock, recovery after
+finalization, locked revision drift, and submitted and unsent cloud intents.
+A separate operator directory recovers the package admission and cannot reset
+spent attempts or reuse the previous swap's reservation.
 
 Tests inject interruption at every journal phase and cover lost SDK receipts,
 request drift, default/explicit Security Groups, authority/route drift, passive

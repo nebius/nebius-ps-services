@@ -70,6 +70,20 @@ class Diagnosis:
 class Recovery:
     """One bounded repair allowance for an existing approved HA execution."""
 
+    TRANSITIONS = {
+        "reserved": {"dispatched", "failed"},
+        "dispatched": {"verified", "failed", "uncertain"},
+        "uncertain": {"verified", "failed"},
+    }
+    INITIAL_TRANSITIONS = {
+        (None, "started"),
+        ("started", "verified"),
+        ("verified", "verified"),
+        ("started", "waiting-authority"),
+        ("waiting-authority", "started"),
+        ("waiting-authority", "verified"),
+    }
+
     def __init__(
         self,
         root: Path,
@@ -198,19 +212,7 @@ class Recovery:
         previous = value["initial"].get(stage)
         if state is None:
             return previous
-        if (
-            not stage
-            or len(stage) > 256
-            or (previous, state)
-            not in {
-                (None, "started"),
-                ("started", "verified"),
-                ("verified", "verified"),
-                ("started", "waiting-authority"),
-                ("waiting-authority", "started"),
-                ("waiting-authority", "verified"),
-            }
-        ):
+        if not stage or len(stage) > 256 or (previous, state) not in self.INITIAL_TRANSITIONS:
             raise RuntimeError("activation initial-effect transition is invalid")
         updated = deepcopy(value)
         updated["initial"][stage] = state
@@ -275,12 +277,7 @@ class Recovery:
         value = self.read()
         if value is None or not value["attempts"] or value["attempts"][-1] != attempt:
             raise RuntimeError("activation repair attempt changed")
-        allowed = {
-            "reserved": {"dispatched", "failed"},
-            "dispatched": {"verified", "failed", "uncertain"},
-            "uncertain": {"verified", "failed"},
-        }
-        if state not in allowed.get(attempt["state"], set()):
+        if state not in self.TRANSITIONS.get(attempt["state"], set()):
             raise RuntimeError("invalid activation repair transition")
         updated = deepcopy(value)
         updated["attempts"][-1]["state"] = state

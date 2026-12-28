@@ -402,3 +402,147 @@ def test_unsubmitted_candidate_name_must_be_free(tmp_path, monkeypatch):
             cloud.require_candidate_absent()
         assert not cloud.records
         service.create.assert_not_called()
+
+
+@pytest.mark.parametrize("assigned", [False, True])
+@pytest.mark.parametrize("submitted", [0, 1])
+def test_temporary_delete_rechecks_assignment_on_transport_replay(
+    tmp_path, monkeypatch, submitted, assigned
+):
+    from unittest.mock import Mock
+
+    from nebius.api.nebius.vpc import v1 as vpc
+
+    desired = plan()
+    service = Mock()
+    monkeypatch.setattr(vpc, "AllocationServiceClient", lambda _: service)
+    with Journal(desired.project_id, desired.gateway_name, root=tmp_path / "state") as journal:
+        journal.start(desired, digest(desired.mapping()))
+        tx = journal.state["transaction"]
+        tx["pending"] = "verify-retired"
+        tx["results"]["0:prepare"] = {"temporary_allocation_id": "temporary"}
+        cloud = Cloud(object(), journal)
+        allocation = vpc.Allocation(
+            metadata=ResourceMetadata(
+                id="temporary",
+                parent_id=desired.project_id,
+                labels=cloud.labels(desired.members[0].logical_name, "temporary-management"),
+            ),
+            status=vpc.AllocationStatus(state=vpc.AllocationStatus.State.ALLOCATED),
+        )
+        service.get.return_value.wait.return_value = allocation
+        service.delete.side_effect = TimeoutError("interrupted")
+        with pytest.raises(TimeoutError):
+            cloud.mutate(
+                "delete-temporary-allocation",
+                vpc.DeleteAllocationRequest(id="temporary"),
+                service.delete,
+            )
+        record = next(iter(tx["operations"].values()))
+        record["submission_count"] = submitted
+        journal.save()
+        service.delete.reset_mock()
+        if assigned:
+            allocation.status.assignment = vpc.Assignment(
+                load_balancer=vpc.LoadBalancerAssignment()
+            )
+        else:
+            allocation.metadata.labels = {}
+        with pytest.raises(RuntimeError, match="unassigned|ownership changed"):
+            cloud.settle()
+        service.delete.assert_not_called()
+
+
+@pytest.mark.parametrize("applied", [False, True])
+def test_owner_intent_waits_for_locked_publication_even_on_indirect_replay(
+    tmp_path, monkeypatch, applied
+):
+    from unittest.mock import Mock
+
+    from test_vm_ha_prepared_replacement import active_state
+    from test_vm_ha_prepared_replacement import plan as ha_plan
+
+    from nebius_vpngw.deploy.replacement import Member, Plan
+
+    mapping = ha_plan(active_state())
+    desired = Plan(**{**mapping, "members": tuple(Member(**m) for m in mapping["members"])})
+    service = Mock()
+    monkeypatch.setattr(compute, "InstanceServiceClient", lambda _: service)
+    with Journal(desired.project_id, desired.gateway_name, root=tmp_path / "state") as journal:
+        journal.start(desired, digest(desired.mapping()))
+        admission = Mock()
+        cloud = Cloud(object(), journal, member_index=0, admit_request=admission)
+        name = desired.members[0].logical_name
+        vm = compute.Instance(
+            metadata=ResourceMetadata(
+                id="new",
+                parent_id=desired.project_id,
+                name=name,
+                labels=cloud.labels(name, "committed"),
+                resource_version=2,
+            ),
+            spec=compute.InstanceSpec(),
+        )
+        monkeypatch.setattr(cloud, "get_instance", lambda _: vm)
+
+        def publish(revision):
+            cloud.rename(
+                "new",
+                name,
+                logical=name,
+                role="active",
+                label="complete-candidate",
+                locked_owner_revision=revision,
+            )
+
+        service.update.side_effect = TimeoutError("interrupted")
+        with pytest.raises(TimeoutError):
+            publish("2")
+        if applied:
+            vm.metadata.labels = cloud.labels(name, "active")
+            vm.metadata.resource_version = 3
+        else:
+            next(iter(cloud.records.values()))["submission_count"] = 0
+        service.update.reset_mock()
+        cloud.settle()
+        assert cloud.completed("complete-candidate") is None
+        service.update.assert_not_called()
+        with pytest.raises(RuntimeError, match="locked Compute revision"):
+            publish(None)
+        admission.side_effect = RuntimeError("lost lock")
+        with pytest.raises(RuntimeError, match="lost lock"):
+            publish(str(vm.metadata.resource_version))
+        service.update.assert_not_called()
+        admission.side_effect = None
+
+        def accepted(request, **kwargs):
+            assert request.metadata.resource_version == 2
+            vm.metadata.labels = cloud.labels(name, "active")
+            return SimpleNamespace(
+                wait=lambda: SimpleNamespace(
+                    id="accepted",
+                    resource_id="new",
+                    successful=lambda: True,
+                    sync_wait=lambda **kwargs: None,
+                )
+            )
+
+        service.update.side_effect = accepted
+        publish(str(vm.metadata.resource_version))
+        assert cloud.completed("complete-candidate") == "new"
+        service.update.assert_called_once()
+
+
+def test_oversized_replacement_never_overwrites_the_readable_checkpoint(tmp_path):
+    from nebius_vpngw.deploy.operator_guest import LIMIT
+
+    desired = plan()
+    with Journal(desired.project_id, desired.gateway_name, root=tmp_path / "state") as journal:
+        journal.start(desired, digest(desired.mapping()))
+        image = journal.bundle.read_bytes()
+        journal.state["transaction"]["results"]["oversized"] = "x" * LIMIT
+        with pytest.raises(RuntimeError, match="size limit"):
+            journal.save()
+        assert journal.bundle.read_bytes() == image
+    with Journal(desired.project_id, desired.gateway_name, root=tmp_path / "state") as journal:
+        assert "oversized" not in journal.state["transaction"]["results"]

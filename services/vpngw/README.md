@@ -5440,7 +5440,11 @@ can identify an accepted operation without storing its cloud-init payload.
 4. Verify fresh pinned SSH, the preserved operator authorization, infrastructure,
    Security Groups, configuration and service/route evidence. HA also verifies
    reciprocal peer readiness and canonical promotion before replacing the former
-   owner.
+   owner. During the second replacement, both guests remain locked while the
+   CLI applies the promoted owner's final label. The owner must confirm the new
+   Compute revision and exact shared address ownership before unlock. If proof
+   is incomplete, resume the same bundle. Completion checks the owner's label
+   without updating it again and publishes the standby only while it has no alias.
 5. Retire the exact old Compute resource and its attached boot disk only when
    product ownership of that disk is proven. Unproven or customer-owned disks are
    retained and disclosed. The temporary management address must still belong

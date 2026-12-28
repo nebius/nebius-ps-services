@@ -13,16 +13,15 @@ import json
 import os
 import re
 from collections.abc import Callable
-from copy import deepcopy
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
-from .activation_recovery import Recovery
-from .operator_guest import finish_publication, publish, read_file
+from .operator_guest import LIMIT, finish_publication, publish, read_file
 from .operator_keys import protected_directory, safe_name
 
 SCHEMA = "nebius-vpngw.replacement.v1"
+HA_PACKAGE_HISTORY = "ha-package-recovery"
 STEPS = (
     "prepare",
     "verify-prepared",
@@ -168,7 +167,7 @@ def _checkpoint_extends(before: dict, after: dict) -> bool:
         return False
     for key, value in old["results"].items():
         later = new["results"].get(key)
-        if key in {"ha-lifecycle", ReplacementRecovery.KEY}:
+        if key in {"ha-lifecycle", HA_PACKAGE_HISTORY}:
             if (
                 not isinstance(later, list)
                 or not isinstance(value, list)
@@ -422,6 +421,8 @@ class Journal:
 
                 history(mapping, transaction["results"].get(HISTORY, []))
                 if restored.vm_ha and transaction["phase"] == "pending":
+                    from .replacement_recovery import ReplacementRecovery
+
                     ReplacementRecovery.validate_history(self.root, transaction)
             except (KeyError, TypeError, AttributeError, ValueError) as error:
                 raise ValueError("Replacement checkpoint structure is invalid") from error
@@ -456,6 +457,8 @@ class Journal:
             "gid": os.getgid(),
             "mode": 0o600,
         }
+        if len(str(desired["content"]).encode()) > LIMIT:
+            raise RuntimeError("Replacement checkpoint exceeds the portable recovery size limit")
         publish(self.path, self._before, desired)
         self._before = desired
 
@@ -501,6 +504,8 @@ class Journal:
             "operations": {},
         }
         if plan.vm_ha:
+            from .replacement_recovery import ReplacementRecovery
+
             ReplacementRecovery(self).initialize()
         else:
             self.save()
@@ -534,60 +539,6 @@ class Journal:
         candidate["revision"] = self.state["revision"]
         self.state = candidate
         self.save()
-
-
-class ReplacementRecovery(Recovery):
-    """Persist the command allowance in the portable, writer-locked journal."""
-
-    KEY = "ha-package-recovery"
-
-    def __init__(self, journal: Journal) -> None:
-        self.journal = journal
-        self.tx = journal.state["transaction"]
-        super().__init__(
-            journal.root,
-            execution=self.tx["plan"]["operation_id"][:32],
-            authority=self.tx["approval"],
-        )
-
-    @classmethod
-    def validate_history(cls, root: Path, tx: dict) -> None:
-        history = tx["results"].get(cls.KEY)
-        if not isinstance(history, list) or not history:
-            raise ValueError("Missing HA replacement recovery history")
-        validator = Recovery(
-            root, execution=tx["plan"]["operation_id"][:32], authority=tx["approval"]
-        )
-        previous: list[dict] = []
-        for record in history:
-            try:
-                attempts = validator._validate(record)["attempts"]
-            except RuntimeError as error:
-                raise ValueError("Invalid HA replacement recovery history") from error
-            if len(attempts) < len(previous) or any(
-                {k: v for k, v in old.items() if k not in {"state", "cleaned"}}
-                != {k: v for k, v in new.items() if k not in {"state", "cleaned"}}
-                for old, new in zip(previous, attempts, strict=False)
-            ):
-                raise ValueError("HA replacement repair allowance changed")
-            previous = attempts
-
-    def read(self) -> dict | None:
-        if self.journal.state["transaction"] is not self.tx:
-            raise RuntimeError("Replacement recovery transaction changed")
-        history = self.tx["results"].get(self.KEY)
-        if history is None:
-            return None
-        if not isinstance(history, list) or not history:
-            raise RuntimeError("Invalid replacement recovery history")
-        return deepcopy(self._validate(history[-1]))
-
-    def _save(self, expected: dict | None, value: dict) -> None:
-        if self.read() != expected:
-            raise RuntimeError("Replacement recovery history changed")
-        # Preserve prior snapshots so bundle import can prove forward progress.
-        self.tx["results"].setdefault(self.KEY, []).append(self._validate(value))
-        self.journal.save()
 
 
 class Ports(Protocol):
