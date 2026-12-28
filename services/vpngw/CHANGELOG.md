@@ -11,6 +11,8 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+## [nebius-vpngw-v0.9.2] - 2026-12-27
+
 ### Fixed
 
 - Publish the promoted HA owner's final label while both guests are locked.
