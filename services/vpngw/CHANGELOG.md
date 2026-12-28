@@ -11,6 +11,13 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Delete a temporary replacement address only after confirming it is
+  unassigned, including when a load balancer could hold it. Thanks to
+  [Jeffrey Kwong (@jkwong888)](https://github.com/jkwong888) for
+  [#342](https://github.com/nebius/nebius-ps-services/pull/342).
+
 ## [nebius-vpngw-v0.9.1] - 2026-12-27
 
 ### Fixed

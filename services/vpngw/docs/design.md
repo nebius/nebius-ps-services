@@ -8675,13 +8675,21 @@ exclusive maintenance window and stop on any observed drift.
   lock cannot satisfy the check. A newly created candidate cannot inherit
   a retained member's lock. After proving fresh peer heartbeats and locked
   passive status on both nodes, require the artifact-bound runtime release
-  on each before the mTLS checkpoint or any unlock. This verifies the native
-  services and removes boot-specific startup inhibition before promotion
-  can reboot the former owner. On a lost reply, recheck both locked nodes
-  and repeat the idempotent runtime release. Scope both retained and candidate
-  package recovery to this member's pair apply operation. Reuse the exact
-  reservation within a retry. A later member replacement cannot consume its
-  predecessor's reservation even when the logical hostname is the same.
+  on each before the mTLS checkpoint or any unlock. Save each confirmed
+  release against its guest, operation and artifact. On retry, recheck both
+  locked nodes and repeat only unconfirmed releases. Validate the retained
+  owner's lock receipt before package admission. Separate reservations and
+  stage identities by pair operation so a reused hostname cannot inherit
+  work. Keep the command's three repair attempts in the portable journal
+  under one approval for both swaps, including after an operator handoff.
+- During the second activation, verify both member bindings and the exact
+  shared allocation owner under both apply locks. Publish the promoted
+  member's final label against its observed Compute revision. Require fresh
+  locked ownership evidence for the resulting revision before unlock and
+  route reconciliation. At completion, verify the settled owner publication
+  without rewriting it. Publish the committed standby only if it has no alias.
+  Delete the owned temporary management IP only in ALLOCATED state and
+  with no assignment of any kind.
 - One logical-to-physical member binding drives apply/status/routes/recovery/destroy.
   A private project/gateway journal and registry retain exact operation receipts,
   candidates and checkpoints. Cloud transaction markers expose pending replacement.

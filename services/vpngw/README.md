@@ -5440,7 +5440,9 @@ can identify an accepted operation without storing its cloud-init payload.
    owner.
 5. Retire the exact old Compute resource and its attached boot disk only when
    product ownership of that disk is proven. Unproven or customer-owned disks are
-   retained and disclosed. Finish only after every member and cleanup are verified.
+   retained and disclosed. The temporary management address must still belong
+   to this replacement and have status `ALLOCATED` with no assignment before
+   deletion. Finish only after every member and cleanup are verified.
 
 Allow quota and temporary cost for the extra VM, disk and management address.
 Cutover includes service interruption and tunnel re-establishment; HA pair fencing

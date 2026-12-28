@@ -3656,6 +3656,14 @@ identity, customer security attachments, operator access and recoverable progres
 
 #### Acceptance Criteria
 
+- During HA replacement, prove the retained member's exact operation lock
+  before installing packages. Separate package work for each member swap,
+  sharing one command repair allowance across retries and portable recovery.
+  Confirm runtime release on each guest before either unlock.
+- Publish the promoted owner's final label under both locks and verify its
+  new ownership epoch before unlocking. Never update a serving owner to
+  recover a missing publication. Release a temporary management address
+  only after proving its ownership and that it is unassigned.
 - Preserve the actual primary group name and numeric identity for each
   management account. Revalidate ownership before reservation and cutover.
 - Distinguish an unsent candidate intent from a lost response. Recover the
