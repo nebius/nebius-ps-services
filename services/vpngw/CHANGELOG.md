@@ -11,6 +11,8 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+## [nebius-vpngw-v0.9.3] - 2026-12-28
+
 ### Fixed
 
 - Restore normal BGP policy before verifying manual tunnel failback on
