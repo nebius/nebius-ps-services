@@ -884,6 +884,37 @@ def test_vm_ha_package_transaction_orders_staging_guard_and_verification(
     assert selected_package_plan.closed
 
 
+def test_replacement_packages_share_budget_but_separate_hostname_stages(
+    tmp_path, monkeypatch, selected_package_plan
+):
+    from nebius_vpngw.deploy import package_recovery, package_reservation
+
+    manifest, _ = _vm_ha_manifest_and_binding()
+    wheel = tmp_path / "nebius_vpngw-1.2.3-py3-none-any.whl"
+    _write_vm_ha_agent_wheel(wheel)
+    artifact = VMHAAgentArtifact.from_wheel(wheel, source="test")
+    push = SSHPush(ssh_policy=object())
+    budget = object()
+    stages = []
+
+    def prepare(recovery, *, stage, **kwargs):
+        assert recovery is budget
+        stages.append(stage)
+        kwargs["effect"]()
+
+    monkeypatch.setattr(package_recovery, "prepare", prepare)
+    monkeypatch.setattr(push, "_ensure_vm_ha_planned_package", lambda *a, **kw: {"ok": True})
+    for execution in ("a" * 32, "a" * 32, "b" * 32):
+        token = package_reservation.SCOPE.set((tmp_path, execution, "f" * 64))
+        try:
+            push.ensure_vm_ha_agent_package(
+                "203.0.113.10", manifest, {}, artifact=artifact, recovery=budget
+            )
+        finally:
+            package_reservation.SCOPE.reset(token)
+    assert stages[0] == stages[1] != stages[2]
+
+
 def test_vm_ha_package_predecessor_drift_stops_before_staging(
     tmp_path, monkeypatch, selected_package_plan
 ):

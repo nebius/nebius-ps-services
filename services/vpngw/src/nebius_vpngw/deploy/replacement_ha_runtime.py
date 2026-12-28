@@ -12,6 +12,8 @@ import os
 import shlex
 import tempfile
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -24,9 +26,9 @@ from ..agent.vm_ha.auto_healing import (
     encode_policy_request,
 )
 from .checkpoint_conversion import context as checkpoint_context
-from .package_recovery import owner_scope
-from .replacement import Journal, digest
-from .ssh_push import VMHAAgentArtifact, VMHAApplyLockReceipt, VMHAStageReceipt
+from .package_reservation import SCOPE
+from .replacement import Journal, ReplacementRecovery, digest
+from .ssh_push import SSHPush, VMHAAgentArtifact, VMHAApplyLockReceipt, VMHAStageReceipt
 
 
 class Runtime:
@@ -105,20 +107,18 @@ class Runtime:
                 nebius_credentials_path=path,
             )
 
-    def _package_scope(self):
-        # A logical hostname can denote the retained VM on one pass and a
-        # different, temporary target on the next. The pair apply operation
-        # is stable across retries and distinct for each member replacement.
-        return owner_scope(
-            self.journal.root,
-            self.tx["plan"]["operation_id"],
-            {
-                "lane": "replacement-runtime",
-                "approval": self.tx["approval"],
-                "artifact": self.artifact.sha256,
-                "pair_operation": self.operation,
-            },
-        )
+    @contextmanager
+    def _package_scope(self) -> Iterator[ReplacementRecovery]:
+        # Both swaps spend the same command budget, but a hostname can refer
+        # to a different VM on the next swap. Never reuse its old transport.
+        recovery = ReplacementRecovery(self.journal)
+        recovery.history()  # Missing or invalid authority must block admission.
+        authority = digest([self.tx["approval"], self.operation, self.artifact.sha256])
+        token = SCOPE.set((self.journal.root, self.operation[:32], authority))
+        try:
+            yield recovery
+        finally:
+            SCOPE.reset(token)
 
     def prepare(self) -> dict:
         ports, journal = self.ports, self.journal
@@ -139,12 +139,13 @@ class Runtime:
         )
         if proof["boot_id"] != snapshot["context"]["boot"]:
             raise RuntimeError("HA candidate rebooted during passive preparation")
-        with self._package_scope():
+        with self._package_scope() as recovery:
             ports.ssh.ensure_vm_ha_agent_package(
                 target.address,
                 ports.instances[target.hostname],
                 ports.local,
                 artifact=self.artifact,
+                recovery=recovery,
             )
         binding = ports.runtime_binding(journal, candidate=True)
         source = self.config(member["compute_id"], member["logical_name"])["config"]["vm_ha"][
@@ -303,17 +304,33 @@ class Runtime:
                 "runtime_binding"
             ]
             node = next(item for item in source["nodes"] if item["compute_id"] == owner.compute_id)
-            with self._package_scope():
+            instance = ports.instances[owner.instance_name]
+            expected = checkpoint_context(
+                instance,
+                self.operation,
+                cluster_id=binding.cluster_id,
+                generation_id=binding.generation_id,
+            )
+            _, lock = SSHPush._vm_ha_apply_lock_payload(
+                cluster_id=binding.cluster_id,
+                node_id=owner.node_id,
+                generation_id=binding.generation_id,
+                operation_id=self.operation,
+            )
+            if (
+                expected["node_id"] != owner.node_id
+                or expected["host_id"] != owner.instance_name
+                or self.record.get("locks", {}).get(owner.instance_name) != asdict(lock)
+            ):
+                raise RuntimeError("Replacement owner apply lock differs from the fenced member")
+            with self._package_scope() as recovery:
                 ports.ssh.ensure_vm_ha_agent_package(
                     targets[owner.instance_name],
-                    ports.instances[owner.instance_name],
+                    instance,
                     ports.local,
                     artifact=self.artifact,
-                    checkpoint_conversion=checkpoint_context(
-                        ports.instances[owner.instance_name],
-                        self.operation,
-                        cluster_id=binding.cluster_id,
-                    ),
+                    checkpoint_conversion=expected,
+                    recovery=recovery,
                 )
             staged = self.stage(
                 owner.compute_id,
@@ -416,6 +433,12 @@ class Runtime:
 
             for member in members:
                 name = member.instance_name
+                key = f"runtime-released:{name}"
+                identity = digest([self.operation, member.compute_id, self.artifact.sha256])
+                if key in self.record:
+                    if self.record[key] != identity:
+                        raise RuntimeError("HA replacement runtime release receipt changed")
+                    continue
                 receipt = remote(
                     ports.ssh,
                     targets[name],
@@ -425,6 +448,8 @@ class Runtime:
                 )
                 if receipt.get("status") != "released":
                     raise RuntimeError("HA replacement runtime release was not confirmed")
+                self.record[key] = identity
+                journal.save()
             cli._finalize_vm_ha_managed_mtls(
                 ssh=ports.ssh, transaction=mtls, local_cfg=ports.local, agent_statuses=mtls_statuses
             )

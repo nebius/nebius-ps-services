@@ -5403,7 +5403,10 @@ runtime and clears the package startup restriction on each member. Only then
 does it release the apply locks and verify that both are clear. This allows
 the old owner to restart as a standby after promotion.
 Each member replacement has its own package reservation. A retry must match
-that member's approved transport, even when the next VM reuses its hostname.
+that member's approved transport and apply lock, even when the next VM reuses
+its hostname. The recovery bundle tracks a single limit of three repair
+attempts across both replacements and operator changes. On resume, the CLI
+checks both locked guests again and repeats only unconfirmed runtime releases.
 Use migration and recovery approvals only for the matching operation.
 A normal active deployment rejects those flags.
 Use the same agent wheel for the approved plan and its recovery. HA checks

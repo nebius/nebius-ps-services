@@ -52,6 +52,7 @@ from ..vm_ha_credentials import (
 )
 from ..vm_ha_diagnostics import decode_not_ready, readiness_reasons
 from . import ingress_ssh
+from .activation_recovery import Recovery
 from .apply_diagnostics import ManagedMTLSActionFailure
 from .ssh_client_auth import SSHClientAuth, operator_identity, resolve_ssh_client_auth
 from .ssh_policy import SSHTrustPolicy, configure_paramiko_host_verification
@@ -2366,6 +2367,7 @@ printf "VM_HA_DEACTIVATED=1\\n"
         *,
         artifact: VMHAAgentArtifact | None = None,
         handoff: Any = None,
+        recovery: Recovery | None = None,
         checkpoint_conversion: dict[str, str] | None = None,
     ) -> dict[str, object]:
         """Install and prove the exact agent plus its crypto dependencies."""
@@ -2413,15 +2415,20 @@ printf "VM_HA_DEACTIVATED=1\\n"
                     else None,
                 )
                 resources.callback(dependency_plan.close)
-            from .activation_recovery import Recovery
             from .package_recovery import COORDINATED
             from .package_recovery import prepare as recover_packages
             from .package_reservation import SCOPE
 
             scope = SCOPE.get()
+            if recovery is not None and (scope is None or COORDINATED.get()):
+                raise RuntimeError("HA replacement requires an independent package reservation")
             if scope is not None and not COORDINATED.get():
                 root, execution, authority = scope
-                recovery = Recovery(root, execution=execution, authority=authority)
+                stage = "packages-" + inst_cfg.hostname
+                if recovery is None:
+                    recovery = Recovery(root, execution=execution, authority=authority)
+                else:
+                    stage += "-" + execution
                 result = {}
 
                 def effect():
@@ -2441,7 +2448,7 @@ printf "VM_HA_DEACTIVATED=1\\n"
                     recovery,
                     effect=effect,
                     members=lambda: [(self, dependency_plan, local_cfg, checkpoint_conversion)],
-                    stage="packages-" + inst_cfg.hostname,
+                    stage=stage,
                     handoffs={inst_cfg.hostname: handoff} if handoff is not None else None,
                 )
                 if not result:

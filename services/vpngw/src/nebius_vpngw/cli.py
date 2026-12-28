@@ -3523,17 +3523,13 @@ def _prepare_vm_ha_agent_package(
         with (
             owner_scope(*recovery_scope) if recovery_scope is not None else contextlib.nullcontext()
         ):
+            options: dict[str, t.Any] = {}
+            if handoff is not None:
+                options["handoff"] = handoff
+            if checkpoint_conversion is not None:
+                options["checkpoint_conversion"] = checkpoint_conversion
             return ssh.ensure_vm_ha_agent_package(
-                target,
-                inst_cfg,
-                local_config,
-                artifact=artifact,
-                **({"handoff": handoff} if handoff is not None else {}),
-                **(
-                    {"checkpoint_conversion": checkpoint_conversion}
-                    if checkpoint_conversion is not None
-                    else {}
-                ),
+                target, inst_cfg, local_config, artifact=artifact, **options
             )
     except (VMHAAgentArtifactError, ReplayWindowCapabilityError):
         raise

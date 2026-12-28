@@ -92,7 +92,6 @@ class Recovery:
         """Called only when beginning a new approved command, before effects."""
         if self.read() is not None:
             return
-        protected_directory(self.path.parent)
         self._save(
             None,
             {
@@ -110,7 +109,9 @@ class Recovery:
             return None
         if record["uid"] != os.getuid() or record["mode"] != 0o600:
             raise RuntimeError("activation recovery history is unsafe")
-        value = json.loads(record["content"])
+        return self._validate(json.loads(record["content"]))
+
+    def _validate(self, value: dict) -> dict:
         if (
             not isinstance(value, dict)
             or set(value) != {"schema", "execution", "authority", "attempts", "initial"}
@@ -168,6 +169,8 @@ class Recovery:
         return value
 
     def _save(self, expected: dict | None, value: dict) -> None:
+        if expected is None:
+            protected_directory(self.path.parent)
         current = read_file(self.path)
         if (json.loads(current["content"]) if current else None) != expected:
             raise RuntimeError("activation recovery history changed")
