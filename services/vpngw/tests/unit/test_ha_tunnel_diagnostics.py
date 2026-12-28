@@ -251,6 +251,7 @@ def test_authority_gate_reason(tmp_path, capsys, fault, reason):
 
 def test_steps_bracket_only_changed_skip_gates(capsys, monkeypatch):
     runtime = object.__new__(ControllerTunnelRuntime)
+    runtime.bgp_confirmation_gap = False
     runtime.cfg = {"connections": []}
     runtime.step()
     records = events(capsys)
@@ -261,8 +262,10 @@ def test_steps_bracket_only_changed_skip_gates(capsys, monkeypatch):
     assert events(capsys) == []
     runtime.cfg = config()
     runtime.state_dir = Path("/unused")
+    runtime.bgp_confirmation_gap = False
     monkeypatch.setattr(vm_ha_rearm, "_acquire_rearm_lock", lambda *args, **kwargs: None)
     runtime.step()
+    assert runtime.bgp_confirmation_gap
     records = events(capsys)
     assert records[1]["reason"] == "rearm-lock-busy"
     assert records[-1]["event"] == "step-finished"
@@ -285,6 +288,7 @@ def test_step_exception_preserved_without_error_text(capsys, monkeypatch):
 
 def test_apply_lock_skip_is_recorded_without_snapshot(capsys, monkeypatch, tmp_path):
     runtime = object.__new__(ControllerTunnelRuntime)
+    runtime.bgp_confirmation_gap = False
     runtime.cfg = config()
     runtime.state_dir = tmp_path
     descriptor = os.open(tmp_path / "lock", os.O_CREAT, 0o600)
@@ -295,6 +299,7 @@ def test_apply_lock_skip_is_recorded_without_snapshot(capsys, monkeypatch, tmp_p
         )
     )
     runtime.step()
+    assert runtime.bgp_confirmation_gap
     records = events(capsys)
     assert records[1]["reason"] == "apply-locked"
     assert records[-1]["event"] == "step-finished"
@@ -375,6 +380,7 @@ def test_slow_quiet_step_records_only_its_finish(capsys, monkeypatch):
     from nebius_vpngw.agent.vm_ha import tunnel_runtime
 
     runtime = object.__new__(ControllerTunnelRuntime)
+    runtime.bgp_confirmation_gap = False
     runtime.cfg = {"connections": []}
     runtime.step()
     events(capsys)

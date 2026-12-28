@@ -6670,7 +6670,7 @@ or uninterrupted-traffic claim is made.
 
 <!-- /FEATURE: FEAT-022 -->
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-023 reqs=REQ-025,REQ-012 status=ready delivery=implemented priority=P0 version=40 -->
+<!-- FEATURE: FEAT-023 reqs=REQ-025,REQ-012 status=ready delivery=implemented priority=P0 version=42 -->
 ### FEAT-023: Controller-owned connection tunnel policy
 
 #### Requirements Covered
@@ -6739,9 +6739,26 @@ and return attempts cannot extend or create a second repair budget. Sole-path
 outage may remain safely degraded. VM ownership failback remains independent.
 
 Keep FRR automatic BGP selection, native backups/imports, exact received/selected/
-advertised coverage, and connection-level export policy. Before admitting a
-manual BGP target, verify the path and complete received destination coverage.
-A warm peer with no required imports cannot trigger policy suspension. Share observation and
+advertised coverage, and connection-level export policy. Before exclusive BGP
+failover, verify target health and complete received destination coverage.
+A warm peer with no required imports cannot trigger exclusive selection.
+
+For manual BGP failback, the preferred name identifies the connection. Persist
+the operation and release its override before checking imports. Requiring those
+imports first can deadlock a peer waiting for our advertisements. Use the existing
+renderer and soft refresh. Check the running peer bindings, filters, local
+preference, MED including member offsets and origination against normal policy.
+Verify actual eligible advertisements on established peers. Match every required
+destination to a valid import and the installed encrypted route via a healthy
+peer. Keep the backup eligible until FRR returns traffic automatically.
+
+Revalidate authority around each observation. Require two consecutive successful
+passes under the original 10-second attempt and 29-second operation deadlines.
+Restart discards confirmations. Reuse pending operations and verify an already
+released policy again without activation. A failed request stays failed through
+cleanup. Report the observed forwarding path independently of preference.
+
+Share observation and
 policy rather than duplicating health logic. Preserve the existing 30-second
 Static episode and five-second BGP repair, including the final fencing reserve,
 restart persistence, peer grace rules and former-owner-Stopped transfer checks.
@@ -6797,6 +6814,11 @@ re-advertisement, required-prefix loss and malformed observations on both adapte
 Regress both topology modes, responder configuration inventory, disjoint/overlap
 admission, unknown health, rekeys, failback stability, paired opposite selections,
 manual overrides, restart, unchanged apply and unchanged recovery deadlines.
+For manual BGP failback, withhold preferred imports until exports return. Cover
+both controller types, degraded paths, missing evidence, expiry and repeat
+requests. In a live HA BGP pair, release a real override while the remote
+passive member owns the gateway. Check uninterrupted two-way workload traffic
+during tunnel failback, then native path recovery when the remote owner returns.
 
 #### Validation Plan
 
@@ -6833,6 +6855,27 @@ package, ordinary/HA live, migration and mixed-topology qualification must pass
 the declared artifact-bound campaign before full release readiness.
 
 #### Implementation Evidence
+
+The #335 regression failed before the change. Single-VM and VM-HA tests
+now cover a peer that withholds routes until advertisements resume, evidence
+gaps, interrupted confirmations, retries and recovery. The candidate passed
+10,688 unit tests, 52 composed integration tests and 61 native Linux tunnel
+tests. All four live gateway VMs matched the candidate's 277 Python modules.
+
+One HA/HA BGP pair exercised manual failback with the remote standby serving
+and no required import from the established preferred peer. The controller
+restored normal policy and verified two fresh observations within 29 seconds.
+An unnamed repeat verified current coverage without reapplying policy. BGP
+sessions, IPsec associations, allocation ownership and VPC routes stayed
+unchanged during both tunnel requests. Bidirectional TCP exchanges passed.
+Each 600-packet, 5 Hz window around failback, repeat and steady operation
+after recovery had zero loss in both directions. BGP returned to the
+preferred path automatically when the remote VM role returned.
+
+The separate in-place build update interrupted traffic for about 200 seconds,
+above the 120-second soft target. Both planned VM transfers also interrupted
+traffic during cutover. This scoped result leaves full upgrade, migration and
+mixed-topology release qualification open.
 
 Ordinary tunnel status and request admission use the bounded process runner's
 native capture contract. Status alone may wait up to five seconds for the shared

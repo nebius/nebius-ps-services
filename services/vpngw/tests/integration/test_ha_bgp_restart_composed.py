@@ -245,6 +245,17 @@ class NativeCommands:
         prefixes = re.findall(r"ip prefix-list ADVERTISE-LOCAL seq \d+ permit (\S+)", self.applied)
         return [] if match[1] == "ADVERTISE-NONE" else prefixes
 
+    def advertised_med(self, peer):
+        """FRR reports the MED set by the peer's export map on each advertised route."""
+        match = re.search(rf"neighbor {re.escape(peer)} route-map (\S+) out", self.applied)
+        assert match is not None
+        med = re.search(
+            rf"^route-map {re.escape(match[1])} permit \d+\n(?: .*\n)*? set metric (\d+)$",
+            self.applied,
+            re.MULTILINE,
+        )
+        return None if med is None else int(med[1])
+
     def command(self, argv):
         argv = (Path(argv[0]).name, *argv[1:])
         if argv[0] == "sysctl":
@@ -296,7 +307,9 @@ class NativeCommands:
                 self.trace.append(("exports", self.forwarding, peer, tuple(prefixes)))
                 return json.dumps(
                     {
-                        "advertisedRoutes": dict.fromkeys(prefixes, {}),
+                        "advertisedRoutes": {
+                            prefix: {"metric": self.advertised_med(peer)} for prefix in prefixes
+                        },
                         "totalPrefixCounter": len(prefixes),
                     }
                 )

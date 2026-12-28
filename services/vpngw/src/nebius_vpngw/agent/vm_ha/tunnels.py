@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import math
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from copy import deepcopy
 from dataclasses import asdict, dataclass, replace
 from enum import Enum
@@ -246,6 +246,17 @@ def effective_config(
     return effective
 
 
+def matches_pending_target(
+    operation: dict[str, Any], target: str | None, policies: Iterable[ConnectionPolicy]
+) -> bool:
+    """An omitted failback name must still resolve to one eligible connection."""
+    if target is not None:
+        return operation["target"] == target
+    if operation["requested_verb"] != "failback":
+        return True
+    return [p.preferred for p in policies if p.eligible] == [operation["target"]]
+
+
 class TunnelController(Generic[AuthorityT]):
     def __init__(
         self,
@@ -265,6 +276,7 @@ class TunnelController(Generic[AuthorityT]):
         self.path = path
         self.effects: TunnelEffects[AuthorityT] = effects
         self.state = read_state(path)
+        self.bgp_confirmation_gap = False
         self.after_persist = after_persist
         self.preferred_probe: Callable[[ConnectionPolicy, str, AuthorityT], Health] | None = (
             preferred_probe
@@ -322,6 +334,13 @@ class TunnelController(Generic[AuthorityT]):
         op = self.state["operation"]
         return op is not None and op["phase"] not in {"succeeded", "failed"}
 
+    def discard_bgp_confirmations(self) -> None:
+        """Drop pre-restart or interrupted samples only after regaining authority."""
+        op = self.state["operation"]
+        if self._pending() and op["successes"] and self.policies[op["connection"]].mode == "bgp":
+            op["successes"] = 0
+            self._save()
+
     def prepare_bgp_resume(
         self, authority: AuthorityT, now: float, *, revalidate: Callable[[], bool]
     ) -> None:
@@ -370,7 +389,9 @@ class TunnelController(Generic[AuthorityT]):
                     )
                     release = True
                 elif pending["verb"] == "failback":
-                    release = release or candidate(policy.preferred) is Health.HEALTHY
+                    # Failback restores normal policy first. A remote peer may
+                    # withhold preferred routes until those advertisements return.
+                    release = True
             if release:
                 self.state["selected"].pop(policy.name, None)
                 self.state["reasons"][policy.name] = "restart-policy-restoration"
@@ -403,8 +424,8 @@ class TunnelController(Generic[AuthorityT]):
         self.bind(authority)
         pending = self.state["operation"]
         if self._pending():
-            if pending["requested_verb"] == verb and (
-                target is None or pending["target"] == target
+            if pending["requested_verb"] == verb and matches_pending_target(
+                pending, target, self.policies.values()
             ):
                 return str(pending["id"])
             raise RuntimeError("another HA tunnel operation is outstanding")
@@ -444,7 +465,9 @@ class TunnelController(Generic[AuthorityT]):
             raise RuntimeError(
                 "Static recovery budget is consumed; 60 seconds of continuous health is required"
             )
-        if policy.mode == "bgp":
+        # Failback releases the override before verifying available paths.
+        # Only an exclusive selection needs proof about the named target.
+        if policy.mode == "bgp" and verb == "failover":
             if self.effects.observe(policy, resolved, selected=False) is not Health.HEALTHY:
                 raise RuntimeError("manual BGP target health is not proven")
             # A warm standby can establish IPsec and BGP without advertising
@@ -543,11 +566,15 @@ class TunnelController(Generic[AuthorityT]):
         started = monotonic()
         tick_started_at = self.monotonic()
         if not self.effects.revalidate(authority):
+            self.bgp_confirmation_gap = True
             if self.static_recovery_observations is not None:
                 diagnostic("static-recovery-reset", reason="tick-authority-revalidation")
                 self.static_recovery_observations.clear()
             return
         self.bind(authority)
+        if self.bgp_confirmation_gap:
+            self.discard_bgp_confirmations()
+            self.bgp_confirmation_gap = False
         health: dict[str, str] = {}
         for policy in self.policies.values():
             target = self.state["selected"].get(policy.name, policy.preferred)
@@ -558,6 +585,15 @@ class TunnelController(Generic[AuthorityT]):
                 health[policy.name] = self.effects.verify(
                     policy, self.state["selected"].get(policy.name)
                 ).value
+                # A gap in the health pass invalidates earlier confirmation
+                # even if the operation's later read in this tick succeeds.
+                op = self.state["operation"]
+                if (
+                    self._pending()
+                    and op["connection"] == policy.name
+                    and health[policy.name] != Health.HEALTHY.value
+                ):
+                    op["successes"] = 0
             elif policy.mode == "static" and not policy.eligible:
                 routes = {
                     prefix: path.name for path in policy.paths for prefix in path.destinations
@@ -635,6 +671,10 @@ class TunnelController(Generic[AuthorityT]):
                     policy = self.policies[op["connection"]]
                     if policy.mode == "bgp":
                         self.state["selected"].pop(policy.name, None)
+                        if op["verb"] != "release":
+                            # The manual target failed. Later restoration of
+                            # normal policy cannot report the request verified.
+                            op["result"] = "target-failed-restoring-policy"
                         op.update(verb="release", phase="activate", successes=0)
                     elif op["requested_verb"] != "automatic-recovery":
                         op.update(phase="restore", successes=0)
@@ -984,6 +1024,7 @@ class TunnelController(Generic[AuthorityT]):
         op = self.state["operation"]
         policy = self.policies[op["connection"]]
         if not self.effects.revalidate(authority):
+            self.bgp_confirmation_gap = True
             return
         if op["phase"] == "verify-unchanged":
             # Selection already matches intent. Verification cannot consume or
@@ -996,6 +1037,9 @@ class TunnelController(Generic[AuthorityT]):
                 )
             except RuntimeError:
                 observed = Health.UNKNOWN
+            if not self.effects.active(authority):
+                # Authority lost during the read cannot certify the sample.
+                observed = Health.UNKNOWN
             op["successes"] = op["successes"] + 1 if observed is Health.HEALTHY else 0
             if current_time() >= op["deadline"]:
                 op.update(phase="failed", result="unchanged-path-unverified")
@@ -1006,6 +1050,7 @@ class TunnelController(Generic[AuthorityT]):
             self._save()
             return
         if policy.mode == "bgp" and not self.effects.active(authority):
+            self.bgp_confirmation_gap = True
             return
         if policy.mode == "static" and op["requested_verb"] != "automatic-recovery":
             episode = self._episode(now, authority)
@@ -1016,16 +1061,11 @@ class TunnelController(Generic[AuthorityT]):
         )
         if current_time() >= verification_deadline:
             self._expire_selection(policy)
-        if policy.mode == "bgp" and op["verb"] == "failback":
-            # A restart or delayed retry must not reuse old preferred-path proof.
-            if self.effects.candidate(policy, policy.preferred) is not Health.HEALTHY:
-                op["successes"] = 0
-                self._save()
-                return
         target = op["target"]
         if policy.mode == "bgp" and op["verb"] in {"failback", "release"}:
             target = None
         try:
+            first_bgp_observation = False
             verify_now = op["phase"] not in {"suspend", "activate", "restore"}
             if op["phase"] == "suspend":
                 op["effects_started"] = True
@@ -1063,6 +1103,18 @@ class TunnelController(Generic[AuthorityT]):
                         self._expire_selection(policy)
                         return
                     verify_now = True
+                elif policy.mode == "bgp":
+                    # Persist the read-only phase before collecting a fresh
+                    # post-activation sample. A second healthy observation on
+                    # a later pass remains required within the original budget.
+                    self._save()
+                    if not self.effects.active(authority):
+                        return
+                    if op["verb"] != "release" and current_time() >= verification_deadline:
+                        self._expire_selection(policy)
+                        return
+                    verify_now = True
+                    first_bgp_observation = True
             if verify_now:
                 restoring = op["phase"] == "verify-restore"
                 if (
@@ -1105,8 +1157,11 @@ class TunnelController(Generic[AuthorityT]):
                 elif (
                     not restoring
                     and observed is Health.DOWN
+                    and not first_bgp_observation
                     and (preserving or current_time() >= op["attempt_deadline"])
                 ):
+                    # The extra first BGP sample can precede post-reload
+                    # convergence; retain negative handling on later passes.
                     # Pending probe hysteresis or unavailable evidence cannot
                     # prove candidate failure. The original request deadline
                     # still bounds waiting and retains its expiry cleanup.

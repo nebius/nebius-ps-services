@@ -3261,9 +3261,18 @@ roles. VM ownership failback remains separate from tunnel failback.
 - BGP retains native automatic selection and all backup sessions/imports. Manual
   override prefers target imports and exports permitted local prefixes only there,
   preserving advertise_local_prefixes=false. Verify selected and advertised routes;
-  target failure releases override automatically. Failback verifies preferred path
-  before restoring normal policy. Confirmed-down redundant peers do not defeat
-  otherwise complete export coverage; unknown observations fail closed.
+  target failure releases the override automatically. Exclusive failover requires
+  a healthy target with complete received destination coverage. Manual BGP
+  failback releases the override before waiting for preferred routes, even if the
+  preferred peer is down or waiting for local advertisements. Verify installed
+  policy, permitted exports and encrypted forwarding for all required destinations
+  over available healthy paths. A backup may carry traffic until native BGP
+  returns to the preferred path. Confirmed-down peers can lack live exports.
+  Unknown observations cannot establish success.
+- Recheck BGP failback even on a repeated request. Preserve established sessions,
+  existing selection records, authority checks and deadlines across retries and
+  restart. Require two consecutive fresh observations and report actual forwarding
+  separately from configured preference. Timeout recovery cannot certify success.
 - Existing failover tunnel/failback tunnel commands resolve the actual owner, reject
   standby targets and require names when ambiguous. Selection survives restart and
   unchanged apply/package refresh; authoritative owner or semantic config change
