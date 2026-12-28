@@ -10,7 +10,9 @@ import json
 import os
 import re
 import stat
+from collections.abc import Callable
 from contextvars import ContextVar
+from copy import deepcopy
 from pathlib import Path
 
 from ..package_worker import digest, identity
@@ -19,6 +21,12 @@ from .operator_guest import publish, read_file
 from .operator_keys import protected_directory
 
 SCOPE: ContextVar[tuple[Path, str, str] | None] = ContextVar("package_reservation", default=None)
+
+# A staged replacement moves between operators. Store only the same validated
+# admission metadata in its protected journal, before contacting the worker.
+PORTABLE: ContextVar[tuple[dict, Callable[[], None]] | None] = ContextVar(
+    "portable_package_reservations", default=None
+)
 
 
 def recovery_owner(
@@ -120,13 +128,20 @@ def require_unreserved(root: Path, execution: str) -> None:
 
 
 def read(root: Path, execution: str, authority: str, host: str) -> dict | None:
-    record = read_file(path_for(root, execution, host))
-    if record is None:
-        return None
-    value = json.loads(record["content"])
+    portable = PORTABLE.get()
+    if portable is not None and SCOPE.get() == (root, execution, authority):
+        value = deepcopy(portable[0].get(digest([execution, host])))
+        if value is None:
+            return None
+    else:
+        record = read_file(path_for(root, execution, host))
+        if record is None:
+            return None
+        if record["uid"] != os.getuid() or record["mode"] != 0o600:
+            raise RuntimeError("package reservation authority changed")
+        value = json.loads(record["content"])
     if (
-        record["uid"] != os.getuid()
-        or record["mode"] != 0o600
+        not isinstance(value, dict)
         or set(value)
         != {"schema", "execution", "authority", "host", "request", "identity", "source"}
         or value["schema"] != "nebius-vpngw.package-reservation.v1"
@@ -147,20 +162,22 @@ def for_host(root: Path, host: str) -> list[dict]:
     if not directory.exists() and not directory.is_symlink():
         return []
     info = directory.lstat()
-    if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077):
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
         raise RuntimeError("Package reservation directory is unsafe")
     result = []
     for entry in sorted(directory.iterdir()):
         info = entry.lstat()
-        if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077):
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
             raise RuntimeError("Package reservation execution directory is unsafe")
         path = path_for(root, entry.name, host)
         raw = read_file(path)
         if raw is None:
             continue
         stored = json.loads(raw["content"])
-        if (not isinstance(stored.get("authority"), str)
-                or re.fullmatch(r"[a-f0-9]{64}", stored["authority"]) is None):
+        if (
+            not isinstance(stored.get("authority"), str)
+            or re.fullmatch(r"[a-f0-9]{64}", stored["authority"]) is None
+        ):
             raise RuntimeError("Package reservation approval identity is invalid")
         value = read(root, entry.name, stored["authority"], host)
         if value is None:
@@ -190,6 +207,17 @@ def admit(request: dict, source: str) -> dict | None:
         if old["identity"] != value["identity"] or old["source"] != source:
             raise PackageReservationConflict("package reservation differs from approved execution")
         return old
+    portable = PORTABLE.get()
+    if portable is not None:
+        if (
+            set(value["request"]) != {"action", "package", "expected"}
+            or request["action"] != "prepare-guarded"
+        ):
+            raise PackageReservationConflict("unexpected replacement package request")
+        reservations, save = portable
+        reservations[digest([execution, host])] = deepcopy(value)
+        save()
+        return value
     path = path_for(root, execution, host)
     protected_directory(path.parent)
     publish(

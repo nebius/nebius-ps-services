@@ -193,6 +193,16 @@ def single_nic_status(instance: Any) -> Any:
     return observed[0]
 
 
+def require_free_temporary(allocation: Any, labels: dict[str, str]) -> None:
+    from nebius.api.nebius.vpc.v1 import AllocationStatus
+
+    if dict(allocation.metadata.labels) != labels:
+        raise RuntimeError("Temporary allocation ownership changed; cleanup is pending")
+    status = allocation.status
+    if status.state != AllocationStatus.State.ALLOCATED or status.check_presence("assignment"):
+        raise RuntimeError("Temporary management allocation is not confirmed unassigned")
+
+
 class Cloud:
     def __init__(
         self,
@@ -462,11 +472,46 @@ class Cloud:
         self.journal.save()
         return identifier
 
+    def _admit_temporary_delete(self, key: str, record: dict, request: Any) -> None:
+        from nebius.api.nebius.vpc.v1 import AllocationServiceClient, GetAllocationRequest
+
+        tx = self.journal.state["transaction"]
+        index = tx["member"]
+        if (
+            tx["pending"] != "verify-retired"
+            or key != effect_key(tx["approval"], index, "delete-temporary-allocation")
+            or request.id != tx["results"][f"{index}:prepare"]["temporary_allocation_id"]
+        ):
+            raise RuntimeError("Temporary allocation delete lacks exact member authority")
+        try:
+            current = (
+                AllocationServiceClient(self.sdk)
+                .get(GetAllocationRequest(id=request.id), **vm_ha_request_kwargs())
+                .wait()
+            )
+        except Exception as error:
+            # Only a previously dispatched request may recover an absent allocation
+            # by repeating the original idempotency key.
+            if not record.get("submission_count") or not nebius_request_error_code_is(
+                error, "NOT_FOUND"
+            ):
+                raise
+            return
+        logical = tx["plan"]["members"][index]["logical_name"]
+        if resource_id(current) != request.id or current.metadata.parent_id != self.journal.project:
+            raise RuntimeError("Temporary allocation identity changed")
+        require_free_temporary(current, self.labels(logical, "temporary-management"))
+
     def _submit(self, record: dict, key: str, request: Any, submit: Callable[..., Any]) -> Any:
         if self.admit_request is not None:
             self.admit_request(request)
         from .replacement import SCHEMA
 
+        if (
+            self.journal.state.get("schema") == SCHEMA
+            and record["label"] == "delete-temporary-allocation"
+        ):
+            self._admit_temporary_delete(key, record, request)
         if self.journal.state.get("schema") == SCHEMA and (
             record["label"] == "stop-old"
             or type(request).__name__ in {"CreateRouteRequest", "DeleteRouteRequest"}
@@ -612,6 +657,14 @@ class Cloud:
                 "create",
             )
         for key, record in self.records.items():
+            if (
+                record["status"] == "intent"
+                and record["label"] == "complete-candidate"
+                and self.journal.state["transaction"]["plan"]["vm_ha"]
+            ):
+                # Only rename() can reprove the current lock, alias and binding.
+                # Accepted operations still use ordinary read-only settlement.
+                continue
             if record["status"] == "intent" and (
                 self.restore_request is not None or record.get("request_type") in replayable
             ):
@@ -1125,18 +1178,84 @@ class Cloud:
         ):
             raise RuntimeError("Candidate public allocation transfer did not verify")
 
-    def rename(self, identifier: str, name: str, *, logical: str, role: str, label: str) -> None:
-        instance = self.get_instance(identifier)
-        if self.completed(label) is None:
-
-            def edit(metadata: Any, spec: Any) -> None:
-                metadata.name = name
-                metadata.labels = {**dict(metadata.labels), **self.labels(logical, role)}
-
-            self.update(instance, label, edit)
+    def require_binding(self, identifier: str, name: str, *, logical: str, role: str) -> None:
         observed = self.get_instance(identifier)
         if observed.metadata.name != name or any(
             observed.metadata.labels.get(key) != value
             for key, value in self.labels(logical, role).items()
         ):
             raise RuntimeError("Replacement logical member publication did not verify")
+
+    def rename(
+        self,
+        identifier: str,
+        name: str,
+        *,
+        logical: str,
+        role: str,
+        label: str,
+        locked_owner_revision: str | None = None,
+    ) -> None:
+        completed = self.completed(label)
+        if completed and completed != identifier:
+            raise RuntimeError("Replacement publication settled on a different Compute instance")
+        if completed is None:
+            instance = self.get_instance(identifier)
+            if label == "complete-candidate" and self.journal.state["transaction"]["plan"]["vm_ha"]:
+                # The promoted member must already have a settled publication at
+                # finish. Never repair a missing receipt by updating a live owner.
+                # Check the same revision that update() sends as its CAS.
+                if self.member_index == 0:
+                    if locked_owner_revision != str(instance.metadata.resource_version):
+                        raise RuntimeError(
+                            "HA owner publication requires its locked Compute revision"
+                        )
+                elif any(nic.aliases for nic in instance.spec.network_interfaces):
+                    raise RuntimeError("HA standby became an owner before publication")
+                tx = self.journal.state["transaction"]
+                key = effect_key(tx["approval"], self.member_index, label, self.operation_scope)
+                pending = self.records.get(key)
+
+                def bound(expected: str) -> bool:
+                    return instance.metadata.name == logical and all(
+                        instance.metadata.labels.get(k) == value
+                        for k, value in self.labels(logical, expected).items()
+                    )
+
+                if pending and pending["status"] == "intent":
+                    # A transport failure may have applied the update already.
+                    # Reuse only its original request, key and revision.
+                    from nebius.api.nebius.compute.v1 import InstanceServiceClient
+
+                    request = restore_compute_update(pending, instance)
+                    if not (
+                        request.metadata.id == identifier
+                        and request.metadata.name == name
+                        and all(
+                            request.metadata.labels.get(k) == v
+                            for k, v in self.labels(logical, role).items()
+                        )
+                        and (
+                            (
+                                bound("committed")
+                                and request.metadata.resource_version
+                                == instance.metadata.resource_version
+                            )
+                            or (pending.get("submission_count") and bound(role))
+                        )
+                    ):
+                        raise RuntimeError("HA replacement publication intent changed")
+                    self.mutate(label, request, InstanceServiceClient(self.sdk).update)
+                    self.require_binding(identifier, name, logical=logical, role=role)
+                    return
+                if not bound("committed"):
+                    raise RuntimeError(
+                        "HA replacement candidate binding changed before publication"
+                    )
+
+            def edit(metadata: Any, spec: Any) -> None:
+                metadata.name = name
+                metadata.labels = {**dict(metadata.labels), **self.labels(logical, role)}
+
+            self.update(instance, label, edit)
+        self.require_binding(identifier, name, logical=logical, role=role)

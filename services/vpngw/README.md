@@ -5403,7 +5403,10 @@ runtime and clears the package startup restriction on each member. Only then
 does it release the apply locks and verify that both are clear. This allows
 the old owner to restart as a standby after promotion.
 Each member replacement has its own package reservation. A retry must match
-that member's approved transport, even when the next VM reuses its hostname.
+that member's approved transport and apply lock, even when the next VM reuses
+its hostname. The recovery bundle tracks a single limit of three repair
+attempts across both replacements and operator changes. On resume, the CLI
+checks both locked guests again and repeats only unconfirmed runtime releases.
 Use migration and recovery approvals only for the matching operation.
 A normal active deployment rejects those flags.
 Use the same agent wheel for the approved plan and its recovery. HA checks
@@ -5437,10 +5440,16 @@ can identify an accepted operation without storing its cloud-init payload.
 4. Verify fresh pinned SSH, the preserved operator authorization, infrastructure,
    Security Groups, configuration and service/route evidence. HA also verifies
    reciprocal peer readiness and canonical promotion before replacing the former
-   owner.
+   owner. During the second replacement, both guests remain locked while the
+   CLI applies the promoted owner's final label. The owner must confirm the new
+   Compute revision and exact shared address ownership before unlock. If proof
+   is incomplete, resume the same bundle. Completion checks the owner's label
+   without updating it again and publishes the standby only while it has no alias.
 5. Retire the exact old Compute resource and its attached boot disk only when
    product ownership of that disk is proven. Unproven or customer-owned disks are
-   retained and disclosed. Finish only after every member and cleanup are verified.
+   retained and disclosed. The temporary management address must still belong
+   to this replacement and have status `ALLOCATED` with no assignment before
+   deletion. Finish only after every member and cleanup are verified.
 
 Allow quota and temporary cost for the extra VM, disk and management address.
 Cutover includes service interruption and tunnel re-establishment; HA pair fencing

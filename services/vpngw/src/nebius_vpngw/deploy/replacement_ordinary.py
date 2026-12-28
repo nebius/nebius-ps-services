@@ -866,12 +866,12 @@ class OrdinaryReplacement:
             if not nebius_request_error_code_is(error, "NOT_FOUND"):
                 raise
         else:
-            if dict(allocation.metadata.labels) != cloud.labels(
-                self.member(journal)["logical_name"], "temporary-management"
-            ):
-                raise RuntimeError("Temporary allocation ownership changed; cleanup is pending")
-            if allocation.status.assignment.network_interface is not None:
-                raise RuntimeError("Temporary management allocation remains attached")
+            from .replacement_cloud import require_free_temporary
+
+            require_free_temporary(
+                allocation,
+                cloud.labels(self.member(journal)["logical_name"], "temporary-management"),
+            )
             cloud.mutate(
                 "delete-temporary-allocation",
                 DeleteAllocationRequest(id=identifier),

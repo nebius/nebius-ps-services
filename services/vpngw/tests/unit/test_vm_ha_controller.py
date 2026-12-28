@@ -1427,6 +1427,41 @@ def test_passive_owner_requires_durable_establishment_when_peer_is_running(
     assert established.forwarding_enabled
 
 
+def test_replacement_owner_revision_must_be_adopted_while_locked(policy: VMHAController) -> None:
+    """Replay the revision change from the final replacement label update."""
+    original = _snapshot(
+        cloud=replace(
+            _owned_cloud(), former_owner_compute_state=ComputeState.RUNNING, ownership_epoch="4"
+        ),
+        data_plane_mode=DataPlaneMode.ACTIVE,
+    )
+    original = replace(original, routes_reconciled_context=_reconciled(original))
+    checkpoint = ControllerCheckpoint(established_ownership_context=original.ownership_context)
+    assert policy.decide(original, checkpoint).forwarding_enabled
+
+    # Even with unchanged aliases and healthy paths a live metadata update
+    # invalidates the promoted owner's establishment proof.
+    changed = replace(original, cloud=replace(original.cloud, ownership_epoch="5"))
+    late = policy.decide(changed, checkpoint)
+    assert late.action is not None and late.action.kind is ActionKind.DISABLE_ACTIVE
+    assert late.reasons == ("local-ownership-lacks-establishment-proof",)
+
+    # Under the second apply lock, adoption records the final epoch. Unlock
+    # still requires new route evidence before forwarding can resume.
+    locked = replace(
+        changed, data_plane_mode=DataPlaneMode.PASSIVE, apply_locked=True, apply_owner_adoption=True
+    )
+    adopted = policy.decide(locked, checkpoint)
+    assert not adopted.forwarding_enabled
+    assert adopted.checkpoint.established_ownership_context == changed.ownership_context
+    unlocked = policy.decide(
+        replace(locked, apply_locked=False, apply_owner_adoption=False), adopted.checkpoint
+    )
+    assert unlocked.action is not None and unlocked.action.kind is ActionKind.RECONCILE_ROUTES
+    current = replace(changed, routes_reconciled_context=_reconciled(changed))
+    assert policy.decide(current, adopted.checkpoint).forwarding_enabled
+
+
 def test_healthy_configured_passive_owner_does_not_trigger_preference_return(
     policy: VMHAController,
 ) -> None:

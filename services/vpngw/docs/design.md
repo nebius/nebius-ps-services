@@ -8675,13 +8675,21 @@ exclusive maintenance window and stop on any observed drift.
   lock cannot satisfy the check. A newly created candidate cannot inherit
   a retained member's lock. After proving fresh peer heartbeats and locked
   passive status on both nodes, require the artifact-bound runtime release
-  on each before the mTLS checkpoint or any unlock. This verifies the native
-  services and removes boot-specific startup inhibition before promotion
-  can reboot the former owner. On a lost reply, recheck both locked nodes
-  and repeat the idempotent runtime release. Scope both retained and candidate
-  package recovery to this member's pair apply operation. Reuse the exact
-  reservation within a retry. A later member replacement cannot consume its
-  predecessor's reservation even when the logical hostname is the same.
+  on each before the mTLS checkpoint or any unlock. Save each confirmed
+  release against its guest, operation and artifact. On retry, recheck both
+  locked nodes and repeat only unconfirmed releases. Validate the retained
+  owner's lock receipt before package admission. Separate reservations and
+  stage identities by pair operation so a reused hostname cannot inherit
+  work. Keep the command's three repair attempts in the portable journal
+  under one approval for both swaps, including after an operator handoff.
+- During the second activation, verify both member bindings and the exact
+  shared allocation owner under both apply locks. Publish the promoted
+  member's final label against its observed Compute revision. Require fresh
+  locked ownership evidence for the resulting revision before unlock and
+  route reconciliation. At completion, verify the settled owner publication
+  without rewriting it. Publish the committed standby only if it has no alias.
+  Delete the owned temporary management IP only in ALLOCATED state and
+  with no assignment of any kind.
 - One logical-to-physical member binding drives apply/status/routes/recovery/destroy.
   A private project/gateway journal and registry retain exact operation receipts,
   candidates and checkpoints. Cloud transaction markers expose pending replacement.
@@ -8744,6 +8752,13 @@ or live evidence gaps explicitly rather than declaring them verified.
 
 #### Implementation Evidence
 
+The HA journal retains the original guarded package request metadata and
+worker source digest for each swap, with one validated repair history across
+both members. A resumed activation checks per-guest runtime release evidence
+even after mTLS finalization. A pending owner update waits for locked admission
+before replay. Temporary address deletion rechecks the exact resource and
+assignment at submission, including after an interrupted request.
+
 Replacement rechecks the actual primary group, candidate disk and addresses,
 the approved route consumers and the effective next hop. The portable
 journal retains route creation evidence across replay. A lost creation
@@ -8791,6 +8806,11 @@ trust admission. A CLI regression exercises the real fresh-host policy gate with
 an unavailable original laptop key; retained replacement passes that gate while
 genuinely absent members still require bootstrap authorization. This correction
 does not change replacement approval, STOPPED fencing or shared-allocation proof.
+
+Local regressions cover owner publication before unlock, recovery after
+finalization, locked revision drift, and submitted and unsent cloud intents.
+A separate operator directory recovers the package admission and cannot reset
+spent attempts or reuse the previous swap's reservation.
 
 Tests inject interruption at every journal phase and cover lost SDK receipts,
 request drift, default/explicit Security Groups, authority/route drift, passive

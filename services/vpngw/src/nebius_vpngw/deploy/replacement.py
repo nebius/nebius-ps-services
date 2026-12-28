@@ -17,10 +17,11 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
-from .operator_guest import finish_publication, publish, read_file
+from .operator_guest import LIMIT, finish_publication, publish, read_file
 from .operator_keys import protected_directory, safe_name
 
 SCHEMA = "nebius-vpngw.replacement.v1"
+HA_PACKAGE_HISTORY = "ha-package-recovery"
 STEPS = (
     "prepare",
     "verify-prepared",
@@ -166,7 +167,7 @@ def _checkpoint_extends(before: dict, after: dict) -> bool:
         return False
     for key, value in old["results"].items():
         later = new["results"].get(key)
-        if key == "ha-lifecycle":
+        if key in {"ha-lifecycle", HA_PACKAGE_HISTORY}:
             if (
                 not isinstance(later, list)
                 or not isinstance(value, list)
@@ -419,6 +420,10 @@ class Journal:
                 from .replacement_primaries import HISTORY, history
 
                 history(mapping, transaction["results"].get(HISTORY, []))
+                if restored.vm_ha and transaction["phase"] == "pending":
+                    from .replacement_recovery import ReplacementRecovery
+
+                    ReplacementRecovery.validate_history(self.root, transaction)
             except (KeyError, TypeError, AttributeError, ValueError) as error:
                 raise ValueError("Replacement checkpoint structure is invalid") from error
         if transaction and (
@@ -452,6 +457,8 @@ class Journal:
             "gid": os.getgid(),
             "mode": 0o600,
         }
+        if len(str(desired["content"]).encode()) > LIMIT:
+            raise RuntimeError("Replacement checkpoint exceeds the portable recovery size limit")
         publish(self.path, self._before, desired)
         self._before = desired
 
@@ -496,7 +503,12 @@ class Journal:
             "results": results,
             "operations": {},
         }
-        self.save()
+        if plan.vm_ha:
+            from .replacement_recovery import ReplacementRecovery
+
+            ReplacementRecovery(self).initialize()
+        else:
+            self.save()
 
     def import_bundle(
         self, path: Path, *, admit: Callable[[dict], None] = lambda _state: None
