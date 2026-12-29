@@ -302,7 +302,12 @@ stopped-pair upgrade, which interrupts VPN traffic on both members until
 activation completes, and the plan states why. If the freshly upgraded standby
 renders divergent generation digests, the transaction completes through the
 disclosed coordinated tail. Interrupted rolling transitions resume with their
-original artifact through the same `apply`. After the planned transfer, apply
+original artifact through the same `apply`. If the controller moved the
+shared address before the CLI recorded completion, retry with both retained
+VMs and the original journals. The address must be assigned to exactly one
+of the two recorded interfaces and its alias must agree. If the address is
+detached or ownership is ambiguous, wait for the controller to settle and
+check ownership before retrying. After the planned transfer, apply
 verifies the exact retained Compute identities, allocation owner and restored
 standby before refreshing revision-bound SSH authority with the existing host
 keys. Cloud discovery, identity checks and guest readiness share the restoration

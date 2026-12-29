@@ -2595,6 +2595,153 @@ def test_vm_ha_activation_resume_rebuilds_binding_without_provisioning(
     build_binding.assert_called_once()
 
 
+@pytest.mark.parametrize(
+    "case",
+    [
+        "original",
+        "transferred",
+        "foreign",
+        "other-nic",
+        "double-alias",
+        "detached",
+        "changed-disk",
+        "missing-marker",
+        "unverified",
+        "other-effect",
+        "racing-owner",
+        "old-other-nic",
+        "old-foreign",
+        "reverse",
+        "changed-allocation",
+        "extra-alias",
+        "wrong-standby",
+    ],
+)
+def test_rolling_transfer_resume_preserves_exact_owner_proof(tmp_path, case) -> None:
+    from nebius_vpngw import cli
+    from nebius_vpngw.deploy import rolling_upgrade as rolling
+    from nebius_vpngw.schema import VMHARuntimeBinding
+
+    credentials = _runtime_credentials()
+    manager = VMManager(project_id="project-1", region="eu-north1", vm_ha_credentials=credentials)
+    journal, current, _ = _install_vm_ha_activating_journal(
+        manager, tmp_path, pending_effect=rolling.transfer_effect("node-b")
+    )
+    tx = journal.state.transaction
+    assert tx is not None
+    runtime = VMHARuntimeBinding.derive_route_runtime_id(
+        "cluster", "shared-private", _route_targets()
+    )
+    bindings = dict(tx.resource_bindings)
+    bindings.update(credentials.resource_bindings())
+    bindings["route-runtime-id"] = runtime
+    bindings[rolling.ARTIFACT] = "a" * 64
+    if case == "old-other-nic":
+        bindings["shared-allocation-owner-nic"] = "eth1"
+    elif case == "old-foreign":
+        bindings["shared-allocation-owner-compute"] = "foreign"
+    elif case == "reverse":
+        bindings["shared-allocation-owner-compute"] = "compute-1"
+    previous, target = ("node-b", "node-a") if case == "reverse" else ("node-a", "node-b")
+    if case != "missing-marker":
+        bindings[rolling.AUTHORITY] = rolling.authority_value(
+            owner_node=previous,
+            standby_node=target,
+            artifact="a" * 64,
+            wire_capability="independent-heartbeat-v6",
+            mtls_identity="d" * 64,
+        )
+    done = [rolling.PREPARE, "stage-node-a", "stage-node-b"]
+    if case != "unverified":
+        done.extend(
+            rolling.leg_effect("standby", action, target)
+            for action in ("lock", "stop-writers", "install", "verify")
+        )
+    journal.state = replace(
+        journal.state,
+        route_runtime_id=runtime,
+        transaction=replace(
+            tx,
+            predecessor_sha256="7" * 64,
+            resource_bindings=tuple(sorted(bindings.items())),
+            completed_effects=tuple(sorted(done)),
+            pending_effect="stage-node-b"
+            if case == "other-effect"
+            else rolling.transfer_effect(previous if case == "wrong-standby" else target),
+        ),
+    )
+    initial = journal.state
+    if case not in {"original", "reverse"}:
+        current["shared_allocation"]["owner"]["compute_id"] = "compute-1"
+        current["shared_allocation"]["resource_revision"] = "8"
+        current["members"][0]["aliases"] = []
+        current["members"][1]["aliases"] = ["shared-private"]
+        current["members"][0]["compute_revision"] = "15"
+        current["members"][1]["compute_revision"] = "16"
+    if case == "foreign":
+        current["shared_allocation"]["owner"]["compute_id"] = "foreign"
+    elif case == "other-nic":
+        current["shared_allocation"]["owner"]["network_interface_name"] = "eth1"
+    elif case == "double-alias":
+        current["members"][0]["aliases"] = ["shared-private"]
+    elif case == "detached":
+        current["shared_allocation"]["owner"] = None
+    elif case == "changed-disk":
+        current["members"][1]["boot_disk_id"] = "another-disk"
+
+    elif case == "changed-allocation":
+        current["shared_allocation"]["allocation_id"] = "another-allocation"
+    elif case == "extra-alias":
+        current["members"][0]["aliases"] = ["foreign"]
+
+    accepted = case in {"original", "transferred", "racing-owner", "reverse"}
+    assert (
+        cli._vm_ha_observation_matches_bindings(
+            current,
+            bindings,
+            credential_bindings=credentials.resource_bindings(),
+            lifecycle=initial,
+        )
+        is accepted
+    )
+    owner = 0 if case in {"original", "racing-owner", "reverse"} else 1
+    allocation = observed.allocation(
+        id="shared-private",
+        family="ipv4_private",
+        state="ASSIGNED",
+        owner=(f"compute-{owner}", "eth0"),
+    )
+
+    def member(client, name):
+        index = int(name[-1])
+        return observed.instance(
+            id=f"compute-{index}",
+            name=name,
+            interfaces=(
+                observed.nic(
+                    allocation_id=f"primary-{index}",
+                    address=f"10.0.0.{10 + index}/32",
+                    aliases=("shared-private",) if index == owner else (),
+                ),
+            ),
+        )
+
+    with (
+        patch.object(manager, "observe_vm_ha_migration_state", return_value=current),
+        patch.object(manager, "_get_client", return_value=cloud_client()),
+        patch.object(manager, "get_ha_allocation", return_value=allocation),
+        patch.object(manager, "_get_ha_instance_by_name", side_effect=member),
+        patch.object(manager, "ensure_group", side_effect=AssertionError("no provisioning")),
+    ):
+        if accepted and case != "racing-owner":
+            result = manager.resume_vm_ha_activation(_ha_spec(), ["10.0.0.0/8"])
+            assert result.vm_ha_runtime_binding.shared_allocation_id == "shared-private"
+        else:
+            with pytest.raises(RuntimeError):
+                manager.resume_vm_ha_activation(_ha_spec(), ["10.0.0.0/8"])
+    assert journal.state == initial
+
+
 @pytest.mark.parametrize("preparation", ["valid", "missing", "invalid", "foreign-drift"])
 def test_vm_ha_activation_resume_reconciles_preparation_revision(tmp_path, preparation) -> None:
     vm_mgr = VMManager(project_id="project-1", region="eu-north1")

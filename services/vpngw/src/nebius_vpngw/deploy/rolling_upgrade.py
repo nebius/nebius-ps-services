@@ -11,11 +11,13 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
 from .apply_diagnostics import DiagnosticFailure, Failure
 from .vm_ha_lifecycle import (
+    VMHALifecycleMember,
     VMHALifecycleState,
     VMHALifecycleStatus,
     vm_ha_has_unsettled_replacement,
@@ -641,6 +643,79 @@ def validate_rolling_roles_refresh(
     if successor != expected:
         raise ValueError("rolling role refresh expanded its exact successor authority")
     return True
+
+
+def activation_bindings(
+    state: VMHALifecycleState,
+    observation: Mapping[str, object],
+    expected: dict[str, str],
+) -> tuple[dict[str, str], VMHALifecycleMember | None]:
+    """Project one exact owner for admission while a controller transfer is pending.
+
+    Do not persist this view. Only the rolling executor can verify the transfer
+    and append the successor owner to the lifecycle.
+    """
+    tx = state.transaction
+    if tx is None or not (tx.pending_effect or "").startswith("rolling-transfer-"):
+        return expected, None
+    record = validate_checkpoint(state)
+    standby = record["standby_node"]
+    if (
+        tx.pending_effect != transfer_effect(standby)
+        or tx.observation_guard is not None
+        or TAIL in dict(tx.resource_bindings)
+        or leg_effect("standby", "verify", standby) not in tx.completed_effects
+    ):
+        raise ValueError("Rolling transfer has no verified standby")
+    shared = observation.get("shared_allocation")
+    owner = shared.get("owner") if isinstance(shared, dict) else None
+    rows = observation.get("members")
+    if (
+        not isinstance(shared, dict)
+        or shared.get("present") is not True
+        or shared.get("allocation_id") != state.allocation_id
+        or expected.get("shared-allocation-id") != state.allocation_id
+        or not isinstance(owner, dict)
+        or not isinstance(rows, list)
+        or len(rows) != 2
+    ):
+        raise ValueError("Rolling transfer requires an assigned shared allocation")
+    members = {m.instance_name: m for m in state.members}
+    previous = (
+        expected.get("shared-allocation-owner-compute"),
+        expected.get("shared-allocation-owner-nic"),
+    )
+    if previous not in {(m.compute_id, m.network_interface_name) for m in members.values()}:
+        raise ValueError("Rolling transfer has no retained predecessor")
+    selected = None
+    for row in rows:
+        if not isinstance(row, dict) or row.get("present") is not True:
+            raise ValueError("Rolling transfer requires both retained members")
+        member = members.pop(str(row.get("instance_name")), None)
+        if (
+            member is None
+            or row.get("compute_id") != member.compute_id
+            or row.get("network_interface_name") != member.network_interface_name
+        ):
+            raise ValueError("Rolling transfer member identity changed")
+        aliases = set(member.alias_allocation_ids) - {state.allocation_id}
+        if owner.get("compute_id") == member.compute_id:
+            if (
+                selected is not None
+                or owner.get("network_interface_name") != member.network_interface_name
+            ):
+                raise ValueError("Rolling transfer owner NIC changed")
+            selected = member
+            aliases.add(state.allocation_id)
+        if row.get("aliases") != sorted(aliases):
+            raise ValueError("Rolling transfer alias ownership is inconsistent")
+    if selected is None:
+        raise ValueError("Rolling transfer owner is outside the retained pair")
+    return {
+        **expected,
+        "shared-allocation-owner-compute": selected.compute_id,
+        "shared-allocation-owner-nic": selected.network_interface_name,
+    }, selected
 
 
 def rolling_drift_window(state: VMHALifecycleState) -> bool:

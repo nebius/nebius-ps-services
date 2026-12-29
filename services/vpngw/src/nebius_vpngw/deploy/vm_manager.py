@@ -1302,9 +1302,15 @@ class VMManager:
         observed_bindings = self._observation_resource_bindings(before)
         if self._vm_ha_credentials is not None:
             observed_bindings.update(self._vm_ha_credentials.resource_bindings())
-        for key, value in vm_ha_effective_resource_bindings(
-            dict(transaction.resource_bindings)
-        ).items():
+        from .rolling_upgrade import activation_bindings
+
+        try:
+            expected, rolling_owner = activation_bindings(
+                state, before, vm_ha_effective_resource_bindings(dict(transaction.resource_bindings))
+            )
+        except ValueError as error:
+            raise RuntimeError("VM-HA rolling transfer ownership is unverified") from error
+        for key, value in expected.items():
             if key == "route-runtime-id" or partial_tables and key == "route-targets-digest":
                 continue
             if observed_bindings.get(key) != value:
@@ -1313,7 +1319,7 @@ class VMManager:
         client = self._get_client()
         if client is None:
             raise RuntimeError("VM-HA activation resume requires the Nebius SDK")
-        binding = self._build_vm_ha_runtime_binding(client, spec)
+        binding = self._build_vm_ha_runtime_binding(client, spec, rolling_owner=rolling_owner)
         if (
             binding.cluster_id != state.cluster_id
             or binding.shared_allocation_id != state.allocation_id
@@ -1706,6 +1712,8 @@ class VMManager:
         self,
         client: CloudServices,
         spec: GatewayGroupSpec,
+        *,
+        rolling_owner: VMHALifecycleMember | None = None,
     ) -> VMHARuntimeBinding:
         vm_ha = spec.vm_ha
         allocation_id = self._vm_ha_shared_allocation_id
@@ -1780,7 +1788,12 @@ class VMManager:
             active.compute_id,
             active.network_interface_name,
         )
-        if allocation_owner != configured_active_owner and (
+        if rolling_owner is not None:
+            if allocation_owner != AllocationOwner(
+                rolling_owner.compute_id, rolling_owner.network_interface_name
+            ):
+                raise RuntimeError("VM-HA rolling owner changed during runtime binding")
+        elif allocation_owner != configured_active_owner and (
             allocation_owner is None
             or not self._is_retained_vm_ha_owner(allocation_id, allocation_owner)
         ):

@@ -16522,6 +16522,14 @@ An incomplete pair deployment binds its manifest identity, operator profiles
 and exact wheel digest. A mismatch reports `pair-resume-conflict` before
 regional work. Keep the original pair and regional journals for resume.
 
+When a verified standby transfer is pending, planning and activation use
+the same ownership check. Bind both retained Compute and NIC identities
+and the original shared allocation. Require one matching assignment and
+exact aliases on both members. Recheck the selected interface against the
+live assignment during runtime binding. This temporary view does not change
+the durable owner. Only the rolling executor can record the new owner after
+verifying transfer completion.
+
 Before a new HA provisioning mutation, compare the live observation with
 the saved checkpoint. If no effect is pending and the existing preparation
 and resume checks cannot explain the difference, stop at `reconcile-compute`

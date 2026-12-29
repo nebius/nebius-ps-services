@@ -13,6 +13,8 @@ All notable changes to this project are tracked here. This changelog follows
 
 ### Fixed
 
+- Resume an interrupted rolling HA transfer when the verified standby has
+  taken ownership. Reject an unassigned address or inconsistent NIC aliases.
 - Explain how to resume an interrupted pair when the manifest, operator
   profiles or agent wheel differ from the saved deployment.
 - Reject a changed operation ID during polling without raising the same

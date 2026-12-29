@@ -1484,20 +1484,9 @@ def _vm_ha_observation_matches_bindings(
         from .deploy import rolling_upgrade
 
         try:
-            rolling_record = rolling_upgrade.authority(lifecycle)
+            expected, _ = rolling_upgrade.activation_bindings(lifecycle, observation, expected)
         except ValueError:
-            rolling_record = None
-        if rolling_record is not None and lifecycle.transaction.pending_effect == (
-            rolling_upgrade.transfer_effect(rolling_record["standby_node"])
-        ):
-            # The controller owns the cutover window: until the transfer effect
-            # completes and mints the rolling owner bindings, the observed owner
-            # may legitimately be either member.
-            expected = {
-                key: value
-                for key, value in expected.items()
-                if key not in {"shared-allocation-owner-compute", "shared-allocation-owner-nic"}
-            }
+            return False
     return all(
         vm_ha_resource_binding_matches_observation(
             key,
