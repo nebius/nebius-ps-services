@@ -16361,14 +16361,15 @@ def test_route_and_operator_help_mentions_multi_connection_behavior() -> None:
     assert "--swap-route-table" in option_help_by_name["yes"]
 
     assert "multi-connection topologies" in failover_help
-    assert "Eligible alternative tunnel on the current gateway owner (Static/BGP)" in failover_help
+    assert "BGP accepts the preferred or backup path" in failover_help
+    assert "Omit for the sole alternative" in failover_help
     failback_help = failback_command.params[0].help or ""
     assert "Configured preferred tunnel on the current gateway owner (Static/BGP)" in failback_help
     assert "The backup can carry traffic" in failback_command.help
     for command in (failover_command, failback_command):
         assert "Required when selection is ambiguous" in command.params[0].help
         command_help = command.help or ""
-        assert "HA owner (Static/BGP)" in command_help
+        assert "HA owner" in command_help
         assert "Single-VM gateway (Static/BGP)" in command_help
     assert "only the owning gateway VM" in restart_help
     normalized_restart_command_help = " ".join((restart_command.help or "").split())
@@ -17340,8 +17341,10 @@ def test_failover_accepts_enum_routing_modes(tmp_path: Path) -> None:
     assert "--ordinary-tunnel-status" in recorded_cmds[1][-1]
 
 
+@pytest.mark.parametrize("supported", [True, False])
 def test_failover_targets_selected_passive_tunnel_instance_in_multivm_config(
     tmp_path: Path,
+    supported: bool,
 ) -> None:
     config_path = tmp_path / "failover-multivm.config.yaml"
     config_path.write_text("version: 1\n", encoding="utf-8")
@@ -17436,6 +17439,9 @@ def test_failover_targets_selected_passive_tunnel_instance_in_multivm_config(
 
     def fake_run(cmd, capture_output, text, timeout, check=False):
         recorded_cmds.append(cmd)
+        if cmd[-1].endswith("--agent-capabilities"):
+            features = ["exclusive-bgp-selection-v1"] if supported else []
+            return SimpleNamespace(returncode=0, stdout=json.dumps({"features": features}))
         phase = "activate" if "--ordinary-tunnel-request" in cmd[-1] else "succeeded"
         return SimpleNamespace(
             returncode=0,
@@ -17466,11 +17472,16 @@ def test_failover_targets_selected_passive_tunnel_instance_in_multivm_config(
             ],
         )
 
+    assert "--agent-capabilities" in recorded_cmds[0][-1]
+    if not supported:
+        assert result.exit_code != 0 and "exclusive BGP capability" in result.stdout
+        assert len(recorded_cmds) == 1
+        return
     assert result.exit_code == 0, result.stdout
     assert "Tunnel failover verified" in result.stdout
     assert all("203.0.113.20" in cmd[-2] for cmd in recorded_cmds)
-    assert "--ordinary-tunnel-request" in recorded_cmds[0][-1]
-    assert "--ordinary-tunnel-status" in recorded_cmds[1][-1]
+    assert "--ordinary-tunnel-request" in recorded_cmds[1][-1]
+    assert "--ordinary-tunnel-status" in recorded_cmds[2][-1]
 
 
 def test_failback_accepts_enum_routing_modes(tmp_path: Path) -> None:

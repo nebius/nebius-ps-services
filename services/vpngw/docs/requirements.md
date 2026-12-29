@@ -197,6 +197,8 @@ Replace the four flat failover/failback entry points with the canonical resource
 
 - Root help exposes exactly one `failover` group and one `failback` group in their established workflow position; each group exposes `vm` before `tunnel`, and the old four paths are absent.
 - The `vm` leaves invoke the unchanged planned VM-HA preparation and operator-request paths, including former-owner `Stopped`, candidate allocation ownership, route reconciliation, forwarding, generation, apply-lock, and readiness gates.
+- For BGP the supplied failover name identifies the exclusive path to keep,
+  including the configured preferred path. REQ-025 owns selection and proof.
 - The `tunnel` leaves retain the optional tunnel-name argument, `--local-config-file`/`-c`, automatic single-tunnel selection, multi-tunnel diagnostics, and existing tunnel failover/failback execution behavior. Runtime guidance names the new resource-scoped syntax.
 - One path-aware example registry owns root, group, and leaf help ordering and examples. Recursive tests prove registry/tree parity, deterministic ordering, successful help rendering, nested callback routing, and parse-time zero-effect rejection of removed and incomplete paths.
 - README and the Unreleased changelog provide the exact old-to-new migration mapping and do not imply any compatibility alias.
@@ -3273,6 +3275,18 @@ roles. VM ownership failback remains separate from tunnel failback.
   existing selection records, authority checks and deadlines across retries and
   restart. Require two consecutive fresh observations and report actual forwarding
   separately from configured preference. Timeout recovery cannot certify success.
+- A named BGP failover can select the configured preferred or any eligible
+  alternative tunnel on the forwarding gateway. Verify live encrypted health
+  and received coverage before selection, including currently admitted dynamic
+  destinations. Withdraw permitted exports from the other paths on that
+  connection and preserve sessions, filters, member offsets and unrelated
+  routes. An unnamed request still requires one eligible alternative.
+- Repeating a named exclusive selection must prove the current target, installed
+  policy, actual exports and encrypted forwarding twice without a reload or SA
+  restart. Pending retries resolve against the paths at admission and preserve
+  the deadline. A completed unnamed retry must not toggle the selection, even
+  if the initial request named the target. Reject named BGP selection unless
+  the installed package and running selector support it.
 - Existing failover tunnel/failback tunnel commands resolve the actual owner, reject
   standby targets and require names when ambiguous. Selection survives restart and
   unchanged apply/package refresh; authoritative owner or semantic config change

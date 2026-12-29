@@ -11,6 +11,13 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+### Added
+
+- Select the preferred or backup BGP tunnel explicitly with `failover tunnel`
+  on Single-VM and VM-HA gateways. Other paths on that connection retain
+  their sessions and stop advertising local prefixes. Repeating a named
+  selection verifies the live routes and policy without reloading FRR.
+
 ## [nebius-vpngw-v0.9.3] - 2026-12-28
 
 ### Fixed

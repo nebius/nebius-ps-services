@@ -84,7 +84,7 @@ def test_resource_scoped_transfer_help_smoke(arguments: tuple[str, ...]) -> None
     ("arguments", "routing_contract"),
     (
         (("restart-tunnel", "--help"), "matching BGP neighbor when the tunnel uses BGP"),
-        (("failover", "tunnel", "--help"), "HA owner (Static/BGP)"),
+        (("failover", "tunnel", "--help"), "Single-VM gateway (Static/BGP)"),
         (("failback", "tunnel", "--help"), "HA owner (Static/BGP)"),
     ),
 )
@@ -102,10 +102,9 @@ def test_tunnel_operator_help_identifies_supported_routing_modes(
         assert "Single-VM" in normalized_output
         assert "Required when selection is ambiguous" in normalized_output
         if arguments[0] == "failover":
-            assert (
-                "Eligible alternative tunnel on the current gateway owner (Static/BGP)"
-                in normalized_output
-            )
+            assert "BGP accepts the preferred or backup path" in normalized_output
+            assert "Static requires an alternative" in normalized_output
+            assert "BGP withdraws local advertisements" in normalized_output
         else:
             assert (
                 "Configured preferred tunnel on the current gateway owner (Static/BGP)"

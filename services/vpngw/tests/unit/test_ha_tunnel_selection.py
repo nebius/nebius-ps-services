@@ -102,7 +102,7 @@ class Effects:
     def active(self, authority):
         return self.revalidate(authority)
 
-    def candidate(self, policy, target):
+    def candidate(self, policy, target, *, require_destinations=False):
         return self.health[target]
 
     def probe_preferred(self, policy, target, authority):
@@ -397,7 +397,7 @@ def test_manual_bgp_selection_requires_received_coverage_before_suspension(tmp_p
     effects = Effects()
     selector = TunnelController(config("bgp"), tmp_path / "state.json", effects)
     selector.bind(AUTH)
-    effects.candidate = lambda policy, target: coverage
+    effects.candidate = lambda policy, target, *, require_destinations=False: coverage
     with pytest.raises(RuntimeError, match="coverage"):
         selector.request("failover", "backup", AUTH, 100)
     assert selector.state["operation"] is None

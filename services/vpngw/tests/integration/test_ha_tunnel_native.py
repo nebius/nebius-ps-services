@@ -605,6 +605,12 @@ def native_paths(tmp_path, request):
             )
             peer["_fixture_remote_ts"].append(tunnel["inner_cidr"])
         configs.append(peer)
+    if request.param == "bgp-dynamic":
+        # Keep the peer's advertised network. Start the gateway without a
+        # configured filter so the live FRR policy matches dynamic intent.
+        site = next(c for c in gateway["connections"] if c["name"] == "site")
+        site["remote_prefixes"] = None
+        site["bgp"]["remote_prefixes"] = None
     if request.param == "static-single":
         # Retain the unused peer namespace but give the gateway exactly one
         # connection. Scoped suspension must also work with no other loaded
@@ -1123,18 +1129,20 @@ def test_enforced_table_frr_capability(native_paths):
     wait_until(lambda: len(defaults()) == 1)
 
 
-@pytest.mark.parametrize("native_paths", ["bgp"], indirect=True)
+@pytest.mark.parametrize("native_paths", ["bgp-dynamic"], indirect=True)
 def test_unspecified_bgp_coverage_preserves_native_paths_and_selects_learned_route(native_paths):
     gateway, peer, _ = native_paths[0]
-    cfg = yaml.safe_load(gateway.config.read_text())
-    connection = next(c for c in cfg["connections"] if c["name"] == "site")
-    connection["remote_prefixes"] = None
-    connection.setdefault("bgp", {})["remote_prefixes"] = None
-    gateway.config.write_text(yaml.safe_dump(cfg))
     before = identities(gateway)
     assert {"preferred", "backup", "unrelated"}.issubset(before)
     assert json.loads(drive(gateway, "tick")) == {}
     assert json.loads(drive(gateway, "reconcile")) == {}
+    # A learned route is not usable until destination protection has admitted
+    # it. Model the route reconciler explicitly in this selector fixture.
+    with pytest.raises(AssertionError, match="destination coverage is not proven"):
+        drive(gateway, "failover")
+    assert json.loads(drive(gateway, "tick")) == {}
+    assert identities(gateway) == before
+    assert drive(gateway, "protect-learned") == "learned-destination-protected"
     outcome = json.loads(drive(gateway, "failover"))
     assert outcome["phase"] == "succeeded"
     assert outcome["selected"] == {"site": "backup"}
@@ -1230,6 +1238,72 @@ def test_static_switch_tolerates_sa_disappearing_during_authority_recheck(native
     assert outcome == {"selected": {"site": "backup"}, "result": "verified", "phase": "succeeded"}
     assert set(identities(gateway)) == {"backup"}
     assert drive(gateway, "health") == "healthy"
+
+
+def bgp_session_counters(node):
+    summary = json.loads(node.command("vtysh", "-c", "show bgp summary json").stdout)
+    peers = summary["ipv4Unicast"]["peers"]
+    assert len(peers) == 2
+    assert all(p["state"] == "Established" for p in peers.values())
+    return {ip: (p["connectionsEstablished"], p["connectionsDropped"]) for ip, p in peers.items()}
+
+
+def peer_meds(peer):
+    """Read the peer's accepted paths, independently of the gateway's export checks."""
+    result = []
+    for index in (1, 2):
+        query = f"show bgp ipv4 unicast neighbors 169.254.{index}.1 routes json"
+        response = json.loads(peer.command("vtysh", "-c", query).stdout)
+        paths = response["routes"].get("10.200.1.1/32", [])
+        result.append(paths[0]["metric"] if paths else None)
+    return tuple(result)
+
+
+@pytest.mark.parametrize("native_paths", ["bgp", "bgp-no-advertise"], indirect=True)
+@pytest.mark.parametrize("ordinary", [False, True], ids=["ha", "single"])
+def test_native_exclusive_bgp_selection_and_repeat(native_paths, ordinary):
+    nodes, _, advertise = native_paths
+    gateway, peer, _ = nodes
+    if ordinary:
+        cfg = yaml.safe_load(gateway.config.read_text())
+        del cfg["vm_ha"]
+        gateway.config.write_text(yaml.safe_dump(cfg))
+    before = identities(gateway)
+    sessions = bgp_session_counters(gateway)
+    assert {"preferred", "backup", "unrelated"}.issubset(before)
+    normal = (0, 100) if advertise else (None, None)
+    wait_until(lambda: peer_meds(peer) == normal)
+    for command, target, meds, device in [
+        ("failover", "preferred", (0, None), "xfrm0"),
+        ("failover", "preferred", (0, None), "xfrm0"),
+        ("failover", "backup", (None, 0), "xfrm1"),
+        ("failover", "backup", (None, 0), "xfrm1"),
+        ("failback", "preferred", normal, "xfrm0"),
+    ]:
+        result = json.loads(drive(gateway, command, target))
+        assert result["result"] == "verified" and result["phase"] == "succeeded"
+        assert result["selected"] == ({"site": target} if command == "failover" else {})
+        expected = meds if advertise else (None, None)
+        wait_until(lambda expected=expected: peer_meds(peer) == expected)
+        routes = json.loads(gateway.command("ip", "-j", "-4", "route", "get", peer.address).stdout)
+        assert routes[0]["dev"] == device
+        assert bgp_session_counters(gateway) == sessions
+        assert identities(gateway) == before
+        if advertise:
+            for source, dest in [(gateway, peer), (peer, gateway)]:
+                source.command(
+                    "ping",
+                    "-n",
+                    "-c",
+                    "3",
+                    "-i",
+                    "0.2",
+                    "-W",
+                    "1",
+                    "-I",
+                    source.address,
+                    dest.address,
+                )
 
 
 def test_native_manual_switch_preserves_unrelated_connection_and_reconciliation(native_paths):

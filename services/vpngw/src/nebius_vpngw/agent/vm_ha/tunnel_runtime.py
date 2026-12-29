@@ -728,7 +728,9 @@ class NativeTunnelEffects(Generic[AuthorityT]):
             if descriptor is not None:
                 os.close(descriptor)
 
-    def candidate(self, policy: ConnectionPolicy, target: str) -> Health:
+    def candidate(
+        self, policy: ConnectionPolicy, target: str, *, require_destinations: bool = False
+    ) -> Health:
         """Prove usable received coverage without requiring active exports/routes."""
         health = self._path_health(policy, target, selected=False)
         if health is not Health.HEALTHY:
@@ -736,11 +738,12 @@ class NativeTunnelEffects(Generic[AuthorityT]):
         peer = next(p.peer for p in policy.paths if p.name == target)
         try:
             received = self._received_prefixes(peer)
-            return (
-                Health.HEALTHY
-                if self._observed_policy(policy).destinations.issubset(received)
-                else Health.DOWN
-            )
+            required = self._observed_policy(policy).destinations
+            # Admission needs positive coverage. Fenced recovery of an existing
+            # override permits confirmed withdrawal of every optional route.
+            if require_destinations and not required:
+                return Health.UNKNOWN
+            return Health.HEALTHY if required.issubset(received) else Health.DOWN
         except (RuntimeError, ValueError, TypeError, KeyError):
             return Health.UNKNOWN
 
@@ -1269,16 +1272,20 @@ class NativeTunnelEffects(Generic[AuthorityT]):
             if (
                 operation is not None
                 and operation["connection"] == policy.name
-                and operation["requested_verb"] == "failback"
+                and operation["requested_verb"] in {"failover", "failback"}
                 and operation["phase"] in {"verify", "verify-unchanged"}
             ):
                 # Empty dynamic inventory cannot prove connectivity. An expired
                 # operation may still clean up, but cannot become successful.
-                if operation["verb"] == "failback" and not policy.destinations:
+                if operation["verb"] != "release" and not policy.destinations:
                     return Health.UNKNOWN
                 # A reload acknowledgement cannot prove installation, especially
                 # on a down peer where there is no live export to inspect.
-                if policy.name in state["selected"]:
+                expected_target = operation["target"] if operation["verb"] == "failover" else None
+                if (
+                    target != expected_target
+                    or state["selected"].get(policy.name) != expected_target
+                ):
                     return Health.DOWN
                 installed_policy = self._expected_route_policy(policy, state)
                 if self._running_route_policy(policy) != installed_policy:

@@ -163,6 +163,7 @@ from .deploy.vm_ha_prehost import (
     validate_retained_route_scope,
 )
 from .deploy.vm_manager import PublicAllocationCandidate, VMManager
+from .ha_tunnel_policy import named_bgp_failover
 from .ingress_policy import IngressCapabilityError, IngressPolicyError
 from .nebius_auth import error_chain_has_cli_authentication_failure
 from .nebius_pagination import collect_nebius_pages, nebius_resource_id
@@ -20162,6 +20163,20 @@ def restart_tunnel(
         raise typer.Exit(code=1) from e
 
 
+def _installed_tunnel_capabilities(prefix: list[str]) -> frozenset[str]:
+    probe = subprocess.run(
+        prefix + ["sudo /usr/bin/python3 -m nebius_vpngw.agent.main --agent-capabilities"],
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=False,
+    )
+    features = json.loads(probe.stdout).get("features") if not probe.returncode else None
+    if not isinstance(features, list) or not all(isinstance(item, str) for item in features):
+        raise RuntimeError("installed tunnel capability is unavailable; complete supported apply")
+    return frozenset(features)
+
+
 def _ordinary_tunnel_command(
     local_cfg: dict, plan: ResolvedDeploymentPlan, verb: str, target: str | None
 ) -> None:
@@ -20198,6 +20213,11 @@ def _ordinary_tunnel_command(
         ssh_policy=policy,
         hostname=instance.hostname,
     ) + [f"{username}@{instance.external_ip}"]
+    if named_bgp_failover(yaml.safe_load(instance.config_yaml), verb, target):
+        from .agent.vm_ha.tunnels import EXCLUSIVE_BGP_CAPABILITY
+
+        if EXCLUSIVE_BGP_CAPABILITY not in _installed_tunnel_capabilities(prefix):
+            raise RuntimeError("installed gateway lacks exclusive BGP capability; run apply")
     payload = base64.b64encode(
         json.dumps(
             {
@@ -20268,7 +20288,7 @@ def _ha_tunnel_command(config_path: Path, verb: str, target: str | None) -> None
     """Submit to the exact owner; the CLI never writes routing or VM ownership."""
     import base64
 
-    from .agent.vm_ha.tunnels import CAPABILITY, SCHEMA
+    from .agent.vm_ha.tunnels import CAPABILITY, EXCLUSIVE_BGP_CAPABILITY, SCHEMA
 
     inspected = _inspect_vm_ha_command_status(config_path, require_resolved_config=True)
     with VMHAApplyLock(project_id=inspected.project_id, gateway_name=inspected.gateway_name):
@@ -20292,6 +20312,7 @@ def _ha_tunnel_command(config_path: Path, verb: str, target: str | None) -> None
         ):
             raise RuntimeError("HA lifecycle operation is outstanding")
         commands: dict[str, list[str]] = {}
+        exclusive_supported = True
         owner = None
         for member in snapshot.members:
             record = member.record
@@ -20309,14 +20330,12 @@ def _ha_tunnel_command(config_path: Path, verb: str, target: str | None) -> None
             prefix = _status_ssh_target_command(
                 inspected.ssh_context, hostname=member.name, target=inspected.targets[member.name]
             )
-            probe = subprocess.run(
-                prefix + ["sudo /usr/bin/python3 -m nebius_vpngw.agent.main --agent-capabilities"],
-                capture_output=True,
-                text=True,
-                timeout=15,
-                check=False,
+            installed = _installed_tunnel_capabilities(prefix)
+            exclusive_supported &= (
+                EXCLUSIVE_BGP_CAPABILITY in installed
+                and EXCLUSIVE_BGP_CAPABILITY in record["controller_capabilities"]
             )
-            if probe.returncode or CAPABILITY not in json.loads(probe.stdout).get("features", []):
+            if CAPABILITY not in installed:
                 raise RuntimeError(
                     "installed HA package lacks tunnel capability; complete supported apply"
                 )
@@ -20335,6 +20354,10 @@ def _ha_tunnel_command(config_path: Path, verb: str, target: str | None) -> None
             tunnel["name"] for connection in cfg["connections"] for tunnel in connection["tunnels"]
         }:
             raise ValueError("tunnel target is not on the current owner VM")
+        if named_bgp_failover(cfg, verb, target) and not exclusive_supported:
+            raise RuntimeError(
+                "both HA members need exclusive BGP capability; complete supported apply"
+            )
         record = owner.record
         route = record.get("route_reconciliation")
         if not isinstance(route, dict) or type(route.get("ownership_incarnation")) is not int:
@@ -20426,7 +20449,8 @@ def tunnel_failover(
     tunnel_name: str | None = typer.Argument(
         None,
         help=(
-            "Eligible alternative tunnel on the current gateway owner (Static/BGP). "
+            "Target to keep exclusively on the current gateway. BGP accepts the preferred "
+            "or backup path. Static requires an alternative. Omit for the sole alternative. "
             "Required when selection is ambiguous, as in many multi-connection topologies."
         ),
     ),
@@ -20438,7 +20462,11 @@ def tunnel_failover(
         show_default="nebius-vpngw.config.yaml in current directory",
     ),
 ) -> None:
-    """Fail over a tunnel on the HA owner (Static/BGP), or on a Single-VM gateway (Static/BGP)."""
+    """Exclusively select a tunnel on the HA owner or a Single-VM gateway (Static/BGP).
+
+    BGP withdraws local advertisements on the other tunnels of that connection
+    while preserving their sessions. Use failback tunnel to restore normal policy.
+    """
     try:
         config_path = _resolve_local_config(
             local_config_file, create_if_missing=False, exit_after_create=False

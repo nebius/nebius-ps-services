@@ -271,6 +271,28 @@ def test_ordinary_restart_discards_pending_bgp_sample_credit(tmp_path, monkeypat
     def request(verb, target):
         return runtime.step({"verb": verb, "target": target, "config_sha256": sha})
 
+    import os
+
+    invocation = "a" * 32
+    monkeypatch.setenv("INVOCATION_ID", invocation)
+    service = {"ActiveState": "active", "InvocationID": invocation, "MainPID": str(os.getpid())}
+
+    def service_state(args, *, timeout):
+        assert args[:3] == ["systemctl", "show", "nebius-vpngw-agent.service"]
+        return subprocess.CompletedProcess(
+            args, 0, "\n".join(f"{k}={v}" for k, v in service.items())
+        )
+
+    monkeypatch.setattr(operations, "bounded", service_state)
+    with pytest.raises(RuntimeError, match="capability"):
+        request("failover", "backup")
+    runtime.step()
+    for key, invalid in (("InvocationID", "b" * 32), ("MainPID", "0"), ("ActiveState", "inactive")):
+        with monkeypatch.context() as patch:
+            patch.setitem(service, key, invalid)
+            with pytest.raises(RuntimeError, match="capability"):
+                request("failover", "backup")
+    assert read_state(state / "tunnel-selection.json")["operation"] is None
     request("failover", "backup")
     for _ in range(4):
         runtime.step()

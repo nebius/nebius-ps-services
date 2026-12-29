@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import math
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from copy import deepcopy
 from dataclasses import asdict, dataclass, replace
 from enum import Enum
@@ -24,6 +24,7 @@ from .models import canonical_json
 from .store import CorruptStateError, _envelope, _unwrap, atomic_write_json
 
 CAPABILITY = "connection-tunnel-selection-v1"
+EXCLUSIVE_BGP_CAPABILITY = "exclusive-bgp-selection-v1"
 STATE_NAME = "tunnel-selection.json"
 SCHEMA = "nebius-vpngw/ha-tunnel-selection-v1"
 STATIC_VERIFICATION_SECONDS = 29
@@ -99,7 +100,9 @@ def _authority(value: dict[str, Any]) -> TunnelAuthority:
 class TunnelEffects(Protocol[EffectAuthorityT]):
     def revalidate(self, authority: EffectAuthorityT) -> bool: ...
     def active(self, authority: EffectAuthorityT) -> bool: ...
-    def candidate(self, policy: ConnectionPolicy, target: str) -> Health: ...
+    def candidate(
+        self, policy: ConnectionPolicy, target: str, *, require_destinations: bool = False
+    ) -> Health: ...
     def observe(self, policy: ConnectionPolicy, target: str, *, selected: bool) -> Health: ...
     def suspend(self, policy: ConnectionPolicy, authority: EffectAuthorityT) -> None: ...
     def activate(
@@ -246,15 +249,47 @@ def effective_config(
     return effective
 
 
-def matches_pending_target(
-    operation: dict[str, Any], target: str | None, policies: Iterable[ConnectionPolicy]
+def _request_targets(
+    policies: Iterable[ConnectionPolicy],
+    verb: str,
+    target: str | None,
+    selected: Mapping[str, str],
+) -> list[tuple[ConnectionPolicy, str]]:
+    """An explicit BGP name identifies the path to retain, even when preferred."""
+    candidates: list[tuple[ConnectionPolicy, str]] = []
+    for policy in policies:
+        if not policy.eligible:
+            continue
+        if verb == "failback":
+            names = [policy.preferred]
+        elif policy.mode == "bgp" and target is not None:
+            names = [path.name for path in policy.paths]
+        else:
+            current = selected.get(policy.name, policy.preferred)
+            names = [path.name for path in policy.paths if path.name != current]
+        candidates.extend((policy, name) for name in names if target is None or name == target)
+    return candidates
+
+
+def accept_pending_target(
+    state: dict[str, Any], path: Path, target: str | None, policies: Iterable[ConnectionPolicy]
 ) -> bool:
-    """An omitted failback name must still resolve to one eligible connection."""
+    """Resolve retries under the writer lock against the original choices."""
+    operation = state["operation"]
     if target is not None:
         return operation["target"] == target
-    if operation["requested_verb"] != "failback":
+    if operation["requested_target"] is None:
         return True
-    return [p.preferred for p in policies if p.eligible] == [operation["target"]]
+    previous = {operation["connection"]: operation["previous"]}
+    choices = _request_targets(policies, operation["requested_verb"], None, previous)
+    if len(choices) != 1 or choices[0][1] != operation["target"]:
+        return False
+    if operation["requested_verb"] == "failover" and choices[0][0].mode == "bgp":
+        # Retain the resolved target. The accepted unnamed request must still
+        # deduplicate after activation, when the opposite path is eligible.
+        operation["requested_target"] = None
+        atomic_write_json(path, _envelope(state))
+    return True
 
 
 class TunnelController(Generic[AuthorityT]):
@@ -424,37 +459,35 @@ class TunnelController(Generic[AuthorityT]):
         self.bind(authority)
         pending = self.state["operation"]
         if self._pending():
-            if pending["requested_verb"] == verb and matches_pending_target(
-                pending, target, self.policies.values()
+            if pending["requested_verb"] == verb and accept_pending_target(
+                self.state, self.path, target, self.policies.values()
             ):
                 return str(pending["id"])
             raise RuntimeError("another HA tunnel operation is outstanding")
-        candidates = [
-            (p, name)
-            for p in self.policies.values()
-            if p.eligible
-            for name in (
-                [p.preferred]
-                if verb == "failback"
-                else [
-                    x.name
-                    for x in p.paths
-                    if x.name != self.state["selected"].get(p.name, p.preferred)
-                ]
-            )
-            if target is None or target == name
-        ]
+        # HA deduplicates completed unnamed requests in the mailbox. Ordinary
+        # requests come directly to this writer and must not toggle on retry.
+        if (
+            verb == "failover"
+            and target is None
+            and pending is not None
+            and pending["phase"] == "succeeded"
+            and pending["requested_verb"] == verb
+            and pending["requested_target"] is None
+            and self.policies[pending["connection"]].mode == "bgp"
+            and self.state["selected"].get(pending["connection"]) == pending["target"]
+        ):
+            return str(pending["id"])
+        candidates = _request_targets(self.policies.values(), verb, target, self.state["selected"])
         if len(candidates) != 1:
             raise ValueError(
                 "name one eligible tunnel on the current owner; selection is unavailable or ambiguous"
             )
         policy, resolved = candidates[0]
-        unchanged = verb == "failback" and (
-            policy.mode == "static"
-            and self.state["selected"].get(policy.name, policy.preferred) == resolved
-            or policy.mode == "bgp"
-            and policy.name not in self.state["selected"]
-        )
+        selected = self.state["selected"].get(policy.name)
+        if policy.mode == "bgp":
+            unchanged = selected is None if verb == "failback" else selected == resolved
+        else:
+            unchanged = verb == "failback" and (selected or policy.preferred) == resolved
         episode = self.state["episode"]
         if (
             not unchanged
@@ -472,7 +505,10 @@ class TunnelController(Generic[AuthorityT]):
                 raise RuntimeError("manual BGP target health is not proven")
             # A warm standby can establish IPsec and BGP without advertising
             # any destinations. Keep the current policy until imports are proven.
-            if self.effects.candidate(policy, resolved) is not Health.HEALTHY:
+            if (
+                self.effects.candidate(policy, resolved, require_destinations=True)
+                is not Health.HEALTHY
+            ):
                 raise RuntimeError("manual BGP target destination coverage is not proven")
         self._begin(
             policy,
@@ -1031,7 +1067,10 @@ class TunnelController(Generic[AuthorityT]):
             # renew recovery authority, reload policy, or restart native SAs.
             try:
                 observed = (
-                    self.effects.verify(policy, None if policy.mode == "bgp" else op["target"])
+                    self.effects.verify(
+                        policy,
+                        None if policy.mode == "bgp" and op["verb"] == "failback" else op["target"],
+                    )
                     if self.effects.active(authority)
                     else Health.UNKNOWN
                 )
