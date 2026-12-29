@@ -135,6 +135,10 @@ class ApprovalMismatch(DiagnosticFailure):
     first = Failure("approval", "approval-mismatch")
 
 
+class PairResumeConflict(DiagnosticFailure):
+    first = Failure("pair-admission", "pair-resume-conflict")
+
+
 class RegionalFailure(DiagnosticFailure):
     """A regional child failed; carry only its allowlisted diagnostic code."""
 
@@ -877,6 +881,11 @@ CAUSES = {
         "A managed HA certificate operation failed on a gateway; the underlying cause is unknown.",
         "Inspect the gateway's managed certificate diagnostics, resolve the blocker, then resume the same operation.",
         "Establish exact VM ownership, authenticated SSH access and no active deployment writer first.",
+    ),
+    "pair-resume-conflict": (
+        "The pending pair has a different manifest identity, operator profiles or package artifact.",
+        "Restore the original pair manifest, profiles and exact agent wheel, then rerun pair apply.",
+        "Preserve the pair and regional journals. Resolve the pending pair before changing versions.",
     ),
     "package-reservation-conflict": (
         "The package request differs from the interrupted operation's approved reservation.",

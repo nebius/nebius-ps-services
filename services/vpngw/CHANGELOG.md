@@ -13,6 +13,10 @@ All notable changes to this project are tracked here. This changelog follows
 
 ### Fixed
 
+- Explain how to resume an interrupted pair when the manifest, operator
+  profiles or agent wheel differ from the saved deployment.
+- Reject a changed operation ID during polling without raising the same
+  exception again when gRPC releases the call.
 - Report `provisioning-observation-changed` when live state diverges from
   the saved HA provisioning checkpoint. Show how to investigate before retrying.
 - Keep accepted HA deletions and alias updates pending until the operation,

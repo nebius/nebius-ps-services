@@ -16512,6 +16512,16 @@ only. Prefer lookup of the accepted operation ID. If lookup
 is unsupported, require matching dispatch evidence before resubmission
 and verify that the returned ID matches. Keep unproven writes pending.
 
+Wrap the gRPC operation Get call and validate each awaited response before
+the SDK can adopt a different operation ID. Delegate metadata, completion
+and cancellation to the original call. Return the checked call from the
+interceptor so cleanup cannot rethrow a domain error from a failed interceptor
+task.
+
+An incomplete pair deployment binds its manifest identity, operator profiles
+and exact wheel digest. A mismatch reports `pair-resume-conflict` before
+regional work. Keep the original pair and regional journals for resume.
+
 Before a new HA provisioning mutation, compare the live observation with
 the saved checkpoint. If no effect is pending and the existing preparation
 and resume checks cannot explain the difference, stop at `reconcile-compute`

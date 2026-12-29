@@ -9,7 +9,7 @@ from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import Any
 
-from grpc.aio import UnaryUnaryClientInterceptor  # type: ignore[import-untyped]
+from grpc.aio import UnaryUnaryCall, UnaryUnaryClientInterceptor  # type: ignore[import-untyped]
 from nebius.aio.token.token import Bearer
 
 from .auth import NebiusCLIAuthenticationError, renewable_cli_access_token_credentials
@@ -17,6 +17,54 @@ from .errors import NebiusCredentialError, is_transport_error
 from .operations import OperationIdentityError
 
 _SDK_USER_AGENT_PREFIX = "nebius-vpngw"
+
+
+class _OperationGetCall(UnaryUnaryCall):
+    """Check each Get result before SDK consumption, outside the interceptor task.
+
+    gRPC consults that task again when cancelling or destroying a call. Raising
+    a domain error in the task would surface it a second time during cleanup.
+    """
+
+    def __init__(self, call: UnaryUnaryCall, expected_id: str) -> None:
+        self._call = call
+        self._expected_id = expected_id
+
+    def __await__(self):
+        response = yield from self._call.__await__()
+        if not self._expected_id or response.id != self._expected_id:
+            raise OperationIdentityError("Cloud operation identity changed during Get")
+        return response
+
+    def cancel(self) -> bool:
+        return self._call.cancel()
+
+    def cancelled(self) -> bool:
+        return self._call.cancelled()
+
+    def done(self) -> bool:
+        return self._call.done()
+
+    def add_done_callback(self, callback: Callable[[Any], None]) -> None:
+        self._call.add_done_callback(lambda _: callback(self))
+
+    def time_remaining(self) -> float | None:
+        return self._call.time_remaining()
+
+    async def initial_metadata(self):
+        return await self._call.initial_metadata()
+
+    async def trailing_metadata(self):
+        return await self._call.trailing_metadata()
+
+    async def code(self):
+        return await self._call.code()
+
+    async def details(self) -> str:
+        return await self._call.details()
+
+    async def wait_for_connection(self) -> None:
+        await self._call.wait_for_connection()
 
 
 class _OperationIdentityInterceptor(UnaryUnaryClientInterceptor):
@@ -27,9 +75,7 @@ class _OperationIdentityInterceptor(UnaryUnaryClientInterceptor):
     ) -> Any:
         call = await continuation(client_call_details, request)
         if client_call_details.method == b"/nebius.common.v1.OperationService/Get":
-            response = await call
-            if not request.id or response.id != request.id:
-                raise OperationIdentityError("Cloud operation identity changed during Get")
+            return _OperationGetCall(call, request.id)
         return call
 
 

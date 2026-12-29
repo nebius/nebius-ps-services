@@ -19,7 +19,7 @@ from .apply_approval import digest
 from .deploy.agent_artifact import _read as read_artifact
 from .deploy.network_preparation import NetworkDrift
 from .deploy.operator_keys import protected_directory, publish_new, read_private_file
-from .deploy.recovery import RegionalFailure
+from .deploy.recovery import PairResumeConflict, RegionalFailure
 from .deploy.replacement import metadata_only
 from .deploy.vm_ha_lifecycle import VMHAApplyLock, VMHAApplyLockBusy
 
@@ -253,7 +253,7 @@ def run(path: Path, *, prepare_only=False, approvals=None, timeout=1800) -> dict
             }
         )
         if saved and saved["identity"] != identity and saved["phase"] != "complete":
-            raise RuntimeError("Pending pair requires its original package artifact and profiles")
+            raise PairResumeConflict("Pending pair requires its original package artifact and profiles")
 
         def save():
             metadata_only(state)

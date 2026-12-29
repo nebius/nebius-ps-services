@@ -4190,6 +4190,11 @@ The generated YAMLs use the ordinary gateway schema. Immediately after creation,
 their peer public endpoints are placeholders; pair network preparation resolves
 these before ordinary configuration loading can succeed. Use `pair apply` for
 initial deployment and interrupted pair recovery so both sides are coordinated.
+If `pair apply` reports `pair-resume-conflict`, restore the original manifest,
+operator profiles and exact agent wheel before resuming. Keep the pair and
+regional journals. A new regional preview does not authorize a package change
+during an interrupted pair deployment.
+
 After a completed pair deployment, per-region inspection and maintenance can use:
 
 ```bash
@@ -5562,6 +5567,8 @@ or topology changes separately from infrastructure changes.
 
 Keep the recovery bundle and journal until verification completes. HA provisioning
 checks an accepted operation's ID, success and resource identity before using it.
+Each poll must return the accepted operation ID. A mismatch stops the wait
+and keeps the original receipt available for investigation.
 If Compute already attached the approved disk and addresses, resume verifies
 those bindings on that exact VM. Leave them attached and use the original
 configuration and recovery state.

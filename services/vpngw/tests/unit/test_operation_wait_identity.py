@@ -1,6 +1,7 @@
 """A real SDK waiter must not settle a journal using another operation’s terminal reply."""
 
 import asyncio
+import gc
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from functools import partial
@@ -25,8 +26,32 @@ from nebius_vpngw.deploy.vm_ha_cloud import (
 )
 from nebius_vpngw.nebius.client import CliProfile, NebiusClient
 from nebius_vpngw.nebius.operations import OperationIdentityError
+from nebius_vpngw.nebius.sdk import _OperationGetCall
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "accepted_journals"
+
+
+def test_operation_get_callbacks_keep_identity_checks_and_cancellation() -> None:
+    async def exercise():
+        pending = asyncio.get_running_loop().create_future()
+        call = _OperationGetCall(pending, "accepted")
+        observed = []
+        call.add_done_callback(observed.append)
+        assert not call.done()
+        pending.set_result(Operation(id="foreign"))
+        await asyncio.sleep(0)
+        assert observed == [call]
+        with pytest.raises(OperationIdentityError):
+            await observed[0]
+        assert call.done() and not call.cancelled() and not call.cancel()
+
+        pending = asyncio.get_running_loop().create_future()
+        call = _OperationGetCall(pending, "accepted")
+        assert call.cancel() and pending.cancelled()
+        with pytest.raises(asyncio.CancelledError):
+            await call
+
+    asyncio.run(exercise())
 
 
 def operation_handler(get):
@@ -71,6 +96,7 @@ def local_client(monkeypatch, *handlers):
             assert server.stop(0).wait(timeout=2)
 
 
+@pytest.mark.filterwarnings("error::pytest.PytestUnraisableExceptionWarning")
 @pytest.mark.parametrize("origin", ["route", "instance"])
 @pytest.mark.parametrize("reply", ["valid", "foreign-terminal", "foreign-pending"])
 def test_cold_receipt_validates_identity_after_sdk_poll(tmp_path, monkeypatch, origin, reply):
@@ -115,6 +141,8 @@ def test_cold_receipt_validates_identity_after_sdk_poll(tmp_path, monkeypatch, o
             assert record["submission_count"] == 1
             assert record["status"] == ("settled" if reply == "valid" else "accepted")
         assert reads == [expected, expected]
+    # Collect the completed gRPC call here so cleanup errors fail this case.
+    gc.collect()
 
 
 def test_interceptor_preserves_mutation_receipt_and_transient_get_retry(tmp_path, monkeypatch):
