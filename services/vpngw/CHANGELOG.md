@@ -11,6 +11,8 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+## [nebius-vpngw-v0.9.4] - 2026-12-29
+
 ### Added
 
 - Change BGP preference with `prefer tunnel NAME` while keeping permitted
