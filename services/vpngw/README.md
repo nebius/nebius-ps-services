@@ -128,6 +128,19 @@ dependencies remain installed; each operation freezes its required wheel hashes.
 Unknown installed identity requires investigation, except when the existing owner
 proves an exact interrupted package operation that can resume.
 
+**Resuming cloud mutations across an upgrade.** An accepted journal entry records the
+cloud operation ID. Keep the original journal and resume the operation through its
+originating service. If that service cannot look up a legacy operation, check its
+outcome before allowing a replay.
+
+Older clients could record an intended idempotency key that the Nebius SDK replaced
+before transmission. This was verified with SDK 0.3.40 and 0.3.101. If an older
+client stopped after submission and before saving the operation ID, retain the
+journal and establish the original outcome from provider operation history or the
+feature's exact resource evidence before retrying. The recorded key alone cannot
+deduplicate that earlier submission. The shared SDK adapter sends the recorded
+key on new keyed submissions and their retries.
+
 Changing release during a completed-package initial activation or upgrade uses
 a new operation after the original owners settle. Original pins and receipts are
 retained. Expanded effects still require review; `apply` does not silently invoke
@@ -2782,6 +2795,36 @@ pip install -e ".[dev]"
 
 - Confirm the CLI is reachable: `nebius-vpngw --help`. Developer extras include linting, tests, PyInstaller, and build tooling.
 
+### Nebius API access for new code
+
+All Nebius calls go through `nebius_vpngw.nebius`. Open one client for each owning
+lifecycle with `NebiusClient.open(credentials)`.
+
+```python
+from nebius_vpngw.nebius.client import CredentialsFile, NebiusClient
+
+credentials = CredentialsFile(
+    credentials_path,
+    expected_service_account_id=account_id,
+    expected_project_id=project_id,
+)
+with NebiusClient.open(credentials) as client:
+    instance = client.compute.get_instance_by_name(project_id=project_id, name=name)
+```
+
+`CliProfile` selects the operator CLI profile. `BearerToken` uses a fixed or
+environment token. A `CredentialsFile` can bind the expected service account and
+project, and the client proves that identity before it is returned. Read through
+`client.compute`, `client.vpc` and `client.iam`, and catch the typed errors in
+`nebius_vpngw.nebius.errors`. Services return immutable VPNGW values and never SDK
+objects. A failed read never proves absence. The caller owns the time budget
+through `ReadPolicy`.
+
+[`examples/nebius_client_daemon.py`](examples/nebius_client_daemon.py) is a
+runnable daemon-style example with a shrinking deadline. Register every new
+`NebiusClient.open` site in `PINNED_SDK_OWNERS` in
+`tests/unit/test_nebius_source_audit.py`.
+
 ## Architecture
 
 **Components:**
@@ -3090,7 +3133,9 @@ apply or restart is local reconciliation, not a new ownership transfer, and
 does not create transfer lineage.
 
 For a real transfer, the default `--output-format text` suppresses raw request
-JSON. Existing authentication progress is unchanged. When the target agent
+JSON. Text-mode authentication progress is unchanged. With `--output-format json`,
+authentication and other progress messages go to stderr; stdout contains only the
+request or already-owner JSON record, without terminal formatting. When the target agent
 exposes exact request- and lineage-bound progress, each new phase is written to
 stderr immediately and the current phase repeats approximately every five
 seconds. The elapsed values vary:
@@ -3494,6 +3539,11 @@ It keeps the original release records and tracks service restarts separately.
 After interruption, retry normal apply with that same configuration to finish
 the remaining restarts and verify both members. Reconcile Security Group attachment
 changes before starting peer preparation.
+
+Continuation reactivates and freshly verifies both members while preserving their
+original verified-release receipts. An interrupted continuation resumes only the
+activation work still unfinished in that command; successful preparation alone
+does not establish that continuation activation completed.
 
 ```bash
 nebius-vpngw apply \
@@ -4523,7 +4573,21 @@ nebius-vpngw list-routes-remote --local-config-file <file>
     - leaves the old route table in place for rollback
   - The live `add-routes-local --help` output now calls out that `--swap-route-table` validates the replacement table before cutover and prints a rollback command.
   - The command prompts for confirmation before a swap because reattaching a subnet to a different route table can briefly impact traffic if the replacement table is incomplete or subnet reassignment converges slowly.
-  - For each successful swap, the CLI writes a rollback spec file to `.nebius-vpngw-rollbacks/` next to the local config file and prints the exact `nebius vpc subnet update --file ...` rollback command.
+  - For each successful swap, the CLI writes a private JSON file to `.nebius-vpngw-rollbacks/` next to the local config and prints a `nebius-vpngw add-routes-local --rollback-file … --project-id … --gateway …` command. Run it from the operator state that holds the completed swap journal. VPNGW checks the file against that journal and restores only the prior route-table attachment through its Nebius client. A later subnet edit invalidates the recorded revision. Exact JSON requests keep their existing shape. When the SDK cannot preserve all fields in JSON, the file has a versioned wrapper and VPNGW uses the exact request retained by the journal.
+  - If export fails or the file is lost after a completed swap, run
+    `nebius-vpngw add-routes-local -c pair/b.config.yaml --export-rollback`
+    with the same project and operator state. Substitute the original config path.
+    VPNGW checks the completed journal and current subnet before writing the
+    private JSON again. For swaps involving multiple subnets, VPNGW reports
+    and skips subnets that have already been restored or changed. This command
+    makes no cloud changes.
+  - If restore is interrupted, keep the JSON and journal together. Rerun the
+    same `--rollback-file` command to resume the operation. A pending restore
+    blocks route changes, apply and destroy for that gateway. If another edit
+    supersedes a confirmed terminal operation, VPNGW records a failed restore
+    and releases the writer. Inspect the current attachment before proceeding.
+    After rollback,
+    run `add-routes-local` to reconcile the BGP writer before VM replacement.
   - `.nebius-vpngw-rollbacks/` is ignored in this repo because those files are local recovery artifacts, not source.
 
 - **Remote Routes (Remote → Nebius)**: Routes on the gateway VMs that direct traffic from remote sites to Nebius networks
@@ -4568,6 +4632,9 @@ nebius-vpngw failover tunnel gcp-ha-tunnel-2 --local-config-file <file>
 # Restore the preferred tunnel
 # - HA: restore the connection's configured preferred path on the current owner
 # - Single-VM: restore the configured Static path or normal BGP policy
+# - BGP: restores normal preference and advertisements first; success needs
+#   verified coverage on any healthy path, not on the preferred tunnel
+# - BGP: repeating a completed failback verifies the current state again
 # - Owner-side Static alternatives remain responder-ready; BGP keeps backups
 # - In multi-connection configs, this is the normal path: be explicit
 nebius-vpngw failback tunnel --local-config-file <file>
@@ -5755,6 +5822,11 @@ and disk, primary/public allocations, shared owner and routes. It is not a gener
 replacement flag for an established HA member and must not be combined with
 `--recreate-gw` or another migration/recovery approval.
 
+After an interruption, preview again. Use only the digest for the current
+unfinished replacement. Once provisioning reaches `ACTIVE`, the original
+apply command checks each approved change of passive VM and boot disk before
+it records completion. A running replacement alone does not prove completion.
+
 ### Resume a staged VM replacement
 
 For `--recreate-gw` preparation, impact and approval, follow
@@ -5770,6 +5842,16 @@ nebius-vpngw apply -c gateway.config.yaml \
 `PATH` is the existing recovery bundle, not a digest. Do not combine this resume
 with a fresh recreation or migration/recovery approval. Retain the transaction's
 resources and guards until the owning workflow completes.
+
+If HA `destroy` reports `destroy-replacement-pending`, finish the staged
+replacement with the command above before retrying destruction. Keep the
+original recovery bundle and the lifecycle journal intact.
+
+After repeated HA replacements, the originally reserved private addresses can
+remain detached. VPNGW keeps their IDs in the lifecycle record and checks the
+completed replacement receipts before deleting them. If an older journal no
+longer proves ownership, destroy stops. Preserve the journals and investigate
+the allocation IDs before retrying.
 
 ### Boot-disk rescue
 

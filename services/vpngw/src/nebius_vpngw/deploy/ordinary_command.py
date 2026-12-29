@@ -16,6 +16,21 @@ def guest_key(name: str) -> str:
     return "guest:" + name
 
 
+def route_observation(observed: dict, snapshot: dict | None) -> str:
+    """Scope a new route approval to its predecessor without changing preview on each read.
+
+    Identical route intent can recur after a withdrawal or a full reprovision.
+    The last command execution distinguishes those cycles. Retirement can also
+    clear the transaction, leaving only the durable journal revision.
+    """
+    if snapshot is None:
+        return apply_approval.digest(observed)
+    previous = snapshot["transaction"]
+    return apply_approval.digest(
+        [observed, snapshot["revision"], previous["execution_id"] if previous else None]
+    )
+
+
 def guest_effect(name: str, prepared, target: tuple[str, str]) -> Effect:
     return Effect(
         guest_key(name),
@@ -113,7 +128,9 @@ def inspect(
     routes: Any = None,
     publication: Any = None,
 ) -> OrdinaryCommand:
-    pending = journal.pending()
+    snapshot = journal.snapshot()
+    predecessor = snapshot["transaction"] if snapshot else None
+    pending = predecessor if predecessor and predecessor["phase"] == "pending" else None
     original = CommandPlan.parse(pending["plan"]) if pending else None
     approved = {effect.key: effect for effect in original.effects} if original else {}
     progress = (
@@ -176,6 +193,14 @@ def inspect(
         key = "routes"
         previous = approved.get(key)
         if routes.required:
+            # Resume the original observation, including pre-upgrade approvals.
+            # validate_resume checks the full intent (including observed routes)
+            # through request_sha256 before admitting any effect.
+            observation = (
+                previous.observation_sha256
+                if previous is not None
+                else route_observation(routes.intent["observed"], snapshot)
+            )
             effects.append(
                 Effect(
                     key,
@@ -183,7 +208,7 @@ def inspect(
                     "reconcile",
                     tuple(sorted(targets)),
                     routes.request_sha256,
-                    apply_approval.digest(routes.intent["observed"]),
+                    observation,
                     True,
                     previous.requires if previous else tuple(effect.key for effect in effects),
                 )
@@ -284,7 +309,6 @@ def inspect(
     elif attachment_pending:
         raise RuntimeError("Pending attachments have no original command envelope")
     if original is not None:
-        snapshot = journal.snapshot()
         assert snapshot is not None
         intents = snapshot["bindings"]
     else:

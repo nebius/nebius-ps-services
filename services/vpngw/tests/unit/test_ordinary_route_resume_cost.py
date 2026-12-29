@@ -8,6 +8,7 @@ each new effect costs one admission, which also admits the next request.
 """
 
 import pytest
+from tests.sdk_boundary import cloud_client
 from tests.unit import test_ordinary_route_plan as route_tests
 
 from nebius_vpngw.deploy.ordinary_route_execute import execute
@@ -35,7 +36,7 @@ def _interrupt_after_verified(world, monkeypatch, verified: int) -> dict:
 
     monkeypatch.setattr(journal, "save", interrupted_save)
     with pytest.raises(RuntimeError, match="injected tick boundary"):
-        execute(object(), journal, approved, approval=APPROVAL, observe=observe)
+        execute(cloud_client(), journal, approved, approval=APPROVAL, observe=observe)
     monkeypatch.setattr(journal, "save", save)
     assert len(state.effects) == verified
     return approved
@@ -59,7 +60,7 @@ def test_resume_reaches_the_next_request_in_constant_observations(world, monkeyp
     approved = _interrupt_after_verified(world, monkeypatch, verified)
     observe, marks = _counting(world)
 
-    execute(object(), journal, approved, approval=APPROVAL, observe=observe)
+    execute(cloud_client(), journal, approved, approval=APPROVAL, observe=observe)
 
     # One resume admission, which also admits the next request; then one
     # admission after each new effect, which also admits the one after it.
@@ -82,6 +83,6 @@ def test_resume_still_reproves_every_verified_effect_before_a_new_one(world, mon
         state.routes[victim].spec.destination.cidr = "192.168.200.0/24"
 
     with pytest.raises(RuntimeError, match="readback|changed"):
-        execute(object(), journal, approved, approval=APPROVAL, observe=observe)
+        execute(cloud_client(), journal, approved, approval=APPROVAL, observe=observe)
     assert len(state.effects) == 2
     assert journal.state["transaction"]["phase"] == "pending"

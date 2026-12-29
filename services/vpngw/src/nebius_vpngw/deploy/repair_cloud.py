@@ -12,14 +12,48 @@ from typing import Any
 
 from .. import repair_guest
 from .. import repair_state as storage
-from ..nebius_pagination import collect_nebius_pages, nebius_resource_id
+from ..nebius import compute_requests
+from ..nebius.observations import ObservedInstance, ObservedSecurityRule
+from ..nebius.operations import (
+    ResourceOperations,
+    partition_resource_operations,
+    wait_for_settlement,
+)
+from ..nebius.policy import ReadPolicy
+from ..nebius.security_groups import (
+    create_security_group_request,
+    create_security_rule_request,
+    delete_security_group_request,
+    delete_security_rule_request,
+    deny_ipv4_egress_manifest,
+    narrowed_tcp_ingress_manifest,
+    security_rule_manifest_sha256,
+    tcp_ingress_rule,
+)
+from ..nebius.services import CloudServices
 from .repair_cloud_retry import RepairCloud
-from .replacement_cloud import resource_id
+from .replacement_cloud import ReceiptTypeError, effect_key, resource_id
 from .vm_ha_cloud import (
+    VM_HA_EXACT_READ,
     InstanceCloudState,
     instance_cloud_state,
     vm_ha_request_kwargs,
     wait_vm_ha_operation,
+)
+
+# Repair receipt label families and the one request type each approves.
+REPAIR_RECEIPTS = (
+    ("repair-stop-", "StopInstanceRequest"),
+    ("repair-start-", "StartInstanceRequest"),
+    ("repair-quarantined-start-", "StartInstanceRequest"),
+    ("repair-owner-attach-", "UpdateInstanceRequest"),
+    ("repair-owner-detach-", "UpdateInstanceRequest"),
+    ("quarantine-group-", "CreateSecurityGroupRequest"),
+    ("quarantine-rule-", "CreateSecurityRuleRequest"),
+    ("quarantine-attach-", "UpdateInstanceRequest"),
+    ("quarantine-restore-", "UpdateInstanceRequest"),
+    ("quarantine-delete-rule-", "DeleteSecurityRuleRequest"),
+    ("quarantine-delete-group-", "DeleteSecurityGroupRequest"),
 )
 
 
@@ -57,8 +91,6 @@ class CloudJournal:
             or not isinstance(transaction["operations"], dict)
         ):
             raise RuntimeError("Repair cloud receipt belongs to another confirmed operation")
-        from .replacement_cloud import effect_key
-
         records = transaction["operations"]
         groups = {
             value.get("resource_id")
@@ -111,26 +143,56 @@ class CloudJournal:
                     "Repair cloud request points outside retained targets or owned quarantine"
                 )
 
+    def receipt_request_type(self, key: str, record: dict) -> str:
+        """The repair owner's label binding for one of its Cloud receipts.
+
+        Each repair label family approves one request type; a confirmed retry
+        keeps its base label's type. A destruction cleanup label names only a
+        quarantine resource ID, so its type is the deletion of the kind this
+        journal's own settled creation receipts record for that ID.
+        """
+        label = record["label"]
+        if key != effect_key(self.intent, 0, label, self.operation):
+            raise ReceiptTypeError("Repair receipt key does not bind its label")
+        base = re.sub(r"-repair-retry-[0-9]+$", "", label)
+        for prefix, kind in REPAIR_RECEIPTS:
+            if base.startswith(prefix) and len(base) > len(prefix):
+                return kind
+        if base.startswith("destroy-quarantine-"):
+            identifier = base.removeprefix("destroy-quarantine-")
+            created = set()
+            for value in self.state["transaction"]["operations"].values():
+                kind = value.get("request_type")
+                if (
+                    value.get("status") == "settled"
+                    and value.get("resource_id") == identifier
+                    and kind in {"CreateSecurityGroupRequest", "CreateSecurityRuleRequest"}
+                ):
+                    created.add(kind)
+            if created == {"CreateSecurityRuleRequest"}:
+                return "DeleteSecurityRuleRequest"
+            if created == {"CreateSecurityGroupRequest"}:
+                return "DeleteSecurityGroupRequest"
+        raise ReceiptTypeError("Repair receipt label has no approved request")
+
     def save(self) -> None:
         self.validate()
         storage.publish(self.path, self.state)
 
 
-def retained_binding(instance: Any) -> dict:
+def retained_binding(instance: ObservedInstance) -> dict:
     """Immutable infrastructure identity; excludes mutable HA alias ownership."""
-    from .vm_manager import VMManager
-
-    interfaces = list(instance.spec.network_interfaces)
+    interfaces = instance.interfaces
     result: dict[str, Any] = {
         "compute": resource_id(instance),
-        "project": str(instance.metadata.parent_id),
-        "disk": VMManager._instance_boot_disk_id(instance),
+        "project": instance.parent_id,
+        "disk": instance.boot_disk_id,
         "nics": [
             {
-                "name": str(nic.name),
-                "subnet": str(nic.subnet_id),
-                "private": str(nic.ip_address.allocation_id),
-                "public": str(nic.public_ip_address.allocation_id),
+                "name": nic.name,
+                "subnet": nic.subnet_id,
+                "private": nic.primary_allocation_id,
+                "public": nic.public.allocation_id if nic.public is not None else "",
             }
             for nic in sorted(interfaces, key=lambda item: item.name)
         ],
@@ -140,6 +202,7 @@ def retained_binding(instance: Any) -> dict:
         or not result["disk"]
         or not result["project"]
         or not interfaces
+        or any(nic.public is None for nic in interfaces)
         or any(not row["name"] or not row["subnet"] for row in result["nics"])
     ):
         raise RuntimeError("Repair requires complete existing VM, disk and NIC identities")
@@ -147,7 +210,7 @@ def retained_binding(instance: Any) -> dict:
 
 
 def settle_resource(
-    service: Any, identifier: str, progress: Callable[[str], None] | None = None
+    operations: ResourceOperations, identifier: str, progress: Callable[[str], None] | None = None
 ) -> tuple[str, ...]:
     """Wait for every listed operation on an exact resource, including failures.
 
@@ -159,54 +222,43 @@ def settle_resource(
     and proves both HA members Stopped before permitting ownership
     reconstruction.
     """
-    from nebius.api.nebius.common.v1 import GetOperationRequest, ListOperationsRequest
-
-    endpoint = service.operation_service()
-    inventory = collect_nebius_pages(
-        lambda token: endpoint.list(
-            ListOperationsRequest(resource_id=identifier, page_size=500, page_token=token),
-            **vm_ha_request_kwargs(),
-        ),
+    inventory = operations.list_for_resource(
+        identifier,
+        page_size=500,
         context="Repair resource operations",
-        items_field="operations",
-        item_identity=nebius_resource_id,
+        request_kwargs=vm_ha_request_kwargs,
     )
-    completed = []
-    pending = []
-    for item in inventory:
-        operation_id = nebius_resource_id(item)
-        if not operation_id or str(getattr(item, "resource_id", "")) != identifier:
-            raise RuntimeError("Provider operation inventory has ambiguous resource identity")
-        if getattr(item, "status", None) is not None:
-            completed.append(operation_id)
-        else:
-            pending.append(operation_id)
+    completed, pending = partition_resource_operations(inventory, identifier)
     for index, operation_id in enumerate(pending):
         if progress is not None:
             progress(
                 f"{len(completed) + index} of {len(inventory)} recorded operations settled; "
                 f"waiting on pending operation {index + 1} of {len(pending)}"
             )
-        operation = endpoint.get(
-            GetOperationRequest(id=operation_id), **vm_ha_request_kwargs()
-        ).wait()
-        if str(operation.id) != operation_id:
-            raise RuntimeError("Provider operation changed identity during repair settlement")
-        wait_vm_ha_operation(operation)
-        if not operation.done():
-            raise RuntimeError("Old provider operation remains unsettled")
+        operation = operations.poll(
+            operation_id,
+            ReadPolicy(request_kwargs=vm_ha_request_kwargs),
+            resource_id=identifier,
+        )
+        wait_for_settlement(
+            operation,
+            wait=wait_vm_ha_operation,
+            pending_error="Old provider operation remains unsettled",
+        )
         completed.append(operation_id)
     return tuple(sorted(completed))
 
 
 class RetainedCloud:
-    def __init__(self, sdk: Any, journal: CloudJournal, bindings: dict[str, dict]):
-        self.sdk, self.journal, self.bindings = sdk, journal, bindings
-        self.owner = RepairCloud(sdk, journal, member_index=0, operation_scope=journal.operation)
+    def __init__(self, services: CloudServices, journal: CloudJournal, bindings: dict[str, dict]):
+        self.services, self.journal, self.bindings = services, journal, bindings
+        self.owner = RepairCloud(
+            services, journal, member_index=0, operation_scope=journal.operation
+        )
 
-    def require(self, name: str) -> Any:
+    def require(self, name: str, *, retain_source: bool = False) -> ObservedInstance:
         expected = self.bindings[name]
-        current = self.owner.get_instance(expected["compute"])
+        current = self.owner.get_instance(expected["compute"], retain_source=retain_source)
         if retained_binding(current) != expected:
             raise RuntimeError("Retained gateway identity changed during repair")
         return current
@@ -227,12 +279,11 @@ class RetainedCloud:
         return prefix + str(len(prior) + 1)
 
     def settle(self) -> dict[str, list[str]]:
-        from nebius.api.nebius.compute.v1 import InstanceServiceClient
 
         from . import repair_progress
 
         self.owner.settle()
-        service = InstanceServiceClient(self.sdk)
+        operations = self.owner.services.operations.for_resource("CreateInstanceRequest")
         settled: dict[str, list[str]] = {}
         for name in sorted(self.bindings):
             repair_progress.waiting(
@@ -244,9 +295,8 @@ class RetainedCloud:
                     repair_progress.Wait.SETTLING, detail=f"member {member}: {message}"
                 )
 
-            settled[name] = list(
-                settle_resource(service, self.require(name).metadata.id, progress=report)
-            )
+            identifier = self.require(name).id
+            settled[name] = list(settle_resource(operations, identifier, progress=report))
         return settled
 
     def stop_order(self, order: Sequence[str] | None) -> list[str]:
@@ -256,11 +306,9 @@ class RetainedCloud:
         return names
 
     def stop_all(self, order: Sequence[str] | None = None) -> None:
-        from nebius.api.nebius.compute.v1 import InstanceServiceClient, StopInstanceRequest
 
         from . import repair_progress
 
-        service = InstanceServiceClient(self.sdk)
         self.settle()
         for name in self.stop_order(order):
             current = self.require(name)
@@ -270,16 +318,14 @@ class RetainedCloud:
                 )
                 self.owner.mutate(
                     self.transition_label("repair-stop", name),
-                    StopInstanceRequest(id=current.metadata.id),
-                    service.stop,
+                    compute_requests.stop_instance(current.id),
                 )
-            self.owner.require_stopped(current.metadata.id)
+            self.owner.require_stopped(current.id)
         self.settle()
         for name in self.bindings:
-            self.owner.require_stopped(self.require(name).metadata.id)
+            self.owner.require_stopped(self.require(name).id)
 
     def start_guarded(self, name: str, *, boot_protection: dict) -> None:
-        from nebius.api.nebius.compute.v1 import InstanceServiceClient, StartInstanceRequest
 
         if (
             boot_protection.get("operation") != self.journal.operation
@@ -294,18 +340,15 @@ class RetainedCloud:
         if instance_cloud_state(current) is InstanceCloudState.RUNNING:
             self.owner.settle()
             return
-        self.owner.require_stopped(current.metadata.id)
+        self.owner.require_stopped(current.id)
         self.owner.mutate(
             self.transition_label("repair-start", name),
-            StartInstanceRequest(id=current.metadata.id),
-            InstanceServiceClient(self.sdk).start,
+            compute_requests.start_instance(current.id),
         )
         if instance_cloud_state(self.require(name)) is not InstanceCloudState.RUNNING:
             raise RuntimeError("Guarded repair guest has not reached Running")
 
     def select_owner(self, *, allocation_id: str, name: str, nic_name: str) -> None:
-        from nebius.api.nebius.compute.v1 import IPAlias
-        from nebius.api.nebius.vpc.v1 import AllocationServiceClient, GetAllocationRequest
 
         from .vm_ha_cloud import (
             AllocationOwner,
@@ -313,15 +356,16 @@ class RetainedCloud:
             network_interface_alias_allocation_ids,
         )
 
-        allocations = AllocationServiceClient(self.sdk)
         self.settle()
-        settle_resource(allocations, allocation_id)
+        settle_resource(
+            self.owner.services.operations.for_resource("CreateAllocationRequest"), allocation_id
+        )
         for member in self.bindings:
-            self.owner.require_stopped(self.require(member).metadata.id)
+            self.owner.require_stopped(self.require(member).id)
         expected = AllocationOwner(self.bindings[name]["compute"], nic_name)
-        current_allocation = allocations.get(
-            GetAllocationRequest(id=allocation_id), **vm_ha_request_kwargs()
-        ).wait()
+        current_allocation = self.owner.services.vpc.get_allocation(
+            allocation_id=allocation_id, policy=VM_HA_EXACT_READ
+        )
         observed = allocation_observation(allocation_id, current_allocation).owner
         if observed is not None and observed.instance_id not in {
             value["compute"] for value in self.bindings.values()
@@ -329,11 +373,11 @@ class RetainedCloud:
             raise RuntimeError("Repair shared allocation is attached outside the retained pair")
 
         def change(member: str, *, present: bool) -> None:
-            current = self.require(member)
-            self.owner.require_stopped(current.metadata.id)
+            current = self.require(member, retain_source=True)
+            self.owner.require_stopped(current.id)
             selected = [
                 nic
-                for nic in current.spec.network_interfaces
+                for nic in current.interfaces
                 if (
                     nic.name == nic_name
                     if present
@@ -352,63 +396,47 @@ class RetainedCloud:
                     if present
                     else [item for item in aliases if item != allocation_id]
                 )
-
-                def edit(_metadata: Any, spec: Any, *, interface=nic.name, desired=desired) -> None:
-                    interfaces = list(spec.network_interfaces)
-                    for candidate in interfaces:
-                        if candidate.name == interface:
-                            candidate.aliases = [IPAlias(allocation_id=item) for item in desired]
-                    spec.network_interfaces = interfaces
-
-                self.owner.update(
-                    current,
+                self.owner.mutate(
                     ("repair-owner-attach-" if present else "repair-owner-detach-")
                     + member
                     + "-"
                     + nic.name,
-                    edit,
+                    compute_requests.set_interface_aliases(current, nic.name, desired),
                 )
 
         for member in sorted(set(self.bindings) - {name}):
             change(member, present=False)
         change(name, present=True)
-        current_allocation = allocations.get(
-            GetAllocationRequest(id=allocation_id), **vm_ha_request_kwargs()
-        ).wait()
+        current_allocation = self.owner.services.vpc.get_allocation(
+            allocation_id=allocation_id, policy=VM_HA_EXACT_READ
+        )
         if allocation_observation(allocation_id, current_allocation).owner != expected:
             raise RuntimeError("Repair shared allocation ownership did not verify")
 
 
-def management_rules(rules: tuple[Any, ...]) -> tuple[Any, ...]:
-    """Narrow existing stateful SSH access, retaining its deny ordering."""
-    from nebius.api.nebius.vpc.v1 import RuleAccessAction, RuleProtocol, RuleType
+def management_rules(rules: tuple[ObservedSecurityRule, ...]) -> tuple[dict[str, Any], ...]:
+    """Narrow existing stateful SSH access, retaining its deny ordering.
 
-    from .vm_ha_cloud import clone_nebius_sdk_message
-
+    Each rule must be an exact read; the result is rule manifests.
+    """
+    ssh_port = 22
     result = []
+    has_ssh_allow = False
     for rule in rules:
-        spec = rule.spec
-        if not spec.__pb2_message__.HasField("ingress") or spec.protocol not in {
-            RuleProtocol.ANY,
-            RuleProtocol.TCP,
-        }:
+        ingress = tcp_ingress_rule(rule)
+        if ingress is None:
             continue
-        if spec.ingress.destination_ports and 22 not in spec.ingress.destination_ports:
+        if ingress.destination_ports and ssh_port not in ingress.destination_ports:
             continue
-        if spec.access == RuleAccessAction.ALLOW and spec.type not in {
-            RuleType.STATEFUL,
-            RuleType.RULE_TYPE_UNSPECIFIED,
-        }:
+        if ingress.allows_access and not ingress.stateful_or_unspecified:
             # Turning a stateless allow into a stateful grant could open access
             # denied by the original egress policy. Never broaden it implicitly.
             continue
-        narrowed = clone_nebius_sdk_message(spec)
-        if spec.access == RuleAccessAction.ALLOW:
-            narrowed.type = RuleType.STATEFUL
-        narrowed.protocol = RuleProtocol.TCP
-        narrowed.ingress.destination_ports = [22]
-        result.append(narrowed)
-    if not any(spec.access == RuleAccessAction.ALLOW for spec in result):
+        result.append(
+            narrowed_tcp_ingress_manifest(rule, port=ssh_port, force_stateful=ingress.allows_access)
+        )
+        has_ssh_allow = has_ssh_allow or ingress.allows_access
+    if not has_ssh_allow:
         from .recovery import RepairBlocked
 
         raise RepairBlocked("repair-quarantine-access-unproven", ownership_established=True)
@@ -441,101 +469,57 @@ class Quarantine:
                 raise RuntimeError("Repair quarantine belongs to another retained target")
             return value
         current = self.cloud.require(self.name)
-        self.cloud.owner.require_stopped(current.metadata.id)
+        self.cloud.owner.require_stopped(current.id)
         return {
             "operation": self.cloud.journal.operation,
             "binding": self.cloud.bindings[self.name],
-            "original": [asdict(nic) for nic in capture(self.cloud.sdk, current)],
+            "original": [asdict(nic) for nic in capture(self.cloud.owner.services, current)],
             "groups": {},
             "rules": {},
             "restored": False,
         }
 
     def apply(self) -> dict:
-        from nebius.api.nebius.common.v1 import ResourceMetadata
-        from nebius.api.nebius.vpc.v1 import (
-            CreateSecurityGroupRequest,
-            CreateSecurityRuleRequest,
-            ListSecurityRulesRequest,
-            RuleAccessAction,
-            RuleEgress,
-            RuleProtocol,
-            RuleType,
-            SecurityGroupServiceClient,
-            SecurityGroupSpec,
-            SecurityRuleServiceClient,
-            SecurityRuleSpec,
-        )
-
         value = self.inspect()
         if value["restored"]:
             raise RuntimeError("A retired quarantine cannot authorize another unguarded start")
-        self.cloud.owner.require_stopped(self.cloud.require(self.name).metadata.id)
+        self.cloud.owner.require_stopped(self.cloud.require(self.name).id)
         storage.publish(self.path, value)
-        groups = SecurityGroupServiceClient(self.cloud.sdk)
-        rules = SecurityRuleServiceClient(self.cloud.sdk)
+        vpc = self.cloud.owner.services.vpc
         for index, nic in enumerate(value["original"]):
             key = f"{self.name}-{index}"
-            group_request = CreateSecurityGroupRequest(
-                metadata=ResourceMetadata(
-                    parent_id=value["binding"]["project"],
-                    name=f"vpngw-repair-{value['operation'][:16]}-{key}",
-                ),
-                spec=SecurityGroupSpec(network_id=nic["network_id"]),
+            group_request = create_security_group_request(
+                value["binding"]["project"],
+                f"vpngw-repair-{value['operation'][:16]}-{key}",
+                network_id=nic["network_id"],
             )
-            identifier = self.cloud.owner.mutate(
-                "quarantine-group-" + key, group_request, groups.create
-            )
+            identifier = self.cloud.owner.mutate("quarantine-group-" + key, group_request)
             value["groups"][nic["name"]] = identifier
             storage.publish(self.path, value)
             if nic["name"] not in value["rules"]:
-
-                def group_rules(group: str) -> tuple[Any, ...]:
-                    return collect_nebius_pages(
-                        lambda token: rules.list(
-                            ListSecurityRulesRequest(
-                                parent_id=group, page_size=1000, page_token=token
-                            ),
-                            **vm_ha_request_kwargs(),
-                        ),
-                        context="Repair original security rules",
-                        item_identity=nebius_resource_id,
+                predecessor: list[ObservedSecurityRule] = []
+                for group in nic["effective_ids"]:
+                    predecessor.extend(
+                        vpc.list_security_rules(
+                            group_id=group,
+                            context="Repair original security rules",
+                            policy=VM_HA_EXACT_READ,
+                            retain_source=True,
+                        )
                     )
-
-                predecessor = tuple(
-                    rule for group in nic["effective_ids"] for rule in group_rules(group)
-                )
-                selected = management_rules(predecessor)
+                selected = management_rules(tuple(predecessor))
                 selected += (
-                    SecurityRuleSpec(
-                        access=RuleAccessAction.DENY,
-                        priority=1,
-                        protocol=RuleProtocol.ANY,
-                        type=RuleType.STATELESS,
-                        egress=RuleEgress(destination_cidrs=["0.0.0.0/0"]),
-                    ),
+                    deny_ipv4_egress_manifest(priority=1, destination_cidrs=("0.0.0.0/0",)),
                 )
                 # Persist exact public rule bytes before any provider request;
                 # a retry never reselects from subsequently changed old groups.
-                from google.protobuf import json_format  # type: ignore[import-untyped]
-
-                value["rules"][nic["name"]] = [
-                    json_format.MessageToDict(
-                        spec.__pb2_message__, preserving_proto_field_name=True
-                    )
-                    for spec in selected
-                ]
+                value["rules"][nic["name"]] = list(selected)
                 storage.publish(self.path, value)
-            from google.protobuf.json_format import ParseDict  # type: ignore[import-untyped]
-
             for ordinal, specification in enumerate(value["rules"][nic["name"]]):
-                spec = SecurityRuleSpec()
-                ParseDict(specification, spec.__pb2_message__)
-                request = CreateSecurityRuleRequest(
-                    metadata=ResourceMetadata(parent_id=identifier, name=f"repair-{ordinal}"),
-                    spec=spec,
+                request = create_security_rule_request(
+                    identifier, f"repair-{ordinal}", manifest=specification
                 )
-                self.cloud.owner.mutate(f"quarantine-rule-{key}-{ordinal}", request, rules.create)
+                self.cloud.owner.mutate(f"quarantine-rule-{key}-{ordinal}", request)
         self._attach(value, restore=False)
         self.verify(value)
         return value
@@ -543,16 +527,14 @@ class Quarantine:
     def _attach(self, value: dict, *, restore: bool) -> None:
         from dataclasses import replace
 
-        from nebius.api.nebius.compute.v1 import InstanceServiceClient
-
         from .security_group_apply import member_request
         from .security_groups import NICSecurityGroups, capture
 
         self.cloud.owner.settle()
         current = self.cloud.require(self.name)
         if not restore:
-            self.cloud.owner.require_stopped(current.metadata.id)
-        before = capture(self.cloud.sdk, current)
+            self.cloud.owner.require_stopped(current.id)
+        before = capture(self.cloud.owner.services, current)
         desired = tuple(
             NICSecurityGroups(
                 **{
@@ -573,40 +555,28 @@ class Quarantine:
             request = member_request(
                 current,
                 {
-                    "compute_id": current.metadata.id,
+                    "compute_id": current.id,
                     "before": [asdict(item) for item in before],
                     "desired": [asdict(item) for item in desired],
                 },
-                self.cloud.sdk,
+                self.cloud.services,
             )
             label = ("quarantine-restore-" if restore else "quarantine-attach-") + self.name
-            self.cloud.owner.mutate(label, request, InstanceServiceClient(self.cloud.sdk).update)
-        if capture(self.cloud.sdk, self.cloud.require(self.name)) != desired:
+            self.cloud.owner.mutate(label, request)
+        if capture(self.cloud.owner.services, self.cloud.require(self.name)) != desired:
             raise RuntimeError("Repair quarantine attachments did not match on every NIC")
 
-    def _rules(self, group: str) -> tuple[Any, ...]:
-        from nebius.api.nebius.vpc.v1 import (
-            ListSecurityRulesRequest,
-            SecurityRuleServiceClient,
-        )
-
-        return collect_nebius_pages(
-            lambda token: SecurityRuleServiceClient(self.cloud.sdk).list(
-                ListSecurityRulesRequest(parent_id=group, page_size=1000, page_token=token),
-                **vm_ha_request_kwargs(),
-            ),
+    def _rules(self, group: str) -> tuple[ObservedSecurityRule, ...]:
+        return self.cloud.owner.services.vpc.list_security_rules(
+            group_id=group,
             context="Repair quarantine security rules",
-            item_identity=nebius_resource_id,
+            policy=VM_HA_EXACT_READ,
         )
 
     def verify(self, value: dict) -> None:
-        from google.protobuf.json_format import ParseDict  # type: ignore[import-untyped]
-        from nebius.api.nebius.vpc.v1 import SecurityRuleSpec
-
-        from .replacement_cloud import message_digest
         from .security_groups import capture
 
-        for nic in capture(self.cloud.sdk, self.cloud.require(self.name)):
+        for nic in capture(self.cloud.owner.services, self.cloud.require(self.name)):
             if (
                 nic.explicit_ids != (value["groups"][nic.name],)
                 or nic.effective_ids != nic.explicit_ids
@@ -614,12 +584,8 @@ class Quarantine:
                 raise RuntimeError("Repair quarantine has a permissive or changed attachment")
 
             actual = self._rules(nic.explicit_ids[0])
-            expected = []
-            for raw in value["rules"][nic.name]:
-                spec = SecurityRuleSpec()
-                ParseDict(raw, spec.__pb2_message__)
-                expected.append(message_digest(spec))
-            if sorted(message_digest(rule.spec) for rule in actual) != sorted(expected):
+            expected = [security_rule_manifest_sha256(raw) for raw in value["rules"][nic.name]]
+            if sorted(rule.fingerprint.spec_sha256 for rule in actual) != sorted(expected):
                 raise RuntimeError("Repair quarantine policy differs from its exact rules")
 
     def restore(self, *, boot_protection: dict) -> None:
@@ -641,7 +607,6 @@ class Quarantine:
         storage.publish(self.path, value)
 
     def start(self) -> None:
-        from nebius.api.nebius.compute.v1 import InstanceServiceClient, StartInstanceRequest
 
         value = self.inspect()
         if value["restored"]:
@@ -652,22 +617,14 @@ class Quarantine:
         if instance_cloud_state(current) is InstanceCloudState.RUNNING:
             self.cloud.owner.settle()
             return
-        self.cloud.owner.require_stopped(current.metadata.id)
+        self.cloud.owner.require_stopped(current.id)
         self.cloud.owner.mutate(
             self.cloud.transition_label("repair-quarantined-start", self.name),
-            StartInstanceRequest(id=current.metadata.id),
-            InstanceServiceClient(self.cloud.sdk).start,
+            compute_requests.start_instance(current.id),
         )
         self.verify(value)
 
     def cleanup(self) -> None:
-        from nebius.api.nebius.vpc.v1 import (
-            DeleteSecurityGroupRequest,
-            DeleteSecurityRuleRequest,
-            SecurityGroupServiceClient,
-            SecurityRuleServiceClient,
-        )
-
         value = self.inspect()
         if not value["restored"]:
             raise RuntimeError("Repair quarantine cleanup precedes attachment restoration")
@@ -696,8 +653,7 @@ class Quarantine:
                     continue  # Manifest publication preceded any create effect.
                 self.cloud.owner.mutate(
                     f"quarantine-delete-rule-{key}-{ordinal}",
-                    DeleteSecurityRuleRequest(id=identifier),
-                    SecurityRuleServiceClient(self.cloud.sdk).delete,
+                    delete_security_rule_request(identifier),
                 )
             identifier = self.cloud.owner.completed("quarantine-group-" + key)
             label = "quarantine-group-" + key
@@ -711,6 +667,5 @@ class Quarantine:
             if identifier:
                 self.cloud.owner.mutate(
                     "quarantine-delete-group-" + key,
-                    DeleteSecurityGroupRequest(id=identifier),
-                    SecurityGroupServiceClient(self.cloud.sdk).delete,
+                    delete_security_group_request(identifier),
                 )

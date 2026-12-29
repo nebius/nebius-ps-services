@@ -302,8 +302,14 @@ class Journal:
 
     def snapshot(self) -> dict | None:
         """Read the latest durable publication without repairing or creating it."""
+        return self.read_publications(
+            self.path, self.root / ("." + self.path.name + ".vpngw-recovery/candidate")
+        )
+
+    def read_publications(self, checkpoint: Path, candidate: Path) -> dict | None:
+        """Apply the same scope, privacy and revision checks to retired publications."""
         records = []
-        for path in (self.path, self.root / ("." + self.path.name + ".vpngw-recovery/candidate")):
+        for path in (checkpoint, candidate):
             record = read_file(path)
             if record is None:
                 continue
@@ -445,6 +451,20 @@ class Journal:
             )
         ):
             raise ValueError("Replacement transaction authority is invalid")
+
+    def receipt_request_type(self, key: str, record: dict) -> str | None:
+        """The replacement owner's label binding for one of its Cloud receipts.
+
+        Journals of other owners reuse this class for storage only. Unless they
+        bind their own labels, they have none (``None``): their receipts settle
+        only through an approved restoration callback.
+        """
+        if self.schema != SCHEMA:
+            return None
+        # Imported here: replacement_cloud imports this module at load time.
+        from .replacement_cloud import replacement_receipt_type
+
+        return replacement_receipt_type(self.state["transaction"], key, record)
 
     def save(self) -> None:
         if self._lock is None:

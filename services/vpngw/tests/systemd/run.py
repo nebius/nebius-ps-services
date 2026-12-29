@@ -39,6 +39,8 @@ def main() -> None:
     parser.add_argument("--case-filter", help="Run only cases matching this pytest -k expression")
     parser.add_argument("--manifest", type=Path)
     parser.add_argument("--candidate-wheel", type=Path)
+    parser.add_argument("--cloud-routes-only", action="store_true")
+    parser.add_argument("--predecessor-wheel", type=Path)
     parser.add_argument("--release-wheels", type=Path)
     parser.add_argument("--report", type=Path)
     parser.add_argument("--topology", choices=("ha", "ordinary", "all"), default="all")
@@ -47,6 +49,26 @@ def main() -> None:
     )
     parser.add_argument("--platform", default="linux/amd64")
     args = parser.parse_args()
+    if args.predecessor_wheel and not args.cloud_routes_only:
+        parser.error("--predecessor-wheel requires --cloud-routes-only")
+    route_wheels = {}
+    if args.cloud_routes_only:
+        if (
+            any(
+                v for k, v in vars(args).items() if k.endswith("_only") and k != "cloud_routes_only"
+            )
+            or args.historical_package_upgrades
+            or args.case_filter
+            or args.topology == "ha"
+        ):
+            parser.error("cloud-route qualification is a separate ordinary fixture lane")
+        args.topology = "ordinary"
+        route_wheels["candidate"] = args.candidate_wheel
+        if args.predecessor_wheel:
+            route_wheels["predecessor"] = args.predecessor_wheel
+        for role, wheel in route_wheels.items():
+            if not wheel or not wheel.is_file() or wheel.suffix != ".whl":
+                parser.error(f"cloud-route qualification requires an existing --{role}-wheel")
     if args.underlay_only and any(
         (
             args.ssh_bootstrap_only,
@@ -106,7 +128,9 @@ def main() -> None:
         or args.static_start_action_only
         or args.static_recovery_traffic_only
     )
-    if args.underlay_only:
+    if args.cloud_routes_only:
+        tests = ["/workspace/tests/integration/test_ordinary_cloud_native.py"]
+    elif args.underlay_only:
         tests = ["/workspace/tests/integration/test_underlay_native.py"]
     elif args.support_bundle_only:
         if not args.candidate_wheel or not args.candidate_wheel.is_file():
@@ -182,6 +206,7 @@ def main() -> None:
             "nebius-vpngw.test=native-qualification",
             "--label",
             "nebius-vpngw.owner=" + image,
+            *(["--network", "none"] if args.cloud_routes_only else []),
             "--privileged",
             "--cgroupns=private",
             "--memory",
@@ -215,6 +240,14 @@ def main() -> None:
                 ]
                 if args.support_bundle_only
                 else []
+            ),
+            *(
+                option
+                for role, wheel in route_wheels.items()
+                for option in (
+                    "--mount",
+                    f"type=bind,src={wheel.resolve()},dst=/route-{role}/{wheel.name},readonly",
+                )
             ),
             image_id,
             timeout=30,

@@ -11,13 +11,13 @@ import json
 import os
 
 from ..apply_approval import digest
+from ..nebius.services import CloudServices
 from .operator_guest import publish, read_file
 from .operator_keys import protected_directory
 from .provisioning_inventory import matches, read
 from .provisioning_journal import requests_from_plan
 from .recovery import ReplanRejected
 from .replacement import metadata_only
-from .replacement_cloud import message_digest
 
 SCHEMA = "nebius-vpngw.provisioning-retirement.v1"
 
@@ -104,7 +104,7 @@ def require_successor(journal, plan: dict, *, state=None) -> None:
             )
 
 
-def retained_disks(journal, sdk) -> dict:
+def retained_disks(journal, services: CloudServices) -> dict:
     """Read exact settled disk receipts; never acquire ownership from a name."""
     state = journal.snapshot()
     if state is None or receipt(journal, state) is None:
@@ -116,18 +116,18 @@ def retained_disks(journal, sdk) -> dict:
         if binding is None or binding["kind"] != "disk":
             continue
         request = recipe.resolve(state["bindings"])
-        resource = read(sdk, "disk", binding["resource_id"])
+        resource = read(services, "disk", binding["resource_id"])
         if (
-            message_digest(request) != binding["request_sha256"]
+            request.sha256 != binding["request_sha256"]
             or not matches(resource, request)
-            or resource.status.read_write_attachment
-            or resource.status.read_only_attachments
+            or resource.read_write_attachment
+            or resource.read_only_attachments
         ):
             raise ReplanRejected(
                 "Retained boot disk differs from its exact creation receipt",
                 code="predecessor-infrastructure-changed",
             )
-        if resource.metadata.name in disks:
+        if resource.name in disks:
             raise ReplanRejected("Retained boot disk ownership is ambiguous")
-        disks[resource.metadata.name] = resource
+        disks[resource.name] = resource
     return disks

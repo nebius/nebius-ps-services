@@ -19,7 +19,7 @@ from . import (
 )
 from .apply_command import CommandJournal
 from .apply_plan import CommandPlan, Effect, Progress
-from .ordinary_command import guest_effect, guest_key
+from .ordinary_command import guest_effect, guest_key, route_observation
 from .ordinary_route_command import _quota_review
 from .ordinary_route_command import prepare as prepare_routes
 from .ordinary_route_discovery import Discovery
@@ -213,10 +213,10 @@ class ProvisioningCommand:
                 ),
             )
 
-        sdk = self.manager._get_client()
+        services = self.manager._get_client()
         child = self.resources()
         receipt = provisioning_execute.execute(
-            sdk, child, self.journal, desired, bootstrap=bootstrap
+            services, child, self.journal, desired, bootstrap=bootstrap
         )
         self.journal.verified(key, receipt)
         targets = {}
@@ -228,7 +228,7 @@ class ProvisioningCommand:
                     raise RuntimeError("Retained gateway identity changed during provisioning")
                 targets[name] = current[1]
         for name in sorted(self.guests):
-            resource = provisioning_receipts.compute(sdk, self.journal, child, name)
+            resource = provisioning_receipts.compute(services, self.journal, child, name)
             target = self.manager._vm_public_ip_from_object(resource)
             if not target:
                 raise RuntimeError("Created gateway has no authoritative public transport")
@@ -414,7 +414,9 @@ def inspect(
             trust_scope,
             publication=publication,
         )
-    if journal.pending() is not None or attachment_pending is not None:
+    snapshot = journal.snapshot()
+    current = snapshot["transaction"] if snapshot else None
+    if (current and current["phase"] == "pending") or attachment_pending is not None:
         raise RuntimeError("Resume the pending command before fresh provisioning")
     names = {item.hostname for item in instances} - set(targets)
     if not names or set(plans) != set(targets):
@@ -519,7 +521,7 @@ def inspect(
             "reconcile",
             tuple(sorted(item.hostname for item in instances)),
             apply_approval.digest(routes),
-            apply_approval.digest(routes),
+            route_observation(routes, snapshot),
             True,
             tuple(effect.key for effect in effects if effect.key != "ssh"),
         )

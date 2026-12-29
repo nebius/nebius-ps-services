@@ -80,7 +80,6 @@ def prefix(graph, tmp_path, monkeypatch, request):
             enrollment=owner,
             tenant_id=None,
             region_id=None,
-            client_factory=lambda *_: (cloud, True),
         )
 
     def inspect():
@@ -294,7 +293,6 @@ def test_cli_credential_settlement_has_separate_approval_and_read_only_preview(
             enrollment=enrollment,
             tenant_id=tenant_id,
             region_id=region_id,
-            client_factory=lambda *_: (item.cloud, True),
         )
 
     monkeypatch.setattr(managed, "settle_managed_vm_ha_enrollment", settle_credentials)

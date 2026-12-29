@@ -41,8 +41,8 @@ def pytest_runtest_logreport(report) -> None:
         report.duration
     )
     for key, value in report.user_properties:
-        if key == "static_lifecycle_packets":
-            _state.setdefault("static_lifecycle_packets", {})[report.nodeid] = json.loads(value)
+        if key in {"static_lifecycle_packets", "cloud_route_lifecycle"}:
+            _state.setdefault(key, {})[report.nodeid] = json.loads(value)
     if report.when == "call":
         for driver in ("restart_driver", "owner_driver"):
             streams = {

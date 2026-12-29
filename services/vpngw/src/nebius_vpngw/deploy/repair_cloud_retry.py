@@ -2,19 +2,24 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import Any
-
-from ..nebius_pagination import collect_nebius_pages, nebius_resource_id
-from .replacement_cloud import Cloud, message_digest
-from .vm_ha_cloud import nebius_request_error_code_is, vm_ha_request_kwargs
+from ..nebius.errors import FailureKind, failure_kind
+from ..nebius.observations import ObservedSecurityGroup, ObservedSecurityRule
+from ..nebius.prepared import PreparedRequest
+from .replacement_cloud import Cloud, effect_key
+from .vm_ha_cloud import VM_HA_EXACT_READ
 
 
 class RepairCloud(Cloud):
-    def settle(self, *, require_success: bool = False) -> None:
+    def settle(
+        self,
+        *,
+        require_success: bool = False,
+        current: tuple[str, PreparedRequest] | None = None,
+        admitted: frozenset[str] = frozenset(),
+    ) -> None:
         # A terminal failure is settled evidence, not a successful effect. The
         # repair owner independently rereads state before its next mutation.
-        super().settle(require_success=require_success)
+        super().settle(require_success=require_success, current=current, admitted=admitted)
 
     def _latest(self, label: str) -> tuple[str, dict | None, int]:
         prefix = label + "-repair-retry-"
@@ -30,49 +35,40 @@ class RepairCloud(Cloud):
         ordinal, record = max(matches, key=lambda item: item[0])
         return record["label"], record, ordinal
 
-    def _creation_absent(self, request: Any) -> None:
-        from nebius.api.nebius.vpc.v1 import (
-            ListSecurityGroupsRequest,
-            ListSecurityRulesRequest,
-            SecurityGroupServiceClient,
-            SecurityRuleServiceClient,
-        )
-
-        group = type(request).__name__ == "CreateSecurityGroupRequest"
-        service = (
-            SecurityGroupServiceClient(self.sdk) if group else SecurityRuleServiceClient(self.sdk)
-        )
-        request_type = ListSecurityGroupsRequest if group else ListSecurityRulesRequest
-        values: tuple[Any, ...] = collect_nebius_pages(
-            lambda token: service.list(
-                request_type(parent_id=request.metadata.parent_id, page_size=500, page_token=token),
-                **vm_ha_request_kwargs(),
-            ),
-            context="Repair failed quarantine creation",
-            item_identity=nebius_resource_id,
-        )
-        if any(value.metadata.name == request.metadata.name for value in values):
+    def _creation_absent(self, request: PreparedRequest) -> None:
+        context = "Repair failed quarantine creation"
+        values: tuple[ObservedSecurityGroup, ...] | tuple[ObservedSecurityRule, ...]
+        if request.request_type == "CreateSecurityGroupRequest":
+            values = self.services.vpc.list_security_groups(
+                project_id=request.parent_id,
+                page_size=500,
+                context=context,
+                policy=VM_HA_EXACT_READ,
+            )
+        else:
+            values = self.services.vpc.list_security_rules(
+                group_id=request.parent_id,
+                page_size=500,
+                context=context,
+                policy=VM_HA_EXACT_READ,
+            )
+        if any(value.name == request.name for value in values):
             raise RuntimeError(
                 "Failed quarantine creation left an existing resource; retain its receipt for settlement"
             )
 
-    def _deleted(self, request: Any) -> bool:
-        from nebius.api.nebius.vpc.v1 import (
-            GetSecurityGroupRequest,
-            GetSecurityRuleRequest,
-            SecurityGroupServiceClient,
-            SecurityRuleServiceClient,
-        )
-
-        group = type(request).__name__ == "DeleteSecurityGroupRequest"
-        service = (
-            SecurityGroupServiceClient(self.sdk) if group else SecurityRuleServiceClient(self.sdk)
-        )
-        request_type = GetSecurityGroupRequest if group else GetSecurityRuleRequest
+    def _deleted(self, request: PreparedRequest) -> bool:
         try:
-            service.get(request_type(id=request.id), **vm_ha_request_kwargs()).wait()
+            if request.request_type == "DeleteSecurityGroupRequest":
+                self.services.vpc.get_security_group(
+                    group_id=request.resource_id, policy=VM_HA_EXACT_READ
+                )
+            else:
+                self.services.vpc.get_security_rule(
+                    rule_id=request.resource_id, policy=VM_HA_EXACT_READ
+                )
         except Exception as error:
-            if nebius_request_error_code_is(error, "NOT_FOUND"):
+            if failure_kind(error) is FailureKind.NOT_FOUND:
                 return True
             raise
         return False
@@ -80,20 +76,30 @@ class RepairCloud(Cloud):
     def mutate(
         self,
         label: str,
-        request: Any,
-        submit: Callable[..., Any],
+        request: PreparedRequest,
         *,
         allow_terminal_predecessors: bool = True,
     ) -> str:
-        self.settle()
+        selected, previous, ordinal = self._latest(label)
+        current = None
+        if previous is not None and previous["status"] in {"intent", "accepted"}:
+            # An unsettled receipt for this label is this intent only with the
+            # same bytes and type. Refuse anything else before settling it.
+            self._require_intent(previous, selected, request)
+            transaction = self.journal.state["transaction"]
+            current = (
+                effect_key(
+                    transaction["approval"], self.member_index, selected, self.operation_scope
+                ),
+                request,
+            )
+        self.settle(current=current)
         selected, previous, ordinal = self._latest(label)
         if previous is not None and previous["status"] in {"failed", "rejected"}:
-            kind = type(request).__name__
+            kind = request.request_type
             # An update is rebuilt from fresh Compute state and its revision.
             # Every other retry retains the exact original request bytes.
-            if kind != "UpdateInstanceRequest" and previous["request_sha256"] != message_digest(
-                request
-            ):
+            if kind != "UpdateInstanceRequest" and previous["request_sha256"] != request.sha256:
                 raise RuntimeError("Repair retry changed its retained resource request")
             if kind in {"CreateSecurityGroupRequest", "CreateSecurityRuleRequest"}:
                 self._creation_absent(request)
@@ -101,13 +107,17 @@ class RepairCloud(Cloud):
                 if self._deleted(request):
                     # Do not rewrite failed evidence as success. Typed absence
                     # independently proves cleanup, and is reread on every retry.
-                    return str(request.id)
+                    return request.resource_id
             selected = label + "-repair-retry-" + str(ordinal + 1)
         return super().mutate(
-            selected, request, submit, allow_terminal_predecessors=allow_terminal_predecessors
+            selected, request, allow_terminal_predecessors=allow_terminal_predecessors
         )
 
     def completed(self, label: str) -> str | None:
         self.settle()
-        _, record, _ = self._latest(label)
-        return record["resource_id"] if record and record["status"] == "settled" else None
+        selected, record, _ = self._latest(label)
+        if record is None:
+            return None
+        transaction = self.journal.state["transaction"]
+        key = effect_key(transaction["approval"], self.member_index, selected, self.operation_scope)
+        return self.settled_result(key, record)

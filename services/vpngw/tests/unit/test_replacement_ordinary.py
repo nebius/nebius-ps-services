@@ -14,9 +14,13 @@ from nebius.api.nebius.compute.v1 import (
     PublicIPAddressStatus,
     ResourcesSpec,
 )
+from tests import observed
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy.replacement_cloud import single_nic_status, source_spec_digest
 from nebius_vpngw.deploy.replacement_ordinary import OrdinaryReplacement, projection_digest
+from nebius_vpngw.nebius import observations
+from nebius_vpngw.nebius.prepared import PreparedRequest, message
 
 
 def instance():
@@ -46,9 +50,7 @@ def instance():
 
 
 @pytest.mark.parametrize("fault", [None, "dynamic", "wrong-receipt", "foreign", "detached"])
-def test_replacement_needs_exact_static_private_next_hop(monkeypatch, fault):
-    from nebius.api.nebius.vpc import v1 as vpc
-
+def test_replacement_needs_exact_static_private_next_hop(fault):
     from nebius_vpngw.deploy.replacement_ordinary import _reserve_primary, _verify_primary
 
     cloud = Mock()
@@ -58,60 +60,61 @@ def test_replacement_needs_exact_static_private_next_hop(monkeypatch, fault):
         "different" if fault == "wrong-receipt" else "allocation-private"
     )
     cloud.labels.return_value = {"role": "candidate-primary"}
-    client = Mock()
-    monkeypatch.setattr(vpc, "AllocationServiceClient", lambda sdk: client)
     member = {
         "logical_name": "gateway-0",
         "candidate_name": "gateway-0-r-test",
         "desired_security_groups": [{"subnet_id": "subnet-test"}],
     }
     assert _reserve_primary(cloud, member) == "allocation-private"
-    label, request, submit = cloud.mutate.call_args.args
-    assert label == "create-candidate-primary" and submit == client.create
+    label, prepared = cloud.mutate.call_args.args
+    assert label == "create-candidate-primary"
+    request = message(prepared)
     assert request.spec.ipv4_private.subnet_id == "subnet-test"
     assert request.metadata.name == "gateway-0-r-test-primary"
     assert dict(request.metadata.labels) == cloud.labels.return_value
-    request.metadata.id = "allocation-private"
-    client.get.return_value.wait.return_value = SimpleNamespace(
-        metadata=request.metadata,
-        spec=request.spec,
-        status=SimpleNamespace(
-            static=fault != "dynamic",
-            state=SimpleNamespace(name="ASSIGNED"),
-            assignment=SimpleNamespace(
-                network_interface=None
-                if fault == "detached"
-                else SimpleNamespace(
-                    instance_id="other" if fault == "foreign" else "compute-source", name="eth0"
-                )
-            ),
-        ),
+    cloud.services.vpc.get_allocation.return_value = observed.allocation(
+        id="allocation-private",
+        parent_id="project-test",
+        name=request.metadata.name,
+        labels=dict(request.metadata.labels),
+        family="ipv4_private",
+        subnet_id="subnet-test",
+        static=fault != "dynamic",
+        state="ASSIGNED",
+        owner=None
+        if fault == "detached"
+        else ("other" if fault == "foreign" else "compute-source", "eth0"),
     )
     if fault:
         with pytest.raises(RuntimeError, match="static private|creation receipt"):
-            _verify_primary(cloud, member, instance())
+            _verify_primary(cloud, member, observations.instance(instance()))
     else:
-        assert _verify_primary(cloud, member, instance()) == "allocation-private"
+        assert (
+            _verify_primary(cloud, member, observations.instance(instance()))
+            == "allocation-private"
+        )
 
 
 def test_live_nic_status_is_authoritative_for_automatically_allocated_addresses():
     source = instance()
     assert not source.spec.network_interfaces[0].public_ip_address.allocation_id
-    assert single_nic_status(source).public_ip_address.allocation_id == "allocation-public"
+    assert single_nic_status(observations.instance(source)).public_allocation_id == (
+        "allocation-public"
+    )
     source.status.network_interfaces[0].name = "unexpected"
     with pytest.raises(RuntimeError, match="authoritative NIC"):
-        single_nic_status(source)
+        single_nic_status(observations.instance(source))
 
 
 def test_public_retention_pin_is_the_only_source_spec_change_excluded_from_digest():
     source = instance()
-    before = source_spec_digest(source)
+    before = source_spec_digest(observations.instance(source))
     source.spec.network_interfaces[0].public_ip_address = PublicIPAddress(
         allocation_id="allocation-public", static=True
     )
-    assert source_spec_digest(source) == before
+    assert source_spec_digest(observations.instance(source)) == before
     source.spec.resources.preset = "8vcpu-32gb"
-    assert source_spec_digest(source) != before
+    assert source_spec_digest(observations.instance(source)) != before
 
 
 def test_authorization_comparison_changes_only_the_physical_compute_identity():
@@ -145,7 +148,7 @@ def test_pre_cutover_preparation_failure_never_stops_source(monkeypatch):
     from nebius_vpngw.deploy import replacement_ordinary as module
 
     ports = OrdinaryReplacement.__new__(OrdinaryReplacement)
-    ports.sdk = object()
+    ports.services = cloud_client()
     cloud = Mock()
     monkeypatch.setattr(module, "Cloud", lambda *_args: cloud)
     ports._prepared = Mock(side_effect=RuntimeError("candidate became active or drifted"))
@@ -171,7 +174,7 @@ def test_route_drift_cannot_be_overwritten_at_cutover(monkeypatch):
     from nebius_vpngw.deploy import replacement_routes as routes
     from nebius_vpngw.deploy.ordinary_route_ownership import snapshot
     from nebius_vpngw.deploy.ordinary_route_plan import request_record
-    from nebius_vpngw.deploy.replacement_cloud import message_digest
+    from nebius_vpngw.nebius.mutations import message_digest
 
     route = v1.Route(
         metadata=ResourceMetadata(
@@ -191,8 +194,10 @@ def test_route_drift_cannot_be_overwritten_at_cutover(monkeypatch):
         "labels": {},
         "spec_sha256": message_digest(route.spec),
         "allocation_id": "allocation-old",
-        "ownership": {"snapshot": snapshot(route), "instance_index": 0},
-        "create": request_record(v1.CreateRouteRequest(metadata=route.metadata, spec=route.spec)),
+        "ownership": {"snapshot": snapshot(observations.route(route)), "instance_index": 0},
+        "create": request_record(
+            PreparedRequest(v1.CreateRouteRequest(metadata=route.metadata, spec=route.spec))
+        ),
     }
     scope = {"network": "network", "consumers": []}
     approved["create"]["table_scope"] = scope
@@ -200,10 +205,11 @@ def test_route_drift_cannot_be_overwritten_at_cutover(monkeypatch):
     service = SimpleNamespace(get=lambda *_args, **_kwargs: SimpleNamespace(wait=lambda: route))
     monkeypatch.setattr(v1, "RouteServiceClient", lambda _: service)
     cloud = SimpleNamespace(
-        sdk=object(),
+        services=cloud_client(),
         completed=lambda _label: None,
         mutate=Mock(),
         settle=Mock(),
+        require_receipts=Mock(),
         records={},
         journal=SimpleNamespace(project="project-test", gateway="gateway"),
     )
@@ -255,7 +261,7 @@ def test_terminal_receipt_requires_current_service_and_exact_cleanup_without_mut
     ports.wheel = tmp_path / "candidate.whl"
     ports.wheel.write_bytes(b"exact artifact")
     ports.instances = {"gateway": object()}
-    ports.sdk = object()
+    ports.services = cloud_client()
     ports.manager = SimpleNamespace(
         _get_disk_by_id=Mock(return_value=object() if failure == "old-disk" else None)
     )
@@ -307,7 +313,7 @@ def test_terminal_receipt_requires_current_service_and_exact_cleanup_without_mut
     state.save.assert_not_called()
 
 
-@pytest.mark.parametrize("condition", ["free", "interface", "load-balancer", "unknown"])
+@pytest.mark.parametrize("condition", ["free", "interface", "load-balancer", "empty", "unknown"])
 def test_temporary_allocation_cleanup_requires_unassigned_sdk_status(monkeypatch, condition):
     import grpc
     from nebius.aio.service_error import RequestError, RequestStatusExtended
@@ -322,6 +328,8 @@ def test_temporary_allocation_cleanup_requires_unassigned_sdk_status(monkeypatch
         )
     elif condition == "load-balancer":
         status.assignment = vpc.Assignment(load_balancer=vpc.LoadBalancerAssignment())
+    elif condition == "empty":
+        status.assignment = vpc.Assignment()
     elif condition == "unknown":
         status = vpc.AllocationStatus()
     labels = {"role": "temporary-management"}
@@ -334,15 +342,16 @@ def test_temporary_allocation_cleanup_requires_unassigned_sdk_status(monkeypatch
     monkeypatch.setattr(vpc, "AllocationServiceClient", lambda sdk: service)
     cloud = Mock()
     cloud.labels.return_value = labels
+    cloud.services = cloud_client()
     monkeypatch.setattr(module, "Cloud", lambda *args: cloud)
     ports = OrdinaryReplacement.__new__(OrdinaryReplacement)
-    ports.sdk = object()
+    ports.services = cloud.services
     ports.result = Mock(return_value={"temporary_allocation_id": "temp"})
     ports.member = Mock(return_value={"logical_name": "gateway"})
     if condition == "free":
         ports._cleanup(object())
         cloud.mutate.assert_called_once()
-        assert cloud.mutate.call_args.args[1].id == "temp"
+        assert cloud.mutate.call_args.args[1].resource_id == "temp"
         assert service.get.call_count == 2
     else:
         with pytest.raises(RuntimeError, match="not confirmed unassigned"):

@@ -7,6 +7,7 @@ from test_ordinary_apply import empty_routes, planning_result
 from test_ordinary_apply import release_wheel as release_wheel
 from test_provisioning_execute import bootstrap, cloud_fixture
 from test_provisioning_journal import plan as resource_plan
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw import apply_approval
 from nebius_vpngw.deploy import ordinary_apply
@@ -87,7 +88,7 @@ def scope(tmp_path, monkeypatch, release_wheel):
     with CommandJournal("project-a", "gateway", root=tmp_path / "command") as command:
         command.begin(envelope, intents={"provisioning": desired, "guest:gateway-0": descriptor})
         command.started("provisioning")
-        receipt = execute(object(), child, command, desired, bootstrap=bootstrap)
+        receipt = execute(cloud_client(), child, command, desired, bootstrap=bootstrap)
         command.verified("provisioning", receipt)
         cloud["compute-created"].status = compute.InstanceStatus(
             state=compute.InstanceStatus.InstanceState.RUNNING,
@@ -114,7 +115,7 @@ def scope(tmp_path, monkeypatch, release_wheel):
 
 def prepare(scope):
     return guest.prepare(
-        object(), scope.command, scope.child, scope.journal, scope.ssh, scope.instance, {}
+        cloud_client(), scope.command, scope.child, scope.journal, scope.ssh, scope.instance, {}
     )
 
 

@@ -16,6 +16,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from contextlib import suppress
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 from enum import Enum
@@ -95,6 +96,10 @@ from nebius_vpngw.deploy.vm_ha_routes import (
 )
 from nebius_vpngw.enforced_routing import bgp_import_map_name, bgp_policy_lines, compile_policies
 from nebius_vpngw.ha_tunnel_policy import connection_policies, covers, tunnel_preferred
+from nebius_vpngw.nebius.auth import VMHACredentialIdentityError
+from nebius_vpngw.nebius.client import CredentialsFile, NebiusClient
+from nebius_vpngw.nebius.identities import ActionOperationId, CloudOperationId
+from nebius_vpngw.nebius.services import CloudServices
 from nebius_vpngw.schema import (
     VMHAMigrationRouteBinding,
     VMHARouteTarget,
@@ -103,9 +108,7 @@ from nebius_vpngw.schema import (
 )
 from nebius_vpngw.vm_ha_credentials import (
     VM_HA_CREDENTIAL_MAX_BYTES,
-    VMHACredentialIdentityError,
     credential_ids_from_payload,
-    verify_sdk_service_account_profile,
 )
 
 from ... import ipsec_observation
@@ -120,30 +123,6 @@ _RUNTIME_IDENTITY_PROOF_MODES = {
     "systemd-preflight",
     "systemd-controller",
 }
-
-
-def _default_sdk_factory(*, credentials_file_name: str) -> Any:
-    from nebius.sdk import SDK
-
-    return SDK(credentials_file_name=credentials_file_name)
-
-
-def _credential_file(path: str, name: str) -> Path:
-    candidate = Path(path)
-    try:
-        stat = candidate.lstat()
-        if (
-            not candidate.is_absolute()
-            or candidate.is_symlink()
-            or not candidate.is_file()
-            or stat.st_mode & 0o077
-        ):
-            raise ValueError
-        with candidate.open("rb"):
-            pass
-    except (OSError, ValueError):
-        raise ValueError(f"installed VM-HA {name} is not a private readable regular file") from None
-    return candidate
 
 
 @dataclass(frozen=True)
@@ -442,20 +421,19 @@ def runtime_identity_public_status(*, state_dir: Path, current_boot_id: str) -> 
     return {"state": state, "reason": reason}
 
 
-def build_identity_bound_sdk(
+def build_identity_bound_client(
     *,
     binding: VMHARuntimeBinding,
     local: VMHARuntimeNodeBinding,
     credential_bundle: CredentialBundle,
     state_dir: Path,
     boot_id: str | None,
-    factory: Callable[..., Any] = _default_sdk_factory,
     identity_proof_mode: str = "online",
     systemd_invocation_id: str | None = None,
     clock: Callable[[], float] = time.time,
     cached_identity_record: Mapping[str, object] | None = None,
-) -> RenewableNebiusSDK:
-    """Construct an SDK only after exact current credential identity is proven."""
+) -> NebiusClient:
+    """Construct the controller's one client only after exact credential identity is proven."""
 
     if identity_proof_mode not in _RUNTIME_IDENTITY_PROOF_MODES:
         raise ValueError("VM-HA runtime identity proof mode is invalid")
@@ -465,10 +443,11 @@ def build_identity_bound_sdk(
         if boot_id is not None:
             record_runtime_identity_migration_required(state_dir=state_dir, boot_id=boot_id)
             raise VMHACredentialIdentityError("migration-required")
-        return RenewableNebiusSDK(
-            local.nebius_credentials_path,
-            factory=factory,
-            credential_check=credential_bundle.revalidate,
+        return NebiusClient.open(
+            CredentialsFile(
+                local.nebius_credentials_path,
+                credential_check=credential_bundle.revalidate,
+            )
         )
 
     assert boot_id is not None
@@ -492,14 +471,15 @@ def build_identity_bound_sdk(
     )
     verify_online = not reuse_preflight
     try:
-        sdk = RenewableNebiusSDK(
-            local.nebius_credentials_path,
-            factory=factory,
-            credential_check=credential_bundle.revalidate,
-            expected_service_account_id=(
-                binding.nebius_service_account_id if verify_online else None
-            ),
-            expected_project_id=binding.nebius_project_id if verify_online else None,
+        client = NebiusClient.open(
+            CredentialsFile(
+                local.nebius_credentials_path,
+                credential_check=credential_bundle.revalidate,
+                expected_service_account_id=(
+                    binding.nebius_service_account_id if verify_online else None
+                ),
+                expected_project_id=binding.nebius_project_id if verify_online else None,
+            )
         )
     except Exception as error:
         reason = (
@@ -542,60 +522,10 @@ def build_identity_bound_sdk(
     try:
         _atomic_write_json(identity_path, proof_record)
     except Exception:
-        sdk.close()
+        with suppress(Exception):
+            client.close()
         raise
-    return sdk
-
-
-class RenewableNebiusSDK:
-    """Own exactly one renewable SDK and close its background resources."""
-
-    def __init__(
-        self,
-        credentials_file_name: str,
-        *,
-        factory: Callable[..., Any] = _default_sdk_factory,
-        credential_check: Callable[[], object] | None = None,
-        expected_service_account_id: str | None = None,
-        expected_project_id: str | None = None,
-    ) -> None:
-        credentials = _credential_file(credentials_file_name, "Nebius credentials")
-        if credential_check is not None:
-            credential_check()
-        self.client: Any | None = None
-        self._closed = False
-        try:
-            self.client = factory(credentials_file_name=str(credentials))
-            if self.client is None or not callable(getattr(self.client, "sync_close", None)):
-                raise RuntimeError("Nebius SDK does not provide the required synchronous lifecycle")
-            if expected_service_account_id is not None:
-                if expected_project_id is None:
-                    raise VMHACredentialIdentityError("binding-incomplete")
-                verify_sdk_service_account_profile(
-                    self.client,
-                    expected_service_account_id=expected_service_account_id,
-                    expected_project_id=expected_project_id,
-                )
-        except Exception:
-            if self.client is not None and callable(getattr(self.client, "sync_close", None)):
-                try:
-                    self.client.sync_close()
-                except Exception:
-                    pass
-            self._closed = True
-            raise
-
-    def close(self) -> None:
-        if not self._closed:
-            self._closed = True
-            assert self.client is not None
-            self.client.sync_close()
-
-    def __enter__(self) -> RenewableNebiusSDK:
-        return self
-
-    def __exit__(self, *_args: object) -> None:
-        self.close()
+    return client
 
 
 class BoundCloudRuntime:
@@ -832,7 +762,7 @@ class BoundCloudRuntime:
 def build_cloud_runtime(
     binding: VMHARuntimeBinding,
     local_node_id: str,
-    sdk: Any,
+    client: CloudServices,
     *,
     attempts: int = 6,
     poll_interval: float = 1.0,
@@ -848,7 +778,7 @@ def build_cloud_runtime(
         raise ValueError("VM-HA runtime binding does not contain the local node")
     local = nodes[local_node_id]
     peer = next(node for node in binding.nodes if node.node_id != local_node_id)
-    calls = NebiusSDKCloudClient(sdk, operation_journal=operation_journal)
+    calls = NebiusSDKCloudClient(client, operation_journal=operation_journal)
     adapter = VMHACloudAdapter(
         instance_reader=calls.get_instance,
         instance_stopper=calls.request_stop_instance,
@@ -2772,9 +2702,9 @@ class RuntimeStateStore:
                 "cloud_operation_id",
             }:
                 accepted = AcceptedRouteOperation(
-                    action_operation_id=str(raw_accepted["action_operation_id"]),
+                    action_operation_id=ActionOperationId(raw_accepted["action_operation_id"]),
                     action=str(raw_accepted["action"]),
-                    cloud_operation_id=str(raw_accepted["cloud_operation_id"]),
+                    cloud_operation_id=CloudOperationId(raw_accepted["cloud_operation_id"]),
                 )
             else:
                 raise ValueError("VM-HA accepted route operation is malformed")
@@ -3833,7 +3763,7 @@ class VMHARuntimePorts:
     binding: VMHARuntimeBinding
     local: VMHARuntimeNodeBinding
     peer: VMHARuntimeNodeBinding
-    sdk: RenewableNebiusSDK
+    client: NebiusClient
     cloud: BoundCloudRuntime
     data_plane: LocalDataPlanePort
     routes: BoundRouteRuntime
@@ -4352,7 +4282,7 @@ class VMHARuntimePorts:
         self.handlers()[ActionKind.INSTALL_COLD_START_GUARD](action)
 
     def close(self) -> None:
-        self.sdk.close()
+        self.client.close()
 
 
 def _split_endpoint(value: str) -> tuple[str, int]:
@@ -4545,8 +4475,7 @@ def build_runtime_ports(
     state_dir: Path,
     replay_store: ReplayStateStore,
     peer_heartbeat_store: AcceptedPeerHeartbeatStore | None = None,
-    sdk_factory: Callable[..., Any] = _default_sdk_factory,
-    route_backend_factory: Callable[[Any], RouteBackend] = NebiusSDKRouteBackend,
+    route_backend_factory: Callable[[CloudServices], RouteBackend] = NebiusSDKRouteBackend,
     data_plane_factory: Callable[..., LocalDataPlanePort] = SystemDataPlaneRuntime,
     credential_bundle_factory: Callable[
         [VMHARuntimeBinding, VMHARuntimeNodeBinding], CredentialBundle
@@ -4648,13 +4577,12 @@ def build_runtime_ports(
             peer=peer,
         )
 
-    sdk = build_identity_bound_sdk(
+    client = build_identity_bound_client(
         binding=binding,
         local=local,
         credential_bundle=credential_bundle,
         state_dir=state_dir,
         boot_id=boot_id,
-        factory=sdk_factory,
         identity_proof_mode=identity_proof_mode,
         systemd_invocation_id=systemd_invocation_id,
         clock=clock,
@@ -4664,7 +4592,7 @@ def build_runtime_ports(
         cloud = build_cloud_runtime(
             binding,
             local_node_id,
-            sdk.client,
+            client,
             operation_journal=VMHACloudOperationJournal(
                 state_dir / "accepted-cloud-operation.json"
             ),
@@ -4805,7 +4733,7 @@ def build_runtime_ports(
         data_plane = data_plane_factory(
             **data_plane_kwargs,
         )
-        backend = route_backend_factory(sdk.client)
+        backend = route_backend_factory(client)
         from ...routing_semantics import require as require_routing_admission
 
         routes = BoundRouteRuntime(
@@ -4847,7 +4775,7 @@ def build_runtime_ports(
             binding=binding,
             local=local,
             peer=peer,
-            sdk=sdk,
+            client=client,
             cloud=cloud,
             data_plane=data_plane,
             routes=routes,
@@ -4875,5 +4803,6 @@ def build_runtime_ports(
         )
         return ports
     except Exception:
-        sdk.close()
+        with suppress(Exception):
+            client.close()
         raise

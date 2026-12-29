@@ -6,12 +6,15 @@ from grpc import StatusCode
 from nebius.aio.service_error import RequestError
 from nebius.api.nebius.common import v1 as common
 from nebius.api.nebius.vpc import v1 as vpc
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy.ordinary_route_execute import execute
 from nebius_vpngw.deploy.ordinary_route_ownership import RouteJournal, snapshot
 from nebius_vpngw.deploy.ordinary_route_plan import inspect
 from nebius_vpngw.deploy.ordinary_route_policy import Connection, Policy
-from nebius_vpngw.deploy.vm_ha_cloud import clone_nebius_sdk_message
+from nebius_vpngw.nebius import observations
+from nebius_vpngw.nebius.errors import SubmissionUncertain
+from nebius_vpngw.nebius.mutations import clone_nebius_sdk_message
 
 
 def listed_operations(operations, request):
@@ -67,6 +70,7 @@ def world(tmp_path, monkeypatch):
                 id="operation-" + str(len(state.effects)),
                 resource_id=identifier,
                 request=request,
+                done=lambda: True,
                 successful=lambda: True,
                 sync_wait=lambda **kwargs: None,
             )
@@ -103,7 +107,9 @@ def world(tmp_path, monkeypatch):
             "infrastructure": {"table_ids": ["table"], "exact_hosts": "verified"},
             "allocations": {0: "allocation"},
             "routes": {
-                "table": tuple(clone_nebius_sdk_message(route) for route in state.routes.values())
+                "table": tuple(
+                    observations.route(route, retain_source=True) for route in state.routes.values()
+                )
             },
         }
 
@@ -177,7 +183,7 @@ def test_existing_matching_legacy_route_satisfies_coverage_without_adoption(worl
     approved = plan()
     assert not approved["requests"]
     assert next(iter(approved["coverage"].values()))["kind"] == "external"
-    execute(object(), journal, approved, approval="a" * 64, observe=observe)
+    execute(cloud_client(), journal, approved, approval="a" * 64, observe=observe)
     assert state.effects == []
     assert not journal.root.exists()
 
@@ -185,11 +191,11 @@ def test_existing_matching_legacy_route_satisfies_coverage_without_adoption(worl
 def test_creation_second_apply_and_withdrawal_preserve_exact_owned_routes(world):
     state, journal, _policy, plan, observe = world
     approved = plan()
-    execute(object(), journal, approved, approval="a" * 64, observe=observe)
+    execute(cloud_client(), journal, approved, approval="a" * 64, observe=observe)
     assert len(state.effects) == 1
     before = journal.path.read_bytes()
     for next_plan in (plan(), plan(()), approved):
-        execute(object(), journal, next_plan, approval="a" * 64, observe=observe)
+        execute(cloud_client(), journal, next_plan, approval="a" * 64, observe=observe)
         assert journal.path.read_bytes() == before
     assert len(state.routes) == 1
     assert len(state.effects) == 1
@@ -198,14 +204,14 @@ def test_creation_second_apply_and_withdrawal_preserve_exact_owned_routes(world)
 def test_authoritative_retirement_removes_only_exact_owned_route(world):
     state, journal, _policy, plan, observe = world
     state.routes["external"] = external_route("172.16.0.0/24", "unrelated")
-    execute(object(), journal, plan(), approval="a" * 64, observe=observe)
-    other_before = snapshot(state.routes["external"])
+    execute(cloud_client(), journal, plan(), approval="a" * 64, observe=observe)
+    other_before = snapshot(observations.route(state.routes["external"]))
     retired = plan(intent=Policy((), ("10.0.0.0/16",)))
     assert [request["type"] for request in retired["requests"].values()] == ["DeleteRouteRequest"]
-    execute(object(), journal, retired, approval="b" * 64, observe=observe)
+    execute(cloud_client(), journal, retired, approval="b" * 64, observe=observe)
     assert journal.inventory() == {}
     assert list(state.routes) == ["external"]
-    assert snapshot(state.routes["external"]) == other_before
+    assert snapshot(observations.route(state.routes["external"])) == other_before
 
 
 @pytest.mark.parametrize("destination", ["192.168.1.0/24", "192.168.1.0/25"])
@@ -253,13 +259,13 @@ def test_every_creation_boundary_resumes_same_operation_and_records_exact_owners
 
     monkeypatch.setattr(journal, "save", interrupted_save)
     state.lost = boundary == "lost-response"
-    with pytest.raises((RuntimeError, TimeoutError), match="injected|lost"):
-        execute(object(), journal, approved, approval="a" * 64, observe=observe)
-    execute(object(), journal, approved, approval="a" * 64, observe=observe)
+    with pytest.raises((RuntimeError, TimeoutError), match="injected|acknowledgement timed out"):
+        execute(cloud_client(), journal, approved, approval="a" * 64, observe=observe)
+    execute(cloud_client(), journal, approved, approval="a" * 64, observe=observe)
     assert len(state.effects) == 1
     assert set(journal.inventory()) == set(state.routes)
     before = journal.path.read_bytes()
-    execute(object(), journal, approved, approval="a" * 64, observe=observe)
+    execute(cloud_client(), journal, approved, approval="a" * 64, observe=observe)
     assert journal.path.read_bytes() == before
 
 
@@ -273,7 +279,7 @@ def test_infrastructure_drift_after_approval_blocks_before_cloud_mutation(world)
         return value
 
     with pytest.raises(RuntimeError, match="infrastructure"):
-        execute(object(), journal, approved, approval="a" * 64, observe=changed)
+        execute(cloud_client(), journal, approved, approval="a" * 64, observe=changed)
     assert not state.effects
 
 
@@ -285,7 +291,7 @@ def test_rejected_creation_plan_expansion_never_borrows_pending_approval(world):
     expanded = deepcopy(approved)
     expanded["policy"] = {"different": "intent"}
     with pytest.raises(RuntimeError, match="original approved"):
-        execute(object(), journal, expanded, approval="a" * 64, observe=observe)
+        execute(cloud_client(), journal, expanded, approval="a" * 64, observe=observe)
 
 
 @pytest.mark.parametrize("failure", [False, True])
@@ -297,7 +303,7 @@ def test_summary_is_verified_before_working_specifics_are_retired(world, monkeyp
         (Connection("static", "static", 0, (), ("192.168.1.0/25", "192.168.1.128/25"), 2),),
         ("10.0.0.0/8",),
     )
-    execute(object(), journal, plan(intent=specifics), approval="a" * 64, observe=observe)
+    execute(cloud_client(), journal, plan(intent=specifics), approval="a" * 64, observe=observe)
     approved = plan(intent=replace(specifics, summarize=True))
     before = deepcopy(state.routes)
     if failure:
@@ -309,14 +315,14 @@ def test_summary_is_verified_before_working_specifics_are_retired(world, monkeyp
         monkeypatch.setattr(
             vpc, "RouteServiceClient", lambda sdk: NS(create=reject, delete=service.delete)
         )
-        with pytest.raises(RuntimeError, match="quota"):
-            execute(object(), journal, approved, approval="b" * 64, observe=observe)
-        assert {key: snapshot(route) for key, route in state.routes.items()} == {
-            key: snapshot(route) for key, route in before.items()
-        }
+        with pytest.raises(SubmissionUncertain):
+            execute(cloud_client(), journal, approved, approval="b" * 64, observe=observe)
+        assert {
+            key: snapshot(observations.route(route)) for key, route in state.routes.items()
+        } == {key: snapshot(observations.route(route)) for key, route in before.items()}
         assert len(state.effects) == 2
     else:
-        execute(object(), journal, approved, approval="b" * 64, observe=observe)
+        execute(cloud_client(), journal, approved, approval="b" * 64, observe=observe)
         assert [kind for kind, _ in state.effects] == [
             "CreateRouteRequest",
             "CreateRouteRequest",
@@ -334,9 +340,9 @@ def test_runtime_withdrawal_needs_three_complete_samples_and_preserves_foreign(w
     from nebius_vpngw.deploy.ordinary_route_policy import AbsenceObservations
 
     state, journal, policy, plan, observe = world
-    execute(object(), journal, plan(), approval="a" * 64, observe=observe)
+    execute(cloud_client(), journal, plan(), approval="a" * 64, observe=observe)
     state.routes["external"] = external_route("172.16.0.0/24", "unrelated")
-    foreign = snapshot(state.routes["external"])
+    foreign = snapshot(observations.route(state.routes["external"]))
     evidence = AbsenceObservations()
     learned = {"peer": ()}
     for count in range(1, 4):
@@ -356,8 +362,11 @@ def test_runtime_withdrawal_needs_three_complete_samples_and_preserves_foreign(w
         )
         assert bool(selected["requests"]) is (count == 3)
     assert {item["reason"] for item in selected["requests"].values()} == {"bgp-withdrawn"}
-    execute(object(), journal, selected, approval="b" * 64, observe=observe)
-    assert list(state.routes) == ["external"] and snapshot(state.routes["external"]) == foreign
+    execute(cloud_client(), journal, selected, approval="b" * 64, observe=observe)
+    assert (
+        list(state.routes) == ["external"]
+        and snapshot(observations.route(state.routes["external"])) == foreign
+    )
     assert journal.inventory() == {}
 
 
@@ -393,7 +402,7 @@ def test_dynamic_summary_withdrawal_restores_static_coverage_before_retirement(w
         summarize=True,
     )
     execute(
-        object(),
+        cloud_client(),
         journal,
         plan(intent=policy, learned=("192.168.1.128/25",)),
         approval="a" * 64,
@@ -420,7 +429,7 @@ def test_dynamic_summary_withdrawal_restores_static_coverage_before_retirement(w
         assert any(r["type"] == "DeleteRouteRequest" for r in selected["requests"].values()) is (
             count == 3
         )
-    execute(object(), journal, selected, approval="b" * 64, observe=observe)
+    execute(cloud_client(), journal, selected, approval="b" * 64, observe=observe)
     assert [kind for kind, _ in state.effects] == [
         "CreateRouteRequest",
         "CreateRouteRequest",
@@ -459,7 +468,7 @@ def test_settled_route_prefix_retires_without_submitting_obsolete_remainder(
     monkeypatch.setattr(journal, "save", interrupt)
     state.lost = interruption == "uncertain"
     with pytest.raises((OSError, TimeoutError)):
-        execute(object(), journal, approved, approval=parent.approval, observe=observe)
+        execute(cloud_client(), journal, approved, approval=parent.approval, observe=observe)
     monkeypatch.setattr(journal, "save", save)
     before = journal.snapshot()
     assert len(before["transaction"]["operations"]) == 1

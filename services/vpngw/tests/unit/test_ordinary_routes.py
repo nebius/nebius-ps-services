@@ -341,6 +341,7 @@ def test_commit_then_proof_failure_survives_fresh_journal_and_real_quiescent_ins
     first = begin(guest, initial)
     proof = tmp_path / "ordinary-verification.json"
     proof.write_text(json.dumps({routes.PROOF_KEY: store.commit(first.check(), [])}))
+    proof.chmod(0o600)
     first.complete()
     desired = config()
     plan = routes.RouteRetirementPlan.build(snapshot(guest, desired, proof), [])

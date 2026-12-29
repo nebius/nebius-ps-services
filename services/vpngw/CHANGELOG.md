@@ -23,6 +23,53 @@ All notable changes to this project are tracked here. This changelog follows
   their sessions and stop advertising local prefixes. Repeating a named
   selection verifies the live routes and policy without reloading FRR.
 
+### Fixed
+
+- Recover interrupted route-table restores through the original VPC operation.
+  Regenerate missing rollback JSON with `add-routes-local --export-rollback`.
+- Reuse accepted boot disks on restart and recognize delayed public allocation
+  creation through the typed Nebius error category.
+- Verify staged replacement security groups through the typed VPC service.
+  Reject mismatched allocation operations, malformed operation results and
+  incomplete quota identities. Keep provider request labels separate from
+  accepted-operation receipts during repair.
+- Resume an interrupted failed-passive replacement with its current approval.
+  Verify the full replacement history before completing the original HA apply.
+  Report SSH bootstrap identity changes and direct operators to resume pending
+  staged replacements before destroying HA gateways.
+- Complete peer-rotation continuation without changing the verified-release
+  receipts recorded during preparation. Freshly activate both members and use
+  the current command's verified progress to resume interrupted activation.
+- Let manual BGP failback wait for backup convergence until the original
+  deadline. Require two fresh healthy samples before reporting success.
+- Keep the original reserved private addresses through repeated staged HA
+  replacements. Verify the exact ownership receipts before cleanup.
+- Reuse a request key during recovery and issue a fresh one for a new
+  provisioning or route creation attempt on the same resource.
+- Keep `failover vm` and `failback vm` JSON output parseable by sending
+  authentication and other progress to stderr and emitting records without
+  terminal formatting, including already-owner and failed-wait outcomes.
+- Restore the prior subnet route table with `add-routes-local --rollback-file`.
+  VPNGW checks the private JSON against the completed swap journal and the
+  current subnet revision, preserving fields omitted from the SDK JSON.
+- Check temporary replacement candidates by physical name, operation labels
+  and the recorded boot disk after a lost create reply. Ordinary commands
+  still reject pending replacement members.
+- Consolidate Nebius SDK access behind one credential-aware factory
+  (`NebiusClient.open`) with direct `compute`, `vpc`, `iam` and `operations`
+  services. Services return minimal immutable VPNGW values and prepared
+  mutation requests. SDK translation, serialization and exceptions stay inside
+  `nebius_vpngw.nebius`, and typed provider and adapter errors replace raw SDK
+  classification in features. Workflows keep their read budgets, and journal
+  bytes and accepted-operation replay are unchanged. The raw SDK handoffs
+  (`client.sdk`, `client.cloud`, `ClientServices`, `CloudServices.over`) and the
+  feature-side provider classifiers and request helpers are removed. The source
+  audit now also rejects aliased and indirect registry or codec access. Add a
+  runnable client example.
+- Wait for successful gateway-subnet creation before reading the new subnet.
+  Keep support-bundle route evidence bounded to one explicitly marked page,
+  while operational route discovery follows every page.
+
 ## [nebius-vpngw-v0.9.3] - 2026-12-28
 
 ### Fixed

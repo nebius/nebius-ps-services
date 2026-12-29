@@ -1556,6 +1556,8 @@ Keep one additive `apply --prepare-vm-ha-peer-rotation` checkpoint inside the ex
 
 **Control and failure flow:** Preparation performs the same bootstrap, passive-first staging, exact locks, current-owner declaration, activation, locked-passive status proof, and mTLS finalization for static, BGP, or mixed VM-HA input. Any failure preserves the exact locks and exits nonzero. Success intentionally leaves both data planes passive until peer mutation finishes. Ordinary apply then recreates the lock transaction, unlocks only the cloud-selected owner, accepts only the existing complete active route receipt and mode-specific readiness, unlocks the passive last, and persists the existing terminal lifecycle state.
 
+**Continuation activation receipts:** Preparation and continuation share immutable lifecycle activation effects, but each command owns its own activation recovery history. Continuation still freshly activates and verifies both stopped members. Before reactivation, validate any completed release record against the exact package version, wheel digest and operation; after successful activation, preserve its original bytes and verification timestamp. On resume, skip a completed lifecycle activation only when the current command also records that exact stage as verified with any repair cleanup complete. Preparation history alone cannot skip unfinished continuation work. Static and BGP orchestration regressions cover preparation, unchanged repeat, first continuation and interrupted continuation; negative receipt tests preserve fail-closed identity and journal immutability.
+
 **Security and operations:** The core receives no peer-cloud credentials and never prints or transports peer secrets outside its existing protected configuration path. Provider documentation determines whether the peer update is in-place, per-tunnel disruptive, credential-reload based, or delete/recreate. Operators must plan the resulting outage and verify peer identity/topology before mutation. Non-VM-HA gateways remain outside this checkpoint because they do not have the two-member passive-lock invariant.
 
 #### Selected Option
@@ -2059,7 +2061,7 @@ No independent verification evidence was recorded before migration.
 <!-- /FEATURE: TI-DES-005 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: TI-DES-006 reqs=TI-REQ-001,TI-REQ-002,TI-REQ-003,TI-REQ-004,TI-REQ-005,TI-REQ-006 status=ready delivery=implemented priority=P1 version=3 -->
+<!-- FEATURE: TI-DES-006 reqs=TI-REQ-001,TI-REQ-002,TI-REQ-003,TI-REQ-004,TI-REQ-005,TI-REQ-006 status=ready delivery=implemented priority=P1 version=5 -->
 ### TI-DES-006: Passive-first apply and operator integration
 
 #### Requirements Covered
@@ -2103,6 +2105,18 @@ observation on refusal, and retry after independently simulated controller rearm
 qualify live promotion or rearm.
 
 **Migration checkpoint refinement:** A `PROVISIONING` checkpoint is not passive-failure evidence. Only a cycle-specific completed bootstrap-timeout effect, written after final health reads prove the active ready and only the passive unready, unlocks the replacement preview. The route backend may also defer HA label synchronization only for the exact approval-bound ordinary predecessor whose current next hop is the recorded ordinary allocation. Planning durably adopts that predecessor, and reconciliation rereads the resulting ledger before its mutation closure so the first clean controller cycle has the same authority that produced the plan. After the verified reconciliation plan creates the shared-allocation successor, the runtime synchronizes the full authority labels before committing route state. Any other next-hop or identity mismatch remains blocking.
+
+On retry, only the current unfinished replacement cycle can reuse its recorded
+approval and retired VM and disk IDs. The manager still checks current cloud
+state before proceeding. The manager compares each created disk or VM with
+the exact resource ID returned by its accepted operation. A missing completed
+disk stops replay. Once Compute creation is accepted, both retained addresses
+must match the accepted VM and its single eth0 interface before completion.
+At terminal activation the original provisioning or
+migration command verifies the passive's consecutive timeout, approval, deletion
+and creation receipts against the original and final VM and disk identities.
+This check grants no authority to replan. A changed SSH identity at bootstrap
+reports `ssh-bootstrap-conflict` without including provider details.
 
 **Operator SDK authentication:** `cli.py` preserves an explicit `NEBIUS_IAM_TOKEN` as the selected static credential and otherwise leaves the token unset. IAM preflight and `VMManager` share one internal SDK factory for change analysis, provisioning, and strict postcondition observations: it passes an explicit token through `SDK(credentials=...)`, or passes an SDK-native bearer that obtains a short-lived token from the supported current-profile `nebius iam get-access-token` command, and identifies every channel with the stable `nebius-vpngw` user-agent prefix. An explicit endpoint is passed directly as the SDK domain. A selected profile is loaded only when its endpoint context is needed, so an explicit token with neither profile nor endpoint does not depend on a local CLI configuration file. Tokenless default-profile operation retains CLI endpoint discovery. The bearer runs without browser login, removes `NEBIUS_IAM_TOKEN` from the child environment, bounds acquisition, shares its cached token through a thread-safe event-loop-neutral refresh boundary, and allows one forced token refresh after a request-level `UNAUTHENTICATED`. No acquired token is exported or logged. `VMManager` reuses one SDK instance, and member discovery treats only typed `NOT_FOUND` as absence. `VMManager` is also the deterministic lifecycle owner for that cached SDK. The nine production command owners enter every manager through a command-local context stack; apply keeps its separate discovery and mutation managers nested so discovery remains available through the final deferred SSH-trust assertion. Exit marks a manager closed before calling `sync_close()` at most once. Closing without an SDK is inert, use after close is rejected, and a cleanup failure emits one fixed sanitized warning without changing a successful command result or masking a body exception.
 
@@ -2169,12 +2183,17 @@ The mapped requirements, validation, and evaluation all pass.
   allowance during read; an attached-owner object still normalizes to forbidden
   child paths and fails closed.
 - The current Nebius operation service may return typed `UNIMPLEMENTED` for an
-  accepted operation lookup. VM-HA cloud and route effects treat only that
-  exact code as a lookup-capability boundary. Except for accepted VM
-  creation, which requires read-only operation proof, they resubmit the same mutation
-  with the persisted idempotency key, require the same operation ID, and still
-  prove the exact resource postcondition before completing the journaled
-  effect. Other lookup failures remain fatal.
+  accepted operation lookup. VM-HA provisioning treats that code as the
+  lookup-capability boundary. Accepted VM, disk, and allocation creates require
+  one successful matching receipt in the exact resource's history on the
+  originating service, plus the approved resource identity and shape. For an
+  accepted passive VM or boot disk deletion, exact absence must be observed.
+  For an accepted shared alias attachment, the allocation owner and the
+  guarded change to the active NIC must agree. These effects use read-only
+  recovery and stay pending until the required evidence is available.
+  The existing route recovery path can replay the mutation with its persisted
+  idempotency key after typed `UNIMPLEMENTED`. It requires the same operation ID
+  and the exact route postcondition. Other lookup failures remain fatal.
 - Persist the operation ID before waiting. For a supported lookup, verify the
   exact operation ID, successful completion and resource ID. Reconcile the
   resource against the approved binding and postcondition before completing
@@ -3191,7 +3210,7 @@ Replace the two request-and-return public callbacks with one role-neutral planne
 
 **Control and failure flow:** Preparation still proves one exact owner and fresh target standby before the role-bound request is written. The target command then polls validated status until the new promotion receipt matches the current owner, ownership epoch, generation, route operation, request intent, stopped former owner, exclusive candidate attachment, active data plane, and clear lock/effect state. A fresh cloud read must independently prove the same target owner, former owner `Stopped` and alias-free, and exclusive candidate attachment; a final status read must remain exact. Private reader wrappers translate only read-safe agent timeouts/transport loss and typed retryable or ambiguous cloud-read failures into a closed observation-source category. The shared wait treats that category as no proof yet, remembers it only while it is the latest blocking observation, and retries through its existing phase loop without a second request or effect. Permanent or malformed evidence and well-formed drift bypass that retry path and fail immediately. Exhaustion before cutover raises a typed unverified-outcome result; exhaustion after cutover raises a typed unverified-restoration result with the frozen cutover and elapsed durations. Both render sanitized nonzero guidance instead of claiming product failure. The monotonic clock is checked again after every terminal read sequence so a late successful read cannot cross its phase deadline and authorize cutover or terminal success.
 
-**Compatibility and operations:** Existing stdout JSON, request schemas, command names, exit-zero already-owner behavior, configuration, lifecycle, controller checkpoints, and effect records remain unchanged. Human progress moves to stderr so the request and already-owner JSON bytes remain unchanged; longstanding authentication progress is outside this new output surface. The synchronous wait observes the controller-owned transition and gains no direct stop, allocation, route, firewall, or forwarding authority.
+**Compatibility and operations:** Existing stdout JSON, request schemas, command names, exit-zero already-owner behavior, configuration, lifecycle, controller checkpoints, and effect records remain unchanged. In JSON mode, authentication and all preparation, request, and wait progress go to stderr; stdout contains only the sorted request or already-owner JSON record, emitted without terminal formatting. Text-mode authentication progress remains unchanged. The synchronous wait observes the controller-owned transition and gains no direct stop, allocation, route, firewall, or forwarding authority.
 
 #### Selected Option
 
@@ -4731,7 +4750,7 @@ false status, and the focused and repository quality gates pass.
 
 #### Implementation Evidence
 
-- `nebius_pagination.py` owns one bounded synchronous collector for SDK
+- `nebius/pagination.py` owns one bounded synchronous collector for SDK
   waitables and immediate responses. It validates item and token shape,
   buffers complete tuples, rejects token cycles, page-bound exhaustion, and
   duplicate stable identities, and exposes only a fixed safe-context error.
@@ -7033,6 +7052,11 @@ probing without changing backup workload routes remains a required gate.
   advertisements. VM readiness distinguishes down from unknown BGP peers.
 - Schema/template, README and Unreleased notes describe eligibility, optional
   probes, operational persistence, upgrades and remaining qualification.
+- During manual BGP failback the backup may need time to relearn routes
+  after normal advertisements resume. The shorter attempt timeout applies to
+  exclusive selection. Failback keeps the original operation deadline and needs
+  two fresh healthy observations. The unit and systemd tests delay convergence
+  past the attempt timeout and verify that a single sample cannot prove success.
 
 #### Verification Evidence
 
@@ -8869,6 +8893,10 @@ exclusive maintenance window and stop on any observed drift.
   Refuse destruction under the apply lock for a pending journal. Check the
   logical member's cloud marker and any rename gap even without a local bundle.
   A teardown of only the old VM cannot establish that replacement is complete.
+- Verify the candidate's effective security groups with the same typed VPC
+  service used during preparation. While a staged HA replacement is pending,
+  destroy reports `destroy-replacement-pending` before cloud work and directs
+  the operator to complete the original replacement.
 - apply --resume-replacement PATH accepts a matching recovery bundle after the
   former writer is quiescent. Any authorized operator may perform routine work;
   interruption recovery may require the bundle. No additional cloud state storage.
@@ -9091,10 +9119,13 @@ or live evidence gaps explicitly rather than declaring them verified.
 
 #### Implementation Evidence
 
-Provisioning and standby recovery use `compute_history.py` to verify an
-accepted VM creation when the Instance operation lookup is unsupported.
-They bind the exact operation to the observed VM before checking the rest
-of the deployment. A pending operation cannot trigger a second creation.
+Provisioning and standby recovery use the typed Nebius client's
+resource-scoped operation history for accepted VM, boot disk, and allocation
+creates when operation lookup is unsupported. The VM manager verifies the
+successful receipt on the originating service and checks the exact resource
+before completing the effect. Accepted passive deletion and initial shared
+alias attachment use their observed postconditions. Missing evidence leaves
+these effects pending without another submission.
 
 Implemented the twenty approved review remediations across CLI publication, IAM
 dry-run inspection, requested-target accounting/convergence, VM diff and staged
@@ -15762,9 +15793,8 @@ upgrade. A completed handoff remains completed.
 The package `nebius_vpngw.nebius` owns every Nebius API call. `policy.py` holds the
 per-request timeout constants and `ReadPolicy`. `vpc.py` holds exact single-object
 reads, exact-name lookups and the gateway-network resolver. `errors.py` holds typed
-read errors and the NOT_FOUND classifier. The package imports only the SDK and
-`nebius_pagination`; it never imports deploy, agent or CLI modules, so all three
-can use it. SDK imports are absolute and made at call time. Because the package
+read errors and the NOT_FOUND classifier. `pagination.py` collects complete
+inventories. The package has no dependency on deploy, agent or CLI modules. SDK imports are absolute and made at call time. Because the package
 name matches the SDK's top-level name, no entry point may put
 `src/nebius_vpngw/` on `sys.path`.
 
@@ -15785,18 +15815,13 @@ line is printed, so silent resolutions keep their call counts. Only VM creation
 prints the warning; route listing and ordinary discovery select silently.
 Landing-zone configurations should set `network_id`.
 
-The caller owns the deadline: an agent tick, a VM-HA controller action or a CLI
-command. Delivered so far: `ReadPolicy` forwards the caller's per-request options,
-recomputed for every request and every page, so a bounded caller's timeout shrinks
-as its deadline is consumed; a caller may instead supply a runner such as
-`read_vm_ha_cloud`, which then owns retries inside its deadline for that one
-request or page. An expired deadline (`TimeoutError`) propagates unwrapped.
-Planned for a later stage: deriving each request's
-timeout from the time left inside the package, and retrying only inside that
-deadline. Workstation commands set no deadline. Composite reads run in sequence
-under it, return a complete result or raise, and are never cached. Collection uses
-`collect_nebius_pages`; exact-name lookups validate id, name and parent; only typed
-NOT_FOUND means absent.
+An agent tick, VM-HA controller action or CLI command owns its deadline.
+`ReadPolicy` obtains fresh options for each request and page or passes the
+attempt to a caller-supplied runner. The VM-HA runners check the remaining
+time before accepting either a successful response or evidence of absence.
+Workstation reads have no mandatory deadline. Composite reads return a complete
+result or raise. Collection uses `collect_nebius_pages`. Exact-name lookups
+validate ID, name and parent.
 
 Delivered in the second step: exact reads of pools, subnets, route tables and
 routes; complete subnet-by-VPC and route-by-table listings that reject foreign
@@ -15809,23 +15834,148 @@ inventory and the support bundle's subnet, route-table and network reads use it.
 
 Delivered in the third step: ordinary route discovery (also run by the gateway
 agent each tick), VM-HA target selection, `verify_target` and its route reads, and
-the HA enforced inventory and sources read through the package. When a policy has
-a runner (`read_vm_ha_cloud`, or the pass-through `VM_HA_EXACT_READ`), single-object
-read errors reach the caller unwrapped, because VM-HA callers and pair readiness
-classify raw SDK errors; list-page errors stay wrapped by the paginator. Ordinary
+the HA enforced inventory and sources read through the package. The adapter
+translates provider errors before the runner classifies them. The paginator
+wraps list-page failures and withholds partial results. Ordinary
 discovery fails closed on a pending or disagreeing attachment only when it can
 involve an observed route table; a pending detachment is accepted as before.
 Table consumer inventory covers all attached subnets, including projects outside
 the selection allowlist, so unselected consumers cannot receive an unsafe shared
-table update. A
-source-audit test lists the files that still build VPC read requests outside the
-package, each with the step that removes it.
+table update. The source audit rejects VPC request construction outside the adapter.
 
-Later delivery steps extend the same package without changing this contract: the
-route table per managed subnet and cross-project workload subnets, the remaining
-reads (allocations, security groups, compute, IAM, operations), and SDK
-construction, operation settling and write submission. Each step moves calls
-only; journals and receipts keep their formats.
+The remaining service families now use the same package: allocations, security
+groups, Compute, IAM and operations, together with SDK construction and keyed
+write submission. Each daemon or command opens its own SDK with
+`NebiusClient.open(credentials)`. Pass `CliProfile` for operator profile and
+endpoint selection, `BearerToken` for an explicit or environment token, or
+`CredentialsFile` for a private service-account file. A file source can require
+a matching account, project, and optional account name before the factory returns
+the client. Typed service groups bind request construction and dispatch.
+Per-call read policies remain uncached. Features keep their plans, approvals,
+journals, fencing and postcondition checks.
+
+**Client contract (REQ-049 final).** `NebiusClient.open` is the one factory. It takes
+`CliProfile`, `BearerToken` or `CredentialsFile`. A file source can bind the expected
+service account, project and optional account name. That proof completes before the
+client is returned. A client is a context manager and closes its SDK exactly once,
+including after a failed construction or identity proof. Retained service groups
+resolve the live SDK on every call and raise `NebiusClientClosedError` after closure.
+
+`client.compute`, `client.vpc`, `client.iam` and `client.operations` expose direct
+methods. Pass a read policy by keyword. Some methods also require named
+identifiers, as in `client.vpc.get_subnet(subnet_id=subnet_id, policy=policy)`.
+Others accept a positional identifier, as in
+`client.iam.get_group(identifier, policy=policy)`. A submission takes
+the prepared request positionally and the idempotency key by keyword, as in
+`client.operations.submit(prepared, idempotency_key=key)`. `CloudServices` and
+smaller capability protocols type injection. There is no `ClientServices`,
+`client.cloud`, public SDK handle or `CloudServices.over`.
+
+Results are minimal immutable VPNGW values. They are `Observed*` frozen dataclasses
+with tuples and frozensets that hold only the fields a workflow consumes. A read
+that must later seed a mutation sets `retain_source`. The observation then keeps the
+exact read bytes in a private immutable value that only the adapter can decode. That
+value is excluded from equality and repr and holds no generated message or live SDK
+object. A retained Compute source containing private bootstrap data refuses
+serialization even when the public observation omits user data. The adapter
+translates enums, unset values, unknown states, pagination and identity checks.
+
+Mutations are `PreparedRequest` values built in the adapter. A prepared request holds
+the request type, the exact serialized payload, its digest and the few immutable facts
+the feature reviews. The workflow records the idempotency key and passes it to
+`submit`. Features never inspect, build, clone or reserialize a protobuf message.
+Operation acceptance persists the service and operation ID before waiting. A cold
+reopen binds to that service and ID. A retained operation requires an open
+client even when the last response reported success. Resource-scoped polling
+checks the resource again after a wait, including when the waiter raises.
+
+Failures are typed. `NebiusError` carries a `FailureKind` category with the service,
+action, resource and operation identifiers, the attempt count and the chained cause.
+The categories cover authentication, permission, not found, already exists, aborted,
+invalid request, throttling and exhaustion, unavailable, provider and local deadline,
+and the adapter validations. A rendered error never includes request material.
+An invalid local credentials file can raise `ValueError` before construction.
+A caller's local deadline can propagate as `TimeoutError`.
+
+Use `failure_kind(error)` for a single read and `listing_failure(error)` for
+inventory decisions. The diagnostic category alone does not establish that the
+request ran. A credential failure before the first attempt cannot prove absence.
+Only a timely, verified `NOT_FOUND` on an optional read permits a miss.
+
+The workflow owns every budget. A `ReadPolicy` supplies per-request options that are
+read again for each request and page, or it supplies a runner that owns attempts
+inside a caller deadline. The adapter adds no generic read retry and never retries
+mutation settlement.
+
+Removed duplicates include the `ClientServices` type and the `client.cloud`,
+`client.sdk` and `CloudServices.over` handoffs. `build_identity_bound_sdk` is replaced
+by `build_identity_bound_client`. The raw provider classifiers `_cloud_error_code`,
+`_cloud_error_cause`, `_is_gateway_read_error`, `_vm_ha_error_chain_has_sdk_code`,
+`is_nebius_request_error`, `nebius_request_error_code_is` and
+`nebius_listing_error_code_is` are gone. So are the feature-side provider helpers
+`_enum_name`, `_protobuf_timestamp_is_configured`, `authorized_key_identity`,
+`get_iam_resource`, `operation_resource_id`, `route_is_redistributed`,
+`network_interface` and the security-rule spec builders. Feature readers that remain,
+such as the destroy and route-manager lookups, are typed wrappers over the services
+and return immutable observations. Each replaced operation helper keeps its timeout,
+poll interval, retry owner and count, success and error mapping, and cold-recovery
+behavior. The test tables record that equivalence per helper.
+
+`test_nebius_source_audit.py` rejects SDK imports, generated types, RPC dispatch and
+raw classifiers outside `nebius/`. It also rejects registry or codec access through a
+direct import, an import alias such as `from ..nebius import prepared as codec`, an
+indirect descriptor such as `descriptor = accepted.mutation` followed by
+`descriptor.restore(encoded)`, or a dynamic import. Every `NebiusClient.open` site is
+pinned in `PINNED_SDK_OWNERS`. A new daemon, command or worker adds its
+`(file, function, "NebiusClient.open")` entry to that test with the reason and owns
+the close. `test_prepared_only_boundary.py` proves that the guest bundles
+(`provisioning_plan`, `provisioning_journal`, `provisioning_execute` and
+`repair_retirement`) import without the SDK, protobuf or gRPC. The runnable
+`examples/nebius_client_daemon.py` runs against a fake provider in
+`tests/unit/test_nebius_client_example.py`.
+
+Quota lookups validate the resource ID, parent, name and region. Allocation
+recovery never reconciles a changed operation ID by looking up a matching
+name. Terminal outcome checks require boolean completion and success values.
+When retiring repair journals, provider request metadata is payload. Labels
+inside it cannot authorize a provider operation lookup.
+
+Different operations can have identical request bytes. For example, starting
+and stopping the same instance can produce the same digest. Before replacement
+recovery submits a saved request or looks up an accepted operation, it checks
+the request type against the current intent, an approved reconstruction or
+the journal owner's binding between the effect key, label and request type.
+A changed request for the same key stops recovery before settlement. A prior
+member's receipt uses that member's key. Where the approved plan or prepare
+result identifies a target, the receipt must agree with that member's resource.
+Private VM creation omits the request summary to keep bootstrap data out of
+the journal.
+
+SSH trust recovery leaves pending replacement route submissions to the route
+owner. Runtime routing requires proof that both route writers are excluded.
+Before replaying a deletion, the owner checks the approved route ID and, if
+the route still exists, its snapshot and revision. A changed route stops replay.
+
+Repair retirement checks accepted receipts in recognized replacement,
+attachment and credential enrollment journals against their owners before
+looking up operations or archiving files. Older envelopes without an owner
+schema retain their restricted set of supported request types.
+
+Mutation descriptors bind the request type to its originating service and
+preserve the recorded idempotency key on dispatch.
+Operation recovery reopens the accepted ID on that same service. Single-poll
+observations and blocking waits reject a changed operation identity; each feature
+retains its existing terminal-success, failure and acknowledgement rules. Bounded
+HA waiters retain their budgets, while SDK-default consumers retain their default
+wait behavior. Journal and receipt formats remain unchanged. For older ambiguous
+submissions without an accepted ID, the original outcome must be established
+before replay because the earlier SDK could replace the recorded key on the wire.
+
+Gateway subnet preparation now waits for a successful terminal create operation
+before reading the subnet back. Submission followed by a fixed delay is not a
+completion proof. The support bundle uses one package-owned route evidence page
+and marks a continuation as `source-limit`; operational inventory follows every
+page.
 
 Delivered in the fourth step (4a-i, ordinary non-HA mode; VM-HA and enforced
 routing are the second part, 4a-ii, below): explicitly opted-in cross-project
@@ -15855,11 +16005,10 @@ replacement. Release ownership when unselected consumers remain.
 Compare the installed writer's scope with current subnet assignments before
 admitting a replacement. When a rollback changes that scope, require the
 operator to reconcile it with `add-routes-local` before approving replacement.
-Check the private rollback directory beside the absolute config path and
-verify lossless JSON before cutover. Recheck the subnet revision after
-attachment. Omit the immutable region only when it matches the configured
-region and a default-region read returns the identical subnet. Reject
-other unrepresentable fields. Redistributed routes
+Check the private rollback directory beside the absolute config path before
+cutover. Recheck the exact attachment and revision before exporting the
+rollback request. Preserve opaque fields through the journal when plain JSON
+cannot encode the full request. Redistributed routes
 (`status.type == REDISTRIBUTED`, added to every table by the platform) are never
 copied or retired, and a subnet is attached to its copy only once the copy holds
 the source's redistributed routes (else `private-copy-incomplete`, nothing
@@ -16258,17 +16407,19 @@ The installed BGP writer advertises `ordinary-detached-route-receipts-v1`.
 Route planning, resumption and publication check the installed capability
 when transferring ownership of routes on detached tables.
 
-Stages 1 to 4 are delivered. `src/nebius_vpngw/nebius/` (`vpc`, `policy`, `errors`,
-`quotas`) holds one gateway-network resolver, `VpcObservation` and `Scope`.
+The shared package now covers VPC topology and the remaining service families,
+SDK authentication/lifetime, mutation submission and operation recovery.
+`src/nebius_vpngw/nebius/` holds one gateway-network resolver, `VpcObservation`
+and `Scope`, with typed service groups exposed by `NebiusClient`.
 Ordinary discovery, VM-HA target selection and verification, the HA table
 inventory, `list-routes-local`, provisioning inventory and the support bundle read
 the VPC through it. Cross-project opt-in uses one route table per managed subnet
 (4a); project-only paths retain the safe behavior described above. Workload
 subnets in explicitly configured projects are selected in every mode behind
-operator admission and a release-capability gate (4b). A source-audit test refuses a VPC read request built
-outside the package, except allowlisted files that each name the REQ-049 stage that
-moves them. VM-HA approvals bind `vm_ha_approval_view`, which leaves out the live
-owner's BGP churn and retained-table rows.
+operator admission and a release-capability gate (4b). The source audit covers all
+feature modules. The support bundle calls the package for one route evidence page
+and emits `source-limit` when the response has a continuation token. VM-HA approvals bind
+`vm_ha_approval_view`, which leaves out the live owner's BGP churn and retained-table rows.
 
 #### Verification Evidence
 
@@ -17431,8 +17582,25 @@ from the gateway VM that owns each connection.
   - rebuilds managed VPN routes from the current YAML on the fresh table
   - validates preserved/manual routes and desired managed routes before cutover
   - reattaches the subnet only after the replacement table passes validation
-  - writes a rollback spec file and prints a `nebius vpc subnet update --file ...`
-    command that restores the previously attached route table
+  - writes a revision-bound JSON rollback artifact and prints the VPNGW command
+    that restores the prior route-table attachment. Keep the original JSON shape
+    if it represents the exact request. Otherwise wrap the known fields and the
+    exact request digest in a versioned document. Rollback checks the completed
+    swap journal and the current subnet revision under the gateway writer lock.
+    It reconstructs and submits the original attachment through the typed client,
+    preserving fields the installed SDK cannot export as JSON.
+  - `--export-rollback` regenerates missing private JSON from a completed
+    swap and exact live readback without creating a second swap.
+  - Record the frozen restore request and idempotency key in a separate
+    rollback journal before submission. Save the accepted VPC operation ID
+    before waiting. Resume by that ID or replay only the same request and key
+    if acknowledgement was lost. Require the expected attachment, metadata
+    and next subnet revision before marking the restore complete.
+    If Get is unsupported, accept only a unique terminal VPC history entry
+    matching the operation, subnet and frozen request. A proven failure
+    releases the writer after checking the subnet. If a later edit supersedes
+    a terminal operation, archive the failed restore and reject the stale
+    file. Neither drift alone nor a lost reply proves a terminal outcome.
   - the live CLI `--help` text explicitly calls out the validation-before-cutover
     and rollback-command behavior for operators
 - Finds workload subnets whose effective CIDRs match `gateway.local_prefixes`

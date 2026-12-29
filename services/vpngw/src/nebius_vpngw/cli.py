@@ -126,7 +126,6 @@ from .deploy.vm_ha_cloud import (
     NebiusSDKCloudClient,
     RetryableHACloudError,
     VMHACloudAdapter,
-    nebius_request_error_code_is,
 )
 from .deploy.vm_ha_host_recovery import replacement_policy_key
 from .deploy.vm_ha_identity import FormerVMHAProvenance, LegacyVMHAIdentity
@@ -140,6 +139,7 @@ from .deploy.vm_ha_lifecycle import (
     vm_ha_activation_effect_is_host_only,
     vm_ha_destroyed_retained_public_bindings,
     vm_ha_effective_resource_bindings,
+    vm_ha_failed_passive_bootstrap_effect,
     vm_ha_has_unsettled_replacement,
     vm_ha_missing_standby_disk_name,
     vm_ha_missing_standby_disk_name_binding_key,
@@ -172,8 +172,12 @@ from .ha_tunnel_policy import (
     preference_connection,
 )
 from .ingress_policy import IngressCapabilityError, IngressPolicyError
-from .nebius_auth import error_chain_has_cli_authentication_failure
-from .nebius_pagination import collect_nebius_pages, nebius_resource_id
+from .nebius.auth import VMHACredentialIdentityError, error_chain_has_cli_authentication_failure
+from .nebius.errors import FailureKind, NebiusIdentityError, has_failure
+from .nebius.observations import ObservedRoute
+from .nebius.policy import WORKSTATION_EXACT_READ
+from .nebius.services import CloudServices
+from .nebius.vpc import Scope
 from .operational_diagnostics import PeerChannelObservation, health_text, observe_peer_channel
 from .pair_cli import EXAMPLES as PAIR_EXAMPLES
 from .pair_cli import app as pair_app
@@ -197,7 +201,6 @@ from .vm_ha_config_wizard import (
     validate_vm_ha_conversion_source,
 )
 from .vm_ha_credentials import (
-    VMHACredentialIdentityError,
     VMHACredentialSet,
     credential_bindings_from_runtime,
     credential_resource_binding_subset,
@@ -1150,7 +1153,7 @@ def _ensure_authentication(
         return os.environ["NEBIUS_IAM_TOKEN"]
 
     try:
-        from .vpngw_sa import ensure_cli_access_token
+        from .nebius.auth import ensure_cli_access_token
 
         if show_progress:
             print("[bold]Authenticating with Nebius...[/bold]")
@@ -1560,15 +1563,6 @@ def _validate_vm_ha_lifecycle_credential_transition(
         raise ValueError("VM-HA lifecycle runtime credential identity changed")
 
 
-def _vm_ha_failed_passive_bootstrap_effect(
-    passive_instance_name: str,
-    replacement_cycle: int,
-) -> str:
-    """Return the durable proof marker required before replacing one passive."""
-
-    return f"verify-{replacement_cycle}-bootstrap-timeout-{passive_instance_name}"
-
-
 def _vm_ha_failed_passive_replacement_plan(
     plan: ResolvedDeploymentPlan,
     lifecycle_state: VMHALifecycleState,
@@ -1614,7 +1608,7 @@ def _vm_ha_failed_passive_replacement_plan(
             raise ValueError("VM-HA passive replacement approval history is incomplete")
         return passive_name, persisted
     replacement_cycle = 1 if latest_cycle is None else latest_cycle + 1
-    failure_effect = _vm_ha_failed_passive_bootstrap_effect(
+    failure_effect = vm_ha_failed_passive_bootstrap_effect(
         passive_name,
         replacement_cycle,
     )
@@ -5135,29 +5129,14 @@ class _GatewayVMDiscoveryError(RuntimeError):
     """A configured gateway VM could not be classified safely."""
 
 
-def _list_status_routes(
-    route_client: t.Any,
-    request_type: t.Any,
-    *,
-    route_table_id: str,
-) -> tuple[object, ...]:
+def _list_status_routes(client: CloudServices, *, route_table_id: str) -> tuple[ObservedRoute, ...]:
     """Buffer every status route page before the caller renders a result."""
 
-    return collect_nebius_pages(
-        lambda page_token: route_client.list(
-            request_type(
-                parent_id=route_table_id,
-                page_size=1000,
-                page_token=page_token,
-            )
-        ),
-        context="Status route",
-        item_identity=nebius_resource_id,
-    )
+    return client.vpc.list_routes_in(route_table_id=route_table_id, list_context="Status route")
 
 
 def _configured_gateway_vms_exist(
-    client: t.Any,
+    client: CloudServices,
     *,
     project_id: str,
     instance_names: t.Iterable[str],
@@ -5165,38 +5144,18 @@ def _configured_gateway_vms_exist(
     """Return whether any exact configured gateway VM exists in the project."""
     from .deploy.replacement_binding import admit, admit_absence
 
-    try:
-        from nebius.api.nebius.common.v1 import GetByNameRequest  # type: ignore
-        from nebius.api.nebius.compute.v1 import InstanceServiceClient  # type: ignore
-
-        instances = InstanceServiceClient(client)
-    except Exception as error:
-        raise _GatewayVMDiscoveryError("Unable to query configured gateway VMs.") from error
-
     for instance_name in instance_names:
         try:
-            value = instances.get_by_name(
-                GetByNameRequest(parent_id=project_id, name=instance_name)
+            response = client.compute.get_instance_by_name(
+                project_id=project_id, name=instance_name, policy=WORKSTATION_EXACT_READ
             )
-            waiter = getattr(value, "wait", None)
-            response = waiter() if callable(waiter) else value
+        except NebiusIdentityError:
+            raise _GatewayVMDiscoveryError("Unable to query configured gateway VMs.") from None
         except Exception as error:
-            if nebius_request_error_code_is(error, "NOT_FOUND"):
-                admit_absence(client, project_id, instance_name)
-                continue
             raise _GatewayVMDiscoveryError("Unable to query configured gateway VMs.") from error
-
-        metadata = getattr(response, "metadata", None)
-        returned_name = getattr(metadata, "name", None)
-        returned_id = getattr(metadata, "id", None)
-        returned_parent_id = getattr(metadata, "parent_id", None)
-        if (
-            returned_name != instance_name
-            or not isinstance(returned_id, str)
-            or not returned_id
-            or returned_parent_id != project_id
-        ):
-            raise _GatewayVMDiscoveryError("Unable to query configured gateway VMs.")
+        if response is None:
+            admit_absence(client, project_id, instance_name)
+            continue
         admit(response, instance_name)
         return True
 
@@ -5336,6 +5295,9 @@ def _serialize_explicit_vm_ha_apply(function: t.Callable[..., t.Any]):
             if lock is None:
                 return function(*arguments.args, **arguments.kwargs)
             try:
+                from .deploy.ordinary_route_rollback import require_no_pending_rollback
+
+                require_no_pending_rollback(project=canonical_project, gateway=gateway_name)
                 with _suppress_vm_ha_sdk_retry_diagnostics():
                     return function(*arguments.args, **arguments.kwargs)
             finally:
@@ -5670,23 +5632,43 @@ def _vm_ha_release_record_update(
     hostname: str,
     node_id: str,
     operation_id: str,
+    *,
+    completed_bindings: t.Mapping[str, str] | None = None,
 ) -> dict[str, str]:
-    """One member's verified-release binding, written after its install verifies."""
+    """Publish a verified release, retaining exact completed-activation history."""
 
     from datetime import datetime, timezone
 
-    from .deploy.rolling_upgrade import release_record, release_record_key
+    from .deploy.rolling_upgrade import release_record, release_record_key, validate_release_record
 
     package = dict(artifact.dependency_plans or ()).get(hostname)
     manifest = getattr(package, "manifest", None)
     version = manifest.get("version") if isinstance(manifest, dict) else None
+    key = release_record_key(node_id)
     if not isinstance(version, str) or not version:
+        if completed_bindings is not None and key in completed_bindings:
+            raise ValueError("Completed activation requires a proven package version")
         # Record only proven identity: an activation without a per-member
         # package manifest leaves no record and the plan keeps reporting the
         # transaction-start manifests intent instead of a fabricated version.
         return {}
+    if completed_bindings is not None:
+        raw = completed_bindings.get(key)
+        if raw is None:
+            raise ValueError("Completed activation has no verified release record")
+        recorded = validate_release_record(raw)
+        if any(
+            recorded[field] != expected
+            for field, expected in (
+                ("version", version),
+                ("wheel_sha256", artifact.sha256),
+                ("operation_id", operation_id),
+            )
+        ):
+            raise ValueError("Completed activation release identity changed")
+        return {key: raw}
     return {
-        release_record_key(node_id): release_record(
+        key: release_record(
             version=version,
             wheel_sha256=artifact.sha256,
             verified_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -6131,19 +6113,6 @@ class _VMHASDKRetryDiagnosticFilter(logging.Filter):
             "request attempt" in message
             and ("but will be retried" in message or "will retry the request" in message)
         )
-
-
-def _vm_ha_error_chain_has_sdk_code(error: BaseException, code_name: str) -> bool:
-    """Match one typed SDK status in the finite explicit-cause chain."""
-
-    current: BaseException | None = error
-    seen: set[int] = set()
-    while current is not None and id(current) not in seen:
-        seen.add(id(current))
-        if nebius_request_error_code_is(current, code_name):
-            return True
-        current = current.__cause__
-    return False
 
 
 @contextlib.contextmanager
@@ -7123,7 +7092,7 @@ def _review_provisioning_prefix(
 
     if provisioning_replan.scope(journal, local, artifact, lifecycle()) is None:
         return
-    sdk = manager._get_client()
+    services = manager._get_client()
 
     def credentials(owner, intent):
         return inspect_managed_vm_ha_credentials(
@@ -7149,7 +7118,7 @@ def _review_provisioning_prefix(
             journal,
             previous,
             owners,
-            sdk=sdk,
+            services=services,
             ssh_observe=ssh_policy,
             credential_observe=credentials,
         )
@@ -7182,7 +7151,7 @@ def _review_provisioning_prefix(
     elif not _approve_disruption(settlement.approval, supplied=supplied, dry_run=dry_run):
         raise typer.Exit(0)
     report.started = True
-    settlement.execute(sdk=sdk, refresh=inspect)
+    settlement.execute(services=services, refresh=inspect)
     raise ReplanReady()
 
 
@@ -7736,7 +7705,6 @@ def _apply_impl(
     if local_cfg.get("gateway_group", {}).get("additional_workload_project_ids"):
         from .deploy.recovery import ConfigurationFailure
         from .nebius.errors import WorkloadProjectError
-        from .nebius.vpc import get_network, verify_workload_projects
 
         preflight = _own_vm_manager(
             VMManager(
@@ -7747,19 +7715,20 @@ def _apply_impl(
                 auth_token=_apply_operator_auth_token(),
             )
         )
-        sdk = preflight._get_client()
-        if sdk is None:
+        services = preflight._get_client()
+        if services is None:
             raise RuntimeError("Cross-project apply requires the Nebius SDK")
         try:
-            verify_workload_projects(
-                sdk,
+            services.vpc.verify_workload_projects(
                 gateway_project=proj_id or "",
                 additional_project_ids=local_cfg["gateway_group"][
                     "additional_workload_project_ids"
                 ],
                 tenant_id=tenant_id or "",
                 region_id=region_id or "",
-                network=get_network(sdk, network_id=local_cfg["gateway_group"]["network_id"]),
+                network=services.vpc.get_network(
+                    network_id=local_cfg["gateway_group"]["network_id"]
+                ),
             )
         except WorkloadProjectError as error:
             raise ConfigurationFailure(str(error)) from error
@@ -8148,20 +8117,8 @@ def _apply_impl(
                         "No exact failed PROVISIONING passive is eligible for replacement"
                     )
                 if replace_failed_vm_ha_passive != vm_ha_passive_replacement[1]:
-                    assert lifecycle_state is not None and lifecycle_state.transaction is not None
-                    passive_name = vm_ha_passive_replacement[0]
-                    recorded_cycle = vm_ha_passive_replacement_cycle_for_approval(
-                        dict(lifecycle_state.transaction.resource_bindings),
-                        passive_name,
-                        replace_failed_vm_ha_passive,
-                    )
-                    if recorded_cycle is None:
-                        raise RuntimeError(
-                            "VM-HA failed-passive replacement approval digest is stale or incorrect"
-                        )
-                    vm_ha_passive_replacement = (
-                        passive_name,
-                        replace_failed_vm_ha_passive,
+                    raise RuntimeError(
+                        "VM-HA failed-passive replacement approval digest is stale or incorrect"
                     )
             if lifecycle_state is None or lifecycle_state.status in {
                 VMHALifecycleStatus.REMOVED,
@@ -8455,8 +8412,8 @@ def _apply_impl(
                     ):
                         raise
         except (RuntimeError, ValueError) as error:
-            if _vm_ha_error_chain_has_sdk_code(
-                error, "UNAUTHENTICATED"
+            if has_failure(
+                error, FailureKind.AUTHENTICATION
             ) or error_chain_has_cli_authentication_failure(error):
                 raise
             from .deploy.vm_ha_prehost import RetainedRouteScopeChanged
@@ -8571,8 +8528,8 @@ def _apply_impl(
                     if any(member.hostname not in ordinary_members for member in planned_instances):
                         require_bootstrap_public_key(vm_spec.get("ssh_public_key"))
         except (RuntimeError, ValueError) as error:
-            if _vm_ha_error_chain_has_sdk_code(
-                error, "UNAUTHENTICATED"
+            if has_failure(
+                error, FailureKind.AUTHENTICATION
             ) or error_chain_has_cli_authentication_failure(error):
                 raise
             print("[red]Former VM-HA discovery failed before ordinary provisioning:[/red]")
@@ -8626,8 +8583,8 @@ def _apply_impl(
         except LegacyOrdinarySSHEnrollmentRequired as error:
             ordinary_enrollment_required = error.hostnames
         except (RuntimeError, ValueError) as error:
-            if _vm_ha_error_chain_has_sdk_code(
-                error, "UNAUTHENTICATED"
+            if has_failure(
+                error, FailureKind.AUTHENTICATION
             ) or error_chain_has_cli_authentication_failure(error):
                 raise
             print("[red]Gateway SSH trust preflight failed before cloud mutation:[/red]")
@@ -10798,7 +10755,11 @@ def _apply_impl(
             and replace_missing_vm_ha_standby is None
         ):
             replace_missing_vm_ha_standby = apply_report.engine_digest
-        elif apply_report.kind == "migration" and approve_vm_ha_migration is None:
+        elif (
+            apply_report.kind == "migration"
+            and approve_vm_ha_migration is None
+            and replace_failed_vm_ha_passive is None
+        ):
             approve_vm_ha_migration = apply_report.engine_digest
 
     approval_flags = tuple(
@@ -11314,8 +11275,8 @@ def _apply_impl(
                 lifecycle_state = lifecycle_state.with_status(VMHALifecycleStatus.REMOVED)
                 removal_journal.transition(lifecycle_state)
         except (RuntimeError, ValueError) as error:
-            if _vm_ha_error_chain_has_sdk_code(
-                error, "UNAUTHENTICATED"
+            if has_failure(
+                error, FailureKind.AUTHENTICATION
             ) or error_chain_has_cli_authentication_failure(error):
                 raise
             print("[red]Former VM-HA teardown failed before ordinary provisioning:[/red]")
@@ -11458,15 +11419,8 @@ def _apply_impl(
                 print("[red]Failed-passive replacement became unsafe.[/red]")
                 raise typer.Exit(code=1) from error
             if fresh_replacement[1] != replace_failed_vm_ha_passive:
-                assert lifecycle_state.transaction is not None
-                recorded_cycle = vm_ha_passive_replacement_cycle_for_approval(
-                    dict(lifecycle_state.transaction.resource_bindings),
-                    fresh_replacement[0],
-                    replace_failed_vm_ha_passive,
-                )
-                if recorded_cycle is None:
-                    print("[red]Failed-passive replacement approval became stale.[/red]")
-                    raise typer.Exit(code=1)
+                print("[red]Failed-passive replacement approval became stale.[/red]")
+                raise typer.Exit(code=1)
         if corrective_recovery is not None:
             assert lifecycle_state is not None and ssh_policy is not None
             if not callable(observer):
@@ -12288,7 +12242,7 @@ def _apply_impl(
                                 dict(transaction.resource_bindings),
                                 passive_name,
                             )
-                            failure_effect = _vm_ha_failed_passive_bootstrap_effect(
+                            failure_effect = vm_ha_failed_passive_bootstrap_effect(
                                 passive_name,
                                 (cycles[-1] + 1) if cycles else 1,
                             )
@@ -13088,10 +13042,10 @@ def _activate_bound_vm_ha(
             return snapshot
 
         with budget(deadline):
-            sdk = vm_manager._get_client()
-            if sdk is None:
+            services = vm_manager._get_client()
+            if services is None:
                 raise RuntimeError("rolling SSH refresh has no Nebius SDK client")
-            calls = NebiusSDKCloudClient(sdk, request_timeout_provider=remaining)
+            calls = NebiusSDKCloudClient(services, request_timeout_provider=remaining)
             adapter = VMHACloudAdapter(
                 instance_reader=calls.get_instance,
                 instance_stopper=calls.stop_instance,
@@ -13522,16 +13476,37 @@ def _activate_bound_vm_ha(
                     ):
                         continue
                 elif (
-                    (resuming_activation or rolling_tail_pending)
+                    (
+                        rolling_tail_pending
+                        or (
+                            resuming_activation
+                            and activation_recovery is not None
+                            and activation_recovery.verified(activation_effect)
+                        )
+                    )
                     and transaction is not None
                     and activation_effect in transaction.completed_effects
                 ):
-                    # A completed activation is immutable history on a resume,
-                    # including the rolling coordinated tail, which re-enters
-                    # this loop with resuming_activation False: re-completing
-                    # it would submit a freshly timestamped verified-release
-                    # record against the recorded one and wedge the rerun.
+                    # Preparation also completed these lifecycle effects.
+                    # Resume skips only this command's verified activation;
+                    # the rolling coordinated tail has its own completion owner.
                     continue
+                # A prepared peer-rotation continuation stopped both writers
+                # and must reactivate them. Validate its already completed
+                # release identity before dispatch, then retain the original
+                # receipt only after this activation freshly verifies.
+                retained_release = (
+                    _vm_ha_release_record_update(
+                        approved_agent_artifact,
+                        inst_cfg.hostname,
+                        receipt.node_id,
+                        operation_id,
+                        completed_bindings=dict(transaction.resource_bindings),
+                    )
+                    if transaction is not None
+                    and activation_effect in transaction.completed_effects
+                    else None
+                )
                 if not continuing_peer_rotation:
                     lifecycle_journal.begin(activation_effect)
                 activation_kwargs: dict[str, t.Any] = {
@@ -13577,7 +13552,9 @@ def _activate_bound_vm_ha(
                     continue
                 lifecycle_journal.complete(
                     activation_effect,
-                    resource_updates=_vm_ha_release_record_update(
+                    resource_updates=retained_release
+                    if retained_release is not None
+                    else _vm_ha_release_record_update(
                         approved_agent_artifact,
                         inst_cfg.hostname,
                         receipt.node_id,
@@ -14761,8 +14738,6 @@ def validate_config(
 
         additional = local_cfg["gateway_group"].get("additional_workload_project_ids") or ()
         if additional:
-            from .nebius.vpc import get_network, verify_workload_projects
-
             token = _ensure_authentication(required=True, show_progress=True)
             manager = VMManager(
                 project_id=local_cfg["project_id"],
@@ -14772,16 +14747,17 @@ def validate_config(
                 auth_token=token,
             )
             try:
-                sdk = manager._get_client()
-                if sdk is None:
+                services = manager._get_client()
+                if services is None:
                     raise RuntimeError("Cross-project validation requires the Nebius SDK")
-                verify_workload_projects(
-                    sdk,
+                services.vpc.verify_workload_projects(
                     gateway_project=local_cfg["project_id"],
                     additional_project_ids=additional,
                     tenant_id=local_cfg["tenant_id"],
                     region_id=local_cfg["region_id"],
-                    network=get_network(sdk, network_id=local_cfg["gateway_group"]["network_id"]),
+                    network=services.vpc.get_network(
+                        network_id=local_cfg["gateway_group"]["network_id"]
+                    ),
                 )
             finally:
                 manager.close()
@@ -19025,94 +19001,52 @@ print(json.dumps(health))
     # Show gateway subnet route table
     console.print("\n[bold]VPN Gateway Subnet Route Table:[/bold]")
     try:
-        from nebius.api.nebius.vpc.v1 import (
-            GetRouteTableRequest,
-            GetSubnetByNameRequest,
-            ListRoutesRequest,
-            RouteServiceClient,
-            RouteTableServiceClient,
-            SubnetServiceClient,
-        )
         from rich.table import Table
 
         client = vm_mgr._get_client()
         if client and proj_id:
-            subnet_client = SubnetServiceClient(client)
-
             try:
-                # Get configured gateway subnet
-                subnet_obj = subnet_client.get_by_name(
-                    GetSubnetByNameRequest(parent_id=proj_id, name=gateway_subnet_name)
-                ).wait()
-                subnet_metadata = getattr(subnet_obj, "metadata", None)
-                subnet_spec = getattr(subnet_obj, "spec", None)
+                subnet_obj = client.vpc.get_subnet_by_name(
+                    project_id=proj_id, name=gateway_subnet_name
+                )
+                if subnet_obj is None:
+                    raise RuntimeError("Configured gateway subnet is absent")
                 expected_network_id = str(gateway_group_cfg.get("network_id") or "")
-                if (
-                    not nebius_resource_id(subnet_obj)
-                    or str(getattr(subnet_metadata, "parent_id", "") or "") != proj_id
-                    or str(getattr(subnet_metadata, "name", "") or "") != gateway_subnet_name
-                    or (
-                        expected_network_id
-                        and str(getattr(subnet_spec, "network_id", "") or "") != expected_network_id
-                    )
+                scope = Scope(proj_id)
+                if expected_network_id and not scope.includes_subnet(
+                    subnet_obj, network_id=expected_network_id
                 ):
                     raise RuntimeError("Configured gateway subnet returned an inexact identity")
 
                 # Get subnet CIDR
                 subnet_cidrs = []
-                if subnet_spec:
-                    ipv4_pools = getattr(subnet_spec, "ipv4_private_pools", None)
-                    if ipv4_pools:
-                        pools = getattr(ipv4_pools, "pools", []) or []
-                        for pool in pools:
-                            cidrs = getattr(pool, "cidrs", []) or []
-                            for cidr_obj in cidrs:
-                                cidr_str = getattr(cidr_obj, "cidr", None)
-                                if cidr_str:
-                                    subnet_cidrs.append(cidr_str)
+                for pool in subnet_obj.private_pools.pools:
+                    for block in pool:
+                        if block.cidr:
+                            subnet_cidrs.append(block.cidr)
 
                 subnet_cidr = subnet_cidrs[0] if subnet_cidrs else "unknown"
 
                 # Get route table ID
-                rt_id = getattr(subnet_spec, "route_table_id", None) if subnet_spec else None
+                rt_id = subnet_obj.route_table_id
 
                 if not rt_id:
                     console.print(f"[yellow]Subnet: {gateway_subnet_name} ({subnet_cidr})[/yellow]")
                     console.print("[yellow]  No route table attached[/yellow]")
                 else:
-                    # Get route table details
-                    rt_client = RouteTableServiceClient(client)
-                    route_client = RouteServiceClient(client)
-
-                    rt_obj = rt_client.get(GetRouteTableRequest(id=rt_id)).wait()
-                    rt_meta = getattr(rt_obj, "metadata", None)
-                    if (
-                        nebius_resource_id(rt_obj) != rt_id
-                        or str(getattr(rt_meta, "parent_id", "") or "") != proj_id
-                    ):
+                    rt_obj = client.vpc.get_route_table(route_table_id=rt_id)
+                    if not scope.owns(rt_obj):
                         raise RuntimeError("Attached route table returned an inexact identity")
-                    rt_name = getattr(rt_meta, "name", None) or "unknown"
+                    rt_name = rt_obj.name or "unknown"
 
                     # Check if it's default route table
-                    is_default = False
-                    try:
-                        subnet_status = getattr(subnet_obj, "status", None)
-                        if subnet_status:
-                            rt_info = getattr(subnet_status, "route_table", None)
-                            if rt_info:
-                                is_default = getattr(rt_info, "default", False)
-                    except Exception:
-                        pass
+                    is_default = subnet_obj.attached_route_table_default
 
                     console.print(f"Subnet: {gateway_subnet_name} ({subnet_cidr})")
                     console.print(f"  Route Table: {rt_name} (ID: {rt_id}, default={is_default})")
 
                     # Get routes in the table
-                    route_items = _list_status_routes(
-                        route_client,
-                        ListRoutesRequest,
-                        route_table_id=rt_id,
-                    )
+                    route_items = _list_status_routes(client, route_table_id=rt_id)
 
                     if route_items:
                         # Create routes table
@@ -19121,32 +19055,12 @@ print(json.dumps(health))
                         routes_table.add_column("Next Hop", style="white")
 
                         for route in route_items:
-                            route_spec = getattr(route, "spec", None)
-                            if not route_spec:
-                                continue
-
-                            # Get destination
-                            dest = getattr(route_spec, "destination", None)
-                            dest_cidr = getattr(dest, "cidr", None) if dest else "unknown"
-
-                            # Get next hop
+                            dest_cidr = route.destination
                             next_hop_text = "unknown"
-                            next_hop = getattr(route_spec, "next_hop", None)
-                            if next_hop:
-                                # Check for default_egress_gateway field
-                                if hasattr(next_hop, "default_egress_gateway") and getattr(
-                                    next_hop, "default_egress_gateway", False
-                                ):
-                                    next_hop_text = "default-egress"
-                                elif hasattr(next_hop, "default_internet_gateway") and getattr(
-                                    next_hop, "default_internet_gateway", False
-                                ):
-                                    next_hop_text = "default-gateway"
-                                elif hasattr(next_hop, "allocation"):
-                                    alloc = next_hop.allocation
-                                    alloc_id = getattr(alloc, "id", None)
-                                    if alloc_id:
-                                        next_hop_text = f"allocation:{alloc_id[:16]}..."
+                            if route.next_hop.default_egress_gateway:
+                                next_hop_text = "default-egress"
+                            elif route.next_hop.allocation_id:
+                                next_hop_text = f"allocation:{route.next_hop.allocation_id[:16]}..."
 
                             routes_table.add_row(dest_cidr, next_hop_text)
 
@@ -19597,6 +19511,21 @@ def add_routes_local(
             "you already understand the cutover and rollback behavior."
         ),
     ),
+    export_rollback: bool = typer.Option(
+        False,
+        "--export-rollback",
+        help="Regenerate private rollback JSON from the completed swap without changing cloud resources.",
+    ),
+    rollback_file: Path | None = typer.Option(
+        None,
+        "--rollback-file",
+        exists=True,
+        dir_okay=False,
+        help="Restore the prior subnet attachment from a verified route-table swap JSON file.",
+    ),
+    gateway: str | None = typer.Option(
+        None, "--gateway", help="Gateway whose completed route journal owns --rollback-file."
+    ),
 ):
     """Manage ordinary routes or converge installed VM-HA route policy.
 
@@ -19617,6 +19546,27 @@ def add_routes_local(
     replacement, then attaches the subnet to the new table and prints a
     rollback command.
     """
+    if export_rollback and (rollback_file is not None or summarize or swap_route_table or yes):
+        raise typer.BadParameter(
+            "--export-rollback cannot be combined with rollback or route changes."
+        )
+    if rollback_file is not None:
+        if local_config_file is not None or summarize or swap_route_table or yes:
+            raise typer.BadParameter("--rollback-file cannot be combined with route setup options.")
+        if not project_id or not gateway:
+            raise typer.BadParameter("--rollback-file requires --project-id and --gateway.")
+        from .deploy.ordinary_route_rollback import restore
+
+        try:
+            subnet_id = restore(rollback_file, project=project_id, gateway=gateway)
+        except (OSError, ValueError, RuntimeError) as error:
+            print(f"[red]Route-table rollback failed:[/red] {error}")
+            raise typer.Exit(code=1) from error
+        print(f"[green]Restored and verified the prior route table for {subnet_id}.[/green]")
+        return
+    if gateway is not None:
+        raise typer.BadParameter("--gateway requires --rollback-file.")
+
     local_config_file = _resolve_local_config(
         local_config_file,
         create_if_missing=False,
@@ -19637,16 +19587,30 @@ def add_routes_local(
         swap_route_table=swap_route_table,
         yes=yes,
     )
+    # Resolve project_id
+    proj_id = project_id or (local_cfg.get("project_id") or "").strip() or None
+    # Keep symlink components visible to the no-follow directory guard.
+    rollback_dir = local_config_file.absolute().parent / ".nebius-vpngw-rollbacks"
+
+    if export_rollback:
+        if not proj_id or plan.gateway_group.vm_ha is not None:
+            raise typer.BadParameter(
+                "--export-rollback requires a project and an ordinary gateway."
+            )
+        from .deploy.ordinary_route_rollback import export_rollbacks
+
+        try:
+            export_rollbacks(rollback_dir, project=proj_id, gateway=plan.gateway_group.name)
+        except (OSError, ValueError, RuntimeError) as error:
+            print(f"[red]Rollback export failed:[/red] {error}")
+            raise typer.Exit(code=1) from error
+        return
+
     try:
         ssh_policy = _build_route_ssh_policy(local_cfg, plan, project_id=project_id)
     except RouteManagementError as error:
         print(f"[red]Local route management failed:[/red] {error}")
         raise typer.Exit(code=1) from error
-
-    # Resolve project_id
-    proj_id = project_id or (local_cfg.get("project_id") or "").strip() or None
-    # Keep symlink components visible to the no-follow directory guard.
-    rollback_dir = local_config_file.absolute().parent / ".nebius-vpngw-rollbacks"
 
     if swap_route_table and not yes:
         print("")
@@ -19980,18 +19944,19 @@ def destroy(
         )
     except Exception as error:
         print("[red]Destroy failed safely.[/red]")
-        print(f"[yellow]Reason: {_safe_destroy_reason(error)}[/yellow]")
-        if _safe_destroy_reason(error) == "destroy-replacement-pending":
+        reason = _safe_destroy_reason(error)
+        print(f"[yellow]Reason: {reason}[/yellow]")
+        if reason == "destroy-replacement-pending":
             print(
-                "[yellow]Next: preserve both VMs and finish the staged replacement "
-                "with apply --resume-replacement PATH before retrying destroy.[/yellow]"
+                "[yellow]Next: stop the previous writer and complete apply --resume-replacement "
+                "with the original recovery bundle before retrying destroy.[/yellow]"
             )
-            raise typer.Exit(code=1) from error
-        print(
-            "[yellow]Next: rerun this exact destroy command to resume its durable "
-            "checkpoint. If the same reason repeats, inspect the matching cloud "
-            "operation and lifecycle checkpoint.[/yellow]"
-        )
+        else:
+            print(
+                "[yellow]Next: rerun this exact destroy command to resume its durable "
+                "checkpoint. If the same reason repeats, inspect the matching cloud "
+                "operation and lifecycle checkpoint.[/yellow]"
+            )
         raise typer.Exit(code=1) from error
 
     print()
@@ -22258,8 +22223,8 @@ def _prepare_vm_ha_planned_target(
             management_key_path=key_path,
         )
     )
-    sdk = manager._get_client()
-    if sdk is None:
+    services = manager._get_client()
+    if services is None:
         raise RuntimeError("Nebius SDK client is unavailable for planned VM-HA preparation")
     deadline = time.monotonic() + timeout_seconds
 
@@ -22269,7 +22234,7 @@ def _prepare_vm_ha_planned_target(
             raise RuntimeError("planned VM-HA preparation timed out")
         return remaining
 
-    calls = NebiusSDKCloudClient(sdk, request_timeout_provider=remaining_timeout)
+    calls = NebiusSDKCloudClient(services, request_timeout_provider=remaining_timeout)
     adapter = VMHACloudAdapter(
         instance_reader=calls.get_instance,
         instance_stopper=calls.stop_instance,
@@ -22284,7 +22249,7 @@ def _prepare_vm_ha_planned_target(
     }
     terminal_call_timeout = min(5.0, float(timeout_seconds))
     terminal_calls = NebiusSDKCloudClient(
-        sdk,
+        services,
         request_timeout_provider=lambda: terminal_call_timeout,
     )
     terminal_adapter = VMHACloudAdapter(
@@ -23637,8 +23602,8 @@ def _plan_vm_ha_apply_convergence(
                     "repair the exact configured VM-HA runtime credential files and rerun apply"
                 ),
             ) from None
-        if _vm_ha_error_chain_has_sdk_code(
-            error, "UNAUTHENTICATED"
+        if has_failure(
+            error, FailureKind.AUTHENTICATION
         ) or error_chain_has_cli_authentication_failure(error):
             raise _VMHAApplyPlanningFailed(
                 reason="authentication-or-provider-unavailable",
@@ -23650,14 +23615,14 @@ def _plan_vm_ha_apply_convergence(
             classification=VMHACommandClassification.FAILED,
         ) from None
     except (OSError, RuntimeError, TypeError, ValueError) as error:
-        if _vm_ha_error_chain_has_sdk_code(
-            error, "UNAUTHENTICATED"
+        if has_failure(
+            error, FailureKind.AUTHENTICATION
         ) or error_chain_has_cli_authentication_failure(error):
             raise _VMHAApplyPlanningFailed(
                 reason="authentication-or-provider-unavailable",
                 next_action="restore authentication and rerun apply",
             ) from None
-        if _vm_ha_error_chain_has_sdk_code(error, "DEADLINE_EXCEEDED"):
+        if has_failure(error, FailureKind.PROVIDER_DEADLINE):
             raise _VMHAApplyPlanningFailed(
                 reason="provider-timeout",
                 next_action="wait for provider availability and rerun apply",
@@ -27903,15 +27868,17 @@ def _run_vm_ha_planned_transfer(
     output_format: _VMHAOutputFormat,
 ) -> None:
     started_at = time.monotonic()
+    structured = output_format is _VMHAOutputFormat.JSON
     try:
-        preparation = _prepare_vm_ha_planned_target(
-            local_config_file=local_config_file,
-            target_role=target_role,
-            command=command,
-        )
+        with contextlib.redirect_stdout(sys.stderr) if structured else contextlib.nullcontext():
+            preparation = _prepare_vm_ha_planned_target(
+                local_config_file=local_config_file,
+                target_role=target_role,
+                command=command,
+            )
         if preparation.outcome == "already-owner":
-            if output_format is _VMHAOutputFormat.JSON:
-                print(
+            if structured:
+                typer.echo(
                     json.dumps(
                         {
                             "schema": "nebius-vpngw/vm-ha-planned-transfer-result-v1",
@@ -27932,26 +27899,28 @@ def _run_vm_ha_planned_transfer(
         if context is None or context.target_role != target_role:
             raise RuntimeError("planned VM-HA transfer preparation lost terminal authority")
         typer.echo(start_message, err=True)
-        records = _run_vm_ha_operator_command(
-            local_config_file=local_config_file,
-            agent_flag=agent_flag,
-            configured_role=target_role,
-            timeout_seconds=context.request_timeout_seconds,
-        )
+        with contextlib.redirect_stdout(sys.stderr) if structured else contextlib.nullcontext():
+            records = _run_vm_ha_operator_command(
+                local_config_file=local_config_file,
+                agent_flag=agent_flag,
+                configured_role=target_role,
+                timeout_seconds=context.request_timeout_seconds,
+            )
         if len(records) != 1:
             raise RuntimeError(
                 f"manual VM-HA {operation_name.lower()} did not target exactly one "
                 f"configured {target_role}"
             )
         request_fingerprint = planned_request_fingerprint(records[0])
-        if output_format is _VMHAOutputFormat.JSON:
-            print(json.dumps(records[0], sort_keys=True))
-        completion = _wait_for_vm_ha_planned_transfer(
-            context=context,
-            operation_name=operation_name,
-            started_at=started_at,
-            request_fingerprint=request_fingerprint,
-        )
+        if structured:
+            typer.echo(json.dumps(records[0], sort_keys=True))
+        with contextlib.redirect_stdout(sys.stderr) if structured else contextlib.nullcontext():
+            completion = _wait_for_vm_ha_planned_transfer(
+                context=context,
+                operation_name=operation_name,
+                started_at=started_at,
+                request_fingerprint=request_fingerprint,
+            )
     except _VMHAPlannedCutoverVerificationUnavailable:
         typer.echo(
             f"{operation_name} outcome is not yet verified: terminal cutover observation "

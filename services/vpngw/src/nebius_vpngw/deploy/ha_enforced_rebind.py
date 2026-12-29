@@ -10,7 +10,7 @@ from .. import apply_lock
 from ..apply_approval import digest
 from ..schema import VMHARouteTarget, VMHARuntimeBinding
 from .ha_enforced_tables import resolve_request, validate_plan
-from .replacement_cloud import effect_key, message_digest
+from .replacement_cloud import effect_key
 from .vm_ha_lifecycle import VMHALifecycleStatus, normalize_vm_ha_observation
 
 PLAN_KEY = "enforced-route-plan"
@@ -75,18 +75,18 @@ def created_route_bindings(transaction):
             or op["status"] != "settled"
             or not op["resource_id"]
             or not op["cloud_operation_id"]
-            or op["request_sha256"] != message_digest(request)
+            or op["request_sha256"] != request.sha256
             or op["resource_id"] in result
         ):
             raise ValueError("HA created route proof lacks an exact settled request")
-        from .ordinary_route_ownership import allocation_id
+        from ..nebius.network_requests import route_request_allocation_id
 
         result[op["resource_id"]] = {
             "route_id": op["resource_id"],
-            "route_table_id": request.metadata.parent_id,
-            "name": request.metadata.name,
-            "prefix": request.spec.destination.cidr,
-            "allocation_id": allocation_id(request),
+            "route_table_id": request.parent_id,
+            "name": request.name,
+            "prefix": request.facts.destination,
+            "allocation_id": route_request_allocation_id(request),
         }
     return result
 
@@ -131,7 +131,7 @@ def successor(previous, *, proof: dict, observation):
             or op["status"] != "settled"
             or not op["cloud_operation_id"]
             or not op["resource_id"]
-            or op["request_sha256"] != message_digest(request)
+            or op["request_sha256"] != request.sha256
         ):
             raise ValueError("HA route rebind contains an unsettled or changed cloud receipt")
     before_targets = tuple(

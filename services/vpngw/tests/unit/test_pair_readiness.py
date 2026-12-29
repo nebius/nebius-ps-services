@@ -4,6 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 import yaml
+from tests import observed
 
 from nebius_vpngw import pair_readiness as readiness
 
@@ -26,7 +27,7 @@ def test_readiness_diagnostics_never_copy_untrusted_exception_text():
 
 
 def route(prefix="10.20.0.0/16", allocation="allocation"):
-    return NS(spec=NS(destination=NS(cidr=prefix), next_hop=NS(allocation=NS(id=allocation))))
+    return observed.route(destination=prefix, allocation_id=allocation)
 
 
 @pytest.mark.parametrize(

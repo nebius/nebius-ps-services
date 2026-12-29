@@ -60,7 +60,7 @@ def observe(project, gateway, ordinary, targets, routes):
             if labels and authority is None:
                 raise RuntimeError("HA conversion contains foreign managed route authority")
             if authority is not None:
-                owned[str(route.metadata.id)] = snapshot(route)
+                owned[route.id] = snapshot(route)
     predecessors = {}
     for subnet, destinations in bindings.get("predecessors", {}).items():
         for destination, before in destinations.items():

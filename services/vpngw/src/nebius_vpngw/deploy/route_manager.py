@@ -13,28 +13,32 @@ from pathlib import Path
 
 from rich import print
 
-if t.TYPE_CHECKING:
-    from nebius.api.nebius.vpc.v1 import Route, Subnet
-
 from ..config_loader import ResolvedDeploymentPlan, connection_static_remote_prefixes
+from ..nebius.client import BearerToken, NebiusClient
 from ..nebius.errors import NebiusIdentityError, NetworkResolutionError
+from ..nebius.identities import ActionOperationId, CloudOperationIdError
+from ..nebius.mutations import AcceptedOperation
+from ..nebius.network_requests import allocation_route, delete_route, update_allocation_route
+from ..nebius.observations import Observed, ObservedRoute, ObservedSubnet, SubnetPools
+from ..nebius.operations import (
+    OperationIdentityError,
+    OperationOutcome,
+    OperationStatusError,
+    operation_outcome,
+)
+from ..nebius.pagination import NebiusPaginationError
 from ..nebius.policy import WORKSTATION_READ, ReadPolicy
+from ..nebius.prepared import PreparedRequest
+from ..nebius.services import CloudServices, VpcAccess
 from ..nebius.vpc import (
     Scope,
     exact_or_none,
-    get_network,
-    get_route_table,
-    list_routes_in,
-    observe_vpc_subnets,
-    resolve_gateway_network,
-    verify_workload_tenants,
 )
-from ..nebius_pagination import NebiusPaginationError, collect_nebius_pages, nebius_resource_id
 from ..schema import VMHAMigrationRouteBinding, VMHARouteTarget
 from .ssh_client_auth import SSHClientAuth, operator_identity, resolve_ssh_client_auth
 from .ssh_policy import SSHTrustPolicy, build_openssh_base_command
 from .vm_ha_cloud import (
-    nebius_request_error_code_is,
+    VM_HA_EXACT_READ,
     operation_status_lookup_unsupported,
     read_vm_ha_cloud,
     vm_ha_observation_budget,
@@ -170,8 +174,8 @@ class NebiusSDKRouteBackend:
         }
     )
 
-    def __init__(self, sdk: t.Any) -> None:
-        self.sdk = sdk
+    def __init__(self, services: CloudServices) -> None:
+        self.services = services
         self._reconciliation_operation_id = "unbound-route-reconciliation"
         self._mutation_checkpoint: _RouteMutationCheckpoint | None = None
         self._authority_cluster_id: str | None = None
@@ -242,39 +246,50 @@ class NebiusSDKRouteBackend:
         self._migration_routes = indexed
 
     @staticmethod
-    def _route_labels(route: object) -> dict[str, str]:
-        metadata = getattr(route, "metadata", None)
-        labels = getattr(metadata, "labels", {}) or {}
-        if not isinstance(labels, t.Mapping) or any(
-            not isinstance(key, str) or not isinstance(value, str) for key, value in labels.items()
-        ):
-            raise RuntimeError("VM-HA route labels are ambiguous")
-        return dict(labels)
+    def _route_labels(route: ObservedRoute) -> dict[str, str]:
+        return dict(route.labels)
 
     def _cloud_authority(
         self,
-        route: object,
+        route: ObservedRoute,
         target: VMHARouteTarget,
     ) -> tuple[bool, ManagedRouteOwnership | None]:
-        labels = self._route_labels(route)
-        has_authority_labels = bool(self._AUTHORITY_LABEL_KEYS & labels.keys())
+        return self.classify_route_authority(
+            route,
+            target,
+            cluster_id=self._authority_cluster_id,
+            allocation_id=self._authority_allocation_id,
+            targets=self._authority_targets,
+        )
+
+    @classmethod
+    def classify_route_authority(
+        cls,
+        route: ObservedRoute,
+        target: VMHARouteTarget,
+        *,
+        cluster_id: str | None,
+        allocation_id: str | None,
+        targets: tuple[VMHARouteTarget, ...],
+    ) -> tuple[bool, ManagedRouteOwnership | None]:
+        """Check labels against the supplied authority without making a cloud read."""
+        labels = cls._route_labels(route)
+        has_authority_labels = bool(cls._AUTHORITY_LABEL_KEYS & labels.keys())
         if not has_authority_labels:
             return False, None
-        cluster_id = self._authority_cluster_id
-        allocation_id = self._authority_allocation_id
         if (
             cluster_id is None
             or allocation_id is None
-            or target not in self._authority_targets
+            or target not in targets
             or RouteManager._route_next_hop_allocation_id(route) != allocation_id
         ):
             return True, None
-        kind_value = labels.get(self._AUTHORITY_KIND_LABEL)
+        kind_value = labels.get(cls._AUTHORITY_KIND_LABEL)
         try:
             kind = ManagedRouteKind(str(kind_value))
         except ValueError:
             return True, None
-        expected = self._authority_labels(
+        expected = cls._authority_labels(
             cluster_id=cluster_id,
             allocation_id=allocation_id,
             route_target=target,
@@ -296,11 +311,11 @@ class NebiusSDKRouteBackend:
             raise ValueError("VM-HA route reconciliation operation ID is empty")
         self._reconciliation_operation_id = operation_id
 
-    def _action_operation_id(self, action: str, mutation_identity: str) -> str:
+    def _action_operation_id(self, action: str, mutation_identity: str) -> ActionOperationId:
         raw = hashlib.sha256(
             (f"{self._reconciliation_operation_id}\0{action}\0{mutation_identity}").encode()
         ).digest()[:16]
-        return str(uuid.UUID(bytes=raw, version=4))
+        return ActionOperationId(str(uuid.UUID(bytes=raw, version=4)))
 
     def _pending(self, mutation: RouteMutation) -> PendingRouteMutation | None:
         checkpoint = self._mutation_checkpoint
@@ -331,32 +346,12 @@ class NebiusSDKRouteBackend:
             accepted_operation=accepted_operation,
         )
 
-    @staticmethod
-    def _client_types():
-        from nebius.api.nebius.common.v1 import ResourceMetadata
-        from nebius.api.nebius.vpc.v1 import (
-            AllocationNextHop,
-            CreateRouteRequest,
-            DeleteRouteRequest,
-            DestinationMatch,
-            NextHop,
-            RouteServiceClient,
-            RouteSpec,
-        )
-
-        return (
-            RouteServiceClient,
-            CreateRouteRequest,
-            DeleteRouteRequest,
-            ResourceMetadata,
-            RouteSpec,
-            DestinationMatch,
-            NextHop,
-            AllocationNextHop,
-        )
-
-    def _raw_routes(self, route_table_id: str) -> tuple[Route, ...]:
+    def _raw_routes(
+        self, route_table_id: str, *, retain_source: bool = False
+    ) -> tuple[ObservedRoute, ...]:
         """Every route of one table, each page read through ``read_vm_ha_cloud``.
+
+        ``retain_source`` keeps each exact read for a copy of the route.
 
         A page failure, the runner's ``TimeoutError`` included, is a
         ``NebiusPaginationError("VM HA route inventory is unavailable")``
@@ -367,11 +362,11 @@ class NebiusSDKRouteBackend:
 
         with vm_ha_observation_budget():
             try:
-                return list_routes_in(
-                    self.sdk,
+                return self.services.vpc.list_routes_in(
                     route_table_id=route_table_id,
                     policy=_VM_HA_ROUTE_READ,
                     list_context="VM HA route",
+                    retain_source=retain_source,
                 )
             except NebiusIdentityError as error:
                 raise NebiusPaginationError("VM HA route inventory is unavailable") from error
@@ -397,43 +392,32 @@ class NebiusSDKRouteBackend:
         scope = Scope(target.project_id)
         with vm_ha_observation_budget():
             route_table = exact_or_none(
-                get_route_table,
-                self.sdk,
+                self.services.vpc.get_route_table,
                 policy=_VM_HA_ROUTE_READ,
                 route_table_id=target.route_table_id,
             )
             if route_table is None:
                 raise RuntimeError("VM-HA route target membership changed")
-            table_spec = getattr(route_table, "spec", None)
-            status = getattr(route_table, "status", None)
-            assigned = set(getattr(getattr(status, "assignment", None), "subnets", ()) or ())
             if (
                 not scope.owns(route_table)
-                or str(getattr(table_spec, "network_id", "") or "") != target.network_id
-                or assigned != {target.workload_subnet_id}
+                or route_table.network_id != target.network_id
+                or set(route_table.assigned_subnet_ids) != {target.workload_subnet_id}
             ):
                 raise RuntimeError("VM-HA route target membership changed")
 
-            if getattr(status, "default", None) is not False:
+            if route_table.default:
                 # The VPC default table serves every subnet without its own
                 # table: it may route effects only while the target's subnet is
-                # its sole consumer, proven against the owning network. The
-                # platform always sets ``status.default``; a reply without it is
-                # held to this stricter rule rather than trusted as private.
+                # its sole consumer, proven against the owning network.
                 network = exact_or_none(
-                    get_network,
-                    self.sdk,
+                    self.services.vpc.get_network,
                     policy=_VM_HA_ROUTE_READ,
                     network_id=target.network_id,
                 )
                 if (
                     network is None
                     or not scope.owns(network)
-                    or str(
-                        getattr(getattr(network, "status", None), "default_route_table_id", "")
-                        or ""
-                    )
-                    != target.route_table_id
+                    or network.default_route_table_id != target.route_table_id
                 ):
                     raise RuntimeError("VM-HA route target membership changed")
 
@@ -453,10 +437,11 @@ class NebiusSDKRouteBackend:
         return self._migration_snapshot_matches(matches[0], binding)
 
     @staticmethod
-    def _migration_snapshot_matches(route: object, binding: VMHAMigrationRouteBinding) -> bool:
+    def _migration_snapshot_matches(
+        route: ObservedRoute, binding: VMHAMigrationRouteBinding
+    ) -> bool:
         """Compare one observed object to its exact approved predecessor."""
 
-        metadata = getattr(route, "metadata", None)
         prefix = RouteManager._route_destination_network(route)
         return bool(
             RouteManager._metadata_id(route) == binding.route_id
@@ -464,7 +449,7 @@ class NebiusSDKRouteBackend:
             and prefix is not None
             and str(prefix) == binding.prefix
             and RouteManager._route_next_hop_allocation_id(route) == binding.allocation_id
-            and str(getattr(metadata, "resource_version", "") or "") == binding.resource_revision
+            and str(route.resource_version or "") == binding.resource_revision
         )
 
     def verify_migration_successor(
@@ -516,8 +501,7 @@ class NebiusSDKRouteBackend:
                         migration is not None
                         and target in self._authority_targets
                         and migration.route_target == target == local_ownership.route_target
-                        and str(getattr(getattr(route, "metadata", None), "parent_id", ""))
-                        == target.route_table_id
+                        and route.parent_id == target.route_table_id
                         and local_ownership.cluster_id == self._authority_cluster_id
                         and labels.get(self._AUTHORITY_MANAGED_LABEL) == "ordinary-v1"
                         and self._AUTHORITY_LABEL_KEYS & labels.keys()
@@ -541,7 +525,6 @@ class NebiusSDKRouteBackend:
         self.verify_target(target)
         records: list[tuple[object, ...]] = []
         for route in self._raw_routes(target.route_table_id):
-            metadata = getattr(route, "metadata", None)
             route_id = RouteManager._metadata_id(route)
             if not route_id:
                 raise RuntimeError("VM-HA route listing contains an unidentified route")
@@ -552,7 +535,7 @@ class NebiusSDKRouteBackend:
                     RouteManager._metadata_name(route),
                     "" if prefix is None else str(prefix),
                     str(RouteManager._route_next_hop_allocation_id(route) or ""),
-                    str(getattr(metadata, "resource_version", "") or ""),
+                    str(route.resource_version or ""),
                     tuple(sorted(self._route_labels(route).items())),
                 )
             )
@@ -614,7 +597,6 @@ class NebiusSDKRouteBackend:
             route = matches[0]
             if RouteManager._route_next_hop_allocation_id(route) != allocation_id:
                 migration = self._migration_routes.get(route_id)
-                metadata = getattr(route, "metadata", None)
                 prefix = RouteManager._route_destination_network(route)
                 if not (
                     migration is not None
@@ -623,8 +605,7 @@ class NebiusSDKRouteBackend:
                     and prefix is not None
                     and str(prefix) == migration.prefix
                     and RouteManager._route_next_hop_allocation_id(route) == migration.allocation_id
-                    and str(getattr(metadata, "resource_version", "") or "")
-                    == migration.resource_revision
+                    and str(route.resource_version or "") == migration.resource_revision
                 ):
                     raise RuntimeError("VM-HA ledger route no longer uses the shared allocation")
                 continue
@@ -648,16 +629,12 @@ class NebiusSDKRouteBackend:
 
     def _write_authority_labels(
         self,
-        route: object,
+        route: ObservedRoute,
         target: VMHARouteTarget,
         labels: t.Mapping[str, str],
     ) -> None:
-        from nebius.api.nebius.vpc.v1 import RouteServiceClient
-
         before = self._rollback_snapshot(route, target)
-        metadata = getattr(route, "metadata", None)
-        spec = getattr(route, "spec", None)
-        revision = str(getattr(metadata, "resource_version", "") or "")
+        revision = str(route.resource_version or "")
         if not revision.isdecimal() or int(revision) <= 0:
             raise RuntimeError("VM-HA route label update lacks an exact resource revision")
         operation_id = self._action_operation_id(
@@ -666,23 +643,18 @@ class NebiusSDKRouteBackend:
         )
         request = self._authority_label_update_request(
             route_id=before.route_id,
-            parent_id=str(getattr(metadata, "parent_id", "") or target.route_table_id),
+            parent_id=route.parent_id or target.route_table_id,
             name=before.name,
             resource_version=int(revision),
             labels=labels,
-            description=str(getattr(spec, "description", "") or ""),
+            description=route.description,
             prefix=before.prefix,
             allocation_id=before.allocation_id,
         )
         self.admit_effect()
         try:
-            operation = (
-                RouteServiceClient(self.sdk)
-                .update(
-                    request,
-                    **vm_ha_request_kwargs(operation_id),
-                )
-                .wait()
+            operation = self.services.operations.submit(
+                request, **vm_ha_request_kwargs(operation_id)
             )
         except Exception as error:
             # SDK transport and service errors are not RuntimeError subclasses.
@@ -691,6 +663,8 @@ class NebiusSDKRouteBackend:
             raise RuntimeError("VM-HA route authority label update request failed") from error
         try:
             wait_vm_ha_operation(operation)
+        except OperationIdentityError:
+            raise
         except Exception:
             pass
         else:
@@ -734,30 +708,17 @@ class NebiusSDKRouteBackend:
     ) -> t.Any:
         """Build the full replacement spec required by Nebius UpdateRoute."""
 
-        from nebius.api.nebius.common.v1 import ResourceMetadata
-        from nebius.api.nebius.vpc.v1 import (
-            AllocationNextHop,
-            DestinationMatch,
-            NextHop,
-            RouteSpec,
-            UpdateRouteRequest,
-        )
-
         if not prefix or not allocation_id:
             raise RuntimeError("VM-HA route authority update lacks the exact route spec")
-        return UpdateRouteRequest(
-            metadata=ResourceMetadata(
-                id=route_id,
-                parent_id=parent_id,
-                name=name,
-                resource_version=resource_version,
-                labels=dict(labels),
-            ),
-            spec=RouteSpec(
-                description=description,
-                destination=DestinationMatch(cidr=prefix),
-                next_hop=NextHop(allocation=AllocationNextHop(id=allocation_id)),
-            ),
+        return update_allocation_route(
+            route_id=route_id,
+            parent_id=parent_id,
+            name=name,
+            resource_version=resource_version,
+            labels=dict(labels),
+            description=description,
+            prefix=prefix,
+            allocation_id=allocation_id,
         )
 
     @staticmethod
@@ -768,36 +729,39 @@ class NebiusSDKRouteBackend:
         )
         return f"vpngw-ha-{hashlib.sha256(identity.encode()).hexdigest()[:24]}"
 
-    def _resume_operation(self, cloud_operation_id: str) -> t.Any:
-        from nebius.api.nebius.common.v1 import GetOperationRequest
-        from nebius.api.nebius.vpc.v1 import RouteServiceClient
-
-        operation = (
-            RouteServiceClient(self.sdk)
-            .operation_service()
-            .get(
-                GetOperationRequest(id=cloud_operation_id),
-                **vm_ha_request_kwargs(),
-            )
-            .wait()
-        )
-        if str(getattr(operation, "id", "") or "") != cloud_operation_id:
-            raise RuntimeError("VM-HA route operation identity changed")
-        return operation
+    def _resume_operation(self, cloud_operation_id: str, action: str) -> AcceptedOperation:
+        request_name = {
+            "create": "CreateRouteRequest",
+            "restore": "CreateRouteRequest",
+            "delete": "DeleteRouteRequest",
+        }[action]
+        reference = self.services.operations.ref(request_name, cloud_operation_id)
+        return reference.poll_once(ReadPolicy(request_kwargs=vm_ha_request_kwargs))
 
     @staticmethod
-    def _operation_succeeded(operation: t.Any) -> bool:
-        successful = getattr(operation, "successful", None)
-        if not callable(successful):
-            raise RuntimeError("VM-HA route operation has no terminal success status")
-        return bool(successful())
+    def _operation_succeeded(operation: AcceptedOperation) -> bool:
+        try:
+            outcome = operation_outcome(operation)
+        except OperationStatusError as error:
+            raise RuntimeError("VM-HA route operation has no terminal success status") from error
+        return outcome is OperationOutcome.SUCCEEDED
+
+    def _submit(self, request: PreparedRequest, action_operation_id: str) -> AcceptedOperation:
+        try:
+            return self.services.operations.submit(
+                request, **vm_ha_request_kwargs(action_operation_id)
+            )
+        except CloudOperationIdError as error:
+            raise RuntimeError(
+                "VM-HA route mutation returned no durable operation identity"
+            ) from error
 
     def _accepted_operation(
         self,
         action: str,
         mutation: RouteMutation,
-        submit: t.Callable[[], t.Any],
-    ) -> tuple[t.Any, AcceptedRouteOperation | None]:
+        build_request: t.Callable[[], PreparedRequest],
+    ) -> tuple[AcceptedOperation, AcceptedRouteOperation | None]:
         action_operation_id = self._action_operation_id(action, mutation.operation_id)
         pending = self._pending(mutation)
         accepted = None if pending is None else pending.accepted_operation
@@ -805,30 +769,26 @@ class NebiusSDKRouteBackend:
             if accepted.action != action or accepted.action_operation_id != action_operation_id:
                 raise RuntimeError("a different accepted VM-HA route operation is pending")
             try:
-                operation = self._resume_operation(accepted.cloud_operation_id)
+                operation = self._resume_operation(accepted.cloud_operation_id, accepted.action)
             except Exception as error:
                 if not operation_status_lookup_unsupported(error):
                     raise
                 self.admit_effect()
-                operation = submit().wait()
-                replayed_operation_id = str(getattr(operation, "id", "") or "")
-                if replayed_operation_id != accepted.cloud_operation_id:
+                operation = self._submit(build_request(), action_operation_id)
+                if operation.id != accepted.cloud_operation_id:
                     raise RuntimeError(
                         "VM-HA idempotent route replay returned a different cloud "
                         "operation identity"
                     ) from error
             return operation, accepted
         self.admit_effect()
-        operation = submit().wait()
-        cloud_operation_id = str(getattr(operation, "id", "") or "")
+        operation = self._submit(build_request(), action_operation_id)
         if pending is None:
             return operation, None
-        if not cloud_operation_id:
-            raise RuntimeError("VM-HA route mutation returned no durable operation identity")
         accepted = AcceptedRouteOperation(
             action_operation_id=action_operation_id,
             action=action,
-            cloud_operation_id=cloud_operation_id,
+            cloud_operation_id=operation.id,
         )
         phase = {
             "delete": RouteMutationPhase.DELETE_ACCEPTED,
@@ -846,59 +806,34 @@ class NebiusSDKRouteBackend:
     def _create_operation(
         self, mutation: RouteMutation
     ) -> tuple[t.Any, AcceptedRouteOperation | None]:
-        (
-            client_type,
-            create_request,
-            _delete_request,
-            metadata_type,
-            route_spec,
-            destination_match,
-            next_hop,
-            allocation_next_hop,
-        ) = self._client_types()
-        action_operation_id = self._action_operation_id("create", mutation.operation_id)
         return self._accepted_operation(
             "create",
             mutation,
-            lambda: client_type(self.sdk).create(
-                create_request(
-                    metadata=metadata_type(
-                        parent_id=mutation.route_target.route_table_id,
-                        name=self._name(mutation),
-                        labels=self._authority_labels(
-                            cluster_id=mutation.cluster_id,
-                            allocation_id=mutation.allocation_id,
-                            route_target=mutation.route_target,
-                            route_kind=mutation.route_kind,
-                        ),
-                    ),
-                    spec=route_spec(
-                        destination=destination_match(cidr=mutation.prefix),
-                        next_hop=next_hop(
-                            allocation=allocation_next_hop(id=mutation.allocation_id)
-                        ),
-                    ),
+            lambda: allocation_route(
+                table=mutation.route_target.route_table_id,
+                name=self._name(mutation),
+                cidr=mutation.prefix,
+                allocation_id=mutation.allocation_id,
+                labels=self._authority_labels(
+                    cluster_id=mutation.cluster_id,
+                    allocation_id=mutation.allocation_id,
+                    route_target=mutation.route_target,
+                    route_kind=mutation.route_kind,
                 ),
-                **vm_ha_request_kwargs(action_operation_id),
             ),
         )
 
     @staticmethod
-    def _rollback_snapshot(route: object, target: VMHARouteTarget) -> RouteRollbackSnapshot:
-        metadata = getattr(route, "metadata", None)
-        spec = getattr(route, "spec", None)
+    def _rollback_snapshot(route: ObservedRoute, target: VMHARouteTarget) -> RouteRollbackSnapshot:
         prefix = RouteManager._route_destination_network(route)
         allocation_id = RouteManager._route_next_hop_allocation_id(route)
-        labels = getattr(metadata, "labels", {}) or {}
-        if not isinstance(labels, t.Mapping):
-            raise RuntimeError("VM-HA route rollback labels are ambiguous")
         try:
             return RouteRollbackSnapshot(
                 route_id=RouteManager._metadata_id(route),
-                resource_version=str(getattr(metadata, "resource_version", "") or ""),
+                resource_version=str(route.resource_version or ""),
                 name=RouteManager._metadata_name(route),
-                labels=tuple(sorted((str(key), str(value)) for key, value in labels.items())),
-                description=str(getattr(spec, "description", "") or ""),
+                labels=route.labels,
+                description=route.description,
                 prefix="" if prefix is None else str(prefix),
                 allocation_id=str(allocation_id or ""),
                 route_target=target,
@@ -914,40 +849,22 @@ class NebiusSDKRouteBackend:
     ) -> str:
         """Compensate a failed replacement by restoring the exact removed route."""
 
-        (
-            client_type,
-            create_request,
-            _delete,
-            metadata_type,
-            route_spec,
-            destination_match,
-            next_hop,
-            allocation_next_hop,
-        ) = self._client_types()
-        action_operation_id = self._action_operation_id("restore", mutation.operation_id)
         operation, accepted = self._accepted_operation(
             "restore",
             mutation,
-            lambda: client_type(self.sdk).create(
-                create_request(
-                    metadata=metadata_type(
-                        parent_id=rollback.route_target.route_table_id,
-                        name=rollback.name,
-                        labels=dict(rollback.labels),
-                    ),
-                    spec=route_spec(
-                        description=rollback.description,
-                        destination=destination_match(cidr=rollback.prefix),
-                        next_hop=next_hop(
-                            allocation=allocation_next_hop(id=rollback.allocation_id)
-                        ),
-                    ),
-                ),
-                **vm_ha_request_kwargs(action_operation_id),
+            lambda: allocation_route(
+                table=rollback.route_target.route_table_id,
+                name=rollback.name,
+                cidr=rollback.prefix,
+                allocation_id=rollback.allocation_id,
+                description=rollback.description,
+                labels=dict(rollback.labels),
             ),
         )
         try:
             wait_vm_ha_operation(operation)
+        except OperationIdentityError:
+            raise
         except Exception:
             restored = self._observe_rollback_route(rollback)
             if not restored:
@@ -978,15 +895,8 @@ class NebiusSDKRouteBackend:
             name = RouteManager._metadata_name(route)
             prefix = RouteManager._route_destination_network(route)
             allocation_id = RouteManager._route_next_hop_allocation_id(route)
-            metadata = getattr(route, "metadata", None)
-            spec = getattr(route, "spec", None)
-            raw_labels = getattr(metadata, "labels", {}) or {}
-            labels = (
-                tuple(sorted((str(key), str(value)) for key, value in raw_labels.items()))
-                if isinstance(raw_labels, t.Mapping)
-                else None
-            )
-            description = str(getattr(spec, "description", "") or "")
+            labels = route.labels
+            description = route.description
             if name == rollback.name or (prefix is not None and str(prefix) == rollback.prefix):
                 if (
                     name == rollback.name
@@ -1044,21 +954,19 @@ class NebiusSDKRouteBackend:
         return desired[0] if desired else None
 
     def _delete_exact_route(self, mutation: RouteMutation) -> None:
-        if not mutation.route_id:
+        route_id = mutation.route_id
+        if not route_id:
             raise ValueError("VM-HA route deletion requires an exact route identity")
-        client_type, _create, delete_request, *_rest = self._client_types()
 
-        action_operation_id = self._action_operation_id("delete", mutation.operation_id)
         operation, accepted = self._accepted_operation(
             "delete",
             mutation,
-            lambda: client_type(self.sdk).delete(
-                delete_request(id=mutation.route_id),
-                **vm_ha_request_kwargs(action_operation_id),
-            ),
+            lambda: delete_route(route_id),
         )
         try:
             wait_vm_ha_operation(operation)
+        except OperationIdentityError:
+            raise
         except Exception:
             if not any(
                 RouteManager._metadata_id(route) == mutation.route_id
@@ -1178,6 +1086,8 @@ class NebiusSDKRouteBackend:
             operation, accepted = self._create_operation(mutation)
             try:
                 wait_vm_ha_operation(operation)
+            except OperationIdentityError:
+                raise
             except Exception:
                 observed_route_id = self._observe_desired_route(mutation)
                 if not observed_route_id:
@@ -1313,90 +1223,30 @@ class RouteManager:
     ) -> None:
         self.project_id = project_id
         self.auth_token = auth_token
-        self.endpoint = "vpc.api.nebius.cloud:443"
         self._ssh_policy = ssh_policy
         self._ssh_client_auth: SSHClientAuth | None = None
         self._ssh_client_auth_input: tuple[str, str | None] | None = None
         self._agent_capabilities_by_host: dict[str, frozenset[str]] = {}
 
-    def _channel(self):
-        """Create a synchronous gRPC channel for VPC API."""
-        import os
+    def _open_read_client(self) -> NebiusClient:
+        """Own the synchronous Nebius SDK used for independent route reads."""
+        return NebiusClient.open(BearerToken(explicit_token=self.auth_token))
 
-        import grpc  # type: ignore
-
-        token = self.auth_token or os.environ.get("NEBIUS_IAM_TOKEN")
-        if not token:
-            raise ValueError(
-                "No authentication token available. Set NEBIUS_IAM_TOKEN or pass auth_token."
-            )
-
-        # Create a metadata callback for authentication
-        def auth_metadata_plugin(context, callback):
-            callback([("authorization", f"Bearer {token}")], None)
-
-        # Create channel credentials with auth metadata
-        auth_creds = grpc.metadata_call_credentials(t.cast(t.Any, auth_metadata_plugin))
-        ssl_creds = grpc.ssl_channel_credentials()
-        composite_creds = grpc.composite_channel_credentials(ssl_creds, auth_creds)
-
-        # Return channel with composite credentials
-        return grpc.secure_channel(self.endpoint, composite_creds)
-
-    def _create_read_sdk(self) -> t.Any:
-        """Create the supported synchronous Nebius SDK surface for route reads."""
-        import os
-
-        from nebius.sdk import SDK
-
-        token = self.auth_token or os.environ.get("NEBIUS_IAM_TOKEN")
-        if not token:
-            raise ValueError(
-                "No authentication token available. Set NEBIUS_IAM_TOKEN or pass auth_token."
-            )
-        return SDK(credentials=token, user_agent_prefix="nebius-vpngw")
-
-    @staticmethod
-    def _list_sdk_items(
-        client: t.Any,
-        request_type: t.Any,
-        *,
-        parent_id: str,
-    ) -> tuple[object, ...]:
-        """Read every SDK list page without exposing a partial inventory."""
-        return collect_nebius_pages(
-            lambda page_token: client.list(
-                request_type(
-                    parent_id=parent_id,
-                    page_size=1000,
-                    page_token=page_token,
-                )
-            ),
-            context="VPC route resource",
-            item_identity=nebius_resource_id,
-        )
-
-    def _list_allocations_with_sdk(
+    def _list_allocations_with_client(
         self,
-        allocation_client: t.Any,
-        list_request_type: t.Any,
+        client: VpcAccess,
     ) -> dict[str, str]:
         """Map every project allocation ID to a printable allocated IP address."""
         alloc_to_ip: dict[str, str] = {}
-        allocations = self._list_sdk_items(
-            allocation_client,
-            list_request_type,
-            parent_id=self.project_id or "",
+        allocations = client.vpc.list_allocations(
+            project_id=self.project_id or "", context="VPC route resource"
         )
         for allocation in allocations:
-            status = getattr(allocation, "status", None)
-            details = getattr(status, "details", None)
-            cidr = getattr(details, "allocated_cidr", None)
             try:
-                network = ipaddress.ip_network(str(cidr), strict=False)
+                network = ipaddress.ip_network(allocation.allocated_cidr, strict=False)
             except Exception:
                 continue
-            allocation_id = self._metadata_id(allocation)
+            allocation_id = allocation.id
             if not allocation_id:
                 continue
             alloc_to_ip[allocation_id] = str(
@@ -1406,9 +1256,9 @@ class RouteManager:
             )
         return alloc_to_ip
 
-    def _resolve_target_network_id_with_sdk(
+    def _resolve_target_network_id(
         self,
-        sdk: t.Any,
+        services: CloudServices,
         local_cfg: dict,
     ) -> str | None:
         """Resolve the configured or uniquely discoverable VPC through SDK clients."""
@@ -1420,8 +1270,7 @@ class RouteManager:
         # D1: default-network is chosen first; the gateway subnet must already be on it
         # (the old gateway-subnet-first order is gone).
         try:
-            selection = resolve_gateway_network(
-                sdk,
+            selection = services.vpc.resolve_gateway_network(
                 project_id=self.project_id or "",
                 network_id=None,
                 gateway_subnet_name=self._gateway_subnet_name(local_cfg),
@@ -1461,123 +1310,6 @@ class RouteManager:
                 ) from error
             raise
         return selection.network_id
-
-    def _list_allocations(
-        self, channel: t.Any
-    ) -> tuple[list[tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, str]], dict[str, str]]:
-        """Return list of (network, allocation_id) and a lookup map for pretty-printing."""
-        from nebius.api.nebius.vpc.v1 import (  # type: ignore[attr-defined]
-            allocation_service_pb2,
-            allocation_service_pb2_grpc,
-        )
-
-        nets: list[tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, str]] = []
-        alloc_to_ip: dict[str, str] = {}
-        stub = allocation_service_pb2_grpc.AllocationServiceStub(channel)
-        allocations = collect_nebius_pages(
-            lambda page_token: stub.List(
-                allocation_service_pb2.ListAllocationsRequest(
-                    parent_id=self.project_id or "",
-                    page_size=1000,
-                    page_token=page_token,
-                )
-            ),
-            context="Route allocation",
-            item_identity=nebius_resource_id,
-        )
-        for alloc in allocations:
-            cidr = getattr(
-                getattr(getattr(alloc, "status", None), "details", None),
-                "allocated_cidr",
-                None,
-            )
-            try:
-                net = ipaddress.ip_network(str(cidr), strict=False)
-            except Exception:
-                continue
-            alloc_id = self._metadata_id(alloc)
-            if not alloc_id:
-                continue
-            nets.append((net, alloc_id))
-            # pick first host address to represent this allocation
-            ip_str = str(
-                net.network_address
-                if net.prefixlen == net.max_prefixlen
-                else next(net.hosts(), net.network_address)
-            )
-            alloc_to_ip[alloc_id] = ip_str
-        return nets, alloc_to_ip
-
-    def _find_gateway_private_allocations_by_index(
-        self, compute_channel: t.Any, plan: ResolvedDeploymentPlan
-    ) -> dict[int, str]:
-        import ipaddress
-
-        from nebius.api.nebius.common.v1 import metadata_pb2  # type: ignore[attr-defined]
-        from nebius.api.nebius.compute.v1 import (  # type: ignore[attr-defined]
-            instance_service_pb2,
-            instance_service_pb2_grpc,
-        )
-
-        from .replacement_binding import admit
-
-        host_to_index = {
-            inst.hostname: inst.instance_index for inst in plan.iter_instance_configs()
-        }
-        allocations_by_index: dict[int, str] = {}
-
-        istub = instance_service_pb2_grpc.InstanceServiceStub(compute_channel)
-        for hostname, instance_index in host_to_index.items():
-            try:
-                inst = istub.GetByName(
-                    metadata_pb2.GetByNameRequest(
-                        parent_id=self.project_id or "",
-                        name=hostname,
-                    )
-                )
-            except Exception as error:
-                if nebius_request_error_code_is(error, "NOT_FOUND"):
-                    inventory: t.Any = collect_nebius_pages(
-                        lambda token: istub.List(
-                            instance_service_pb2.ListInstancesRequest(
-                                parent_id=self.project_id or "", page_token=token, page_size=100
-                            )
-                        ),
-                        context="Replacement logical member",
-                        item_identity=nebius_resource_id,
-                    )
-                    if any(
-                        item.metadata.labels.get("nebius-vpngw-member") == hostname
-                        for item in inventory
-                    ):
-                        raise RouteManagementError(
-                            "Gateway replacement is pending; use apply --resume-replacement PATH"
-                        )
-                    continue
-                raise RouteManagementError(
-                    "Configured gateway instance inventory is unavailable."
-                ) from error
-            metadata = getattr(inst, "metadata", None)
-            if (
-                not self._metadata_id(inst)
-                or self._metadata_name(inst) != hostname
-                or str(getattr(metadata, "parent_id", "") or "") != (self.project_id or "")
-            ):
-                raise RouteManagementError(
-                    "Configured gateway instance returned an inexact identity."
-                )
-            admit(inst, hostname)
-            for ni in inst.status.network_interfaces:
-                # Check if this network interface has a private IP with a static allocation
-                if ni.ip_address and ni.ip_address.allocation_id:
-                    # Extract the IP address string (without CIDR notation)
-                    ip_str = ni.ip_address.address.split("/")[0]
-                    # Verify it's a private IP
-                    if ipaddress.ip_address(ip_str).is_private:
-                        allocations_by_index[instance_index] = ni.ip_address.allocation_id
-                        break
-
-        return allocations_by_index
 
     def _connection_instance_indices(self, conn: dict) -> list[int]:
         indices: set[int] = set()
@@ -1697,39 +1429,33 @@ class RouteManager:
         return str(subnet_cfg.get("name") or "vpngw-subnet")
 
     @staticmethod
-    def _subnet_uses_network_pools(subnet_obj) -> bool:
-        subnet_spec = getattr(subnet_obj, "spec", None)
-        ipv4_private_pools = getattr(subnet_spec, "ipv4_private_pools", None)
-        return bool(getattr(ipv4_private_pools, "use_network_pools", False))
+    def _subnet_uses_network_pools(subnet_obj: ObservedSubnet) -> bool:
+        return subnet_obj.private_pools.use_network_pools
 
     @staticmethod
-    def _extract_explicit_subnet_cidrs(subnet_obj) -> list[ipaddress.IPv4Network]:
-        subnet_spec = getattr(subnet_obj, "spec", None)
-        ipv4_private_pools = getattr(subnet_spec, "ipv4_private_pools", None)
-        if not ipv4_private_pools or getattr(ipv4_private_pools, "use_network_pools", False):
+    def _extract_explicit_subnet_cidrs(subnet_obj: ObservedSubnet) -> list[ipaddress.IPv4Network]:
+        pools = subnet_obj.private_pools
+        if pools.use_network_pools:
             return []
 
         networks: list[ipaddress.IPv4Network] = []
-        for pool in getattr(ipv4_private_pools, "pools", []) or []:
-            for cidr_obj in getattr(pool, "cidrs", []) or []:
-                cidr = getattr(cidr_obj, "cidr", None)
-                if not cidr:
+        for pool in pools.pools:
+            for block in pool:
+                if not block.cidr:
                     continue
-                network = RouteManager._parse_ipv4_network(str(cidr))
+                network = RouteManager._parse_ipv4_network(block.cidr)
                 if network is not None:
                     networks.append(network)
         return networks
 
     @staticmethod
-    def _extract_status_subnet_cidrs(subnet_obj) -> list[ipaddress.IPv4Network]:
-        subnet_status = getattr(subnet_obj, "status", None)
-        status_pools = getattr(subnet_status, "ipv4_private_pools", None)
-        cidrs = [cidr for pool in status_pools or () for cidr in (getattr(pool, "cidrs", ()) or ())]
+    def _extract_status_subnet_cidrs(subnet_obj: ObservedSubnet) -> list[ipaddress.IPv4Network]:
+        cidrs: list[str] = []
+        for pool in subnet_obj.status_private_pools:
+            cidrs.extend(pool.cidrs)
         if not cidrs:
-            # Compatibility with older SDK responses that predate status pools.
-            # Current SDK objects are handled above and never touch this
-            # deprecated property.
-            cidrs = list(getattr(subnet_status, "ipv4_private_cidrs", ()) or ())
+            # Compatibility with older responses that predate status pools.
+            cidrs = list(subnet_obj.status_private_cidrs)
         networks: list[ipaddress.IPv4Network] = []
         for cidr in cidrs:
             network = RouteManager._parse_ipv4_network(str(cidr))
@@ -1737,7 +1463,7 @@ class RouteManager:
                 networks.append(network)
         return networks
 
-    def _effective_subnet_cidrs(self, subnet_obj) -> list[ipaddress.IPv4Network]:
+    def _effective_subnet_cidrs(self, subnet_obj: ObservedSubnet) -> list[ipaddress.IPv4Network]:
         explicit_cidrs = self._extract_explicit_subnet_cidrs(subnet_obj)
         if explicit_cidrs:
             return explicit_cidrs
@@ -1766,15 +1492,15 @@ class RouteManager:
         unique_networks = {str(network): network for network in remaining}
         return self._sort_networks(list(unique_networks.values()))
 
-    def _in_other_project(self, subnet_obj) -> bool:
+    def _in_other_project(self, subnet_obj: ObservedSubnet) -> bool:
         """True only when ``subnet_obj`` names a parent other than ``self.project_id``."""
 
-        parent = str(getattr(getattr(subnet_obj, "metadata", None), "parent_id", "") or "")
+        parent = subnet_obj.parent_id
         return bool(self.project_id) and bool(parent) and parent != self.project_id
 
     def _selection_cidrs_for_subnet(
         self,
-        subnet_obj,
+        subnet_obj: ObservedSubnet,
         *,
         other_explicit_cidrs: list[ipaddress.IPv4Network],
     ) -> tuple[list[ipaddress.IPv4Network], bool]:
@@ -2284,13 +2010,13 @@ class RouteManager:
     def _vm_ha_static_cloud_postcondition(
         authority: VMHAStaticRouteAuthority,
         expected_prefixes: frozenset[str],
-        sdk: t.Any,
+        client: CloudServices,
         *,
         enforced_by_subnet: t.Mapping[str, frozenset[str]] | None = None,
     ) -> bool:
         """Independently prove exact current-cluster static routes in VPC."""
 
-        backend = NebiusSDKRouteBackend(sdk)
+        backend = NebiusSDKRouteBackend(client)
         backend.bind_route_authority(
             cluster_id=authority.cluster_id,
             allocation_id=authority.allocation_id,
@@ -2515,65 +2241,6 @@ class RouteManager:
             ),
         )
 
-    @staticmethod
-    def _extract_pool_cidrs(pool_obj) -> list[ipaddress.IPv4Network]:
-        pool_spec = getattr(pool_obj, "spec", None)
-        networks: list[ipaddress.IPv4Network] = []
-        for cidr_obj in getattr(pool_spec, "cidrs", []) or []:
-            cidr = getattr(cidr_obj, "cidr", None)
-            if not cidr:
-                continue
-            network = RouteManager._parse_ipv4_network(str(cidr))
-            if network is not None:
-                networks.append(network)
-        return networks
-
-    def _get_network_private_pool_cidrs(
-        self,
-        channel,
-        *,
-        network_id: str,
-    ) -> list[ipaddress.IPv4Network]:
-        from nebius.api.nebius.vpc.v1 import (  # type: ignore[attr-defined]
-            network_service_pb2,
-            network_service_pb2_grpc,
-            pool_service_pb2,
-            pool_service_pb2_grpc,
-        )
-
-        nstub = network_service_pb2_grpc.NetworkServiceStub(channel)
-        pstub = pool_service_pb2_grpc.PoolServiceStub(channel)
-
-        try:
-            network_obj = nstub.Get(network_service_pb2.GetNetworkRequest(id=network_id))
-        except Exception:
-            return []
-
-        network_spec = getattr(network_obj, "spec", None)
-        private_pools = getattr(network_spec, "ipv4_private_pools", None)
-        pool_refs = getattr(private_pools, "pools", []) or []
-
-        networks: list[ipaddress.IPv4Network] = []
-        for pool_ref in pool_refs:
-            inline_cidrs = self._extract_pool_cidrs(pool_ref)
-            if inline_cidrs:
-                networks.extend(inline_cidrs)
-                continue
-
-            pool_id = getattr(pool_ref, "pool_id", None) or getattr(pool_ref, "id", None)
-            if not pool_id:
-                continue
-
-            try:
-                pool_obj = pstub.Get(pool_service_pb2.GetPoolRequest(id=str(pool_id)))
-            except Exception:
-                continue
-
-            networks.extend(self._extract_pool_cidrs(pool_obj))
-
-        unique_networks = {str(network): network for network in networks}
-        return self._sort_networks(list(unique_networks.values()))
-
     def _filter_prefix_targets(
         self,
         prefix_targets: dict[str, str],
@@ -2630,52 +2297,29 @@ class RouteManager:
         return self._sort_prefix_targets(summarized)
 
     @staticmethod
-    def _route_destination_network(route) -> ipaddress.IPv4Network | None:
-        spec = getattr(route, "spec", None)
-        destination = getattr(spec, "destination", None) if spec else None
-        cidr = getattr(destination, "cidr", None) if destination else None
-        if not cidr:
+    def _route_destination_network(route: ObservedRoute) -> ipaddress.IPv4Network | None:
+        if not route.destination:
             return None
-        return RouteManager._parse_ipv4_network(str(cidr))
+        return RouteManager._parse_ipv4_network(route.destination)
 
     @staticmethod
-    def _route_next_hop_allocation_id(route) -> str | None:
-        spec = getattr(route, "spec", None)
-        next_hop = getattr(spec, "next_hop", None) if spec else None
-        allocation = getattr(next_hop, "allocation", None) if next_hop else None
-        allocation_id = getattr(allocation, "id", None) if allocation else None
-        return str(allocation_id) if allocation_id else None
+    def _route_next_hop_allocation_id(route: ObservedRoute) -> str | None:
+        return route.next_hop.allocation_id or None
 
     @staticmethod
-    def _route_spec(route):
-        return getattr(route, "spec", None)
+    def _metadata_name(resource: Observed) -> str:
+        return resource.name
 
     @staticmethod
-    def _subnet_route_table(subnet_obj):
-        status_obj = getattr(subnet_obj, "status", None)
-        return getattr(status_obj, "route_table", None)
+    def _metadata_id(resource: Observed) -> str:
+        return resource.id
 
     @staticmethod
-    def _subnet_network_id(subnet_obj) -> str:
-        subnet_spec = getattr(subnet_obj, "spec", None)
-        return str(getattr(subnet_spec, "network_id", "") or "")
-
-    @staticmethod
-    def _metadata_name(resource) -> str:
-        metadata = getattr(resource, "metadata", None)
-        return str(getattr(metadata, "name", None) or "")
-
-    @staticmethod
-    def _metadata_id(resource) -> str:
-        metadata = getattr(resource, "metadata", None)
-        return str(getattr(metadata, "id", None) or "")
-
-    @staticmethod
-    def _route_name(route) -> str:
+    def _route_name(route: ObservedRoute) -> str:
         return RouteManager._metadata_name(route)
 
     @staticmethod
-    def _route_is_managed(route) -> bool:
+    def _route_is_managed(route: ObservedRoute) -> bool:
         return RouteManager._route_name(route).startswith("vpngw-")
 
     def _vm_ha_owned_route_snapshots(
@@ -2703,13 +2347,9 @@ class RouteManager:
         )
 
     @classmethod
-    def _vm_ha_route_next_hop(cls, route) -> str:
-        spec = getattr(route, "spec", None)
-        next_hop = getattr(spec, "next_hop", None) if spec else None
+    def _vm_ha_route_next_hop(cls, route: ObservedRoute) -> str:
         allocation_id = cls._route_next_hop_allocation_id(route)
-        default_egress = bool(
-            getattr(next_hop, "default_egress_gateway", False) if next_hop else False
-        )
+        default_egress = route.next_hop.default_egress_gateway
         if allocation_id and default_egress:
             raise ValueError("Observed route has an ambiguous next hop")
         if allocation_id:
@@ -2766,9 +2406,9 @@ class RouteManager:
 
     def _routes_with_destination(
         self,
-        routes,
+        routes: t.Iterable[ObservedRoute],
         destination_cidr: str,
-    ) -> list[object]:
+    ) -> list[ObservedRoute]:
         matching_routes = []
         for route in routes:
             route_network = self._route_destination_network(route)
@@ -2779,20 +2419,17 @@ class RouteManager:
         return matching_routes
 
     @staticmethod
-    def _route_next_hop_label(route) -> str:
+    def _route_next_hop_label(route: ObservedRoute) -> str:
         allocation_id = RouteManager._route_next_hop_allocation_id(route)
         if allocation_id:
             return f"allocation {allocation_id}"
-
-        spec = getattr(route, "spec", None)
-        next_hop = getattr(spec, "next_hop", None) if spec else None
-        if getattr(next_hop, "default_egress_gateway", False):
+        if route.next_hop.default_egress_gateway:
             return "default-egress"
         return "non-allocation next-hop"
 
     def _installed_prefix_targets(
         self,
-        existing_routes,
+        existing_routes: t.Iterable[ObservedRoute],
         desired_prefix_targets: dict[str, str],
     ) -> dict[str, str]:
         installed: dict[str, str] = {}
@@ -2890,7 +2527,7 @@ class RouteManager:
 
         return redundant
 
-    def _route_signature(self, route) -> tuple[str, str] | None:
+    def _route_signature(self, route: ObservedRoute) -> tuple[str, str] | None:
         route_network = self._route_destination_network(route)
         if route_network is None:
             return None
@@ -2909,7 +2546,7 @@ class RouteManager:
         return sorted(expected_signatures - existing_signatures)
 
     @staticmethod
-    def _copyable_routes(existing_routes) -> list[object]:
+    def _copyable_routes(existing_routes: t.Iterable[ObservedRoute]) -> list[ObservedRoute]:
         return [route for route in existing_routes if not RouteManager._route_is_managed(route)]
 
     @staticmethod
@@ -2927,31 +2564,22 @@ class RouteManager:
         return f"{subnet_name}-vpngw-rt"
 
     @staticmethod
-    def _subnet_pool_group_to_dict(pool_group) -> dict | None:
-        if pool_group is None:
-            return None
-
+    def _subnet_pool_group_to_dict(pool_group: SubnetPools) -> dict:
         pools: list[dict[str, object]] = []
         result: dict[str, object] = {
-            "use_network_pools": bool(getattr(pool_group, "use_network_pools", False)),
+            "use_network_pools": pool_group.use_network_pools,
             "pools": pools,
         }
-        for pool in getattr(pool_group, "pools", []) or []:
+        for pool in pool_group.pools:
             cidrs: list[dict[str, object]] = []
             pool_entry: dict[str, object] = {"cidrs": cidrs}
-            for cidr_obj in getattr(pool, "cidrs", []) or []:
-                cidr = getattr(cidr_obj, "cidr", None)
-                if not cidr:
+            for block in pool:
+                if not block.cidr:
                     continue
-                cidr_entry: dict[str, object] = {"cidr": str(cidr)}
-                max_mask_length = getattr(cidr_obj, "max_mask_length", None)
-                if max_mask_length is not None and max_mask_length != 0:
-                    cidr_entry["max_mask_length"] = int(max_mask_length)
-                state = getattr(cidr_obj, "state", None)
-                if state is not None and hasattr(state, "name"):
-                    cidr_entry["state"] = str(state.name).lower()
-                elif state not in (None, 0, ""):
-                    cidr_entry["state"] = str(state)
+                cidr_entry: dict[str, object] = {"cidr": block.cidr}
+                if block.max_mask_length != 0:
+                    cidr_entry["max_mask_length"] = block.max_mask_length
+                cidr_entry["state"] = block.state.lower()
                 cidrs.append(cidr_entry)
             if cidrs:
                 pools.append(pool_entry)
@@ -2961,15 +2589,14 @@ class RouteManager:
         self,
         *,
         rollback_dir: Path,
-        subnet_obj,
+        subnet_obj: ObservedSubnet,
         previous_route_table_id: str,
     ) -> Path:
         rollback_dir.mkdir(parents=True, exist_ok=True)
 
-        subnet_name = self._metadata_name(subnet_obj) or "subnet"
-        subnet_id = self._metadata_id(subnet_obj)
-        subnet_spec = getattr(subnet_obj, "spec", None)
-        network_id = self._subnet_network_id(subnet_obj)
+        subnet_name = subnet_obj.name or "subnet"
+        subnet_id = subnet_obj.id
+        network_id = subnet_obj.network_id
 
         metadata_payload: dict[str, object] = {
             "id": subnet_id,
@@ -2982,16 +2609,12 @@ class RouteManager:
         }
         payload: dict[str, object] = {"metadata": metadata_payload, "spec": spec_payload}
 
-        private_pools = self._subnet_pool_group_to_dict(
-            getattr(subnet_spec, "ipv4_private_pools", None)
+        spec_payload["ipv4_private_pools"] = self._subnet_pool_group_to_dict(
+            subnet_obj.private_pools
         )
-        public_pools = self._subnet_pool_group_to_dict(
-            getattr(subnet_spec, "ipv4_public_pools", None)
+        spec_payload["ipv4_public_pools"] = self._subnet_pool_group_to_dict(
+            subnet_obj.public_pools
         )
-        if private_pools is not None:
-            spec_payload["ipv4_private_pools"] = private_pools
-        if public_pools is not None:
-            spec_payload["ipv4_public_pools"] = public_pools
 
         safe_subnet = self._sanitize_name_fragment(str(subnet_name))
         rollback_path = rollback_dir / (
@@ -2999,300 +2622,6 @@ class RouteManager:
         )
         rollback_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
         return rollback_path
-
-    @staticmethod
-    def _subnet_update_spec(subnet_pb2, subnet_obj, *, route_table_id: str):
-        subnet_spec = getattr(subnet_obj, "spec", None)
-        existing_ipv4_private_pools = getattr(subnet_spec, "ipv4_private_pools", None)
-        existing_ipv4_public_pools = getattr(subnet_spec, "ipv4_public_pools", None)
-        return subnet_pb2.SubnetSpec(
-            network_id=RouteManager._subnet_network_id(subnet_obj),
-            route_table_id=route_table_id,
-            ipv4_private_pools=existing_ipv4_private_pools,
-            ipv4_public_pools=existing_ipv4_public_pools,
-        )
-
-    def _attach_route_table_to_subnet(
-        self,
-        sstub,
-        subnet_service_pb2,
-        metadata_pb2,
-        subnet_pb2,
-        *,
-        subnet_obj,
-        route_table_id: str,
-    ) -> None:
-        revision = getattr(subnet_obj.metadata, "resource_version", 0)
-        if not isinstance(revision, int) or revision <= 0:
-            raise RouteManagementError(
-                "Subnet attachment requires a positive observed resource revision"
-            )
-        sstub.Update(
-            subnet_service_pb2.UpdateSubnetRequest(
-                metadata=metadata_pb2.ResourceMetadata(
-                    id=self._metadata_id(subnet_obj),
-                    resource_version=revision,
-                ),
-                spec=self._subnet_update_spec(
-                    subnet_pb2,
-                    subnet_obj,
-                    route_table_id=route_table_id,
-                ),
-            )
-        )
-
-    def _list_route_table_routes(
-        self,
-        rstub,
-        route_service_pb2,
-        *,
-        route_table_id: str,
-    ):
-        return collect_nebius_pages(
-            lambda page_token: rstub.List(
-                route_service_pb2.ListRoutesRequest(
-                    parent_id=route_table_id,
-                    page_size=1000,
-                    page_token=page_token,
-                )
-            ),
-            context="Route table route",
-            item_identity=nebius_resource_id,
-        )
-
-    def _copy_routes_to_route_table(
-        self,
-        rstub,
-        route_service_pb2,
-        metadata_pb2,
-        *,
-        destination_route_table_id: str,
-        routes_to_copy,
-    ) -> tuple[int, list[tuple[str, str]]]:
-        copied = 0
-        failures: list[tuple[str, str]] = []
-        for route in routes_to_copy:
-            destination = self._route_destination_network(route)
-            destination_label = str(destination) if destination else "unknown"
-            route_name = self._route_name(route)
-            metadata_name = (
-                route_name[:63]
-                if route_name
-                else f"copied-{destination_label.replace('/', '-')}"[:63]
-            )
-            try:
-                rstub.Create(
-                    route_service_pb2.CreateRouteRequest(
-                        metadata=metadata_pb2.ResourceMetadata(
-                            parent_id=destination_route_table_id,
-                            name=metadata_name,
-                        ),
-                        spec=self._route_spec(route),
-                    )
-                )
-                copied += 1
-            except Exception as e:
-                failures.append((destination_label, str(e)))
-        return copied, failures
-
-    def _reconcile_route_table(
-        self,
-        rstub,
-        route_service_pb2,
-        route_pb2,
-        metadata_pb2,
-        *,
-        route_table_id: str,
-        prefix_targets: dict[str, str],
-        summarize: bool,
-        initial_routes: t.Iterable[object] | None = None,
-    ):
-        existing_routes = (
-            list(initial_routes)
-            if initial_routes is not None
-            else list(
-                self._list_route_table_routes(
-                    rstub,
-                    route_service_pb2,
-                    route_table_id=route_table_id,
-                )
-            )
-        )
-
-        for pfx, alloc_id in prefix_targets.items():
-            matching_routes = self._routes_with_destination(existing_routes, pfx)
-            if matching_routes and any(
-                self._route_next_hop_allocation_id(route) == alloc_id for route in matching_routes
-            ):
-                print(f"[blue]Route {pfx} already exists on {route_table_id}; skipping[/blue]")
-                continue
-            if matching_routes:
-                existing_next_hops = ", ".join(
-                    sorted({self._route_next_hop_label(route) for route in matching_routes})
-                )
-                print(
-                    f"[yellow]Route {pfx} already exists on {route_table_id} with {existing_next_hops}; "
-                    f"expected allocation {alloc_id}. Leaving the existing route unchanged.[/yellow]"
-                )
-                continue
-
-            try:
-                rstub.Create(
-                    route_service_pb2.CreateRouteRequest(
-                        metadata=metadata_pb2.ResourceMetadata(
-                            parent_id=route_table_id,
-                            name=f"vpngw-{pfx.replace('/', '-')}"[:63],
-                        ),
-                        spec=route_pb2.RouteSpec(
-                            destination=route_pb2.DestinationMatch(cidr=pfx),
-                            next_hop=route_pb2.NextHop(
-                                allocation=route_pb2.AllocationNextHop(id=alloc_id)
-                            ),
-                        ),
-                    )
-                )
-                print(
-                    f"[green]Added route {pfx} -> allocation {alloc_id} on {route_table_id}[/green]"
-                )
-            except Exception as e:
-                err_str = str(e).lower()
-                if "already exists" in err_str or "duplicate" in err_str:
-                    existing_routes = list(
-                        self._list_route_table_routes(
-                            rstub,
-                            route_service_pb2,
-                            route_table_id=route_table_id,
-                        )
-                    )
-                    matching_routes = self._routes_with_destination(existing_routes, pfx)
-                    if any(
-                        self._route_next_hop_allocation_id(route) == alloc_id
-                        for route in matching_routes
-                    ):
-                        print(
-                            f"[blue]Route {pfx} already exists on {route_table_id}; skipping[/blue]"
-                        )
-                    else:
-                        existing_next_hops = (
-                            ", ".join(
-                                sorted(
-                                    {self._route_next_hop_label(route) for route in matching_routes}
-                                )
-                            )
-                            or "unknown next-hop"
-                        )
-                        print(
-                            f"[yellow]Route {pfx} already exists on {route_table_id} with "
-                            f"{existing_next_hops}; expected allocation {alloc_id}. "
-                            "Leaving the existing route unchanged.[/yellow]"
-                        )
-                elif "max-route-count" in err_str or "quota exceeded" in err_str:
-                    raise RuntimeError(
-                        f"Route table {route_table_id} cannot add {pfx} within its quota; "
-                        "existing routes were preserved. Increase route capacity and retry."
-                    ) from e
-                else:
-                    print(f"[yellow]Failed to add route {pfx} on {route_table_id}: {e}[/yellow]")
-
-            existing_routes = list(
-                self._list_route_table_routes(
-                    rstub,
-                    route_service_pb2,
-                    route_table_id=route_table_id,
-                )
-            )
-
-        if summarize:
-            existing_routes = list(
-                self._list_route_table_routes(
-                    rstub,
-                    route_service_pb2,
-                    route_table_id=route_table_id,
-                )
-            )
-            effective_prefix_targets = self._installed_prefix_targets(
-                existing_routes,
-                prefix_targets,
-            )
-            redundant_routes = self._find_redundant_managed_routes(
-                existing_routes,
-                effective_prefix_targets,
-            )
-            if redundant_routes:
-                print(
-                    f"[cyan]Pruning {len(redundant_routes)} redundant vpngw-managed "
-                    f"route(s) from {route_table_id} after summary reconciliation[/cyan]"
-                )
-                self._delete_routes(
-                    rstub,
-                    route_service_pb2,
-                    redundant_routes,
-                    route_table_id=route_table_id,
-                )
-        else:
-            existing_routes = list(
-                self._list_route_table_routes(
-                    rstub,
-                    route_service_pb2,
-                    route_table_id=route_table_id,
-                )
-            )
-
-            effective_prefix_targets = self._installed_prefix_targets(
-                existing_routes,
-                prefix_targets,
-            )
-            redundant_covering_routes = self._find_redundant_managed_covering_routes(
-                existing_routes,
-                prefix_targets,
-                effective_prefix_targets,
-            )
-            if redundant_covering_routes:
-                print(
-                    f"[cyan]Pruning {len(redundant_covering_routes)} broader vpngw-managed "
-                    f"route(s) from {route_table_id} after exact-route reconciliation[/cyan]"
-                )
-                self._delete_routes(
-                    rstub,
-                    route_service_pb2,
-                    redundant_covering_routes,
-                    route_table_id=route_table_id,
-                )
-
-        return self._list_route_table_routes(
-            rstub,
-            route_service_pb2,
-            route_table_id=route_table_id,
-        )
-
-    def _delete_routes(
-        self,
-        rstub,
-        route_service_pb2,
-        routes_to_delete,
-        *,
-        route_table_id: str,
-    ) -> int:
-        deleted = 0
-        for route in routes_to_delete:
-            route_id = getattr(getattr(route, "metadata", None), "id", None)
-            if not route_id:
-                continue
-
-            dest_network = self._route_destination_network(route)
-            dest_label = str(dest_network) if dest_network else "unknown"
-            try:
-                rstub.Delete(route_service_pb2.DeleteRouteRequest(id=route_id))
-                print(
-                    f"[green]Deleted redundant managed route {dest_label} from {route_table_id}[/green]"
-                )
-                deleted += 1
-            except Exception as e:
-                print(
-                    f"[yellow]Failed to delete redundant managed route {dest_label} "
-                    f"from {route_table_id}: {e}[/yellow]"
-                )
-        return deleted
 
     @staticmethod
     def _bgp_advertisement_state(
@@ -3507,111 +2836,110 @@ class RouteManager:
             initial_state,
         )
         try:
-            sdk = self._create_read_sdk()
+            client = self._open_read_client()
         except (OSError, RuntimeError, TypeError, ValueError) as error:
             raise RouteManagementError(
                 "Could not initialize the independent VM-HA route observation."
             ) from error
+        try:
+            from ..enforced_routing import compile_policies, resolve_sources
 
-        from ..enforced_routing import compile_policies, resolve_sources
+            enforcement = compile_policies(local_cfg)
+            enforced_by_subnet: dict[str, frozenset[str]] = {}
+            if enforcement:
 
-        enforcement = compile_policies(local_cfg)
-        enforced_by_subnet: dict[str, frozenset[str]] = {}
-        if enforcement:
-            from nebius.api.nebius.vpc.v1 import GetSubnetRequest, SubnetServiceClient
+                subnets = {}
+                for target in authority.route_targets:
+                    subnet = client.vpc.get_subnet(
+                        subnet_id=target.workload_subnet_id, policy=VM_HA_EXACT_READ
+                    )
+                    if subnet.private_pools.use_network_pools:
+                        continue
+                    subnets[target.workload_subnet_id] = tuple(
+                        str(p) for p in self._effective_subnet_cidrs(subnet)
+                    )
+                sources = resolve_sources(enforcement, subnets, gateway_subnet_id="")
+                for policy in enforcement:
+                    for subnet_id in sources[policy.connection]:
+                        enforced_by_subnet[subnet_id] = enforced_by_subnet.get(
+                            subnet_id, frozenset()
+                        ) | frozenset(policy.destinations)
 
-            subnets = {}
-            for target in authority.route_targets:
-                subnet = (
-                    SubnetServiceClient(sdk)
-                    .get(GetSubnetRequest(id=target.workload_subnet_id), **vm_ha_request_kwargs())
-                    .wait()
+            def completed(
+                observed_authority: VMHAStaticRouteAuthority,
+                observed_statuses: t.Mapping[str, t.Mapping[str, object]],
+            ) -> bool:
+                receipt_current = self._vm_ha_static_route_receipt_current(
+                    observed_authority,
+                    observed_statuses,
                 )
-                if subnet.spec.ipv4_private_pools.use_network_pools:
-                    continue
-                subnets[target.workload_subnet_id] = tuple(
-                    str(p) for p in self._effective_subnet_cidrs(subnet)
+                cloud_current = self._vm_ha_static_cloud_postcondition(
+                    observed_authority,
+                    manifest.prefixes,
+                    client,
+                    **({"enforced_by_subnet": enforced_by_subnet} if enforced_by_subnet else {}),
                 )
-            sources = resolve_sources(enforcement, subnets, gateway_subnet_id="")
-            for policy in enforcement:
-                for subnet in sources[policy.connection]:
-                    enforced_by_subnet[subnet] = enforced_by_subnet.get(
-                        subnet, frozenset()
-                    ) | frozenset(policy.destinations)
-
-        def completed(
-            observed_authority: VMHAStaticRouteAuthority,
-            observed_statuses: t.Mapping[str, t.Mapping[str, object]],
-        ) -> bool:
-            receipt_current = self._vm_ha_static_route_receipt_current(
-                observed_authority,
-                observed_statuses,
-            )
-            cloud_current = self._vm_ha_static_cloud_postcondition(
-                observed_authority,
-                manifest.prefixes,
-                sdk,
-                **({"enforced_by_subnet": enforced_by_subnet} if enforced_by_subnet else {}),
-            )
-            if not (receipt_current and cloud_current):
-                return False
-            try:
-                post_state = lifecycle_state_loader()
-            except (OSError, RuntimeError, TypeError, ValueError) as error:
-                raise RouteManagementError(
-                    "VM-HA lifecycle authority became unavailable during the final route "
-                    "postcondition reread."
-                ) from error
-            post_authority, post_statuses = self._observe_vm_ha_static_route_authority(
-                plan,
-                local_cfg,
-                post_state,
-            )
-            if post_authority != observed_authority:
-                raise RouteManagementError(
-                    "VM-HA authority changed during the final static-route postcondition "
-                    "reread. Retry from fresh status."
+                if not (receipt_current and cloud_current):
+                    return False
+                try:
+                    post_state = lifecycle_state_loader()
+                except (OSError, RuntimeError, TypeError, ValueError) as error:
+                    raise RouteManagementError(
+                        "VM-HA lifecycle authority became unavailable during the final route "
+                        "postcondition reread."
+                    ) from error
+                post_authority, post_statuses = self._observe_vm_ha_static_route_authority(
+                    plan,
+                    local_cfg,
+                    post_state,
                 )
-            return self._vm_ha_static_route_receipt_current(
-                post_authority,
-                post_statuses,
-            )
-
-        if completed(authority, statuses):
-            return VMHAStaticRouteConvergence.ALREADY_CURRENT
-        if on_wait is not None:
-            on_wait()
-
-        deadline = clock() + timeout_seconds
-        while True:
-            remaining = deadline - clock()
-            if remaining <= 0:
-                break
-            sleeper(min(poll_interval_seconds, remaining))
-            try:
-                current_state = lifecycle_state_loader()
-            except (OSError, RuntimeError, TypeError, ValueError) as error:
-                raise RouteManagementError(
-                    "VM-HA lifecycle authority became unavailable during route convergence."
-                ) from error
-            current_authority, current_statuses = self._observe_vm_ha_static_route_authority(
-                plan,
-                local_cfg,
-                current_state,
-            )
-            if current_authority != authority:
-                raise RouteManagementError(
-                    "VM-HA owner, allocation, generation, route target, or ownership epoch "
-                    "changed during static-route convergence. Retry from fresh status."
+                if post_authority != observed_authority:
+                    raise RouteManagementError(
+                        "VM-HA authority changed during the final static-route postcondition "
+                        "reread. Retry from fresh status."
+                    )
+                return self._vm_ha_static_route_receipt_current(
+                    post_authority,
+                    post_statuses,
                 )
-            if completed(current_authority, current_statuses):
-                return VMHAStaticRouteConvergence.CONVERGED
 
-        raise RouteManagementError(
-            f"Timed out after {timeout_seconds:g} seconds waiting for the controller-owned static routes "
-            "to match the installed generation. Inspect 'nebius-vpngw status' and run "
-            "'nebius-vpngw apply' if the controller remains blocked."
-        )
+            if completed(authority, statuses):
+                return VMHAStaticRouteConvergence.ALREADY_CURRENT
+            if on_wait is not None:
+                on_wait()
+
+            deadline = clock() + timeout_seconds
+            while True:
+                remaining = deadline - clock()
+                if remaining <= 0:
+                    break
+                sleeper(min(poll_interval_seconds, remaining))
+                try:
+                    current_state = lifecycle_state_loader()
+                except (OSError, RuntimeError, TypeError, ValueError) as error:
+                    raise RouteManagementError(
+                        "VM-HA lifecycle authority became unavailable during route convergence."
+                    ) from error
+                current_authority, current_statuses = self._observe_vm_ha_static_route_authority(
+                    plan,
+                    local_cfg,
+                    current_state,
+                )
+                if current_authority != authority:
+                    raise RouteManagementError(
+                        "VM-HA owner, allocation, generation, route target, or ownership epoch "
+                        "changed during static-route convergence. Retry from fresh status."
+                    )
+                if completed(current_authority, current_statuses):
+                    return VMHAStaticRouteConvergence.CONVERGED
+
+            raise RouteManagementError(
+                f"Timed out after {timeout_seconds:g} seconds waiting for the controller-owned static routes "
+                "to match the installed generation. Inspect 'nebius-vpngw status' and run "
+                "'nebius-vpngw apply' if the controller remains blocked."
+            )
+        finally:
+            client.close()
 
     def _force_reconcile_runtime_config(
         self,
@@ -3919,12 +3247,12 @@ class RouteManager:
 
     def _select_local_prefix_subnets(
         self,
-        subnets,
+        subnets: t.Sequence[ObservedSubnet],
         gateway_prefixes: list[ipaddress.IPv4Network],
         *,
         target_network_id: str,
         gateway_subnet_name: str,
-    ) -> tuple[list[tuple[Subnet, list[ipaddress.IPv4Network]]], list[str]]:
+    ) -> tuple[list[tuple[ObservedSubnet, list[ipaddress.IPv4Network]]], list[str]]:
         """Select the candidate ``subnets`` whose CIDRs overlap ``gateway_prefixes``.
 
         A subnet that inherits the network pools is matched on its status CIDRs
@@ -3936,21 +3264,19 @@ class RouteManager:
         name). On a single-project VPC names are unique, so this is the rule
         selection always had.
         """
-        selected: list[tuple[Subnet, list[ipaddress.IPv4Network]]] = []
+        selected: list[tuple[ObservedSubnet, list[ipaddress.IPv4Network]]] = []
         diagnostics: list[str] = []
-        explicit_cidrs: list[tuple[object, list[ipaddress.IPv4Network]]] = [
+        explicit_cidrs: list[tuple[ObservedSubnet, list[ipaddress.IPv4Network]]] = [
             (subnet_obj, self._extract_explicit_subnet_cidrs(subnet_obj))
             for subnet_obj in subnets
-            if getattr(getattr(subnet_obj, "spec", None), "network_id", None) == target_network_id
+            if subnet_obj.network_id == target_network_id
         ]
 
         for subnet_obj in subnets:
-            subnet_spec = getattr(subnet_obj, "spec", None)
-            subnet_network_id = getattr(subnet_spec, "network_id", None)
-            if subnet_network_id != target_network_id:
+            if subnet_obj.network_id != target_network_id:
                 continue
 
-            subnet_name = getattr(getattr(subnet_obj, "metadata", None), "name", None) or ""
+            subnet_name = subnet_obj.name
             if subnet_name == gateway_subnet_name and not self._in_other_project(subnet_obj):
                 continue
 
@@ -4001,7 +3327,7 @@ class RouteManager:
 
     def resolve_vm_ha_route_targets(
         self,
-        subnets: t.Iterable[object],
+        subnets: t.Iterable[ObservedSubnet],
         local_prefixes: t.Iterable[str],
         *,
         project_id: str,
@@ -4029,9 +3355,9 @@ class RouteManager:
             raise ValueError("VM-HA route target selection matched no workload subnet")
         targets: list[VMHARouteTarget] = []
         for subnet, _ in selected:
-            subnet_id = self._metadata_id(subnet)
-            network_id = self._subnet_network_id(subnet)
-            route_table_id = str(getattr(self._subnet_route_table(subnet), "id", "") or "")
+            subnet_id = subnet.id
+            network_id = subnet.network_id
+            route_table_id = subnet.attached_route_table_id
             if not subnet_id or not route_table_id:
                 raise ValueError("VM-HA workload subnet has no exact attached route-table ID")
             if network_id != target_network_id:
@@ -4069,10 +3395,6 @@ class RouteManager:
         vm_ha_lifecycle_guard: t.Callable[[], bool] | None = None,
     ) -> None:
         """List route tables attached to subnets matching gateway.local_prefixes."""
-        from nebius.api.nebius.vpc.v1 import (  # type: ignore[attr-defined]
-            AllocationServiceClient,
-            ListAllocationsRequest,
-        )
         from rich.console import Console
         from rich.table import Table
 
@@ -4083,17 +3405,12 @@ class RouteManager:
             print("[yellow]No gateway.local_prefixes; nothing to list.[/yellow]")
             return
 
-        sdk = self._create_read_sdk()
+        client = self._open_read_client()
         console = Console()
         try:
-            allocation_client = AllocationServiceClient(sdk)
-
-            alloc_to_ip = self._list_allocations_with_sdk(
-                allocation_client,
-                ListAllocationsRequest,
-            )
+            alloc_to_ip = self._list_allocations_with_client(client)
             gateway_subnet_name = self._gateway_subnet_name(local_cfg)
-            target_network_id = self._resolve_target_network_id_with_sdk(sdk, local_cfg)
+            target_network_id = self._resolve_target_network_id(client, local_cfg)
             if not target_network_id:
                 print(
                     "[yellow]Could not resolve the target network for route listing. "
@@ -4102,8 +3419,7 @@ class RouteManager:
                 return
 
             try:
-                subnets = observe_vpc_subnets(
-                    sdk,
+                subnets = client.vpc.observe_subnets(
                     network_id=target_network_id,
                     policy=WORKSTATION_READ,
                     list_context="VPC route resource",
@@ -4125,43 +3441,37 @@ class RouteManager:
                 gateway_subnet_name=gateway_subnet_name,
             )
 
-            verify_workload_tenants(
-                sdk,
+            client.vpc.verify_workload_tenants(
                 self.project_id or "",
                 (s for s, _ in selected_subnets),
                 policy=WORKSTATION_READ,
             )
             if scope.additional_project_ids:
-                from ..nebius.vpc import verify_workload_projects
-
-                verify_workload_projects(
-                    sdk,
+                client.vpc.verify_workload_projects(
                     gateway_project=self.project_id or "",
                     additional_project_ids=scope.additional_project_ids,
                     tenant_id=str(local_cfg.get("tenant_id") or ""),
                     region_id=str(local_cfg.get("region_id") or ""),
-                    network=get_network(sdk, network_id=target_network_id),
+                    network=client.vpc.get_network(network_id=target_network_id),
                     subnets=(s for s, _ in selected_subnets),
                     policy=WORKSTATION_READ,
                 )
 
             route_inventories: list[
                 tuple[
-                    object,
+                    ObservedSubnet,
                     tuple[ipaddress.IPv4Network, ...],
                     str,
                     bool,
-                    tuple[object, ...],
+                    tuple[ObservedRoute, ...],
                 ]
             ] = []
             for subnet, selected_cidrs in selected_subnets:
-                route_table = self._subnet_route_table(subnet)
-                route_table_id = str(getattr(route_table, "id", "") or "")
-                route_table_default = bool(getattr(route_table, "default", False))
+                route_table_id = subnet.attached_route_table_id
+                route_table_default = subnet.attached_route_table_default
                 try:
                     routes = (
-                        list_routes_in(
-                            sdk,
+                        client.vpc.list_routes_in(
                             route_table_id=route_table_id,
                             policy=WORKSTATION_READ,
                             list_context="VPC route resource",
@@ -4199,7 +3509,7 @@ class RouteManager:
                 route_table_default,
                 routes,
             ) in route_inventories:
-                subnet_name = self._metadata_name(subnet)
+                subnet_name = subnet.name
                 subnet_cidrs = [str(network) for network in buffered_cidrs]
 
                 print(f"\n[bold cyan]Subnet: {subnet_name}[/bold cyan] ({', '.join(subnet_cidrs)})")
@@ -4221,23 +3531,19 @@ class RouteManager:
                 table.add_column("Next Hop", style="green")
 
                 for route in routes:
-                    route_spec = getattr(route, "spec", None)
-                    destination = getattr(route_spec, "destination", None)
-                    next_hop = getattr(route_spec, "next_hop", None)
-                    destination_cidr = str(getattr(destination, "cidr", "") or "")
-                    allocation = getattr(next_hop, "allocation", None)
-                    allocation_id = str(getattr(allocation, "id", "") or "")
+                    destination_cidr = route.destination
+                    allocation_id = route.next_hop.allocation_id or ""
                     next_hop_label = "-"
                     if allocation_id:
                         next_hop_label = alloc_to_ip.get(allocation_id, allocation_id)
-                    elif getattr(next_hop, "default_egress_gateway", False):
+                    elif route.next_hop.default_egress_gateway:
                         next_hop_label = "default-egress"
 
                     table.add_row(destination_cidr, next_hop_label)
 
                 console.print(table)
         finally:
-            sdk.sync_close()
+            client.close()
 
         # Add BGP advertised routes section
         self._list_bgp_advertised_routes(

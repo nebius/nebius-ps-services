@@ -9,10 +9,14 @@ import pytest
 from test_security_group_apply import cloud  # noqa: F401
 
 from nebius_vpngw.apply_approval import digest
-from nebius_vpngw.deploy import ha_command
+from nebius_vpngw.deploy import ha_command, ha_members
 from nebius_vpngw.deploy import security_group_apply as sg
 from nebius_vpngw.deploy.apply_command import CommandJournal
-from nebius_vpngw.deploy.vm_ha_lifecycle import VMHALifecycleStatus
+from nebius_vpngw.deploy.vm_ha_lifecycle import (
+    VMHALifecycleStatus,
+    vm_ha_passive_replacement_binding_key,
+    vm_ha_passive_replacement_effect,
+)
 
 
 @pytest.fixture
@@ -218,6 +222,122 @@ def test_historical_or_nonterminal_lifecycle_cannot_settle_runtime(context, muta
         with pytest.raises(RuntimeError, match="terminal lifecycle"):
             command.verify_runtime(observed)
         assert command.journal.pending()["progress"]["runtime"] == "started"
+
+
+@pytest.mark.parametrize(
+    "drift",
+    [
+        None,
+        "timeout",
+        "approval",
+        "no-approvals",
+        "retired",
+        "missing-effect",
+        "foreign",
+        "gap",
+        "role",
+    ],
+)
+@pytest.mark.parametrize("kind", ["provisioning", "migration"])
+def test_provisioning_completes_only_for_exact_failed_passive_successors(context, drift, kind):
+    _, _, original, _, _ = context
+    nodes = tuple(
+        NS(
+            instance_name=f"gateway-a-{i}",
+            node_id=f"node-{i}",
+            instance_index=i,
+            role=role,
+            compute_id=None,
+            disk_id=None,
+            binding_complete=True,
+        )
+        for i, role in enumerate(("active", "passive"))
+    )
+    created = {node.instance_name for node in nodes}
+    if kind == "migration":
+        nodes[0].compute_id, nodes[0].disk_id = "vm-0", "disk-0"
+        created.remove(nodes[0].instance_name)
+    members = ha_members.intent(nodes, created=created)
+    command = ha_command.create(
+        original.journal,
+        scope="a" * 64,
+        artifact="f" * 64,
+        action_scope="b" * 64,
+        targets=ha_members.targets(members),
+        approval="c" * 64,
+        runtime_scope="d" * 64,
+        report={"kind": kind},
+        attachment_plan=None,
+        members=members,
+        artifact_key="heartbeat-initial-artifact",
+    )
+    with command.journal:
+        command.begin()
+        command.start_runtime()
+    command = resume(command, targets=ha_members.targets(members))
+    assert command is not None
+    with command.journal:
+        command.begin()
+        state = lifecycle(command)
+        state.record_version = 4
+        state.members = nodes
+        tx = state.transaction
+        tx.accepted_cloud_operation_id = tx.observation_guard = None
+        tx.approval_digest = "c" * 64
+        raw = tx.resource_bindings
+        raw["heartbeat-initial-artifact"] = raw.pop("heartbeat-upgrade-artifact")
+        effects = []
+        for i, node in enumerate(nodes):
+            name = node.instance_name
+            raw[f"compute:{name}"] = node.compute_id = f"vm-{i}"
+            raw[f"disk:{name}"] = node.disk_id = f"disk-{i}"
+            if name in created:
+                effects.extend([f"provision-{name}-boot-disk", f"provision-{name}-compute"])
+        target = nodes[0] if drift == "role" else nodes[1]
+        name = target.instance_name
+        for cycle in (1, 3 if drift == "gap" else 2):
+            effects.append(f"verify-{cycle}-bootstrap-timeout-{name}")
+            for action in (
+                "intent",
+                "delete-compute",
+                "delete-boot-disk",
+                "create-boot-disk",
+                "create-compute",
+            ):
+                effects.append(vm_ha_passive_replacement_effect(name, cycle, action))
+            fields = {
+                "approval": str(cycle) * 64,
+                "retired-compute": target.compute_id,
+                "retired-disk": target.disk_id,
+                "compute": f"new-vm-{cycle}",
+                "disk": f"new-disk-{cycle}",
+            }
+            for kind, value in fields.items():
+                raw[vm_ha_passive_replacement_binding_key(kind, name, cycle)] = value
+            target.compute_id, target.disk_id = fields["compute"], fields["disk"]
+        if drift == "timeout":
+            effects.remove(f"verify-1-bootstrap-timeout-{name}")
+        elif drift == "approval":
+            raw[vm_ha_passive_replacement_binding_key("approval", name, 1)] = tx.approval_digest
+        elif drift == "no-approvals":
+            for cycle in (1, 2):
+                del raw[vm_ha_passive_replacement_binding_key("approval", name, cycle)]
+        elif drift == "retired":
+            raw[vm_ha_passive_replacement_binding_key("retired-disk", name, 2)] = "foreign"
+        elif drift == "missing-effect":
+            effects.pop()
+        elif drift == "foreign":
+            target.compute_id = "foreign"
+        tx.completed_effects = tuple(effects)
+        assert not ha_members.verify_lineage(state, members)  # No extra replan authority.
+        if drift:
+            with pytest.raises(RuntimeError, match="terminal lifecycle"):
+                command.verify_runtime(state)
+            assert command.journal.pending()["progress"]["runtime"] == "started"
+        else:
+            command.verify_runtime(state)
+            command.journal.complete()
+            assert command.journal.pending() is None
 
 
 def test_uncertain_attachment_is_not_settled_by_desired_readback(context):

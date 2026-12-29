@@ -66,7 +66,7 @@ def bindings(manager: Any, spec: Any, snapshot: dict) -> dict[str, Callable[[], 
     address and private-bootstrap hash. Security-group and HA alias changes are
     separately verified by the repair cloud owner.
     """
-    client = manager._build_sdk_client(spec.region)
+    client = manager._get_client()
     if client is None:
         raise RuntimeError("Repair SSH identity requires fresh Compute evidence")
     result: dict[str, Callable[[], None]] = {}

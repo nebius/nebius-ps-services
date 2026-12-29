@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from .vm_ha_lifecycle import (
+    VMHALifecycleMember,
     VMHALifecycleState,
     vm_ha_effective_resource_bindings,
+    vm_ha_failed_passive_bootstrap_effect,
     vm_ha_missing_standby_replacement_effect,
     vm_ha_passive_replacement_binding_key,
     vm_ha_passive_replacement_cycles,
+    vm_ha_passive_replacement_effect,
 )
 
 
@@ -48,15 +52,67 @@ def targets(members: dict) -> tuple[str, ...]:
     )
 
 
-def verify_members(state: VMHALifecycleState, expected: dict) -> bool:
+def verify_members(
+    state: VMHALifecycleState, expected: dict, *, terminal_provisioning: bool = False
+) -> bool:
     """Creation receipts prove lineage; they never prove current cloud readiness."""
     tx = state.transaction
     if tx is None or tx.pending_effect or tx.accepted_cloud_operation_id or tx.observation_guard:
         return False
-    return verify_lineage(state, expected)
+    return verify_lineage(state, expected, terminal_provisioning=terminal_provisioning)
 
 
-def verify_lineage(state: VMHALifecycleState, expected: dict) -> bool:
+def _failed_passive_chain(
+    state: VMHALifecycleState, member: VMHALifecycleMember, cycles: tuple[int, ...]
+) -> bool:
+    """Check every authorized successor from the original creation to the live pair."""
+    tx = state.transaction
+    if state.record_version != 4 or tx is None:
+        return False
+    name = member.instance_name
+    raw = dict(tx.resource_bindings)
+    previous = raw.get(f"compute:{name}"), raw.get(f"disk:{name}")
+    if not all(previous) or f"provision-{name}-boot-disk" not in tx.completed_effects:
+        return False
+    approvals = {tx.approval_digest}
+    seen = set(previous)
+    for ordinal, cycle in enumerate(cycles, start=1):
+        fields = {
+            kind: raw.get(vm_ha_passive_replacement_binding_key(kind, name, cycle), "")
+            for kind in ("approval", "retired-compute", "retired-disk", "compute", "disk")
+        }
+        approval = fields["approval"]
+        created = fields["compute"], fields["disk"]
+        if (
+            cycle != ordinal
+            or not re.fullmatch(r"[0-9a-f]{64}", approval)
+            or approval in approvals
+            or previous != (fields["retired-compute"], fields["retired-disk"])
+            or not all(created)
+            or created[0] == created[1]
+            or seen.intersection(created)
+            or vm_ha_failed_passive_bootstrap_effect(name, cycle) not in tx.completed_effects
+            or any(
+                vm_ha_passive_replacement_effect(name, cycle, action) not in tx.completed_effects
+                for action in (
+                    "intent",
+                    "delete-compute",
+                    "delete-boot-disk",
+                    "create-boot-disk",
+                    "create-compute",
+                )
+            )
+        ):
+            return False
+        approvals.add(approval)
+        seen.update(created)
+        previous = created
+    return previous == (member.compute_id, member.disk_id)
+
+
+def verify_lineage(
+    state: VMHALifecycleState, expected: dict, *, terminal_provisioning: bool = False
+) -> bool:
     """Prove completed creation separately from the current host-only frontier."""
     tx = state.transaction
     if tx is None or tx.accepted_cloud_operation_id or tx.observation_guard:
@@ -81,9 +137,21 @@ def verify_lineage(state: VMHALifecycleState, expected: dict) -> bool:
             if (member.compute_id, member.disk_id) != (desired["compute_id"], desired["disk_id"]):
                 return False
         elif desired["kind"] == "created":
-            if (
-                vm_ha_passive_replacement_cycles(raw, name)
-                or f"provision-{name}-compute" not in tx.completed_effects
+            if f"provision-{name}-compute" not in tx.completed_effects:
+                return False
+            cycles = vm_ha_passive_replacement_cycles(raw, name)
+            if not cycles:
+                # Retired bindings can change the effective identity even when
+                # all cycle approvals are absent. Only the original pair is valid.
+                if (member.compute_id, member.disk_id) != (
+                    raw.get(f"compute:{name}"),
+                    raw.get(f"disk:{name}"),
+                ):
+                    return False
+            elif not (
+                terminal_provisioning
+                and member.role == "passive"
+                and _failed_passive_chain(state, member, cycles)
             ):
                 return False
         elif desired["kind"] == "replacement":

@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 import re
-from typing import Any
 
+from ..nebius.allocations import create_allocation_request
+from ..nebius.observations import ObservedAllocation, ObservedInstance
 from .replacement import Journal, digest
 from .replacement_cloud import (
     LOGICAL_LABEL,
     ROLE_LABEL,
     TRANSACTION_LABEL,
     effect_key,
-    message_digest,
 )
 from .vm_ha_cloud import AllocationOwner, allocation_observation
 
@@ -28,8 +28,6 @@ def _labels(item: dict, role: str) -> dict:
 
 
 def _validate(item: dict, plan: dict) -> None:
-    from .provisioning_network import create_allocation
-
     if (
         item["project"] != plan["project_id"]
         or item["gateway"] != plan["gateway_name"]
@@ -46,9 +44,14 @@ def _validate(item: dict, plan: dict) -> None:
         or item["proof"] != digest({k: v for k, v in item.items() if k != "proof"})
     ):
         raise ValueError("Invalid replacement primary receipt")
-    request = create_allocation(item["project"], item["name"], item["subnet"], public=False)
-    request.metadata.labels = _labels(item, "candidate-primary")
-    if message_digest(request) != item["request_sha256"]:
+    request = create_allocation_request(
+        item["project"],
+        item["name"],
+        item["subnet"],
+        public=False,
+        labels=_labels(item, "candidate-primary"),
+    )
+    if request.sha256 != item["request_sha256"]:
         raise ValueError("Replacement primary request changed")
 
 
@@ -86,15 +89,15 @@ def history(plan: dict, items: list[dict]) -> None:
             raise ValueError("Replacement primary history does not reach the approved member")
 
 
-def require_source(state: dict | None, logical: str, instance: Any) -> None:
-    operation = dict(instance.metadata.labels).get(TRANSACTION_LABEL)
+def require_source(state: dict | None, logical: str, instance: ObservedInstance) -> None:
+    operation = dict(instance.labels).get(TRANSACTION_LABEL)
     if operation:
         binding = (state or {}).get("bindings", {}).get(logical, {})
         tx = (state or {}).get("transaction") or {}
         if (
             tx.get("phase") != "complete"
             or binding.get("operation_id") != operation
-            or binding.get("compute_id") != instance.metadata.id
+            or binding.get("compute_id") != instance.id
             or tx["plan"]["operation_id"] != operation
         ):
             raise RuntimeError("Restore the exact completed predecessor bundle before replacement")
@@ -186,7 +189,16 @@ def completed(state: dict) -> list[dict]:
 
 
 def inventory(project: str, gateway: str) -> dict[str, dict]:
-    state = Journal(project, gateway).snapshot()
+    journal = Journal(project, gateway)
+    state = journal.snapshot()
+    bindings: dict[str, str] = {}
+    if state is None:
+        from .destroy_repair import archived_replacement
+
+        recovered = archived_replacement(journal)
+        if recovered is None:
+            return {}
+        state, bindings = recovered
     if not state or not state.get("transaction"):
         return {}
     items = completed(state)
@@ -205,32 +217,40 @@ def inventory(project: str, gateway: str) -> dict[str, dict]:
             **item,
             "current": item["operation_id"] == state["transaction"]["plan"]["operation_id"],
         }
+        if bindings and results[item["name"]]["current"]:
+            results[item["name"]]["repair_binding"] = bindings[item["logical"]]
     return results
 
 
-def verify(item: dict, allocation: Any, instance: Any = None) -> None:
+def verify(
+    item: dict, allocation: ObservedAllocation, instance: ObservedInstance | None = None
+) -> None:
     """An old primary must be detached. Only its exact active VM can hold a current one."""
-    metadata = allocation.metadata
     if (
-        metadata.id != item["allocation_id"]
-        or metadata.name != item["name"]
-        or metadata.parent_id != item["project"]
-        or dict(metadata.labels) != _labels(item, "candidate-primary")
-        or not allocation.status.static
-        or allocation.spec.ipv4_private is None
-        or allocation.spec.ipv4_private.subnet_id != item["subnet"]
-        or allocation.spec.ipv4_public is not None
+        allocation.id != item["allocation_id"]
+        or allocation.name != item["name"]
+        or allocation.parent_id != item["project"]
+        or dict(allocation.labels) != _labels(item, "candidate-primary")
+        or not allocation.static
+        or allocation.family != "ipv4_private"
+        or allocation.requested_subnet_id != item["subnet"]
     ):
         raise RuntimeError("Replacement primary allocation differs from its receipt")
-    owner = allocation_observation(metadata.id, allocation).owner
+    owner = allocation_observation(allocation.id, allocation).owner
     if instance is None:
         if owner is not None:
             raise RuntimeError("Replacement primary allocation is still attached")
     elif (
         not item["current"]
-        or instance.metadata.name != item["logical"]
-        or instance.metadata.id != item["compute_id"]
-        or dict(instance.metadata.labels) != _labels(item, "active")
+        or instance.name != item["logical"]
+        or instance.id != item["compute_id"]
+        or dict(instance.labels) != _labels(item, "active")
         or owner != AllocationOwner(item["compute_id"], item["nic"])
     ):
         raise RuntimeError("Replacement primary allocation owner changed")
+    elif "repair_binding" in item:
+        from ..repair_state import digest as repair_digest
+        from .repair_cloud import retained_binding
+
+        if repair_digest(retained_binding(instance)) != item["repair_binding"]:
+            raise RuntimeError("Replacement primary differs from retained repair identity")

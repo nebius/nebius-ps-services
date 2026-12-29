@@ -19,7 +19,7 @@ from .ha_enforced_rebind import PLAN_KEY
 from .ha_enforced_resume import ignorable_rows
 from .ha_enforced_tables import TableJournal, Transition, resolve_request, validate_plan
 from .ordinary_route_conversion import readback_matches
-from .replacement_cloud import effect_key, message_digest
+from .replacement_cloud import effect_key
 from .vm_ha_lifecycle import VMHALifecycleStatus, normalize_vm_ha_observation
 
 CHECKPOINT = "enforced-route-allocation-revision"
@@ -157,7 +157,7 @@ def successor(previous, *, proof, observation):
         if (
             key != effect_key(digest(plan), 0, op["label"])
             or op["request_type"] != row["type"]
-            or op["request_sha256"] != message_digest(request)
+            or op["request_sha256"] != request.sha256
             or op["status"] not in {"intent", "accepted", "settled"}
             or op["status"] == "settled"
             and (not op["resource_id"] or not op["cloud_operation_id"])
@@ -166,7 +166,7 @@ def successor(previous, *, proof, observation):
         if key in references:
             if (
                 row["type"] != "CreateRouteRequest"
-                or getattr(request.spec.next_hop.allocation, "id", None) != allocation
+                or request.facts.next_hop_allocation_id != allocation
                 or not isinstance(references[key], str)
                 or not references[key]
                 or op["status"] == "settled"
@@ -241,15 +241,13 @@ def reconcile(manager, observation) -> bool:
         request = resolve_request(
             child["plan"], child["operations"], op["label"], allocation=owner.allocation
         )
-        if getattr(request.spec.next_hop.allocation, "id", None) != owner.allocation:
+        if request.facts.next_hop_allocation_id != owner.allocation:
             continue
         matches = [
-            r
-            for r in backend._raw_routes(request.metadata.parent_id)
-            if readback_matches(r, request)
+            r for r in backend._raw_routes(request.parent_id) if readback_matches(r, request)
         ]
         if len(matches) == 1:
-            references[key] = str(matches[0].metadata.id)
+            references[key] = matches[0].id
     proof = {
         "plan": child["plan"],
         "operations": child["operations"],

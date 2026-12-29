@@ -1,22 +1,28 @@
 from types import SimpleNamespace
 
 import pytest
+from tests import observed
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy.replacement_binding import admit, admit_absence
+from nebius_vpngw.nebius import observations
+
+
+def instance_message(role, *, physical="gateway-0"):
+    return observed.instance_message(
+        id="compute-exact",
+        parent_id="project-test",
+        name=physical,
+        labels={
+            "nebius-vpngw-member": "gateway-0",
+            "nebius-vpngw-replacement": "a" * 64,
+            "nebius-vpngw-resource-role": role,
+        },
+    )
 
 
 def instance(role, *, physical="gateway-0"):
-    return SimpleNamespace(
-        metadata=SimpleNamespace(
-            id="compute-exact",
-            name=physical,
-            labels={
-                "nebius-vpngw-member": "gateway-0",
-                "nebius-vpngw-replacement": "a" * 64,
-                "nebius-vpngw-resource-role": role,
-            },
-        )
-    )
+    return observations.instance(instance_message(role, physical=physical))
 
 
 @pytest.mark.parametrize("role", ["source", "candidate", "committed", "retired"])
@@ -36,15 +42,15 @@ def test_rename_gap_is_not_treated_as_absence(monkeypatch):
 
     request = SimpleNamespace(
         wait=lambda: SimpleNamespace(
-            items=[instance("candidate", physical="gateway-next")], next_page_token=""
+            items=[instance_message("candidate", physical="gateway-next")], next_page_token=""
         )
     )
     monkeypatch.setattr(
         v1, "InstanceServiceClient", lambda _: SimpleNamespace(list=lambda _request: request)
     )
     with pytest.raises(RuntimeError, match="logical binding exists"):
-        admit_absence(object(), "project-test", "gateway-0")
-    admit_absence(object(), "project-test", "different-0")
+        admit_absence(cloud_client(), "project-test", "gateway-0")
+    admit_absence(cloud_client(), "project-test", "different-0")
 
 
 def test_tunnel_admission_resolves_every_member_without_yaml_fallback(monkeypatch):

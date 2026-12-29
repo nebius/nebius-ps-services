@@ -1242,6 +1242,9 @@ class TunnelController(Generic[AuthorityT]):
                     not restoring
                     and observed is Health.DOWN
                     and not first_bgp_observation
+                    # BGP failback has no exclusive target to abandon. Let
+                    # normal routing converge until the operation expires.
+                    and not (policy.mode == "bgp" and op["verb"] == "failback")
                     and (preserving or current_time() >= op["attempt_deadline"])
                 ):
                     # The extra first BGP sample can precede post-reload

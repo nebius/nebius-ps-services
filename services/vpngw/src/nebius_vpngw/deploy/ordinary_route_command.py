@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from ..apply_approval import digest
@@ -26,7 +27,7 @@ def _quota_review(manager: Any, local: dict, plan: dict, operations: dict | None
         return None  # Nothing to create: no quota read.
     return review(
         plan,
-        sdk=manager._get_client(),
+        services=manager._get_client(),
         tenant_id=str(getattr(manager, "tenant_id", None) or local.get("tenant_id") or ""),
         project_id=str(manager.project_id or ""),
         region=str(
@@ -378,6 +379,9 @@ def prepare(
 ) -> PreparedRoutes:
     if deployment.vm_ha is not None:
         raise ValueError("Ordinary routes cannot bypass HA route ownership")
+    from .ordinary_route_rollback import require_no_pending_rollback
+
+    require_no_pending_rollback(project=manager.project_id, gateway=deployment.gateway_group.name)
     journal = journal or (
         publication.preview_journal()
         if publication is not None
@@ -526,13 +530,15 @@ def run(
     *,
     summarize: bool,
     force_copy: bool,
-    rollback_dir: Any,
+    rollback_dir: Path | None,
 ) -> None:
     """Public route command, serialized with apply and sharing its exact owner."""
     from .apply_command import CommandJournal
     from .apply_plan import CommandPlan
     from .ordinary_command import inspect as inspect_command
+    from .ordinary_route_conversion import resolve
     from .ordinary_route_publication import inspect as inspect_publication
+    from .ordinary_route_rollback import document, export_directory, require_no_pending_rollback
     from .ssh_push import SSHPush
     from .vm_ha_lifecycle import VMHAApplyLock
     from .vm_manager import VMManager
@@ -544,6 +550,7 @@ def run(
             "Ordinary routing requires an exact project and ordinary gateway"
         )
     with VMHAApplyLock(project_id=project, gateway_name=gateway):
+        require_no_pending_rollback(project=project, gateway=gateway)
         command_journal = CommandJournal(project, gateway)
         pending = command_journal.pending()
         artifact = digest("add-routes-local")
@@ -595,20 +602,11 @@ def run(
                 prepared.discovery.require_cross_project_agents(prepared.cross_project)
             prepared.require_detached_support()
             if force_copy and rollback_dir is not None:
-                # Refuse an unsafe destination before any route or subnet changes.
-                # The writer checks it again against the post-cutover revision.
-                import os
-
-                from .operator_keys import protected_directory
-
-                protected_directory(rollback_dir)
-                if rollback_dir.stat().st_mode & 0o300 != 0o300 or not os.access(
-                    rollback_dir, os.W_OK | os.X_OK
-                ):
-                    raise ValueError("Rollback directory must be writable and searchable")
+                # Preflight the directory and the typed JSON projection before cutover.
+                rollback_dir = export_directory(Path(rollback_dir))
                 for record in prepared.preview["requests"].values():
                     if record["type"] == "UpdateSubnetRequest":
-                        _rollback_payload(prepared.discovery, record, prepared.preview)
+                        document(resolve(dict(record, table_source=None), prepared.preview, {}))
             if command.plan.effects:
                 with command_journal:
                     command.begin()
@@ -632,96 +630,8 @@ def run(
             manager.close()
 
 
-def _rollback_payload(
-    discovery: Discovery, record: dict, plan: dict, *, current_metadata: Any = None
-) -> bytes:
-    """Check JSON fidelity before cutover and again with the verified subnet revision."""
-    from google.protobuf.json_format import ParseDict  # type: ignore[import-untyped]
-    from google.protobuf.unknown_fields import UnknownFieldSet  # type: ignore[import-untyped]
+def _write_rollbacks(prepared: PreparedRoutes, directory: Path) -> None:
+    from .ordinary_route_rollback import write_rollbacks
 
-    from ..apply_lock import encode
-    from ..nebius.vpc import get_subnet_by_name
-    from .ordinary_route_conversion import resolve
-    from .vm_ha_cloud import clone_nebius_sdk_message
-
-    rollback = resolve(dict(record, table_source=None), plan, {})
-    if current_metadata is not None:
-        rollback.metadata = clone_nebius_sdk_message(current_metadata)
-    metadata = rollback.metadata
-    frozen = ordinary_route_plan.request_record(rollback)
-    original = frozen["request"]
-    projected = type(rollback)()
-    ParseDict(original, projected.__pb2_message__)
-    unknown = list(UnknownFieldSet(metadata.__pb2_message__))
-    # Nebius common.v1.ResourceMetadata field 9 is immutable region. The
-    # pinned SDK can't name it. Omission selects the project's default, so
-    # prove that exact lookup before omitting only this one field.
-    if len(unknown) == 1 and unknown[0].field_number == 9 and unknown[0].wire_type == 2:
-        region = discovery.local.get("region_id")
-        if not region or unknown[0].data != region.encode():
-            raise RuntimeError("Rollback subnet region differs from the configured region")
-        regional = get_subnet_by_name(
-            discovery.manager._get_client(), project_id=metadata.parent_id, name=metadata.name
-        )
-        if regional is None or regional.metadata.id != metadata.id:
-            raise RuntimeError("Rollback subnet is not in the owning project's default region")
-        # Restore just that field for the round-trip comparison. Recursively
-        # discarding unknown fields would also erase evidence of nested loss.
-        region_only = clone_nebius_sdk_message(metadata).__pb2_message__
-        for field, _ in region_only.ListFields():
-            region_only.ClearField(field.name)
-        projected.metadata.__pb2_message__.MergeFrom(region_only)
-    if ordinary_route_plan.request_record(projected)["sha256"] != frozen["sha256"]:
-        raise RuntimeError("Rollback JSON cannot preserve unknown cloud fields")
-    return encode(original)
-
-
-def _write_rollbacks(prepared: PreparedRoutes, directory: Any) -> None:
-    """Exact post-cutover CAS files; never overwrite later customer subnet edits."""
-    import os
-    from pathlib import Path
-
-    from .operator_keys import protected_directory
-    from .ordinary_route_conversion import readback_matches, resolve
-
-    directory = Path(directory)
-    protected_directory(directory)
-    current = prepared.discovery.observe()
-    transaction = prepared.discovery.journal.transaction()
-    if transaction is None or transaction["phase"] != "complete":
-        raise RuntimeError("Rollback guidance requires verified route completion")
-    for record in transaction["plan"]["requests"].values():
-        if record["type"] != "UpdateSubnetRequest":
-            continue
-        request = resolve(record, transaction["plan"], transaction["operations"])
-        observed = current["subnet_resources"][request.metadata.id]
-        if not readback_matches(observed, request):
-            raise RuntimeError("Subnet changed before rollback guidance could be recorded")
-        payload = _rollback_payload(
-            prepared.discovery, record, transaction["plan"], current_metadata=observed.metadata
-        )
-        path = directory / ("rollback-" + digest(payload.hex())[:32] + ".json")
-        try:
-            descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-        except FileExistsError:
-            from .operator_guest import read_file
-
-            previous = read_file(path)
-            if (
-                previous is None
-                or previous["content"].encode() != payload
-                or previous["uid"] != os.getuid()
-                or previous["mode"] != 0o600
-            ):
-                raise RuntimeError("Rollback artifact conflicts with exact cutover evidence")
-        else:
-            with os.fdopen(descriptor, "wb") as stream:
-                stream.write(payload)
-                stream.flush()
-                os.fsync(stream.fileno())
-        import shlex
-
-        print(
-            "Verified subnet cutover. To restore its prior table while the subnet is unchanged: nebius vpc subnet update --file "
-            + shlex.quote(str(path))
-        )
+    subnets = prepared.discovery.observe()["subnet_resources"]
+    write_rollbacks(directory, prepared.discovery.journal, subnets.__getitem__)

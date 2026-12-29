@@ -24,10 +24,15 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, cast
 
+from ..nebius.identities import CloudOperationId
+
 LIFECYCLE_SCHEMA_V2 = "nebius-vpngw/vm-ha-lifecycle-v2"
 LIFECYCLE_SCHEMA_V3 = "nebius-vpngw/vm-ha-lifecycle-v3"
 LIFECYCLE_SCHEMA = "nebius-vpngw/vm-ha-lifecycle-v4"
-_APPROVAL_KINDS = frozenset({"destruction", "migration", "recovery", "staged-replacement", "repair"})
+PRIMARY_ORIGIN = "staged-replacement-primary-origin"
+_APPROVAL_KINDS = frozenset(
+    {"destruction", "migration", "recovery", "staged-replacement", "repair"}
+)
 _DIGEST = re.compile(r"[0-9a-f]{64}")
 _IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,255}")
 # The first cycle has its established unsuffixed spelling; later cycles are ASCII integers >= 2.
@@ -122,6 +127,11 @@ def vm_ha_passive_replacement_binding_key(
             "disk": f"replacement-{cycle}-disk",
         }
     return f"{prefixes[kind]}:{instance_name}"
+
+
+def vm_ha_failed_passive_bootstrap_effect(instance_name: str, cycle: int) -> str:
+    """The timeout receipt required before replacing a provisioning passive."""
+    return f"verify-{cycle}-bootstrap-timeout-{instance_name}"
 
 
 def vm_ha_passive_replacement_effect(
@@ -315,7 +325,8 @@ def vm_ha_replacement_ownership_bindings(state: VMHALifecycleState | None) -> di
     return {
         key: value
         for key, value in state.transaction.resource_bindings
-        if (match := pattern.fullmatch(key)) is not None and match[1] in names
+        if key == PRIMARY_ORIGIN
+        or ((match := pattern.fullmatch(key)) is not None and match[1] in names)
     }
 
 
@@ -332,6 +343,7 @@ def vm_ha_has_unsettled_replacement(state: VMHALifecycleState) -> bool:
         return False
     bindings = dict(tx.resource_bindings)
     history = vm_ha_replacement_ownership_bindings(state)
+    history.pop(PRIMARY_ORIGIN, None)  # Independent of passive replacement cycles.
     if any(
         key.startswith(_PASSIVE_REPLACEMENT_AUDIT_PREFIXES) and key not in history
         for key in bindings
@@ -362,7 +374,8 @@ def vm_ha_has_unsettled_replacement(state: VMHALifecycleState) -> bool:
             seen.update(keys.values())
         if previous is not None and (
             previous != (member.compute_id, member.disk_id)
-            or previous != (
+            or previous
+            != (
                 bindings.get(f"compute:{member.instance_name}"),
                 bindings.get(f"disk:{member.instance_name}"),
             )
@@ -1060,13 +1073,14 @@ class VMHAMigrationTransaction:
             self.accepted_cloud_operation_effect,
             self.accepted_cloud_operation_id,
         )
+        if self.accepted_cloud_operation_id is not None:
+            CloudOperationId(self.accepted_cloud_operation_id)
         if (operation_fields[0] is None) != (operation_fields[1] is None):
             raise ValueError("VM-HA lifecycle accepted cloud operation is incomplete")
         if self.accepted_cloud_operation_effect is not None:
             if (
                 self.pending_effect != self.accepted_cloud_operation_effect
                 or not _IDENTIFIER.fullmatch(self.accepted_cloud_operation_effect)
-                or not _IDENTIFIER.fullmatch(self.accepted_cloud_operation_id or "")
             ):
                 raise ValueError("VM-HA lifecycle accepted cloud operation is invalid")
 
@@ -1167,7 +1181,6 @@ class VMHAMigrationTransaction:
             "predecessor_sha256",
             "v2_predecessor_sha256",
             "accepted_cloud_operation_effect",
-            "accepted_cloud_operation_id",
         ):
             if (
                 field in value
@@ -1435,8 +1448,6 @@ class VMHALifecycleState:
         )
         if passive is None or passive.role != "passive":
             raise ValueError("VM-HA passive replacement target is not the configured passive")
-        if transaction.pending_effect is not None:
-            raise ValueError("VM-HA passive replacement cannot supersede a pending effect")
         forbidden = (
             "stage-",
             "install-apply-lock-",
@@ -1471,12 +1482,11 @@ class VMHALifecycleState:
             raise ValueError("VM-HA passive replacement target was not created by this transaction")
 
         bindings = dict(transaction.resource_bindings)
-        effective_bindings = vm_ha_effective_resource_bindings(bindings)
-        if (
-            effective_bindings.get(f"compute:{passive_instance_name}") != retired_compute_id
-            or effective_bindings.get(f"disk:{passive_instance_name}") != retired_disk_id
-        ):
-            raise ValueError("VM-HA passive replacement target identity changed")
+        effect = vm_ha_passive_replacement_effect(
+            passive_instance_name,
+            replacement_cycle,
+            "intent",
+        )
         approval_key = vm_ha_passive_replacement_binding_key(
             "approval", passive_instance_name, replacement_cycle
         )
@@ -1495,8 +1505,40 @@ class VMHALifecycleState:
         if any(value is not None for value in present.values()):
             if present != existing:
                 raise ValueError("VM-HA passive replacement approval identity changed")
+            # Intent retires the original bindings from the effective view. Only
+            # acknowledge a replay of this unfinished cycle, without advancing
+            # the journal or bypassing the manager's cloud observation guard.
+            cycles = vm_ha_passive_replacement_cycles(bindings, passive_instance_name)
+            allowed = {
+                vm_ha_passive_replacement_effect(passive_instance_name, replacement_cycle, action)
+                for action in (
+                    "delete-compute",
+                    "delete-boot-disk",
+                    "create-boot-disk",
+                    "create-compute",
+                )
+            }
+            if (
+                not cycles
+                or cycles[-1] != replacement_cycle
+                or effect not in transaction.completed_effects
+                or vm_ha_passive_replacement_effect(
+                    passive_instance_name, replacement_cycle, "create-compute"
+                )
+                in transaction.completed_effects
+                or transaction.pending_effect not in {None, *allowed}
+            ):
+                raise ValueError("VM-HA passive replacement is not the current unfinished cycle")
             return self
 
+        if transaction.pending_effect is not None:
+            raise ValueError("VM-HA passive replacement cannot supersede a pending effect")
+        effective_bindings = vm_ha_effective_resource_bindings(bindings)
+        if (
+            effective_bindings.get(f"compute:{passive_instance_name}") != retired_compute_id
+            or effective_bindings.get(f"disk:{passive_instance_name}") != retired_disk_id
+        ):
+            raise ValueError("VM-HA passive replacement target identity changed")
         raw_observation = current_observation
         if not isinstance(raw_observation, Mapping):
             raise ValueError("VM-HA passive replacement observation is malformed")
@@ -1527,11 +1569,6 @@ class VMHALifecycleState:
                 "VM-HA passive replacement observed unrelated cloud drift at: "
                 + ", ".join(sorted(unexpected))
             )
-        effect = vm_ha_passive_replacement_effect(
-            passive_instance_name,
-            replacement_cycle,
-            "intent",
-        )
         return replace(
             self,
             transaction=transaction.advance(

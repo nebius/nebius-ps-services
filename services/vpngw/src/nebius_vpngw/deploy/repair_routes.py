@@ -5,26 +5,26 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
+from ..nebius.errors import FailureKind, failure_kind
+from ..nebius.services import CloudServices
 from .ordinary_route_ownership import RouteJournal, owned
 from .ordinary_runtime_handoff import Handoff, import_journal
 from .replacement_cloud import Cloud
+from .vm_ha_cloud import VM_HA_EXACT_READ
 
 
-def settle(journal: RouteJournal, sdk: Any) -> dict:
+def settle(journal: RouteJournal, services: CloudServices) -> dict:
     """Retire a plan, retaining successful creation authority and failed history.
 
     The caller has inhibited all guests and holds the gateway command lock.
     An uncertain submitted request retains its original idempotency identity.
     No unsubmitted plan item is executed to finish an obsolete desired state.
     """
-    from nebius.api.nebius.vpc.v1 import GetRouteRequest, RouteServiceClient
-
-    from .vm_ha_cloud import nebius_request_error_code_is, vm_ha_request_kwargs
 
     with journal:
         transaction = journal.state["transaction"]
         if transaction is not None:
-            cloud = Cloud(sdk, journal)
+            cloud = Cloud(services, journal)
             cloud.settle(require_success=False)
             if any(item["status"] in {"intent", "accepted"} for item in cloud.records.values()):
                 raise RuntimeError("Previous route effects are still settling")
@@ -39,15 +39,11 @@ def settle(journal: RouteJournal, sdk: Any) -> dict:
                     if "instance_index" not in wanted:
                         continue
                     try:
-                        route = (
-                            RouteServiceClient(sdk)
-                            .get(
-                                GetRouteRequest(id=record["resource_id"]), **vm_ha_request_kwargs()
-                            )
-                            .wait()
+                        route = services.vpc.get_route(
+                            route_id=record["resource_id"], policy=VM_HA_EXACT_READ
                         )
                     except Exception as error:
-                        if not nebius_request_error_code_is(error, "NOT_FOUND"):
+                        if failure_kind(error) is not FailureKind.NOT_FOUND:
                             raise
                         continue
                     journal.created(cloud, record["label"], route, index=wanted["instance_index"])
@@ -57,13 +53,9 @@ def settle(journal: RouteJournal, sdk: Any) -> dict:
         # Missing objects are stale receipts, never permission to adopt others.
         for identifier in tuple(journal.state["bindings"]):
             try:
-                route = (
-                    RouteServiceClient(sdk)
-                    .get(GetRouteRequest(id=identifier), **vm_ha_request_kwargs())
-                    .wait()
-                )
+                route = services.vpc.get_route(route_id=identifier, policy=VM_HA_EXACT_READ)
             except Exception as error:
-                if not nebius_request_error_code_is(error, "NOT_FOUND"):
+                if failure_kind(error) is not FailureKind.NOT_FOUND:
                     raise
                 del journal.state["bindings"][identifier]
             else:
@@ -118,7 +110,7 @@ def prepare(owner: Any) -> None:
         **{name: value["metadata"] for name, value in observed["guests"].items()},
     }
     for name, source in sources.items():
-        settle_receipts(owner.cloud.sdk, source["effects"])
+        settle_receipts(owner.cloud.services, source["effects"])
         for ordinal, snapshot in enumerate(source["states"]):
             copy = RouteJournal(
                 local.project,
@@ -127,7 +119,7 @@ def prepare(owner: Any) -> None:
             )
             if copy.snapshot() is None:
                 import_journal(copy, snapshot)
-            recovered = settle(copy, owner.cloud.sdk)
+            recovered = settle(copy, owner.cloud.services)
             for identifier, record in recovered["bindings"].items():
                 previous = merged["bindings"].get(identifier)
                 if previous is not None and previous != record:

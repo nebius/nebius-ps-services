@@ -8,9 +8,12 @@ import pytest
 from nebius.api.nebius.common.v1 import ResourceMetadata
 from nebius.api.nebius.compute import v1 as compute
 from nebius.api.nebius.vpc import v1 as vpc
+from tests import observed
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy import security_group_apply as apply
-from nebius_vpngw.deploy.vm_ha_cloud import clone_nebius_sdk_message
+from nebius_vpngw.nebius import observations
+from nebius_vpngw.nebius.mutations import clone_nebius_sdk_message
 
 
 @pytest.fixture
@@ -37,14 +40,18 @@ def cloud(monkeypatch):
         ),
     )
     state = NS(
-        instance=instance, requests=[], operations={}, effects=0, lose_receipt=False, timeout=False
+        instance=instance,
+        requests=[],
+        operations={},
+        lookups=[],
+        effects=0,
+        lose_receipt=False,
+        timeout=False,
     )
 
     def group(identifier):
-        return NS(
-            metadata=NS(id=identifier),
-            spec=NS(network_id="network-a"),
-            status=NS(default=identifier == "sg-default", state=NS(name="READY")),
+        return observed.security_group_message(
+            id=identifier, network_id="network-a", default=identifier == "sg-default"
         )
 
     group_service = NS(
@@ -62,7 +69,7 @@ def cloud(monkeypatch):
         "SubnetServiceClient",
         lambda _: NS(
             get=lambda request, **kw: NS(
-                wait=lambda: NS(metadata=NS(id="subnet-a"), spec=NS(network_id="network-a"))
+                wait=lambda: observed.subnet_message(id="subnet-a", network_id="network-a")
             )
         ),
     )
@@ -83,8 +90,9 @@ def cloud(monkeypatch):
                     raise TimeoutError("accepted operation still running")
 
             state.operations[key] = NS(
-                id="operation-a",
+                id=f"operation-{state.effects}",
                 sync_wait=sync_wait,
+                done=lambda: True,
                 successful=lambda: True,
                 resource_id="compute-a",
             )
@@ -97,23 +105,25 @@ def cloud(monkeypatch):
 
         return NS(wait=wait)
 
+    def get_operation(request, **_options):
+        state.lookups.append(request.id)
+        return NS(wait=lambda: next(op for op in state.operations.values() if op.id == request.id))
+
     service = NS(
         get=lambda request, **kw: NS(wait=lambda: clone_nebius_sdk_message(state.instance)),
         update=update,
-        operation_service=lambda: NS(
-            get=lambda request, **kw: NS(
-                wait=lambda: next(op for op in state.operations.values() if op.id == request.id)
-            )
-        ),
+        operation_service=lambda: NS(get=get_operation),
     )
     monkeypatch.setattr(compute, "InstanceServiceClient", lambda _: service)
     manager = NS(
         project_id="project-a",
-        _get_client=lambda: object(),
+        _get_client=lambda: cloud_client(),
         inspect_ordinary_targets=lambda names: {
             name: ("compute-a", "transport-a") for name in names
         },
-        get_ha_instance=lambda _: clone_nebius_sdk_message(state.instance),
+        get_ha_instance=lambda _, retain_source=False: observations.instance(
+            clone_nebius_sdk_message(state.instance), retain_source=retain_source
+        ),
     )
     return state, manager
 
@@ -144,18 +154,21 @@ def test_attachment_readback_refreshes_exact_compute_revision_without_changing_p
     state.instance.metadata.__pb2_message__.MergeFromString(b"\xa2\x06\x03new")
     state.instance.spec.__pb2_message__.MergeFromString(b"\xf8\x07\x01")
     verifier = VMManager(project_id="project-a", region="eu-north1")
-    monkeypatch.setattr(verifier, "_build_sdk_client", lambda _: object())
+    monkeypatch.setattr(verifier, "_get_client", lambda: cloud_client())
     monkeypatch.setattr(
         verifier,
         "_get_vm_by_id_for_ordinary_ssh_preflight",
-        lambda *_: clone_nebius_sdk_message(state.instance),
+        lambda *_: observations.instance(state.instance, include_user_data=True),
     )
     monkeypatch.setattr(verifier, "_vm_public_ip_from_object", lambda _: "transport-a")
     spec = NS(vm_ha=None, region="eu-north1")
 
     def evidence():
         verifier._ordinary_ssh_preflight_snapshot = {
-            "gateway-a-0": (clone_nebius_sdk_message(state.instance), "transport-a")
+            "gateway-a-0": (
+                observations.instance(state.instance, include_user_data=True),
+                "transport-a",
+            )
         }
         return tuple(
             verifier.ordinary_ssh_trust_bindings(spec, retained_hosts=("gateway-a-0",)).values()

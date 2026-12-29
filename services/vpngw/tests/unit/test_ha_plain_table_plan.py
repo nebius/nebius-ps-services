@@ -19,6 +19,12 @@ import pytest
 from nebius.aio.service_error import RequestError, RequestStatusExtended
 from nebius.api.nebius.common import v1 as common
 from nebius.api.nebius.vpc import v1 as vpc
+from tests.route_fixtures import (
+    simulated_route_is_redistributed,
+    simulated_route_status,
+    simulated_subnet_status,
+)
+from tests.sdk_boundary import cloud_client
 from tests.unit.test_nebius_quotas import REGION, ROUTES, TABLES, TENANT, FakeQuotas
 
 from nebius_vpngw.apply_approval import digest
@@ -28,16 +34,17 @@ from nebius_vpngw.deploy.ha_enforced_resume import admit
 from nebius_vpngw.deploy.ha_enforced_tables import TableJournal, Transition, freeze
 from nebius_vpngw.deploy.ordinary_route_ownership import snapshot
 from nebius_vpngw.deploy.recovery import RouteConversionBlocked
-from nebius_vpngw.deploy.replacement_cloud import message_digest
 from nebius_vpngw.deploy.route_manager import NebiusSDKRouteBackend
-from nebius_vpngw.deploy.vm_ha_cloud import clone_nebius_sdk_message as clone
 from nebius_vpngw.deploy.vm_ha_lifecycle import normalize_vm_ha_observation
 from nebius_vpngw.deploy.vm_ha_routes import ManagedRouteKind
+from nebius_vpngw.nebius import observations
+from nebius_vpngw.nebius.errors import SubmissionUncertain
+from nebius_vpngw.nebius.mutations import clone_nebius_sdk_message as clone
+from nebius_vpngw.nebius.mutations import message_digest
 from nebius_vpngw.schema import VMHARouteTarget
 
 PROJECT, FOREIGN, NETWORK = "project", "project-other", "network"
 DEFAULT, CLUSTER, ALLOCATION, GATEWAY = "default-table", "cluster", "allocation", "gateway"
-REDISTRIBUTED = vpc.RouteStatus.Type.REDISTRIBUTED
 INVENTORY_CROSSED = "HA table inventory crossed exact project and network authority"
 REVISION = "/shared_allocation/resource_revision"
 
@@ -99,7 +106,7 @@ class World:
                     pools=[vpc.SubnetPool(cidrs=[vpc.SubnetCidr(cidr=cidr)])]
                 ),
             ),
-            status=vpc.SubnetStatus(ipv4_private_pools=[vpc.SubnetStatusPool(cidrs=[cidr])]),
+            status=simulated_subnet_status(cidr),
         )
 
     def effective(self, identifier) -> str:
@@ -146,7 +153,7 @@ class World:
                 destination=vpc.DestinationMatch(cidr=cidr),
                 next_hop=vpc.NextHop(default_egress_gateway=True),
             ),
-            status=vpc.RouteStatus(type=REDISTRIBUTED),
+            status=simulated_route_status("redistributed"),
         )
 
     def platform(self) -> list[str]:
@@ -154,7 +161,7 @@ class World:
             {
                 r.spec.destination.cidr
                 for r in self.routes.values()
-                if r.status.type == REDISTRIBUTED
+                if simulated_route_is_redistributed(r)
             }
         )
 
@@ -164,7 +171,7 @@ class World:
             present = {
                 r.spec.destination.cidr
                 for r in self.routes.values()
-                if r.metadata.parent_id == table and r.status.type == REDISTRIBUTED
+                if r.metadata.parent_id == table and simulated_route_is_redistributed(r)
             }
             for number, cidr in enumerate(self.platform()):
                 if cidr not in present:
@@ -256,6 +263,7 @@ def world(monkeypatch: pytest.MonkeyPatch) -> World:
             w.operations[key] = NS(
                 id="op-" + str(len(w.effects)),
                 resource_id=identifier,
+                done=lambda: True,
                 successful=lambda: True,
                 sync_wait=lambda **_kwargs: None,
             )
@@ -336,14 +344,24 @@ def _plan(
     previous: dict | None = None,
     defaults: bool = True,
 ) -> dict | None:
+    targets = tuple(world.target(s) for s in sorted(selected))
+    subnets = {
+        s: observations.subnet(world.subnet_view(s), retain_source=True) for s in world.subnets
+    }
+    routes = {}
+    for t in world.tables:
+        observed_routes = []
+        for r in world.in_table(t):
+            observed_routes.append(observations.route(r, retain_source=True))
+        routes[t] = tuple(observed_routes)
     return freeze(
         project=PROJECT,
         gateway=GATEWAY,
         cluster=CLUSTER,
         allocation=ALLOCATION,
-        targets=tuple(world.target(s) for s in sorted(selected)),
-        subnets={s: world.subnet_view(s) for s in world.subnets},
-        routes={t: tuple(clone(r) for r in world.in_table(t)) for t in world.tables},
+        targets=targets,
+        subnets=subnets,
+        routes=routes,
         consumers={t: {s for s in world.subnets if world.effective(s) == t} for t in world.tables},
         desired=desired or {},
         previous=previous or {},
@@ -353,7 +371,7 @@ def _plan(
 
 def _owner(world: World, tmp_path, plan: dict) -> Transition:
     return Transition(
-        object(),
+        cloud_client(),
         TableJournal(PROJECT, GATEWAY, root=tmp_path / "tables"),
         plan,
         allocation=ALLOCATION,
@@ -391,7 +409,7 @@ def test_plain_subnets_sharing_a_custom_table_each_get_their_own_copy(world, tmp
     assert len(set(tables.values())) == 2 and "shared" not in tables.values()
     for subnet, table in tables.items():
         assert world.effective(subnet) == table
-        [copy] = [r for r in world.in_table(table) if r.status.type != REDISTRIBUTED]
+        [copy] = [r for r in world.in_table(table) if not simulated_route_is_redistributed(r)]
         assert message_digest(copy.spec) == message_digest(world.routes["customer"].spec)
         assert dict(copy.metadata.labels) == {"customer": "keep"}
     assert world.routes["customer"].metadata.parent_id == "shared"  # source untouched
@@ -419,7 +437,7 @@ def test_a_subnet_added_to_a_table_holding_its_siblings_managed_routes_converts(
         copied = {
             r.spec.destination.cidr: dict(r.metadata.labels)
             for r in world.in_table(target.route_table_id)
-            if r.status.type != REDISTRIBUTED
+            if not simulated_route_is_redistributed(r)
         }
         # Each private table holds the shared managed routes, relabelled for
         # its own target.
@@ -564,11 +582,11 @@ def test_redistributed_routes_are_not_copied_and_attach_waits_for_the_copy(world
     owner.cutover(quiescent=lambda: None)
     owner.commit()
     copy = world.in_table(world.effective("a"))
-    assert sorted(r.spec.destination.cidr for r in copy if r.status.type == REDISTRIBUTED) == [
+    assert sorted(r.spec.destination.cidr for r in copy if simulated_route_is_redistributed(r)) == [
         "10.200.0.0/16",
         "10.201.0.0/16",
     ]
-    assert [message_digest(r.spec) for r in copy if r.status.type != REDISTRIBUTED] == [
+    assert [message_digest(r.spec) for r in copy if not simulated_route_is_redistributed(r)] == [
         message_digest(world.routes["customer"].spec)
     ]
 
@@ -601,7 +619,7 @@ def test_owner_bgp_churn_in_the_source_is_accepted(world, tmp_path, monkeypatch)
     copied = {
         r.spec.destination.cidr: dict(r.metadata.labels)
         for r in world.in_table(target.route_table_id)
-        if r.status.type != REDISTRIBUTED
+        if not simulated_route_is_redistributed(r)
     }
     # The approval-time BGP route is copied, relabelled for the private target;
     # the agent withdraws it and adds the new one there after the rebind.
@@ -822,7 +840,7 @@ def test_any_other_rejection_stays_terminal(world, tmp_path, case):
         # The first submission's outcome is unknown, so a replay the cloud
         # denies cannot prove the original had no effect.
         world.refuse["UpdateSubnetRequest"] = ConnectionError("response lost")
-        with pytest.raises(ConnectionError):
+        with pytest.raises(SubmissionUncertain):
             owner.cutover(quiescent=lambda: None)
         world.refuse["UpdateSubnetRequest"] = _status(grpc.StatusCode.PERMISSION_DENIED)
         with pytest.raises(CloudOperationRejected) as rejected:
@@ -848,7 +866,7 @@ def _observation(world: World, plan: dict) -> dict:
     rows = []
     for target in targets:
         for route in world.in_table(target["route_table_id"]):
-            s = snapshot(route)
+            s = snapshot(observations.route(route))
             rows.append(
                 {
                     "route_id": s["id"],
@@ -1008,7 +1026,7 @@ def _admission(world: World, tmp_path, monkeypatch, plan: dict, owner: Transitio
     lifecycle.transition = transition
     manager = VMManager(project_id=PROJECT, region="eu-north1")
     manager._vm_ha_journal = lifecycle
-    monkeypatch.setattr(manager, "_get_client", lambda: object())
+    monkeypatch.setattr(manager, "_get_client", lambda: cloud_client())
     monkeypatch.setattr(manager, "observe_vm_ha_migration_state", observe)
     monkeypatch.setattr(manager, "_stable_vm_ha_effect_observation", observe)
     return lambda: manager._verify_vm_ha_transaction_preconditions(NS(), []), lifecycle
@@ -1338,7 +1356,7 @@ def _spec(enforced: bool = False):
 
 
 def _gateway_network(_client, _spec, **_kwargs):
-    return None, NETWORK, "network", object()
+    return None, NETWORK, "network"
 
 
 @pytest.fixture
@@ -1362,7 +1380,7 @@ def _observe(prefixes=("10.0.1.0/24", "10.0.2.0/24"), *, enforced=False):
         _gateway_subnet_settings=lambda _spec: {"name": "vpngw-subnet"},
     )
     return inventory.observe(
-        manager, object(), _spec(enforced), list(prefixes), allocation=ALLOCATION
+        manager, cloud_client(), _spec(enforced), list(prefixes), allocation=ALLOCATION
     )
 
 
@@ -1453,7 +1471,7 @@ def test_a_selected_subnet_of_another_project_converts_onto_a_gateway_project_co
     )
     assert world.subnets["foreign"].metadata.parent_id == FOREIGN
     # The controller proves the new target from the copy's assignment alone.
-    NebiusSDKRouteBackend(object()).verify_target(
+    NebiusSDKRouteBackend(cloud_client()).verify_target(
         next(
             VMHARouteTarget.model_validate(t)
             for t in bound["targets"]
@@ -1466,11 +1484,12 @@ def _reparent(record: dict, parent: str) -> dict:
     """The same approved request record with only its metadata parent changed."""
     from nebius_vpngw.deploy.ordinary_route_conversion import resolve
     from nebius_vpngw.deploy.ordinary_route_plan import request_record
+    from nebius_vpngw.nebius.prepared import PreparedRequest, message
 
-    request = resolve(record, {}, {})
+    request = message(resolve(record, {}, {}))
     request.metadata.parent_id = parent
     scope = {k: v for k, v in record.items() if k not in {"type", "sha256", "protobuf", "request"}}
-    return request_record(request, **scope)
+    return request_record(PreparedRequest(request), **scope)
 
 
 @pytest.mark.parametrize("enforced", [False, True], ids=["plain", "enforced"])
@@ -1546,7 +1565,7 @@ def test_an_enforced_source_may_be_a_selected_subnet_of_another_project(world, j
     )
 
     observed = inventory.observe(
-        manager, object(), spec, ["10.0.1.0/24", "10.0.3.0/24"], allocation=ALLOCATION
+        manager, cloud_client(), spec, ["10.0.1.0/24", "10.0.3.0/24"], allocation=ALLOCATION
     )
 
     assert observed["sources"] == {"remote": ("foreign",)}
@@ -1563,10 +1582,10 @@ def test_isolated_plain_observation_is_unchanged(world, journals, monkeypatch):
     world.owned("bgp", "b", "192.168.1.0/24")
     manager = VMManager(project_id=PROJECT, region="eu-north1")
     for name, value in {
-        "_build_sdk_client": lambda _region: object(),
+        "_get_client": cloud_client,
         "_discover_vm_ha_members": lambda _client, _spec: {},
         "_find_ha_allocation_by_name": lambda _api, _name: None,
-        "_resolve_client_apis": lambda _client: (None, None, None, None),
+        "_optional_cloud": lambda _client: None,
         "_resolve_gateway_network": _gateway_network,
         "_gateway_subnet_settings": lambda _spec: {"name": "vpngw-subnet"},
     }.items():
@@ -1609,7 +1628,7 @@ def _retire(owner: Transition, bound: dict, **overrides):
     from nebius_vpngw.deploy.ha_enforced_tables import retire_emptied_sources
 
     return retire_emptied_sources(
-        object(),
+        owner.services,
         owner.journal.snapshot(),
         cluster=overrides.get("cluster", CLUSTER),
         allocation=overrides.get("allocation", ALLOCATION),
@@ -1739,7 +1758,7 @@ def test_only_this_lifecycle_and_a_complete_transaction_identify_work(world, tmp
 
     assert (
         retire_emptied_sources(
-            object(),
+            owner.services,
             owner.journal.snapshot(),
             cluster=CLUSTER,
             allocation=ALLOCATION,
@@ -1800,7 +1819,7 @@ def test_an_interrupted_retirement_is_retried_by_the_next_apply(world, tmp_path,
         allocation_id=ALLOCATION,
         route_targets=tuple(json.dumps(t) for t in bound["targets"]),
     )
-    manager = NS(_get_client=lambda: object())
+    manager = NS(_get_client=cloud_client)
 
     def interrupted(identifier):
         if identifier == "static":
@@ -1845,7 +1864,7 @@ def test_a_retirement_failure_is_the_typed_resumable_cause(world, tmp_path, monk
     )
 
     with pytest.raises(RouteConversionBlocked) as blocked:
-        ha_enforced_activation.retire_after_active(NS(_get_client=lambda: object()), state)
+        ha_enforced_activation.retire_after_active(NS(_get_client=cloud_client), state)
 
     assert blocked.value.first.predicate == "source-retirement-incomplete"
     assert blocked.value.first.phase == "ordinary-route-execute"
@@ -1882,7 +1901,7 @@ def test_enforced_plans_retire_from_an_emptied_source_the_same_way(world, tmp_pa
     copied = {
         r.spec.destination.cidr
         for r in world.in_table(world.effective("a"))
-        if r.status.type != REDISTRIBUTED
+        if not simulated_route_is_redistributed(r)
     }
     assert copied == {"172.16.0.0/16", "192.168.1.0/24", "198.18.0.0/24"}
 
@@ -1894,7 +1913,7 @@ def test_destroy_ownership_tolerates_an_already_retired_route(world, tmp_path, m
     plan = _emptied_default(world)
     owner = _owner(world, tmp_path, plan)
     bound = _convert(owner)
-    remaining = clone(world.routes["static"])
+    remaining = observations.route(world.routes["static"])
 
     def denied(identifier):
         if identifier == "static":
@@ -2255,7 +2274,7 @@ def _review(monkeypatch, world: World, plan: dict, journal: Any = None):
         "TableJournal",
         lambda *_a, **_k: journal or NS(snapshot=lambda: None),
     )
-    manager = NS(project_id=PROJECT, tenant_id=TENANT, region=REGION, _get_client=object)
+    manager = NS(project_id=PROJECT, tenant_id=TENANT, region=REGION, _get_client=cloud_client)
     return cli._vm_ha_table_conversion_review(
         manager, {}, _observation(world, plan), project=PROJECT, gateway=GATEWAY
     )
@@ -2301,7 +2320,7 @@ def test_review_names_an_explicitly_attached_vpc_default_as_the_default(world, m
 
     assert lines[0].startswith(reason)
     assert not any("changes under the enforced routing plan" in line for line in lines)
-    assert inventory.source_defaults(object(), plan) == {DEFAULT}
+    assert inventory.source_defaults(cloud_client(), plan) == {DEFAULT}
     observation = _observation(world, plan)
     assert inventory.conversion_review(observation, default_tables={DEFAULT})[0].startswith(reason)
     # Another table, read as no default, keeps the enforced-plan wording.

@@ -1,14 +1,18 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import pytest
 from grpc import StatusCode
 from nebius.aio.service_error import RequestError
+from tests import observed
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.config_loader import GatewayGroupSpec
 from nebius_vpngw.deploy.vm_manager import VMManager
+from nebius_vpngw.nebius.errors import NebiusReadUnavailable
 
 
 @pytest.fixture(params=[False, True], ids=["ordinary", "ha"])
@@ -24,28 +28,21 @@ def disk_inspection(request):
     if request.param:
         spec.vm_ha = SimpleNamespace()  # type: ignore[assignment]
     manager = VMManager(project_id="project-1", region=spec.region)
-    manager._get_client = Mock(return_value=object())
-    vm = SimpleNamespace(
-        spec=SimpleNamespace(
-            boot_disk=SimpleNamespace(existing_disk=SimpleNamespace(id="disk-attached")),
-            resources=SimpleNamespace(platform="cpu-d3", preset=None),
-            network_interfaces=[SimpleNamespace()],
-        )
-    )
+    manager._get_client = Mock(return_value=cloud_client())
+    vm = observed.instance(boot_disk_id="disk-attached", platform="cpu-d3", preset=None)
     manager._get_vm_by_name = Mock(return_value=vm)
-    disk = SimpleNamespace(
-        metadata=SimpleNamespace(
-            id="disk-attached", parent_id="project-1", name="renamed-attached-disk"
-        ),
-        spec=SimpleNamespace(type="NETWORK_SSD"),
-        status=SimpleNamespace(
-            size_bytes=200 * (1 << 30), block_size_bytes=4096, source_image_id="computeimage-test"
-        ),
+    disk = observed.disk_message(
+        id="disk-attached",
+        parent_id="project-1",
+        name="renamed-attached-disk",
+        type="NETWORK_SSD",
+        size_bytes=200 * (1 << 30),
+        block_size_bytes=4096,
+        source_image_id="computeimage-test",
     )
     image_service = Mock()
-    image_service.get.return_value.wait.return_value = SimpleNamespace(
-        metadata=SimpleNamespace(id="computeimage-test"),
-        spec=SimpleNamespace(image_family="ubuntu24.04-driverless"),
+    image_service.get.return_value.wait.return_value = observed.image_message(
+        id="computeimage-test", image_family="ubuntu24.04-driverless"
     )
     service = Mock()
     service.get.return_value.wait.return_value = disk
@@ -81,7 +78,7 @@ def test_missing_compute_remains_safe_creation(disk_inspection):
 
 def test_existing_gateway_without_boot_attachment_blocks_planning(disk_inspection):
     manager, spec, vm, _disk, service = disk_inspection
-    vm.spec.boot_disk.existing_disk.id = ""
+    manager._get_vm_by_name.return_value = replace(vm, boot_disk_id="")
     with pytest.raises(RuntimeError, match="boot disk attachment"):
         manager.check_changes(spec)
     service.get.assert_not_called()
@@ -114,5 +111,6 @@ def test_attached_disk_read_failure_cannot_become_creation(disk_inspection, code
     service.get.return_value.wait.side_effect = error
     with pytest.raises(RuntimeError, match="could not be classified") as raised:
         manager.check_changes(spec)
-    assert raised.value.__cause__ is error
+    assert isinstance(raised.value.__cause__, NebiusReadUnavailable)
+    assert raised.value.__cause__.__cause__ is error
     service.create.assert_not_called()

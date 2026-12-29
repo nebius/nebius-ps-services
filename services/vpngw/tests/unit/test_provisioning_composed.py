@@ -8,24 +8,25 @@ from nebius.api.nebius.vpc import v1 as vpc
 from test_provisioning_execute import bootstrap, parent
 from test_provisioning_journal import operation, plan
 from test_provisioning_plan import compute, disk
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy import provisioning_execute
 from nebius_vpngw.deploy.provisioning_journal import ProvisioningJournal
-from nebius_vpngw.deploy.provisioning_network import (
-    create_allocation,
+from nebius_vpngw.deploy.provisioning_plan import Reference, Request
+from nebius_vpngw.nebius.allocations import create_allocation_request
+from nebius_vpngw.nebius.mutations import clone_nebius_sdk_message, message_digest
+from nebius_vpngw.nebius.network_requests import (
     create_default_route,
     create_subnet,
     create_table,
 )
-from nebius_vpngw.deploy.provisioning_plan import Reference, Request
-from nebius_vpngw.deploy.replacement_cloud import message_digest
-from nebius_vpngw.deploy.vm_ha_cloud import clone_nebius_sdk_message
+from nebius_vpngw.nebius.prepared import PreparedRequest, message
 
 
 def resource_plan():
-    subnet = create_subnet("project-a", "gateway-subnet", "network-a", "192.0.2.0/24")
+    subnet = message(create_subnet("project-a", "gateway-subnet", "network-a", "192.0.2.0/24"))
     subnet.spec.route_table_id = "@table"
-    instance = compute().template()
+    instance = message(compute().template())
     instance.spec.network_interfaces = [
         compute_api.NetworkInterfaceSpec(
             name="eth0",
@@ -42,7 +43,9 @@ def resource_plan():
             references=(Reference("metadata.parent_id", "table", "table"),),
         ),
         Request.freeze(
-            "subnet", subnet, references=(Reference("spec.route_table_id", "table", "table"),)
+            "subnet",
+            PreparedRequest(subnet),
+            references=(Reference("spec.route_table_id", "table", "table"),),
         ),
         disk(),
     ]
@@ -51,14 +54,16 @@ def resource_plan():
         requests.append(
             Request.freeze(
                 label,
-                create_allocation("project-a", label, "@subnet", public=public),
+                create_allocation_request(
+                    "project-a", label, "@subnet", public=public, cidr="/32" if public else None
+                ),
                 references=(Reference("spec.ipv4_" + label + ".subnet_id", "subnet", "subnet"),),
             )
         )
     requests.append(
         Request.freeze(
             "compute",
-            instance,
+            PreparedRequest(instance),
             guest="gateway-0",
             references=(
                 *compute().references,
@@ -163,17 +168,19 @@ def test_full_network_and_member_graph_replays_without_duplicate_resources(
         if lost_reply:
             with pytest.raises(TimeoutError):
                 provisioning_execute.execute(
-                    object(), journal, command, desired, bootstrap=bootstrap
+                    cloud_client(), journal, command, desired, bootstrap=bootstrap
                 )
             assert len(resources) == 3
         receipt = provisioning_execute.execute(
-            object(), journal, command, desired, bootstrap=bootstrap
+            cloud_client(), journal, command, desired, bootstrap=bootstrap
         )
         command.verified("provisioning", receipt)
         command.complete()
         before = journal.path.read_bytes(), command.path.read_bytes(), len(submissions)
         assert (
-            provisioning_execute.execute(object(), journal, command, desired, bootstrap=bootstrap)
+            provisioning_execute.execute(
+                cloud_client(), journal, command, desired, bootstrap=bootstrap
+            )
             == receipt
         )
         assert before == (journal.path.read_bytes(), command.path.read_bytes(), len(submissions))

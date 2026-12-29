@@ -8,8 +8,11 @@ import time
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
+from tests import observed
+from tests import observed as observed_sdk
 
 from nebius_vpngw.agent.vm_ha.models import (
     DigestSet,
@@ -88,6 +91,10 @@ from nebius_vpngw.deploy.vm_ha_routes import (
     VerifiedAllocationOwnership,
 )
 from nebius_vpngw.ipsec_observation import ConfigurationInventory, Inventory
+from nebius_vpngw.nebius import observations
+from nebius_vpngw.nebius import sdk as sdk_module
+from nebius_vpngw.nebius.client import NebiusClient
+from nebius_vpngw.nebius.observations import ObservedAllocation, ObservedInstance, ObservedRoute
 from nebius_vpngw.schema import VMHAMigrationRouteBinding, VMHARouteTarget, VMHARuntimeBinding
 
 
@@ -386,6 +393,7 @@ def test_empty_frr_bgp_summary_is_an_exact_empty_peer_set() -> None:
 
 
 @pytest.mark.parametrize("enforced_only", [False, True])
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_static_cold_readiness_accepts_empty_frr_bgp_summary(
     tmp_path: Path,
     enforced_only: bool,
@@ -481,10 +489,9 @@ def test_static_cold_readiness_accepts_empty_frr_bgp_summary(
         config,
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
         mtls_snapshot_provider=_fake_mtls_snapshot,
-        route_backend_factory=lambda _sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=data_plane_factory,
         runner=runner,
     )
@@ -546,6 +553,7 @@ def test_static_cold_readiness_accepts_empty_frr_bgp_summary(
     ports.close()
 
 
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_bgp_readiness_rejects_empty_frr_bgp_summary(tmp_path: Path) -> None:
     config = _runtime_config(tmp_path)
     bgp_json = json.dumps(
@@ -622,10 +630,9 @@ def test_bgp_readiness_rejects_empty_frr_bgp_summary(tmp_path: Path) -> None:
         config,
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
         mtls_snapshot_provider=_fake_mtls_snapshot,
-        route_backend_factory=lambda _sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=data_plane_factory,
         runner=runner,
     )
@@ -1615,6 +1622,7 @@ def _private_file(path: Path, value: str = "fixture") -> str:
 
 
 @pytest.mark.parametrize("drift", [None, "owner", "revision", "unknown", "passive"])
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_component_effect_requires_fresh_exact_cloud_owner(tmp_path, drift):
     from tests.unit.test_vm_ha_controller import _owned_cloud
 
@@ -1622,10 +1630,9 @@ def test_component_effect_requires_fresh_exact_cloud_owner(tmp_path, drift):
         _runtime_config(tmp_path),
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
         mtls_snapshot_provider=_fake_mtls_snapshot,
-        route_backend_factory=lambda sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=FakeDataPlane,
     )
     cloud = replace(
@@ -1671,6 +1678,7 @@ def test_component_effect_requires_fresh_exact_cloud_owner(tmp_path, drift):
     "drift",
     [None, "owner", "revision", "attachment", "unknown", "active", "stale-peer", "unhealthy-peer"],
 )
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_passive_component_effect_rechecks_owner_and_peer(tmp_path, drift):
     from tests.unit.test_standby_configuration_recovery import standby_snapshot
 
@@ -1678,10 +1686,9 @@ def test_passive_component_effect_rechecks_owner_and_peer(tmp_path, drift):
         _runtime_config(tmp_path),
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
         mtls_snapshot_provider=_fake_mtls_snapshot,
-        route_backend_factory=lambda sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=FakeDataPlane,
     )
     snapshot = standby_snapshot()
@@ -1737,6 +1744,7 @@ def test_passive_component_effect_rechecks_owner_and_peer(tmp_path, drift):
         ports.close()
 
 
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_readiness_fails_closed_while_passive_services_are_not_materialized(
     tmp_path: Path,
 ) -> None:
@@ -1744,10 +1752,9 @@ def test_readiness_fails_closed_while_passive_services_are_not_materialized(
         _runtime_config(tmp_path),
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
         mtls_snapshot_provider=_fake_mtls_snapshot,
-        route_backend_factory=lambda _sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=UnavailableDataPlane,
     )
 
@@ -1757,6 +1764,7 @@ def test_readiness_fails_closed_while_passive_services_are_not_materialized(
     ports.close()
 
 
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_passive_readiness_fails_closed_on_routing_hygiene_drift(
     tmp_path: Path,
 ) -> None:
@@ -1764,9 +1772,8 @@ def test_passive_readiness_fails_closed_on_routing_hygiene_drift(
         _runtime_config(tmp_path),
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=FakeDataPlane,
     )
     ports.data_plane.current = DataPlaneMode.PASSIVE  # type: ignore[attr-defined]
@@ -1818,6 +1825,7 @@ def test_cold_standby_cannot_bypass_routing_hygiene() -> None:
         ("allocation-a", False, False),
     ],
 )
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_route_plan_adopts_only_an_exact_approval_bound_route(
     tmp_path: Path,
     route_allocation_id: str,
@@ -1887,9 +1895,8 @@ def test_route_plan_adopts_only_an_exact_approval_bound_route(
         config,
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: backend,
+        route_backend_factory=lambda _services: backend,
         data_plane_factory=FakeDataPlane,
     )
     ownership = VerifiedAllocationOwnership(
@@ -1942,6 +1949,7 @@ def test_route_plan_adopts_only_an_exact_approval_bound_route(
     ports.close()
 
 
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_route_plan_adopts_peer_authored_cloud_authority_route(tmp_path: Path) -> None:
     # A member re-promoted after a peer failover never recorded the peer-authored
     # successor route in its own durable ledger. list_routes surfaces it as owned
@@ -1970,9 +1978,8 @@ def test_route_plan_adopts_peer_authored_cloud_authority_route(tmp_path: Path) -
         config,
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: backend,
+        route_backend_factory=lambda _services: backend,
         data_plane_factory=FakeDataPlane,
     )
     try:
@@ -1994,6 +2001,7 @@ def test_route_plan_adopts_peer_authored_cloud_authority_route(tmp_path: Path) -
 
 
 @pytest.mark.parametrize("omit_adoption", [False, True])
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_two_real_route_runtimes_reconcile_peer_successors_on_reverse_takeover(
     tmp_path, monkeypatch, omit_adoption
 ):
@@ -2063,9 +2071,8 @@ def test_two_real_route_runtimes_reconcile_peer_successors_on_reverse_takeover(
                 config,
                 state_dir=root / "state",
                 replay_store=MemoryReplayStore(),
-                sdk_factory=lambda **_kwargs: FakeSDK(),
                 credential_bundle_factory=_fake_credential_bundle,
-                route_backend_factory=lambda _sdk: SharedBackend(),
+                route_backend_factory=lambda _services: SharedBackend(),
                 data_plane_factory=FakeDataPlane,
             )
             ports[node] = runtime
@@ -2158,6 +2165,7 @@ def test_two_real_route_runtimes_reconcile_peer_successors_on_reverse_takeover(
             runtime.close()
 
 
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_cloud_authority_adoption_ignores_foreign_cluster_routes(tmp_path: Path) -> None:
     # Only routes whose cloud labels prove *this* cluster's authority are adopted;
     # a foreign-cluster route is never pulled into the local ledger.
@@ -2184,9 +2192,8 @@ def test_cloud_authority_adoption_ignores_foreign_cluster_routes(tmp_path: Path)
         config,
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: backend,
+        route_backend_factory=lambda _services: backend,
         data_plane_factory=FakeDataPlane,
     )
     try:
@@ -2202,6 +2209,7 @@ def test_cloud_authority_adoption_ignores_foreign_cluster_routes(tmp_path: Path)
     ("routing_mode", "progress_at"),
     [("static", None), ("bgp", None), ("bgp", 2), ("bgp", 3)],
 )
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_route_reconcile_uses_same_cycle_adopted_migration_ledger(
     tmp_path: Path,
     routing_mode: str,
@@ -2307,9 +2315,8 @@ def test_route_reconcile_uses_same_cycle_adopted_migration_ledger(
         config,
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: backend,
+        route_backend_factory=lambda _services: backend,
         data_plane_factory=FakeDataPlane,
     )
     ports.cloud.observe = lambda: CloudObservation(
@@ -2379,6 +2386,7 @@ def test_route_reconcile_uses_same_cycle_adopted_migration_ledger(
     ports.close()
 
 
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_non_owner_observes_no_stale_route_receipt_without_blocking_snapshot(
     tmp_path: Path,
 ) -> None:
@@ -2386,9 +2394,8 @@ def test_non_owner_observes_no_stale_route_receipt_without_blocking_snapshot(
         _runtime_config(tmp_path),
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=FakeDataPlane,
     )
     context = RouteReconciliationContext(
@@ -2436,6 +2443,7 @@ def test_non_owner_observes_no_stale_route_receipt_without_blocking_snapshot(
         ((), ("required-mutation",), False),
     ],
 )
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_rejoined_guarded_former_does_not_invalidate_durable_route_receipt(
     tmp_path: Path,
     blockers,
@@ -2446,9 +2454,8 @@ def test_rejoined_guarded_former_does_not_invalidate_durable_route_receipt(
         _runtime_config(tmp_path),
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=FakeDataPlane,
     )
     context = RouteReconciliationContext(
@@ -2492,6 +2499,7 @@ def test_rejoined_guarded_former_does_not_invalidate_durable_route_receipt(
     ports.close()
 
 
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_owner_route_receipt_is_unproven_until_local_data_plane_materializes(
     tmp_path: Path,
 ) -> None:
@@ -2499,9 +2507,8 @@ def test_owner_route_receipt_is_unproven_until_local_data_plane_materializes(
         _runtime_config(tmp_path),
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=UnavailableDataPlane,
     )
     context = RouteReconciliationContext(
@@ -2661,35 +2668,28 @@ def test_bound_cloud_missing_peer_preserves_established_owner_without_transfer_a
     mutations: list[object] = []
     allocation_reads: list[str] = []
 
-    def allocation(allocation_id: str) -> SimpleNamespace:
+    def allocation(allocation_id: str) -> ObservedAllocation:
         allocation_reads.append(allocation_id)
-        return SimpleNamespace(
-            status=SimpleNamespace(
-                state="ASSIGNED",
-                assignment=SimpleNamespace(
-                    network_interface=SimpleNamespace(
-                        instance_id=owner.instance_id,
-                        name=owner.network_interface_name,
-                    )
-                ),
-            )
+        return observed.allocation(
+            id=allocation_id,
+            family="ipv4_private",
+            state="ASSIGNED",
+            owner=(owner.instance_id, owner.network_interface_name),
         )
 
-    def instance(instance_id: str) -> SimpleNamespace:
+    def instance(instance_id: str) -> ObservedInstance:
         if instance_id == peer.compute_id:
             raise _request_error(StatusCode.NOT_FOUND)
         assert instance_id == local.compute_id
-        return SimpleNamespace(
-            metadata=SimpleNamespace(resource_version=7),
-            status=SimpleNamespace(state="RUNNING"),
-            spec=SimpleNamespace(
-                network_interfaces=[
-                    SimpleNamespace(
-                        name=local.network_interface_name,
-                        ip_address=SimpleNamespace(allocation_id="primary-a"),
-                        aliases=[SimpleNamespace(allocation_id=binding.shared_allocation_id)],
-                    )
-                ]
+        return observed.instance(
+            id=instance_id,
+            resource_version=7,
+            interfaces=(
+                observed.nic(
+                    name=local.network_interface_name,
+                    allocation_id="primary-a",
+                    aliases=(binding.shared_allocation_id,),
+                ),
             ),
         )
 
@@ -2817,18 +2817,30 @@ def _runtime_config(tmp_path: Path) -> dict[str, object]:
     }
 
 
-def test_factory_builds_every_runtime_port_and_closes_one_sdk(tmp_path: Path) -> None:
+def test_default_gateway_factory_builds_every_runtime_port_and_closes_one_sdk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     sdk = FakeSDK()
-    ports = build_runtime_ports(
-        _runtime_config(tmp_path),
-        state_dir=tmp_path / "state",
-        replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: sdk,
-        credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: FakeRouteBackend(),
-        data_plane_factory=FakeDataPlane,
-    )
+    built_paths: list[str] = []
 
+    def build(*, credentials_file_name: str) -> FakeSDK:
+        built_paths.append(credentials_file_name)
+        return sdk
+
+    monkeypatch.setattr(sdk_module, "build_credentials_file_sdk", build)
+    with patch.object(NebiusClient, "open", wraps=NebiusClient.open) as gateway:
+        ports = build_runtime_ports(
+            _runtime_config(tmp_path),
+            state_dir=tmp_path / "state",
+            replay_store=MemoryReplayStore(),
+            credential_bundle_factory=_fake_credential_bundle,
+            route_backend_factory=lambda _services: FakeRouteBackend(),
+            data_plane_factory=FakeDataPlane,
+        )
+
+    gateway.assert_called_once()
+    assert not hasattr(gateway.call_args.args[0], "sdk_factory")
+    assert built_paths == [ports.local.nebius_credentials_path]
     assert set(ports.providers()) == {
         "peer",
         "readiness",
@@ -2847,6 +2859,7 @@ def test_factory_builds_every_runtime_port_and_closes_one_sdk(tmp_path: Path) ->
     assert sdk.close_calls == 1
 
 
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_static_cleanup_admission_uses_one_remaining_cloud_budget(tmp_path, monkeypatch):
     from nebius_vpngw.agent.vm_ha import runtime, tunnel_runtime
     from nebius_vpngw.deploy.vm_ha_cloud import vm_ha_request_kwargs
@@ -2862,9 +2875,8 @@ def test_static_cleanup_admission_uses_one_remaining_cloud_budget(tmp_path, monk
         config,
         state_dir=tmp_path,
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **kw: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         candidate_preparer=lambda: None,
     )
     now = [0.0]
@@ -2909,6 +2921,7 @@ def test_static_cleanup_admission_uses_one_remaining_cloud_budget(tmp_path, monk
     "invalid",
     [None, "forwarding", "guard-boot", "action-epoch", "foreign-owner", "unknown-attachment"],
 )
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_static_local_cleanup_is_independent_of_former_owner_liveness(
     tmp_path, monkeypatch, former_state, invalid
 ):
@@ -2926,9 +2939,8 @@ def test_static_local_cleanup_is_independent_of_former_owner_liveness(
         config,
         state_dir=tmp_path,
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         candidate_preparer=lambda: None,
         runner=lambda _argv, _timeout: CommandResult(0, "1" if invalid == "forwarding" else "0"),
     )
@@ -3016,14 +3028,16 @@ def test_malformed_production_binding_overwrites_stale_verified_identity(
         sdk_calls += 1
         return FakeSDK()
 
-    with pytest.raises(ValueError, match="complete or legacy"):
+    with (
+        pytest.raises(ValueError, match="complete or legacy"),
+        patch("nebius_vpngw.nebius.sdk.build_credentials_file_sdk", side_effect=sdk_factory),
+    ):
         build_runtime_ports(
             config,
             state_dir=state_dir,
             replay_store=MemoryReplayStore(),
-            sdk_factory=sdk_factory,
             credential_bundle_factory=_fake_credential_bundle,
-            route_backend_factory=lambda _sdk: FakeRouteBackend(),
+            route_backend_factory=lambda _services: FakeRouteBackend(),
             data_plane_factory=FakeDataPlane,
             boot_id="boot-a",
         )
@@ -3035,6 +3049,7 @@ def test_malformed_production_binding_overwrites_stale_verified_identity(
     }
 
 
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_legacy_production_binding_requires_apply_before_bundle_validation(
     tmp_path: Path,
 ) -> None:
@@ -3052,9 +3067,8 @@ def test_legacy_production_binding_requires_apply_before_bundle_validation(
             _runtime_config(tmp_path),
             state_dir=tmp_path / "state",
             replay_store=MemoryReplayStore(),
-            sdk_factory=lambda **_kwargs: FakeSDK(),
             credential_bundle_factory=credential_bundle_factory,
-            route_backend_factory=lambda _sdk: FakeRouteBackend(),
+            route_backend_factory=lambda _services: FakeRouteBackend(),
             data_plane_factory=FakeDataPlane,
             boot_id="boot-a",
         )
@@ -3065,6 +3079,7 @@ def test_legacy_production_binding_requires_apply_before_bundle_validation(
     ) == {"state": "migration-required", "reason": "apply-required"}
 
 
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_factory_requires_export_observation_for_disabled_only_bgp_policy(
     tmp_path: Path,
 ) -> None:
@@ -3103,9 +3118,8 @@ def test_factory_requires_export_observation_for_disabled_only_bgp_policy(
         config,
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=data_plane_factory,
     )
 
@@ -3116,6 +3130,7 @@ def test_factory_requires_export_observation_for_disabled_only_bgp_policy(
     ports.close()
 
 
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_route_plan_retypes_exact_owned_migration_route_for_new_generation(
     tmp_path: Path,
 ) -> None:
@@ -3185,9 +3200,8 @@ def test_route_plan_retypes_exact_owned_migration_route_for_new_generation(
         config,
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: backend,
+        route_backend_factory=lambda _services: backend,
         data_plane_factory=FakeDataPlane,
     )
     ports.routes.store.save_ledger(
@@ -3233,6 +3247,7 @@ def test_route_plan_retypes_exact_owned_migration_route_for_new_generation(
 
 @pytest.mark.parametrize("desired_kind", [ManagedRouteKind.STATIC, ManagedRouteKind.BGP])
 @pytest.mark.parametrize("outcome", ["complete", "compensated", "ledger-crash"])
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_route_kind_change_preserves_cloud_authority_until_replacement(
     tmp_path: Path, monkeypatch, desired_kind: ManagedRouteKind, outcome: str
 ) -> None:
@@ -3278,39 +3293,37 @@ def test_route_kind_change_preserves_cloud_authority_until_replacement(
     class CloudAuthorityBackend(NebiusSDKRouteBackend):
         def __init__(self) -> None:
             super().__init__(None)
-            self.route = SimpleNamespace(
-                metadata=SimpleNamespace(
-                    id="route-old",
-                    name="vpngw-10.20.0.0-16",
-                    parent_id=target.route_table_id,
-                    resource_version="7",
-                    description="",
-                    labels=self._authority_labels(
-                        cluster_id="cluster-a",
-                        allocation_id="allocation-a",
-                        route_target=target,
-                        route_kind=old_kind,
-                    ),
+            self.route = observed_sdk.route_message(
+                id="route-old",
+                name="vpngw-10.20.0.0-16",
+                parent_id=target.route_table_id,
+                resource_version=7,
+                labels=self._authority_labels(
+                    cluster_id="cluster-a",
+                    allocation_id="allocation-a",
+                    route_target=target,
+                    route_kind=old_kind,
                 ),
-                spec=SimpleNamespace(
-                    destination=SimpleNamespace(cidr="10.20.0.0/16"),
-                    next_hop=SimpleNamespace(allocation=SimpleNamespace(id="allocation-a")),
-                ),
+                destination="10.20.0.0/16",
+                allocation_id="allocation-a",
+                state=None,
             )
 
         def verify_target(self, observed: VMHARouteTarget) -> None:
             assert observed == target
 
-        def _raw_routes(self, table: str) -> tuple[object, ...]:
+        def _raw_routes(self, table: str, **_kwargs: object) -> tuple[ObservedRoute, ...]:
             assert table == target.route_table_id
-            return (self.route,)
+            return (observations.route(self.route, retain_source=True),)
 
         def apply_mutation(self, mutation: RouteMutation) -> str:
             # The API effect is simulated; all planning and cloud/local authority
             # comparisons use the actual SDK backend, not a ledger-derived fake.
             if self.route.metadata.id == "route-new":
                 return "route-new"
-            assert mutation.rollback == self._rollback_snapshot(self.route, target)
+            assert mutation.rollback == self._rollback_snapshot(
+                observations.route(self.route), target
+            )
             assert mutation.kind is RouteMutationKind.REPLACE
             if outcome == "compensated":
                 self.route.metadata.id = "route-restored"
@@ -3329,9 +3342,8 @@ def test_route_kind_change_preserves_cloud_authority_until_replacement(
         config,
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: backend,
+        route_backend_factory=lambda _services: backend,
         data_plane_factory=FakeDataPlane,
     )
     if desired_kind is ManagedRouteKind.BGP:
@@ -3405,6 +3417,7 @@ def test_route_kind_change_preserves_cloud_authority_until_replacement(
     ports.close()
 
 
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_route_plan_retires_only_backend_proven_absent_ledger_identity(
     tmp_path: Path,
 ) -> None:
@@ -3436,9 +3449,8 @@ def test_route_plan_retires_only_backend_proven_absent_ledger_identity(
         config,
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: backend,
+        route_backend_factory=lambda _services: backend,
         data_plane_factory=FakeDataPlane,
     )
     ports.routes.store.save_ledger(
@@ -3470,6 +3482,7 @@ def test_route_plan_retires_only_backend_proven_absent_ledger_identity(
 
 
 @pytest.mark.parametrize("conflict", ["cluster", "target"])
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_route_plan_never_retypes_foreign_migration_authority(
     tmp_path: Path,
     conflict: str,
@@ -3517,9 +3530,8 @@ def test_route_plan_never_retypes_foreign_migration_authority(
         config,
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=FakeDataPlane,
     )
     original = ManagedRouteOwnership(
@@ -3547,6 +3559,7 @@ def test_route_plan_never_retypes_foreign_migration_authority(
     ports.close()
 
 
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_factory_connects_to_runtime_ip_but_authenticates_stable_node_id(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -3572,9 +3585,8 @@ def test_factory_connects_to_runtime_ip_but_authenticates_stable_node_id(
         _runtime_config(tmp_path),
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=FakeDataPlane,
     )
 
@@ -3618,6 +3630,7 @@ def _heartbeat_observation(ports, now, **changes):
     return replace(snapshot, **changes)
 
 
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_ports_emit_secret_free_fresh_heartbeat_and_restore_shutdown_guard(
     tmp_path: Path,
 ) -> None:
@@ -3625,10 +3638,9 @@ def test_ports_emit_secret_free_fresh_heartbeat_and_restore_shutdown_guard(
         _runtime_config(tmp_path),
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
         mtls_snapshot_provider=_fake_mtls_snapshot,
-        route_backend_factory=lambda _sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=FakeDataPlane,
     )
     ports.cloud.observe = lambda: CloudObservation(
@@ -3681,6 +3693,7 @@ def test_ports_emit_secret_free_fresh_heartbeat_and_restore_shutdown_guard(
     ("former_exact", "candidate_absent", "promotion_ready"),
     ((True, True, True), (False, True, False), (True, False, False)),
 )
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_passive_heartbeat_reports_role_neutral_exact_standby_readiness(
     tmp_path: Path,
     former_exact: bool,
@@ -3691,10 +3704,9 @@ def test_passive_heartbeat_reports_role_neutral_exact_standby_readiness(
         _runtime_config(tmp_path),
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
         mtls_snapshot_provider=_fake_mtls_snapshot,
-        route_backend_factory=lambda _sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=FakeDataPlane,
     )
     ports.cloud.observe = lambda: CloudObservation(
@@ -3749,6 +3761,7 @@ def test_passive_heartbeat_reports_role_neutral_exact_standby_readiness(
         "role",
     ],
 )
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_heartbeat_rejects_observation_from_another_runtime(tmp_path, changed):
     from nebius_vpngw.agent.vm_ha_controller import ConfiguredRole
 
@@ -3756,10 +3769,9 @@ def test_heartbeat_rejects_observation_from_another_runtime(tmp_path, changed):
         _runtime_config(tmp_path),
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
         mtls_snapshot_provider=_fake_mtls_snapshot,
-        route_backend_factory=lambda _sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=FakeDataPlane,
     )
     snapshot = _heartbeat_observation(ports, 10.0)
@@ -3789,15 +3801,15 @@ def test_heartbeat_rejects_observation_from_another_runtime(tmp_path, changed):
         ports.close()
 
 
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_heartbeat_cannot_turn_unknown_readiness_into_a_healthy_claim(tmp_path):
     ports = build_runtime_ports(
         _runtime_config(tmp_path),
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
         mtls_snapshot_provider=_fake_mtls_snapshot,
-        route_backend_factory=lambda _sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=FakeDataPlane,
     )
     snapshot = replace(
@@ -3822,18 +3834,29 @@ def test_heartbeat_cannot_turn_unknown_readiness_into_a_healthy_claim(tmp_path):
         ports.close()
 
 
-def test_factory_failure_closes_sdk_and_never_persists_credentials(tmp_path: Path) -> None:
-    sdk = FakeSDK()
+@pytest.mark.parametrize("close_fails", [False, True])
+def test_factory_failure_closes_sdk_and_never_persists_credentials(
+    tmp_path: Path, close_fails: bool
+) -> None:
+    class ClosingSDK(FakeSDK):
+        def sync_close(self) -> None:
+            super().sync_close()
+            if close_fails:
+                raise RuntimeError("fixture cleanup failure")
+
+    sdk = ClosingSDK()
 
     def fail(_sdk: object) -> FakeRouteBackend:
         raise RuntimeError("fixture backend failure")
 
-    with pytest.raises(RuntimeError, match="backend failure"):
+    with (
+        pytest.raises(RuntimeError, match="backend failure"),
+        patch("nebius_vpngw.nebius.sdk.build_credentials_file_sdk", return_value=sdk),
+    ):
         build_runtime_ports(
             _runtime_config(tmp_path),
             state_dir=tmp_path / "state",
             replay_store=MemoryReplayStore(),
-            sdk_factory=lambda **_kwargs: sdk,
             credential_bundle_factory=_fake_credential_bundle,
             route_backend_factory=fail,
             data_plane_factory=FakeDataPlane,
@@ -3861,20 +3884,23 @@ def test_factory_rejects_non_private_credential_before_sdk_creation(tmp_path: Pa
         calls += 1
         return FakeSDK()
 
-    with pytest.raises(ValueError, match="private readable regular file"):
+    with (
+        pytest.raises(ValueError, match="private readable regular file"),
+        patch("nebius_vpngw.nebius.sdk.build_credentials_file_sdk", side_effect=sdk_factory),
+    ):
         build_runtime_ports(
             config,
             state_dir=tmp_path / "state",
             replay_store=MemoryReplayStore(),
-            sdk_factory=sdk_factory,
             credential_bundle_factory=_fake_credential_bundle,
-            route_backend_factory=lambda _sdk: FakeRouteBackend(),
+            route_backend_factory=lambda _services: FakeRouteBackend(),
             data_plane_factory=FakeDataPlane,
         )
 
     assert calls == 0
 
 
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_enable_accepts_prior_route_operation_only_with_current_exact_authority(
     tmp_path: Path,
 ) -> None:
@@ -3883,9 +3909,8 @@ def test_enable_accepts_prior_route_operation_only_with_current_exact_authority(
         config,
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=FakeDataPlane,
     )
     ports.cloud.observe = lambda: CloudObservation(
@@ -4883,14 +4908,14 @@ def test_active_preparation_failure_keeps_forwarding_fenced(tmp_path: Path) -> N
     assert forwarding == "0"
 
 
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_runtime_distinguishes_initial_owner_from_takeover_fencing(tmp_path: Path) -> None:
     ports = build_runtime_ports(
         _runtime_config(tmp_path),
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=FakeDataPlane,
     )
     ports.cloud.observe = lambda: CloudObservation(
@@ -4911,6 +4936,7 @@ def test_runtime_distinguishes_initial_owner_from_takeover_fencing(tmp_path: Pat
     ports.close()
 
 
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_historical_incarnation_route_reconcile_allows_running_healthy_standby(
     tmp_path: Path,
 ) -> None:
@@ -4918,9 +4944,8 @@ def test_historical_incarnation_route_reconcile_allows_running_healthy_standby(
         _runtime_config(tmp_path),
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=FakeDataPlane,
     )
     ports.cloud.observe = lambda: CloudObservation(
@@ -5092,14 +5117,14 @@ def test_route_pending_v2_checkpoints_accepted_operation(tmp_path: Path) -> None
     assert store.load_pending_mutation() == successor
 
 
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_completed_route_effect_recovers_if_pending_clear_was_interrupted(tmp_path: Path) -> None:
     ports = build_runtime_ports(
         _runtime_config(tmp_path),
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=FakeDataPlane,
     )
     target = ports.binding.route_targets[0]
@@ -5179,6 +5204,7 @@ def test_completed_route_effect_recovers_if_pending_clear_was_interrupted(tmp_pa
         ),
     ],
 )
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_terminal_route_effect_recovers_after_ledger_write_before_pending_clear(
     tmp_path: Path,
     mutation_kind: RouteMutationKind,
@@ -5193,9 +5219,8 @@ def test_terminal_route_effect_recovers_after_ledger_write_before_pending_clear(
         _runtime_config(tmp_path),
         state_dir=state_dir,
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=FakeDataPlane,
     )
     target = first.binding.route_targets[0]
@@ -5268,9 +5293,8 @@ def test_terminal_route_effect_recovers_after_ledger_write_before_pending_clear(
         _runtime_config(tmp_path),
         state_dir=state_dir,
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: backend,
+        route_backend_factory=lambda _services: backend,
         data_plane_factory=FakeDataPlane,
     )
     assert restarted.routes.store.load_pending_mutation() == terminal
@@ -5306,6 +5330,7 @@ def test_terminal_route_effect_recovers_after_ledger_write_before_pending_clear(
         (RouteMutationKind.REPLACE, "old-route"),
     ],
 )
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_pending_route_mutation_recovers_across_new_controller_operation(
     tmp_path: Path,
     mutation_kind: RouteMutationKind,
@@ -5316,9 +5341,8 @@ def test_pending_route_mutation_recovers_across_new_controller_operation(
         _runtime_config(tmp_path),
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: backend,
+        route_backend_factory=lambda _services: backend,
         data_plane_factory=FakeDataPlane,
     )
     ports.cloud.observe = lambda: CloudObservation(
@@ -5409,14 +5433,14 @@ def test_pending_route_mutation_recovers_across_new_controller_operation(
     ports.close()
 
 
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_pending_route_mutation_rejects_changed_reboot_authority(tmp_path: Path) -> None:
     ports = build_runtime_ports(
         _runtime_config(tmp_path),
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=FakeDataPlane,
     )
     ports.cloud.observe = lambda: CloudObservation(
@@ -5477,6 +5501,7 @@ def test_pending_route_mutation_rejects_changed_reboot_authority(tmp_path: Path)
     ports.close()
 
 
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_compensated_route_replacement_requires_a_new_controller_operation(
     tmp_path: Path,
 ) -> None:
@@ -5485,9 +5510,8 @@ def test_compensated_route_replacement_requires_a_new_controller_operation(
         _runtime_config(tmp_path),
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: backend,
+        route_backend_factory=lambda _services: backend,
         data_plane_factory=FakeDataPlane,
     )
     ports.cloud.observe = lambda: CloudObservation(
@@ -5583,6 +5607,7 @@ def test_compensated_route_replacement_requires_a_new_controller_operation(
 @pytest.mark.parametrize(
     "mismatch", ["missing-labels", "allocation", "managed", "cluster", "target", "kind"]
 )
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_replacement_recovery_rejects_a_different_ledger_kind(
     tmp_path: Path, mismatch: str
 ) -> None:
@@ -5590,9 +5615,8 @@ def test_replacement_recovery_rejects_a_different_ledger_kind(
         _runtime_config(tmp_path),
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=FakeDataPlane,
     )
     target = ports.binding.route_targets[0]
@@ -5664,6 +5688,7 @@ def test_replacement_recovery_rejects_a_different_ledger_kind(
 @pytest.mark.parametrize("mode", ["static", "bgp", "bgp-ineligible", "unbound"])
 @pytest.mark.parametrize("pending", [False, True])
 @pytest.mark.parametrize("path_case", ["healthy", "path-down", "forwarding-off"])
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_sampler_distinguishes_serving_failure_and_pending_recovery(
     tmp_path, monkeypatch, mode, pending, path_case
 ):
@@ -5683,10 +5708,9 @@ def test_sampler_distinguishes_serving_failure_and_pending_recovery(
         _runtime_config(tmp_path),
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
         mtls_snapshot_provider=_fake_mtls_snapshot,
-        route_backend_factory=lambda sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=FakeDataPlane,
     )
     state_dir = tmp_path / "sample"
@@ -5795,6 +5819,7 @@ def test_sampler_distinguishes_serving_failure_and_pending_recovery(
 
 
 @pytest.mark.parametrize("case", ["healthy", "unknown-bgp", "missing-rib", "missing-xfrm"])
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_pending_bgp_sampler_requires_complete_native_evidence(tmp_path, case, monkeypatch):
     import yaml
     from tests.unit.test_ha_tunnel_selection import AUTH, Effects, config
@@ -5867,10 +5892,9 @@ def test_pending_bgp_sampler_requires_complete_native_evidence(tmp_path, case, m
         _runtime_config(tmp_path),
         state_dir=tmp_path / "binding",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
         mtls_snapshot_provider=_fake_mtls_snapshot,
-        route_backend_factory=lambda sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=FakeDataPlane,
     )
     state_dir = tmp_path / "sample"
@@ -5926,6 +5950,7 @@ def test_pending_bgp_sampler_requires_complete_native_evidence(tmp_path, case, m
         "stale-authority",
     ],
 )
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_pending_bgp_health_accepts_only_complete_serving_transition_policy(
     tmp_path, case, monkeypatch
 ):
@@ -6034,10 +6059,9 @@ def test_pending_bgp_health_accepts_only_complete_serving_transition_policy(
         _runtime_config(tmp_path),
         state_dir=tmp_path / "binding",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
         mtls_snapshot_provider=_fake_mtls_snapshot,
-        route_backend_factory=lambda sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=FakeDataPlane,
     )
     state_dir = tmp_path / "sample"
@@ -6108,6 +6132,7 @@ def configuration_payload(value):
     return value
 
 
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_pending_repair_verification_port_fences_before_lock_or_cloud(tmp_path: Path) -> None:
     from nebius_vpngw.agent.local_commands import CURRENT, CommandBudget
     from nebius_vpngw.agent.vm_ha_controller import RepairAttempt
@@ -6116,10 +6141,9 @@ def test_pending_repair_verification_port_fences_before_lock_or_cloud(tmp_path: 
         _runtime_config(tmp_path),
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
         mtls_snapshot_provider=_fake_mtls_snapshot,
-        route_backend_factory=lambda _sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=FakeDataPlane,
     )
     calls = []
@@ -6253,6 +6277,7 @@ def test_candidate_wait_never_accepts_only_bgp_or_negotiating_static(tmp_path, s
     assert not any("net.ipv4.ip_forward=1" in argv for argv in calls)
 
 
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_static_names_use_canonical_inheritance_and_disabled_tunnel_projection(tmp_path):
     config = _runtime_config(tmp_path)
     config["defaults"] = {"routing": {"mode": "static"}}
@@ -6276,15 +6301,15 @@ def test_static_names_use_canonical_inheritance_and_disabled_tunnel_projection(t
         config,
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=factory,
     )
     assert captured["static_tunnel_names"] == ("inherited",)
     ports.close()
 
 
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_local_sampler_does_not_wait_for_blocked_controller_diagnostics(tmp_path, monkeypatch):
     import threading
     import time
@@ -6299,10 +6324,9 @@ def test_local_sampler_does_not_wait_for_blocked_controller_diagnostics(tmp_path
         _runtime_config(tmp_path),
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **kw: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
         mtls_snapshot_provider=_fake_mtls_snapshot,
-        route_backend_factory=lambda sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=FakeDataPlane,
     )
     state_dir = tmp_path / "sample"
@@ -6382,6 +6406,7 @@ def test_local_sampler_does_not_wait_for_blocked_controller_diagnostics(tmp_path
         (("foreign-route-conflict:table:10.0.0.0/24",), (), "e" * 64, False),
     ],
 )
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def test_owner_route_refresh_requires_a_complete_unblocked_route_change(
     tmp_path: Path, blockers, mutations, digest, refresh
 ) -> None:
@@ -6389,9 +6414,8 @@ def test_owner_route_refresh_requires_a_complete_unblocked_route_change(
         _runtime_config(tmp_path),
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: FakeRouteBackend(),
+        route_backend_factory=lambda _services: FakeRouteBackend(),
         data_plane_factory=FakeDataPlane,
     )
     context = RouteReconciliationContext(
@@ -6509,6 +6533,7 @@ class _BGPRefreshLab:
     policy_digest: str
 
 
+@patch.object(sdk_module, "build_credentials_file_sdk", new=lambda **_: FakeSDK())
 def _bgp_refresh_lab(
     tmp_path: Path, *, approved_routes: bool = False, cloud: CloudObservation | None = None
 ) -> _BGPRefreshLab:
@@ -6563,9 +6588,8 @@ def _bgp_refresh_lab(
         config,
         state_dir=tmp_path / "state",
         replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **_kwargs: FakeSDK(),
         credential_bundle_factory=_fake_credential_bundle,
-        route_backend_factory=lambda _sdk: backend,
+        route_backend_factory=lambda _services: backend,
         data_plane_factory=FakeDataPlane,
         clock=lambda: now[0],
     )

@@ -5,6 +5,7 @@ from dataclasses import replace
 from types import SimpleNamespace as NS
 
 import pytest
+from tests.sdk_boundary import cloud_client
 from tests.unit.test_ordinary_route_runtime import bound
 from tests.unit.test_vm_ha_managed_credentials import (
     _iam_inspector,
@@ -77,7 +78,7 @@ def recovery(tmp_path, monkeypatch, cached_managed_key_validation):
     monkeypatch.setattr("nebius.api.nebius.iam.v1.AuthPublicKeyServiceClient", lambda sdk: keys)
 
     def factory(*a):
-        return NS(sync_close=lambda: None), True
+        return cloud_client()
 
     def preflight(node_ids, *, source_path, project_id, requested_service_account_name, purpose):
         raw = read_vm_ha_credential_source(source_path)

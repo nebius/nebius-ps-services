@@ -10,7 +10,10 @@ import ipaddress
 from dataclasses import dataclass
 from typing import Any
 
-from . import provisioning_network as requests
+from ..nebius import network_requests as requests
+from ..nebius.allocations import create_allocation_request
+from ..nebius.observations import ObservedRoute
+from ..nebius.services import CloudServices
 from .provisioning_inventory import inventory, read, snapshot
 from .provisioning_plan import Reference, Request, validate_requests
 
@@ -24,26 +27,22 @@ class Foundation:
     inventories: list[dict]
 
 
-def foundation(manager: Any, sdk: Any, spec: Any) -> Foundation:
-    from nebius.api.nebius.vpc.v1 import RouteTableServiceClient
-
-    network, network_id, _, subnet_service = manager._resolve_gateway_network(
-        sdk, spec, strict=True
-    )
+def foundation(manager: Any, services: CloudServices, spec: Any) -> Foundation:
+    network, network_id, _ = manager._resolve_gateway_network(services, spec, strict=True)
     observed = {network_id: snapshot("network", network)}
-    subnets = inventory(sdk, "subnet", network_id)
-    observed.update({item.metadata.id: snapshot("subnet", item) for item in subnets})
+    subnets = inventory(services, "subnet", network_id)
+    observed.update({item.id: snapshot("subnet", item) for item in subnets})
     inventories = [
         {
             "kind": "subnet",
             "parent": network_id,
-            "ids": sorted(item.metadata.id for item in subnets),
+            "ids": sorted(item.id for item in subnets),
         }
     ]
     settings = manager._gateway_subnet_settings(spec)
     desired = ipaddress.IPv4Network(settings["cidr"], strict=True) if settings["cidr"] else None
-    subnet = manager._find_gateway_subnet(subnet_service, network_id, settings["name"], strict=True)
-    if subnet is not None and observed.get(subnet.metadata.id) != snapshot("subnet", subnet):
+    subnet = manager._find_gateway_subnet(services, network_id, settings["name"], strict=True)
+    if subnet is not None and observed.get(subnet.id) != snapshot("subnet", subnet):
         raise RuntimeError("Gateway subnet changed during provisioning discovery")
     planned: list[Request] = []
     cidr = None
@@ -51,21 +50,20 @@ def foundation(manager: Any, sdk: Any, spec: Any) -> Foundation:
         manager._validate_existing_gateway_subnet(
             subnet, settings["name"], desired, settings["prefix_length"]
         )
-        subnet_id = subnet.metadata.id
+        subnet_id = subnet.id
     else:
         existing = [
             cidr for item in subnets for cidr in manager._extract_explicit_subnet_networks(item)
         ]
-        pools = manager._get_network_private_pools(sdk, network)
+        pools = manager._get_network_private_pools(services, network)
         for identifier, pool in pools:
-            if pool.metadata.id != identifier or pool.metadata.parent_id != manager.project_id:
+            if pool.id != identifier or pool.parent_id != manager.project_id:
                 raise RuntimeError("Gateway network pool identity changed")
             observed[identifier] = snapshot("pool", pool)
-        pool_cidrs = [
-            ipaddress.IPv4Network(item.cidr, strict=True)
-            for _, pool in pools
-            for item in pool.spec.cidrs
-        ]
+        pool_cidrs = []
+        for _, pool in pools:
+            for item in pool.cidrs:
+                pool_cidrs.append(ipaddress.IPv4Network(item.cidr, strict=True))
         if desired is not None:
             if any(desired.overlaps(item) for item in existing):
                 raise RuntimeError("Gateway subnet overlaps an existing network subnet")
@@ -86,16 +84,15 @@ def foundation(manager: Any, sdk: Any, spec: Any) -> Foundation:
                 raise RuntimeError("The selected network has no available gateway subnet")
         subnet_id = "@gateway-subnet"
 
-    table_service = RouteTableServiceClient(sdk)
-    attached_table = subnet.spec.route_table_id if subnet is not None else ""
+    attached_table = subnet.route_table_id if subnet is not None else ""
     table = (
-        manager._strict_route_table_by_id(table_service, attached_table)
+        manager._strict_route_table_by_id(services, attached_table)
         if attached_table
         else manager._strict_route_table_by_name(
-            table_service, manager._gateway_route_table_name(settings["name"])
+            services, manager._gateway_route_table_name(settings["name"])
         )
     )
-    routes: tuple[Any, ...]
+    routes: tuple[ObservedRoute, ...]
     if table is None:
         table_id = "@gateway-table"
         planned.append(
@@ -112,13 +109,13 @@ def foundation(manager: Any, sdk: Any, spec: Any) -> Foundation:
     else:
         table_id = manager._validate_preparation_route_table(table, network_id=network_id)
         observed[table_id] = snapshot("table", table)
-        attached = {item.metadata.id for item in subnets if item.spec.route_table_id == table_id}
+        attached = {item.id for item in subnets if item.route_table_id == table_id}
         if attached - {subnet_id} or attached_table and attached != {subnet_id}:
             raise RuntimeError("Gateway route table is not exclusively assigned to its subnet")
-        routes = inventory(sdk, "route", table_id)
-        observed.update({item.metadata.id: snapshot("route", item) for item in routes})
+        routes = inventory(services, "route", table_id)
+        observed.update({item.id: snapshot("route", item) for item in routes})
     inventories.append(
-        {"kind": "route", "parent": table_id, "ids": sorted(item.metadata.id for item in routes)}
+        {"kind": "route", "parent": table_id, "ids": sorted(item.id for item in routes)}
     )
     defaults = [item for item in routes if manager._route_destination_cidr(item) == "0.0.0.0/0"]
     if len(defaults) > 1 or defaults and not manager._route_uses_default_egress(defaults[0]):
@@ -143,8 +140,9 @@ def foundation(manager: Any, sdk: Any, spec: Any) -> Foundation:
     )
     if subnet is None:
         assert cidr is not None
-        request = requests.create_subnet(manager.project_id, settings["name"], network_id, cidr)
-        request.spec.route_table_id = table_id
+        request = requests.create_subnet(
+            manager.project_id, settings["name"], network_id, cidr, route_table_id=table_id
+        )
         planned.append(Request.freeze("gateway-subnet", request, references=subnet_reference))
     elif not attached_table:
         planned.append(
@@ -160,7 +158,7 @@ def foundation(manager: Any, sdk: Any, spec: Any) -> Foundation:
 
 def resources(
     manager: Any,
-    sdk: Any,
+    services: CloudServices,
     spec: Any,
     indices: tuple[int, ...],
     *,
@@ -170,14 +168,10 @@ def resources(
     retained_disks: dict | None = None,
 ) -> dict:
     """Freeze all new ordinary members, without resolving any creation by name."""
-    from nebius.api.nebius.common.v1 import GetByNameRequest
-    from nebius.api.nebius.compute.v1 import DiskServiceClient
-    from nebius.api.nebius.vpc.v1 import AllocationServiceClient
-
     from .provisioning_inventory import matches
     from .provisioning_journal import requests_from_plan
     from .security_groups import effective_ids
-    from .vm_ha_cloud import nebius_request_error_code_is, vm_ha_request_kwargs
+    from .vm_ha_cloud import VM_HA_EXACT_READ
 
     if (
         not indices
@@ -189,30 +183,29 @@ def resources(
     if set(bootstraps) != guests:
         raise ValueError("Provisioning bootstrap intent differs from the new member scope")
     for guest in sorted(guests):
-        if manager._get_vm_by_name(sdk, guest) is not None:
+        if manager._get_vm_by_name(services, guest) is not None:
             raise RuntimeError("Fresh provisioning cannot replace an existing Compute member")
-    network = foundation(manager, sdk, spec)
+    network = foundation(manager, services, spec)
     planned = list(network.requests)
     observed = dict(network.observed)
     provisioning = manager._resolved_vm_provisioning_config(spec, network.subnet, "")
     if provisioning.num_nics != 1:
         raise RuntimeError("Provisioning requires the supported single-NIC gateway topology")
-    image_id = manager._resolve_boot_image_id(sdk, spec, provisioning)
+    image_id = manager._resolve_boot_image_id(services, spec, provisioning)
     if not image_id:
         raise RuntimeError("Provisioning requires an exact resolved source image")
-    observed[image_id] = snapshot("image", read(sdk, "image", image_id))
-    for identifier in effective_ids(sdk, network.network_id, tuple(spec.security_group_ids)):
-        group = read(sdk, "security-group", identifier)
+    observed[image_id] = snapshot("image", read(services, "image", image_id))
+    for identifier in effective_ids(services, network.network_id, tuple(spec.security_group_ids)):
+        group = read(services, "security-group", identifier)
         if (
-            group.spec.network_id != network.network_id
-            or getattr(group.status.state, "name", "") != "READY"
+            group.network_id != network.network_id
+            or group.state != "READY"
             or not spec.security_group_ids
-            and not group.status.default
+            and not group.default
         ):
             raise RuntimeError("Security Group policy changed during provisioning planning")
         observed[identifier] = snapshot("security-group", group)
 
-    disk_service, allocation_service = DiskServiceClient(sdk), AllocationServiceClient(sdk)
     reused_allocations = set()
     retained_disks = retained_disks or {}
     used_disks = set()
@@ -221,24 +214,21 @@ def resources(
         disk_name = guest + "-boot"
         disk_request = manager._build_boot_disk_create_request(disk_name, provisioning, image_id)
         retained = retained_disks.get(disk_name)
-        disk = None
         try:
-            disk = disk_service.get_by_name(
-                GetByNameRequest(parent_id=manager.project_id, name=disk_name),
-                **vm_ha_request_kwargs(),
-            ).wait()
+            disk = services.compute.get_disk_by_name(
+                project_id=manager.project_id, name=disk_name, policy=VM_HA_EXACT_READ
+            )
         except Exception as error:
-            if not nebius_request_error_code_is(error, "NOT_FOUND"):
-                raise RuntimeError("Boot disk absence could not be proven") from error
+            raise RuntimeError("Boot disk absence could not be proven") from error
         disk_key = "disk:" + guest
         if retained is not None:
             if (
-                disk is None or disk.metadata.id != retained.metadata.id
+                disk is None or disk.id != retained.id
                 or not matches(disk, disk_request)
-                or disk.status.read_write_attachment or disk.status.read_only_attachments
+                or disk.read_write_attachment or disk.read_only_attachments
             ):
                 raise RuntimeError("Retained boot disk cannot satisfy the current desired member")
-            disk_id = disk.metadata.id
+            disk_id = disk.id
             used_disks.add(disk_name)
             observed[disk_id] = snapshot("disk", disk)
             references = []
@@ -260,24 +250,23 @@ def resources(
             desired_ip = requested_ips[0] if public and requested_ips else None
             if desired_ip:
                 allocation, _ = manager._find_requested_public_allocation(
-                    allocation_service, None, name, desired_ip, strict=True
+                    services, name, desired_ip, strict=True
                 )
             else:
-                allocation = manager._get_allocation_by_name(allocation_service, name, strict=True)
+                allocation = manager._get_allocation_by_name(services, name, strict=True)
             if allocation is not None:
-                wanted = allocation.spec.ipv4_public if public else allocation.spec.ipv4_private
                 if (
-                    allocation.metadata.parent_id != manager.project_id
-                    or wanted is None
-                    or wanted.subnet_id != network.subnet
+                    allocation.parent_id != manager.project_id
+                    or allocation.family != "ipv4_" + label
+                    or allocation.requested_subnet_id != network.subnet
                     or not manager._allocation_has_stable_assignment_state(allocation)
                     or manager._allocation_is_attached(allocation)
-                    or allocation.metadata.id in reused_allocations
+                    or allocation.id in reused_allocations
                 ):
                     raise RuntimeError(
                         "Existing allocation cannot satisfy the exact new member policy"
                     )
-                identifier = allocation.metadata.id
+                identifier = allocation.id
                 reused_allocations.add(identifier)
                 observed[identifier] = snapshot("allocation", allocation)
             else:
@@ -290,12 +279,12 @@ def resources(
                 planned.append(
                     Request.freeze(
                         allocation_key,
-                        requests.create_allocation(
+                        create_allocation_request(
                             manager.project_id,
                             name,
                             network.subnet,
                             public=public,
-                            address=desired_ip,
+                            cidr=(desired_ip or "/32") if public else None,
                         ),
                         references=allocation_reference,
                     )

@@ -2,6 +2,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 from test_ordinary_route_plan import world  # noqa: F401
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy import ordinary_route_command as command
 from nebius_vpngw.deploy.ordinary_route_plan import intent
@@ -29,17 +30,62 @@ def composed(request, monkeypatch):
         isolate_tables=True,
         routing_admission=lambda: {"gateway": "a" * 64},
     )
-    manager = NS(project_id="project", auth_token=None, _get_client=lambda: object())
+    manager = NS(project_id="project", auth_token=None, _get_client=cloud_client)
     discovery.manager = manager
     monkeypatch.setattr(command, "Discovery", lambda *args, **kwargs: discovery)
     deployment = NS(vm_ha=None, gateway_group=NS(name="gateway"))
 
-    def prepare(runtime=False):
+    def prepare(runtime=False, *, selected_policy=None):
+        nonlocal policy
+        if selected_policy is not None:
+            policy = selected_policy
         return command.prepare(
             manager, deployment, {}, ssh_policy=None, runtime_changes=runtime, journal=journal
         )
 
     return state, journal, learned, prepare
+
+
+def test_workstation_recreating_the_same_static_route_gets_a_fresh_key(composed, tmp_path):
+    from nebius_vpngw.deploy.apply_command import CommandJournal
+    from nebius_vpngw.deploy.ordinary_command import inspect
+    from nebius_vpngw.deploy.ordinary_route_policy import Connection, Policy
+
+    state, routes, learned, prepare = composed
+    learned.clear()
+    parent = CommandJournal("project", "gateway", root=tmp_path / "command")
+    static = Connection("vpn", "static", 0, (), ("192.168.1.0/24",), 1)
+
+    def preview(enabled):
+        policy = Policy((static,) if enabled else (), ("10.0.0.0/16",))
+        return inspect(
+            parent,
+            local={"static": enabled},
+            targets={"gateway-0": ("compute", "target")},
+            plans={},
+            attachments=None,
+            attachment_pending=None,
+            artifact_sha256="a" * 64,
+            routes=prepare(selected_policy=policy),
+        )
+
+    for enabled in (True, False, True):
+        command = preview(enabled)
+        assert preview(enabled).approval == command.approval
+        with parent:
+            command.begin()
+        # Restart between recording the intent and issuing its request.
+        resumed = preview(enabled)
+        assert resumed.approval == command.approval
+        with parent:
+            resumed.begin()
+            parent.started("routes")
+            parent.verified("routes", resumed.routes.finish(resumed.approval))
+            parent.complete()
+        assert bool(state.routes) == enabled
+    assert len(state.effects) == 3
+    assert state.effects[0][1] != state.effects[2][1]
+    assert set(routes.inventory()) == set(state.routes)
 
 
 def test_bgp_policy_is_persisted_before_runtime_then_selects_fresh_destinations(composed):
@@ -158,7 +204,7 @@ def test_apply_retains_runtime_summary_policy_but_manual_choice_is_explicit(
 
     state, journal, policy, _plan, read = request.getfixturevalue("world")
     discovery_calls = []
-    manager = NS(project_id="project", auth_token=None, _get_client=lambda: object())
+    manager = NS(project_id="project", auth_token=None, _get_client=cloud_client)
     deployment = NS(vm_ha=None, gateway_group=NS(name="gateway"))
     publication = NS(
         observed={"authority": {"binding": {"policy": {"summarize": True}}}},
