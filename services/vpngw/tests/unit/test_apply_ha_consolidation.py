@@ -240,6 +240,52 @@ def test_ha_dry_run_exposes_only_the_matching_operation_approval(
     assert plan.engine_digest not in structured.stdout
 
 
+@pytest.mark.parametrize(
+    "kind,prior,changed",
+    [
+        ("failed-passive-replacement", "provisioning", True),
+        ("failed-passive-replacement", "migration", True),
+        ("recovery", "apply-convergence", True),
+        ("recovery", "recovery", True),
+        ("migration", "migration", False),
+        ("resume-transaction", "provisioning", False),
+        ("apply-convergence", "apply-convergence", False),
+    ],
+)
+def test_pending_command_cannot_approve_new_ha_operation(kind, prior, changed):
+    planned = cli._VMHAApplyPlanReport(
+        kind=kind,
+        digest="a" * 64,
+        engine_digest="b" * 64,
+        effects=("current",),
+        has_destructive_changes=False,
+        managed_ssh_action=None,
+        managed_credential_action="reuse",
+        authorization_persisted=True,
+        failed_passive_name="gateway-1" if kind == "failed-passive-replacement" else None,
+    )
+    saved = {
+        "kind": prior,
+        "engine_digest": "c" * 64 if changed else planned.engine_digest,
+        "effects": ["retained"],
+    }
+    resumed = planned.resume_report(saved, current_digest="d" * 64)
+    if changed:
+        assert resumed.digest == "d" * 64
+        assert resumed.engine_digest == planned.engine_digest
+        assert resumed.kind == kind
+        assert resumed.effects == ("current",)
+        assert not resumed.authorization_persisted
+        assert resumed.automatic_admission is None
+        assert any(planned.engine_digest in line for line in resumed.operation_review())
+    else:
+        assert resumed.digest == "a" * 64
+        assert resumed.kind == prior
+        assert resumed.effects == ("retained",)
+        assert resumed.authorization_persisted
+    assert saved["effects"] == ["retained"]
+
+
 def test_healthy_ha_still_plans_desired_parity(conversion_files, monkeypatch):
     _, target = conversion_files
     calls = []

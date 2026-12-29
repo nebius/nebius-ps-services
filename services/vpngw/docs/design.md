@@ -16537,6 +16537,12 @@ decide whether to show a disruption digest. Keep the combined approval in
 the next action and the structured result. Neither path may borrow another
 operation's approval.
 
+On a pending command, retain its approved attachment and runtime scope.
+A migration, recovery or passive replacement with a different operation
+kind or engine digest requires the current combined plan or its exact
+operation-specific approval. The parent command's saved report cannot
+replace this plan or grant automatic admission.
+
 Before a new HA provisioning mutation, compare the live observation with
 the saved checkpoint. If no effect is pending and the existing preparation
 and resume checks cannot explain the difference, stop at `reconcile-compute`

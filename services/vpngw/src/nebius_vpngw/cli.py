@@ -5333,6 +5333,21 @@ class _VMHAApplyPlanReport:
             )
         )
 
+    def resume_report(
+        self, saved: dict[str, t.Any], *, current_digest: str
+    ) -> "_VMHAApplyPlanReport":
+        """Keep prior command authority separate from new lifecycle approvals."""
+        if self.kind in {"failed-passive-replacement", "migration", "recovery"} and (
+            self.kind != saved["kind"] or self.engine_digest != saved["engine_digest"]
+        ):
+            return replace(
+                self,
+                digest=current_digest,
+                authorization_persisted=False,
+                automatic_admission=None,
+            )
+        return replace(self, **{**saved, "effects": tuple(saved["effects"])})
+
     def operation_review(self) -> tuple[str, ...]:
         """Show the direct engine approval only for its exact operation."""
         lines: tuple[str, ...]
@@ -10391,6 +10406,7 @@ def _apply_impl(
                 ),
             }
         )
+        current_plan_digest = public_digest
         runtime_approval_resumed = False
         if recovery_record is not None:
             from .deploy.vm_ha_upgrade_recovery import (
@@ -10470,7 +10486,11 @@ def _apply_impl(
                             },
                         ),
                     )
-                if approve_disruption is not None and approve_disruption != public_digest:
+                if (
+                    ha_command is None
+                    and approve_disruption is not None
+                    and approve_disruption != public_digest
+                ):
                     raise RuntimeError(
                         "Disruption approval does not match the interrupted operation"
                     )
@@ -10483,8 +10503,6 @@ def _apply_impl(
                 ),
             )
             public_digest = ha_command.approval
-            if approve_disruption is not None and approve_disruption != public_digest:
-                raise RuntimeError("Disruption approval differs from pending HA command")
             runtime_approval_resumed = True
         if (
             attachment_pending is not None
@@ -10521,10 +10539,11 @@ def _apply_impl(
                 "Resume the original pending apply command before planning HA runtime changes"
             )
         if ha_command is not None:
-            saved_report = ha_command.intent["report"]
-            apply_report = replace(
-                apply_report, **{**saved_report, "effects": tuple(saved_report["effects"])}
+            apply_report = apply_report.resume_report(
+                ha_command.intent["report"], current_digest=current_plan_digest
             )
+            if approve_disruption is not None and approve_disruption != apply_report.digest:
+                raise RuntimeError("Disruption approval differs from pending HA command")
         elif ha_successor is not None or (
             (
                 plan_kind
@@ -10920,7 +10939,7 @@ def _apply_impl(
 
     if sg_apply.changed(attachment_plan) or attachment_pending is not None:
         if apply_report is not None:
-            attachment_approval = apply_report.digest
+            attachment_approval = ha_command.approval if ha_command else apply_report.digest
         elif ordinary_command is not None:
             attachment_approval = ordinary_command.approval
         else:
@@ -11558,7 +11577,7 @@ def _apply_impl(
 
                 initial_bindings["runtime-command-approval"] = json.dumps(
                     bind_command_approval(
-                        apply_report.digest,
+                        ha_command.approval if ha_command else apply_report.digest,
                         _vm_ha_command_approval_scope(
                             apply_report.artifact,
                             local_cfg,

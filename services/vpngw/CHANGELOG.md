@@ -13,6 +13,8 @@ All notable changes to this project are tracked here. This changelog follows
 
 ### Fixed
 
+- Keep a new lifecycle approval separate from the saved command when
+  resuming a deployment after a standby bootstrap timeout.
 - Show the exact migration, recovery or failed passive replacement digest
   in the HA text preview, with a separate disruption digest when required.
 - Resume an interrupted rolling HA transfer when the verified standby has

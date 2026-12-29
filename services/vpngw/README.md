@@ -5795,7 +5795,9 @@ Nebius console. Preview the same command and configuration you intend to execute
 | `Disruption plan digest:` in a Single-VM or operation-specific HA preview | `apply --approve-disruption DIGEST` |
 
 When using an operation-specific HA option, include `--approve-disruption`
-with its printed digest if the text preview lists one. For the combined HA
+with its printed digest if the text preview lists one. A saved provisioning
+approval cannot authorize a new passive replacement. Review the new target
+and digest even when resuming an existing deployment. For the combined HA
 approval, pass only `--approve` with the digest in the next action.
 
 Use the digest for the printed operation and option. HA `--approve` binds the
