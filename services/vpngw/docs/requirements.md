@@ -197,9 +197,13 @@ Replace the four flat failover/failback entry points with the canonical resource
 
 - Root help exposes exactly one `failover` group and one `failback` group in their established workflow position; each group exposes `vm` before `tunnel`, and the old four paths are absent.
 - The `vm` leaves invoke the unchanged planned VM-HA preparation and operator-request paths, including former-owner `Stopped`, candidate allocation ownership, route reconciliation, forwarding, generation, apply-lock, and readiness gates.
+- `prefer tunnel TUNNEL_NAME` changes one forwarding gateway's BGP preference.
+  `prefer tunnel --reset` restores configured roles. Require `--connection NAME`
+  on ambiguous resets. Reject other combinations and Static targets before
+  mutation. REQ-025 owns eligibility, authority and operation status.
 - For BGP the supplied failover name identifies the exclusive path to keep,
   including the configured preferred path. REQ-025 owns selection and proof.
-- The `tunnel` leaves retain the optional tunnel-name argument, `--local-config-file`/`-c`, automatic single-tunnel selection, multi-tunnel diagnostics, and existing tunnel failover/failback execution behavior. Runtime guidance names the new resource-scoped syntax.
+- The `failover tunnel` and `failback tunnel` leaves retain the optional tunnel-name argument, `--local-config-file`/`-c`, automatic single-tunnel selection, multi-tunnel diagnostics, and existing tunnel failover/failback execution behavior. Runtime guidance names the new resource-scoped syntax.
 - One path-aware example registry owns root, group, and leaf help ordering and examples. Recursive tests prove registry/tree parity, deterministic ordering, successful help rendering, nested callback routing, and parse-time zero-effect rejection of removed and incomplete paths.
 - README and the Unreleased changelog provide the exact old-to-new migration mapping and do not imply any compatibility alias.
 
@@ -512,6 +516,10 @@ Prevent unauthorized VM-HA origination and all export of peer-learned routes, ma
 
 #### Acceptance Criteria
 
+- A runtime preference changes local preference and outbound MED within the
+  existing member tier. Preserve all permitted advertisements, owner fencing,
+  disabled exports, filters and other connections. Only an exclusive override
+  can narrow the set of advertising tunnels for this operation family.
 - Every enabled BGP neighbor has exactly one outbound route-map. A peer whose connection policy and current runtime authority both allow origination receives only the normalized `gateway.local_prefixes` with the existing MED tier; every other enabled peer receives an explicit deny-all policy. Disabled tunnels create no neighbor or policy, but a BGP policy with no enabled tunnels still verifies that the live FRR peer set is empty and treats any stale peer as drift.
 - A passive or blocked VM-HA member advertises an empty prefix set to every configured peer while retaining required BGP sessions and learned remote routes during normal operation. If exact deny-all installation cannot be proved at a failure boundary, stopping FRR is the fail-closed fallback until a required reconcile restores the warm sessions. The exact active owner advertises precisely the allowed local prefix set and never re-advertises peer-learned routes.
 - Active enablement verifies exact owner exports while forwarding remains disabled. Passive materialization verifies the current-boot passive guard and disabled forwarding, refreshes the exact firewall, renders deny-all exports, removes table-220 rules/routes and only the broad `169.254.0.0/16` route while preserving peer `/32` routes, verifies postconditions, and writes its receipt last. Before requesting a new agent materialization in the same boot and generation, the controller durably invalidates the prior receipt and accepts only a newly written receipt after routing-lock handoff. Any failure leaves no success receipt and returns authority to `BLOCKED`.
@@ -3287,6 +3295,23 @@ roles. VM ownership failback remains separate from tunnel failback.
   the deadline. A completed unnamed retry must not toggle the selection, even
   if the initial request named the target. Reject named BGP selection unless
   the installed package and running selector support it.
+- Prefer one eligible BGP tunnel on Single-VM or the forwarding HA owner
+  without deployment, service restart, VM transfer, session reset or route
+  withdrawal. Preserve native fallback and return. Admit a named preference
+  only with fresh encrypted health and complete current imports. Reset can
+  use any proven path. Reject changes during an exclusive override. Release
+  restores retained preference, including after automatic release. An unnamed
+  failover excludes the current exclusive or effective preferred path.
+- Preserve preference across same-authority restarts and unchanged apply,
+  independently of v1 selection records. Invalidate after a confirmed boot,
+  owner incarnation or semantic configuration change. Serialize requests,
+  recover interrupted writes within the original deadline and require two
+  fresh proofs before success. An HA preference may use an additional 30
+  seconds only to verify the applied policy. Neither retry nor restart resets
+  this limit. Block conflicting work until verified recovery.
+  Report configured, runtime and exclusive intent separately from actual
+  forwarding. Measure bidirectional packet loss and convergence during live
+  changes. A peer may override MED with its own local policy.
 - Existing failover tunnel/failback tunnel commands resolve the actual owner, reject
   standby targets and require names when ambiguous. Selection survives restart and
   unchanged apply/package refresh; authoritative owner or semantic config change

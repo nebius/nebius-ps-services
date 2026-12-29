@@ -163,7 +163,14 @@ from .deploy.vm_ha_prehost import (
     validate_retained_route_scope,
 )
 from .deploy.vm_manager import PublicAllocationCandidate, VMManager
-from .ha_tunnel_policy import named_bgp_failover
+from .ha_tunnel_policy import (
+    HA_PREFERENCE_VERIFY_SECONDS,
+    PREFERENCE_CAPABILITY,
+    PREFERENCE_VERBS,
+    named_bgp_failover,
+    preference_candidates,
+    preference_connection,
+)
 from .ingress_policy import IngressCapabilityError, IngressPolicyError
 from .nebius_auth import error_chain_has_cli_authentication_failure
 from .nebius_pagination import collect_nebius_pages, nebius_resource_id
@@ -272,6 +279,11 @@ _COMMAND_EXAMPLES: t.Mapping[tuple[str, ...], tuple[str, ...]] = MappingProxyTyp
             "nebius-vpngw access add-operator alice --generate-ssh-key -c gateway.config.yaml",
             "nebius-vpngw access add-operator alice --public-key alice.pub -c gateway.config.yaml",
         ),
+        ("prefer",): ("nebius-vpngw prefer tunnel TUNNEL_NAME -c gateway.config.yaml",),
+        ("prefer", "tunnel"): (
+            "nebius-vpngw prefer tunnel TUNNEL_NAME -c gateway.config.yaml",
+            "nebius-vpngw prefer tunnel --reset --connection NAME -c gateway.config.yaml",
+        ),
         ("failover",): (
             "nebius-vpngw failover vm --local-config-file nebius-vpngw.config.yaml",
             "nebius-vpngw failover tunnel TUNNEL_NAME --local-config-file nebius-vpngw.config.yaml",
@@ -333,6 +345,7 @@ _COMMAND_APPLICABILITY: t.Mapping[str, str] = MappingProxyType(
         "create-from-peer-config": "all",
         "destroy": "all",
         "failover vm": "vm-ha",
+        "prefer tunnel": "bgp-preference",
         "failover tunnel": "tunnel-policy",
         "failback vm": "vm-ha",
         "failback tunnel": "tunnel-policy",
@@ -420,6 +433,8 @@ def _enforce_command_applicability(
 
         raise ArgumentFailure("vm-ha-required")
 
+    if applicability == "bgp-preference" and "bgp" not in modes:
+        raise typer.BadParameter("Tunnel preference requires BGP routing.")
     if command != "add-routes-local":
         return
     if yes and not swap_route_table:
@@ -476,7 +491,7 @@ def _read_vm_ha_route_lifecycle_state(
 _HELP_COMMAND_ORDER = list(dict.fromkeys(path[0] for path in _COMMAND_EXAMPLES))
 _HELP_SUBCOMMAND_ORDER = {
     group: [path[1] for path in _COMMAND_EXAMPLES if len(path) == 2 and path[0] == group]
-    for group in ("failover", "failback", "pair")
+    for group in ("prefer", "failover", "failback", "pair")
 }
 
 
@@ -518,6 +533,14 @@ Run nebius-vpngw COMMAND --help for command-specific guidance and examples.
     epilog=_format_help_examples(_ROOT_HELP_EXAMPLES),
 )
 
+prefer_app = typer.Typer(
+    cls=_WorkflowOrderTyperGroup,
+    pretty_exceptions_show_locals=False,
+    add_completion=False,
+    no_args_is_help=True,
+    help="Change BGP preference while retaining backup advertisements.",
+    epilog=_command_help_epilog("prefer"),
+)
 failover_app = typer.Typer(
     cls=_WorkflowOrderTyperGroup,
     pretty_exceptions_show_locals=False,
@@ -542,6 +565,7 @@ access_app = typer.Typer(
     epilog=_command_help_epilog("access"),
 )
 app.add_typer(access_app, name="access")
+app.add_typer(prefer_app, name="prefer")
 app.add_typer(failover_app, name="failover")
 app.add_typer(failback_app, name="failback")
 
@@ -564,6 +588,7 @@ def _apply_help_command_order() -> None:
     """Sort registered commands to keep help output in a stable workflow order."""
     for command_app, desired in (
         (app, _HELP_COMMAND_ORDER),
+        (prefer_app, _HELP_SUBCOMMAND_ORDER["prefer"]),
         (failover_app, _HELP_SUBCOMMAND_ORDER["failover"]),
         (failback_app, _HELP_SUBCOMMAND_ORDER["failback"]),
     ):
@@ -19390,7 +19415,25 @@ def _render_tunnel_selection_table(
             else "idle",
         )
     console.print(table)
+    queued = state.get("pending_request") or {}
+    if queued.get("verb") in PREFERENCE_VERBS:
+        console.print(f"Preference request {queued['id']} {queued['result']}", markup=False)
     if state.get("authority") is not None:
+        for policy in connection_policies(cfg):
+            if policy.mode != "bgp":
+                continue
+            preferred = state.get("preferences", {}).get(policy.name, "none")
+            override = state.get("selected", {}).get(policy.name, "none")
+            console.print(
+                f"BGP {policy.name} configured {policy.preferred}, runtime {preferred}, exclusive {override}",
+                markup=False,
+            )
+            change = state.get("preference_operation") or {}
+            if change.get("connection") == policy.name:
+                console.print(
+                    f"Preference {change['id']} {change['phase']} ({change['result']})",
+                    markup=False,
+                )
         for line in _bgp_forwarding_lines(cfg, state, ssh):
             console.print(line, markup=False)
 
@@ -20177,6 +20220,16 @@ def _installed_tunnel_capabilities(prefix: list[str]) -> frozenset[str]:
     return frozenset(features)
 
 
+def _tunnel_operation(status: dict, verb: str) -> dict:
+    """Never match a retained selection receipt when polling preference."""
+    if verb in PREFERENCE_VERBS:
+        operation = status.get("preference_operation") or {}
+        if operation.get("verb") != verb:
+            raise RuntimeError("BGP preference operation was superseded")
+        return operation
+    return status.get("operation") or {}
+
+
 def _ordinary_tunnel_command(
     local_cfg: dict, plan: ResolvedDeploymentPlan, verb: str, target: str | None
 ) -> None:
@@ -20186,17 +20239,22 @@ def _ordinary_tunnel_command(
 
     from .ha_tunnel_policy import connection_policies
 
-    candidates = []
+    candidates: list[InstanceResolvedConfig] = []
     for instance in plan.per_instance:
         cfg = yaml.safe_load(instance.config_yaml)
-        policies = [policy for policy in connection_policies(cfg) if policy.eligible]
-        if any(
-            target is None or target in {path.name for path in policy.paths} for policy in policies
+        if verb in PREFERENCE_VERBS:
+            candidates.extend(instance for _ in preference_candidates(cfg, verb, target))
+        elif any(
+            policy.eligible
+            and (target is None or any(path.name == target for path in policy.paths))
+            for policy in connection_policies(cfg)
         ):
             candidates.append(instance)
     if len(candidates) != 1:
         raise RuntimeError(
-            "name one eligible tunnel; gateway selection is unavailable or ambiguous"
+            "name one eligible BGP tunnel or use --reset --connection NAME"
+            if verb in PREFERENCE_VERBS
+            else "name one eligible tunnel; gateway selection is unavailable or ambiguous"
         )
     instance = candidates[0]
     if not instance.external_ip:
@@ -20213,6 +20271,10 @@ def _ordinary_tunnel_command(
         ssh_policy=policy,
         hostname=instance.hostname,
     ) + [f"{username}@{instance.external_ip}"]
+    if verb in PREFERENCE_VERBS and PREFERENCE_CAPABILITY not in _installed_tunnel_capabilities(
+        prefix
+    ):
+        raise RuntimeError("installed gateway lacks BGP preference capability, run apply")
     if named_bgp_failover(yaml.safe_load(instance.config_yaml), verb, target):
         from .agent.vm_ha.tunnels import EXCLUSIVE_BGP_CAPABILITY
 
@@ -20227,45 +20289,55 @@ def _ordinary_tunnel_command(
             }
         ).encode()
     ).decode()
-    result = subprocess.run(
-        prefix
-        + [
-            "sudo /usr/bin/python3 -m nebius_vpngw.agent.main --ordinary-tunnel-request "
-            + shlex.quote(payload)
-        ],
-        capture_output=True,
-        text=True,
-        timeout=15,
-        check=False,
-    )
+    try:
+        result = subprocess.run(
+            prefix
+            + [
+                "sudo /usr/bin/python3 -m nebius_vpngw.agent.main --ordinary-tunnel-request "
+                + shlex.quote(payload)
+            ],
+            capture_output=True,
+            text=True,
+            # Includes guest writer admission and native path checks.
+            timeout=30,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(
+            "ordinary tunnel request outcome is unknown; inspect status for the outstanding operation"
+        ) from None
     if result.returncode:
         raise RuntimeError(
             "ordinary gateway rejected the request; inspect configuration and operation status"
         )
     status = json.loads(result.stdout)
-    operation_id = status["operation"]["id"]
+    operation_id = _tunnel_operation(status, verb)["id"]
     bound = status["authority"]
     deadline = time.monotonic() + 45
     while time.monotonic() < deadline:
-        result = subprocess.run(
-            prefix + ["sudo /usr/bin/python3 -m nebius_vpngw.agent.main --ordinary-tunnel-status"],
-            capture_output=True,
-            text=True,
-            timeout=min(10, max(0.1, deadline - time.monotonic())),
-            check=False,
-        )
+        try:
+            result = subprocess.run(
+                prefix
+                + ["sudo /usr/bin/python3 -m nebius_vpngw.agent.main --ordinary-tunnel-status"],
+                capture_output=True,
+                text=True,
+                timeout=min(10, max(0.1, deadline - time.monotonic())),
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            continue
         if time.monotonic() >= deadline:
             break
         if result.returncode == 0:
             status = json.loads(result.stdout)
-            operation = status.get("operation") or {}
+            operation = _tunnel_operation(status, verb)
             if status.get("authority") != bound or operation.get("id") != operation_id:
                 raise RuntimeError(
                     "ordinary tunnel operation authority changed or operation superseded"
                 )
             if operation.get("phase") == "succeeded":
                 print(f"[green]Tunnel {verb} verified[/green] ({operation_id})")
-                if verb == "failback":
+                if verb in {"failback", *PREFERENCE_VERBS}:
                     for line in _bgp_forwarding_lines(
                         yaml.safe_load(instance.config_yaml),
                         status,
@@ -20331,6 +20403,13 @@ def _ha_tunnel_command(config_path: Path, verb: str, target: str | None) -> None
                 inspected.ssh_context, hostname=member.name, target=inspected.targets[member.name]
             )
             installed = _installed_tunnel_capabilities(prefix)
+            if verb in PREFERENCE_VERBS and (
+                PREFERENCE_CAPABILITY not in installed
+                or PREFERENCE_CAPABILITY not in record["controller_capabilities"]
+            ):
+                raise RuntimeError(
+                    "both HA members need installed and running BGP preference support"
+                )
             exclusive_supported &= (
                 EXCLUSIVE_BGP_CAPABILITY in installed
                 and EXCLUSIVE_BGP_CAPABILITY in record["controller_capabilities"]
@@ -20350,7 +20429,9 @@ def _ha_tunnel_command(config_path: Path, verb: str, target: str | None) -> None
             if i.vm_ha_node is not None and i.vm_ha_node.node_id == owner.node_id
         )
         cfg = yaml.safe_load(owner_config.config_yaml)
-        if target is not None and target not in {
+        if verb in PREFERENCE_VERBS:
+            preference_connection(cfg, verb, target)
+        elif target is not None and target not in {
             tunnel["name"] for connection in cfg["connections"] for tunnel in connection["tunnels"]
         }:
             raise ValueError("tunnel target is not on the current owner VM")
@@ -20396,6 +20477,8 @@ def _ha_tunnel_command(config_path: Path, verb: str, target: str | None) -> None
             )
         operation_id = json.loads(response.stdout)["operation_id"]
         deadline = time.monotonic() + 45
+        if verb in PREFERENCE_VERBS:
+            deadline += HA_PREFERENCE_VERIFY_SECONDS
         while time.monotonic() < deadline:
             try:
                 response = subprocess.run(
@@ -20403,11 +20486,13 @@ def _ha_tunnel_command(config_path: Path, verb: str, target: str | None) -> None
                     + ["sudo /usr/bin/python3 -m nebius_vpngw.agent.main --vm-ha-tunnel-status"],
                     capture_output=True,
                     text=True,
-                    timeout=10,
+                    timeout=min(10, max(0.1, deadline - time.monotonic())),
                     check=False,
                 )
             except subprocess.TimeoutExpired:
                 continue  # The durable request/operation remains outstanding.
+            if time.monotonic() >= deadline:
+                break
             if response.returncode == 0:
                 status = json.loads(response.stdout)
                 queued = status.get("pending_request")
@@ -20420,12 +20505,12 @@ def _ha_tunnel_command(config_path: Path, verb: str, target: str | None) -> None
                     continue
                 if status.get("schema") != SCHEMA or status.get("authority") != authority:
                     raise RuntimeError("HA tunnel operation authority changed")
-                operation = status.get("operation") or {}
+                operation = _tunnel_operation(status, verb)
                 if operation.get("id") != operation_id:
                     raise RuntimeError("HA tunnel operation was superseded")
                 if operation.get("phase") == "succeeded":
                     print(f"[green]Tunnel {verb} verified[/green] ({operation_id})")
-                    if verb == "failback":
+                    if verb in {"failback", *PREFERENCE_VERBS}:
                         for line in _bgp_forwarding_lines(
                             cfg, status, prefix, operation.get("connection")
                         ):
@@ -20439,6 +20524,47 @@ def _ha_tunnel_command(config_path: Path, verb: str, target: str | None) -> None
         raise RuntimeError(
             f"HA tunnel operation {operation_id} remains outstanding; timeout did not cancel it"
         )
+
+
+@prefer_app.command(name="tunnel", epilog=_command_help_epilog("prefer", "tunnel"))
+def tunnel_prefer(
+    tunnel_name: str | None = typer.Argument(None, help="Eligible BGP tunnel to prefer."),
+    reset: bool = typer.Option(False, "--reset", help="Restore configured BGP preference."),
+    connection: str | None = typer.Option(
+        None, "--connection", help="Select a connection for --reset. Required if ambiguous."
+    ),
+    local_config_file: Path = typer.Option(
+        None, "--local-config-file", "-c", help="Path to local config file"
+    ),
+) -> None:
+    """Prefer a BGP path on the forwarding gateway and keep eligible backups advertised.
+
+    The peer may choose a different return path. Coordinate both ends for
+    symmetric routing. Use failover tunnel for an exclusive drain. Release an
+    override with failback tunnel before changing or resetting preference.
+    """
+    if reset == (tunnel_name is not None) or (connection is not None and not reset):
+        raise typer.BadParameter("Use a tunnel name or --reset [--connection NAME].")
+    verb, target = ("reset", connection) if reset else ("prefer", tunnel_name)
+    try:
+        path = _resolve_local_config(
+            local_config_file, create_if_missing=False, exit_after_create=False
+        )
+        if not path:
+            raise typer.Exit(code=1)
+        cfg = load_local_config(path)
+        plan = merge_with_peer_configs(cfg, [])
+        _enforce_command_applicability("prefer tunnel", plan, cfg)
+        _require_idle_gateway_bindings(cfg, plan)
+        if plan.vm_ha is not None:
+            _ha_tunnel_command(path, verb, target)
+        else:
+            _ordinary_tunnel_command(cfg, plan, verb, target)
+    except typer.Exit:
+        raise
+    except Exception as error:
+        typer.echo(f"Tunnel preference failed: {error}", err=True)
+        raise typer.Exit(code=1) from error
 
 
 @failover_app.command(

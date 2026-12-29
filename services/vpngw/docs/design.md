@@ -631,11 +631,11 @@ Define one immutable mapping from every public command name to one or more pract
 
 #### Validation Plan
 
-Render root help and all 18 public command help pages with a fixed terminal width; require `Usage`, `Examples`, command-specific invocation text, exact operational aliases, equivalent long/short parsing, and parse-time rejection of root or positional-command `-c`; retain focused option/help and command-order tests; then run Ruff, mypy, full unit and isolated integration suites, Markdown lint, security review, and diff checks.
+Render root help and every public command help page with a fixed terminal width. Require `Usage`, `Examples`, command-specific invocation text, exact operational aliases, equivalent long/short parsing, and parse-time rejection of root or positional-command `-c`. Retain focused option/help and command-order tests. Run Ruff, mypy, full unit and isolated integration suites, Markdown lint, security review, and diff checks.
 
 #### Test Plan
 
-Render root help and all 18 public command help pages with a fixed terminal width; require `Usage`, `Examples`, command-specific invocation text, exact operational aliases, equivalent long/short parsing, and parse-time rejection of root or positional-command `-c`; retain focused option/help and command-order tests; then run Ruff, mypy, full unit and isolated integration suites, Markdown lint, security review, and diff checks.
+Render root help and every public command help page with a fixed terminal width. Require `Usage`, `Examples`, command-specific invocation text, exact operational aliases, equivalent long/short parsing, and parse-time rejection of root or positional-command `-c`. Retain focused option/help and command-order tests. Run Ruff, mypy, full unit and isolated integration suites, Markdown lint, security review, and diff checks.
 
 #### Evaluation Plan
 
@@ -692,12 +692,22 @@ Register dedicated Typer subapplications for `failover` and `failback`, each con
 
 #### Implementation Boundaries
 
+A dedicated `prefer` group accepts only `tunnel NAME` or
+`tunnel --reset [--connection NAME]` with the same local configuration option.
+Reject ambiguous resets, invalid combinations and non-BGP targets. Check
+installed and running capability before admission. FEAT-023 owns execution.
+
 The explicit BGP failover target is the path to keep. Route selection
 belongs to FEAT-023 on both gateway topologies. Omitting the name retains
 alternative selection. Static failover and both failback commands retain their
 existing meaning.
 
-`cli.py` changes only command registration, help metadata, ordering, examples, and diagnostics that print an invocation. Existing callback bodies remain the canonical owners of configuration loading, tunnel selection, VM-HA planning, SSH, cloud, agent requests, prompts, and effects. The public parser accepts only `failover vm`, `failback vm`, `failover tunnel [TUNNEL_NAME]`, and `failback tunnel [TUNNEL_NAME]`; it has no aliases for the removed flat paths. Unit and integration tests recursively inspect the rendered Click tree and exercise nested routing plus parse-time rejection before mocked effect boundaries. README and the Unreleased changelog own the migration guidance; released history remains unchanged.
+The CLI handles command registration, parsing, help and dispatch. The
+failover and failback groups accept only `failover vm`, `failback vm`,
+`failover tunnel [TUNNEL_NAME]` and `failback tunnel [TUNNEL_NAME]`.
+The removed flat paths have no aliases. Unit and integration tests inspect
+the rendered Click tree and exercise nested routing and rejection before
+remote effects. The README and Unreleased changelog describe migration.
 
 #### Test-First Success Criteria
 
@@ -1093,6 +1103,12 @@ No independent verification evidence was recorded before migration.
 Migrated from a validated Task Implementer design record.
 
 #### Design Details
+
+Runtime preference reuses the existing import and export route maps. Assign
+local preference 200 to the chosen path and 100 to alternatives. Send MED 0
+and 100 respectively, adding 1000 on a serving configured-passive HA member.
+Keep export permission and exclusive selection independent of this ranking.
+A standby still denies all exports.
 
 Accepted release amendment: introduce explicit ORIGINATING authority, separate
 from PASSIVE and ACTIVE. The controller checks exact owner incarnation/allocation,
@@ -4729,8 +4745,7 @@ false status, and the focused and repository quality gates pass.
   its first effect, and a failed post-write refresh stops later effects and
   prevents completion.
 - A source-level AST guard rejects collection calls outside the collector, and
-  a command-tree assertion binds all 16 public command leaves covered by the
-  pagination audit.
+  a command-tree test covers every public leaf, including `prefer tunnel`.
 
 #### Verification Evidence
 
@@ -6693,6 +6708,33 @@ pre-amendment baseline and is not verification of this release change.
 
 #### Design Details
 
+For #334 the same writer manages an independent, checksummed
+`tunnel-preference.json` beside the unchanged v1 selection record. Bind the
+committed map and one transaction to the exact authority. An absent file
+means configured roles. Project desired preference during activation and
+verification, the committed value during restoration, and no stale intent
+under a new authority. Unknown authority defers progress. The existing
+rearm and ordinary locks cover mailbox handoff, idempotent requests, writer
+exclusion and apply quiescence. Read the mailbox before either record and
+poll the requested kind and ID under that authority.
+
+Persist intent before a synchronous FRR update and soft refresh scoped to
+that connection. Recheck unchanged requests without reloading. Require two
+consecutive observations of installed route maps, exact advertisements and
+MEDs, and encrypted kernel forwarding over received routes. A set requires
+the named path. Reset and recovery may use an available healthy alternative.
+Keep the mutation deadline at 29 seconds from admission, capped by the
+original 30-second mailbox expiry on HA. Two fresh HA observations can span
+multiple controller passes. Once activation completes, HA can use another
+30 seconds for verification alone, measured from that fixed cutoff. The
+CLI polls for up to 75 seconds after submission on HA and 45 on Single-VM.
+Retry and restart never move either gateway deadline. If verification
+expires, restore and verify previous intent before admitting another writer.
+Never count a restore as request success. Failover takes precedence over
+preference and does not overwrite it. Release restores the saved preference. Native BGP
+still handles path loss and return. Status reports intent and observed paths
+separately because remote policy can override MED.
+
 At the HA tunnel adapter's pure snapshot-read boundary, convert retryable or
 ambiguous cloud-read exceptions into a private deferred-observation signal. Catch
 that signal only at the enclosing tunnel pass, after writer-lock cleanup. It must
@@ -6993,6 +7035,45 @@ probing without changing backup workload routes remains a required gate.
   probes, operational persistence, upgrades and remaining qualification.
 
 #### Verification Evidence
+
+For #334 the candidate passed 10,937 unit and portable integration tests,
+six packaging tests and 43 selected native Linux cases. A paired deployment
+used a Single-VM gateway and two HA members. Additional isolated IPsec and
+BGP peers provided two usable paths per forwarding gateway. All 278 Python
+files on each gateway matched the wheel. Each measurement began two seconds
+before invoking the CLI and ended three seconds after it returned. The
+series includes time between commands. Convergence runs from the invocation
+to the first sustained match of kernel path, local preference and advertised
+MED. It includes CLI preflight and is distinct from packet interruption.
+
+| Serving gateway | Commands | Path change time | UDP delivered A to B / B to A | TCP echoes A to B / B to A |
+| --- | ---: | --- | ---: | ---: |
+| HA configured-passive | 5 | 54.9–61.0 s | 2,268 / 2,268 | 2,267 / 2,266 |
+| HA configured-active, repeat trial | 2 | 58.3–99.8 s | 1,125 / 1,126 | 1,124 / 1,125 |
+| Single-VM | 5 | 6.8–9.2 s | 650 / 649 | 649 / 648 |
+
+The five-command series set the alternate, repeated it, set the primary,
+set the alternate again and reset. The two-command series set the alternate
+and reset. All sent probes arrived, ping sequences were contiguous and
+established TCP sessions stayed open. Outbound BGP captures showed no
+withdrawals. Peer counters, IPsec associations, service identities, cloud
+routes and VM ownership stayed stable. The serving secondary retained
+MEDs 1000 and 1100. Repetition left the FRR file unchanged.
+
+The first configured-active run delivered all 951 UDP probes in each
+direction, but one sender paused for 2.6 seconds before reset took effect.
+The repeat trial above maintained the 0.2-second probe cadence. Two subnet
+read timeouts preceded the 99.8-second result. An earlier build restored
+the old policy when its second HA observation missed the mutation cutoff.
+The bounded observation allowance resolved that case on both HA owners.
+
+Separate trials verified native fallback and return after losing an
+external BGP peer, exclusive selection and release, and retirement of
+saved intent after a VM transfer. An upgrade disrupted one direction for
+73 seconds. During asymmetric forwarding, new TCP replies reached the
+return gateway only after the test firewall permitted the private server
+and reply port. An adjacent port still timed out. These trials do not
+establish a latency floor or uninterrupted service on other networks.
 
 For #333, 10,868 unit and integration checks and 31 native Linux cases
 passed. The native cases exercised Single-VM and HA selection on two

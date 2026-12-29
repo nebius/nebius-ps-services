@@ -41,6 +41,7 @@ from ..strongswan_renderer import (
 from ..vm_ha_checkpoint import controller_checkpoint_from_dict
 from ..vm_ha_controller import ActionKind, ControllerAction, ControllerSnapshot, DataPlaneMode
 from . import kernel_teardown
+from . import tunnel_preference as preference
 from .diagnostics import diagnostic
 from .diagnostics import scope as diagnostic_scope
 from .runtime import (
@@ -310,6 +311,9 @@ def tunnel_operation_pending(cfg: dict[str, Any], state_dir: Path) -> bool:
     if context is None:
         return False
     state, authority = context
+    record = preference.read_preference(state_dir)
+    if record["authority"] == asdict(authority) and preference.pending(record):
+        return True
     operation = state["operation"]
     return (
         state["authority"] == asdict(authority)
@@ -323,7 +327,7 @@ def load_effective_config(cfg: dict[str, Any], state_dir: Path) -> dict[str, Any
     if context is None:
         return cfg
     state, authority = context
-    return effective_config(cfg, state, authority)
+    return effective_config(cfg, state, authority, state_dir)
 
 
 def reconcile_inactive_static(
@@ -786,6 +790,21 @@ class NativeTunnelEffects(Generic[AuthorityT]):
             if not self.revalidate(authority):
                 raise RuntimeError("HA tunnel authority changed")
             state = read_state(self.state_dir / STATE_NAME)
+            record = preference.read_preference(self.state_dir)
+            if record["authority"] == asdict(authority) and preference.pending(record):
+                op = record["operation"]
+                if state["authority"] != record["authority"] or op["phase"] not in {
+                    "activate",
+                    "restore",
+                }:
+                    raise RuntimeError("invalid BGP preference activation")
+                self.effect_deadline = (
+                    self.clock() + 10 if op["phase"] == "restore" else op["deadline"]
+                )
+                if self.effect_deadline <= self.clock():
+                    raise RuntimeError("BGP preference expired before policy write")
+                yield
+                return
             self.effect_deadline = state["operation"]["deadline"]
             policy = next(
                 p
@@ -933,7 +952,9 @@ class NativeTunnelEffects(Generic[AuthorityT]):
             return Health.UNKNOWN
 
     def _effective(self, authority: AuthorityT) -> dict[str, Any]:
-        return effective_config(self.cfg, read_state(self.state_dir / STATE_NAME), authority)
+        return effective_config(
+            self.cfg, read_state(self.state_dir / STATE_NAME), authority, self.state_dir
+        )
 
     def _write_swan_config(self, cfg: dict[str, Any]) -> None:
         rendered: dict[Path, str | None] = {}
@@ -1144,6 +1165,8 @@ class NativeTunnelEffects(Generic[AuthorityT]):
                     raise RuntimeError("HA BGP policy was not rendered")
                 if not self.active(authority):
                     raise RuntimeError("BGP tunnel authority changed before policy write")
+                if self.effect_deadline is not None and self.clock() >= self.effect_deadline:
+                    raise RuntimeError("BGP policy write deadline expired")
                 # Apply grants group-write access to this installed inode, not
                 # directory-create or ownership-changing capabilities. Preserve
                 # that boundary. Durable operation intent and writer exclusion
@@ -1269,7 +1292,34 @@ class NativeTunnelEffects(Generic[AuthorityT]):
             state = read_state(self.state_dir / STATE_NAME)
             operation = state["operation"]
             installed_policy = None
+            required_path = None
+            record = preference.read_preference(self.state_dir)
             if (
+                record["authority"] == state["authority"]
+                and preference.pending(record)
+                and record["operation"]["connection"] == policy.name
+            ):
+                if (
+                    target is not None
+                    or policy.name in state["selected"]
+                    or not policy.destinations
+                ):
+                    return Health.UNKNOWN
+                if record["operation"]["phase"] not in preference.RESTORING:
+                    required_path = record["operation"]["target"]
+                installed_policy = self._expected_route_policy(policy, state)
+                if self._running_route_policy(policy) != installed_policy:
+                    return Health.DOWN
+                # A crash can leave the persisted FRR file truncated even if
+                # the daemon still has the right maps in memory.
+                if (
+                    PeerRoutePolicy.parse(
+                        FRR_CONF.read_text(), frozenset(p.peer for p in policy.paths)
+                    )
+                    != installed_policy
+                ):
+                    return Health.DOWN
+            elif (
                 operation is not None
                 and operation["connection"] == policy.name
                 and operation["requested_verb"] in {"failover", "failback"}
@@ -1329,7 +1379,11 @@ class NativeTunnelEffects(Generic[AuthorityT]):
             received_by_peer: dict[str, dict[str, Health]] = {}
             for prefix in policy.destinations:
                 selected = forwarding[prefix]
-                if selected is None or selected not in available:
+                if (
+                    selected is None
+                    or selected not in available
+                    or (required_path is not None and selected.name != required_path)
+                ):
                     return Health.DOWN
                 if selected.peer not in received_by_peer:
                     received = json.loads(
@@ -1380,14 +1434,16 @@ class NativeTunnelEffects(Generic[AuthorityT]):
                     # Adjacent routes can lag a policy change; never certify them.
                     return Health.UNKNOWN
             return Health.HEALTHY
-        except (RuntimeError, ValueError, TypeError, KeyError):
+        except (OSError, RuntimeError, ValueError, TypeError, KeyError):
             return Health.UNKNOWN
 
     def _expected_route_policy(self, policy: ConnectionPolicy, state: dict) -> PeerRoutePolicy:
         """Render the intended FRR policy for this connection's peers."""
         if state["authority"] is None:
             raise RuntimeError("BGP policy intent is unbound")
-        effective = effective_config(self.cfg, state, _authority(state["authority"]))
+        effective = effective_config(
+            self.cfg, state, _authority(state["authority"]), self.state_dir
+        )
         rendered: dict[Path, str | None] = {}
         with contextlib.redirect_stdout(io.StringIO()):
             # The same rendering as activation, without writing or reloading.
@@ -1883,7 +1939,10 @@ class ControllerTunnelRuntime:
         request = read_request(self.state_dir)
         if request is None or request["result"] != "outstanding":
             return
-        operation = selector.state["operation"]
+        from ...ha_tunnel_policy import PREFERENCE_VERBS
+
+        is_preference = request["verb"] in PREFERENCE_VERBS
+        operation = (selector.preference.record if is_preference else selector.state)["operation"]
         if operation is not None and operation["id"] == request["id"]:
             (self.state_dir / REQUEST_NAME).unlink()
             return
@@ -1901,10 +1960,15 @@ class ControllerTunnelRuntime:
                     authority,
                     self.clock(),
                     operation_id=request["id"],
+                    deadline=request["expires"] if is_preference else None,
                 )
             except (ValueError, RuntimeError):
                 request["result"] = "request-rejected"
             else:
+                if is_preference:
+                    persisted = preference.read_preference(self.state_dir)["operation"]
+                    if not persisted or persisted["id"] != request["id"]:
+                        raise RuntimeError("BGP request has not been checkpointed")
                 (self.state_dir / REQUEST_NAME).unlink()
                 return
         write_request(self.state_dir, request)
@@ -1992,10 +2056,13 @@ class ControllerTunnelRuntime:
                     snapshot is not None
                     and snapshot.cloud.authoritative
                     and snapshot.cloud.observed_owner_node_id not in {None, snapshot.local_node_id}
-                    and selector._pending()
                 ):
-                    selector.state["operation"].update(phase="failed", result="authority-changed")
-                    selector._save()
+                    selector.preference.retire()
+                    if selector._pending():
+                        selector.state["operation"].update(
+                            phase="failed", result="authority-changed"
+                        )
+                        selector._save()
                 return
             if self.restart_pending:
                 if selector.state["episode"] is not None:
@@ -2007,7 +2074,7 @@ class ControllerTunnelRuntime:
                 selector.bgp_confirmation_gap = previous_gap
                 selector.tick(authority, self.clock())
                 self.bgp_confirmation_gap = selector.bgp_confirmation_gap
-            effective = effective_config(self.cfg, selector.state, authority)
+            effective = effective_config(self.cfg, selector.state, authority, self.state_dir)
             # Export expectations follow exactly the rendered operational policy.
             exports = dict(self.base_exports)
             for connection in effective["connections"]:

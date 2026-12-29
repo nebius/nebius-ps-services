@@ -18,7 +18,8 @@ from pathlib import Path
 from time import monotonic
 from typing import Any, Generic, Protocol, TypeVar, cast
 
-from ...ha_tunnel_policy import ConnectionPolicy, connection_policies, selections
+from ...ha_tunnel_policy import PREFERENCE_VERBS, ConnectionPolicy, connection_policies, selections
+from . import tunnel_preference as preference
 from .diagnostics import diagnostic
 from .models import canonical_json
 from .store import CorruptStateError, _envelope, _unwrap, atomic_write_json
@@ -134,6 +135,8 @@ def require_tunnel_quiescent(state_dir: Path) -> None:
     request = read_request(state_dir)
     if request is not None and request["result"] == "outstanding":
         raise RuntimeError("HA tunnel request is outstanding; wait for controller convergence")
+    if preference.pending(preference.read_preference(state_dir)):
+        raise RuntimeError("BGP preference is outstanding, wait for controller convergence")
     operation = read_state(state_dir / STATE_NAME)["operation"]
     if operation is not None and operation["phase"] not in {"failed", "succeeded"}:
         raise RuntimeError("HA tunnel operation is outstanding; wait for controller convergence")
@@ -231,10 +234,17 @@ def read_state(path: Path) -> dict[str, Any]:
 
 
 def effective_config(
-    cfg: dict[str, Any], state: dict[str, Any], authority: TunnelAuthority
+    cfg: dict[str, Any],
+    state: dict[str, Any],
+    authority: TunnelAuthority,
+    directory: Path | None = None,
 ) -> dict[str, Any]:
     """Do not carry a selection across semantic config or ownership changes."""
     effective = dict(cfg)
+    if directory is not None:
+        effective["_bgp_preferences"] = preference.preferences(
+            cfg, preference.read_preference(directory), authority
+        )
     effective["_ha_tunnel_selections"] = (
         dict(state["selected"]) if state["authority"] == asdict(authority) else {}
     )
@@ -311,6 +321,7 @@ class TunnelController(Generic[AuthorityT]):
         self.path = path
         self.effects: TunnelEffects[AuthorityT] = effects
         self.state = read_state(path)
+        self.preference = preference.PreferenceWriter(path.parent)
         self.bgp_confirmation_gap = False
         self.after_persist = after_persist
         self.preferred_probe: Callable[[ConnectionPolicy, str, AuthorityT], Health] | None = (
@@ -333,6 +344,7 @@ class TunnelController(Generic[AuthorityT]):
         self.after_persist()
 
     def bind(self, authority: AuthorityT) -> None:
+        self.preference.bind(self.cfg, authority)
         previous = self.state["authority"]
         if previous == asdict(authority):
             return
@@ -451,12 +463,27 @@ class TunnelController(Generic[AuthorityT]):
         now: float,
         *,
         operation_id: str | None = None,
+        deadline: float | None = None,
     ) -> str:
-        if verb not in {"failover", "failback"}:
+        if verb not in {"failover", "failback", *PREFERENCE_VERBS}:
             raise ValueError("unknown tunnel operation")
         if not self.effects.revalidate(authority):
             raise RuntimeError("HA tunnel authority is not current")
         self.bind(authority)
+        if verb in PREFERENCE_VERBS and not self._pending():
+            return self.preference.request(
+                self.cfg,
+                self.state["selected"],
+                verb,
+                target,
+                authority,
+                self.effects,
+                now,
+                operation_id,
+                deadline,
+            )
+        if preference.pending(self.preference.record):
+            raise RuntimeError("another BGP preference operation is outstanding")
         pending = self.state["operation"]
         if self._pending():
             if pending["requested_verb"] == verb and accept_pending_target(
@@ -477,7 +504,8 @@ class TunnelController(Generic[AuthorityT]):
             and self.state["selected"].get(pending["connection"]) == pending["target"]
         ):
             return str(pending["id"])
-        candidates = _request_targets(self.policies.values(), verb, target, self.state["selected"])
+        current = self.preference.record["committed"] | self.state["selected"]
+        candidates = _request_targets(self.policies.values(), verb, target, current)
         if len(candidates) != 1:
             raise ValueError(
                 "name one eligible tunnel on the current owner; selection is unavailable or ambiguous"
@@ -581,7 +609,9 @@ class TunnelController(Generic[AuthorityT]):
             "verb": verb,
             "requested_verb": verb,
             "requested_target": requested_target,
-            "previous": self.state["selected"].get(policy.name, policy.preferred),
+            "previous": self.state["selected"].get(
+                policy.name, self.preference.record["committed"].get(policy.name, policy.preferred)
+            ),
             "phase": "verify-unchanged"
             if unchanged
             else "suspend"
@@ -608,6 +638,21 @@ class TunnelController(Generic[AuthorityT]):
                 self.static_recovery_observations.clear()
             return
         self.bind(authority)
+        if preference.pending(self.preference.record):
+            if self._pending():
+                raise CorruptStateError("concurrent tunnel operations")
+            operation = self.preference.record["operation"]
+            if operation["connection"] in self.state["selected"]:
+                raise CorruptStateError("preference conflicts with an exclusive override")
+            self.preference.advance(
+                self.policies[operation["connection"]],
+                authority,
+                self.effects,
+                now + (self.monotonic() - tick_started_at),
+                self.bgp_confirmation_gap,
+            )
+            self.bgp_confirmation_gap = False
+            return
         if self.bgp_confirmation_gap:
             self.discard_bgp_confirmations()
             self.bgp_confirmation_gap = False

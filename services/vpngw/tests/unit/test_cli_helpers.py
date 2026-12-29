@@ -259,6 +259,7 @@ EXPECTED_ROOT_COMMANDS = (
     "support-bundle",
     "pair",
     "access",
+    "prefer",
     "failover",
     "failback",
     "add-routes-local",
@@ -281,6 +282,8 @@ EXPECTED_PUBLIC_COMMAND_PATHS = (
     ("pair", "status"),
     ("access",),
     ("access", "add-operator"),
+    ("prefer",),
+    ("prefer", "tunnel"),
     ("failover",),
     ("failover", "vm"),
     ("failover", "tunnel"),
@@ -3184,7 +3187,7 @@ def test_cli_help_command_order() -> None:
     assert [_registered_command_name(command) for command in app.registered_commands] == [
         name
         for name in EXPECTED_ROOT_COMMANDS
-        if name not in {"access", "failover", "failback", "pair"}
+        if name not in {"access", "prefer", "failover", "failback", "pair"}
     ]
     for group_name in ("failover", "failback"):
         group = click_app.commands[group_name]

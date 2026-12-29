@@ -28,6 +28,7 @@ from nebius_vpngw.nebius.vpc import (
 from nebius_vpngw.schema import VMHARuntimeBinding
 from nebius_vpngw.vm_ha_diagnostics import encode_not_ready, readiness_reasons
 
+from ..ha_tunnel_policy import PREFERENCE_CAPABILITY
 from . import underlay
 from .firewall_manager import update_firewall_from_config
 from .frr_renderer import FRRRenderer
@@ -2635,6 +2636,7 @@ class VMHAControllerRuntime:
                 "independent-heartbeat-v6",
                 "connection-tunnel-selection-v1",
                 EXCLUSIVE_BGP_CAPABILITY,
+                PREFERENCE_CAPABILITY,
                 _VM_HA_MTLS_ROTATION_QUIESCENCE_CAPABILITY,
                 LIVE_PEER_REPLACEMENT_CAPABILITY,
                 STANDBY_REPLACEMENT_INHIBITION_CAPABILITY,
@@ -3620,6 +3622,7 @@ def _blocked_vm_ha_status(
             "independent-heartbeat-v6",
             "connection-tunnel-selection-v1",
             EXCLUSIVE_BGP_CAPABILITY,
+            PREFERENCE_CAPABILITY,
             _VM_HA_MTLS_ROTATION_QUIESCENCE_CAPABILITY,
             LIVE_PEER_REPLACEMENT_CAPABILITY,
             STANDBY_REPLACEMENT_INHIBITION_CAPABILITY,
@@ -6204,6 +6207,7 @@ def main() -> None:
                         "bounded-ha-activation-v1",
                         "connection-tunnel-selection-v1",
                         EXCLUSIVE_BGP_CAPABILITY,
+                        PREFERENCE_CAPABILITY,
                         "ordinary-apply-v1",
                         "managed-peer-ingress-v2",
                         "ipsec-replay-window-v1",

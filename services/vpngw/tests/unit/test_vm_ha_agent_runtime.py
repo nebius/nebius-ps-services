@@ -524,6 +524,7 @@ def test_controller_status_proves_processed_quiescent_mtls_inhibition(tmp_path: 
         "independent-heartbeat-v6",
         "connection-tunnel-selection-v1",
         "exclusive-bgp-selection-v1",
+        "bgp-tunnel-preference-v1",
         "vm-ha-mtls-rotation-quiescence-v1",
         "vm-ha-live-peer-replacement-v5",
         "vm-ha-standby-replacement-inhibition-v2",

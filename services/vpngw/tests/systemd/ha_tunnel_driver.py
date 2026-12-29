@@ -379,7 +379,7 @@ def main() -> None:
     target = sys.argv[3]
     prior_operation = selector.state["operation"]
     prior_id = prior_operation["id"] if prior_operation else None
-    if command in {"failover", "failback"}:
+    if command in {"failover", "failback", "prefer", "reset"}:
         selector.request(command, target, authority, time.time())
     deadline = time.monotonic() + 35
     while time.monotonic() < deadline:
@@ -387,7 +387,9 @@ def main() -> None:
         # every native effect boundary, without mocking observations or routing.
         selector = TunnelController(cfg, state_dir / "tunnel-selection.json", effects)
         selector.tick(authority, time.time())
-        operation = selector.state["operation"]
+        operation = (
+            selector.preference.record if command in {"prefer", "reset"} else selector.state
+        )["operation"]
         if (
             operation
             and operation["phase"] in {"succeeded", "failed"}
