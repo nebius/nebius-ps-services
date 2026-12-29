@@ -662,7 +662,7 @@ No independent verification evidence was recorded before migration.
 <!-- /FEATURE: FEAT-005 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-006 reqs=REQ-005,REQ-006,TI-REQ-009,TI-REQ-011 status=ready delivery=implemented priority=P1 version=1 -->
+<!-- FEATURE: FEAT-006 reqs=REQ-005,REQ-006,TI-REQ-009,TI-REQ-011 status=ready delivery=implemented priority=P1 version=2 -->
 ### FEAT-006: Resource-scoped failover and failback command groups
 
 #### Requirements Covered
@@ -691,6 +691,11 @@ Register dedicated Typer subapplications for `failover` and `failback`, each con
 - A single callback with a manually parsed resource argument was rejected because Typer subapplications provide native per-resource help, validation, and completion without duplicating dispatch logic.
 
 #### Implementation Boundaries
+
+The explicit BGP failover target is the path to keep. Route selection
+belongs to FEAT-023 on both gateway topologies. Omitting the name retains
+alternative selection. Static failover and both failback commands retain their
+existing meaning.
 
 `cli.py` changes only command registration, help metadata, ordering, examples, and diagnostics that print an invocation. Existing callback bodies remain the canonical owners of configuration loading, tunnel selection, VM-HA planning, SSH, cloud, agent requests, prompts, and effects. The public parser accepts only `failover vm`, `failback vm`, `failover tunnel [TUNNEL_NAME]`, and `failback tunnel [TUNNEL_NAME]`; it has no aliases for the removed flat paths. Unit and integration tests recursively inspect the rendered Click tree and exercise nested routing plus parse-time rejection before mocked effect boundaries. README and the Unreleased changelog own the migration guidance; released history remains unchanged.
 
@@ -6670,7 +6675,7 @@ or uninterrupted-traffic claim is made.
 
 <!-- /FEATURE: FEAT-022 -->
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-023 reqs=REQ-025,REQ-012 status=ready delivery=implemented priority=P0 version=42 -->
+<!-- FEATURE: FEAT-023 reqs=REQ-025,REQ-012 status=ready delivery=implemented priority=P0 version=43 -->
 ### FEAT-023: Controller-owned connection tunnel policy
 
 #### Requirements Covered
@@ -6743,6 +6748,30 @@ advertised coverage, and connection-level export policy. Before exclusive BGP
 failover, verify target health and complete received destination coverage.
 A warm peer with no required imports cannot trigger exclusive selection.
 
+Treat an explicit BGP failover name as the exclusive traffic target even
+when it is already preferred. Only an existing override for that exact target
+qualifies for read-only verification. Keep a single selector and the existing
+operation and selection records. Reject ambiguous requests. For an omitted
+retry, derive the alternatives using the operation's previous path, including
+after activation. Under the existing writer lock, record an accepted unnamed
+retry as unnamed while retaining the resolved target, operation ID and budgets.
+Never reapply a completed unnamed toggle. Both the ordinary writer and HA
+mailbox require new evidence for a completed named selection.
+
+Verify exclusive policy against rendered peer bindings and live MEDs as well
+as imports, encrypted forwarding and permitted advertisements. Empty dynamic
+coverage cannot establish manual reachability. Keep existing restart readiness
+when all optional routes have observably withdrawn. Missing observations
+still block recovery. Unknown samples interrupt confirmation. Preserve
+normal failback and the original authority checks and
+deadlines. A new drain verb or a temporary switch to the backup would add
+avoidable transitions. Require running agents with the new capability for
+named BGP failover and complete a supported apply before using it. Check the
+installed package on each participating member. Use HA controller evidence
+on HA members. On ordinary gateways the service publishes its feature set
+under the writer lock. Match boot, active systemd invocation and main PID
+before accepting the new operation. Stale or missing evidence fails closed.
+
 For manual BGP failback, the preferred name identifies the connection. Persist
 the operation and release its override before checking imports. Requiring those
 imports first can deadlock a peer waiting for our advertisements. Use the existing
@@ -6814,6 +6843,10 @@ re-advertisement, required-prefix loss and malformed observations on both adapte
 Regress both topology modes, responder configuration inventory, disjoint/overlap
 admission, unknown health, rekeys, failback stability, paired opposite selections,
 manual overrides, restart, unchanged apply and unchanged recovery deadlines.
+On each topology select the preferred path exclusively, repeat, switch to
+the backup, repeat and release. Check routing in both directions and retain
+IPsec and BGP sessions. Prove pending aliases, missing exports, wrong FIB
+paths, stale agents and missing coverage cannot certify a selection.
 For manual BGP failback, withhold preferred imports until exports return. Cover
 both controller types, degraded paths, missing evidence, expiry and repeat
 requests. In a live HA BGP pair, release a real override while the remote
@@ -6855,6 +6888,11 @@ package, ordinary/HA live, migration and mixed-topology qualification must pass
 the declared artifact-bound campaign before full release readiness.
 
 #### Implementation Evidence
+
+For #333 the same selector accepts the preferred or backup BGP path by
+name. Repeated selection rechecks FRR and forwarding. Both authority
+adapters retain the resolved target across an accepted unnamed retry.
+The ordinary writer verifies systemd process identity before admission.
 
 The #335 regression failed before the change. Single-VM and VM-HA tests
 now cover a peer that withholds routes until advertisements resume, evidence
@@ -6955,6 +6993,17 @@ probing without changing backup workload routes remains a required gate.
   probes, operational persistence, upgrades and remaining qualification.
 
 #### Verification Evidence
+
+For #333, 10,868 unit and integration checks and 31 native Linux cases
+passed. The native cases exercised Single-VM and HA selection on two
+usable peers with advertisements both enabled and disabled. In an isolated
+HA pair the upgraded gateway selected its preferred path, withdrew the
+other advertisement, repeated without rewriting FRR, rejected the peer
+missing the workload prefix and restored both advertisements on failback.
+The serving secondary member retained MED 1000 and restored MED 1100.
+All observed BGP and IPsec sessions survived. Each private workload
+received all 1,599 measured datagrams during these tunnel operations.
+The preceding VM upgrade and ownership handoff were measured separately.
 
 A live Single/Single BGP pair exposed ordinary tunnel-status unavailability while
 independent encrypted-route and workload-route observers passed. The process

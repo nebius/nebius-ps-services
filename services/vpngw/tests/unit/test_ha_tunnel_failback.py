@@ -31,6 +31,7 @@ from nebius_vpngw.agent.vm_ha.tunnel_requests import read_request, submit_reques
 from nebius_vpngw.agent.vm_ha.tunnel_runtime import ControllerTunnelRuntime, NativeTunnelEffects
 from nebius_vpngw.agent.vm_ha.tunnels import (
     CAPABILITY,
+    EXCLUSIVE_BGP_CAPABILITY,
     Health,
     OrdinaryAuthority,
     TunnelController,
@@ -576,6 +577,30 @@ def test_failback_unknown_observations_fail_closed(pair, unavailable):
     assert operation["result"] != "verified"
 
 
+def test_withdrawn_dynamic_route_does_not_fence_existing_override(pair, monkeypatch):
+    world, effects, selector, authority, state = pair(dynamic=True)
+    admit(state, {OPTIONAL})
+    world.remote_prefixes["site"] = {OPTIONAL}
+    world.converge()
+    exclusive_override(world, selector, authority)
+    world.remote_prefixes["site"] = set()
+    world.converge()
+    selector().prepare_bgp_resume(authority, world.now, revalidate=lambda: True)
+    assert read_state(state)["selected"] == {"site": "backup"}
+    runtime = ControllerTunnelRuntime.__new__(ControllerTunnelRuntime)
+    runtime.cfg, runtime.state_dir, runtime.effects = effects.cfg, state.parent, effects
+    plane = SimpleNamespace(mode=lambda: tunnel_runtime.DataPlaneMode.PASSIVE)
+    runtime.ports = SimpleNamespace(data_plane=plane)
+    monkeypatch.setattr(
+        tunnel_runtime, "_selection_context", lambda *_: (read_state(state), authority)
+    )
+    assert runtime.bgp_overrides_ready()
+    with pytest.raises(RuntimeError, match="coverage"):
+        selector().request("failover", "preferred", authority, world.now)
+    world.unavailable.add(("vtysh", "-c", "show bgp summary json"))
+    assert not runtime.bgp_overrides_ready()
+
+
 def test_failback_empty_dynamic_inventory_does_not_prove_reachability(pair):
     world, effects, selector, authority, state = pair(dynamic=True)
     admit(state, {OPTIONAL})
@@ -944,7 +969,7 @@ def test_repeated_cli_failback_reports_current_failure(pair, monkeypatch, capsys
     cfg = mailbox_ready(effects, authority)
     state_dir = state.parent
     record = {
-        "controller_capabilities": [CAPABILITY],
+        "controller_capabilities": [CAPABILITY, EXCLUSIVE_BGP_CAPABILITY],
         "apply_locked": False,
         "observed_owner_node_id": authority.owner,
         "data_plane_mode": "active",
@@ -989,7 +1014,7 @@ def test_repeated_cli_failback_reports_current_failure(pair, monkeypatch, capsys
         """The owner's agent entrypoints, with the running agent advancing between polls."""
         command = argv[-1]
         if command.endswith("--agent-capabilities"):
-            result = {"features": [CAPABILITY]}
+            result = {"features": [CAPABILITY, EXCLUSIVE_BGP_CAPABILITY]}
         elif "--vm-ha-tunnel-request " in command:
             assert argv[1] == authority.owner
             payload = json.loads(base64.b64decode(command.split()[-1]))
@@ -1248,3 +1273,109 @@ def test_failback_tolerates_unrelated_unbound_policy(pair, timing):
         world.install()
     _, operation = failback(world, selector, authority)
     assert (operation["phase"], operation["result"]) == ("succeeded", "verified")
+
+
+@pytest.mark.parametrize("topology", ["vm-ha", "single"])
+@pytest.mark.parametrize("advertise", [True, False])
+def test_exclusive_named_bgp_paths_and_retries(pair, topology, advertise):
+    world, _, selector, authority, _ = pair(topology, advertise=advertise, unrelated=True)
+    unrelated = {k: v for k, v in world.installed.items() if k.startswith("other-")}
+    for target, other in (("preferred", "backup"), ("backup", "preferred")):
+        first = selector().request("failover", target, authority, world.now)
+        operation = drive(world, selector, authority, until=TERMINAL).state["operation"]
+        assert operation["result"] == "verified"
+        assert world.selected_path() == target
+        assert world.installed[target] == (200, advertise, 0 if advertise else None)
+        assert world.installed[other] == (100, False, None)
+        assert {k: world.installed[k] for k in unrelated} == unrelated
+        before = world.reloads, tuple(world.soft_clears)
+        second = selector().request("failover", target, authority, world.now)
+        assert second != first
+        op = drive(world, selector, authority, steps=1).state["operation"]
+        assert (op["phase"], op["successes"]) == ("verify-unchanged", 1)
+        assert drive(world, selector, authority, steps=1).state["operation"]["result"] == "verified"
+        assert (world.reloads, tuple(world.soft_clears)) == before
+    controller, op = failback(world, selector, authority)
+    assert op["result"] == "verified" and controller.state["selected"] == {}
+    assert world.installed["backup"] == (100, advertise, 100 if advertise else None)
+
+
+@pytest.mark.parametrize("topology", ["single", "vm-ha"])
+@pytest.mark.parametrize("fault", ["running", "med", "wrong-fib", "unknown"])
+def test_exclusive_repeat_rechecks_live_evidence_without_writes(pair, topology, fault):
+    world, _, selector, authority, _ = pair(topology)
+    exclusive_override(world, selector, authority)
+    writes = world.reloads
+    selector().request("failover", "backup", authority, world.now)
+    drive(world, selector, authority, steps=1)
+    if fault == "running":
+        world.running = world.running.replace(
+            "set local-preference 200", "set local-preference 150"
+        )
+    elif fault == "med":
+        world.advertised_metric["backup"] = 100
+    elif fault == "wrong-fib":
+        world.installed["preferred"] = (300, False, None)
+    else:
+        world.unavailable.add(("vtysh", "-c", "show running-config"))
+    controller = drive(world, selector, authority, steps=1)
+    assert controller.state["operation"]["successes"] == 0
+    assert controller.state["operation"]["phase"] != "succeeded"
+    assert world.reloads == writes
+
+
+@pytest.mark.parametrize(
+    "target,unrelated", [("preferred", False), ("backup", True), ("backup", False)]
+)
+@pytest.mark.parametrize("mailbox", [False, True])
+def test_exclusive_pending_unnamed_uses_original_alternatives(pair, mailbox, target, unrelated):
+    world, effects, selector, authority, state = pair(unrelated=unrelated)
+    cfg = mailbox_ready(effects, authority)
+    pending = selector().request("failover", target, authority, world.now)
+    deadline = read_state(state)["operation"]["deadline"]
+
+    def retry():
+        if mailbox:
+            payload = {"authority": asdict(authority), "verb": "failover", "target": None}
+            return submit_request(cfg, state.parent, payload, now=world.now)["operation_id"]
+        return selector().request("failover", None, authority, world.now)
+
+    for activated in (False, True):
+        if activated:
+            drive(world, selector, authority, steps=1)
+        if target == "backup" and not unrelated:
+            assert retry() == pending
+        else:
+            with pytest.raises(RuntimeError, match="outstanding"):
+                retry()
+        assert read_state(state)["operation"]["deadline"] == deadline
+    if target == "backup" and not unrelated:
+        done = drive(world, selector, authority, until=TERMINAL)
+        assert done.state["operation"]["phase"] == "succeeded"
+        assert retry() == pending
+        assert selector().state["selected"] == {"site": "backup"}
+
+
+def test_exclusive_mailbox_repeat_never_reports_cached_success(pair):
+    world, effects, selector, authority, state = pair()
+    cfg = mailbox_ready(effects, authority)
+    first, op = submit(cfg, world, selector, authority, state.parent, "failover", "backup")
+    assert op["result"] == "verified"
+    world.uninstalled = {REQUIRED}
+    retry, op = submit(cfg, world, selector, authority, state.parent, "failover", "backup")
+    assert retry["operation_id"] != first["operation_id"]
+    assert op["id"] == retry["operation_id"] and op["phase"] == "failed"
+
+
+def test_exclusive_ordinary_unnamed_retry_retains_target(pair):
+    world, _, selector, authority, _ = pair("single")
+    original = selector().request("failover", None, authority, world.now)
+    assert drive(world, selector, authority, until=TERMINAL).state["selected"] == {"site": "backup"}
+    assert selector().request("failover", None, authority, world.now) == original
+
+
+def test_exclusive_empty_dynamic_coverage_cannot_drain(pair):
+    world, _, selector, authority, _ = pair(dynamic=True)
+    with pytest.raises(RuntimeError, match="coverage"):
+        selector().request("failover", "preferred", authority, world.now)
+    assert selector().state["selected"] == {}

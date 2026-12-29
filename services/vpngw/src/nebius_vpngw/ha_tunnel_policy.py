@@ -199,6 +199,18 @@ def connection_policies(cfg: dict[str, Any]) -> tuple[ConnectionPolicy, ...]:
     return tuple(checked)
 
 
+def named_bgp_failover(cfg: dict, verb: str, target: str | None) -> bool:
+    """Whether the request needs exclusive BGP selection support."""
+    return (
+        verb == "failover"
+        and target is not None
+        and any(
+            policy.mode == "bgp" and any(path.name == target for path in policy.paths)
+            for policy in connection_policies(cfg)
+        )
+    )
+
+
 def selections(cfg: dict[str, Any]) -> dict[str, str]:
     """Return only eligible, exact selections; defaults apply only to Static."""
     supplied = cfg.get("_ha_tunnel_selections", {})

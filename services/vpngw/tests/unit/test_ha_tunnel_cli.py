@@ -11,7 +11,7 @@ import pytest
 import yaml
 
 from nebius_vpngw import cli
-from nebius_vpngw.agent.vm_ha.tunnels import CAPABILITY, SCHEMA
+from nebius_vpngw.agent.vm_ha.tunnels import CAPABILITY, EXCLUSIVE_BGP_CAPABILITY, SCHEMA
 from nebius_vpngw.deploy.vm_ha_lifecycle import VMHALifecycleStatus
 
 
@@ -31,7 +31,7 @@ def command_context(monkeypatch, tmp_path):
             name=node,
             condition="exact",
             record={
-                "controller_capabilities": [CAPABILITY],
+                "controller_capabilities": [CAPABILITY, EXCLUSIVE_BGP_CAPABILITY],
                 "apply_locked": False,
                 "observed_owner_node_id": "owner",
                 "data_plane_mode": "active",
@@ -59,7 +59,15 @@ def command_context(monkeypatch, tmp_path):
                 SimpleNamespace(
                     vm_ha_node=SimpleNamespace(node_id="owner"),
                     config_yaml=yaml.safe_dump(
-                        {"connections": [{"tunnels": [{"name": "backup"}]}]}
+                        {
+                            "connections": [
+                                {
+                                    "name": "site",
+                                    "routing_mode": "bgp",
+                                    "tunnels": [{"name": "preferred"}, {"name": "backup"}],
+                                }
+                            ]
+                        }
                     ),
                 )
             ]
@@ -70,7 +78,9 @@ def command_context(monkeypatch, tmp_path):
         authority=authority,
         calls=[],
         requests=[],
-        installed_capabilities={"owner": [CAPABILITY], "standby": [CAPABILITY]},
+        installed_capabilities={
+            name: [CAPABILITY, EXCLUSIVE_BGP_CAPABILITY] for name in ("owner", "standby")
+        },
         submit_timeout=False,
         poll_timeout=False,
         statuses=[
@@ -245,3 +255,15 @@ def test_tunnel_status_requires_complete_current_authority(command_context, monk
     else:
         assert "HA tunnel selection is unavailable" in rendered
         assert "verified" not in rendered and "healthy" not in rendered
+
+
+@pytest.mark.parametrize("missing", ["installed", "reported"])
+def test_named_bgp_requires_exclusive_capability_on_both_members(command_context, missing):
+    context = command_context
+    if missing == "installed":
+        context.installed_capabilities["standby"] = [CAPABILITY]
+    else:
+        context.inspection.snapshot.members[1].record["controller_capabilities"] = [CAPABILITY]
+    with pytest.raises(RuntimeError, match="exclusive BGP capability"):
+        cli._ha_tunnel_command(context.path, "failover", "preferred")
+    assert not context.requests

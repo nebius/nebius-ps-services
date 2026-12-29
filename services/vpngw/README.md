@@ -1636,6 +1636,13 @@ For example, if you want to test connectivity with `ping`, create an ingress fir
 
 ### 8. Optional: manual failover/failback (BGP active/passive)
 
+Name the BGP tunnel to **keep in service**, including the configured
+preferred tunnel. The gateway prefers its imports and withdraws permitted
+local advertisements from the other paths on this connection. Their IPsec
+and BGP sessions remain up. A remote router can still use independent routes.
+With no name, failover selects the sole eligible alternative. If the choice
+is ambiguous, supply the name.
+
 Manual failover requires a healthy target that receives every required prefix.
 A BGP session to a warm peer can be established while the peer advertises no
 workload routes. Check `list-routes-remote` before requesting failover.
@@ -1646,7 +1653,11 @@ connection. Traffic may continue over the backup until the preferred peer
 returns its routes. No second failback command is needed.
 
 ```bash
+# Drain tunnel-2 by keeping the configured preferred path
+nebius-vpngw failover tunnel tunnel-1 --local-config-file my-vpn.config.yaml
+# Switch exclusive selection to the backup
 nebius-vpngw failover tunnel tunnel-2 --local-config-file my-vpn.config.yaml
+# Restore normal advertisements
 nebius-vpngw failback tunnel tunnel-1 --local-config-file my-vpn.config.yaml
 ```
 
@@ -4588,9 +4599,12 @@ the connection's complete required destination set, and compatible peer return
 routing. One tunnel per HA member provides VM redundancy only. Connections with
 unequal destination coverage, conflicting route ownership or shared IKE scope
 retain their necessary paths and report switching unavailable.
-An omitted, null or empty destination list also leaves native routing intact and
-reports switching unavailable. Declare the connection's required remote prefixes
-before enabling manual BGP selection on either topology.
+Static switching requires declared destinations. For dynamic BGP, the target
+must cover currently learned and admitted destinations. An empty observed set
+cannot prove reachability. Selecting an already exclusive BGP target rechecks
+policy, exports and forwarding without reloading FRR or restarting sessions.
+Upgrade the installed agent on the gateway and both members of an HA pair
+before using named BGP selection.
 
 Eligible Single-VM and HA Static connections start on their configured preferred
 tunnel. Unselected alternatives on the forwarding owner remain responder-ready

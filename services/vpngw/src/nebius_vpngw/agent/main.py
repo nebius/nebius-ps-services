@@ -116,6 +116,7 @@ from .vm_ha.runtime import (
 )
 from .vm_ha.store import AtomicGenerationStore
 from .vm_ha.transport import PeerTransportError
+from .vm_ha.tunnels import EXCLUSIVE_BGP_CAPABILITY
 from .vm_ha_checkpoint import (
     controller_checkpoint_from_dict as controller_checkpoint_from_dict,
 )
@@ -2633,6 +2634,7 @@ class VMHAControllerRuntime:
             "controller_capabilities": [
                 "independent-heartbeat-v6",
                 "connection-tunnel-selection-v1",
+                EXCLUSIVE_BGP_CAPABILITY,
                 _VM_HA_MTLS_ROTATION_QUIESCENCE_CAPABILITY,
                 LIVE_PEER_REPLACEMENT_CAPABILITY,
                 STANDBY_REPLACEMENT_INHIBITION_CAPABILITY,
@@ -3617,6 +3619,7 @@ def _blocked_vm_ha_status(
         "controller_capabilities": [
             "independent-heartbeat-v6",
             "connection-tunnel-selection-v1",
+            EXCLUSIVE_BGP_CAPABILITY,
             _VM_HA_MTLS_ROTATION_QUIESCENCE_CAPABILITY,
             LIVE_PEER_REPLACEMENT_CAPABILITY,
             STANDBY_REPLACEMENT_INHIBITION_CAPABILITY,
@@ -6200,6 +6203,7 @@ def main() -> None:
                         "independent-heartbeat-v6",
                         "bounded-ha-activation-v1",
                         "connection-tunnel-selection-v1",
+                        EXCLUSIVE_BGP_CAPABILITY,
                         "ordinary-apply-v1",
                         "managed-peer-ingress-v2",
                         "ipsec-replay-window-v1",

@@ -5,6 +5,8 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
+import re
 import time
 from dataclasses import asdict
 from pathlib import Path
@@ -13,11 +15,13 @@ from typing import Any
 import yaml
 
 from .. import ordinary_operations as operations
+from ..ha_tunnel_policy import named_bgp_failover
 from .local_commands import CURRENT, CommandBudget, run
 from .vm_ha.runtime import CommandResult
 from .vm_ha.store import atomic_write_json
 from .vm_ha.tunnel_runtime import NativeTunnelEffects
 from .vm_ha.tunnels import (
+    EXCLUSIVE_BGP_CAPABILITY,
     STATE_NAME,
     OrdinaryAuthority,
     TunnelController,
@@ -59,9 +63,45 @@ def require_quiescent(cfg: dict, state_dir: Path | None = None) -> None:
         raise PendingSelection("ordinary tunnel operation outstanding; wait for agent convergence")
 
 
+def _service_features(boot: str, invocation: str, pid: str) -> dict[str, Any]:
+    return {
+        "boot_id": boot,
+        "invocation_id": invocation,
+        "pid": pid,
+        "features": [EXCLUSIVE_BGP_CAPABILITY],
+    }
+
+
+def _require_running_selector(path: Path, boot: str) -> None:
+    result = operations.bounded(
+        [
+            "systemctl",
+            "show",
+            "nebius-vpngw-agent.service",
+            "--property=MainPID,InvocationID,ActiveState",
+        ],
+        timeout=3,
+    )
+    fields = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
+    pid, invocation = fields.get("MainPID", ""), fields.get("InvocationID", "")
+    try:
+        published = json.loads(path.read_text())
+    except (OSError, ValueError):
+        published = None
+    if (
+        result.returncode
+        or fields.get("ActiveState") != "active"
+        or not re.fullmatch(r"[1-9][0-9]*", pid)
+        or not re.fullmatch(r"[a-f0-9]{32}", invocation)
+        or published != _service_features(boot, invocation, pid)
+    ):
+        raise RuntimeError("running ordinary agent capability unavailable")
+
+
 class OrdinarySelectionRuntime:
     def __init__(self, config_path: Path = CONFIG, state_dir: Path = STATE_DIR) -> None:
         self.config_path, self.state_dir = config_path, state_dir
+        self._published = False
         self.preferred_observations: dict[str, Any] = {}
         self.proven_operation: dict | None = None
         self.bgp_confirmation_gap = True
@@ -86,6 +126,17 @@ class OrdinarySelectionRuntime:
             ):
                 raise RuntimeError("ordinary tunnel request configuration changed")
             self.state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+
+            marker = self.state_dir / "running-tunnel-capabilities.json"
+            if request is None:
+                invocation = os.environ.get("INVOCATION_ID", "")
+                if not self._published and re.fullmatch(r"[a-f0-9]{32}", invocation):
+                    atomic_write_json(
+                        marker, _service_features(bound.boot_id, invocation, str(os.getpid()))
+                    )
+                    self._published = True
+            elif named_bgp_failover(cfg, request["verb"], request.get("target")):
+                _require_running_selector(marker, bound.boot_id)
 
             def revalidate(expected: OrdinaryAuthority) -> bool:
                 operations.require_idle()
