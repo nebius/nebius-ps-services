@@ -737,6 +737,7 @@ def test_agent_capability_document_is_read_only_and_machine_readable(
             "bounded-ha-activation-v1",
             "connection-tunnel-selection-v1",
             "exclusive-bgp-selection-v1",
+            "bgp-tunnel-preference-v1",
             "ordinary-apply-v1",
             "managed-peer-ingress-v2",
             "ipsec-replay-window-v1",

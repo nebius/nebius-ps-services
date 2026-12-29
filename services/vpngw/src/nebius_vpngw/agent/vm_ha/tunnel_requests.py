@@ -12,7 +12,8 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from ...ha_tunnel_policy import connection_policies
+from ...ha_tunnel_policy import PREFERENCE_VERBS, connection_policies, preference_connection
+from . import tunnel_preference as preference
 from .models import canonical_json
 from .store import CorruptStateError, _envelope, _unwrap, atomic_write_json
 from .tunnels import STATE_NAME, Authority, accept_pending_target, read_state
@@ -27,7 +28,7 @@ def read_request(state_dir: Path) -> dict[str, Any] | None:
             raise ValueError
         Authority(**value["authority"])
         if (
-            value["verb"] not in {"failover", "failback"}
+            value["verb"] not in {"failover", "failback", *PREFERENCE_VERBS}
             or value["target"] is not None
             and not isinstance(value["target"], str)
             or not isinstance(value["id"], str)
@@ -54,7 +55,12 @@ def tunnel_status(state_dir: Path) -> dict[str, Any]:
     # mailbox first so an interleaving can show queued or admitted, never neither.
     request = read_request(state_dir)
     value = read_state(state_dir / STATE_NAME)
-    value["pending_request"] = request
+    record = preference.read_preference(state_dir)
+    if record["authority"] == value["authority"]:
+        value["preferences"] = record["committed"]
+        value["preference_operation"] = record["operation"]
+    if request is not None or "boot_id" not in (value["authority"] or {}):
+        value["pending_request"] = request
     return value
 
 
@@ -81,7 +87,7 @@ def submit_request(
     if not isinstance(payload, dict) or set(payload) != {"authority", "verb", "target"}:
         raise ValueError("HA tunnel request has an invalid shape")
     expected = Authority(**payload["authority"])
-    if payload["verb"] not in {"failover", "failback"} or (
+    if payload["verb"] not in {"failover", "failback", *PREFERENCE_VERBS} or (
         payload["target"] is not None and not isinstance(payload["target"], str)
     ):
         raise ValueError("HA tunnel request is invalid")
@@ -112,6 +118,16 @@ def submit_request(
                 return {"operation_id": existing["id"], "result": "outstanding"}
             raise RuntimeError("another HA tunnel request is outstanding")
         state = read_state(state_dir / STATE_NAME)
+        record = preference.read_preference(state_dir)
+        if payload["verb"] in PREFERENCE_VERBS:
+            policy = preference_connection(cfg, payload["verb"], payload["target"])
+            if state["authority"] != asdict(expected) or policy.name in state["selected"]:
+                raise RuntimeError("current authority without an exclusive override is required")
+            if record["authority"] == asdict(expected) and preference.pending(record):
+                identity = preference.retry(record, payload["verb"], policy, payload["target"])
+                return {"operation_id": identity, "result": "outstanding"}
+        if preference.pending(record):
+            raise RuntimeError("another BGP preference operation is outstanding")
         operation = state["operation"]
         if operation is not None and operation["phase"] not in {"failed", "succeeded"}:
             if (

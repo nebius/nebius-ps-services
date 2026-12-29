@@ -199,6 +199,38 @@ def connection_policies(cfg: dict[str, Any]) -> tuple[ConnectionPolicy, ...]:
     return tuple(checked)
 
 
+PREFERENCE_CAPABILITY = "bgp-tunnel-preference-v1"
+# Only observations of an already applied policy can use this extra time.
+HA_PREFERENCE_VERIFY_SECONDS = 30
+PREFERENCE_VERBS = frozenset({"prefer", "reset"})
+
+
+def preference_candidates(cfg: dict, verb: str, target: str | None) -> list[ConnectionPolicy]:
+    """Count every match across a deployment before selecting an ordinary gateway."""
+    return [
+        policy
+        for policy in connection_policies(cfg)
+        if policy.eligible
+        and policy.mode == "bgp"
+        and (
+            (verb == "prefer" and any(path.name == target for path in policy.paths))
+            or (verb == "reset" and (target is None or target == policy.name))
+        )
+    ]
+
+
+def preference_connection(cfg: dict, verb: str, target: str | None) -> ConnectionPolicy:
+    """Resolve a named tunnel for set, or an optional connection for reset."""
+    choices = preference_candidates(cfg, verb, target)
+    if len(choices) != 1:
+        raise ValueError(
+            "name one eligible BGP tunnel"
+            if verb == "prefer"
+            else "reset needs one eligible BGP connection, use --connection NAME"
+        )
+    return choices[0]
+
+
 def named_bgp_failover(cfg: dict, verb: str, target: str | None) -> bool:
     """Whether the request needs exclusive BGP selection support."""
     return (
@@ -233,7 +265,8 @@ def selections(cfg: dict[str, Any]) -> dict[str, str]:
 
 
 def tunnel_preferred(cfg: dict[str, Any], connection: dict, tunnel: dict) -> bool:
-    target = selections(cfg).get(str(connection.get("name")))
+    name = str(connection.get("name"))
+    target = selections(cfg).get(name) or cfg.get("_bgp_preferences", {}).get(name)
     return tunnel.get("name") == target if target else tunnel.get("ha_role", "active") == "active"
 
 

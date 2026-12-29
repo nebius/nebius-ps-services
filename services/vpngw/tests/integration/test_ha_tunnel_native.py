@@ -1252,6 +1252,20 @@ def bgp_session_counters(node):
     return {ip: (p["connectionsEstablished"], p["connectionsDropped"]) for ip, p in peers.items()}
 
 
+def wait_for_bgp_import(gateway, target):
+    """Require a valid route from the named peer before a healthy-path trial."""
+    neighbor = {"preferred": "169.254.1.2", "backup": "169.254.2.2"}[target]
+    query = f"show bgp ipv4 unicast neighbors {neighbor} routes json"
+
+    def received():
+        routes = json.loads(gateway.command("vtysh", "-c", query).stdout)["routes"]
+        return any(path.get("valid") is True for path in routes.get("10.200.2.1/32", []))
+
+    # Session state and the peer's MEDs prove neither receipt nor completion
+    # of a previous soft refresh. Never retry an actual selection request.
+    wait_until(received)
+
+
 def peer_meds(peer):
     """Read the peer's accepted paths, independently of the gateway's export checks."""
     result = []
@@ -1261,6 +1275,53 @@ def peer_meds(peer):
         paths = response["routes"].get("10.200.1.1/32", [])
         result.append(paths[0]["metric"] if paths else None)
     return tuple(result)
+
+
+@pytest.mark.parametrize("native_paths", ["bgp", "bgp-no-advertise"], indirect=True)
+@pytest.mark.parametrize("ordinary", [False, True], ids=["ha", "single"])
+def test_native_bgp_runtime_preference(native_paths, ordinary):
+    nodes, _, advertise = native_paths
+    gateway, peer, _ = nodes
+    if ordinary:
+        cfg = yaml.safe_load(gateway.config.read_text())
+        del cfg["vm_ha"]
+        gateway.config.write_text(yaml.safe_dump(cfg))
+    before = identities(gateway)
+    sessions = bgp_session_counters(gateway)
+    assert {"preferred", "backup", "unrelated"}.issubset(before)
+    for command, target, meds, device in [
+        ("prefer", "backup", (100, 0), "xfrm1"),
+        ("prefer", "backup", (100, 0), "xfrm1"),
+        ("failover", "preferred", (0, None), "xfrm0"),
+        ("failback", "preferred", (100, 0), "xfrm1"),
+        ("reset", "site", (0, 100), "xfrm0"),
+    ]:
+        if command in {"prefer", "failover"}:
+            wait_for_bgp_import(gateway, target)
+        result = json.loads(drive(gateway, command, target))
+        assert result["phase"] == "succeeded" and result["result"] == "verified"
+        assert result["selected"] == ({"site": target} if command == "failover" else {})
+        expected = meds if advertise else (None, None)
+        wait_until(lambda expected=expected: peer_meds(peer) == expected)
+        routes = json.loads(gateway.command("ip", "-j", "-4", "route", "get", peer.address).stdout)
+        assert routes[0]["dev"] == device
+        assert bgp_session_counters(gateway) == sessions
+        assert identities(gateway) == before
+        if advertise:
+            for source, dest in [(gateway, peer), (peer, gateway)]:
+                source.command(
+                    "ping",
+                    "-n",
+                    "-c",
+                    "3",
+                    "-i",
+                    "0.2",
+                    "-W",
+                    "1",
+                    "-I",
+                    source.address,
+                    dest.address,
+                )
 
 
 @pytest.mark.parametrize("native_paths", ["bgp", "bgp-no-advertise"], indirect=True)
@@ -1284,6 +1345,8 @@ def test_native_exclusive_bgp_selection_and_repeat(native_paths, ordinary):
         ("failover", "backup", (None, 0), "xfrm1"),
         ("failback", "preferred", normal, "xfrm0"),
     ]:
+        if command in {"prefer", "failover"}:
+            wait_for_bgp_import(gateway, target)
         result = json.loads(drive(gateway, command, target))
         assert result["result"] == "verified" and result["phase"] == "succeeded"
         assert result["selected"] == ({"site": target} if command == "failover" else {})

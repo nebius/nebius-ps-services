@@ -38,7 +38,7 @@ from nebius_vpngw.agent.vm_ha.tunnels import (
     read_state,
 )
 from nebius_vpngw.deploy.vm_ha_lifecycle import VMHALifecycleStatus
-from nebius_vpngw.ha_tunnel_policy import connection_policies
+from nebius_vpngw.ha_tunnel_policy import PREFERENCE_CAPABILITY, connection_policies
 from nebius_vpngw.ipsec_observation import Inventory
 from nebius_vpngw.ipsec_observation import command as inventory_command
 
@@ -969,7 +969,7 @@ def test_repeated_cli_failback_reports_current_failure(pair, monkeypatch, capsys
     cfg = mailbox_ready(effects, authority)
     state_dir = state.parent
     record = {
-        "controller_capabilities": [CAPABILITY, EXCLUSIVE_BGP_CAPABILITY],
+        "controller_capabilities": [CAPABILITY, EXCLUSIVE_BGP_CAPABILITY, PREFERENCE_CAPABILITY],
         "apply_locked": False,
         "observed_owner_node_id": authority.owner,
         "data_plane_mode": "active",
@@ -1014,7 +1014,7 @@ def test_repeated_cli_failback_reports_current_failure(pair, monkeypatch, capsys
         """The owner's agent entrypoints, with the running agent advancing between polls."""
         command = argv[-1]
         if command.endswith("--agent-capabilities"):
-            result = {"features": [CAPABILITY, EXCLUSIVE_BGP_CAPABILITY]}
+            result = {"features": [CAPABILITY, EXCLUSIVE_BGP_CAPABILITY, PREFERENCE_CAPABILITY]}
         elif "--vm-ha-tunnel-request " in command:
             assert argv[1] == authority.owner
             payload = json.loads(base64.b64decode(command.split()[-1]))
@@ -1036,6 +1036,12 @@ def test_repeated_cli_failback_reports_current_failure(pair, monkeypatch, capsys
     assert "Tunnel failback verified" in output
     assert "normal policy" in output
     assert f"{REQUIRED} via {world.selected_path()}" in output
+    cli._ha_tunnel_command(path, "prefer", "backup")
+    assert "Tunnel prefer verified" in capsys.readouterr().out
+    assert world.selected_path() == "backup"
+    cli._ha_tunnel_command(path, "reset", "site")
+    assert "Tunnel reset verified" in capsys.readouterr().out
+    assert world.selected_path() == "preferred"
     lose_required_route(world, selector, authority, state_dir)
 
     with pytest.raises(RuntimeError, match="HA tunnel operation"):
@@ -1379,3 +1385,354 @@ def test_exclusive_empty_dynamic_coverage_cannot_drain(pair):
     with pytest.raises(RuntimeError, match="coverage"):
         selector().request("failover", "preferred", authority, world.now)
     assert selector().state["selected"] == {}
+
+
+def rank(world, selector, authority, target="backup", *, reset=False):
+    identity = selector().request("reset" if reset else "prefer", target, authority, world.now)
+    for _ in range(6):
+        world.now += 1
+        controller = selector()
+        controller.tick(authority, world.now)
+        world.converge()
+        record = controller.preference.record
+        assert record["operation"]["id"] == identity
+        if record["operation"]["phase"] in TERMINAL:
+            break
+    assert record["operation"]["result"] == "verified"
+    return record["committed"]
+
+
+@pytest.mark.parametrize(
+    ("topology", "role", "offset"),
+    [
+        ("single", None, 0),
+        ("vm-ha", "active", 0),
+        ("vm-ha", "passive", 1000),
+    ],
+)
+@pytest.mark.parametrize("advertise", [True, False])
+def test_preference_retains_permitted_exports_and_native_fallback(
+    pair, topology, role, offset, advertise
+):
+    world, effects, selector, auth, path = pair(
+        topology, role=role, advertise=advertise, unrelated=True
+    )
+    before = path.read_bytes()
+    unrelated = world.installed["other-preferred"], world.installed["other-backup"]
+    assert rank(world, selector, auth) == {"site": "backup"}
+    assert path.read_bytes() == before
+    assert world.installed["preferred"] == (100, advertise, 100 + offset if advertise else None)
+    assert world.installed["backup"] == (200, advertise, offset if advertise else None)
+    assert world.selected_path() == "backup"
+    assert world.soft_clears == ["preferred", "backup"]
+    assert unrelated == (world.installed["other-preferred"], world.installed["other-backup"])
+    writes = world.reloads
+    assert rank(world, selector, auth) == {"site": "backup"}
+    assert world.reloads == writes
+    world.sessions["backup"] = "Idle"
+    assert world.selected_path() == "preferred"
+    drive(world, selector, auth, steps=2)
+    assert selector().preference.record["committed"] == {"site": "backup"}
+    world.sessions["backup"] = "Established"
+    world.converge()
+    assert world.selected_path() == "backup"
+    assert world.reloads == writes
+    with pytest.raises(ValueError, match="connection"):
+        selector().request("reset", None, auth, world.now)
+    assert rank(world, selector, auth, "site", reset=True) == {}
+    assert world.selected_path() == "preferred"
+    assert world.installed["preferred"][0] == 200
+    assert rank(world, selector, auth, "preferred") == {"site": "preferred"}
+
+
+@pytest.mark.parametrize("target", [None, "preferred"])
+@pytest.mark.parametrize("release", [None, "preferred", "automatic"])
+def test_exclusive_overrides_and_releases_to_retained_preference(pair, target, release):
+    world, _, selector, auth, _ = pair()
+    rank(world, selector, auth)
+    selector().request("failover", target, auth, world.now)
+    controller = drive(world, selector, auth, until=TERMINAL)
+    assert controller.state["selected"] == {"site": "preferred"}
+    assert world.exports("preferred") == {LOCAL} and not world.exports("backup")
+    for verb, path in (("prefer", "backup"), ("reset", None)):
+        with pytest.raises(RuntimeError, match="exclusive"):
+            selector().request(verb, path, auth, world.now)
+    if release == "automatic":
+        world.remote["preferred"] = "withheld"
+        world.converge()
+    else:
+        selector().request("failback", release, auth, world.now)
+    controller = drive(world, selector, auth)
+    assert controller.state["selected"] == {}
+    assert world.selected_path() == "backup"
+    assert world.exports("preferred") == world.exports("backup") == {LOCAL}
+    assert rank(world, selector, auth, None, reset=True) == {}
+
+
+@pytest.mark.parametrize("failure", ["withheld", "stale", "static", "missing", "unavailable"])
+def test_preference_fails_before_effects(pair, failure):
+    world, effects, selector, auth, path = pair()
+    if failure == "withheld":
+        world.remote["backup"] = "withheld"
+        world.converge()
+    elif failure == "stale":
+        auth = replace(auth, incarnation=auth.incarnation + 1)
+    elif failure == "static":
+        effects.cfg["connections"][0]["routing_mode"] = "static"
+    elif failure == "unavailable":
+        effects.active_revalidate = lambda _: False
+    before = world.reloads
+    with pytest.raises((RuntimeError, ValueError)):
+        selector().request("prefer", None if failure == "missing" else "backup", auth, world.now)
+    assert not (path.parent / "tunnel-preference.json").exists()
+    assert world.reloads == before
+
+
+def test_preference_outstanding_id_survives_mailbox_handoff_and_restart(pair):
+    from nebius_vpngw.agent.vm_ha.tunnel_requests import write_request
+    from nebius_vpngw.agent.vm_ha.tunnels import require_tunnel_quiescent
+
+    world, effects, selector, auth, state = pair()
+    cfg = mailbox_ready(effects, auth)
+    directory = state.parent
+    exclusive_override(world, selector, auth)
+    failback(world, selector, auth)
+    old = read_state(state)["operation"]
+    request = dict(authority=asdict(auth), verb="prefer", target="backup")
+    accepted = submit_request(cfg, directory, request, now=world.now)
+    queued = read_request(directory)
+    assert queued["id"] == accepted["operation_id"] != old["id"]
+    assert tunnel_status(directory)["pending_request"] == queued
+    controller = agent_pass(world, selector, auth, directory)
+    op = controller.preference.record["operation"]
+    assert read_request(directory) is None
+    assert op["id"] == accepted["operation_id"] and op["deadline"] <= queued["expires"]
+    assert submit_request(cfg, directory, request, now=world.now) == accepted
+    with pytest.raises(RuntimeError, match="outstanding"):
+        require_tunnel_quiescent(directory)
+    for verb in ("failover", "reset"):
+        with pytest.raises(RuntimeError, match="outstanding"):
+            submit_request(cfg, directory, {**request, "verb": verb, "target": None}, now=world.now)
+    write_request(directory, queued)
+    agent_pass(world, selector, auth, directory)
+    assert read_request(directory) is None
+    assert tunnel_status(directory)["preference_operation"]["successes"] == 1
+    resumed = selector()
+    resumed.bgp_confirmation_gap = True
+    resumed.tick(auth, world.now + 1)
+    assert resumed.preference.record["operation"]["successes"] == 1
+    resumed.tick(auth, world.now + 2)
+    status = tunnel_status(directory)
+    assert status["preferences"] == {"site": "backup"}
+    assert status["operation"] == old
+    assert status["preference_operation"]["phase"] == "succeeded"
+    assert status["preference_operation"]["id"] == accepted["operation_id"]
+    assert status["preference_operation"]["deadline"] == op["deadline"]
+    require_tunnel_quiescent(directory)
+
+
+def test_preference_expiry_requires_verified_restoration(pair):
+    world, effects, selector, auth, _ = pair()
+    rank(world, selector, auth)
+    identity = selector().request("prefer", "preferred", auth, world.now)
+    world.advertised_metric["preferred"] = 5
+    controller = drive(world, selector, auth, steps=4)
+    assert controller.preference.record["operation"]["successes"] == 0
+    assert selector().request("prefer", "preferred", auth, world.now) == identity
+    with pytest.raises(RuntimeError, match="outstanding"):
+        selector().request("failover", "backup", auth, world.now)
+    world.now += 61
+    controller = drive(world, selector, auth, steps=3)
+    assert controller.preference.record["operation"]["phase"] == "verify-restore"
+    assert world.selected_path() == "backup"
+    world.advertised_metric.clear()
+    controller = drive(world, selector, auth, steps=2)
+    assert controller.preference.record["operation"]["phase"] == "failed"
+    assert controller.preference.record["committed"] == {"site": "backup"}
+
+
+@pytest.mark.parametrize("change", ["generation", "incarnation", "epoch", "boot"])
+def test_runtime_preference_is_bound_to_authority(pair, change):
+    world, effects, selector, auth, state = pair("single" if change == "boot" else "vm-ha")
+    rank(world, selector, auth)
+
+    def effective(a):
+        return tunnel_runtime.effective_config(effects.cfg, read_state(state), a, state.parent)[
+            "_bgp_preferences"
+        ]
+
+    assert effective(auth) == {"site": "backup"}
+    newer = replace(
+        auth,
+        **{
+            ("boot_id" if change == "boot" else change): (
+                2 if change == "incarnation" else "b" * 64
+            )
+        },
+    )
+    assert effective(newer) == {}
+    selector().tick(newer, world.now)
+    assert effective(auth) == {"site": "backup"}
+    effects.revalidate = lambda value: value == newer
+    selector().bind(newer)
+    assert effective(auth) == effective(newer) == {}
+
+
+def test_corrupt_or_foreign_preference_blocks_replay(pair):
+    from nebius_vpngw.agent.vm_ha.store import CorruptStateError, _envelope, atomic_write_json
+    from nebius_vpngw.agent.vm_ha.tunnel_preference import NAME
+
+    world, effects, selector, auth, state = pair()
+    rank(world, selector, auth)
+    record = selector().preference.record
+    path = state.parent / NAME
+    path.write_text("{}")
+    with pytest.raises(CorruptStateError):
+        selector()
+    record["committed"]["site"] = record["operation"]["target"] = "foreign"
+    atomic_write_json(path, _envelope(record))
+    with pytest.raises(CorruptStateError):
+        selector().bind(auth)
+
+
+@pytest.mark.parametrize("topology", ["single", "vm-ha"])
+@pytest.mark.parametrize("point", ["before", "loaded", "soft", "commit"])
+def test_interrupted_preference_resumes_without_repeating_verified_effects(
+    pair, monkeypatch, topology, point
+):
+    world, effects, selector, auth, _ = pair(topology)
+    request = selector()
+    op_id = request.request("prefer", "backup", auth, world.now)
+    deadline = request.preference.record["operation"]["deadline"]
+    writes = world.reloads
+
+    class Interrupted(BaseException):
+        pass
+
+    def interrupted(argv, timeout):
+        result = world.command(argv, timeout)
+        if point == "loaded" and argv == ("vtysh", "-b"):
+            raise Interrupted
+        if point == "soft" and argv[0] == "vtysh" and argv[-1].endswith(" soft"):
+            raise Interrupted
+        return result
+
+    if point in {"loaded", "soft"}:
+        with monkeypatch.context() as patch:
+            patch.setattr(effects, "command_runner", interrupted)
+            with pytest.raises(Interrupted):
+                request.tick(auth, world.now)
+        world.converge()
+        assert world.selected_path() == "backup"
+    elif point == "commit":
+        drive(world, selector, auth, steps=2)
+        controller = selector()
+        assert controller.preference.record["operation"]["successes"] == 1
+
+        def crash_before_commit():
+            assert controller.preference.record["operation"]["phase"] == "succeeded"
+            raise Interrupted
+
+        monkeypatch.setattr(controller.preference, "_save", crash_before_commit)
+        with pytest.raises(Interrupted):
+            controller.tick(auth, world.now + 1)
+        world.now += 1
+    resumed = selector()
+    assert resumed.preference.record["committed"] == {}
+    resumed.bgp_confirmation_gap = True
+    resumed.tick(auth, world.now + 1)
+    world.now += 1
+    world.converge()
+    op = selector().preference.record["operation"]
+    assert op["phase"] == "verify" and op["successes"] <= 1
+    assert op["id"] == op_id and op["deadline"] == deadline
+    assert world.reloads == writes + 1
+    completed = drive(world, selector, auth, steps=2)
+    assert completed.preference.record["operation"]["result"] == "verified"
+    assert completed.preference.record["committed"] == {"site": "backup"}
+    assert world.reloads == writes + 1
+    assert rank(world, selector, auth, None, reset=True) == {}
+
+
+def test_unknown_preference_evidence_and_interrupted_restore_never_certify(pair):
+    world, effects, selector, auth, _ = pair()
+    identity = selector().request("prefer", "backup", auth, world.now)
+    first = drive(world, selector, auth, steps=2)
+    assert first.preference.record["operation"]["successes"] == 1
+    world.unavailable.add(("vtysh", "-c", "show running-config"))
+    assert drive(world, selector, auth, steps=2).preference.record["operation"]["successes"] == 0
+    world.now += 61
+    world.unavailable.add(("vtysh", "-b"))
+    blocked = drive(world, selector, auth, steps=2)
+    assert blocked.preference.record["operation"]["phase"] == "restore"
+    assert world.selected_path() == "backup"
+    assert selector().request("prefer", "backup", auth, world.now) == identity
+    with pytest.raises(RuntimeError, match="outstanding"):
+        selector().request("reset", None, auth, world.now)
+    world.unavailable.remove(("vtysh", "-b"))
+    blocked = drive(world, selector, auth, steps=3)
+    assert blocked.preference.record["operation"]["phase"] == "verify-restore"
+    assert world.selected_path() == "preferred"
+    world.unavailable.clear()
+    recovered = drive(world, selector, auth, steps=2)
+    assert recovered.preference.record["operation"]["result"] == "previous-policy-restored"
+    assert recovered.preference.record["committed"] == {}
+
+
+def test_ha_preference_verifies_on_two_distant_controller_passes(pair):
+    world, effects, selector, auth, state = pair()
+    cfg = mailbox_ready(effects, auth)
+    submitted = world.now
+    request = dict(authority=asdict(auth), verb="prefer", target="backup")
+    accepted = submit_request(cfg, state.parent, request, now=submitted)
+    world.now = submitted + 8
+    controller = agent_pass(world, selector, auth, state.parent)
+    op = controller.preference.record["operation"]
+    assert op["deadline"] == submitted + 30
+    assert op["phase"] == "verify"
+    writes = world.reloads
+    # The first native report came 28 seconds after enqueue on a live owner.
+    world.now = submitted + 28
+    selector().tick(auth, world.now)
+    assert selector().preference.record["operation"]["successes"] == 1
+    assert submit_request(cfg, state.parent, request, now=world.now) == accepted
+    world.now = submitted + 37
+    selector().tick(auth, world.now)
+    finished = selector().preference.record["operation"]
+    assert finished["id"] == accepted["operation_id"]
+    assert finished["deadline"] == op["deadline"]
+    assert finished["phase"] == "succeeded"
+    assert world.reloads == writes
+
+
+@pytest.mark.parametrize("topology", ["single", "vm-ha"])
+def test_preference_cannot_activate_after_original_mutation_budget(pair, topology):
+    world, _, selector, auth, _ = pair(topology)
+    identity = selector().request("prefer", "backup", auth, world.now)
+    writes = world.reloads
+    world.now += 30
+    controller = selector()
+    controller.bgp_confirmation_gap = True
+    controller.tick(auth, world.now)
+    op = controller.preference.record["operation"]
+    assert op["id"] == identity and op["phase"] == "verify-restore"
+    assert world.reloads == writes and world.selected_path() == "preferred"
+
+
+@pytest.mark.parametrize(("topology", "cutoff"), [("single", 29), ("vm-ha", 59)])
+def test_preference_verification_budget_never_renews(pair, topology, cutoff):
+    world, _, selector, auth, _ = pair(topology)
+    original = world.now
+    op_id = selector().request("prefer", "backup", auth, original)
+    drive(world, selector, auth, steps=1)
+    resumed = selector()
+    resumed.bgp_confirmation_gap = True
+    resumed.tick(auth, original + cutoff - 1)
+    op = resumed.preference.record["operation"]
+    assert op["successes"] == 1
+    assert op["deadline"] == original + 29
+    assert selector().request("prefer", "backup", auth, original + cutoff - 1) == op_id
+    late = selector()
+    late.tick(auth, original + cutoff)
+    assert late.preference.record["operation"]["phase"] == "verify-restore"
+    assert late.preference.record["committed"] == {}

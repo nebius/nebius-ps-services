@@ -223,3 +223,54 @@ def test_handoff_effect_error_is_never_replayed(monkeypatch, tmp_path, ordinary_
         authority.action(request)
     reserve.assert_called_once_with(request["holder"], request["expected"])
     assert store.snapshot()["authority"]["holder"] == request["holder"]
+
+
+@pytest.mark.parametrize("finish", ["unlock", "timeout", "foreign"])
+def test_ordinary_tunnel_submission_waits_for_a_periodic_writer(
+    tmp_path, monkeypatch, held_routing_lock, finish
+):
+    import hashlib
+
+    from nebius_vpngw.agent import ordinary_selection
+
+    lock, held = held_routing_lock
+    monkeypatch.setattr(operations, "ROUTING_LOCK", lock)
+    monkeypatch.setattr(operations, "JOURNAL", tmp_path / "empty-journal")
+    monkeypatch.setattr(operations, "BOOT", tmp_path / "boot")
+    operations.BOOT.write_text("boot")
+    config = tmp_path / "gateway.yaml"
+    config.write_text("gateway: {}\n")
+    runtime = ordinary_selection.OrdinarySelectionRuntime(config, tmp_path / "state")
+    clock = SimpleNamespace(now=100.0)
+
+    def sleep(seconds):
+        clock.now += seconds
+        if finish != "timeout" and held:
+            os.close(held.pop())
+            config.write_text("gateway: {changed: true}\n")
+
+    def idle():
+        if finish == "foreign" and not held:
+            raise operations.OperationBlocked("ordinary_operation_in_progress")
+
+    fake_time = SimpleNamespace(monotonic=lambda: clock.now, sleep=sleep)
+    monkeypatch.setattr(operations, "time", fake_time)
+    monkeypatch.setattr(ordinary_selection, "time", fake_time)
+    monkeypatch.setattr(operations, "require_idle", idle)
+    with pytest.raises(BlockingIOError):
+        runtime.step()
+    assert held and clock.now == 100
+    request = {
+        "verb": "prefer",
+        "target": "backup",
+        "config_sha256": hashlib.sha256(config.read_bytes()).hexdigest(),
+    }
+    error, message = {
+        "timeout": (operations.RoutingLockDeadline, "routing_lock_deadline"),
+        "foreign": (operations.OperationBlocked, "operation_in_progress"),
+        "unlock": (RuntimeError, "configuration changed"),
+    }[finish]
+    with pytest.raises(error, match=message):
+        runtime.step(request)
+    assert 100 < clock.now <= 110
+    assert not runtime.state_dir.exists()

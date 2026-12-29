@@ -4606,6 +4606,55 @@ policy, exports and forwarding without reloading FRR or restarting sessions.
 Upgrade the installed agent on the gateway and both members of an HA pair
 before using named BGP selection.
 
+#### Change BGP preference and keep backup advertisements
+
+To steer outbound traffic on one connection, pick an eligible tunnel on the
+Single-VM gateway or the forwarding HA member. Run `apply` first if the installed
+or running agent lacks preference support. Both HA members need that support.
+
+```bash
+nebius-vpngw prefer tunnel gcp-ha-tunnel-2 -c gateway.config.yaml
+nebius-vpngw status -c gateway.config.yaml
+nebius-vpngw prefer tunnel --reset --connection gcp-ha-vpn -c gateway.config.yaml
+```
+
+Use `--reset` alone when only one BGP connection is eligible. The name after
+`--connection` identifies a connection, while a set request names a tunnel.
+Static connections and standby VMs cannot accept a preference. A new target
+needs a healthy encrypted path and complete current BGP imports.
+
+The chosen path gets local preference 200 and MED 0. Alternatives get 100
+and 100. A serving HA member configured as passive adds 1000 to both MEDs.
+All permitted advertisements stay enabled. Disabled exports stay disabled.
+If the preferred path fails, FRR can use an available backup and return
+automatically when the preferred routes recover. `status` shows configured
+preference, saved runtime preference and exclusive selection alongside the
+observed path for each destination. A missing route observation is unknown.
+
+The peer can ignore MED or give its own local preference higher priority.
+Traffic in each direction may cross a different gateway. A stateful firewall
+on the return path can drop a TCP reply if it never saw the initial request.
+Test new connections in each direction as well as established sessions.
+Check both paths and coordinate the two endpoints when symmetry matters.
+
+To drain a tunnel, name the path to keep in `failover tunnel NAME`.
+Release that exclusive override with `failback tunnel`
+before setting or resetting preference. Manual and automatic release restore
+the saved preference. A named failback still uses the configured preferred
+tunnel to identify the connection.
+
+Agent restarts and unchanged configuration reapplication preserve preference
+under the same authority. A different ordinary boot, HA ownership incarnation
+or semantic configuration change clears it. A client timeout does not
+cancel an accepted request. Check its ID in `status` before retrying.
+The controller requires two fresh verifications before success. HA allows
+up to 30 additional seconds for these checks after the policy change window
+closes. If verification expires, the controller restores the previous policy
+and blocks new operations until it verifies recovery. Reset preference before
+rolling back to an older agent.
+
+#### Automatic recovery and exclusive selection
+
 Eligible Single-VM and HA Static connections start on their configured preferred
 tunnel. Unselected alternatives on the forwarding owner remain responder-ready
 without initiating or selecting workload routes; HA standbys remain fenced.
@@ -4641,8 +4690,8 @@ agent reconciliation, preserving forwarding through its healthy path.
 A manual override prefers the target's received routes and restricts that
 connection's local-prefix advertisements to the target. It preserves
 `advertise_local_prefixes: false`. Target failure releases the override.
-Manual BGP failback restores the configured local preference, MED (including
-HA member offsets) and export filters before waiting for peer routes. This
+Manual BGP failback restores the saved runtime preference or the configured
+roles, including MED offsets and export filters, before waiting for peer routes. This
 allows a peer that depends on local advertisements to recover. Success requires
 two fresh checks of installed policy, eligible advertisements and encrypted
 forwarding for every required destination. A healthy backup can satisfy these

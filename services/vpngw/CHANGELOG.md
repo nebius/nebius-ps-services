@@ -13,6 +13,11 @@ All notable changes to this project are tracked here. This changelog follows
 
 ### Added
 
+- Change BGP preference with `prefer tunnel NAME` while keeping permitted
+  backup advertisements. Use `prefer tunnel --reset [--connection NAME]`
+  to restore configured roles. Status reports the saved preference separately
+  from exclusive selection and the observed forwarding path. Failback now
+  restores any saved preference. The peer still controls the return path.
 - Select the preferred or backup BGP tunnel explicitly with `failover tunnel`
   on Single-VM and VM-HA gateways. Other paths on that connection retain
   their sessions and stop advertising local prefixes. Repeating a named

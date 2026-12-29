@@ -216,6 +216,7 @@ def test_pagination_audit_covers_the_complete_public_command_tree() -> None:
         ("failover", "vm"),
         ("list-routes-local",),
         ("list-routes-remote",),
+        ("prefer", "tunnel"),
         ("prep-network",),
         ("restart-tunnel",),
         ("status",),

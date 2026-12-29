@@ -314,3 +314,25 @@ def test_ordinary_restart_discards_pending_bgp_sample_credit(tmp_path, monkeypat
         assert operation["id"] == admitted["id"]
         assert operation["deadline"] == admitted["deadline"]
         assert operation["attempt_deadline"] == admitted["attempt_deadline"]
+
+    from nebius_vpngw.agent.vm_ha.tunnel_requests import tunnel_status
+
+    response = request("prefer", "backup")
+    op = response["preference_operation"]
+    assert op["id"] != second["id"]
+    assert request("prefer", "backup")["preference_operation"]["id"] == op["id"]
+    with pytest.raises(ordinary_selection.PendingSelection):
+        ordinary_selection.require_quiescent(cfg, state)
+    runtime.step()
+    runtime.step()
+    assert tunnel_status(state)["preference_operation"]["successes"] == 1
+    restarted = ordinary_selection.OrdinarySelectionRuntime(path, state)
+    restarted.step()
+    assert tunnel_status(state)["preference_operation"]["successes"] == 1
+    restarted.step()
+    result = tunnel_status(state)
+    assert result["preference_operation"]["id"] == op["id"]
+    assert result["preference_operation"]["phase"] == "succeeded"
+    assert result["preferences"] == {"site": "backup"}
+    assert ordinary_selection.effective(cfg, state)["_bgp_preferences"] == result["preferences"]
+    ordinary_selection.require_quiescent(cfg, state)

@@ -83,6 +83,7 @@ def test_applicability_registry_covers_every_executable_leaf_and_action_mode() -
         "validate-config",
         "apply",
         "status",
+        "prefer tunnel",
         "failover tunnel",
         "failback tunnel",
         "access add-operator",
@@ -141,6 +142,7 @@ def test_every_executable_leaf_has_a_four_mode_applicability_contract(
         command in all_topologies
         or (command in ordinary_only and not vm_ha)
         or (command in vm_ha_only and vm_ha)
+        or (command == "prefer tunnel" and mode == "bgp")
         or command == "add-routes-local"
     )
 
@@ -817,6 +819,12 @@ def test_public_command_parameter_and_alias_manifest_is_exact() -> None:
             ("--yes", "-y"),
         ),
         ("failover", "vm"): (("--local-config-file", "-c"), ("--output-format",)),
+        ("prefer", "tunnel"): (
+            ("tunnel_name",),
+            ("--reset",),
+            ("--connection",),
+            ("--local-config-file", "-c"),
+        ),
         ("failover", "tunnel"): (("tunnel_name",), ("--local-config-file", "-c")),
         ("failback", "vm"): (("--local-config-file", "-c"), ("--output-format",)),
         ("failback", "tunnel"): (("tunnel_name",), ("--local-config-file", "-c")),
