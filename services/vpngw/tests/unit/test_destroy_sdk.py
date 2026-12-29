@@ -255,12 +255,32 @@ def test_destroy_cloud_and_durable_receipt_trace(scenario, tmp_path, monkeypatch
 
     # Compared with 02b854f2, the three completing paths add five Compute List
     # reads to rule out a replacement under another name after GetByName misses.
-    # All other request bytes, waits and durable receipt events remain identical.
+    # Compare with the original byte trace after accounting for the new
+    # dispatch key and its effect on every subsequent predecessor digest.
+    # Independently check the actual chain and each submitted key first.
+    predecessor = baseline_parent = key = None
+    baseline_events = []
+    for event in events:
+        if event[0] == "receipt":
+            raw = bytes.fromhex(event[1])
+            record = json.loads(raw)
+            assert record["predecessor_sha256"] == predecessor
+            predecessor = hashlib.sha256(raw.removesuffix(b"\n")).hexdigest()
+            key = record.pop("dispatch_key", None)
+            assert (key is not None) == (record["pending_effect"] is not None)
+            record["predecessor_sha256"] = baseline_parent
+            payload = json.dumps(record, sort_keys=True, separators=(",", ":")).encode()
+            baseline_parent = hashlib.sha256(payload).hexdigest()
+            event = ("receipt", (payload + b"\n").hex())
+        elif event[1] == "delete":
+            assert key and event[3]["metadata"] == (("x-idempotency-key", key),)
+        baseline_events.append(event)
+
     baseline_traces = {
         "fresh": "34db029aee3c26b87ba82fe4301b92c3ebfaf0ae32f3f0f58981ac09233378c1",
         "pending": "c4c9be91e6da30fe85e12663d9b6a26e7c9aea2b3a86fa0534d084c2e89823ad",
         "failed": "9f5869c2bd1b91a1324331857c01860d2113cac30a19514563d86f0e117653b9",
         "mismatch": "42c6287a68a370917460c455c0eb4d13bd6913baa01f92b93803ccf0a305c025",
     }
-    digest = hashlib.sha256(json.dumps(events, sort_keys=True).encode()).hexdigest()
+    digest = hashlib.sha256(json.dumps(baseline_events, sort_keys=True).encode()).hexdigest()
     assert digest == baseline_traces[scenario]

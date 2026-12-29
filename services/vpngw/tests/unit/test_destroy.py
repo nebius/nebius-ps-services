@@ -1063,6 +1063,76 @@ def test_interrupted_accepted_operation_resumes_without_resubmission(
     assert any(event.startswith(f"resume:{journal_kind}:") for event in backend.events)
 
 
+@pytest.mark.parametrize("topology", ["ordinary", "vm-ha"])
+@pytest.mark.parametrize("accepted", [False, True])
+def test_destroy_does_not_resubmit_an_unproven_attempt(tmp_path, topology, accepted):
+    plan = _plan(topology=topology)
+    backend = _Backend(plan)
+    backend.fail_wait_once_for = "route"
+    path = tmp_path / "gateway.config.yaml"
+    if topology == "ordinary":
+        journal = _ordinary_journal(tmp_path, plan)
+    else:
+        previous = _lifecycle(VMHALifecycleStatus.ACTIVE, plan)
+        state = VMHALifecycleState.start_destruction(
+            previous,
+            operation_id="operation-destroy",
+            approval_digest=plan.digest,
+            desired_state_digest="e" * 64,
+            current_state_digest="f" * 64,
+            destroy_plan_json=plan.to_json(),
+            current_observation={},
+        )
+        store = VMHALifecycleStore(path)
+        store.write_verified(previous, predecessor_sha256=None)
+        store.write_verified(state, predecessor_sha256=previous.record_sha256)
+        journal = VMHADestroyJournal(VMHALifecycleJournal(store, state))
+    with pytest.raises(DestroyFailure):
+        DestroyCoordinator(backend, journal).run()
+    assert backend.events.count("submit:route:route-0") == 1
+
+    # Reopen an interrupted record from before the adapter pinned keys.
+    if topology == "ordinary":
+        store = DestroyReceiptStore(path)
+        raw = json.loads(store.path.read_text())
+        raw.pop("dispatch_key", None)
+        if not accepted:
+            raw.update(accepted_operation_kind=None, accepted_cloud_operation_id=None)
+        store.path.write_text(json.dumps(raw))
+        resumed = OrdinaryDestroyJournal(store, store.read())
+    else:
+        state = journal.journal.state
+        tx = state.transaction
+        bindings = tuple(
+            (key, value)
+            for key, value in tx.resource_bindings
+            if not key.startswith("destroy-dispatch:")
+        )
+        tx = replace(tx, resource_bindings=bindings)
+        if not accepted:
+            tx = replace(
+                tx,
+                checkpoint=f"before-{tx.pending_effect}",
+                accepted_cloud_operation_effect=None,
+                accepted_cloud_operation_id=None,
+            )
+        prior = replace(state, transaction=tx)
+        store.path.write_text(json.dumps(prior.to_dict()))
+        resumed = VMHADestroyJournal(VMHALifecycleJournal(store, prior))
+    before = store.path.read_bytes()
+    backend.resume_operation = lambda *_: DestroyOperationResume(
+        lookup_supported=False, succeeded=None
+    )
+    with pytest.raises(DestroyFailure, match="dispatch"):
+        DestroyCoordinator(backend, resumed).run()
+    assert backend.events.count("submit:route:route-0") == 1
+    assert store.path.read_bytes() == before
+
+    backend.routes.clear()
+    DestroyCoordinator(backend, resumed).run()
+    assert backend.events.count("submit:route:route-0") == 1
+
+
 def test_unsupported_operation_lookup_replays_the_exact_bound_effect(
     tmp_path: Path,
 ) -> None:
@@ -3945,6 +4015,7 @@ def test_destroy_blocks_when_an_accepted_delete_has_no_operation_identity() -> N
         completed_effects=(),
         accepted_operation=None,
         begin=Mock(return_value=key),
+        dispatch_proven=lambda current, attempt: current == effect and attempt == key,
         complete=Mock(),
         record_cloud_operation=Mock(),
     )

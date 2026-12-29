@@ -1590,6 +1590,7 @@ class VMHALifecycleState:
         *,
         observation: object | None = None,
         permitted_paths: tuple[str, ...] = (),
+        initial_bindings: Mapping[str, str] | None = None,
     ) -> VMHALifecycleState:
         if self.transaction is None:
             raise ValueError("VM-HA lifecycle effect requires a v3 transaction")
@@ -1630,6 +1631,7 @@ class VMHALifecycleState:
                 predecessor_sha256=self.record_sha256,
                 checkpoint=f"keyed-{effect}" if effect_guard else f"before-{effect}",
                 pending_effect=effect,
+                resource_updates=initial_bindings,
                 observation=(self.transaction.observation if normalized is None else normalized),
                 observation_guard=effect_guard,
                 accepted_cloud_operation_effect=None,
@@ -3549,6 +3551,7 @@ class VMHALifecycleJournal:
         *,
         observation: object | None = None,
         permitted_paths: tuple[str, ...] = (),
+        initial_bindings: Mapping[str, str] | None = None,
     ) -> str:
         """Persist effect intent before the external request."""
 
@@ -3563,10 +3566,12 @@ class VMHALifecycleJournal:
                 permitted_paths=permitted_paths,
             )
             return self.effect_operation_id(effect)
+        # Bind the original attempt atomically. Never add evidence on resume.
         successor = self.state.begin_effect(
             effect,
             observation=observation,
             permitted_paths=permitted_paths,
+            initial_bindings=initial_bindings,
         )
         self.store.write_verified(
             successor,

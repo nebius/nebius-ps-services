@@ -392,6 +392,10 @@ class DestroyPlan:
         return cls.from_dict(payload)
 
 
+def _attempt_key(operation: str, effect: str, attempt: int) -> str:
+    return _digest({"attempt": attempt, "effect": effect, "operation": operation})
+
+
 @dataclass(frozen=True)
 class DestroyReceipt:
     """One ordinary/non-authoritative-HA durable effect journal."""
@@ -406,6 +410,7 @@ class DestroyReceipt:
     revision: int = 1
     predecessor_sha256: str | None = None
     terminal: bool = False
+    dispatch_key: str | None = None
 
     def __post_init__(self) -> None:
         ActionOperationId(self.operation_id)
@@ -440,6 +445,14 @@ class DestroyReceipt:
             raise ValueError("Destroy accepted operation was already superseded")
         if self.terminal and self.pending_effect is not None:
             raise ValueError("Destroy terminal receipt has a pending effect")
+        if self.dispatch_key is not None and (
+            not self.pending_effect or self.dispatch_key != self.key_for(self.pending_effect)
+        ):
+            raise ValueError("Destroy dispatch key differs from its pending attempt")
+
+    def key_for(self, effect: str, *, next_attempt: bool = False) -> str:
+        failed = sum(1 for item in self.failed_operations if item[0] == effect)
+        return _attempt_key(self.operation_id, effect, failed + (2 if next_attempt else 1))
 
     @property
     def record_sha256(self) -> str:
@@ -449,6 +462,7 @@ class DestroyReceipt:
         return {
             "accepted_cloud_operation_id": self.accepted_cloud_operation_id,
             "accepted_operation_kind": self.accepted_operation_kind,
+            **({"dispatch_key": self.dispatch_key} if self.dispatch_key else {}),
             "completed_effects": list(self.completed_effects),
             "failed_operations": [
                 {
@@ -484,7 +498,8 @@ class DestroyReceipt:
         }
         if (
             not isinstance(value, dict)
-            or set(value) != expected
+            or set(value) - {"dispatch_key"} != expected
+            or ("dispatch_key" in value and not isinstance(value["dispatch_key"], str))
             or value.get("schema") != _RECEIPT_SCHEMA
             or not isinstance(value.get("operation_id"), str)
             or not isinstance(value.get("revision"), int)
@@ -531,6 +546,7 @@ class DestroyReceipt:
             revision=t.cast(int, value["revision"]),
             predecessor_sha256=t.cast(str | None, value["predecessor_sha256"]),
             terminal=t.cast(bool, value["terminal"]),
+            dispatch_key=t.cast(str | None, value.get("dispatch_key")),
         )
 
 
@@ -700,6 +716,8 @@ class _DestroyJournal(t.Protocol):
 
     def begin(self, effect: str) -> str: ...
 
+    def dispatch_proven(self, effect: str, operation_key: str) -> bool: ...
+
     def record_cloud_operation(self, effect: str, kind: str, cloud_operation_id: str) -> None: ...
 
     def supersede_failed_operation(
@@ -779,39 +797,17 @@ class OrdinaryDestroyJournal:
         )
 
     def begin(self, effect: str) -> str:
-        attempt = (
-            sum(
-                1
-                for failed_effect, _kind, _cloud_id in self.receipt.failed_operations
-                if failed_effect == effect
-            )
-            + 1
-        )
+        key = self.receipt.key_for(effect)
         if effect in self.completed_effects:
-            return _digest(
-                {
-                    "attempt": attempt,
-                    "effect": effect,
-                    "operation": self.receipt.operation_id,
-                }
-            )
+            return key
         if self.pending_effect not in {None, effect}:
             raise ValueError("Destroy receipt has another pending effect")
         if self.pending_effect is None:
-            self._write(
-                self._advance(
-                    pending_effect=effect,
-                    accepted_operation_kind=None,
-                    accepted_cloud_operation_id=None,
-                )
-            )
-        return _digest(
-            {
-                "attempt": attempt,
-                "effect": effect,
-                "operation": self.receipt.operation_id,
-            }
-        )
+            self._write(self._advance(pending_effect=effect, dispatch_key=key))
+        return key
+
+    def dispatch_proven(self, effect: str, operation_key: str) -> bool:
+        return self.pending_effect == effect and self.receipt.dispatch_key == operation_key
 
     def record_cloud_operation(self, effect: str, kind: str, cloud_operation_id: str) -> None:
         if self.pending_effect != effect or not kind or not cloud_operation_id:
@@ -843,6 +839,7 @@ class OrdinaryDestroyJournal:
             self._advance(
                 accepted_operation_kind=None,
                 accepted_cloud_operation_id=None,
+                dispatch_key=self.receipt.key_for(effect, next_attempt=True),
                 failed_operations=(
                     *self.receipt.failed_operations,
                     (effect, kind, cloud_operation_id),
@@ -858,6 +855,7 @@ class OrdinaryDestroyJournal:
         self._write(
             self._advance(
                 pending_effect=None,
+                dispatch_key=None,
                 accepted_operation_kind=None,
                 accepted_cloud_operation_id=None,
                 completed_effects=tuple(sorted((*self.receipt.completed_effects, effect))),
@@ -914,17 +912,21 @@ class VMHADestroyJournal:
         return kind, transaction.accepted_cloud_operation_id
 
     def begin(self, effect: str) -> str:
-        self.journal.begin(effect)
         transaction = self.journal.state.transaction
         if transaction is None:
             raise ValueError("VM-HA destruction transaction disappeared")
         attempt = len(self._failed_operations(effect)) + 1
-        return _digest(
-            {
-                "attempt": attempt,
-                "effect": effect,
-                "operation": transaction.operation_id,
-            }
+        key = _attempt_key(transaction.operation_id, effect, attempt)
+        self.journal.begin(effect, initial_bindings={f"destroy-dispatch:{key}": effect})
+        return key
+
+    def dispatch_proven(self, effect: str, operation_key: str) -> bool:
+        transaction = self.journal.state.transaction
+        return (
+            transaction is not None
+            and transaction.pending_effect == effect
+            and dict(transaction.resource_bindings).get(f"destroy-dispatch:{operation_key}")
+            == effect
         )
 
     def _failed_operations(self, effect: str) -> tuple[str, ...]:
@@ -970,13 +972,14 @@ class VMHADestroyJournal:
             raise ValueError("VM-HA destruction transaction disappeared")
         sequence = len(self._failed_operations(effect)) + 1
         key = f"destroy-failed-operation:{effect}:{sequence}"
+        retry = _attempt_key(transaction.operation_id, effect, sequence + 1)
         successor = replace(
             state,
             transaction=transaction.advance(
                 predecessor_sha256=state.record_sha256,
                 checkpoint=f"failed-{effect}-{sequence}",
                 pending_effect=effect,
-                resource_updates={key: cloud_operation_id},
+                resource_updates={key: cloud_operation_id, f"destroy-dispatch:{retry}": effect},
                 accepted_cloud_operation_effect=None,
                 accepted_cloud_operation_id=None,
             ),
@@ -1128,6 +1131,11 @@ class DestroyCoordinator:
                     "A completed destroy effect no longer satisfies its postcondition",
                 )
             return
+
+        def require_dispatch(key: str) -> None:
+            if not self.journal.dispatch_proven(effect, key):
+                raise DestroyFailure(reason_code, "Destroy lacks keyed dispatch evidence")
+
         operation_key = self.journal.begin(effect)
         accepted = self.journal.accepted_operation
         if accepted is not None:
@@ -1160,6 +1168,10 @@ class DestroyCoordinator:
                 operation_key = self.journal.begin(effect)
                 accepted = None
             if not resumed.lookup_supported or accepted is None:
+                if accepted is not None and self._read_postcondition(reason_code, postcondition):
+                    self.journal.complete(effect)
+                    return
+                require_dispatch(operation_key)
                 self._cloud_effect_executed = True
                 try:
                     operation = submit(operation_key)
@@ -1198,6 +1210,7 @@ class DestroyCoordinator:
             self.journal.complete(effect)
             return
         else:
+            require_dispatch(operation_key)
             self._cloud_effect_executed = True
             try:
                 operation = submit(operation_key)

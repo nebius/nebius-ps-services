@@ -18,7 +18,8 @@ All notable changes to this project are tracked here. This changelog follows
 - Prevent replay of an uncertain cloud write after upgrade when the SDK may
   have replaced the original key. Recover lost route creations from exact
   provider history without a second submission. Apply the same retry
-  safeguards to HA provisioning, route changes and controller operations.
+  safeguards to HA provisioning, route changes, controller operations and
+  interrupted ordinary and HA deletions.
 - Recover interrupted route-table restores through the original VPC operation.
   Regenerate missing rollback JSON with `add-routes-local --export-rollback`.
 - Reuse accepted boot disks on restart and recognize delayed public allocation

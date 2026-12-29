@@ -5505,8 +5505,10 @@ and proved absent as its fence. Exact current, replacement, and retired VMs
 recorded by the lifecycle are included, so an interrupted replacement cannot
 strand an old member. A terminally failed predecessor cloud operation is
 resolved and the current inventory is replanned; an unreadable or still-running
-operation remains blocked. When operation lookup is unavailable, the exact
-checkpoint-bound idempotency key is replayed. A submit, wait, or resume error is
+operation remains blocked. If lookup is unavailable, the client checks for
+the exact deletion or fence first. A retry requires proof that the original
+attempt used the checkpoint key. Keep older unproven attempts pending and
+retain the journal for investigation. A submit, wait, or resume error is
 accepted only if an authoritative reread proves the exact deletion/fence
 postcondition. If an accepted delete itself is proven terminally failed while
 the resource remains, the receipt records that failed attempt and retries the

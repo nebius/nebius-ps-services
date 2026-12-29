@@ -16512,6 +16512,12 @@ only. Prefer lookup of the accepted operation ID. If lookup
 is unsupported, require matching dispatch evidence before resubmission
 and verify that the returned ID matches. Keep unproven writes pending.
 
+Destroy binds dispatch evidence to the pending deletion attempt in both
+ordinary and HA journals. On restart, accept an exact deletion postcondition
+or resolve the accepted operation. Missing evidence blocks a second write
+when lookup is unsupported or no reply survived. Only a verified terminal
+failure permits a new attempt with a new key.
+
 The ordinary swap owner exports private revision-bound JSON. A separate
 `nebius-vpngw.route-table-rollback.v1` journal freezes the restore request and
 key under the gateway lock. Resume an accepted restore by operation ID and
@@ -16573,7 +16579,9 @@ provisioning, attachment and credential settlement validate that transition
 with `same_receipt_request`. The ordinary rollback owner keeps the restore
 receipt separate from its source swap. Guarded lifecycle checkpoints, the
 pending route scope and the blocking controller receipt each gate dispatch
-at their own write boundary.
+at their own write boundary. Ordinary destruction stores the pending attempt
+key in its receipt. HA destruction records it in the transaction's immutable
+bindings at intent creation or verified terminal failure.
 
 #### Verification Evidence
 
@@ -16582,6 +16590,8 @@ resources, lost replies across upgrades and unchanged approvals on restart.
 The interrupted first-dispatch test exercises the transition from zero
 submissions. Restart tests reject unproven disk, VM, controller and route
 retries. A changed Compute request cannot reuse an accepted receipt.
+Both destroy journals reject a second unproven delete with or without a
+recorded operation ID and can still settle on exact resource absence.
 An installed wheel generated and reopened Static and BGP
 configurations for one and two members per side in isolation. Live operation
 recovery and traffic remain separate acceptance checks.
