@@ -11,22 +11,13 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
-## [nebius-vpngw-v0.9.4] - 2026-12-29
-
-### Added
-
-- Change BGP preference with `prefer tunnel NAME` while keeping permitted
-  backup advertisements. Use `prefer tunnel --reset [--connection NAME]`
-  to restore configured roles. Status reports the saved preference separately
-  from exclusive selection and the observed forwarding path. Failback now
-  restores any saved preference. The peer still controls the return path.
-- Select the preferred or backup BGP tunnel explicitly with `failover tunnel`
-  on Single-VM and VM-HA gateways. Other paths on that connection retain
-  their sessions and stop advertising local prefixes. Repeating a named
-  selection verifies the live routes and policy without reloading FRR.
-
 ### Fixed
 
+- Keep accepted HA deletions and alias updates pending until the operation,
+  target and cloud state all match. Check retired VMs and disks by ID and name.
+- Prevent replay of an uncertain cloud write after upgrade when the SDK may
+  have replaced the original key. Recover lost route creations from exact
+  provider history without a second submission.
 - Recover interrupted route-table restores through the original VPC operation.
   Regenerate missing rollback JSON with `add-routes-local --export-rollback`.
 - Reuse accepted boot disks on restart and recognize delayed public allocation
@@ -71,6 +62,20 @@ All notable changes to this project are tracked here. This changelog follows
 - Wait for successful gateway-subnet creation before reading the new subnet.
   Keep support-bundle route evidence bounded to one explicitly marked page,
   while operational route discovery follows every page.
+
+## [nebius-vpngw-v0.9.4] - 2026-12-29
+
+### Added
+
+- Change BGP preference with `prefer tunnel NAME` while keeping permitted
+  backup advertisements. Use `prefer tunnel --reset [--connection NAME]`
+  to restore configured roles. Status reports the saved preference separately
+  from exclusive selection and the observed forwarding path. Failback now
+  restores any saved preference. The peer still controls the return path.
+- Select the preferred or backup BGP tunnel explicitly with `failover tunnel`
+  on Single-VM and VM-HA gateways. Other paths on that connection retain
+  their sessions and stop advertising local prefixes. Repeating a named
+  selection verifies the live routes and policy without reloading FRR.
 
 ## [nebius-vpngw-v0.9.3] - 2026-12-28
 

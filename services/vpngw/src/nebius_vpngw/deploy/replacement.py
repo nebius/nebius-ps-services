@@ -148,6 +148,32 @@ def _retains(before: Any, after: Any) -> bool:
     return before == after
 
 
+def preserves_dispatch_key(key: str, before: dict, after: dict) -> bool:
+    """Only the first dispatch can add evidence of the transmitted key."""
+    if "dispatch_key" in before:
+        return before["dispatch_key"] == after.get("dispatch_key") == key
+    if "dispatch_key" not in after:
+        return True
+    return (
+        before.get("status") == "intent"
+        and type(before.get("submission_count")) is int
+        and before["submission_count"] == 0
+        and type(after.get("submission_count")) is int
+        and after["submission_count"] > 0
+        and after["dispatch_key"] == key
+    )
+
+
+def same_receipt_request(key: str, before: dict, after: dict) -> bool:
+    """Compare immutable request data independently of settlement progress."""
+    mutable = {"status", "cloud_operation_id", "resource_id", "submission_count", "dispatch_key"}
+    return (
+        preserves_dispatch_key(key, before, after)
+        and {k: v for k, v in before.items() if k not in mutable}
+        == {k: v for k, v in after.items() if k not in mutable}
+    )
+
+
 def _checkpoint_extends(before: dict, after: dict) -> bool:
     """Prove same-operation forward progress, independently of revision numbers."""
     old, new = before["transaction"], after["transaction"]
@@ -188,6 +214,8 @@ def _checkpoint_extends(before: dict, after: dict) -> bool:
         if not isinstance(later, dict) or later.get("status") not in transitions.get(
             record.get("status"), set()
         ):
+            return False
+        if not preserves_dispatch_key(key, record, later):
             return False
         for field, value in record.items():
             if (

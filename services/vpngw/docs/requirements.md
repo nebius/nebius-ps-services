@@ -5643,10 +5643,11 @@ settling.
 
 #### Negative Criteria
 
-- No new command, persisted journal/runtime format, Terraform dependency, legacy
-  reader, alias or migration shim. The sole YAML addition is the opt-in list.
-- No write is retried where it was not before, and no in-flight journal stops
-  replaying.
+- Consolidation adds no command, journal or runtime format, Terraform dependency,
+  legacy reader, alias or migration shim. The sole YAML addition is the opt-in
+  list. REQ-050 separately governs recovery evidence and rollback artifacts.
+- Preserve approved retries and recovery of accepted operations. An ambiguous
+  submission without proof of its transmitted key requires reconciliation.
 
 #### Validation Method
 
@@ -5670,6 +5671,48 @@ interrupted-apply recovery in a scratch project. Report local and live evidence
 separately.
 
 <!-- /REQUIREMENT: REQ-049 -->
+
+<!-- REQUIREMENT: REQ-050 status=active priority=P1 type=feature -->
+### REQ-050: Recover interrupted writes and restore a swapped route table
+
+#### User Story
+
+Operators need to recover a lost cloud reply across an upgrade and restore a
+previous route-table attachment without risking a second unapproved change.
+
+#### Acceptance Criteria
+
+- Bind accepted HA deletes and attachments to the exact operation and target.
+  Require terminal success and independent readback before clearing the receipt.
+- For a submitted intent without an operation ID, retain the original request
+  and key. Permit automatic replay only with durable evidence that the sender
+  used that key. Recover a lost route creation from unique exact provider
+  evidence even when the sender predates this guarantee.
+- Support `add-routes-local --export-rollback`, `--rollback-file` and `--gateway`
+  for an approved ordinary swap. Bind the private export and separate restore
+  journal to the completed swap, gateway, subnet revision and exact request.
+
+#### Negative Criteria
+
+- No automatic key rotation, guess based on resource name, upgrade rewrite of
+  old receipts or bypass of the gateway lock, HA fencing or drift checks.
+
+#### Validation Method
+
+Test interrupted submissions, unavailable lookups, wrong resource IDs and
+successful cold recovery. Exercise export, restore and stale-file refusal.
+
+#### Test Method
+
+Compare submit counts, exact requests, journal contents and observed resource
+identities before and after restart. Verify that unrelated changes survive.
+
+#### Evaluation Method
+
+Check route ownership and bidirectional traffic after recovery. Report simulated
+failure cases separately from live changes.
+
+<!-- /REQUIREMENT: REQ-050 -->
 
 <!-- maintain-project-specs:requirements:end -->
 <!-- markdownlint-enable MD001 MD013 MD024 MD041 -->

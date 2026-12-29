@@ -838,6 +838,7 @@ class VMManager:
         effect: str,
         *,
         read_created: t.Callable[[CloudServices], str] | None = None,
+        target_id: str | None = None,
     ) -> str | None:
         journal = self._vm_ha_journal
         if journal is None:
@@ -868,21 +869,23 @@ class VMManager:
             except Exception as error:
                 if not operation_status_lookup_unsupported(error):
                     raise
-                if request_name in {
-                    "DeleteInstanceRequest",
-                    "DeleteDiskRequest",
-                    "UpdateInstanceRequest",
-                }:
-                    # These callers can verify the exact deletion or attachment directly.
-                    return operation_id
-                if request_name == "CreateInstanceRequest":
+                if target_id:
+                    # Successful resource readback alone cannot settle an accepted write.
+                    identifier = target_id
+                    history_context = (
+                        "Disk operation history"
+                        if request_name == "DeleteDiskRequest"
+                        else "Compute operation history"
+                    )
+                elif request_name == "CreateInstanceRequest":
                     index = self._vm_ha_effect_member_index(effect, observation)
                     members = t.cast(list[dict[str, object]], observation["members"])
-                    identifier = members[index].get("compute_id")
-                    if not isinstance(identifier, str) or not identifier:
+                    compute_id = members[index].get("compute_id")
+                    if not isinstance(compute_id, str) or not compute_id:
                         raise RuntimeError(
                             "Compute operation history needs a visible member"
                         ) from None
+                    identifier = compute_id
                     history_context = "Compute operation history"
                 elif read_created is not None and request_name in {
                     "CreateDiskRequest",
@@ -912,14 +915,15 @@ class VMManager:
                     or matches[0].status_code != 0
                     or any(record.resource_id != identifier for record in records)
                 ):
+                    action = "operation" if target_id else "creation"
                     raise RuntimeError(
-                        f"{history_context} cannot prove the accepted creation"
+                        f"{history_context} cannot prove the accepted {action}"
                     ) from None
                 if read_created is not None and read_created(client) != identifier:
                     raise RuntimeError(f"{history_context} target changed identity") from None
                 self._vm_ha_accepted_resource_ids[effect] = identifier
             else:
-                self._settle_vm_ha_operation(effect, accepted)
+                self._settle_vm_ha_operation(effect, accepted, target_id=target_id)
         return operation_id
 
     def _vm_ha_creation_identity(self, effect: str, key: str) -> str | None:
@@ -1499,7 +1503,7 @@ class VMManager:
             compute_requests.set_interface_aliases(instance, network_interface_name, desired_ids),
             **vm_ha_request_kwargs(operation_id),
         )
-        self._sync_vm_ha_operation(operation)
+        self._sync_vm_ha_operation(operation, target_id=instance_id)
 
     def vm_ha_cloud_adapter(
         self,
@@ -2212,7 +2216,7 @@ class VMManager:
 
         expected = AllocationOwner(active_compute_id, active_network_interface_name)
         effect = "attach-shared-allocation-active"
-        operation_id = self._begin_vm_ha_effect(effect)
+        operation_id = self._begin_vm_ha_effect(effect, target_id=active_compute_id)
         observed = allocation_observation(
             allocation_id,
             self.get_ha_allocation(allocation_id),
@@ -2227,7 +2231,9 @@ class VMManager:
             )
             return
         if observed is not None:
-            if self._is_retained_vm_ha_owner(allocation_id, observed):
+            if not self._vm_ha_effect_has_accepted_operation(
+                effect
+            ) and self._is_retained_vm_ha_owner(allocation_id, observed):
                 self._complete_vm_ha_effect(
                     effect,
                     resource_updates={
@@ -4264,7 +4270,7 @@ class VMManager:
         except Exception as error:
             raise RuntimeError("Cloud operation did not complete successfully") from error
 
-    def _sync_vm_ha_operation(self, operation: t.Any) -> None:
+    def _sync_vm_ha_operation(self, operation: t.Any, *, target_id: str | None = None) -> None:
         """Synchronize an HA mutation without swallowing SDK ambiguity."""
         journal = self._vm_ha_journal
         effect: str | None = None
@@ -4277,11 +4283,13 @@ class VMManager:
         if effect is None:
             wait_vm_ha_operation(operation)
             return
-        self._settle_vm_ha_operation(effect, operation)
+        self._settle_vm_ha_operation(effect, operation, target_id=target_id)
 
-    def _settle_vm_ha_operation(self, effect: str, operation: t.Any) -> None:
+    def _settle_vm_ha_operation(
+        self, effect: str, operation: t.Any, *, target_id: str | None
+    ) -> None:
         wait_vm_ha_operation(operation)
-        if operation_outcome(operation) is not OperationOutcome.SUCCEEDED:
+        if operation_outcome(operation, resource_id=target_id) is not OperationOutcome.SUCCEEDED:
             raise RuntimeError("VM-HA accepted cloud operation did not succeed")
         resource_id = accepted_resource_id(operation)
         if not resource_id:
@@ -6160,7 +6168,9 @@ class VMManager:
             "delete-compute",
         )
         if delete_compute_effect not in completed:
-            operation_id = self._begin_vm_ha_effect(delete_compute_effect)
+            operation_id = self._begin_vm_ha_effect(
+                delete_compute_effect, target_id=retired_compute_id
+            )
             current_passive = self._get_vm_by_name_for_vm_ha_preflight(client, passive_name)
             if current_passive is not None:
                 if self._resource_id(current_passive) != retired_compute_id:
@@ -6172,9 +6182,10 @@ class VMManager:
                     compute_requests.delete_instance(retired_compute_id),
                     **vm_ha_request_kwargs(operation_id),
                 )
-                self._sync_vm_ha_operation(operation)
+                self._sync_vm_ha_operation(operation, target_id=retired_compute_id)
             if self._get_vm_by_name_for_vm_ha_preflight(client, passive_name) is not None:
                 raise RuntimeError("VM-HA retired passive Compute still exists after deletion")
+            self._require_ha_compute_absent(retired_compute_id)
             self._complete_vm_ha_effect(delete_compute_effect)
             completed.add(delete_compute_effect)
 
@@ -6209,7 +6220,7 @@ class VMManager:
             "delete-boot-disk",
         )
         if delete_disk_effect not in completed:
-            operation_id = self._begin_vm_ha_effect(delete_disk_effect)
+            operation_id = self._begin_vm_ha_effect(delete_disk_effect, target_id=retired_disk_id)
             disk = self._get_ha_disk_by_name(client, boot_disk_name)
             if disk is not None:
                 if (
@@ -6227,8 +6238,10 @@ class VMManager:
                     compute_requests.delete_disk(retired_disk_id),
                     **vm_ha_request_kwargs(operation_id),
                 )
-                self._sync_vm_ha_operation(operation)
+                self._sync_vm_ha_operation(operation, target_id=retired_disk_id)
             if self._get_ha_disk_by_name(client, boot_disk_name) is not None:
+                raise RuntimeError("VM-HA retired passive boot disk still exists after deletion")
+            if self._get_disk_by_id(client, retired_disk_id) is not None:
                 raise RuntimeError("VM-HA retired passive boot disk still exists after deletion")
             self._complete_vm_ha_effect(delete_disk_effect)
             completed.add(delete_disk_effect)

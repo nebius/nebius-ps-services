@@ -19,6 +19,7 @@ from .ordinary_route_conversion import resolve, retires_emptied_source
 from .ordinary_route_execute import _admit, recover_lost_creations
 from .ordinary_route_ownership import snapshot
 from .recovery import ReplanRejected
+from .replacement import same_receipt_request
 from .replacement_cloud import Cloud
 
 # Codes with which the cloud refused a request itself. ALREADY_EXISTS,
@@ -121,13 +122,11 @@ def require_original(parent: dict, original: dict, current: dict) -> None:
                 "Partial route-table conversion needs its infrastructure owner",
                 code="predecessor-not-settled",
             )
-        mutable = {"status", "cloud_operation_id", "resource_id", "submission_count"}
         if (
             earlier["status"] not in ranks
             or later["status"] not in ranks
             or ranks[later["status"]] < ranks[earlier["status"]]
-            or {name: value for name, value in earlier.items() if name not in mutable}
-            != {name: value for name, value in later.items() if name not in mutable}
+            or not same_receipt_request(key, earlier, later)
             or any(
                 earlier[name] and earlier[name] != later[name]
                 for name in ("cloud_operation_id", "resource_id")

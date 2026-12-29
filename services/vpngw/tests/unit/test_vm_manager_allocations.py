@@ -439,7 +439,7 @@ def test_provision_boot_disk_resumes_accepted_create_without_prior_binding(tmp_p
     disk_service.get_by_name.assert_not_called()
 
 
-def _unsupported_create_lookup(service, resource_id, receipt_id, case):
+def _unsupported_operation_lookup(service, resource_id, receipt_id, case):
     from google.protobuf.any_pb2 import Any
     from tests.unit.test_vm_ha_cloud import _request_error
 
@@ -456,6 +456,33 @@ def _unsupported_create_lookup(service, resource_id, receipt_id, case):
         operations=[record, record] if case == "duplicate" else [record], next_page_token=""
     )
     return endpoint
+
+
+def _recovery_lookup(service, identifier, operation_id, case):
+    endpoint = _unsupported_operation_lookup(service, identifier, operation_id, case)
+    if case == "get-wrong-resource":
+        endpoint.get.side_effect = None
+        endpoint.get.return_value.wait.return_value = SimpleNamespace(
+            id=operation_id,
+            resource_id="foreign",
+            sync_wait=Mock(),
+            done=lambda: True,
+            successful=lambda: True,
+        )
+    elif case == "missing":
+        endpoint.list.return_value.wait.return_value.operations = []
+    return endpoint
+
+
+def _recovery_failure(case):
+    return {
+        "duplicate": "inventory is unavailable",
+        "renamed": "still exists",
+        "still-present": "still exists after deletion",
+        "not-attached": "accepted attachment is not visible",
+        "denied": "could not be classified",
+        "get-wrong-resource": "resource identity changed",
+    }.get(case, "cannot prove the accepted operation")
 
 
 @pytest.mark.parametrize(
@@ -497,7 +524,7 @@ def test_accepted_boot_disk_recovers_through_originating_disk_history(tmp_path, 
     client = cloud_client()
     manager._get_client = Mock(return_value=client)
     service = Mock()
-    endpoint = _unsupported_create_lookup(service, "disk-created", "disk-operation", case)
+    endpoint = _unsupported_operation_lookup(service, "disk-created", "disk-operation", case)
     disk = observed.disk_message(
         id="disk-created",
         source_image_id="image-1",
@@ -2918,7 +2945,7 @@ def test_accepted_vm_ha_allocation_recovers_through_originating_history(
     client = cloud_client()
     manager._get_client = Mock(return_value=client)
     service = Mock()
-    endpoint = _unsupported_create_lookup(
+    endpoint = _unsupported_operation_lookup(
         service, "allocation-created", "allocation-operation", case
     )
     spec = _ha_spec()
@@ -3475,8 +3502,24 @@ def test_failed_passive_retry_uses_only_exact_creation_receipts(monkeypatch, cas
 
 
 @pytest.mark.parametrize("kind", ["compute", "disk"])
-@pytest.mark.parametrize("visible", [False, True])
-def test_accepted_passive_deletion_unsupported_get_requires_exact_absence(tmp_path, kind, visible):
+@pytest.mark.parametrize(
+    "case",
+    [
+        "success",
+        "still-present",
+        "renamed",
+        "failed",
+        "pending",
+        "wrong-operation",
+        "wrong-resource",
+        "get-wrong-resource",
+        "duplicate",
+        "missing",
+        "denied",
+    ],
+)
+def test_accepted_passive_deletion_requires_terminal_success_and_absence(tmp_path, kind, case):
+    visible = case != "still-present"
     from test_vm_ha_lifecycle import _replacement_observation, _replacement_state
     from tests.unit.test_vm_ha_cloud import _request_error
 
@@ -3546,10 +3589,19 @@ def test_accepted_passive_deletion_unsupported_get_requires_exact_absence(tmp_pa
     manager._get_client = Mock(return_value=cloud_client())
 
     instance_service, disk_service, allocation_service = Mock(), Mock(), Mock()
-    operation_service = (
-        instance_service if kind == "compute" else disk_service
-    ).operation_service.return_value
-    operation_service.get.side_effect = _request_error(StatusCode.UNIMPLEMENTED)
+    target_service = instance_service if kind == "compute" else disk_service
+    target_id = "vm-1" if kind == "compute" else "disk-1"
+    operation_service = _recovery_lookup(target_service, target_id, "accepted-delete", case)
+    if case == "renamed":
+        target_service.get.return_value.wait.return_value = (
+            observed.instance_message(id=target_id, name="renamed")
+            if kind == "compute"
+            else observed.disk_message(id=target_id, name="renamed")
+        )
+    else:
+        target_service.get.side_effect = _request_error(
+            StatusCode.PERMISSION_DENIED if case == "denied" else StatusCode.NOT_FOUND
+        )
 
     def get_member(request, **_options):
         if request.name == "gateway-1" and current is after_compute:
@@ -3597,18 +3649,17 @@ def test_accepted_passive_deletion_unsupported_get_requires_exact_absence(tmp_pa
         patch("nebius.api.nebius.vpc.v1.AllocationServiceClient", return_value=allocation_service),
         patch.object(manager, "_complete_vm_ha_effect", side_effect=stop_after_delete),
     ):
-        if visible:
+        if case == "success":
             with pytest.raises(StopAfterDelete):
                 manager.replace_failed_vm_ha_passive(_ha_spec(), [], approval_digest="d" * 64)
         else:
-            with pytest.raises(
-                RuntimeError, match="retired passive .* still exists after deletion"
-            ):
+            with pytest.raises(RuntimeError, match=_recovery_failure(case)):
                 manager.replace_failed_vm_ha_passive(_ha_spec(), [], approval_digest="d" * 64)
 
     saved = store.read(expected_project_id="project-1", expected_gateway_name="gateway")
     transaction = saved.transaction
-    if visible:
+    if case == "success":
+        assert target_service.get.call_args.args[0].id == target_id
         assert effect in transaction.completed_effects
         assert transaction.pending_effect is None
         assert transaction.accepted_cloud_operation_id is None
@@ -3620,7 +3671,8 @@ def test_accepted_passive_deletion_unsupported_get_requires_exact_absence(tmp_pa
         assert transaction.accepted_cloud_operation_id == "accepted-delete"
     assert operation_service.get.call_count == 1
     assert operation_service.get.call_args.args[0].id == "accepted-delete"
-    operation_service.list.assert_not_called()
+    if case != "get-wrong-resource":
+        assert operation_service.list.call_args.args[0].resource_id == target_id
     instance_service.delete.assert_not_called()
     disk_service.delete.assert_not_called()
     instance_service.create.assert_not_called()
@@ -3809,9 +3861,22 @@ def test_effect_guard_reports_only_unapproved_path_names(tmp_path) -> None:
         )
 
 
-@pytest.mark.parametrize("visible", [False, True])
-def test_accepted_alias_attachment_unsupported_get_requires_exact_owner(tmp_path, visible):
-    from tests.unit.test_vm_ha_cloud import _request_error
+@pytest.mark.parametrize(
+    "case",
+    [
+        "success",
+        "not-attached",
+        "wrong-resource",
+        "get-wrong-resource",
+        "wrong-operation",
+        "failed",
+        "pending",
+        "duplicate",
+        "missing",
+    ],
+)
+def test_accepted_alias_attachment_requires_terminal_success_and_exact_owner(tmp_path, case):
+    visible = case != "not-attached"
 
     manager = VMManager(project_id="project-1", region="eu-north1")
     journal = _install_vm_ha_journal(
@@ -3856,8 +3921,7 @@ def test_accepted_alias_attachment_unsupported_get_requires_exact_owner(tmp_path
     manager._get_client = Mock(return_value=cloud_client())
 
     instance_service = Mock()
-    operation_service = instance_service.operation_service.return_value
-    operation_service.get.side_effect = _request_error(StatusCode.UNIMPLEMENTED)
+    operation_service = _recovery_lookup(instance_service, "vm-0", "accepted-alias", case)
     allocation_service = Mock()
     allocation_service.get.return_value.wait.return_value = observed.allocation_message(
         id="shared-private",
@@ -3878,15 +3942,15 @@ def test_accepted_alias_attachment_unsupported_get_requires_exact_owner(tmp_path
                 active_network_interface_name="eth0",
             )
 
-        if visible:
+        if case == "success":
             resume()
         else:
-            with pytest.raises(RuntimeError, match="accepted attachment is not visible"):
+            with pytest.raises(RuntimeError, match=_recovery_failure(case)):
                 resume()
 
     saved = journal.store.read(expected_project_id="project-1", expected_gateway_name="gateway")
     transaction = saved.transaction
-    if visible:
+    if case == "success":
         assert effect in transaction.completed_effects
         assert transaction.pending_effect is None
         assert transaction.accepted_cloud_operation_id is None
@@ -3899,10 +3963,12 @@ def test_accepted_alias_attachment_unsupported_get_requires_exact_owner(tmp_path
         assert transaction.accepted_cloud_operation_effect == effect
         assert transaction.accepted_cloud_operation_id == "accepted-alias"
         assert manager._vm_ha_resource_binding("shared-allocation-owner-compute") is None
-    assert allocation_service.get.call_args.args[0].id == "shared-private"
+    if case in {"success", "not-attached"}:
+        assert allocation_service.get.call_args.args[0].id == "shared-private"
     operation_service.get.assert_called_once()
     assert operation_service.get.call_args.args[0].id == "accepted-alias"
-    operation_service.list.assert_not_called()
+    if case != "get-wrong-resource":
+        assert operation_service.list.call_args.args[0].resource_id == "vm-0"
     instance_service.update.assert_not_called()
 
 
@@ -4317,6 +4383,40 @@ def test_vm_ha_incomplete_receipt_stays_pending(tmp_path, success, resource_id, 
     with pytest.raises(RuntimeError, match=message):
         manager._sync_vm_ha_operation(issued(operation, "CreateInstanceRequest"))
     assert journal.state.transaction.accepted_cloud_operation_id == "operation-id"
+    assert effect not in manager._vm_ha_accepted_resource_ids
+
+
+@pytest.mark.parametrize(
+    "request_name", ["UpdateInstanceRequest", "DeleteInstanceRequest", "DeleteDiskRequest"]
+)
+def test_initial_vm_ha_write_rejects_another_resource(tmp_path, request_name):
+    manager = VMManager(project_id="project-1", region="eu-north1")
+    journal = _install_vm_ha_journal(manager, tmp_path)
+    effect = (
+        "attach-shared-allocation-active"
+        if request_name == "UpdateInstanceRequest"
+        else (
+            "replace-failed-gateway-1-delete-compute"
+            if request_name == "DeleteInstanceRequest"
+            else "replace-failed-gateway-1-delete-boot-disk"
+        )
+    )
+    journal.begin(effect, observation={}, permitted_paths=())
+    operation = issued(
+        SimpleNamespace(
+            id="operation-1",
+            resource_id="foreign",
+            done=lambda: True,
+            successful=lambda: True,
+            sync_wait=Mock(),
+        ),
+        request_name,
+    )
+
+    with pytest.raises(OperationIdentityError, match="resource identity changed"):
+        manager._sync_vm_ha_operation(operation, target_id="approved")
+
+    assert journal.state.transaction.accepted_cloud_operation_id == "operation-1"
     assert effect not in manager._vm_ha_accepted_resource_ids
 
 

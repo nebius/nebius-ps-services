@@ -2061,7 +2061,7 @@ No independent verification evidence was recorded before migration.
 <!-- /FEATURE: TI-DES-005 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: TI-DES-006 reqs=TI-REQ-001,TI-REQ-002,TI-REQ-003,TI-REQ-004,TI-REQ-005,TI-REQ-006 status=ready delivery=implemented priority=P1 version=5 -->
+<!-- FEATURE: TI-DES-006 reqs=TI-REQ-001,TI-REQ-002,TI-REQ-003,TI-REQ-004,TI-REQ-005,TI-REQ-006 status=ready delivery=implemented priority=P1 version=6 -->
 ### TI-DES-006: Passive-first apply and operator integration
 
 #### Requirements Covered
@@ -2186,11 +2186,10 @@ The mapped requirements, validation, and evaluation all pass.
   accepted operation lookup. VM-HA provisioning treats that code as the
   lookup-capability boundary. Accepted VM, disk, and allocation creates require
   one successful matching receipt in the exact resource's history on the
-  originating service, plus the approved resource identity and shape. For an
-  accepted passive VM or boot disk deletion, exact absence must be observed.
-  For an accepted shared alias attachment, the allocation owner and the
-  guarded change to the active NIC must agree. These effects use read-only
-  recovery and stay pending until the required evidence is available.
+  originating service, plus the approved resource identity and shape.
+  FEAT-051 extends that terminal-history requirement to accepted deletes
+  and shared alias attachments. These effects stay pending until the operation
+  and the independent postcondition both verify.
   The existing route recovery path can replay the mutation with its persisted
   idempotency key after typed `UNIMPLEMENTED`. It requires the same operation ID
   and the exact route postcondition. Other lookup failures remain fatal.
@@ -15765,7 +15764,7 @@ customer deployment and release publication remain outside this focused scope.
 
 <!-- /FEATURE: FEAT-049 -->
 
-<!-- FEATURE: FEAT-050 reqs=REQ-048,REQ-049 status=ready delivery=implemented priority=P1 version=6 -->
+<!-- FEATURE: FEAT-050 reqs=REQ-048,REQ-049 status=ready delivery=implemented priority=P1 version=7 -->
 ### FEAT-050: Cross-project workload subnets on one Nebius VPC read layer
 
 #### Requirements Covered
@@ -15967,7 +15966,9 @@ Operation recovery reopens the accepted ID on that same service. Single-poll
 observations and blocking waits reject a changed operation identity; each feature
 retains its existing terminal-success, failure and acknowledgement rules. Bounded
 HA waiters retain their budgets, while SDK-default consumers retain their default
-wait behavior. Journal and receipt formats remain unchanged. For older ambiguous
+wait behavior. Existing journal schemas and recorded request fields remain
+readable. FEAT-051 adds first-dispatch evidence to the receipt map and
+owns the separate rollback journal. For older ambiguous
 submissions without an accepted ID, the original outcome must be established
 before replay because the earlier SDK could replace the recorded key on the wire.
 
@@ -16235,7 +16236,7 @@ effect" with the route present. The workstation could not take over either: the
 gateway refuses a reservation while the runtime transaction is pending, and
 `prepare` reported that as an unknown failure. The route's operation list still
 holds the creation, whose request unpacks to the exact recorded bytes
-(`request_sha256`). Three changes follow, none to a persisted format:
+(`request_sha256`). The recovery path works as follows.
 
 - `recover_lost_creations` runs after the uncertain resume admission and before
   any replay, in `execute` and in predecessor settlement. A lost creation is a
@@ -16246,8 +16247,9 @@ holds the creation, whose request unpacks to the exact recorded bytes
   exactly one creation, on that route, with the recorded digest and status `OK`.
   The receipt then names that operation, so the ledger binding's
   `creation_operation` is the real one. A creation without status refuses the pass
-  without replay. Other evidence leaves the receipt as it was: an intent replays and
-  a rejection stays terminal. The uncertain admission admits such a rejection like
+  without replay. Other evidence leaves the receipt as it was. FEAT-051
+  gates any retry on proven dispatch with the original key. A rejection stays
+  terminal. The uncertain admission admits such a rejection like
   an uncertain creation; the strict admission still refuses it.
 - Fewer discovery passes. `execute` reuses its latest admission: after the resume
   admission, and after each submission, that admission also admits the next
@@ -16345,8 +16347,8 @@ pair is stopped; this limitation remains explicit.
 
 #### Selected Option
 
-One top-level package under source-audit tests, one resolver and one scope rule;
-persisted formats stay unchanged and cross-project support is gated by capability.
+One top-level package under source-audit tests, one resolver and one scope rule.
+Cross-project support preserves binding formats and requires capability checks.
 
 #### Alternatives Considered
 
@@ -16473,6 +16475,104 @@ changelog. The route-scope removal and missing-standby approval fixes have local
 evidence only.
 
 <!-- /FEATURE: FEAT-050 -->
+
+<!-- FEATURE: FEAT-051 reqs=REQ-050 status=ready delivery=implemented priority=P1 version=1 -->
+### FEAT-051: Bind cloud recovery to the original operation and target
+
+#### Requirements Covered
+
+- REQ-050: Recovery evidence and ordinary route-table restore.
+
+#### Context Evidence
+
+An older SDK could substitute a key before dispatch. A route may remain
+invisible after acceptance. A name can disappear while a VM still exists.
+A matching allocation owner cannot establish that an update succeeded.
+
+#### Design Details
+
+The lifecycle owner supplies the approved retired VM, disk or active VM ID
+on submission and resume. On typed unsupported lookup, require exactly one
+successful receipt for the recorded operation in that resource's service
+history. Check deleted resources by ID and name. Verify the active NIC alias
+and allocation owner before completing an attachment.
+
+The shared Cloud receipt map records `dispatch_key` at the first submission
+before transport. The adapter pins that key on the wire. Never backfill this
+evidence on an uncertain retry. Keep existing requests, approvals, operation
+IDs and keys intact. Recover an exact route creation before considering replay.
+
+The ordinary swap owner exports private revision-bound JSON. A separate
+`nebius-vpngw.route-table-rollback.v1` journal freezes the restore request and
+key under the gateway lock. Resume an accepted restore by operation ID and
+verify the resulting subnet and revision before releasing the writer.
+
+#### Selected Option
+
+Use existing receipt maps for dispatch evidence and keep rollback independent
+of the completed swap journal.
+
+#### Alternatives Considered
+
+Unconditional retry can duplicate an older submission. Refusing every retry
+would strand safe keyed requests on a cold restart.
+
+#### Implementation Boundaries
+
+The adapter owns typed observations. Deployment owns acceptance, durable
+evidence and writer exclusion. Existing gateway configuration stays unchanged.
+
+#### Test-First Success Criteria
+
+Show that a wrong or unfinished operation cannot clear a pending effect and
+an unproven dispatch cannot issue a second request.
+
+#### Validation Plan
+
+Compare the regression tests on both revisions and check the SDK boundary.
+
+#### Test Plan
+
+Cover unsupported and supported lookups, delayed visibility, renamed resources,
+missing dispatch proof, exact history, keyed restarts and interrupted restores.
+
+#### Evaluation Plan
+
+Verify submit counts, retained receipts, restored attachments and traffic.
+
+#### Risks and Mitigations
+
+If operation history is unavailable, retain the journal for investigation.
+Never infer success from resource visibility alone.
+
+#### Rollout And Rollback
+
+Settle in-flight operations before replacing the client. Retain private
+artifacts and avoid changing versions during recovery.
+
+#### Done Definition
+
+Focused regressions and live pair checks pass with no duplicate writes.
+
+#### Implementation Evidence
+
+`VMManager` checks target IDs during initial settlement and resumption.
+The failed-passive path reads retired resources by ID after checking their
+names. `Cloud._submit` records the key with the first attempt. Route,
+provisioning, attachment and credential settlement validate that transition
+with `same_receipt_request`. The ordinary rollback owner keeps the restore
+receipt separate from its source swap.
+
+#### Verification Evidence
+
+Focused tests cover failed, ambiguous and mismatched operations, renamed
+resources, lost replies across upgrades and unchanged approvals on restart.
+The interrupted first-dispatch test exercises the transition from zero
+submissions. An installed wheel generated and reopened Static and BGP
+configurations for one and two members per side in isolation. Live operation
+recovery and traffic remain separate acceptance checks.
+
+<!-- /FEATURE: FEAT-051 -->
 
 <!-- maintain-project-specs:design:end -->
 <!-- markdownlint-enable MD001 MD024 -->

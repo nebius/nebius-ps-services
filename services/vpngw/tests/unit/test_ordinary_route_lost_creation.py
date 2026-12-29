@@ -115,6 +115,48 @@ def test_a_lost_creation_settles_from_its_platform_record_without_replay(world):
     assert marks == [1]
 
 
+@pytest.mark.parametrize("proof", [None, "another-key"])
+@pytest.mark.parametrize("invisible", [True, False])
+def test_unproven_dispatch_requires_original_route_evidence(
+    world,  # noqa: F811
+    monkeypatch,
+    proof,
+    invisible,
+):
+    state, journal, _policy, plan, observe = world
+    approved = plan()
+    _lose_reply(state, journal, approved, observe)
+    with journal:
+        (record,) = journal.state["transaction"]["operations"].values()
+        if proof is None:
+            record.pop("dispatch_key", None)
+        else:
+            record["dispatch_key"] = proof
+        journal.save()
+    before = journal.transaction()
+    # Model the pre-upgrade SDK using a different key. A replay with the
+    # journal key would consequently be a distinct provider submission.
+    (original,) = state.operations.values()
+    state.operations = {"other-wire-key": original}
+    with monkeypatch.context() as patch:
+        if not invisible:
+            _edit_listing(patch, lambda rows: [])
+
+        def incomplete():
+            current = observe()
+            if invisible:
+                current["routes"]["table"] = ()
+            return current
+
+        with pytest.raises(RuntimeError, match="original submission"):
+            execute(cloud_client(), journal, approved, approval=APPROVAL, observe=incomplete)
+    assert journal.transaction() == before
+    assert len(state.effects) == 1
+
+    execute(cloud_client(), journal, approved, approval=APPROVAL, observe=observe)
+    _assert_recovered(state, journal)
+
+
 def test_an_already_exists_rejection_of_a_replayed_creation_recovers(world, monkeypatch):  # noqa: F811
     state, journal, _policy, plan, observe = world
     approved = plan()

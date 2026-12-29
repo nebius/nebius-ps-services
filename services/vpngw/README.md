@@ -139,7 +139,17 @@ client stopped after submission and before saving the operation ID, retain the
 journal and establish the original outcome from provider operation history or the
 feature's exact resource evidence before retrying. The recorded key alone cannot
 deduplicate that earlier submission. The shared SDK adapter sends the recorded
-key on new keyed submissions and their retries.
+key on new keyed submissions and their retries. The deployment receipt
+records the dispatch key before the first attempt. If that evidence is missing
+on an uncertain write, the client stops. For a lost route creation, resume with
+the original journal after the exact route and successful creation become
+visible. Do not delete the journal or start a second creation.
+
+When HA provisioning resumes a passive deletion or shared alias attachment,
+it checks the accepted operation against the original target. If direct lookup
+is unsupported, the originating service must show one matching successful
+operation. A missing name or a matching allocation owner alone is insufficient.
+Retain the journal while history or resource readback is unavailable.
 
 Changing release during a completed-package initial activation or upgrade uses
 a new operation after the original owners settle. Original pins and receipts are

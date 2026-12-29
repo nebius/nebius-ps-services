@@ -21,7 +21,7 @@ from .provisioning_journal import ProvisioningJournal, requests_from_plan
 from .provisioning_trust import TrustJournal
 from .recovery import ReplanRejected, WriterBusy
 from .replacement import Journal as ReplacementJournal
-from .replacement import metadata_only
+from .replacement import metadata_only, same_receipt_request
 from .security_group_apply import AttachmentJournal
 from .vm_ha_lifecycle import VMHALifecycleStatus
 
@@ -155,7 +155,6 @@ def _advance(original, current):
         or not set(before["verified"]) <= set(after["verified"])
     ):
         raise ReplanRejected("Provisioning settlement has another original operation set")
-    mutable = {"status", "cloud_operation_id", "resource_id", "submission_count"}
     ranks = {"intent": 0, "accepted": 1, "settled": 2}
     for key, old in before["operations"].items():
         new = after["operations"][key]
@@ -163,8 +162,7 @@ def _advance(original, current):
             old["status"] not in ranks
             or new["status"] not in ranks
             or ranks[new["status"]] < ranks[old["status"]]
-            or {k: v for k, v in old.items() if k not in mutable}
-            != {k: v for k, v in new.items() if k not in mutable}
+            or not same_receipt_request(key, old, new)
             or any(old[k] and old[k] != new[k] for k in ("cloud_operation_id", "resource_id"))
             or new.get("submission_count", 1) < old.get("submission_count", 1)
         ):

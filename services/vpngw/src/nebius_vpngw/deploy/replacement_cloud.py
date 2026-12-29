@@ -782,6 +782,15 @@ class Cloud:
         require_free_temporary(current, self.labels(logical, "temporary-management"))
 
     def _submit(self, record: dict, key: str, request: PreparedRequest) -> Any:
+        # Older SDKs could replace the recorded key before transmission.
+        # An intent without first-dispatch evidence must settle through its
+        # owner, even if the resource is not yet visible.
+        count = record.get("submission_count")
+        if type(count) is not int or count < 0 or (count > 0 and record.get("dispatch_key") != key):
+            raise RuntimeError(
+                "Cannot prove the key used for the original submission. "
+                "Retain the journal and verify the original outcome before retrying."
+            )
         if self.admit_request is not None:
             self.admit_request(request)
         from .replacement import SCHEMA
@@ -800,7 +809,9 @@ class Cloud:
             admit_submission(self, key, record, request)
         # Persist submission provenance before transport. A later rejection of
         # an uncertain replay cannot prove the original request had no effects.
-        record["submission_count"] = record.get("submission_count", 1) + 1
+        if count == 0:
+            record["dispatch_key"] = key
+        record["submission_count"] = count + 1
         record["single_attempt"] = record.get("single_attempt") is True
         self.journal.save()
         request_options = vm_ha_request_kwargs(key)

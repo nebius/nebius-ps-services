@@ -236,8 +236,8 @@ def recover_lost_creations(cloud: Cloud, plan: dict, current: dict[str, Any]) ->
     operation completed successfully with the exact recorded request bytes
     (the journal's ``request_sha256``). Its receipt then becomes that
     operation, so the route's ledger binding names its real creation. Any
-    other evidence leaves the receipt unchanged: an intent replays as before
-    and a rejection stays terminal. A creation operation still running makes
+    other evidence leaves the receipt unchanged. Only a proven keyed intent
+    can replay, and a rejection stays terminal. A creation operation still running makes
     no replay and fails this pass, to be recovered by the next one.
     """
 

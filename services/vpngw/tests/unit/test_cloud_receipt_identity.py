@@ -24,7 +24,7 @@ from tests.sdk_boundary import cloud_client, serve
 from nebius_vpngw.deploy import replacement_routes
 from nebius_vpngw.deploy.repair_cloud import CloudJournal
 from nebius_vpngw.deploy.repair_cloud_retry import RepairCloud
-from nebius_vpngw.deploy.replacement import Journal, digest
+from nebius_vpngw.deploy.replacement import Journal, digest, same_receipt_request
 from nebius_vpngw.deploy.replacement_cloud import (
     REPLACEMENT_RECEIPT_RESULTS,
     REPLACEMENT_RECEIPT_TARGETS,
@@ -646,3 +646,23 @@ def test_a_retyped_repair_receipt_is_refused_before_any_provider_call(tmp_path, 
             reopened.settle()
     assert provider.calls == []
     assert json.dumps(journal.state, sort_keys=True) == before
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "allowed"),
+    [
+        ({"submission_count": 0}, {"dispatch_key": "key"}, True),
+        ({"submission_count": 0}, {"dispatch_key": "other"}, False),
+        ({"submission_count": 0}, {"dispatch_key": "key", "submission_count": 0}, False),
+        ({"submission_count": 1}, {"dispatch_key": "key"}, False),
+        ({}, {"dispatch_key": "key"}, False),
+        ({"dispatch_key": "key"}, {}, False),
+        ({"dispatch_key": "key"}, {"dispatch_key": "key"}, True),
+        ({"dispatch_key": "key"}, {"dispatch_key": "other"}, False),
+        ({"submission_count": 0}, {"dispatch_key": "key", "request_sha256": "changed"}, False),
+    ],
+)
+def test_only_first_dispatch_can_add_key_evidence(before, after, allowed):
+    original = {"status": "intent", "request_sha256": "original", **before}
+    advanced = {"status": "accepted", "request_sha256": "original", "submission_count": 1, **after}
+    assert same_receipt_request("key", original, advanced) is allowed

@@ -15,7 +15,7 @@ from .apply_plan import CommandPlan, Progress
 from .operator_guest import publish, read_file
 from .operator_keys import protected_directory
 from .recovery import ReplanRejected
-from .replacement import metadata_only
+from .replacement import metadata_only, same_receipt_request
 from .replacement_cloud import Cloud
 
 SCHEMA = "nebius-vpngw.attachment-settlement.v1"
@@ -107,7 +107,6 @@ def require_operations(before: dict, after: dict) -> None:
     """Admit only monotonic outcomes of the unchanged submitted request set."""
     if set(before["operations"]) != set(after["operations"]):
         raise ReplanRejected("Attachment settlement changed its original request set")
-    mutable = {"status", "cloud_operation_id", "resource_id", "submission_count"}
     ranks = {"intent": 0, "accepted": 1, "settled": 2, "rejected": 2}
     for key, old in before["operations"].items():
         new = after["operations"][key]
@@ -117,8 +116,7 @@ def require_operations(before: dict, after: dict) -> None:
             or old["status"] == "rejected"
             and new != old
             or ranks[new["status"]] < ranks[old["status"]]
-            or {k: v for k, v in old.items() if k not in mutable}
-            != {k: v for k, v in new.items() if k not in mutable}
+            or not same_receipt_request(key, old, new)
             or any(old[k] and old[k] != new[k] for k in ("cloud_operation_id", "resource_id"))
             or new.get("submission_count", 1) < old.get("submission_count", 1)
         ):
