@@ -5808,6 +5808,13 @@ A changed predecessor may require separate settlement approval before a fresh
 plan can be approved. Follow the reported prerequisite; do not delete lifecycle
 records or substitute a migration, replacement or recreation flag.
 
+If apply stops with `provisioning-observation-changed`, preserve the
+provisioning journal. Compare the VM identities and Compute revisions, network
+interfaces, allocations and routes with the saved checkpoint. Stopping and
+starting the same VM can advance its revision. Investigate changes outside
+the approved operation before retrying. Editing the journal or requesting a
+passive replacement cannot establish that the deployment is safe to resume.
+
 ### Replace a failed provisioning passive
 
 This path is limited to a transaction-created passive that failed initial

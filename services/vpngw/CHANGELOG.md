@@ -13,6 +13,8 @@ All notable changes to this project are tracked here. This changelog follows
 
 ### Fixed
 
+- Report `provisioning-observation-changed` when live state diverges from
+  the saved HA provisioning checkpoint. Show how to investigate before retrying.
 - Keep accepted HA deletions and alias updates pending until the operation,
   target and cloud state all match. Check retired VMs and disks by ID and name.
 - Prevent replay of an uncertain cloud write after upgrade when the SDK may

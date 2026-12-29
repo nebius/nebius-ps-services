@@ -16512,6 +16512,13 @@ only. Prefer lookup of the accepted operation ID. If lookup
 is unsupported, require matching dispatch evidence before resubmission
 and verify that the returned ID matches. Keep unproven writes pending.
 
+Before a new HA provisioning mutation, compare the live observation with
+the saved checkpoint. If no effect is pending and the existing preparation
+and resume checks cannot explain the difference, stop at `reconcile-compute`
+with `provisioning-observation-changed`. Preserve the checkpoint and report
+the same cause through pair recovery. A stop and start outside the transaction
+can advance the Compute revision even if the VM ID stays the same.
+
 Destroy binds dispatch evidence to the pending deletion attempt in both
 ordinary and HA journals. On restart, accept an exact deletion postcondition
 or resolve the accepted operation. Missing evidence blocks a second write

@@ -883,6 +883,11 @@ CAUSES = {
         "Verify the original configuration, artifact and retained operation before resuming; do not replace its reservation.",
         "Establish the existing package worker's outcome and exact retained VM ownership before repair.",
     ),
+    "provisioning-observation-changed": (
+        "Cloud state differs from the saved VM-HA provisioning checkpoint. A VM restart can change its Compute revision.",
+        "Keep the journal and compare the VM revisions, NICs, allocations and routes with the saved checkpoint. Review any external changes before retrying.",
+        "Confirm exact resource ownership and resolve the checkpoint mismatch before repair.",
+    ),
     "ssh-bootstrap-conflict": (
         "The selected or published SSH trust differs from the deployment's verified receipt.",
         "Verify the original configuration, retained VM identities and managed SSH trust before resuming the same operation.",

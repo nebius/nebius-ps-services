@@ -3136,6 +3136,52 @@ def test_shared_allocation_validator_rejects_foreign_shape(
         )
 
 
+def test_vm_ha_resume_reports_passive_revision_drift_without_advancing(tmp_path) -> None:
+    from nebius_vpngw import cli
+    from nebius_vpngw.deploy.recovery import Invocation, advice
+
+    manager = VMManager(project_id="project-1", region="eu-north1")
+    journal = _install_vm_ha_journal(manager, tmp_path)
+    initial = {
+        "members": [
+            {"instance_name": "gateway-0", "compute_revision": 2},
+            {"instance_name": "gateway-1", "compute_revision": 1},
+        ],
+        "route_targets": [],
+        "routes": [],
+        "shared_allocation": {"present": True},
+    }
+    assert journal.state.transaction is not None
+    journal.state = replace(
+        journal.state,
+        transaction=replace(
+            journal.state.transaction,
+            observation=normalize_vm_ha_observation(initial),
+        ),
+    )
+    original = journal.state
+    current = deepcopy(initial)
+    current["members"][1]["compute_revision"] = 3
+    with (
+        patch.object(manager, "observe_vm_ha_migration_state", return_value=current),
+        pytest.raises(RuntimeError) as caught,
+    ):
+        manager._verify_vm_ha_transaction_preconditions(_ha_spec(), ["10.0.0.0/8"])
+    assert journal.state == original
+    wrapped = RuntimeError("private provider context")
+    wrapped.__cause__ = caught.value
+    reasons = cli._vm_ha_convergence_diagnostics(
+        wrapped, cli._VMHAProgressPhase.RECONCILE_COMPUTE
+    )
+    assert reasons == ("phase-reconcile-compute", "predicate-provisioning-observation-changed")
+    invocation = Invocation(command="apply")
+    for report in (advice(invocation, wrapped), advice(invocation, codes=reasons)):
+        assert report.reason_code == "provisioning-observation-changed"
+        assert "revision" in report.reason
+        assert "private provider context" not in report.text()
+        assert "gateway-1" not in report.text()
+
+
 def test_vm_ha_transaction_preflight_rejects_unapproved_current_state_drift(
     tmp_path,
 ) -> None:

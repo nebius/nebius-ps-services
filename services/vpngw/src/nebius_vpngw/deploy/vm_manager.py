@@ -69,7 +69,7 @@ from ..vm_ha_credentials import (
     credential_bindings_from_runtime,
     installed_vm_ha_credential_path,
 )
-from .apply_diagnostics import SSHBootstrapConflict
+from .apply_diagnostics import ProvisioningObservationChanged, SSHBootstrapConflict
 from .ordinary_ssh_enrollment import (
     OrdinarySSHEnrollmentTarget,
     enroll_ordinary_ssh_host_key,
@@ -1054,7 +1054,9 @@ class VMManager:
                 if not partial_tables:
                     partial_tables = admit(journal.state, observation)
                 if not partial_tables:
-                    raise RuntimeError("VM-HA trusted cloud state changed before mutation")
+                    raise ProvisioningObservationChanged(
+                        "VM-HA trusted cloud state changed before mutation"
+                    )
         else:
             if transaction.observation_guard is None:
                 raise RuntimeError("VM-HA non-cloud effect cannot resume through provisioning")
