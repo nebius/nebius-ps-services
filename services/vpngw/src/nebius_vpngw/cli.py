@@ -5320,6 +5320,41 @@ class _VMHAApplyPlanReport:
         vpn_traffic_interruption=None,
         resource_creation=None,
     )
+    failed_passive_name: str | None = None
+
+    @property
+    def requires_disruption_approval(self) -> bool:
+        return (
+            not self.authorization_persisted
+            and self.automatic_admission is None
+            and (
+                self.impact.vpn_traffic_interruption is not False
+                or self.managed_credential_action != "reuse"
+            )
+        )
+
+    def operation_review(self) -> tuple[str, ...]:
+        """Show the direct engine approval only for its exact operation."""
+        lines: tuple[str, ...]
+        if self.kind == "failed-passive-replacement" and self.failed_passive_name:
+            lines = (
+                f"Passive only: {self.failed_passive_name}",
+                "Retained: active VM, all allocations, shared owner, and routes",
+                f"Replacement digest: {self.engine_digest}",
+            )
+        elif self.kind == "migration":
+            lines = (
+                "Keep the serving route until both members are staged and verified.",
+                "Restore the managed route if cutover fails before active release.",
+                f"Migration plan digest: {self.engine_digest}",
+            )
+        elif self.kind == "recovery":
+            lines = (f"Recovery digest: {self.engine_digest}",)
+        else:
+            return ()
+        if self.requires_disruption_approval:
+            lines += (f"Disruption plan digest: {self.digest}",)
+        return lines
 
 
 def _vm_ha_missing_standby_owner_refresh_required(
@@ -10476,6 +10511,7 @@ def _apply_impl(
                 and upgrade_recovery.authorization_persisted
             ),
             owner_refresh_required=owner_refresh_required,
+            failed_passive_name=vm_ha_passive_replacement[0] if vm_ha_passive_replacement else None,
             artifact_sha256=artifact.sha256,
             artifact=artifact,
             impact=impact,
@@ -10682,15 +10718,7 @@ def _apply_impl(
     elif plan.vm_ha is not None and apply_report is not None:
         # The vm-ha facade already approved this exact artifact/effect digest.
         # Direct apply must present the same impact before package/service effects.
-        if (
-            expected_vm_ha_plan is None
-            and not apply_report.authorization_persisted
-            and apply_report.automatic_admission is None
-            and (
-                apply_report.impact.vpn_traffic_interruption is not False
-                or apply_report.managed_credential_action != "reuse"
-            )
-        ):
+        if expected_vm_ha_plan is None and apply_report.requires_disruption_approval:
             print(f"[yellow]{apply_report.impact.summary}[/yellow]")
             if apply_report.impact.review:
                 from rich.markup import escape
@@ -24469,7 +24497,9 @@ def _vm_ha_apply_plan_result(
         effective_config_file=config_path,
         actions=prior.actions,
         reasons=reasons,
-        impact=report.impact,
+        impact=replace(report.impact, review=report.impact.review + report.operation_review())
+        if dry_run
+        else report.impact,
         approval=approval,
         next_action=(
             approved_command

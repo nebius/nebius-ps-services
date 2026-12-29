@@ -16530,6 +16530,13 @@ live assignment during runtime binding. This temporary view does not change
 the durable owner. Only the rolling executor can record the new owner after
 verifying transfer completion.
 
+For migration, recovery and failed passive replacement, include the exact
+operation digest in the human-readable HA dry run. Show the passive target
+and retained resources for replacement. Use the direct execution check to
+decide whether to show a disruption digest. Keep the combined approval in
+the next action and the structured result. Neither path may borrow another
+operation's approval.
+
 Before a new HA provisioning mutation, compare the live observation with
 the saved checkpoint. If no effect is pending and the existing preparation
 and resume checks cannot explain the difference, stop at `reconcile-compute`

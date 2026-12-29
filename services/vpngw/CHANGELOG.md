@@ -13,6 +13,8 @@ All notable changes to this project are tracked here. This changelog follows
 
 ### Fixed
 
+- Show the exact migration, recovery or failed passive replacement digest
+  in the HA text preview, with a separate disruption digest when required.
 - Resume an interrupted rolling HA transfer when the verified standby has
   taken ownership. Reject an unassigned address or inconsistent NIC aliases.
 - Explain how to resume an interrupted pair when the manifest, operator

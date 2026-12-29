@@ -5788,8 +5788,15 @@ Nebius console. Preview the same command and configuration you intend to execute
 
 | Preview output | Approval option |
 | --- | --- |
-| `Approval digest:` from `apply --dry-run` | `apply --approve DIGEST` |
-| `Disruption plan digest:` from a Single-VM apply preview | `apply --approve-disruption DIGEST` |
+| Combined HA approval in the next action or JSON `ha.approval.digest` | `apply --approve DIGEST` |
+| `Migration plan digest:` in an HA text preview | `apply --approve-vm-ha-migration DIGEST` |
+| `Recovery digest:` in an HA text preview | `apply --recover-vm-ha-migration DIGEST` |
+| `Replacement digest:` for a failed provisioning passive | `apply --replace-failed-vm-ha-passive DIGEST` |
+| `Disruption plan digest:` in a Single-VM or operation-specific HA preview | `apply --approve-disruption DIGEST` |
+
+When using an operation-specific HA option, include `--approve-disruption`
+with its printed digest if the text preview lists one. For the combined HA
+approval, pass only `--approve` with the digest in the next action.
 
 Use the digest for the printed operation and option. HA `--approve` binds the
 combined plan, including its lifecycle and interruption effects. Existing
@@ -5841,13 +5848,13 @@ nebius-vpngw apply -c gateway.config.yaml --dry-run
 An eligible preview includes:
 
 ```text
-Failed PROVISIONING passive replacement plan
-  Passive only: <passive-name>
-  Retained: active VM, all allocations, shared owner, and routes
-  Replacement digest: <replacement-digest>
+  - Passive only: <passive-name>
+  - Retained: active VM, all allocations, shared owner, and routes
+  - Replacement digest: <replacement-digest>
 ```
 
-Review that target and copy the full printed digest:
+Review the target and copy the full replacement digest. If the preview
+also lists a disruption digest, add `--approve-disruption` with that digest.
 
 ```bash
 nebius-vpngw apply -c gateway.config.yaml \
