@@ -401,8 +401,27 @@ class PendingRouteMutation:
     phase: RouteMutationPhase = RouteMutationPhase.INTENT
     accepted_operation: AcceptedRouteOperation | None = None
     record_version: int = 2
+    dispatch_scope: str | None = None
+
+    @staticmethod
+    def scope(mutation: RouteMutation, context: RouteReconciliationContext) -> str:
+        """Bind the inputs shared by this intent's delete, create and restore keys."""
+        return hashlib.sha256(
+            f"{context.operation_id}\0{mutation.operation_id}".encode()
+        ).hexdigest()
+
+    @classmethod
+    def for_dispatch(
+        cls, mutation: RouteMutation, context: RouteReconciliationContext
+    ) -> PendingRouteMutation:
+        return cls(mutation, context, dispatch_scope=cls.scope(mutation, context))
 
     def __post_init__(self) -> None:
+        if self.dispatch_scope is not None and (
+            self.record_version != 2
+            or self.dispatch_scope != self.scope(self.mutation, self.context)
+        ):
+            raise ValueError("VM-HA route mutation dispatch scope is invalid")
         if self.record_version not in {1, 2}:
             raise ValueError("VM-HA route mutation intent version is invalid")
         if self.record_version == 1 and (

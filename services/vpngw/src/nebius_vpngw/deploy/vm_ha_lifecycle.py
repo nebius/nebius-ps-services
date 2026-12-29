@@ -1628,7 +1628,7 @@ class VMHALifecycleState:
             self,
             transaction=self.transaction.advance(
                 predecessor_sha256=self.record_sha256,
-                checkpoint=f"before-{effect}",
+                checkpoint=f"keyed-{effect}" if effect_guard else f"before-{effect}",
                 pending_effect=effect,
                 observation=(self.transaction.observation if normalized is None else normalized),
                 observation_guard=effect_guard,

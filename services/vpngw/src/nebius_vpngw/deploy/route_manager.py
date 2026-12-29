@@ -765,6 +765,16 @@ class NebiusSDKRouteBackend:
         action_operation_id = self._action_operation_id(action, mutation.operation_id)
         pending = self._pending(mutation)
         accepted = None if pending is None else pending.accepted_operation
+
+        def submit() -> AcceptedOperation:
+            if pending is not None and (
+                pending.dispatch_scope is None
+                or pending.context.operation_id != self._reconciliation_operation_id
+            ):
+                raise RuntimeError("VM-HA route lacks matching keyed dispatch evidence")
+            self.admit_effect()
+            return self._submit(build_request(), action_operation_id)
+
         if accepted is not None:
             if accepted.action != action or accepted.action_operation_id != action_operation_id:
                 raise RuntimeError("a different accepted VM-HA route operation is pending")
@@ -773,16 +783,14 @@ class NebiusSDKRouteBackend:
             except Exception as error:
                 if not operation_status_lookup_unsupported(error):
                     raise
-                self.admit_effect()
-                operation = self._submit(build_request(), action_operation_id)
+                operation = submit()
                 if operation.id != accepted.cloud_operation_id:
                     raise RuntimeError(
                         "VM-HA idempotent route replay returned a different cloud "
                         "operation identity"
                     ) from error
             return operation, accepted
-        self.admit_effect()
-        operation = self._submit(build_request(), action_operation_id)
+        operation = submit()
         if pending is None:
             return operation, None
         accepted = AcceptedRouteOperation(

@@ -1386,9 +1386,11 @@ def test_sdk_route_resumes_accepted_create_without_resubmit(
     assert pending.accepted_operation is None
 
 
+@pytest.mark.parametrize("receipt", ["keyed", "unproven-intent", "unproven-accepted"])
 def test_sdk_route_replays_same_idempotent_create_when_lookup_is_unsupported(
     tmp_path,
     monkeypatch,
+    receipt,
 ) -> None:
     store = RuntimeStateStore(tmp_path / "state")
     backend = NebiusSDKRouteBackend(cloud_client())
@@ -1445,6 +1447,17 @@ def test_sdk_route_replays_same_idempotent_create_when_lookup_is_unsupported(
         lambda _mutation: next(observations),
     )
 
+    if receipt != "keyed":
+        prior = json.loads(store.pending_path.read_text())
+        prior.pop("dispatch_scope", None)
+        if receipt == "unproven-intent":
+            prior.update(phase=RouteMutationPhase.INTENT.value, accepted_operation=None)
+        store.pending_path.write_text(json.dumps(prior))
+        with pytest.raises(RuntimeError, match="dispatch"):
+            backend.apply_mutation(mutation)
+        create.assert_not_called()
+        assert json.loads(store.pending_path.read_text()) == prior
+        return
     assert backend.apply_mutation(mutation) == "route-created"
     create.assert_called_once()
     assert create.call_args.kwargs["metadata"] == (

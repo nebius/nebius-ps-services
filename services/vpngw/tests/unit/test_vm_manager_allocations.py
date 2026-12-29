@@ -3507,6 +3507,7 @@ def test_failed_passive_retry_uses_only_exact_creation_receipts(monkeypatch, cas
     [
         "success",
         "still-present",
+        "unproven",
         "renamed",
         "failed",
         "pending",
@@ -3566,6 +3567,22 @@ def test_accepted_passive_deletion_requires_terminal_success_and_absence(tmp_pat
         observation=before if kind == "compute" else after_compute,
         permitted_paths=compute_paths if kind == "compute" else (),
     )
+    if case == "unproven":
+        prior = replace(
+            journal.state,
+            transaction=replace(journal.state.transaction, checkpoint=f"before-{effect}"),
+        )
+        store.path.write_text(json.dumps(prior.to_dict()), encoding="utf-8")
+        manager = VMManager(project_id="project-1", region="eu-north1")
+        manager.set_vm_ha_lifecycle_journal(VMHALifecycleJournal(store, prior))
+        manager._stable_vm_ha_effect_observation = Mock(
+            return_value=before if kind == "compute" else after_compute
+        )
+        with pytest.raises(RuntimeError, match="dispatch"):
+            manager._begin_vm_ha_effect(effect)
+        saved = store.read(expected_project_id="project-1", expected_gateway_name="gateway")
+        assert saved == prior
+        return
     journal.record_cloud_operation(effect, "accepted-delete")
     current = after_compute if kind == "disk" or visible else before
     manager._stable_vm_ha_effect_observation = Mock(return_value=current)

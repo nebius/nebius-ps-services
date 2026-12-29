@@ -2609,7 +2609,7 @@ class RuntimeStateStore:
     ) -> None:
         if mutation.kind is RouteMutationKind.REPLACE and mutation.rollback is None:
             raise ValueError("VM-HA replacement intent requires an exact rollback snapshot")
-        pending = PendingRouteMutation(mutation=mutation, context=context)
+        pending = PendingRouteMutation.for_dispatch(mutation, context)
         existing = self.load_pending_mutation()
         if existing is not None:
             if existing == pending:
@@ -2650,6 +2650,7 @@ class RuntimeStateStore:
                     }
                 ),
                 "context": pending.context.to_dict(),
+                **({"dispatch_scope": pending.dispatch_scope} if pending.dispatch_scope else {}),
                 "mutation": self._mutation_payload(pending.mutation),
                 "phase": pending.phase.value,
                 "rollback": (
@@ -2676,7 +2677,9 @@ class RuntimeStateStore:
             accepted = None
             record_version = 1
         elif schema == "nebius-vpngw/vm-ha-route-mutation-intent-v2":
-            if set(value) != {
+            if "dispatch_scope" in value and not isinstance(value["dispatch_scope"], str):
+                raise ValueError("VM-HA route mutation dispatch scope is invalid")
+            if set(value) - {"dispatch_scope"} != {
                 "accepted_operation",
                 "context",
                 "mutation",
@@ -2741,6 +2744,7 @@ class RuntimeStateStore:
             phase=phase,
             accepted_operation=accepted,
             record_version=record_version,
+            dispatch_scope=cast(str | None, value.get("dispatch_scope")),
         )
 
     def checkpoint_pending_mutation(
@@ -2761,6 +2765,7 @@ class RuntimeStateStore:
             phase=phase,
             accepted_operation=accepted_operation,
             record_version=2,
+            dispatch_scope=current.dispatch_scope,
         )
         self._write_pending_mutation(successor)
         observed = self.load_pending_mutation()

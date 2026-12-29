@@ -853,6 +853,17 @@ class VMManager:
         transaction = journal.state.transaction
         if (
             transaction is not None
+            and transaction.pending_effect == effect
+            and transaction.accepted_cloud_operation_id is None
+            and transaction.checkpoint != f"keyed-{effect}"
+            and effect not in {
+                "resolve-authoritative-route-targets",
+                "construct-authoritative-runtime-binding",
+            }
+        ):
+            raise RuntimeError("VM-HA pending write lacks keyed dispatch evidence")
+        if (
+            transaction is not None
             and transaction.accepted_cloud_operation_effect == effect
             and transaction.accepted_cloud_operation_id is not None
         ):

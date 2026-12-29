@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 from copy import deepcopy
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -268,7 +269,9 @@ def test_sdk_stop_encodes_provider_key_but_retains_action_journal_identity(
     service.stop.return_value = request
     journal = VMHACloudOperationJournal(tmp_path / "accepted.json")
     client = NebiusSDKCloudClient(cloud_client(), operation_journal=journal)
-    accepted = AcceptedCloudOperation(controller_id, "stop-instance", cloud_operation_id)
+    accepted = _keyed_stop(
+        AcceptedCloudOperation(controller_id, "stop-instance", cloud_operation_id)
+    )
 
     def interrupted_wait(**_options):
         assert journal.load() == accepted
@@ -285,11 +288,7 @@ def test_sdk_stop_encodes_provider_key_but_retains_action_journal_identity(
 
     encoded = hashlib.sha256(controller_id.encode("utf-8")).hexdigest()
     assert service.stop.call_args.kwargs["metadata"] == (("x-idempotency-key", encoded),)
-    assert journal.load() == AcceptedCloudOperation(
-        action_operation_id=controller_id,
-        kind="stop-instance",
-        cloud_operation_id=cloud_operation_id,
-    )
+    assert journal.load() == accepted
 
 
 @pytest.mark.parametrize(
@@ -398,6 +397,13 @@ def test_sdk_read_rejects_expired_deadline_before_submission() -> None:
     service.get.assert_not_called()
 
 
+def _keyed_stop(receipt: AcceptedCloudOperation) -> AcceptedCloudOperation:
+    request = PreparedRequest(compute.StopInstanceRequest(id="instance-a"))
+    return replace(
+        receipt, dispatch_sha256=receipt.dispatch_digest(request, receipt.action_operation_id)
+    )
+
+
 def _accepted_operation() -> AcceptedCloudOperation:
     return AcceptedCloudOperation(
         action_operation_id="a" * 64,
@@ -434,7 +440,7 @@ def _mutate_stop(client: NebiusSDKCloudClient, accepted: AcceptedCloudOperation,
         action_operation_id=accepted.action_operation_id,
         kind=accepted.kind,
         request=PreparedRequest(compute.StopInstanceRequest(id="instance-a")),
-        request_options=lambda: {},
+        request_options=lambda: vm_ha_request_kwargs(accepted.action_operation_id),
         **kwargs,
     )
 
@@ -885,6 +891,7 @@ def test_cloud_mutation_replay_reuses_encoded_provider_key(
         kind="stop-instance",
         cloud_operation_id="cloud-operation-a",
     )
+    accepted = _keyed_stop(accepted)
     journal = VMHACloudOperationJournal(tmp_path / "accepted.json")
     journal.save(accepted)
     operation = SimpleNamespace(
@@ -947,7 +954,7 @@ def test_cloud_mutation_persists_before_wait_and_resumes_without_resubmit(
     tmp_path: Path,
 ) -> None:
     journal = VMHACloudOperationJournal(tmp_path / "accepted.json")
-    accepted = _accepted_operation()
+    accepted = _keyed_stop(_accepted_operation())
     client = NebiusSDKCloudClient(cloud_client(), operation_journal=journal)
     submitted_operation = SimpleNamespace(
         id=accepted.cloud_operation_id,
@@ -994,11 +1001,31 @@ def test_cloud_mutation_persists_before_wait_and_resumes_without_resubmit(
     assert journal.load() is None
 
 
+@pytest.mark.parametrize("changed_request", [False, True])
+def test_unsupported_lookup_cannot_replay_unproven_cloud_acceptance(
+    tmp_path: Path, changed_request: bool
+) -> None:
+    journal = VMHACloudOperationJournal(tmp_path / "accepted.json")
+    accepted = AcceptedCloudOperation("action-a", "stop-instance", "cloud-a")
+    if changed_request:
+        accepted = _keyed_stop(accepted)
+    journal.save(accepted)
+    client = NebiusSDKCloudClient(cloud_client(), operation_journal=journal)
+    service = _compute_service(
+        submitted=SimpleNamespace(id="another-id"),
+        lookup_error=_request_error(StatusCode.UNIMPLEMENTED),
+    )
+    with _sdk(service), pytest.raises(AmbiguousHACloudError, match="dispatch"):
+        client.stop_instance("instance-b", accepted.action_operation_id)
+    service.stop.assert_not_called()
+    assert journal.load() == accepted
+
+
 def test_cloud_mutation_replays_same_idempotent_request_when_lookup_is_unsupported(
     tmp_path: Path,
 ) -> None:
     journal = VMHACloudOperationJournal(tmp_path / "accepted.json")
-    accepted = _accepted_operation()
+    accepted = _keyed_stop(_accepted_operation())
     journal.save(accepted)
     client = NebiusSDKCloudClient(cloud_client(), operation_journal=journal)
     replayed_operation = SimpleNamespace(
@@ -1026,7 +1053,7 @@ def test_cloud_mutation_rejects_changed_operation_identity_during_idempotent_rep
     tmp_path: Path,
 ) -> None:
     journal = VMHACloudOperationJournal(tmp_path / "accepted.json")
-    accepted = _accepted_operation()
+    accepted = _keyed_stop(_accepted_operation())
     journal.save(accepted)
     client = NebiusSDKCloudClient(cloud_client(), operation_journal=journal)
     service = _compute_service(
@@ -1075,7 +1102,7 @@ def test_cloud_mutation_retains_receipt_when_operation_finishes_unsuccessfully(
     tmp_path: Path,
 ) -> None:
     journal = VMHACloudOperationJournal(tmp_path / "accepted.json")
-    accepted = _accepted_operation()
+    accepted = _keyed_stop(_accepted_operation())
     client = NebiusSDKCloudClient(cloud_client(), operation_journal=journal)
 
     class FailedOperation:

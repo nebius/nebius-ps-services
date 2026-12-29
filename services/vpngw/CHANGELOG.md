@@ -17,7 +17,8 @@ All notable changes to this project are tracked here. This changelog follows
   target and cloud state all match. Check retired VMs and disks by ID and name.
 - Prevent replay of an uncertain cloud write after upgrade when the SDK may
   have replaced the original key. Recover lost route creations from exact
-  provider history without a second submission.
+  provider history without a second submission. Apply the same retry
+  safeguards to HA provisioning, route changes and controller operations.
 - Recover interrupted route-table restores through the original VPC operation.
   Regenerate missing rollback JSON with `add-routes-local --export-rollback`.
 - Reuse accepted boot disks on restart and recognize delayed public allocation

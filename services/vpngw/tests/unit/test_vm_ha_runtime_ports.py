@@ -5023,8 +5023,19 @@ def test_route_pending_intent_round_trip_binds_full_authority(tmp_path: Path) ->
 
     store.save_pending_mutation(mutation, context)
 
-    assert store.load_pending_mutation() == PendingRouteMutation(mutation, context)
+    assert store.load_pending_mutation() == PendingRouteMutation.for_dispatch(mutation, context)
     assert os.stat(store.pending_path).st_mode & 0o077 == 0
+    payload = json.loads(store.pending_path.read_text())
+    for invalid in (None, "", "0" * 64):
+        payload["dispatch_scope"] = invalid
+        store.pending_path.write_text(json.dumps(payload))
+        with pytest.raises(ValueError, match="dispatch"):
+            store.load_pending_mutation()
+    del payload["dispatch_scope"]
+    store.pending_path.write_text(json.dumps(payload))
+    with pytest.raises(ValueError, match="pending"):
+        store.save_pending_mutation(mutation, context)
+    assert json.loads(store.pending_path.read_text()) == payload
 
 
 def test_route_pending_v1_is_read_without_rewrite(tmp_path: Path) -> None:

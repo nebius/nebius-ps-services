@@ -151,6 +151,13 @@ is unsupported, the originating service must show one matching successful
 operation. A missing name or a matching allocation owner alone is insufficient.
 Retain the journal while history or resource readback is unavailable.
 
+The HA provisioning and route journals also track whether the original
+intent used the keyed adapter. An older pending write without an accepted
+ID can stop here. When operation lookup is unsupported, the controller
+requires the original request and key before it can retry a blocking call.
+Nonblocking receipts allow observation only. Keep the original journal
+and resolve the pending operation before issuing another change.
+
 Changing release during a completed-package initial activation or upgrade uses
 a new operation after the original owners settle. Original pins and receipts are
 retained. Expanded effects still require review; `apply` does not silently invoke

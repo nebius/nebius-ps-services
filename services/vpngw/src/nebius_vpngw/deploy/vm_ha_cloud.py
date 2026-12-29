@@ -208,8 +208,19 @@ class AcceptedCloudOperation:
     action_operation_id: ActionOperationId
     kind: str
     cloud_operation_id: CloudOperationId
+    dispatch_sha256: str | None = None
+
+    @staticmethod
+    def dispatch_digest(request: PreparedRequest, operation_id: str) -> str:
+        key = vm_ha_idempotency_key(operation_id)
+        payload = f"{request.request_type}\0{request.sha256}\0{key}"
+        return hashlib.sha256(payload.encode()).hexdigest()
 
     def __post_init__(self) -> None:
+        if self.dispatch_sha256 is not None and not re.fullmatch(
+            "[0-9a-f]{64}", self.dispatch_sha256
+        ):
+            raise ValueError("VM-HA accepted cloud operation dispatch evidence is invalid")
         object.__setattr__(self, "action_operation_id", ActionOperationId(self.action_operation_id))
         object.__setattr__(self, "cloud_operation_id", CloudOperationId(self.cloud_operation_id))
 
@@ -239,7 +250,8 @@ class VMHACloudOperationJournal:
             raise ValueError("VM-HA accepted cloud operation record is malformed") from error
         if (
             not isinstance(value, dict)
-            or set(value)
+            or ("dispatch_sha256" in value and not isinstance(value["dispatch_sha256"], str))
+            or set(value) - {"dispatch_sha256"}
             != {
                 "action_operation_id",
                 "cloud_operation_id",
@@ -256,6 +268,7 @@ class VMHACloudOperationJournal:
             ActionOperationId(value["action_operation_id"]),
             kind,
             CloudOperationId(value["cloud_operation_id"]),
+            value.get("dispatch_sha256"),
         )
 
     def save(self, record: AcceptedCloudOperation) -> None:
@@ -272,6 +285,11 @@ class VMHACloudOperationJournal:
                     "action_operation_id": record.action_operation_id,
                     "cloud_operation_id": record.cloud_operation_id,
                     "kind": record.kind,
+                    **(
+                        {"dispatch_sha256": record.dispatch_sha256}
+                        if record.dispatch_sha256
+                        else {}
+                    ),
                     "schema": self._SCHEMA,
                 },
                 sort_keys=True,
@@ -532,11 +550,11 @@ class NebiusSDKCloudClient:
     def _submit(
         self,
         request: PreparedRequest,
-        request_options: t.Callable[[], dict[str, t.Any]],
+        request_options: dict[str, t.Any],
     ) -> AcceptedOperation:
         """Submit once with this attempt's bounded options and key."""
         try:
-            return self.services.operations.submit(request, **request_options())
+            return self.services.operations.submit(request, **request_options)
         except CloudOperationIdError as error:
             raise AmbiguousHACloudError(
                 "VM-HA mutation returned no durable operation identity"
@@ -558,6 +576,15 @@ class NebiusSDKCloudClient:
             raise PermanentHACloudError(
                 "nonblocking VM-HA mutation requires a durable action journal"
             )
+
+        def keyed_options() -> dict[str, t.Any]:
+            options = request_options()
+            if action_operation_id and options.get("metadata") != (
+                ("x-idempotency-key", vm_ha_idempotency_key(action_operation_id)),
+            ):
+                raise AmbiguousHACloudError("VM-HA dispatch key differs from the action")
+            return options
+
         accepted = None if journal is None else journal.load()
         if accepted is not None:
             assert journal is not None
@@ -582,7 +609,12 @@ class NebiusSDKCloudClient:
             except Exception as error:
                 if not operation_status_lookup_unsupported(error):
                     raise
-                operation = self._submit(request, request_options)
+                expected = accepted.dispatch_digest(request, action_operation_id)
+                if accepted.dispatch_sha256 != expected:
+                    raise AmbiguousHACloudError(
+                        "VM-HA replay lacks matching keyed dispatch evidence"
+                    ) from error
+                operation = self._submit(request, keyed_options())
                 if operation.id != accepted.cloud_operation_id:
                     raise AmbiguousHACloudError(
                         "VM-HA idempotent replay returned a different cloud operation identity"
@@ -591,7 +623,7 @@ class NebiusSDKCloudClient:
             self._require_operation_success(operation)
             journal.clear(accepted)
             return
-        operation = self._submit(request, request_options)
+        operation = self._submit(request, keyed_options())
         if journal is not None:
             if not action_operation_id:
                 raise AmbiguousHACloudError("VM-HA mutation returned no durable operation identity")
@@ -599,6 +631,12 @@ class NebiusSDKCloudClient:
                 action_operation_id=ActionOperationId(action_operation_id),
                 kind=kind,
                 cloud_operation_id=operation.id,
+                # Nonblocking receipts are observation-only, including rearm.
+                dispatch_sha256=(
+                    AcceptedCloudOperation.dispatch_digest(request, action_operation_id)
+                    if wait_for_completion
+                    else None
+                ),
             )
             journal.save(accepted)
         if not wait_for_completion:

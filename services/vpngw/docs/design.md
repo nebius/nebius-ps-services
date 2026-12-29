@@ -16502,6 +16502,16 @@ before transport. The adapter pins that key on the wire. Never backfill this
 evidence on an uncertain retry. Keep existing requests, approvals, operation
 IDs and keys intact. Recover an exact route creation before considering replay.
 
+HA provisioning marks new guarded intents with a keyed checkpoint. A pending
+cloud write without that checkpoint needs an accepted operation ID to resume.
+The runtime route journal binds the dispatch scope to the reconciliation
+and mutation identities when it creates the intent. Every phase preserves
+this evidence. The controller binds blocking receipts to a digest of the
+prepared request and submitted key. Nonblocking receipts permit observation
+only. Prefer lookup of the accepted operation ID. If lookup
+is unsupported, require matching dispatch evidence before resubmission
+and verify that the returned ID matches. Keep unproven writes pending.
+
 The ordinary swap owner exports private revision-bound JSON. A separate
 `nebius-vpngw.route-table-rollback.v1` journal freezes the restore request and
 key under the gateway lock. Resume an accepted restore by operation ID and
@@ -16561,14 +16571,18 @@ The failed-passive path reads retired resources by ID after checking their
 names. `Cloud._submit` records the key with the first attempt. Route,
 provisioning, attachment and credential settlement validate that transition
 with `same_receipt_request`. The ordinary rollback owner keeps the restore
-receipt separate from its source swap.
+receipt separate from its source swap. Guarded lifecycle checkpoints, the
+pending route scope and the blocking controller receipt each gate dispatch
+at their own write boundary.
 
 #### Verification Evidence
 
 Focused tests cover failed, ambiguous and mismatched operations, renamed
 resources, lost replies across upgrades and unchanged approvals on restart.
 The interrupted first-dispatch test exercises the transition from zero
-submissions. An installed wheel generated and reopened Static and BGP
+submissions. Restart tests reject unproven disk, VM, controller and route
+retries. A changed Compute request cannot reuse an accepted receipt.
+An installed wheel generated and reopened Static and BGP
 configurations for one and two members per side in isolation. Live operation
 recovery and traffic remain separate acceptance checks.
 
