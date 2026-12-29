@@ -371,10 +371,14 @@ cfg = {'vm_ha': {'cluster_id': 'sandbox'},
 authority = Authority('sandbox', 'owner', 'allocation', 'epoch', 1, 'a' * 64)
 state_dir = root / 'state'
 state_dir.mkdir()
+def candidate(policy, target, *, require_destinations=False):
+    assert require_destinations
+    return Health.HEALTHY if target == 'backup' else Health.UNKNOWN
+
 selector = TunnelController(cfg, state_dir / 'tunnel-selection.json',
     SimpleNamespace(revalidate=lambda value: value == authority,
                     observe=lambda *args, **kwargs: Health.HEALTHY,
-                    candidate=lambda policy, target: Health.HEALTHY if target == 'backup' else Health.UNKNOWN))
+                    candidate=candidate))
 selector.bind(authority)
 selector.request('failover', 'backup', authority, time.time())
 selector.state['selected'] = {'site': 'backup'}
