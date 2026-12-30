@@ -13,6 +13,11 @@ All notable changes to this project are tracked here. This changelog follows
 
 ### Fixed
 
+- Keep completed standby replacement approvals out of later interrupted
+  applies. Only the original unfinished replacement can reuse its approval.
+- Let an idle VM-HA controller request immediate removal of a verified DHCP
+  link-local route before acting on a routing fault. Recheck all safety
+  conditions after cleanup, including on Static gateways.
 - Finish failed-standby replacement against the approved successor VM while
   rechecking security groups on both members. A pending command that cannot
   confirm its previously verified HA runtime now reports the specific block.

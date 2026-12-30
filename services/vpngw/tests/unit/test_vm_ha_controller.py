@@ -3808,6 +3808,75 @@ class _OwnerRefreshHarness:
         return self.runtime.step()
 
 
+@pytest.mark.parametrize("after", ["clean", "persistent", "lost-owner", "busy"])
+def test_dhcp_cleanup_rechecks_the_entire_owner_before_avoiding_a_fence(policy, after):
+    from types import SimpleNamespace
+
+    from nebius_vpngw.agent.main import VMHAControllerRuntime
+
+    harness = _OwnerRefreshHarness(policy, failures=0)
+    healthy, harness.checkpoint = _settled_owner(policy)
+    dirty = replace(healthy, readiness=replace(healthy.readiness, routing_hygiene_ready=False))
+    harness.snapshot = dirty
+    attempts = []
+
+    def cleanup(mode):
+        attempts.append(mode)
+        if after == "clean":
+            harness.snapshot = healthy
+        elif after == "lost-owner":
+            harness.snapshot = replace(healthy, cloud=replace(healthy.cloud, authoritative=False))
+        return after != "busy"
+
+    runtime = SimpleNamespace(tunnel_runtime=None, cleanup_dhcp_route=cleanup)
+    harness.runtime.decision_preflight = lambda *args: VMHAControllerRuntime._before_local_repair(
+        runtime, *args
+    )
+    actions = []
+    harness.runtime.effects = SimpleNamespace(apply=actions.append)
+    result = harness.runtime.step()
+    assert attempts == ["active"]
+    assert result.forwarding_enabled is (after == "clean")
+    assert [a.kind for a in actions] == ([] if after == "clean" else [ActionKind.DISABLE_ACTIVE])
+
+
+@pytest.mark.parametrize(
+    "defect",
+    ["none", "guard", "protection", "inhibition", "apply", "attachment", "owner", "pending"],
+)
+def test_only_exact_idle_fenced_passive_can_request_renewal_cleanup(policy, defect):
+    from types import SimpleNamespace
+
+    from nebius_vpngw.agent.main import VMHAControllerRuntime
+
+    base = _snapshot()
+    snapshot = replace(
+        base,
+        guard_boot_id="old" if defect == "guard" else base.boot_id,
+        apply_locked=defect == "apply",
+        transfer_inhibited=defect == "inhibition",
+        readiness=replace(
+            base.readiness, routing_hygiene_ready=False, protection_ready=defect != "protection"
+        ),
+        cloud=replace(
+            base.cloud,
+            former_attachment_exact=True,
+            candidate_attachment_absent=defect != "attachment",
+            authoritative=defect != "owner",
+        ),
+    )
+    checkpoint = ControllerCheckpoint()
+    if defect == "pending":
+        owner, previous = _settled_owner(policy)
+        checkpoint = policy.decide(_bgp_route_change(owner), previous).checkpoint
+        assert checkpoint.pending_action is not None
+    decision = policy.decide(snapshot, checkpoint)
+    calls = []
+    runtime = SimpleNamespace(tunnel_runtime=None, cleanup_dhcp_route=calls.append)
+    VMHAControllerRuntime._before_local_repair(runtime, snapshot, checkpoint, decision)
+    assert calls == (["passive"] if defect == "none" else [])
+
+
 def test_failed_owner_route_refresh_is_contained_and_retried_with_backoff(
     policy: VMHAController,
 ) -> None:

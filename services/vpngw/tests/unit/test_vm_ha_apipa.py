@@ -124,6 +124,112 @@ def test_native_dhcp_renewal_with_exact_peer_paths_is_safe(evidence):
     assert evidence["calls"][-1][-4:] == ("get", PEER.peer, "from", PEER.source)
 
 
+@pytest.mark.parametrize("mode", ["active", "passive"])
+@pytest.mark.parametrize(
+    "case",
+    [
+        "clean",
+        "removed",
+        "busy",
+        "other-writer",
+        "stale-guard",
+        "changed-guard",
+        "changed-manifest",
+        "rule",
+        "route",
+        "foreign",
+        "unknown-lease",
+        "multiple",
+        "selector",
+        "moved",
+        "permission",
+        "returned",
+        "timeout",
+    ],
+)
+def test_exact_renewal_cleanup_under_writer_exclusion(monkeypatch, evidence, mode, case):
+    from contextlib import contextmanager
+
+    from nebius_vpngw.agent import routing_guard
+
+    config = {"cluster_id": "gate", "node": {"node_id": "a"}, "generation": {"generation_id": "g"}}
+    held = False
+    checks = []
+    deletions = []
+
+    @contextmanager
+    def writer_locks(state, *, deadline):
+        nonlocal held
+        if case == "busy":
+            raise RuntimeError("busy")
+        held = True
+        try:
+            yield
+        finally:
+            held = False
+
+    def authority(_cfg):
+        assert held
+        checks.append(mode)
+        if case == "stale-guard":
+            raise RuntimeError("stale")
+        if case == "changed-guard" and len(checks) > 1:
+            return "blocked"
+        return mode
+
+    def command(argv, **kwargs):
+        assert held and 0 < kwargs["timeout"] <= 2
+        if "rule" in argv:
+            return CommandResult(0, "0: lookup 220" if case == "rule" else "0: lookup local")
+        if argv[-1] == "all":
+            return CommandResult(0, '[{"table":220}]' if case == "route" else "[]")
+        if "del" in argv:
+            deletions.append(argv)
+            if case == "permission":
+                return CommandResult(1, "")
+            if case != "returned":
+                evidence["broad"] = []
+            return CommandResult(0, "")
+        if argv[0] == "networkctl":
+            if case == "timeout":
+                raise TimeoutError
+            if case == "moved":
+                evidence["broad"][0]["metric"] += 1
+        return reader(evidence)(*argv)
+
+    if case == "foreign":
+        evidence["broad"][0]["protocol"] = "static"
+    if case == "multiple":
+        evidence["broad"] *= 2
+    if case == "removed":
+        evidence["broad"] = []
+    if case == "unknown-lease":
+        evidence["network"]["Addresses"] = []
+    if case == "selector":
+        evidence["broad"][0]["tos"] = 4
+    monkeypatch.setattr("nebius_vpngw.ha_repair.writer_locks", writer_locks)
+    monkeypatch.setattr(
+        "nebius_vpngw.agent.vm_ha.auto_healing.require_auto_healing_writer_quiescent",
+        lambda state: None,
+    )
+    monkeypatch.setattr(
+        "nebius_vpngw.agent.main._vm_ha_writer_inhibition_operation_id",
+        lambda **kw: "busy" if case == "other-writer" else None,
+    )
+    monkeypatch.setattr(routing_guard, "_vm_ha_route_maintenance_mode", authority)
+    monkeypatch.setattr(routing_guard, "run", command)
+    reobserve = routing_guard.clean_vm_ha_dhcp_route(
+        config, mode=mode, interface="eth0", config_current=lambda: case != "changed-manifest"
+    )
+    assert not held
+    assert reobserve is (case in {"clean", "removed"})
+    assert [" ".join(args) for args in deletions] == (
+        ["ip -4 route del 169.254.0.0/16 table main proto dhcp via 10.0.0.1 dev eth0 src 10.0.0.2 metric 100"]
+        if case in {"clean", "permission", "returned"}
+        else []
+    )
+
+
 @pytest.mark.parametrize(
     "defect",
     [

@@ -5916,7 +5916,10 @@ replacement flag for an established HA member and must not be combined with
 `--recreate-gw` or another migration/recovery approval.
 
 After an interruption, preview again. Use only the digest for the current
-unfinished replacement. Once provisioning reaches `ACTIVE`, the original
+unfinished replacement. A later apply retains the replacement history for
+resource tracking. An interruption before host configuration in that later
+apply cannot reopen a completed replacement. Once provisioning reaches
+`ACTIVE`, the original
 apply command checks each approved change of passive VM and boot disk before
 it records completion. A running replacement alone does not prove completion.
 It also checks security groups on both members against the approved policy,
@@ -6690,6 +6693,12 @@ This is the **primary defense** against DHCP-added broad APIPA routes.
   routing mutation
 - Independent of agent lifecycle
 - Provides continuous enforcement between agent operations
+
+When a DHCP renewal restores the broad route, the VM-HA controller can request
+one immediate cleanup from the routing guard. This requires an idle, authorized
+owner or fenced standby and an exact match to the physical interface's DHCP
+lease. The guard removes only that route. The controller then checks ownership,
+fencing and routing again. Status and heartbeat observations never run cleanup.
 
 If status reports `routing-hygiene-not-ready`, allow the next five-minute
 maintenance cycle and rerun status. If the condition persists, redeploy through

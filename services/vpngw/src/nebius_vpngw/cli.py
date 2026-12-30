@@ -1582,24 +1582,32 @@ def _vm_ha_failed_passive_replacement_plan(
     passive_name = passive.instance_name
     cycles = vm_ha_passive_replacement_cycles(bindings, passive_name)
     latest_cycle = cycles[-1] if cycles else None
-    if latest_cycle is not None and (
-        transaction.pending_effect is not None
-        or vm_ha_passive_replacement_effect(
-            passive_name,
-            latest_cycle,
-            "create-compute",
-        )
+    # A later reapply inherits completed replacement identities for audit and
+    # destruction. Only the transaction that recorded intent may replay it.
+    if (
+        latest_cycle is not None
+        and vm_ha_passive_replacement_effect(passive_name, latest_cycle, "intent")
+        in transaction.completed_effects
+        and vm_ha_passive_replacement_effect(passive_name, latest_cycle, "create-compute")
         not in transaction.completed_effects
     ):
-        persisted = bindings.get(
-            vm_ha_passive_replacement_binding_key(
-                "approval",
-                passive_name,
-                latest_cycle,
+        def retained(kind: str) -> str:
+            value = bindings.get(
+                vm_ha_passive_replacement_binding_key(kind, passive_name, latest_cycle)
             )
+            if not value:
+                raise ValueError("VM-HA passive replacement approval history is incomplete")
+            return value
+
+        persisted = retained("approval")
+        lifecycle_state.authorize_failed_passive_replacement(
+            passive_instance_name=passive_name,
+            approval_digest=persisted,
+            retired_compute_id=retained("retired-compute"),
+            retired_disk_id=retained("retired-disk"),
+            current_observation=observation,
+            replacement_cycle=latest_cycle,
         )
-        if not persisted:
-            raise ValueError("VM-HA passive replacement approval history is incomplete")
         return passive_name, persisted
     replacement_cycle = 1 if latest_cycle is None else latest_cycle + 1
     failure_effect = vm_ha_failed_passive_bootstrap_effect(

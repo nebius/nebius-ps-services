@@ -1149,6 +1149,20 @@ Compile one explicit export decision per enabled BGP neighbor from connection po
 
 **Failure handling:** Missing peer output, malformed JSON, non-established expected sessions, an unexpected live peer, ambiguous ownership, lifecycle or member-local ownership-epoch transition, generation disagreement, forwarding/fencing disagreement, unavailable or inhibited writers, routing-lock failure, or unexpected operations produce `UNKNOWN`, proven `DRIFT`, or fail closed before an effect according to the evidence boundary. Listing reports but never repairs and downgrades mixed-time VM-HA observations and every corresponding gateway role to `UNKNOWN`. Explicit repair proceeds only from proven `DRIFT` under exact stable authority, refuses an absent, incomplete, stale, or concurrently inhibited on-node authority tuple, bypasses the unchanged-config short circuit without uploading configuration, and reports convergence only after every expected peer is re-observed exactly. Passive render, firewall, hygiene, export verification, or active pre-forward verification failure remains fenced and restores `BLOCKED` authority after re-proving deny-all; if that render cannot be proved, FRR is stopped until a required reload-or-restart reconcile succeeds.
 
+**Immediate cleanup of a renewed route.** The controller's decision preflight
+can ask the routing guard to remove a DHCP-restored broad route once before
+committing an owner safety fence or reporting an idle standby unhealthy.
+Keep the timer's lock order and authority checks. Allow 100 ms for lock
+handoff and bound the route commands by a shared two-second deadline. Check
+the installed manifest, guard, writer exclusions and table 220. Match a single
+plain main-table route to networkd's configured DHCPv4 route and address on
+the bound physical interface. Recheck the route and role before deleting by
+prefix, table, protocol, gateway, interface, preferred source and metric.
+Never run the full reconciler, rewrite sysctls or enable forwarding here.
+Only verified absence permits one new snapshot and policy decision. Any
+unresolved safety condition retains the original fencing rules. Snapshot,
+heartbeat and status collection remain observational.
+
 **DHCP renewal safety refinement:** The approved #253 scope extends the
 observational exception to BGP-only active owners, warm passive members and
 promotion. Static and mixed pairs, cold standby and blocked authority remain
@@ -2107,7 +2121,12 @@ qualify live promotion or rearm.
 **Migration checkpoint refinement:** A `PROVISIONING` checkpoint is not passive-failure evidence. Only a cycle-specific completed bootstrap-timeout effect, written after final health reads prove the active ready and only the passive unready, unlocks the replacement preview. The route backend may also defer HA label synchronization only for the exact approval-bound ordinary predecessor whose current next hop is the recorded ordinary allocation. Planning durably adopts that predecessor, and reconciliation rereads the resulting ledger before its mutation closure so the first clean controller cycle has the same authority that produced the plan. After the verified reconciliation plan creates the shared-allocation successor, the runtime synchronizes the full authority labels before committing route state. Any other next-hop or identity mismatch remains blocking.
 
 On retry, only the current unfinished replacement cycle can reuse its recorded
-approval and retired VM and disk IDs. The manager still checks current cloud
+approval and retired VM and disk IDs. Require the latest cycle's intent among the current
+transaction's completed effects, no completed Compute creation for that
+cycle and only a matching pending effect. Use the lifecycle authorization
+check without writing. A later apply retains the identities for verification
+and destruction but cannot replay an earlier transaction's approval.
+The manager still checks current cloud
 state before proceeding. The manager compares each created disk or VM with
 the exact resource ID returned by its accepted operation. A missing completed
 disk stops replay. Once Compute creation is accepted, both retained addresses

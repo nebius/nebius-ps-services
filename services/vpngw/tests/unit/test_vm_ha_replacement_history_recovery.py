@@ -1,11 +1,18 @@
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 from test_vm_ha_corrective import failed_release
+from test_vm_ha_lifecycle import _replacement_observation, _replacement_state
+from test_vm_ha_prehost import fixture as prehost_checkpoint
 from test_vm_ha_upgrade_recovery import checkpoint
 
+from nebius_vpngw.cli import _vm_ha_failed_passive_replacement_plan
 from nebius_vpngw.deploy import vm_ha_corrective, vm_ha_upgrade_recovery
-from nebius_vpngw.deploy.vm_ha_lifecycle import vm_ha_passive_replacement_binding_key
+from nebius_vpngw.deploy.vm_ha_lifecycle import (
+    vm_ha_passive_replacement_binding_key,
+    vm_ha_passive_replacement_effect,
+)
 
 
 def with_replacement_history(state, cycles=(1,)):
@@ -32,6 +39,39 @@ def with_replacement_history(state, cycles=(1,)):
         state,
         transaction=replace(state.transaction, resource_bindings=tuple(sorted(bindings.items()))),
     )
+
+
+@pytest.mark.parametrize("pending", [None, "delete-compute", "create-compute", "unrelated"])
+def test_planner_replays_only_current_unfinished_cycle(pending):
+    observation = _replacement_observation()
+    plan = SimpleNamespace(vm_ha=True)
+    state = _replacement_state().authorize_failed_passive_replacement(
+        passive_instance_name="gateway-1",
+        approval_digest="d" * 64,
+        retired_compute_id="vm-1",
+        retired_disk_id="disk-1",
+        current_observation=observation,
+    )
+    if pending == "unrelated":
+        with pytest.raises(ValueError, match="current unfinished cycle"):
+            _vm_ha_failed_passive_replacement_plan(plan, state.begin_effect(pending), observation)
+        return
+    if pending:
+        state = state.begin_effect(vm_ha_passive_replacement_effect("gateway-1", 1, pending))
+    assert _vm_ha_failed_passive_replacement_plan(plan, state, observation) == ("gateway-1", "d" * 64)
+
+
+@pytest.mark.parametrize("cycles", [(1,), (2,), (1, 2, 10)])
+@pytest.mark.parametrize("pending", [None, "construct-authoritative-runtime-binding"])
+def test_prehost_reapply_never_offers_retained_replacement_approval(cycles, pending):
+    state, observation, _, _ = prehost_checkpoint()
+    state = with_replacement_history(state, cycles)
+    if pending:
+        state = replace(state, transaction=replace(state.transaction, pending_effect=pending))
+    before = state.to_dict()
+    with pytest.raises(ValueError, match="no durable bootstrap-timeout evidence"):
+        _vm_ha_failed_passive_replacement_plan(SimpleNamespace(vm_ha=True), state, observation)
+    assert state.to_dict() == before
 
 
 @pytest.mark.parametrize("cycles", [(1,), (2,), (1, 2, 10)])
