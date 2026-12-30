@@ -560,6 +560,13 @@ Settled cloud failures retain their receipts and do not permanently block a
 confirmed repair retry. Uncertain requests are settled under their original
 identity before a new attempt. A changed-release repair also restores any
 preceding temporary quarantine before downloading its new packages.
+
+For a stopped gateway without a verified boot guard, repair temporarily
+isolates each network interface. It preserves the VM and disk, checks the
+current Compute revision and restores the original security groups after
+verifying the boot guard. If repair stops during isolation, keep its records
+and resume `--repair`. Do not start the VM or edit its groups by hand.
+
 After a repair-owned boot, temporary SSH transport failures are retried within
 a bounded readiness window. Host identity and authentication failures still stop
 with their actual cause.

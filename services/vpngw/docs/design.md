@@ -12665,6 +12665,12 @@ and verify workload and guest cloud-API exclusion. Restore exact original group
 attachments after independent boot protection. Account for provider link-local
 exceptions; an unguarded start is not a fallback.
 
+For quarantine attachment and restoration, retain the provider source of
+the current, identity-checked Compute read in memory. Use that read and its
+revision for the update, preserve unrelated fields and verify
+every interface with a fresh read. The stored group inventory alone cannot
+supply the complete instance specification.
+
 Inhibit the freshly observed non-owner before the owner to reduce takeover races
 with the old controllers. If a member becomes authoritatively Stopped during
 inhibition, retain that observation and require quarantine for its unproven guard.

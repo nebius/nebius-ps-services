@@ -531,7 +531,8 @@ class Quarantine:
         from .security_groups import NICSecurityGroups, capture
 
         self.cloud.owner.settle()
-        current = self.cloud.require(self.name)
+        # Both attachment directions build a revision-guarded full-spec update.
+        current = self.cloud.require(self.name, retain_source=True)
         if not restore:
             self.cloud.owner.require_stopped(current.id)
         before = capture(self.cloud.owner.services, current)

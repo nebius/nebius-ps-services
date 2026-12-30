@@ -13,6 +13,9 @@ All notable changes to this project are tracked here. This changelog follows
 
 ### Fixed
 
+- Fix repair of a stopped gateway that needs network isolation. Retain the
+  complete Compute read when attaching and restoring security groups so
+  both updates preserve unrelated VM settings.
 - Distinguish initial SSH reachability timeouts from later gateway bootstrap
   timeouts in apply failure reports. Replacement still requires a separate
   approved plan and evidence that only the standby failed.

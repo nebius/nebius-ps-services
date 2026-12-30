@@ -62,6 +62,74 @@ def test_quarantine_does_not_broaden_stateless_ssh_policy():
     assert "stateless" in recovery.repair_prerequisite
 
 
+@pytest.mark.parametrize("restore", [False, True])
+def test_quarantine_membership_preserves_retained_compute_spec(restore):
+    from dataclasses import asdict
+
+    from nebius_vpngw.deploy.security_groups import capture
+    from nebius_vpngw.nebius import prepared
+    from nebius_vpngw.nebius.mutations import message_bytes
+
+    def instance(groups):
+        member = observed.instance_message(
+            resource_version=7,
+            state="STOPPED",
+            user_data="fixture-payload",
+            interfaces=(
+                observed.nic(
+                    public_allocation_id="public-1",
+                    aliases=("shared-1",),
+                    security_groups=groups,
+                ),
+            ),
+        )
+        # Preserve even fields outside the observation model.
+        member.spec.__pb2_message__.MergeFromString(bytes.fromhex("a00607"))
+        return member
+
+    original, isolated = ("group-a", "group-b"), ("group-repair",)
+    before, desired = (isolated, original) if restore else (original, isolated)
+    member = instance(before)
+    services = SimpleNamespace(
+        vpc=SimpleNamespace(
+            get_subnet=lambda **kw: observed.subnet(),
+            get_security_group=lambda group_id, **kw: observed.security_group(id=group_id),
+        )
+    )
+    name = member.metadata.name
+    calls = []
+
+    def update(label, request):
+        calls.append(label)
+        submitted = prepared.message(request)
+        assert submitted.metadata.id == member.metadata.id
+        assert int(submitted.metadata.resource_version) == 7
+        assert message_bytes(submitted.spec) == message_bytes(instance(desired).spec)
+        member.spec = submitted.spec
+
+    cloud = repair_cloud.RetainedCloud.__new__(repair_cloud.RetainedCloud)
+    cloud.bindings = {name: repair_cloud.retained_binding(observations.instance(member))}
+    cloud.services = services
+    cloud.owner = SimpleNamespace(
+        services=services,
+        get_instance=lambda identifier, **kw: observations.instance(member, **kw),
+        settle=lambda: None,
+        require_stopped=lambda identifier: calls.append("stopped"),
+        mutate=update,
+    )
+    quarantine = repair_cloud.Quarantine.__new__(repair_cloud.Quarantine)
+    quarantine.name, quarantine.cloud = name, cloud
+    value = {
+        "original": [
+            asdict(nic) for nic in capture(services, observations.instance(instance(original)))
+        ],
+        "groups": {"eth0": isolated[0]},
+    }
+    quarantine._attach(value, restore=restore)
+    expected = "quarantine-restore-" if restore else "quarantine-attach-"
+    assert calls == ([] if restore else ["stopped"]) + [expected + name]
+
+
 @pytest.mark.parametrize("orphan_effect", [False, True, "retry"])
 def test_partial_quarantine_cleanup_uses_exact_created_group_receipt(monkeypatch, orphan_effect):
     import nebius.api.nebius.vpc.v1 as api
