@@ -5081,6 +5081,53 @@ def test_vm_ha_ssh_identity_prerequisite_is_actionable_and_zero_effect(
     assert "authentication-or-provider-unavailable" not in text_result.stdout
 
 
+@pytest.mark.parametrize("output_format", ["json", "text"])
+@pytest.mark.parametrize("specific", [False, True])
+@pytest.mark.usefixtures("ha_apply_admission")
+def test_explicit_passive_approval_preserves_ssh_preflight_failure(
+    monkeypatch, tmp_path: Path, output_format: str, specific: bool
+) -> None:
+    from nebius_vpngw.deploy.recovery import SSHAccessFailure
+
+    config = tmp_path / "gateway.vm-ha.config.yaml"
+    config.write_text("version: 1\n", encoding="utf-8")
+    reason = "ssh-trust-preflight-unavailable"
+    expected = "ssh-host-key-changed" if specific else reason
+
+    def reject(**options):
+        assert options["replace_failed_vm_ha_passive"] == "a" * 64
+        failure = _VMHAApplyPlanningFailed(
+            reason=reason,
+            next_action="restore exact pinned SSH trust and rerun apply",
+        )
+        failure.__cause__ = (
+            SSHAccessFailure(expected) if specific else RuntimeError("PRIVATE_HOST_DETAIL")
+        )
+        raise typer.Exit(code=1) from failure
+
+    monkeypatch.setattr(cli_module, "_apply_impl", reject)
+    result = CliRunner().invoke(
+        app,
+        [
+            "apply",
+            "-c",
+            str(config),
+            "--replace-failed-vm-ha-passive",
+            "a" * 64,
+            "--output-format",
+            output_format,
+        ],
+    )
+
+    assert result.exit_code == 1
+    assert "PRIVATE_HOST_DETAIL" not in result.output
+    if output_format == "json":
+        assert json.loads(result.stdout)["recovery"]["reason_code"] == expected
+    else:
+        assert f"({expected})" in result.stdout
+    assert "unknown-failure" not in result.stdout
+
+
 @pytest.mark.parametrize("replay", [False, True])
 @pytest.mark.usefixtures("ha_apply_admission")
 def test_vm_ha_artifact_change_after_execution_starts_reports_partial_resume(

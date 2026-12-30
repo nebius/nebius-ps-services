@@ -16566,6 +16566,10 @@ If the HA planner cannot establish pinned SSH trust, preserve its bounded
 `ssh-trust-preflight-unavailable` reason in both text and JSON recovery
 guidance. Leave admission blocked. A diagnostic cannot establish identity,
 authorize a key change or grant a repair.
+Apply with an explicit approval uses the direct execution path. Pass the
+typed planning reason to the same recovery table when a preflight exit
+has no earlier diagnostic. A specific SSH host key failure takes priority.
+Preserve the original exception chain and exit status.
 
 The initial authenticated SSH wait reports `gateway-reachability-timeout`.
 A subsequent failure to reach the configuration gate within the bootstrap

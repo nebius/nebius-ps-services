@@ -2052,6 +2052,9 @@ runtime credential files.
 If planning reports `ssh-trust-preflight-unavailable`, verify the retained
 VM identity and its pinned SSH host key before retrying. Preserve the trust
 records. Software repair cannot establish the identity of a gateway.
+If you used an explicit approval such as `--replace-failed-vm-ha-passive`,
+preview the operation again after confirming access. A completed replacement
+can leave only normal provisioning to resume. Use the new plan and its approval.
 
 ### If migration is interrupted
 

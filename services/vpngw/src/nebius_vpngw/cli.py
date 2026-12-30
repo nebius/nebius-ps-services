@@ -14707,7 +14707,11 @@ def _run_apply_reported(report: ApplyReport, **kwargs: t.Any) -> None:
             raise
         except typer.Exit as error:
             if error.exit_code != 0:
-                report.failed(error)
+                # Explicit approval flags run the apply engine directly. Preserve
+                # the same planning code that the convergence facade reports.
+                cause = error.__cause__
+                codes = (cause.reason,) if isinstance(cause, _VMHAApplyPlanningFailed) else ()
+                report.failed(error, planning_codes=codes)
             else:
                 from .deploy.recovery import ApprovalDeclined
 
