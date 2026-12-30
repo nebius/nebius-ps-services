@@ -2049,6 +2049,10 @@ Retain the original ordinary file as source history; do not apply it as an ad ho
 activation has started. Preserve the candidate's lifecycle sidecar, SSH trust and
 runtime credential files.
 
+If planning reports `ssh-trust-preflight-unavailable`, verify the retained
+VM identity and its pinned SSH host key before retrying. Preserve the trust
+records. Software repair cannot establish the identity of a gateway.
+
 ### If migration is interrupted
 
 Stop any earlier operator process, preserve the configuration, artifact and

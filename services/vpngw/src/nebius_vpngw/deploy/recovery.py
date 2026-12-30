@@ -1467,6 +1467,11 @@ CAUSES = {
         "Resolve the reported local fault, or use the repair command below to rebuild the retained VPN stack.",
         "Verify VM ownership and settle remaining deployment or provider work before reconstruction.",
     ),
+    "ssh-trust-preflight-unavailable": (
+        "HA planning could not establish exact pinned SSH trust for the gateway.",
+        "Verify the retained VM identity and restore its exact SSH trust before retrying apply.",
+        "Repair requires verified SSH trust for the retained VM and cannot establish its identity.",
+    ),
     "replacement-ssh-identity-unavailable": (
         "The original SSH host identity for the missing standby is unavailable.",
         "Restore its original private SSH host key matching the exact pin, then retry apply.",

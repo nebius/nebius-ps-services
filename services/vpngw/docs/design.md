@@ -16562,6 +16562,11 @@ stopped before installing packages. Repairs and resumes keep the full stop
 sequence. The distinction matters because strongSwan and FRR require the
 underlay and stop with it.
 
+If the HA planner cannot establish pinned SSH trust, preserve its bounded
+`ssh-trust-preflight-unavailable` reason in both text and JSON recovery
+guidance. Leave admission blocked. A diagnostic cannot establish identity,
+authorize a key change or grant a repair.
+
 Before a new HA provisioning mutation, compare the live observation with
 the saved checkpoint. If no effect is pending and the existing preparation
 and resume checks cannot explain the difference, stop at `reconcile-compute`

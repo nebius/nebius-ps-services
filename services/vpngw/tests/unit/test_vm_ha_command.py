@@ -4996,10 +4996,26 @@ def test_vm_ha_agent_artifact_prerequisite_is_actionable_and_zero_effect(
     effect.assert_not_called()
 
 
+@pytest.mark.parametrize(
+    ("reason", "action"),
+    [
+        (
+            "replacement-ssh-identity-unavailable",
+            "restore the missing non-owner's original private SSH host key "
+            "matching its exact pin, then rerun apply",
+        ),
+        (
+            "ssh-trust-preflight-unavailable",
+            "restore exact pinned SSH trust and rerun apply",
+        ),
+    ],
+)
 @pytest.mark.usefixtures("ha_apply_admission")
-def test_vm_ha_replacement_ssh_identity_prerequisite_is_actionable_and_zero_effect(
+def test_vm_ha_ssh_identity_prerequisite_is_actionable_and_zero_effect(
     monkeypatch,
     tmp_path: Path,
+    reason: str,
+    action: str,
 ) -> None:
     config_path = tmp_path / "gateway.vm-ha.config.yaml"
     config_path.write_text("version: 1\n", encoding="utf-8")
@@ -5010,13 +5026,7 @@ def test_vm_ha_replacement_ssh_identity_prerequisite_is_actionable_and_zero_effe
             reasons=("route-next-hop-not-exact",),
         )
     )
-    failure = _VMHAApplyPlanningFailed(
-        reason="replacement-ssh-identity-unavailable",
-        next_action=(
-            "restore the missing non-owner's original private SSH host key "
-            "matching its exact pin, then rerun apply"
-        ),
-    )
+    failure = _VMHAApplyPlanningFailed(reason=reason, next_action=action)
     lock = Mock(return_value=_ContextManagedFake())
     effect = Mock(side_effect=AssertionError("SSH prerequisite executed apply"))
     monkeypatch.setattr(
@@ -5050,11 +5060,9 @@ def test_vm_ha_replacement_ssh_identity_prerequisite_is_actionable_and_zero_effe
     assert payload["ha"]["outcome"] == "action-required"
     assert payload["ha"]["classification"] == "external-prerequisite"
     assert payload["ha"]["health"] == "blocked"
-    assert payload["ha"]["reasons"] == ["replacement-ssh-identity-unavailable"]
-    assert payload["ha"]["next_action"] == (
-        "restore the missing non-owner's original private SSH host key "
-        "matching its exact pin, then rerun apply"
-    )
+    assert payload["ha"]["reasons"] == [reason]
+    assert payload["ha"]["next_action"] == action
+    assert payload["recovery"]["reason_code"] == reason
     assert "authentication" not in payload["ha"]["next_action"]
     lock.assert_called_once()
     effect.assert_not_called()
@@ -5066,11 +5074,10 @@ def test_vm_ha_replacement_ssh_identity_prerequisite_is_actionable_and_zero_effe
 
     assert text_result.exit_code == 1
     assert "Reason:" in text_result.stdout
-    assert "(replacement-ssh-identity-unavailable)" in text_result.stdout
-    assert (
-        "Next action: restore the missing non-owner's original private SSH host key "
-        "matching its exact pin, then rerun apply" in text_result.stdout
-    )
+    assert f"({reason})" in text_result.stdout
+    assert f"Next action: {action}" in text_result.stdout
+    assert "unknown-failure" not in text_result.stdout
+    effect.assert_not_called()
     assert "authentication-or-provider-unavailable" not in text_result.stdout
 
 
