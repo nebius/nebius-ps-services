@@ -16543,6 +16543,13 @@ kind or engine digest requires the current combined plan or its exact
 operation-specific approval. The parent command's saved report cannot
 replace this plan or grant automatic admission.
 
+Migration previews must describe the current service interruption. The
+ordinary handoff reserves the retained host and can stop its VPN services
+before the standby is provisioned. A retained route does not establish
+continuous forwarding. Keep the writer exclusion and independent workload
+verification requirements. This warning does not establish or relax the
+continuity goal for cutover.
+
 Before a new HA provisioning mutation, compare the live observation with
 the saved checkpoint. If no effect is pending and the existing preparation
 and resume checks cannot explain the difference, stop at `reconcile-compute`

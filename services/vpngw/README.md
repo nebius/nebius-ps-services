@@ -1889,8 +1889,11 @@ active member; a new VM becomes the passive member. VM-HA remains opt-in.
 
 Use `apply` as the preferred entry point. The walkthrough below separates
 configuration preparation from deployment approval so that you can review the
-complete plan. Migration can interrupt VPN traffic during activation; review its
-reported impact and schedule an appropriate maintenance window.
+complete plan. **Schedule a maintenance window for the entire migration.**
+The handoff can stop IPsec and BGP on the retained gateway before the new
+standby is provisioned. The original VM, addresses and cloud route can still
+exist during the interruption. Verify tunnel status, routing and workload
+traffic in both directions before ending the window.
 
 ### 1. Prepare the source and deployment artifact
 
@@ -1977,8 +1980,8 @@ nebius-vpngw validate-config my-vpn.vm-ha.config.yaml
 nebius-vpngw apply -c my-vpn.vm-ha.config.yaml --dry-run
 ```
 
-Review the proposed resources, effects and VPN impact. Copy the complete
-`Approval digest:` from this preview into:
+Review the proposed resources, effects and VPN impact. Copy the full digest
+after `--approve` in the next action.
 
 ```bash
 nebius-vpngw apply -c my-vpn.vm-ha.config.yaml --approve <approval-digest>
@@ -5767,7 +5770,7 @@ nebius-vpngw apply -c gateway.config.yaml --dry-run
 ```
 
 Review the reported approval kind, impact and effects. When approval is required,
-copy the complete `Approval digest:` value into:
+copy the full digest shown after `--approve` in the next action.
 
 ```bash
 nebius-vpngw apply -c gateway.config.yaml --approve <approval-digest>
@@ -5863,7 +5866,13 @@ nebius-vpngw apply -c gateway.config.yaml \
   --replace-failed-vm-ha-passive <replacement-digest>
 ```
 
-This deletes the exact failed passive Compute and its transaction-created boot
+If a paired deployment is waiting for coordinated activation, resume with
+`pair apply` and review both regional plans together. Standalone replacement
+can finish rebuilding a member while the other gateway is still fenced. If
+activation stops, check both sides and follow the reported recovery guidance
+before retrying. Never remove an apply lock by hand.
+
+Standalone replacement deletes the exact failed passive Compute and its transaction-created boot
 disk, creates replacements, and resumes provisioning. It retains the active VM
 and disk, primary/public allocations, shared owner and routes. It is not a general
 replacement flag for an established HA member and must not be combined with

@@ -230,6 +230,9 @@ def test_ha_dry_run_exposes_only_the_matching_operation_approval(
         assert result.stdout.count(plan.engine_digest) == 1
     else:
         assert plan.engine_digest not in result.stdout
+    if kind == "migration":
+        assert "route alone does not prove forwarding" in result.stdout
+        assert "Keep the serving route" not in result.stdout
     assert ("Passive only: gateway-1" in result.stdout) is (kind == "failed-passive-replacement")
     assert ("Disruption plan digest: " + plan.digest in result.stdout) is disruption
     structured = CliRunner().invoke(cli.app, [*args, "--output-format", "json"])

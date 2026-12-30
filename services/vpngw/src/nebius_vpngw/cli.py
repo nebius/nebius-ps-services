@@ -2998,6 +2998,16 @@ def _vm_ha_active_route_receipt_matches(
     )
 
 
+_MIGRATION_IMPACT = (
+    "Retains the gateway VM. The handoff can stop VPN traffic before standby "
+    "provisioning. Allow a maintenance window through activation and verification."
+)
+_MIGRATION_REVIEW = (
+    "A retained cloud route alone does not prove forwarding. Verify traffic in both directions.",
+    "If route replacement fails, verify restoration of the exact prior route before resuming.",
+)
+
+
 def _print_vm_ha_migration_preview(
     plan: ResolvedDeploymentPlan,
     *,
@@ -3016,13 +3026,9 @@ def _print_vm_ha_migration_preview(
     print(
         f"[cyan]  Add:[/cyan] passive member {passive_name} and one movable secondary private alias"
     )
-    print(
-        "[cyan]  Cutover:[/cyan] keep current routes serving until both nodes are staged, locked, and verified"
-    )
-    print(
-        "[cyan]  Failure safety:[/cyan] preserve the serving path until active release; "
-        "restore an exact managed route if replacement fails"
-    )
+    print(f"[yellow]  Impact: {_MIGRATION_IMPACT}[/yellow]")
+    for detail in _MIGRATION_REVIEW:
+        print(f"  - {detail}")
     print(f"[dim]  Plan digest: {plan_digest}[/dim]")
 
 
@@ -5358,11 +5364,7 @@ class _VMHAApplyPlanReport:
                 f"Replacement digest: {self.engine_digest}",
             )
         elif self.kind == "migration":
-            lines = (
-                "Keep the serving route until both members are staged and verified.",
-                "Restore the managed route if cutover fails before active release.",
-                f"Migration plan digest: {self.engine_digest}",
-            )
+            lines = (*_MIGRATION_REVIEW, f"Migration plan digest: {self.engine_digest}")
         elif self.kind == "recovery":
             lines = (f"Recovery digest: {self.engine_digest}",)
         else:
@@ -5822,10 +5824,7 @@ def _vm_ha_apply_plan_impact(
             resource_creation=False,
         ),
         "migration": VMHACommandImpact(
-            summary=(
-                "May briefly interrupt VPN traffic during VM-HA activation; "
-                "the serving gateway is retained"
-            ),
+            summary=_MIGRATION_IMPACT,
             destructive=False,
             vpn_traffic_interruption=True,
             resource_creation=True,
@@ -5868,8 +5867,7 @@ def _vm_ha_apply_plan_impact(
         ),
         "failed-passive-replacement": VMHACommandImpact(
             summary=(
-                "Deletes and recreates the failed standby VM and boot disk; "
-                "VPN traffic is expected to remain available"
+                "Replaces only the failed standby VM and boot disk. Verify traffic after activation."
             ),
             destructive=True,
             vpn_traffic_interruption=False,

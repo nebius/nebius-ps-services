@@ -13,6 +13,8 @@ All notable changes to this project are tracked here. This changelog follows
 
 ### Fixed
 
+- Warn that an HA migration can interrupt traffic before standby provisioning.
+  A retained route or completed standby replacement cannot establish connectivity.
 - Keep a new lifecycle approval separate from the saved command when
   resuming a deployment after a standby bootstrap timeout.
 - Show the exact migration, recovery or failed passive replacement digest

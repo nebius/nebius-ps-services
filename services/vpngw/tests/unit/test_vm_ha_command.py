@@ -618,11 +618,17 @@ def test_vm_ha_result_text_never_claims_policy_success_for_nonterminal_outcome(
             "no gateway VM or disk is deleted",
         ),
         (
+            "migration",
+            False,
+            True,
+            "Retains the gateway VM. The handoff can stop VPN traffic before standby "
+            "provisioning. Allow a maintenance window through activation and verification.",
+        ),
+        (
             "failed-passive-replacement",
             True,
             False,
-            "Deletes and recreates the failed standby VM and boot disk; "
-            "VPN traffic is expected to remain available",
+            "Replaces only the failed standby VM and boot disk. Verify traffic after activation.",
         ),
         (
             "active-standby-replacement",
