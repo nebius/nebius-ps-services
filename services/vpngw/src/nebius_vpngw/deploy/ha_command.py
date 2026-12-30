@@ -19,7 +19,7 @@ from . import security_group_apply as attachments
 from .activation_recovery import POLICY as RECOVERY_POLICY
 from .activation_recovery import Recovery
 from .apply_command import CommandJournal
-from .apply_diagnostics import PreparationBlocked
+from .apply_diagnostics import PreparationBlocked, VerifiedRuntimeDrift
 from .apply_plan import CommandPlan, Effect, Progress
 from .vm_ha_lifecycle import VMHALifecycleState, VMHALifecycleStatus
 
@@ -293,11 +293,20 @@ class HACommand:
                         command_journal=self.journal,
                         refresh_ssh_policy=refresh_ssh_policy,
                     )
-            observed = attachments.inspect_plan(
-                manager,
-                tuple(observed["members"]),
-                tuple(observed["desired_ids"]),
-            )
+            if (
+                selected is None
+                and self.intent.get("members") is not None
+                and self.intent["report"].get("kind") in {"provisioning", "migration"}
+            ):
+                from .ha_members import require_provisioning_attachments
+
+                observed = require_provisioning_attachments(manager, observed, lifecycle)
+            else:
+                observed = attachments.inspect_plan(
+                    manager,
+                    tuple(observed["members"]),
+                    tuple(observed["desired_ids"]),
+                )
             self.finish_attachments(child_journal.read_transaction(), observed)
 
     def runtime_receipt(self, lifecycle: VMHALifecycleState) -> dict:
@@ -393,6 +402,11 @@ class HACommand:
         original = self.intent["attachments"]
         if original is None:
             if attachments.changed(observed) or child and child["phase"] == "pending":
+                pending = self.journal.pending()
+                if pending and pending["progress"]["runtime"] == Progress.VERIFIED.value:
+                    raise VerifiedRuntimeDrift(
+                        "Verified HA runtime does not authorize attachment changes"
+                    )
                 raise RuntimeError("Pending HA apply does not authorize attachment changes")
             return None
         pending = self.journal.pending()
@@ -706,7 +720,9 @@ def require_runtime_scope(command: HACommand, scope: str) -> None:
         and pending["progress"]["runtime"] == Progress.VERIFIED.value
         and not command.intent.get("preparation")
     ):
-        raise RuntimeError("Verified HA runtime drift requires a separately reviewed repair")
+        raise VerifiedRuntimeDrift(
+            "Verified HA runtime drift requires a separately reviewed repair"
+        )
 
 
 def continuation_intent(journal: CommandJournal, state: VMHALifecycleState, record: dict) -> dict:

@@ -13,6 +13,9 @@ All notable changes to this project are tracked here. This changelog follows
 
 ### Fixed
 
+- Finish failed-standby replacement against the approved successor VM while
+  rechecking security groups on both members. A pending command that cannot
+  confirm its previously verified HA runtime now reports the specific block.
 - Keep uncertain repair requests pending after a rejected replay. Verify the
   target VM before clearing HA operation receipts. Pin the original HA boot
   image and disk request across retries and refuse unverified same-name disks.

@@ -50,6 +50,12 @@ class ProvisioningObservationChanged(DiagnosticFailure):
     first = Failure("reconcile-compute", "provisioning-observation-changed")
 
 
+class VerifiedRuntimeDrift(DiagnosticFailure):
+    """Pending command cannot reuse an already verified HA deployment."""
+
+    first = Failure("verify-runtime", "verified-ha-runtime-drift")
+
+
 class PackageReservationConflict(DiagnosticFailure):
     """A package request no longer matches its original command authority."""
 

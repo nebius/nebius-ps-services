@@ -900,6 +900,11 @@ CAUSES = {
         "Verify the original configuration, artifact and retained operation before resuming; do not replace its reservation.",
         "Establish the existing package worker's outcome and exact retained VM ownership before repair.",
     ),
+    "verified-ha-runtime-drift": (
+        "The pending apply already verified its HA runtime but cannot confirm unchanged state.",
+        "Check both VM identities, security groups and service health before reviewing apply --repair.",
+        "Confirm ownership and exclude active deployment writers before authorizing repair.",
+    ),
     "provisioning-observation-changed": (
         "Cloud state differs from the saved VM-HA provisioning checkpoint. A VM restart can change its Compute revision.",
         "Keep the journal and compare the VM revisions, NICs, allocations and routes with the saved checkpoint. Review any external changes before retrying.",

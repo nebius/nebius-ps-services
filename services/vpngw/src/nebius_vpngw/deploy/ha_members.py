@@ -5,9 +5,11 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from .apply_diagnostics import ProvisioningObservationChanged
 from .vm_ha_lifecycle import (
     VMHALifecycleMember,
     VMHALifecycleState,
+    VMHALifecycleStatus,
     vm_ha_effective_resource_bindings,
     vm_ha_failed_passive_bootstrap_effect,
     vm_ha_missing_standby_replacement_effect,
@@ -108,6 +110,77 @@ def _failed_passive_chain(
         seen.update(created)
         previous = created
     return previous == (member.compute_id, member.disk_id)
+
+
+def require_provisioning_attachments(
+    manager: Any,
+    plan: dict,
+    state: VMHALifecycleState,
+    replacement: tuple[str, str] | None = None,
+) -> dict:
+    """Verify unchanged NIC policy against the exact terminal provisioning members."""
+    from . import security_group_apply as attachments
+
+    members = {member.instance_name: member for member in state.members}
+    before = plan["members"]
+    # Only a live replacement may have seen a retired VM or the gap between
+    # deletion and creation. An ACTIVE resume must see the final pair twice.
+    expected = dict(before)
+    if replacement is not None:
+        name, approval = replacement
+        passive = members.get(name)
+        tx = state.transaction
+        raw = dict(tx.resource_bindings) if tx else {}
+        cycles = vm_ha_passive_replacement_cycles(raw, name)
+        if (
+            tx is None
+            or tx.pending_effect
+            or tx.accepted_cloud_operation_id
+            or tx.observation_guard
+            or passive is None
+            or passive.role != "passive"
+            or not cycles
+            or raw.get(vm_ha_passive_replacement_binding_key("approval", name, cycles[-1]))
+            != approval
+            or not _failed_passive_chain(state, passive, cycles)
+        ):
+            raise ProvisioningObservationChanged(
+                "Security Group verification lacks an approved passive successor"
+            )
+        retired = raw[vm_ha_passive_replacement_binding_key("retired-compute", name, cycles[-1])]
+        if name not in before:
+            # Both gateway NICs share the approved subnet and group policy.
+            # Use the retained member's preflight evidence across the gap.
+            active = next(m.instance_name for m in state.members if m.role == "active")
+            if active in before:
+                expected[name] = {**before[active], "compute_id": passive.compute_id}
+        elif before[name]["compute_id"] == retired:
+            expected[name] = {**before[name], "compute_id": passive.compute_id}
+
+    current = attachments.inspect_plan(manager, tuple(members), tuple(plan["desired_ids"]))
+    if (
+        state.status is not VMHALifecycleStatus.ACTIVE
+        or set(expected) != set(members)
+        or set(current["members"]) != set(members)
+        or attachments.changed(current)
+        or attachments.changed(plan)
+    ):
+        raise ProvisioningObservationChanged("Security Group member inventory or membership changed")
+    for hostname, member in members.items():
+        observed = current["members"][hostname]
+        if observed["compute_id"] != member.compute_id:
+            raise ProvisioningObservationChanged(
+                "Security Group verification found a foreign Compute instance"
+            )
+        nics = observed["before"]
+        if (
+            len(nics) != 1
+            or nics[0]["name"] != member.network_interface_name
+            or nics[0]["subnet_id"] != member.network_interface_subnet_id
+            or observed != expected[hostname]
+        ):
+            raise ProvisioningObservationChanged("Security Group plan drifted during provisioning")
+    return current
 
 
 def verify_lineage(

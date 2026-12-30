@@ -5919,6 +5919,11 @@ After an interruption, preview again. Use only the digest for the current
 unfinished replacement. Once provisioning reaches `ACTIVE`, the original
 apply command checks each approved change of passive VM and boot disk before
 it records completion. A running replacement alone does not prove completion.
+It also checks security groups on both members against the approved policy,
+using the replacement VM's identity for the standby. If a pending apply
+reports `verified-ha-runtime-drift`, check VM identities, security groups and
+service health on both sides. Confirm that no deployment is still running
+before reviewing a repair.
 
 ### Resume a staged VM replacement
 

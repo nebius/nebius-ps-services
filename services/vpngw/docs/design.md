@@ -6618,6 +6618,13 @@ The schema, wizard, template and CLI use security_group_ids. The apply adapter
 reconciles existing NICs with bounded Compute CAS updates, durable operation
 receipts, exact HA inhibition and fresh access checks. Creation, replacement
 and missing/failed standby recovery use the same desired attachment policy.
+After a failed passive is replaced, the outer apply verifies the complete
+replacement chain and the latest cycle's approval before comparing both
+live Compute IDs and NIC policies. Only the latest retired passive ID may
+change to the approved successor. Recheck the new standby even when a resume
+begins after deletion. Preserve all prior NIC, subnet, network, explicit and
+effective group evidence. A verified runtime that cannot be confirmed
+unchanged on resume stays blocked with `verified-ha-runtime-drift`.
 Status reports desired, explicit and resolved effective membership separately
 from gateway health. The former creation-only key fails before cloud effects.
 

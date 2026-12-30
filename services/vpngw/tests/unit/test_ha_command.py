@@ -249,6 +249,8 @@ def test_provisioning_completes_only_for_exact_failed_passive_successors(context
             role=role,
             compute_id=None,
             disk_id=None,
+            network_interface_name="eth0",
+            network_interface_subnet_id="subnet-a",
             binding_complete=True,
         )
         for i, role in enumerate(("active", "passive"))
@@ -336,8 +338,101 @@ def test_provisioning_completes_only_for_exact_failed_passive_successors(context
             assert command.journal.pending()["progress"]["runtime"] == "started"
         else:
             command.verify_runtime(state)
-            command.journal.complete()
-            assert command.journal.pending() is None
+    if not drift:
+        _check_passive_attachments(state, context, command)
+
+
+def _check_passive_attachments(state, context, command):
+    from nebius_vpngw.deploy.apply_diagnostics import VerifiedRuntimeDrift
+
+    _, manager, _, child, observed = context
+    active, passive = state.members
+    template = deepcopy(observed["members"]["gateway-a-0"])
+    template["desired"] = deepcopy(template["before"])
+    frozen = {
+        "desired_ids": ["sg-a"],
+        "members": {
+            active.instance_name: {**deepcopy(template), "compute_id": active.compute_id},
+            passive.instance_name: {**deepcopy(template), "compute_id": "new-vm-1"},
+        },
+    }
+    current = deepcopy(frozen)
+    current["members"][passive.instance_name]["compute_id"] = passive.compute_id
+
+    def verify(plan, observation, approval="2" * 64, name=passive.instance_name):
+        def inspect(actual_manager, names, ids):
+            assert actual_manager is manager
+            assert set(names) == {active.instance_name, passive.instance_name}
+            assert ids == ("sg-a",)
+            return deepcopy(observation)
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(sg, "inspect_plan", inspect)
+            ha_members.require_provisioning_attachments(manager, plan, state, (name, approval))
+
+    original = deepcopy(frozen)
+    verify(frozen, current)
+    assert frozen == original
+    verify(current, current)
+    partial = deepcopy(frozen)
+    del partial["members"][passive.instance_name]
+    verify(partial, current)
+
+    with pytest.raises(RuntimeError, match="approved passive"):
+        verify(frozen, current, approval="1" * 64)
+    with pytest.raises(RuntimeError, match="approved passive"):
+        verify(frozen, current, name=active.instance_name)
+    invalid_reads = []
+    for member in (active, passive):
+        foreign = deepcopy(current)
+        foreign["members"][member.instance_name]["compute_id"] = "foreign"
+        with pytest.raises(RuntimeError, match="foreign Compute"):
+            verify(frozen, foreign)
+        missing = deepcopy(current)
+        del missing["members"][member.instance_name]
+        with pytest.raises(RuntimeError, match="inventory"):
+            verify(frozen, missing)
+        invalid_reads.extend((missing, foreign))
+    stale = deepcopy(frozen)
+    stale["members"][passive.instance_name]["compute_id"] = "vm-1"
+    with pytest.raises(RuntimeError, match="drifted"):
+        verify(stale, current)
+    for key in ("explicit_ids", "effective_ids", "subnet_id", "network_id", "name"):
+        drift = deepcopy(current)
+        nic = drift["members"][passive.instance_name]
+        nic["before"][0][key] = ["foreign"] if key.endswith("_ids") else "foreign"
+        with pytest.raises(RuntimeError, match="membership"):
+            verify(frozen, drift)
+        nic["desired"] = deepcopy(nic["before"])
+        with pytest.raises(RuntimeError, match="drifted"):
+            verify(frozen, drift)
+        with pytest.raises(RuntimeError, match="drifted"):
+            verify(partial, drift)
+    extra = deepcopy(current)
+    attachment = extra["members"][passive.instance_name]
+    attachment["before"].append({**attachment["before"][0], "name": "eth1"})
+    attachment["desired"] = deepcopy(attachment["before"])
+    with pytest.raises(RuntimeError, match="drifted"):
+        verify(partial, extra)
+
+    def settle(observation):
+        recovered = resume(command, targets=command.runtime.targets)
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(sg, "inspect_plan", lambda *_: deepcopy(observation))
+            recovered.execute_attachments(
+                manager, Mock(), {}, (), child, lifecycle=state, verify_ha=Mock(), observed=current
+            )
+
+    changed = deepcopy(current)
+    changed["members"][passive.instance_name]["before"][0]["explicit_ids"] = []
+    with pytest.raises(VerifiedRuntimeDrift):
+        command.attachment_plan(changed, None)
+    for final_read in (*invalid_reads, changed, extra):
+        with pytest.raises(RuntimeError):
+            settle(final_read)
+        assert command.journal.pending()["progress"]["runtime"] == "verified"
+    settle(current)
+    assert command.journal.pending() is None
 
 
 def test_uncertain_attachment_is_not_settled_by_desired_readback(context):
@@ -369,13 +464,23 @@ def test_uncertain_attachment_is_not_settled_by_desired_readback(context):
 
 
 def test_verified_runtime_never_admits_new_runtime_drift(context):
+    from nebius_vpngw.deploy.recovery import Invocation, advice
+
     _state, _manager, command, _child, _observed = context
     with command.journal:
         command.begin()
         command.start_runtime()
         command.verify_runtime(lifecycle(command))
-    with pytest.raises(RuntimeError, match="separately reviewed"):
+    with pytest.raises(RuntimeError, match="separately reviewed") as caught:
         ha_command.require_runtime_scope(resume(command), command.intent["runtime_scope"])
+    invocation = Invocation(command="apply")
+    for report in (
+        advice(invocation, caught.value),
+        advice(invocation, codes=("predicate-verified-ha-runtime-drift",)),
+    ):
+        assert report.reason_code == "verified-ha-runtime-drift"
+        assert "apply --repair" in report.next_action
+    assert command.journal.pending()["progress"]["runtime"] == "verified"
 
 
 @pytest.mark.parametrize("publication_loss", [False, True])

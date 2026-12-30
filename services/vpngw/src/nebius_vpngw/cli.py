@@ -8935,7 +8935,16 @@ def _apply_impl(
         if ordinary_command is not None and ordinary_command.publication is not None:
             ordinary_command.publication.finish(ordinary_command.routes)
         if attachment_approval is None:
-            sg_apply.require_plan(discovery_manager, attachment_plan)
+            if vm_ha_passive_replacement is not None:
+                assert lifecycle_journal is not None
+                ha_members.require_provisioning_attachments(
+                    discovery_manager,
+                    attachment_plan,
+                    lifecycle_journal.state,
+                    vm_ha_passive_replacement,
+                )
+            else:
+                sg_apply.require_plan(discovery_manager, attachment_plan)
             if (
                 ordinary_command is not None
                 and ordinary_command.plan.effects
