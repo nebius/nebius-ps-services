@@ -6391,10 +6391,13 @@ including comments, formatting, duplicate keys, unknown fields and mistakes.
 Only secret/public-address spans are replaced; the collector does not reconstruct
 or normalize the YAML. Environment references remain unresolved. The source file
 is never modified. The manifest records its outcome, redaction count, sanitized
-checksum and any change detected during collection. An unsafe snapshot is omitted
-with an explicit evidence gap, never exported raw. Existing configuration-scope
-admission still applies. Treat the redacted snapshot as diagnostic evidence,
-not a deployable configuration.
+checksum and any change detected during collection. The collector omits
+unsafe snapshots and never exports raw YAML as a fallback. If a YAML scalar
+lacks valid source positions, the manifest records `invalid-data`. Other
+diagnostics still mask values from duplicate credential keys and aliases.
+If the collector cannot safely enumerate those values, it stops before
+collecting diagnostics. Existing configuration-scope admission still applies.
+Use the redacted snapshot only for diagnosis.
 
 Credential names include underscore, hyphen and camelCase spellings such as
 `secret_key`, `private-key` and `accessToken`. Reference metadata such as key paths

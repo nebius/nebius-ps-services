@@ -44,8 +44,15 @@ def _shape(text: str, replacement: str = PLACEHOLDER) -> str:
     return re.sub(r"[^\s\r\n][^\r\n]*", replacement, text)
 
 
+def _scalar_bounds(token: ScalarToken, text: str) -> tuple[int, int]:
+    start, end = token.start_mark, token.end_mark
+    if start is None or end is None or not 0 <= start.index < end.index <= len(text):
+        raise ValueError("Unsafe YAML scalar boundary.")
+    return start.index, end.index
+
+
 def _payload(token: ScalarToken, text: str) -> tuple[int, int]:
-    start, end = token.start_mark.index, token.end_mark.index
+    start, end = _scalar_bounds(token, text)
     if token.style in ("'", '"'):
         return start + 1, end - 1
     if token.style in ("|", ">"):
@@ -129,6 +136,73 @@ def _mapping_keys(text: str) -> list[list[tuple[str, str]]]:
     return result
 
 
+def _sensitive_scalars(raw: bytes) -> list[ScalarNode]:
+    """Walk original mapping pairs, including duplicates and aliased secret values."""
+
+    root = yaml.compose(raw, Loader=yaml.SafeLoader)
+    sensitive: list[ScalarNode] = []
+    budget = [32768]
+
+    def visit(node: Node, secret: bool, ancestors: frozenset[int]) -> None:
+        budget[0] -= 1
+        if budget[0] < 0 or len(ancestors) > 64 or id(node) in ancestors:
+            raise ValueError("YAML structure limit.")
+        ancestors = ancestors | {id(node)}
+        if isinstance(node, ScalarNode):
+            if secret and _secret(node.value):
+                sensitive.append(node)
+        elif isinstance(node, MappingNode):
+            for key, value in node.value:
+                visit(key, False, ancestors)
+                visit(
+                    value,
+                    secret or (isinstance(key, ScalarNode) and bool(_SECRET_KEY.search(key.value))),
+                    ancestors,
+                )
+        elif isinstance(node, SequenceNode):
+            for child in node.value:
+                visit(child, secret, ancestors)
+
+    if root is not None:
+        visit(root, False, frozenset())
+    return sensitive
+
+
+def _assignment_literals(text: str, tokens: list[ScalarToken]) -> set[str]:
+    """Collect assignments outside scalars, conservatively including all if spans are unknown."""
+    result = set()
+    for match in _ASSIGNMENT.finditer(text):
+        value = match["value"].strip().strip("\"'")
+        if (
+            _secret(value)
+            and value not in {"|", ">", "|+", "|-", ">+", ">-"}
+            and not value.startswith("*")
+            and not any(
+                _payload(t, text)[0] <= match.start() < _payload(t, text)[1] for t in tokens
+            )
+        ):
+            result.add(value)
+    return result
+
+
+def omitted_source_literals(raw: bytes) -> set[str]:
+    """Recover masking values without relying on any source positions.
+
+    A decoded mapping loses duplicate keys. Never publish other diagnostics
+    with an incomplete inventory when the bounded semantic walk also fails.
+    """
+
+    try:
+        literals = {node.value for node in _sensitive_scalars(raw)}
+        encoding = "utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8"
+        literals.update(_assignment_literals(raw.decode(encoding), []))
+        if len(literals) > 1024:
+            raise ValueError("YAML secret limit.")
+        return literals
+    except (yaml.YAMLError, UnicodeError, RecursionError):
+        raise ValueError("Unsafe YAML credential inventory.") from None
+
+
 @dataclass
 class SourceYaml:
     text: str
@@ -148,49 +222,15 @@ class SourceYaml:
                     raise ValueError("YAML structure limit.")
                 if isinstance(token, ScalarToken):
                     tokens.append(token)
-            root = yaml.compose(text, Loader=yaml.SafeLoader)
-            by_end = {token.end_mark.index: i for i, token in enumerate(tokens)}
+            by_end = {_scalar_bounds(token, text)[1]: i for i, token in enumerate(tokens)}
             sensitive: set[int] = set()
-            budget = [32768]
-
-            def visit(node: Node, secret: bool, ancestors: frozenset[int]) -> None:
-                budget[0] -= 1
-                if budget[0] < 0 or len(ancestors) > 64 or id(node) in ancestors:
-                    raise ValueError("YAML structure limit.")
-                ancestors = ancestors | {id(node)}
-                if isinstance(node, ScalarNode):
-                    if secret and _secret(node.value):
-                        sensitive.add(by_end[node.end_mark.index])
-                elif isinstance(node, MappingNode):
-                    for key, value in node.value:
-                        visit(key, False, ancestors)
-                        visit(
-                            value,
-                            secret
-                            or (
-                                isinstance(key, ScalarNode) and bool(_SECRET_KEY.search(key.value))
-                            ),
-                            ancestors,
-                        )
-                elif isinstance(node, SequenceNode):
-                    for child in node.value:
-                        visit(child, secret, ancestors)
-
-            if root is not None:
-                visit(root, False, frozenset())
+            for node in _sensitive_scalars(raw):
+                index = by_end[node.end_mark.index]
+                if tokens[index].value != node.value:
+                    raise ValueError("Unsafe YAML scalar identity.")
+                sensitive.add(index)
             literals = {tokens[i].value for i in sensitive}
-            # Comment credential assignments are outside normal scalar tokens.
-            for match in _ASSIGNMENT.finditer(text):
-                value = match["value"].strip().strip("\"'")
-                if (
-                    _secret(value)
-                    and not any(
-                        _payload(t, text)[0] <= match.start() < _payload(t, text)[1] for t in tokens
-                    )
-                    and value not in {"|", ">", "|+", "|-", ">+", ">-"}
-                    and not value.startswith("*")
-                ):
-                    literals.add(value)
+            literals.update(_assignment_literals(text, tokens))
             if len(literals) > 1024:
                 raise ValueError("YAML secret limit.")
             return cls(text, tokens, sensitive, tuple(sorted(literals, key=len, reverse=True)))

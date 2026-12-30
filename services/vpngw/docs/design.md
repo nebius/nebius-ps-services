@@ -13634,6 +13634,13 @@ and installed smoke tests; required release qualification and asset checks pass.
 V4 adds operator-only source-span redaction and public-address aliases. The source
 snapshot preserves comments, whitespace, line endings, unknown fields, duplicate
 keys and scalar styles; unsupported or unsafe spans omit only that artifact.
+Before indexing or editing a scalar, require both scanner marks and a
+nonempty character range within the decoded source. A missing or invalid
+range produces `invalid-data` for the YAML artifact and a partial bundle.
+If source indexing fails, recover credential literals from the original
+mapping pairs and aliases without using source positions. Include comment
+assignments and mask longer values first. Stop before diagnostic collection
+if the bounded credential inventory cannot be established.
 Secret anchors, escaped values, embedded credentials and canonical nested tunnel
 PSKs receive targeted masking. References remain unresolved. JSON keys and values,
 text, source YAML and final archive names share the final privacy checks. Event IDs,

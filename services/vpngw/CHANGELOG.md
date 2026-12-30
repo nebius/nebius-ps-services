@@ -13,6 +13,9 @@ All notable changes to this project are tracked here. This changelog follows
 
 ### Fixed
 
+- Omit the operator YAML from a support bundle and report partial evidence
+  when the scanner cannot identify a valid source range for every scalar.
+  Continue masking duplicate and aliased credentials in the other files.
 - Keep completed standby replacement approvals out of later interrupted
   applies. Only the original unfinished replacement can reuse its approval.
 - Let an idle VM-HA controller request immediate removal of a verified DHCP
