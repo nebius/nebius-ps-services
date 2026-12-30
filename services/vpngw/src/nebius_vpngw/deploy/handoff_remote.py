@@ -371,6 +371,75 @@ def verify_package(manifest: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+_UNDERLAY = "nebius-vpngw-underlay.service"
+
+
+def _idle_underlay(manager: ops.Manager) -> bool:
+    """Only a completed, process-free oneshot can stay active during provisioning."""
+    unit = manager.unit(_UNDERLAY)
+    if not (
+        unit.get("Id") == _UNDERLAY
+        and unit.get("LoadState") == "loaded"
+        and unit.get("Type") == "oneshot"
+        and unit.get("RemainAfterExit") is True
+        and unit.get("ActiveState") == "active"
+        and unit.get("SubState") == "exited"
+        and unit.get("Result") == "success"
+        and unit.get("MainPID") == unit.get("ControlPID") == 0
+        and unit.get("Job") == [0, "/"]
+        and manager.quiet((_UNDERLAY,))
+    ):
+        return False
+    group = unit.get("ControlGroup")
+    if group == "":
+        return True
+    if group != f"/system.slice/{_UNDERLAY}":
+        return False
+    # A populated child scope counts too. Missing or unreadable telemetry for
+    # a reported group cannot establish an idle service.
+    events = Path("/sys/fs/cgroup") / group.lstrip("/") / "cgroup.events"
+    try:
+        return "populated 0" in events.read_text().splitlines()
+    except OSError:
+        return False
+
+
+def _reserve_writers(
+    operation: ops.Operation, request: dict, *, repairing: bool, resuming: bool
+) -> None:
+    manager = operation.manager
+    # Stopping the completed underlay also stops FRR and strongSwan through
+    # Requires=. Retain only this idle unit until the package boundary. The
+    # startup guard, runtime inhibition and ordinary writer stops stay in force.
+    defer = (
+        not repairing
+        and not resuming
+        and request["observed"]["mode"] == "ordinary"
+        and request.get("package") is not None
+        and _idle_underlay(manager)
+    )
+    for name in (*(ops.HA_WRITERS if repairing else ()), *ops.MANAGEMENT):
+        if defer and name == _UNDERLAY:
+            continue
+        if not manager.unit(name).get("missing") or not manager.stopped(name):
+            operation.service("stop", name, timeout=45)
+        if not manager.stopped(name):
+            raise RuntimeError("HA handoff writer did not stop")
+    if defer and not _idle_underlay(manager):
+        raise RuntimeError("HA handoff underlay changed during reservation")
+
+
+def _stop_reserved_underlay(operation: ops.Operation) -> None:
+    manager = operation.manager
+    if manager.stopped(_UNDERLAY):
+        return
+    if not _idle_underlay(manager):
+        raise RuntimeError("HA package writer is not stopped")
+    operation.service("stop", _UNDERLAY, timeout=45)
+    if not manager.stopped(_UNDERLAY):
+        raise RuntimeError("HA package writer is not stopped")
+
+
 class Holder:
     def __init__(self, request: dict[str, Any], operation: ops.Operation):
         self.request, self.operation = request, operation
@@ -488,6 +557,8 @@ class Holder:
             )
             with scope:
                 self.check()
+                if not self.repairing:
+                    _stop_reserved_underlay(self.operation)
                 if not all(
                     self.operation.manager.stopped(name)
                     for name in (*ops.MANAGEMENT, *(ops.HA_WRITERS if self.repairing else ()))
@@ -1532,11 +1603,7 @@ def main(*, durable: bool = False, observation_deadline: float | None = None) ->
             remote.migration.inhibit()
             remote.OPERATION = None
             remote.migration.COMMAND = remote.migration.CHECK = None
-        for name in (*(ops.HA_WRITERS if repairing else ()), *ops.MANAGEMENT):
-            if not manager.unit(name).get("missing") or not manager.stopped(name):
-                operation.service("stop", name, timeout=45)
-            if not manager.stopped(name):
-                raise RuntimeError("HA handoff writer did not stop")
+        _reserve_writers(operation, request, repairing=repairing, resuming=resuming)
         if (
             not repairing
             and request.get("package") is not None

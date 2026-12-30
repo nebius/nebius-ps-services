@@ -13,6 +13,9 @@ All notable changes to this project are tracked here. This changelog follows
 
 ### Fixed
 
+- Keep IPsec and BGP running during fresh HA standby provisioning when the
+  underlay setup service has finished and has no pending work. Stop it under
+  the routing lock before package installation.
 - Warn that an HA migration can interrupt traffic before standby provisioning.
   A retained route or completed standby replacement cannot establish connectivity.
 - Keep a new lifecycle approval separate from the saved command when

@@ -1895,6 +1895,12 @@ standby is provisioned. The original VM, addresses and cloud route can still
 exist during the interruption. Verify tunnel status, routing and workload
 traffic in both directions before ending the window.
 
+On a fresh conversion, a successfully completed underlay setup service can
+remain active while the standby is provisioned. The handoff checks that it
+has no processes or pending jobs. It stops the service under the routing
+lock before installing the HA package. If the initial checks cannot prove
+the service is idle, expect an earlier interruption.
+
 ### 1. Prepare the source and deployment artifact
 
 - Start with the original working schema-v1 configuration: `instance_count: 1`,

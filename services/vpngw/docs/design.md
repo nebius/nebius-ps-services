@@ -16550,6 +16550,18 @@ continuous forwarding. Keep the writer exclusion and independent workload
 verification requirements. This warning does not establish or relax the
 continuity goal for cutover.
 
+On a fresh ordinary conversion, reserving the writers need not stop a
+completed underlay oneshot. Require the exact loaded unit, successful exit,
+active/exited state with RemainAfterExit, no main or control process, no
+work in its control group and no pending systemd job. Stop other management
+writers and recheck the retained unit. Keep the operation journal, startup
+inhibition and writer exclusion in force. An indeterminate initial check
+uses the ordinary stop path. A subsequent change blocks progress. Under
+the routing lock, stop the retained unit and prove every management writer
+stopped before installing packages. Repairs and resumes keep the full stop
+sequence. The distinction matters because strongSwan and FRR require the
+underlay and stop with it.
+
 Before a new HA provisioning mutation, compare the live observation with
 the saved checkpoint. If no effect is pending and the existing preparation
 and resume checks cannot explain the difference, stop at `reconcile-compute`
