@@ -172,34 +172,18 @@ def cloud(
     operations: list[str] | None = None,
     resources: dict[str, Any] | None = None,
 ) -> None:
-    from google.protobuf.json_format import MessageToDict  # type: ignore[import-untyped]
-    from nebius.api.nebius.common.v1 import GetByNameRequest, GetOperationRequest
-    from nebius.api.nebius.compute.v1 import InstanceServiceClient
-    from nebius.api.nebius.vpc.v1 import (
-        AllocationServiceClient,
-        GetAllocationRequest,
-        GetSecurityGroupRequest,
-        ListRoutesRequest,
-        ListSecurityRulesRequest,
-        RouteServiceClient,
-        SecurityGroupServiceClient,
-        SecurityRuleServiceClient,
-    )
-
     from ..deploy.security_groups import capture
     from ..deploy.vm_ha_cloud import read_vm_ha_cloud, vm_ha_observation_budget
+    from ..nebius.client import CliProfile, NebiusClient
+    from ..nebius.observations import Observed
+    from ..nebius.operations import operation_evidence
     from ..nebius.policy import ReadPolicy
-    from ..nebius.vpc import (
-        Scope,
-        get_network,
-        get_route_table,
-        get_subnet,
-        verify_workload_tenants,
-    )
-    from ..nebius_auth import build_operator_sdk_client
+    from ..nebius.reads import metadata_text
+    from ..nebius.support import document as support_document
+    from ..nebius.vpc import Scope
 
     deadline = time.monotonic() + 27
-    sdk = build_operator_sdk_client(explicit_token=os.environ.get("NEBIUS_IAM_TOKEN"))
+    client = NebiusClient.open(CliProfile(explicit_token=os.environ.get("NEBIUS_IAM_TOKEN")))
     seen: set[tuple[str, str]] = set()
     probe_counts: dict[str, int] = {}
 
@@ -212,35 +196,29 @@ def cloud(
         request_deadline = min(deadline, time.monotonic() + seconds)
         return lambda: request_deadline - time.monotonic()
 
-    def read(service: Any, method: str, request: Any, *, seconds: float = 27) -> Any:
-        return read_vm_ha_cloud(
-            lambda kwargs: getattr(service, method)(request, **kwargs).wait(),
-            timeout_provider=request_timeout(seconds),
-        )
-
-    # The VPC single-object reads go through the nebius package with the same
-    # per-read deadline and retry runner as read(); ``.wait()`` runs inside it.
     vpc_policy = ReadPolicy(
         runner=lambda call: read_vm_ha_cloud(call, timeout_provider=request_timeout(27))
     )
     vpc_readers: dict[str, Callable[[str], Any]] = {
-        "subnet": lambda identifier: get_subnet(sdk, subnet_id=identifier, policy=vpc_policy),
-        "route-table": lambda identifier: get_route_table(
-            sdk, route_table_id=identifier, policy=vpc_policy
+        "allocation": lambda identifier: client.vpc.get_allocation(
+            allocation_id=identifier, policy=vpc_policy, retain_source=True
         ),
-        "network": lambda identifier: get_network(sdk, network_id=identifier, policy=vpc_policy),
+        "security-group": lambda identifier: client.vpc.get_security_group(
+            group_id=identifier, policy=vpc_policy, retain_source=True
+        ),
+        "subnet": lambda identifier: client.vpc.get_subnet(
+            subnet_id=identifier, policy=vpc_policy, retain_source=True
+        ),
+        "route-table": lambda identifier: client.vpc.get_route_table(
+            route_table_id=identifier, policy=vpc_policy, retain_source=True
+        ),
+        "network": lambda identifier: client.vpc.get_network(
+            network_id=identifier, policy=vpc_policy, retain_source=True
+        ),
     }
 
-    def export(name: str, value: Any) -> dict[str, Any]:
-        raw = MessageToDict(value.__pb2_message__, preserving_proto_field_name=True)
-        if name.startswith("cloud/allocation/"):
-            status = raw.get("status", {})
-            details = status.pop("details", {})
-            status["allocation_details"] = {
-                key: details[key]
-                for key in ("allocated_cidr", "pool_id", "subnet_id")
-                if key in details
-            }
+    def export(name: str, value: Observed) -> dict[str, Any]:
+        raw = json.loads(support_document(value))
         emit(name, raw)
         return raw
 
@@ -261,12 +239,14 @@ def cloud(
         probe = "cloud/" + kind + "/" + str(len(seen))
         try:
             result = fetch()
-            if result.metadata.id != identifier:
+            if metadata_text(result, "id") != identifier:
                 return probe, None, False
             if workload_network is not None:
-                if result.spec.network_id != workload_network:
+                if result.network_id != workload_network:
                     return probe, None, False
-                verify_workload_tenants(sdk, config["project_id"], (result,), policy=vpc_policy)
+                client.vpc.verify_workload_tenants(
+                    config["project_id"], (result,), policy=vpc_policy
+                )
             if not Scope(config["project_id"]).owns(result):
                 return probe, None, True
         except Exception:
@@ -291,11 +271,6 @@ def cloud(
         """Export one object by id, once; any failure is the same ``unavailable`` evidence."""
         return emit_related(fetch_related(kind, identifier, fetch))
 
-    def related(kind: str, identifier: str, service: Any, request_type: Any) -> Any:
-        return export_related(
-            kind, identifier, lambda: read(service(sdk), "get", request_type(id=identifier))
-        )
-
     def related_vpc(kind: str, identifier: str) -> Any:
         return export_related(kind, identifier, lambda: vpc_readers[kind](identifier))
 
@@ -305,22 +280,22 @@ def cloud(
         for index in range(group["instance_count"]):
             name = f"{group['name']}-{index}"
             try:
-                instance = read(
-                    InstanceServiceClient(sdk),
-                    "get_by_name",
-                    GetByNameRequest(parent_id=config["project_id"], name=name),
-                    seconds=5,
+                instance = client.compute.get_instance_by_name(
+                    project_id=config["project_id"],
+                    name=name,
+                    allow_absence=False,
+                    retain_source=True,
+                    policy=ReadPolicy(
+                        runner=lambda call: read_vm_ha_cloud(
+                            call, timeout_provider=request_timeout(5)
+                        )
+                    ),
                 )
-                if (
-                    instance.metadata.parent_id != config["project_id"]
-                    or instance.metadata.name != name
-                ):
+                if instance is None:
                     raise ValueError("invalid-data")
                 export(f"cloud/instance/{index}", instance)
                 addresses = [
-                    nic.public_ip_address.address
-                    for nic in instance.status.network_interfaces
-                    if nic.public_ip_address.address
+                    nic.public_address for nic in instance.interface_status if nic.public_address
                 ]
                 if addresses:
                     emit(
@@ -331,12 +306,7 @@ def cloud(
             except Exception:
                 emit(f"cloud/instance/{index}", {}, "unavailable")
         recorded = resources or {}
-        related(
-            "allocation",
-            recorded.get("allocation_id", ""),
-            AllocationServiceClient,
-            GetAllocationRequest,
-        )
+        related_vpc("allocation", recorded.get("allocation_id", ""))
         for index, target in enumerate(recorded.get("route_targets", [])[:32]):
             # Workstation evidence requires both tenant membership and assignment.
             # Keep other projects' subnet details out of the bundle.
@@ -352,9 +322,9 @@ def cloud(
             listed = (
                 fetched_table is not None
                 and fetched_table[1] is not None
-                and fetched_table[1].metadata.parent_id == config["project_id"]
-                and fetched_table[1].spec.network_id == target["network_id"]
-                and subnet_id in fetched_table[1].status.assignment.subnets
+                and fetched_table[1].parent_id == config["project_id"]
+                and fetched_table[1].network_id == target["network_id"]
+                and subnet_id in fetched_table[1].assigned_subnet_ids
             )
             other_project = fetched_subnet is not None and fetched_subnet[2]
             subnet = emit_related(
@@ -364,50 +334,44 @@ def cloud(
             if table is None:
                 continue
             if (
-                table.metadata.parent_id != config["project_id"]
-                or table.spec.network_id != target["network_id"]
-                or (subnet is not None and subnet.spec.network_id != target["network_id"])
+                table.parent_id != config["project_id"]
+                or table.network_id != target["network_id"]
+                or (subnet is not None and subnet.network_id != target["network_id"])
             ):
                 emit(f"cloud/workload-routes/{index}", {}, "invalid-data")
                 continue
             if subnet is None and not other_project:
                 emit(f"cloud/workload-routes/{index}", {}, "unavailable")
                 continue
-            if target["workload_subnet_id"] not in table.status.assignment.subnets:
+            if target["workload_subnet_id"] not in table.assigned_subnet_ids:
                 changed = {"route_table_id": target["route_table_id"]}
                 if subnet is not None:
                     changed["observed_route_table_id"] = (
-                        subnet.status.route_table.id or subnet.spec.route_table_id
+                        subnet.attached_route_table_id or subnet.route_table_id
                     )
                 emit(f"cloud/workload-routes/{index}", changed, "changed")
                 continue
             try:
-                page = read(
-                    RouteServiceClient(sdk),
-                    "list",
-                    ListRoutesRequest(parent_id=target["route_table_id"], page_size=1000),
+                page = client.vpc.route_evidence_page(
+                    route_table_id=target["route_table_id"], policy=vpc_policy
                 )
-                export(f"cloud/workload-routes/{index}", page)
-                if page.next_page_token:
+                emit(f"cloud/workload-routes/{index}", json.loads(page.document))
+                if page.truncated:
                     emit(next_probe("routes-limit"), {}, "source-limit")
             except Exception:
                 emit(f"cloud/workload-routes/{index}", {}, "unavailable")
         for index, identifier in enumerate((operations or [])[:16]):
             observed = False
-            for service in (InstanceServiceClient, AllocationServiceClient):
+            for origin in ("CreateInstanceRequest", "CreateAllocationRequest"):
                 try:
-                    operation = read(
-                        service(sdk).operation_service(), "get", GetOperationRequest(id=identifier)
-                    )
-                    if operation.id != identifier:
-                        raise ValueError("invalid-data")
-                    status = operation.status()
+                    reference = client.operations.ref(origin, identifier)
+                    evidence = operation_evidence(reference.poll_once(vpc_policy))
                     emit(
                         f"cloud/operation/{index}",
                         {
                             "operation_id": identifier,
-                            "done": operation.done(),
-                            "failure_code": status.code.value[0] if status else None,
+                            "done": evidence.done,
+                            "failure_code": evidence.failure_code,
                         },
                     )
                     observed = True
@@ -418,58 +382,44 @@ def cloud(
                 emit(f"cloud/operation/{index}", {"operation_id": identifier}, "unavailable")
         for index, instance in instances:
             try:
-                for nic in instance.spec.network_interfaces:
-                    subnet = related_vpc("subnet", nic.subnet_id)
+                for interface in instance.interfaces:
+                    subnet = related_vpc("subnet", interface.subnet_id)
                     if subnet:
-                        related_vpc("network", subnet.spec.network_id)
-                        table = subnet.status.route_table.id or subnet.spec.route_table_id
+                        related_vpc("network", subnet.network_id)
+                        table = subnet.attached_route_table_id or subnet.route_table_id
                         if table:
                             probe_name = next_probe("routes")
                             try:
-                                page = read(
-                                    RouteServiceClient(sdk),
-                                    "list",
-                                    ListRoutesRequest(parent_id=table, page_size=1000),
+                                page = client.vpc.route_evidence_page(
+                                    route_table_id=table, policy=vpc_policy
                                 )
-                                export(probe_name, page)
-                                if page.next_page_token:
+                                emit(probe_name, json.loads(page.document))
+                                if page.truncated:
                                     emit(next_probe("routes-limit"), {}, "source-limit")
                             except Exception:
                                 emit(probe_name, {}, "unavailable")
-                for nic in instance.status.network_interfaces:
-                    for allocation in (nic.public_ip_address, nic.ip_address):
-                        related(
-                            "allocation",
-                            allocation.allocation_id,
-                            AllocationServiceClient,
-                            GetAllocationRequest,
-                        )
+                for attached in instance.interface_status:
+                    for allocation_id in (attached.public_allocation_id, attached.allocation_id):
+                        related_vpc("allocation", allocation_id)
                 try:
                     with vm_ha_observation_budget(seconds=max(0.01, deadline - time.monotonic())):
-                        attachments = capture(sdk, instance)
+                        attachments = capture(client, instance)
                     emit(f"cloud/attachments/{index}", [asdict(item) for item in attachments])
                     for attachment in attachments:
                         for identifier in attachment.effective_ids:
-                            related(
-                                "security-group",
-                                identifier,
-                                SecurityGroupServiceClient,
-                                GetSecurityGroupRequest,
+                            related_vpc("security-group", identifier)
+                            rules = client.vpc.security_rule_evidence(
+                                group_id=identifier, policy=vpc_policy
                             )
-                            rules = read(
-                                SecurityRuleServiceClient(sdk),
-                                "list",
-                                ListSecurityRulesRequest(parent_id=identifier, page_size=1000),
-                            )
-                            export(next_probe("security-rules"), rules)
-                            if rules.next_page_token:
+                            emit(next_probe("security-rules"), json.loads(rules.document))
+                            if rules.truncated:
                                 emit(next_probe("security-rules-limit"), {}, "source-limit")
                 except Exception:
                     emit(next_probe("auxiliary"), {}, "unavailable")
             except Exception:
                 emit(next_probe("auxiliary"), {}, "unavailable")
     finally:
-        sdk.sync_close()
+        client.close()
 
 
 def standalone_source() -> str:

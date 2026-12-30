@@ -490,6 +490,59 @@ def test_failback_succeeds_over_backup_while_preferred_lacks_coverage(pair):
     assert after.state["health"] == {"site": Health.HEALTHY.value}
 
 
+@pytest.mark.parametrize("topology", ["vm-ha", "single"])
+def test_failback_accepts_backup_convergence_after_attempt_deadline(pair, topology):
+    world, _, selector, authority, state = pair(topology)
+    world.remote["preferred"] = "withheld"
+    exclusive_override(world, selector, authority)
+    world.remote["backup"] = "withheld"
+    world.converge()
+    reloads = world.reloads
+    selector().request("failback", "preferred", authority, world.now)
+    request = read_state(state)["operation"]
+
+    # Advertisements return immediately, but neither peer supplies routes
+    # until after the exclusive target's shorter attempt window.
+    drive(world, selector, authority, steps=1)
+    assert world.installed == NORMAL_POLICY
+    world.now = request["attempt_deadline"]
+    selector().tick(authority, world.now)
+    assert world.selected_path() is None
+    world.remote["backup"] = "steady"
+    world.converge()
+    controller = drive(world, selector, authority, until=TERMINAL)
+
+    operation = controller.state["operation"]
+    assert (operation["phase"], operation["result"]) == ("succeeded", "verified")
+    assert operation["successes"] == 2
+    assert operation["id"] == request["id"]
+    assert world.now < operation["deadline"] == request["deadline"]
+    assert world.selected_path() == "backup"
+    assert world.reloads == reloads + 1
+
+
+def test_failback_one_healthy_sample_before_expiry_cannot_prove_success(pair):
+    world, _, selector, authority, state = pair()
+    exclusive_override(world, selector, authority)
+    world.uninstalled.add(REQUIRED)
+    selector().request("failback", "preferred", authority, world.now)
+    deadline = read_state(state)["operation"]["deadline"]
+    drive(world, selector, authority, steps=1)
+    world.now = deadline - 3
+    selector().tick(authority, world.now)
+    world.uninstalled.clear()
+    controller = drive(world, selector, authority, steps=1)
+    assert controller.state["operation"]["successes"] == 1
+    assert controller.state["operation"]["verb"] == "failback"
+
+    world.now = deadline
+    selector().tick(authority, world.now)
+    controller = drive(world, selector, authority, until=TERMINAL)
+    operation = controller.state["operation"]
+    assert operation["deadline"] == deadline
+    assert (operation["phase"], operation["result"]) == ("failed", "normal-policy-restored")
+
+
 def test_failback_with_both_paths_healthy_selects_preferred(pair):
     world, _, selector, authority, _ = pair()
     exclusive_override(world, selector, authority)

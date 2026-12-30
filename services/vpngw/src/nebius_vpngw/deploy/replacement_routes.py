@@ -2,63 +2,58 @@
 
 from __future__ import annotations
 
-from typing import Any
-
-from ..nebius.policy import ReadPolicy
-from ..nebius.vpc import Scope, get_network, get_route_table, observe_vpc_subnets
-from ..nebius_pagination import collect_nebius_pages, nebius_resource_id
+from ..nebius.errors import FailureKind, NebiusIdentityError, failure_kind
+from ..nebius.network_requests import copy_route, delete_route, route_via_allocation
+from ..nebius.observations import ObservedRoute
+from ..nebius.prepared import PreparedRequest
+from ..nebius.services import VpcAccess
+from ..nebius.vpc import Scope
 from .ordinary_route_conversion import readback_matches
 from .ordinary_route_discovery import bound_subnets
 from .ordinary_route_ownership import RouteJournal, allocation_id, owned, snapshot
 from .ordinary_route_plan import request_record
-from .replacement_cloud import Cloud, effect_key, message_digest, single_nic_status
-from .vm_ha_cloud import (
-    clone_nebius_sdk_message,
-    nebius_request_error_code_is,
-    vm_ha_request_kwargs,
-)
+from .replacement_cloud import Cloud, effect_key, route_receipt, single_nic_status
+from .vm_ha_cloud import VM_HA_EXACT_READ
 
 
-def _table_scope(sdk: Any, project: str, table_id: str) -> dict:
-    policy = ReadPolicy(request_kwargs=vm_ha_request_kwargs)
-    table = get_route_table(sdk, route_table_id=table_id, policy=policy)
+def _table_scope(services: VpcAccess, project: str, table_id: str) -> dict:
+    policy = VM_HA_EXACT_READ
+    table = services.vpc.get_route_table(route_table_id=table_id, policy=policy)
     scope = Scope(project)
-    if table.metadata.id != table_id or not scope.owns(table) or not table.spec.network_id:
+    if table.id != table_id or not scope.owns(table) or not table.network_id:
         raise RuntimeError("Replacement route consumer table is foreign")
-    network_id = table.spec.network_id
-    network = get_network(sdk, network_id=network_id, policy=policy)
-    if network.metadata.id != network_id or not scope.owns(network):
+    network_id = table.network_id
+    network = services.vpc.get_network(network_id=network_id, policy=policy)
+    if network.id != network_id or not scope.owns(network):
         raise RuntimeError("Replacement route consumer network is foreign")
-    observed = observe_vpc_subnets(sdk, network_id=network_id, policy=policy)
+    observed = services.vpc.observe_subnets(network_id=network_id, policy=policy)
     consumers = observed.route_table_consumers(
-        table_id, default_route_table_id=network.status.default_route_table_id
+        table_id, default_route_table_id=network.default_route_table_id
     )
-    if sorted(consumers) != sorted(table.status.assignment.subnets):
+    if sorted(consumers) != sorted(table.assigned_subnet_ids):
         raise RuntimeError("Replacement route consumers are unsettled")
     return {"network": network_id, "consumers": sorted(consumers)}
 
 
-def verify_consumers(sdk: Any, project: str, approved: tuple[dict, ...]) -> None:
+def verify_consumers(services: VpcAccess, project: str, approved: tuple[dict, ...]) -> None:
     """Both effective and explicit subnet assignments must match the frozen plan."""
     checked: dict[str, dict] = {}
     for item in approved:
         table = item["parent_id"]
         if table not in checked:
-            checked[table] = _table_scope(sdk, project, table)
+            checked[table] = _table_scope(services, project, table)
         if item["create"].get("table_scope") != checked[table]:
             raise RuntimeError("Replacement route consumers changed or lack approval")
 
 
 def inventory(
-    sdk: Any,
+    services: VpcAccess,
     project: str,
     allocations: set[str],
     *,
     gateway: str,
     journal: RouteJournal | None = None,
 ) -> tuple[dict, ...]:
-    from nebius.api.nebius.common.v1 import ResourceMetadata
-    from nebius.api.nebius.vpc import v1 as vpc
 
     ledger = journal or RouteJournal(project, gateway)
     transaction = ledger.transaction()
@@ -68,34 +63,30 @@ def inventory(
         bound_subnets(transaction["intent"]["infrastructure"]) if transaction else frozenset()
     )
     ownership = ledger.inventory()
-    tables: Any = collect_nebius_pages(
-        lambda token: vpc.RouteTableServiceClient(sdk).list(
-            vpc.ListRouteTablesRequest(parent_id=project, page_token=token, page_size=100),
-            **vm_ha_request_kwargs(),
-        ),
-        context="Replacement route table",
-        item_identity=nebius_resource_id,
-    )
-
-    def collect_routes(table_id: str) -> Any:
-        return collect_nebius_pages(
-            lambda token: vpc.RouteServiceClient(sdk).list(
-                vpc.ListRoutesRequest(parent_id=table_id, page_token=token, page_size=100),
-                **vm_ha_request_kwargs(),
-            ),
-            context="Replacement route",
-            item_identity=nebius_resource_id,
+    try:
+        tables = services.vpc.list_route_tables(
+            project_id=project,
+            page_size=100,
+            context="Replacement route table",
+            policy=VM_HA_EXACT_READ,
         )
+    except NebiusIdentityError as error:
+        raise RuntimeError("Replacement route inventory crossed project authority") from error
 
     result = []
     for table in tables:
-        if table.metadata.parent_id != project:
-            raise RuntimeError("Replacement route inventory crossed project authority")
         table_scope = None
-        routes = collect_routes(table.metadata.id)
+        try:
+            routes = services.vpc.list_routes_in(
+                route_table_id=table.id,
+                page_size=100,
+                list_context="Replacement route",
+                policy=VM_HA_EXACT_READ,
+                retain_source=True,
+            )
+        except NebiusIdentityError as error:
+            raise RuntimeError("Replacement route inventory crossed table authority") from error
         for route in routes:
-            if route.metadata.parent_id != table.metadata.id:
-                raise RuntimeError("Replacement route inventory crossed table authority")
             if allocation_id(route) not in allocations:
                 continue
             if not owned(route, ownership, project=project, gateway=gateway):
@@ -103,49 +94,37 @@ def inventory(
                     "An externally owned route depends on the source gateway; its route owner "
                     "must move it before VM replacement. Route names do not grant ownership."
                 )
-            if set(table.status.assignment.subnets) - selected:
+            if set(table.assigned_subnet_ids) - selected:
                 raise RuntimeError("Cannot rebind routes on a table used by an unselected subnet")
             if table_scope is None:
-                table_scope = _table_scope(sdk, project, table.metadata.id)
-                if table_scope["consumers"] != sorted(table.status.assignment.subnets):
+                table_scope = _table_scope(services, project, table.id)
+                if table_scope["consumers"] != sorted(table.assigned_subnet_ids):
                     raise RuntimeError("Replacement route consumers changed during inventory")
             result.append(
                 {
                     **snapshot(route),
-                    "revision": route.metadata.resource_version,
-                    "ownership": ownership[route.metadata.id],
-                    "create": request_record(
-                        vpc.CreateRouteRequest(
-                            metadata=ResourceMetadata(
-                                parent_id=route.metadata.parent_id,
-                                name=route.metadata.name,
-                                labels=dict(route.metadata.labels),
-                            ),
-                            spec=clone_nebius_sdk_message(route.spec),
-                        ),
-                        table_scope=table_scope,
-                    ),
+                    "revision": route.resource_version,
+                    "ownership": ownership[route.id],
+                    "create": request_record(copy_route(route), table_scope=table_scope),
                 }
             )
     return tuple(sorted(result, key=lambda item: item["id"]))
 
 
-def _get(service: Any, identifier: str) -> Any:
-    from nebius.api.nebius.vpc.v1 import GetRouteRequest
-
+def _get(services: VpcAccess, identifier: str) -> ObservedRoute | None:
     try:
-        return service.get(GetRouteRequest(id=identifier), **vm_ha_request_kwargs()).wait()
+        return services.vpc.get_route(route_id=identifier, policy=VM_HA_EXACT_READ)
     except Exception as error:
-        if nebius_request_error_code_is(error, "NOT_FOUND"):
+        if failure_kind(error) is FailureKind.NOT_FOUND:
             return None
         raise
 
 
-def _original(route: Any, item: dict) -> bool:
+def _original(route: ObservedRoute | None, item: dict) -> bool:
     return (
         route is not None
         and snapshot(route) == item["ownership"]["snapshot"]
-        and route.metadata.resource_version == item["revision"]
+        and route.resource_version == item["revision"]
     )
 
 
@@ -171,8 +150,6 @@ def restore_ledger(cloud: Cloud) -> None:
     """Restore an empty workstation only from the approved ledger and successful creates."""
     from copy import deepcopy
 
-    from nebius.api.nebius.vpc.v1 import RouteServiceClient
-
     from .ordinary_route_ownership import creation_binding
 
     journal = cloud.journal
@@ -183,20 +160,21 @@ def restore_ledger(cloud: Cloud) -> None:
     target = RouteJournal(journal.project, journal.gateway)
     if target.snapshot() is not None:
         return
+    cloud.require_receipts()
     state = deepcopy(plan["route_ledger"])
     validate_ledger(journal.project, journal.gateway, state, tuple(plan["routes"]))
-    verify_consumers(cloud.sdk, journal.project, tuple(plan["routes"]))
+    verify_consumers(cloud.services, journal.project, tuple(plan["routes"]))
     for item in plan["routes"]:
         (index,) = [
             i
             for i, member in enumerate(plan["members"])
             if item["allocation_id"] in member["primary_allocations"]
         ]
-        owner = Cloud(cloud.sdk, journal, member_index=index)
+        owner = Cloud(cloud.services, journal, member_index=index)
         label = "replace-route-" + item["id"]
         identifier = owner.settled_resource(label)
         if identifier:
-            route = _get(RouteServiceClient(cloud.sdk), identifier)
+            route = _get(cloud.services, identifier)
             if route is None or identifier in state["bindings"]:
                 raise RuntimeError("Cannot recover the replaced route ledger")
             state["bindings"][identifier] = creation_binding(
@@ -230,41 +208,47 @@ def candidate_primary(cloud: Cloud, member: dict) -> str:
     nic = single_nic_status(candidate)
     if (
         instance_cloud_state(candidate) is not InstanceCloudState.RUNNING
-        or candidate.spec.boot_disk.existing_disk.id != prepared.get("disk_id")
+        or candidate.boot_disk_id != prepared.get("disk_id")
         or prepared.get("disk_id") != cloud.candidate_boot_receipt()
         or nic.name != member["desired_security_groups"][0]["name"]
-        or candidate.spec.network_interfaces[0].subnet_id
-        != member["desired_security_groups"][0]["subnet_id"]
-        or dict(candidate.metadata.labels)
+        or candidate.interfaces[0].subnet_id != member["desired_security_groups"][0]["subnet_id"]
+        or dict(candidate.labels)
         not in [cloud.labels(member["logical_name"], role) for role in ("candidate", "committed")]
     ):
         raise RuntimeError("Replacement candidate changed before cutover")
     if tx["plan"]["vm_ha"]:
-        return nic.ip_address.allocation_id
+        return nic.allocation_id
     return _verify_primary(cloud, member, candidate)
 
 
-def admit_submission(cloud: Cloud, key: str, record: dict, request: Any) -> None:
+def admit_submission(cloud: Cloud, key: str, record: dict, request: PreparedRequest) -> None:
     """Recheck at the transport boundary, including indirect settlement calls."""
-    from nebius.api.nebius.vpc.v1 import RouteServiceClient
-
     from .ordinary_route_execute import request_from_record
 
     tx = cloud.journal.state["transaction"]
     plan = tx["plan"]
     approved = tuple(plan["routes"])
     label = record["label"]
-    index = cloud.member_index
-    if key != effect_key(tx["approval"], index, label):
+    index = next(
+        (
+            index
+            for index, _ in enumerate(plan["members"])
+            if index <= tx["member"] and key == effect_key(tx["approval"], index, label)
+        ),
+        None,
+    )
+    if index is None:
         raise RuntimeError("Replacement effect lacks exact member authority")
+    if index != cloud.member_index:
+        cloud = Cloud(cloud.services, cloud.journal, member_index=index)
     member = plan["members"][index]
     primary = candidate_primary(cloud, member)
     if label == "stop-old":
-        if request.id != member["compute_id"]:
+        if request.resource_id != member["compute_id"]:
             raise RuntimeError("Replacement fence target changed")
-        verify_consumers(cloud.sdk, cloud.journal.project, approved)
+        verify_consumers(cloud.services, cloud.journal.project, approved)
         return
-    deleting = type(request).__name__ == "DeleteRouteRequest"
+    deleting = request.request_type == "DeleteRouteRequest"
     prefix = "retire-route-" if deleting else "replace-route-"
     matches = [
         item
@@ -280,10 +264,10 @@ def admit_submission(cloud: Cloud, key: str, record: dict, request: Any) -> None
         != item["ownership"]
     ):
         raise RuntimeError("Replacement route ownership changed before submission")
-    current = _get(RouteServiceClient(cloud.sdk), item["id"])
+    current = _get(cloud.services, item["id"])
     if deleting:
         if (
-            request.id != item["id"]
+            request.resource_id != item["id"]
             or current is not None
             and not _original(current, item)
             or current is None
@@ -296,59 +280,66 @@ def admit_submission(cloud: Cloud, key: str, record: dict, request: Any) -> None
         )
         if current is not None or receipt.get("status") != "settled":
             raise RuntimeError("Replacement route retirement has not settled")
-        expected = request_from_record(item["create"])
-        expected.spec.next_hop.allocation.id = primary
-        if message_digest(expected) != message_digest(request):
+        expected = route_via_allocation(request_from_record(item["create"]), primary)
+        if expected != request:
             raise RuntimeError("Replacement route creation target changed")
-    verify_consumers(cloud.sdk, cloud.journal.project, (item,))
+    verify_consumers(cloud.services, cloud.journal.project, (item,))
 
 
-def admit_replay(cloud: Cloud, approved: tuple[dict, ...]) -> None:
-    """The delete API has no CAS; never replay against a changed source object."""
-    from nebius.api.nebius.vpc.v1 import RouteServiceClient
+def admit_replay(cloud: Cloud, approved: tuple[dict, ...]) -> frozenset[str]:
+    """Admit route intents for replay; the delete API has no CAS.
 
+    Returns the receipt keys this owner admits. ``Cloud.settle`` replays a
+    replacement route intent only for an admitted key, so no other settlement
+    can submit one without this check. A deletion is never replayed against a
+    changed source object. Every receipt's local owner evidence, including its
+    member's route, is checked before the first drift read.
+    """
+    cloud.require_receipts()
     if any(
-        record.get("request_type") in {"CreateRouteRequest", "DeleteRouteRequest"}
-        and record["status"] in {"accepted", "intent"}
+        record["status"] in {"intent", "accepted"} and route_receipt(record["label"]) is not None
         for record in cloud.records.values()
     ):
-        verify_consumers(cloud.sdk, cloud.journal.project, approved)
+        verify_consumers(cloud.services, cloud.journal.project, approved)
     indexed = {item["id"]: item for item in approved}
-    for operation in cloud.records.values():
-        if (
-            operation["status"] == "intent"
-            and operation.get("request_type") == "DeleteRouteRequest"
-        ):
-            identifier = operation["request_metadata"]["id"]
-            item = indexed.get(identifier)
-            if item is None or operation["label"] != "retire-route-" + identifier:
+    admitted = set()
+    for key, operation in cloud.records.items():
+        receipt = route_receipt(operation["label"])
+        if operation["status"] != "intent" or receipt is None:
+            continue
+        kind, identifier = receipt
+        item = indexed.get(identifier)
+        if item is None:
+            raise RuntimeError("Route effect has no exact replacement authority")
+        if kind == "DeleteRouteRequest":
+            if operation.get("request_metadata", {}).get("id") != identifier:
                 raise RuntimeError("Route deletion has no exact replacement authority")
-            route = _get(RouteServiceClient(cloud.sdk), identifier)
+            route = _get(cloud.services, identifier)
             if route is not None and not _original(route, item):
                 raise RuntimeError("Approved route changed before replacement deletion replay")
+        admitted.add(key)
+    return frozenset(admitted)
 
 
 def rebind(
     cloud: Cloud, approved: tuple[dict, ...], old: str, new: str, *, verify_only: bool = False
 ) -> None:
-    from nebius.api.nebius.vpc.v1 import DeleteRouteRequest, RouteServiceClient
 
     from .ordinary_route_execute import request_from_record
 
-    service = RouteServiceClient(cloud.sdk)
     ledger = RouteJournal(cloud.journal.project, cloud.journal.gateway)
-    verify_consumers(cloud.sdk, cloud.journal.project, approved)
-    admit_replay(cloud, approved)
-    cloud.settle()
+    admitted = admit_replay(cloud, approved)
+    verify_consumers(cloud.services, cloud.journal.project, approved)
+    cloud.settle(admitted=admitted)
     for item in approved:
         if item["allocation_id"] != old:
             continue
         retire, create = "retire-route-" + item["id"], "replace-route-" + item["id"]
-        request = request_from_record(item["create"])
-        if message_digest(request.spec) != item["spec_sha256"]:
+        template = request_from_record(item["create"])
+        if template.facts.spec_sha256 != item["spec_sha256"]:
             raise RuntimeError("Approved replacement route template changed")
-        request.spec.next_hop.allocation.id = new
-        current = _get(service, item["id"])
+        request = route_via_allocation(template, new)
+        current = _get(cloud.services, item["id"])
         if cloud.completed(retire) is None:
             if verify_only:
                 raise RuntimeError("Replacement route retirement has no completed receipt")
@@ -357,16 +348,19 @@ def rebind(
                 or ledger.inventory().get(item["id"]) != item["ownership"]
             ):
                 raise RuntimeError("Approved route changed before replacement cutover")
-            cloud.mutate(retire, DeleteRouteRequest(id=item["id"]), service.delete)
-        if _get(service, item["id"]) is not None:
+            cloud.mutate(
+                retire,
+                delete_route(item["id"]),
+            )
+        if _get(cloud.services, item["id"]) is not None:
             raise RuntimeError("Original route remains after approved retirement")
         identifier = cloud.completed(create)
         if identifier is None:
             if verify_only:
                 raise RuntimeError("Replacement route creation has no completed receipt")
-            identifier = cloud.mutate(create, request, service.create)
-        observed = _get(service, identifier)
+            identifier = cloud.mutate(create, request)
+        observed = _get(cloud.services, identifier)
         if observed is None or not readback_matches(observed, request):
             raise RuntimeError("Replacement route differs from its approved creation request")
-        verify_consumers(cloud.sdk, cloud.journal.project, (item,))
+        verify_consumers(cloud.services, cloud.journal.project, (item,))
         ledger.replaced(cloud, create, observed, predecessor=item["ownership"])

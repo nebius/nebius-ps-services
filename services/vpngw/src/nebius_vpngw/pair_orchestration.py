@@ -19,7 +19,7 @@ from .apply_approval import digest
 from .deploy.agent_artifact import _read as read_artifact
 from .deploy.network_preparation import NetworkDrift
 from .deploy.operator_keys import protected_directory, publish_new, read_private_file
-from .deploy.recovery import RegionalFailure
+from .deploy.recovery import PairResumeConflict, RegionalFailure
 from .deploy.replacement import metadata_only
 from .deploy.vm_ha_lifecycle import VMHAApplyLock, VMHAApplyLockBusy
 
@@ -155,9 +155,8 @@ def review_table(value: dict, plans: dict, *, network: bool) -> None:
         record = value["deployments"][side]
         review = plans[side]
         if network:
-            from google.protobuf.json_format import MessageToDict  # type: ignore[import-untyped]
-
             from .deploy.provisioning_plan import Request
+            from .nebius.prepared import describe
 
             effects = [
                 "Network(s): "
@@ -170,9 +169,7 @@ def review_table(value: dict, plans: dict, *, network: bool) -> None:
             for frozen in review["plan"]["requests"]:
                 recipe = Request.parse(frozen)
                 effects.append(
-                    recipe.type
-                    + " "
-                    + json.dumps(MessageToDict(recipe.template().__pb2_message__), sort_keys=True)
+                    recipe.type + " " + json.dumps(describe(recipe.template()), sort_keys=True)
                 )
             effects += [
                 f"Endpoint {e['member']}: {e['allocation']} ({e['address'] or 'automatic address'})"
@@ -256,7 +253,7 @@ def run(path: Path, *, prepare_only=False, approvals=None, timeout=1800) -> dict
             }
         )
         if saved and saved["identity"] != identity and saved["phase"] != "complete":
-            raise RuntimeError("Pending pair requires its original package artifact and profiles")
+            raise PairResumeConflict("Pending pair requires its original package artifact and profiles")
 
         def save():
             metadata_only(state)

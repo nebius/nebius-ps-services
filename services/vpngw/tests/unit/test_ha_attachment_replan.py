@@ -13,8 +13,10 @@ from nebius_vpngw.deploy import attachment_command, ha_attachment_guard, ha_atta
 from nebius_vpngw.deploy import security_group_apply as sg
 from nebius_vpngw.deploy.apply_command import CommandJournal
 from nebius_vpngw.deploy.ssh_push import SSHPush
-from nebius_vpngw.deploy.vm_ha_cloud import AllocationOwner, clone_nebius_sdk_message
+from nebius_vpngw.deploy.vm_ha_cloud import AllocationOwner
 from nebius_vpngw.deploy.vm_ha_lifecycle import VMHALifecycleStatus
+from nebius_vpngw.nebius import observations
+from nebius_vpngw.nebius.mutations import clone_nebius_sdk_message
 
 cloud = test_security_group_apply.cloud
 
@@ -51,7 +53,9 @@ def interrupted(cloud, tmp_path, monkeypatch, request):
             operation_service=native.operation_service,
         ),
     )
-    manager.get_ha_instance = get
+    manager.get_ha_instance = lambda identifier, retain_source=False: observations.instance(
+        get(identifier), retain_source=retain_source
+    )
     manager.inspect_ordinary_targets = lambda names: {name: targets[name] for name in names}
     manager.get_ha_allocation = lambda _: object()
     owner_name = "gateway-a-0" if owner_update else "gateway-a-1"

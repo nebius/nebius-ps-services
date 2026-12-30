@@ -5,6 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 import typer
+from tests import observed
+from tests.sdk_boundary import cloud_client
 from typer.testing import CliRunner
 
 from nebius_vpngw import cli, repair_state
@@ -204,7 +206,7 @@ def test_stopped_successor_uses_only_exact_settled_predecessor_guard(
     )
     calls = []
     coordinator.cloud = SimpleNamespace(
-        sdk=object(), owner=SimpleNamespace(settle=lambda: calls.append("settle"))
+        services=cloud_client(), owner=SimpleNamespace(settle=lambda: calls.append("settle"))
     )
 
     class Cloud:
@@ -348,7 +350,10 @@ def test_ordinary_repair_reuses_only_an_existing_pin_bound_to_the_retained_vm(
         project_id="project-a",
         _management_key_path=None,
         discover_ordinary_gateway_members=lambda _: {name: address},
-        _ordinary_ssh_preflight_snapshot={name: (object(), address)},
+        # An unspecified Compute state is not Running, so no guest is inspected.
+        _ordinary_ssh_preflight_snapshot={
+            name: (observed.instance(id="vm-a", parent_id="project-a", state=None), address)
+        },
         ordinary_ssh_trust_bindings=lambda *a, **kw: {name: lambda: None},
         recover_ordinary_ssh_host_keys=lambda *a, **kw: {},
     )

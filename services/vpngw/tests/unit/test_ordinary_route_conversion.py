@@ -1,11 +1,14 @@
 from copy import deepcopy
 from types import SimpleNamespace as NS
+from typing import Any
 
 import pytest
 from grpc import StatusCode
 from nebius.aio.service_error import RequestError
 from nebius.api.nebius.common import v1 as common
 from nebius.api.nebius.vpc import v1 as vpc
+from tests.route_fixtures import simulated_route_is_redistributed, simulated_route_status
+from tests.sdk_boundary import cloud_client
 from tests.unit.test_ordinary_route_plan import listed_operations
 
 from nebius_vpngw.deploy.ordinary_route_conversion import convert, copy_inventory, copy_name
@@ -13,9 +16,23 @@ from nebius_vpngw.deploy.ordinary_route_execute import execute
 from nebius_vpngw.deploy.ordinary_route_ownership import RouteJournal
 from nebius_vpngw.deploy.ordinary_route_plan import inspect, request_record
 from nebius_vpngw.deploy.ordinary_route_policy import Connection, Policy
-from nebius_vpngw.deploy.replacement_cloud import message_digest
-from nebius_vpngw.deploy.vm_ha_cloud import clone_nebius_sdk_message as clone
-from nebius_vpngw.nebius.vpc import route_is_redistributed
+from nebius_vpngw.nebius import observations
+from nebius_vpngw.nebius.errors import SubmissionUncertain
+from nebius_vpngw.nebius.mutations import clone_nebius_sdk_message as clone
+from nebius_vpngw.nebius.mutations import message_digest
+from nebius_vpngw.nebius.observations import ObservedRoute
+from nebius_vpngw.nebius.prepared import PreparedRequest
+
+
+def _routes(items: Any) -> tuple[ObservedRoute, ...]:
+    """The route observations ordinary discovery lists for these generated reads."""
+    return tuple(observations.route(route, retain_source=True) for route in items)
+
+
+def _seen(subnets):
+    return {
+        name: observations.subnet(subnet, retain_source=True) for name, subnet in subnets.items()
+    }
 
 
 @pytest.fixture
@@ -50,6 +67,11 @@ def copying(tmp_path, monkeypatch, request):
         subnets["selected"].metadata.__pb2_message__.MergeFromString(b"\xf8\x07\x01")
         subnets["selected"].spec.__pb2_message__.MergeFromString(b"\xf8\x07\x02")
         foreign.spec.__pb2_message__.MergeFromString(b"\xf8\x07\x03")
+    if getattr(request, "param", None) in {"region", "implicit-region"}:
+        # ResourceMetadata.region is field 9 on the wire and unknown to SDK 0.3.101.
+        subnets["selected"].metadata.__pb2_message__.MergeFromString(b"\x4a\x0bus-central1")
+    if getattr(request, "param", None) == "implicit-region":
+        subnets["selected"].spec.__pb2_message__.ClearField("route_table_id")
     routes = {"foreign": foreign}
     if getattr(request, "param", None) == "redistributed":
         # The VPC adds a redistributed route to every table of the network.
@@ -59,7 +81,7 @@ def copying(tmp_path, monkeypatch, request):
                 destination=vpc.DestinationMatch(cidr="10.200.0.0/16"),
                 next_hop=vpc.NextHop(default_egress_gateway=True),
             ),
-            status=vpc.RouteStatus(type=vpc.RouteStatus.Type.REDISTRIBUTED),
+            status=simulated_route_status("redistributed"),
         )
     state = NS(
         tables={"source": source},
@@ -67,6 +89,9 @@ def copying(tmp_path, monkeypatch, request):
         routes=routes,
         operations={},
         effects=[],
+        submissions=[],
+        subnet_polls=[],
+        wait_on_subnet=None,
         lose=None,
         before=None,
     )
@@ -75,9 +100,20 @@ def copying(tmp_path, monkeypatch, request):
         (Connection("static", "static", 0, (), ("192.168.1.0/24",), 1),), ("10.0.0.0/16",)
     )
 
+    def effective_table(subnet):
+        return subnet.spec.route_table_id or "source"
+
+    def subnet_read(name):
+        subnet = clone(state.subnets[name])
+        subnet.status.route_table.id = effective_table(subnet)
+        subnet.status.route_table.default = not subnet.spec.route_table_id
+        return subnet
+
+    targets = tuple(subnets) if getattr(request, "param", None) == "pair" else ("selected",)
+
     def observe(*, completed=False):
         transaction = journal.transaction()
-        table_ids = {state.subnets["selected"].spec.route_table_id} | {
+        table_ids = {effective_table(state.subnets[name]) for name in targets} | {
             item["snapshot"]["parent_id"] for item in journal.inventory().values()
         }
         if transaction and (transaction["phase"] != "complete" or completed):
@@ -87,6 +123,13 @@ def copying(tmp_path, monkeypatch, request):
                 for item in transaction["operations"].values()
                 if item["request_type"] == "CreateRouteTableRequest" and item["status"] == "settled"
             )
+        routes = {}
+        for identifier in table_ids:
+            rows = []
+            for route in state.routes.values():
+                if route.metadata.parent_id == identifier:
+                    rows.append(observations.route(route, retain_source=True))
+            routes[identifier] = tuple(rows)
         return {
             "infrastructure": {
                 "project": "project",
@@ -99,38 +142,37 @@ def copying(tmp_path, monkeypatch, request):
                         "subnets": sorted(
                             name
                             for name, subnet in state.subnets.items()
-                            if subnet.spec.route_table_id == identifier
+                            if effective_table(subnet) == identifier
                         ),
                     }
                     for identifier in table_ids
                 },
                 "targets": [
                     {
-                        "subnet_id": "selected",
-                        "table_id": state.subnets["selected"].spec.route_table_id,
-                        "spec_sha256": message_digest(state.subnets["selected"].spec),
+                        "subnet_id": name,
+                        "table_id": effective_table(state.subnets[name]),
+                        "spec_sha256": message_digest(state.subnets[name].spec),
                     }
+                    for name in targets
                 ],
                 "gateways": {"0": {"compute_id": "compute", "allocation_id": "allocation"}},
             },
             "allocations": {0: "allocation"},
-            "routes": {
-                identifier: tuple(
-                    clone(route)
-                    for route in state.routes.values()
-                    if route.metadata.parent_id == identifier
-                )
+            "routes": routes,
+            "table_resources": {
+                identifier: observations.route_table(state.tables[identifier])
                 for identifier in table_ids
             },
-            "table_resources": {
-                identifier: clone(state.tables[identifier]) for identifier in table_ids
+            "subnet_resources": {
+                name: observations.subnet(subnet_read(name), retain_source=True)
+                for name in state.subnets
             },
-            "subnet_resources": {name: clone(subnet) for name, subnet in state.subnets.items()},
         }
 
     def mutate(request, **kwargs):
         key = dict(kwargs["metadata"])["x-idempotency-key"]
         kind = type(request).__name__
+        state.submissions.append((kind, key))
         if (
             key not in state.operations
             and kind == "CreateRouteTableRequest"
@@ -164,7 +206,7 @@ def copying(tmp_path, monkeypatch, request):
                 platform = {
                     route.spec.destination.cidr: route
                     for route in state.routes.values()
-                    if route.status.type == vpc.RouteStatus.Type.REDISTRIBUTED
+                    if simulated_route_is_redistributed(route)
                 }
                 for number, (_cidr, route) in enumerate(sorted(platform.items())):
                     added = clone(route)
@@ -208,11 +250,14 @@ def copying(tmp_path, monkeypatch, request):
                 id="op-" + str(len(state.effects)),
                 resource_id=identifier,
                 request=request,
+                done=lambda: True,
                 successful=lambda: True,
                 sync_wait=lambda **kwargs: None,
             )
 
         def wait():
+            if kind == "UpdateSubnetRequest" and state.wait_on_subnet is not None:
+                state.wait_on_subnet(state.operations[key])
             if state.lose == kind:
                 state.lose = None
                 raise TimeoutError("accepted response lost")
@@ -228,13 +273,21 @@ def copying(tmp_path, monkeypatch, request):
             list=lambda request, **kwargs: listed_operations(state.operations.values(), request),
         )
 
+    def subnet_operation_service():
+        def get(request, **kwargs):
+            state.subnet_polls.append(request.id)
+            return operation_service().get(request, **kwargs)
+
+        return NS(get=get, list=operation_service().list)
+
     def get_table(request, **kwargs):
         table = clone(state.tables[request.id])
+        table.status.default = request.id == "source"
         table.status.assignment = vpc.RouteTableAssignment(
             subnets=[
                 key
                 for key, subnet in state.subnets.items()
-                if subnet.spec.route_table_id == request.id
+                if effective_table(subnet) == request.id
             ]
         )
         return NS(wait=lambda: table)
@@ -253,9 +306,7 @@ def copying(tmp_path, monkeypatch, request):
         return NS(wait=missing)
 
     def get_subnet(request, **kwargs):
-        subnet = clone(state.subnets[request.id])
-        subnet.status.route_table.id = subnet.spec.route_table_id
-        return NS(wait=lambda: subnet)
+        return NS(wait=lambda: subnet_read(request.id))
 
     monkeypatch.setattr(
         vpc,
@@ -280,7 +331,7 @@ def copying(tmp_path, monkeypatch, request):
     monkeypatch.setattr(
         vpc,
         "SubnetServiceClient",
-        lambda sdk: NS(update=mutate, get=get_subnet, operation_service=operation_service),
+        lambda sdk: NS(update=mutate, get=get_subnet, operation_service=subnet_operation_service),
     )
     observation = observe()
     plan = inspect(
@@ -305,16 +356,19 @@ def copying(tmp_path, monkeypatch, request):
                     tuple(
                         route
                         for route in observation["routes"]["source"]
-                        if not route_is_redistributed(route)
+                        if not route.redistributed
                     )
                 ),
                 "subnets": {
-                    "selected": request_record(
-                        vpc.UpdateSubnetRequest(
-                            metadata=clone(subnets["selected"].metadata),
-                            spec=clone(subnets["selected"].spec),
+                    name: request_record(
+                        PreparedRequest(
+                            vpc.UpdateSubnetRequest(
+                                metadata=clone(subnets[name].metadata),
+                                spec=clone(subnets[name].spec),
+                            )
                         )
                     )
+                    for name in targets
                 },
             }
         },
@@ -401,7 +455,7 @@ def test_displaced_egress_survives_generations_and_restores_only_with_exact_proo
         private_copies=("selected",),
     )
     plan = augment(convert(plan, original["conversions"]), first, {})
-    execute(object(), journal, plan, approval="a" * 64, observe=observation)
+    execute(cloud_client(), journal, plan, approval="a" * 64, observe=observation)
     private = state.subnets["selected"].spec.route_table_id
     assert private != "source" and state.subnets["unrelated"].spec.route_table_id == "source"
     predecessors = journal.enforced_predecessors()
@@ -425,10 +479,10 @@ def test_displaced_egress_survives_generations_and_restores_only_with_exact_proo
         state.routes["foreign"].metadata.name = "changed-by-customer"
         before = list(state.effects)
         with pytest.raises(RuntimeError, match="predecessor changed"):
-            execute(object(), journal, removed, approval="b" * 64, observe=observation)
+            execute(cloud_client(), journal, removed, approval="b" * 64, observe=observation)
         assert state.effects == before and journal.enforced_predecessors() == predecessors
     else:
-        execute(object(), journal, removed, approval="b" * 64, observe=observation)
+        execute(cloud_client(), journal, removed, approval="b" * 64, observe=observation)
         assert not journal.enforced_predecessors()
         routes = [r for r in state.routes.values() if r.metadata.parent_id == private]
         assert len(routes) == 1 and routes[0].spec.next_hop.default_egress_gateway
@@ -451,7 +505,7 @@ ENFORCED = Policy(
 def _convert_selected(state, journal, observe, policy, approval, *, frozen=lambda plan: plan):
     """Copy the selected subnet's current table as ordinary discovery freezes it."""
     plan, observation = _selected_conversion(state, journal, observe, policy)
-    execute(object(), journal, frozen(plan), approval=approval, observe=observation)
+    execute(cloud_client(), journal, frozen(plan), approval=approval, observe=observation)
     return state.subnets["selected"].spec.route_table_id
 
 
@@ -473,13 +527,15 @@ def _selected_conversion(state, journal, observe, policy):
         "selected": {
             "source": source,
             "routes": copy_inventory(
-                tuple(r for r in observed["routes"][source] if not route_is_redistributed(r))
+                tuple(r for r in observed["routes"][source] if not r.redistributed)
             ),
             "subnets": {
                 "selected": request_record(
-                    vpc.UpdateSubnetRequest(
-                        metadata=clone(state.subnets["selected"].metadata),
-                        spec=clone(state.subnets["selected"].spec),
+                    PreparedRequest(
+                        vpc.UpdateSubnetRequest(
+                            metadata=clone(state.subnets["selected"].metadata),
+                            spec=clone(state.subnets["selected"].spec),
+                        )
                     )
                 )
             },
@@ -553,7 +609,11 @@ def test_copy_name_changes_with_source_and_revision_only():
             id="subnet", parent_id="workload-project", resource_version=revision
         )
         record = request_record(
-            vpc.UpdateSubnetRequest(metadata=metadata, spec=vpc.SubnetSpec(route_table_id=source))
+            PreparedRequest(
+                vpc.UpdateSubnetRequest(
+                    metadata=metadata, spec=vpc.SubnetSpec(route_table_id=source)
+                )
+            )
         )
         return {"source": source, "routes": {}, "subnets": {"subnet": record}}
 
@@ -602,7 +662,7 @@ def test_empty_bgp_selection_still_prepares_private_runtime_table(copying, defer
         "UpdateSubnetRequest",
     }
     source = message_digest(state.routes["foreign"])
-    execute(object(), journal, plan, approval="a" * 64, observe=observe)
+    execute(cloud_client(), journal, plan, approval="a" * 64, observe=observe)
     private_table = state.subnets["selected"].spec.route_table_id
     assert private_table != "source"
     assert state.subnets["unrelated"].spec.route_table_id == "source"
@@ -613,7 +673,7 @@ def test_empty_bgp_selection_still_prepares_private_runtime_table(copying, defer
 def test_complete_copy_precedes_exact_subnet_attachment_and_source_is_preserved(copying):
     state, journal, plan, observe = copying
     source = message_digest(state.routes["foreign"])
-    execute(object(), journal, plan, approval="a" * 64, observe=observe)
+    execute(cloud_client(), journal, plan, approval="a" * 64, observe=observe)
     assert [kind for kind, _ in state.effects] == [
         "CreateRouteTableRequest",
         "CreateRouteRequest",
@@ -629,7 +689,9 @@ def test_complete_copy_precedes_exact_subnet_attachment_and_source_is_preserved(
     } == {"172.16.0.0/16", "192.168.1.0/24"}
     assert len(journal.inventory()) == 1  # The copied customer route is not adopted.
     before = journal.path.read_bytes()
-    execute(object(), journal, plan, approval="a" * 64, observe=lambda: observe(completed=True))
+    execute(
+        cloud_client(), journal, plan, approval="a" * 64, observe=lambda: observe(completed=True)
+    )
     assert journal.path.read_bytes() == before
     assert len(state.effects) == 4
 
@@ -646,7 +708,7 @@ def test_redistributed_routes_are_not_copied_and_do_not_confuse_copy_admission(c
         for record in plan["requests"].values()
     )
 
-    execute(object(), journal, plan, approval="a" * 64, observe=observe)
+    execute(cloud_client(), journal, plan, approval="a" * 64, observe=observe)
 
     assert [kind for kind, _ in state.effects] == [
         "CreateRouteTableRequest",
@@ -665,7 +727,9 @@ def test_redistributed_routes_are_not_copied_and_do_not_confuse_copy_admission(c
     assert state.routes["platform"].metadata.parent_id == "source"
     # Terminal re-verification (a lost final reply) is not confused either.
     before = journal.path.read_bytes()
-    execute(object(), journal, plan, approval="a" * 64, observe=lambda: observe(completed=True))
+    execute(
+        cloud_client(), journal, plan, approval="a" * 64, observe=lambda: observe(completed=True)
+    )
     assert journal.path.read_bytes() == before and len(state.effects) == 4
 
 
@@ -683,12 +747,12 @@ def test_an_unreviewed_static_route_in_the_copy_still_fails_closed(copying):
                     destination=vpc.DestinationMatch(cidr="10.201.0.0/16"),
                     next_hop=vpc.NextHop(default_egress_gateway=True),
                 ),
-                status=vpc.RouteStatus(type=vpc.RouteStatus.Type.STATIC),
+                status=simulated_route_status("static"),
             )
 
     state.before = inject
     with pytest.raises(RuntimeError, match="Route state changed outside the approved operations"):
-        execute(object(), journal, plan, approval="a" * 64, observe=observe)
+        execute(cloud_client(), journal, plan, approval="a" * 64, observe=observe)
     assert state.subnets["selected"].spec.route_table_id == "source"
 
 
@@ -711,7 +775,7 @@ def test_review_names_only_selected_subnet_and_preserved_copy(copying):
 def test_default_egress_is_copied_exactly_without_route_ownership(copying):
     state, journal, plan, observe = copying
     original = message_digest(state.routes["foreign"])
-    execute(object(), journal, plan, approval="a" * 64, observe=observe)
+    execute(cloud_client(), journal, plan, approval="a" * 64, observe=observe)
     table = state.subnets["selected"].spec.route_table_id
     assert table != "source"
     copied = next(
@@ -727,7 +791,9 @@ def test_default_egress_is_copied_exactly_without_route_ownership(copying):
     assert copied.metadata.id not in journal.inventory()
     before = journal.path.read_bytes()
     effects = deepcopy(state.effects)
-    execute(object(), journal, plan, approval="a" * 64, observe=lambda: observe(completed=True))
+    execute(
+        cloud_client(), journal, plan, approval="a" * 64, observe=lambda: observe(completed=True)
+    )
     assert state.effects == effects and journal.path.read_bytes() == before
 
 
@@ -743,7 +809,7 @@ def test_incomplete_next_hop_cannot_be_copied_or_prove_coverage(hop):
     )
     for observe in (snapshot, allocation_id):
         with pytest.raises(RuntimeError, match="next hop"):
-            observe(route)
+            observe(observations.route(route))
 
 
 @pytest.mark.parametrize(
@@ -753,9 +819,9 @@ def test_lost_response_resumes_exact_copy_without_duplicate_or_early_attachment(
     state, journal, plan, observe = copying
     state.lose = point
     with pytest.raises(TimeoutError):
-        execute(object(), journal, plan, approval="a" * 64, observe=observe)
+        execute(cloud_client(), journal, plan, approval="a" * 64, observe=observe)
     before = deepcopy(state.effects)
-    execute(object(), journal, plan, approval="a" * 64, observe=observe)
+    execute(cloud_client(), journal, plan, approval="a" * 64, observe=observe)
     assert state.effects[: len(before)] == before
     assert len(state.effects) == 4
     assert journal.transaction()["phase"] == "complete"
@@ -768,9 +834,9 @@ def test_copy_preserves_opaque_fields_and_original_cas_after_lost_reply(copying,
     original = clone(state.subnets["selected"])
     state.lose = point
     with pytest.raises(TimeoutError):
-        execute(object(), journal, plan, approval="a" * 64, observe=observe)
+        execute(cloud_client(), journal, plan, approval="a" * 64, observe=observe)
     effects = deepcopy(state.effects)
-    execute(object(), journal, plan, approval="a" * 64, observe=observe)
+    execute(cloud_client(), journal, plan, approval="a" * 64, observe=observe)
     assert state.effects[: len(effects)] == effects
     assert len(state.effects) == 4
     actual = state.subnets["selected"]
@@ -785,7 +851,9 @@ def test_copy_preserves_opaque_fields_and_original_cas_after_lost_reply(copying,
     )
     assert message_digest(copied.spec) == message_digest(state.routes["foreign"].spec)
     before = journal.path.read_bytes()
-    execute(object(), journal, plan, approval="a" * 64, observe=lambda: observe(completed=True))
+    execute(
+        cloud_client(), journal, plan, approval="a" * 64, observe=lambda: observe(completed=True)
+    )
     assert journal.path.read_bytes() == before
 
 
@@ -798,14 +866,16 @@ def test_request_record_preserves_full_approved_protobuf():
     )
     request.metadata.__pb2_message__.MergeFromString(b"\xf8\x07\x01")
     request.spec.__pb2_message__.MergeFromString(b"\xf8\x07\x02")
-    assert message_digest(resolve(request_record(request), {}, {})) == message_digest(request)
+    assert resolve(request_record(PreparedRequest(request)), {}, {}).sha256 == message_digest(
+        request
+    )
 
 
 @pytest.mark.parametrize("change", ["protobuf", "projection", "hash", "type"])
 def test_request_record_rejects_changed_approval_representation(change):
     from nebius_vpngw.deploy.ordinary_route_conversion import resolve
 
-    record = request_record(vpc.DeleteRouteRequest(id="approved"))
+    record = request_record(PreparedRequest(vpc.DeleteRouteRequest(id="approved")))
     if change == "protobuf":
         record["protobuf"] = "not base64!"
     elif change == "projection":
@@ -825,7 +895,7 @@ def test_concurrent_change_blocks_attachment_preserving_unrelated_state(copying,
     state, journal, plan, observe = copying
     state.lose = "CreateRouteRequest"
     with pytest.raises(TimeoutError):
-        execute(object(), journal, plan, approval="a" * 64, observe=observe)
+        execute(cloud_client(), journal, plan, approval="a" * 64, observe=observe)
     if change == "source-route":
         state.routes["foreign"].spec.next_hop.allocation.id = "changed"
     elif change == "subnet-revision":
@@ -839,7 +909,7 @@ def test_concurrent_change_blocks_attachment_preserving_unrelated_state(copying,
             "foreign": "changed"
         }
     with pytest.raises(RuntimeError):
-        execute(object(), journal, plan, approval="a" * 64, observe=observe)
+        execute(cloud_client(), journal, plan, approval="a" * 64, observe=observe)
     assert state.subnets["selected"].spec.route_table_id == "source"
     assert state.subnets["unrelated"].spec.route_table_id == "source"
 
@@ -851,7 +921,7 @@ def test_composed_owner_resumes_conversion_then_reapply_is_mutation_free(copying
     policy = Policy(
         (Connection("static", "static", 0, (), ("192.168.1.0/24",), 1),), ("10.0.0.0/16",)
     )
-    manager = NS(project_id="project", auth_token=None, _get_client=lambda: object())
+    manager = NS(project_id="project", auth_token=None, _get_client=cloud_client)
 
     def observe(**_kwargs):
         result = read(**_kwargs)
@@ -920,8 +990,8 @@ def test_default_table_copy_failure_preserves_subnet_attachment(copying):
             raise RuntimeError("copy denied")
 
     state.before = reject
-    with pytest.raises(RuntimeError, match="copy denied"):
-        execute(object(), journal, plan, approval="a" * 64, observe=observe)
+    with pytest.raises(SubmissionUncertain):
+        execute(cloud_client(), journal, plan, approval="a" * 64, observe=observe)
     assert state.subnets["selected"].spec.route_table_id == "source"
     assert state.subnets["unrelated"].spec.route_table_id == "source"
     assert len(state.routes) == 1
@@ -963,14 +1033,16 @@ def test_each_selected_subnet_receives_its_own_complete_private_copy(copying):
     second = deepcopy(first)
     second["subnets"] = {
         "selected-two": request_record(
-            vpc.UpdateSubnetRequest(
-                metadata=clone(state.subnets["selected-two"].metadata),
-                spec=clone(state.subnets["selected-two"].spec),
+            PreparedRequest(
+                vpc.UpdateSubnetRequest(
+                    metadata=clone(state.subnets["selected-two"].metadata),
+                    spec=clone(state.subnets["selected-two"].spec),
+                )
             )
         )
     }
     plan = convert(base, {"first-copy": first, "second-copy": second})
-    execute(object(), journal, plan, approval="a" * 64, observe=observe)
+    execute(cloud_client(), journal, plan, approval="a" * 64, observe=observe)
     selected = {state.subnets[name].spec.route_table_id for name in ("selected", "selected-two")}
     assert len(selected) == 2
     assert "source" not in selected
@@ -1026,15 +1098,24 @@ def test_swap_requires_usable_rollback_directory_before_command_begin(tmp_path, 
     prepared.finish.assert_not_called()
 
 
-def test_rollback_file_binds_post_cutover_revision_and_preserves_original_spec(copying, tmp_path):
+@pytest.fixture
+def rollback_swap(copying):
+    state, journal, plan, observe = copying
+    plan["options"]["force_copy"] = True
+    return state, journal, plan, observe
+
+
+def test_rollback_file_binds_post_cutover_revision_and_preserves_original_spec(
+    rollback_swap, tmp_path
+):
     import json
     import stat
 
     from nebius_vpngw.deploy.ordinary_route_command import PreparedRoutes, _write_rollbacks
     from nebius_vpngw.deploy.ordinary_route_plan import intent
 
-    state, journal, plan, read = copying
-    execute(object(), journal, plan, approval="a" * 64, observe=read)
+    state, journal, plan, read = rollback_swap
+    execute(cloud_client(), journal, plan, approval="a" * 64, observe=read)
     prepared = PreparedRoutes(
         NS(journal=journal, observe=read),
         intent(plan),
@@ -1063,52 +1144,37 @@ def test_rollback_file_binds_post_cutover_revision_and_preserves_original_spec(c
 
 
 @pytest.mark.parametrize(
-    ("default_region", "nested_unknown"), [(True, False), (False, False), (True, True)]
+    ("copying", "legacy"),
+    [
+        ("region", False),
+        ("opaque", False),
+        ("implicit-region", False),
+        (None, False),
+        ("region", True),
+    ],
+    indirect=["copying"],
 )
-def test_rollback_region_requires_exact_default_subnet(
-    copying, tmp_path, monkeypatch, default_region, nested_unknown
+def test_rollback_json_restores_exact_attachment_through_typed_client(
+    rollback_swap, tmp_path, capsys, monkeypatch, legacy
 ):
+    import json
+    import shlex
+    import stat
+
+    from typer.testing import CliRunner
+
+    from nebius_vpngw.cli import app
+    from nebius_vpngw.deploy import ordinary_route_rollback as rollback
     from nebius_vpngw.deploy.ordinary_route_command import PreparedRoutes, _write_rollbacks
     from nebius_vpngw.deploy.ordinary_route_plan import intent
 
-    state, journal, plan, read = copying
-    execute(object(), journal, plan, approval="a" * 64, observe=read)
-    selected = state.subnets["selected"]
-    # ResourceMetadata.region as returned by VPC to the pinned SDK.
-    selected.metadata.__pb2_message__.MergeFromString(b"\x4a\x09eu-north1")
-    if nested_unknown:
-        selected.metadata.__pb2_message__.created_at.MergeFromString(b"\x98\x06\x01")
-    discovery = NS(
-        journal=journal,
-        observe=read,
-        local={"region_id": "eu-north1"},
-        manager=NS(_get_client=object),
-    )
-    prepared = PreparedRoutes(
-        discovery, intent(plan), plan, True, None, journal.transaction(), False
-    )
-    monkeypatch.setattr(
-        "nebius_vpngw.nebius.vpc.get_subnet_by_name",
-        lambda *a, **kw: selected if default_region else None,
-    )
-    directory = tmp_path / "rollback"
-    if not default_region or nested_unknown:
-        expected = "cannot preserve unknown" if nested_unknown else "default region"
-        with pytest.raises(RuntimeError, match=expected):
-            _write_rollbacks(prepared, directory)
-        assert not list(directory.glob("*.json"))
-        return
-    _write_rollbacks(prepared, directory)
-    assert len(list(directory.glob("*.json"))) == 1
-
-
-@pytest.mark.parametrize("copying", ["opaque"], indirect=True)
-def test_rollback_never_exports_lossy_json(copying, tmp_path):
-    from nebius_vpngw.deploy.ordinary_route_command import PreparedRoutes, _write_rollbacks
-    from nebius_vpngw.deploy.ordinary_route_plan import intent
-
-    state, journal, plan, read = copying
-    execute(object(), journal, plan, approval="a" * 64, observe=read)
+    state, journal, plan, read = rollback_swap
+    original = clone(state.subnets["selected"])
+    state.lose = "CreateRouteRequest"
+    with pytest.raises(TimeoutError):
+        execute(cloud_client(), journal, plan, approval="a" * 64, observe=read)
+    execute(cloud_client(), journal, plan, approval="a" * 64, observe=read)
+    assert len(state.effects) == 4
     prepared = PreparedRoutes(
         NS(journal=journal, observe=read),
         intent(plan),
@@ -1118,11 +1184,268 @@ def test_rollback_never_exports_lossy_json(copying, tmp_path):
         journal.transaction(),
         False,
     )
-    directory = tmp_path / "rollback"
-    with pytest.raises(RuntimeError, match="cannot preserve unknown"):
-        _write_rollbacks(prepared, directory)
-    assert not list(directory.glob("*.json"))
+    directory = tmp_path / "rollback files"
+    _write_rollbacks(prepared, directory)
+    (path,) = directory.iterdir()
+    assert path.suffix == ".json"
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    artifact = json.loads(path.read_text())
+    fields = artifact.get("request", artifact)
+    assert fields["metadata"]["resource_version"] == str(
+        state.subnets["selected"].metadata.resource_version
+    )
+    assert fields["spec"].get("route_table_id", "") == original.spec.route_table_id
+    command = [
+        "nebius-vpngw",
+        "add-routes-local",
+        "--rollback-file",
+        str(path),
+        "--project-id",
+        "project",
+        "--gateway",
+        "gateway",
+    ]
+    assert shlex.join(command) in capsys.readouterr().out
+    _write_rollbacks(prepared, directory)
+    assert list(directory.iterdir()) == [path]
+    monkeypatch.setattr(rollback, "RouteJournal", lambda *_args: journal)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "runtime"))
+    monkeypatch.setattr(rollback, "NebiusClient", NS(open=lambda _profile: cloud_client()))
+
+    if legacy:
+        assert artifact["schema"] == rollback.SCHEMA
+        path.write_text(json.dumps(fields))
+        artifact = fields
+    fields["spec"]["route_table_id"] = "unapproved"
+    before = path.read_text()
+    path.write_text(json.dumps(artifact))
+    with pytest.raises(RuntimeError, match="does not match"):
+        rollback.restore(path, project="project", gateway="gateway")
+    assert len(state.effects) == 4
+    path.write_text(before)
+
+    result = CliRunner().invoke(app, command[1:])
+    assert result.exit_code == 0, result.output
+    assert "Restored and verified" in result.output
+    assert state.effects[-1] == ("UpdateSubnetRequest", "selected")
+    original.metadata.resource_version += 2
+    assert message_digest(original.metadata) == message_digest(state.subnets["selected"].metadata)
+    assert message_digest(original.spec) == message_digest(state.subnets["selected"].spec)
+    with pytest.raises(RuntimeError, match="revision changed"):
+        rollback.restore(path, project="project", gateway="gateway")
+    assert len(state.effects) == 5
     assert journal.transaction()["phase"] == "complete"
+
+
+@pytest.fixture
+def completed_rollback(rollback_swap, tmp_path, monkeypatch):
+    from nebius_vpngw.deploy import ordinary_route_rollback as rollback
+
+    state, journal, plan, observe = rollback_swap
+    execute(cloud_client(), journal, plan, approval="a" * 64, observe=observe)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "runtime"))
+    monkeypatch.setattr(
+        rollback,
+        "RouteJournal",
+        lambda project, gateway: RouteJournal(project, gateway, root=journal.root),
+    )
+    monkeypatch.setattr(rollback, "NebiusClient", NS(open=lambda _profile: cloud_client()))
+    return state, journal
+
+
+@pytest.mark.parametrize("path_kind", ["relative", "absolute"])
+def test_export_completed_swap_only_writes_private_guidance(
+    completed_rollback, tmp_path, monkeypatch, path_kind
+):
+    import stat
+    from pathlib import Path
+
+    from nebius_vpngw.deploy.ordinary_route_rollback import export_rollbacks
+
+    state, journal = completed_rollback
+    monkeypatch.chdir(tmp_path)
+    output = Path("rollback files")
+    if path_kind == "absolute":
+        output = output.absolute()
+    before = {path: path.read_bytes() for path in journal.root.rglob("*") if path.is_file()}
+    submissions = list(state.submissions)
+    paths = export_rollbacks(output, project="project", gateway="gateway")
+    assert len(paths) == 1 and paths[0].parent == output.absolute()
+    assert stat.S_IMODE(paths[0].stat().st_mode) == 0o600
+    assert export_rollbacks(output, project="project", gateway="gateway") == paths
+    assert not (tmp_path / "runtime").exists()
+    assert not (tmp_path / ".local").exists()
+    assert not (journal.root / "rollback").exists()
+    assert {path: path.read_bytes() for path in journal.root.rglob("*") if path.is_file()} == before
+    assert state.submissions == submissions
+
+
+@pytest.mark.parametrize("copying", ["pair"], indirect=True)
+def test_export_after_partial_restore_recreates_only_remaining_guidance(
+    completed_rollback, tmp_path, capsys
+):
+    from nebius_vpngw.deploy import ordinary_route_rollback as rollback
+
+    state, journal = completed_rollback
+    scope = {"project": "project", "gateway": "gateway"}
+    output = tmp_path / "guidance"
+    first, second = rollback.export_rollbacks(output, **scope)
+    rollback.restore(first, **scope)
+    remaining = second.read_bytes()
+    first.unlink()
+    second.unlink()
+    before = list(state.submissions)
+    assert rollback.export_rollbacks(output, **scope) == (second,)
+    assert "Skipping subnet" in capsys.readouterr().out
+    assert not first.exists()
+    assert second.read_bytes() == remaining
+    assert state.submissions == before
+    assert journal.transaction()["phase"] == "complete"
+
+
+@pytest.mark.parametrize("link_kind", ["destination", "ancestor", "artifact"])
+def test_rollback_export_refuses_symlinks(completed_rollback, tmp_path, link_kind):
+    from nebius_vpngw.deploy.ordinary_route_rollback import export_rollbacks
+
+    output = tmp_path / "rollback"
+    target = tmp_path / "target"
+    target.mkdir(mode=0o700)
+    target_file = target / "unrelated.json"
+    target_file.write_text("{}")
+    if link_kind == "artifact":
+        (path,) = export_rollbacks(output, project="project", gateway="gateway")
+        path.unlink()
+        path.symlink_to(target_file)
+        message = "symbolic links"
+    else:
+        output.symlink_to(target, target_is_directory=True)
+        if link_kind == "ancestor":
+            output /= "nested"
+        message = "Rollback directory"
+    with pytest.raises(ValueError, match=message):
+        export_rollbacks(output, project="project", gateway="gateway")
+    assert list(target.iterdir()) == [target_file]
+    assert target_file.read_text() == "{}"
+
+
+@pytest.mark.parametrize(
+    "interruption", ["before_effect", "lost_ack", "wait", "drift", "lost_ack_drift"]
+)
+def test_pending_rollback_recovers_through_exact_typed_operation(
+    completed_rollback, tmp_path, interruption
+):
+    from nebius_vpngw.deploy import ordinary_route_rollback as rollback
+
+    state, journal = completed_rollback
+    scope = {"project": "project", "gateway": "gateway"}
+    (path,) = rollback.export_rollbacks(tmp_path / "rollback", **scope)
+    initial_effects = len(state.effects)
+    initial_submissions = len(state.submissions)
+    wait_calls = []
+
+    if interruption == "before_effect":
+
+        def interrupt_before_effect(kind):
+            assert kind == "UpdateSubnetRequest"
+            durable = rollback.RollbackJournal(journal).snapshot()["transaction"]
+            assert durable["operation_id"] is None
+            assert state.submissions[-1] == (kind, durable["key"])
+            raise KeyboardInterrupt
+
+        state.before = interrupt_before_effect
+        with pytest.raises(KeyboardInterrupt):
+            rollback.restore(path, **scope)
+        state.before = None
+        assert len(state.effects) == initial_effects
+    elif interruption in {"lost_ack", "lost_ack_drift"}:
+        state.lose = "UpdateSubnetRequest"
+        with pytest.raises(TimeoutError, match="acknowledgement"):
+            rollback.restore(path, **scope)
+    else:
+
+        def made_pending(operation):
+            def interrupted():
+                durable = rollback.RollbackJournal(journal).snapshot()["transaction"]
+                assert durable["operation_id"] == operation.id
+                wait_calls.append(operation.id)
+                raise KeyboardInterrupt
+
+            operation.done = lambda: False
+            operation.sync_wait = interrupted
+
+        state.wait_on_subnet = made_pending
+        with pytest.raises(KeyboardInterrupt):
+            rollback.restore(path, **scope)
+        state.wait_on_subnet = None
+
+    pending = rollback.RollbackJournal(journal).snapshot()["transaction"]
+    assert pending["restored_revision"] is None
+    if interruption in {"before_effect", "lost_ack", "lost_ack_drift"}:
+        assert pending["operation_id"] is None
+    else:
+        assert wait_calls == [pending["operation_id"]]
+    assert state.submissions[initial_submissions:] == [("UpdateSubnetRequest", pending["key"])]
+    with pytest.raises(RuntimeError, match="Resume the pending"):
+        rollback.require_no_pending_rollback(**scope)
+    with pytest.raises(RuntimeError, match="Resume the pending"):
+        rollback.export_rollbacks(tmp_path / "secondary", **scope)
+
+    if interruption in {"drift", "lost_ack_drift"}:
+        # Extra revision with the same restored spec is still unrelated drift.
+        state.subnets["selected"].metadata.resource_version += 1
+        if interruption == "drift":
+            # An advanced revision alone cannot retire an accepted operation.
+            with pytest.raises(KeyboardInterrupt):
+                rollback.restore(path, **scope)
+            assert rollback.RollbackJournal(journal).snapshot()["transaction"] == pending
+            with pytest.raises(RuntimeError, match="Resume the pending"):
+                rollback.require_no_pending_rollback(**scope)
+        state.operations[pending["key"]].done = lambda: True
+        with pytest.raises(RuntimeError, match="Subnet changed during"):
+            rollback.restore(path, **scope)
+        entry = rollback.RollbackJournal(journal).snapshot()["transaction"]
+        if interruption == "drift":
+            assert state.subnet_polls[-1:] == [pending["operation_id"]]
+            assert entry == {**pending, "failure": "superseded"}
+            rollback.require_no_pending_rollback(**scope)
+            with pytest.raises(RuntimeError, match="revision changed"):
+                rollback.restore(path, **scope)
+        else:
+            assert entry == pending
+            with pytest.raises(RuntimeError, match="Resume the pending"):
+                rollback.require_no_pending_rollback(**scope)
+        assert len(state.submissions) == initial_submissions + 1
+        assert len(state.effects) == initial_effects + 1
+        return
+
+    # The next command opens the journals and typed client from scratch.
+    if interruption != "before_effect":
+        state.operations[pending["key"]].done = lambda: True
+    assert rollback.restore(path, **scope) == "selected"
+    assert len(state.effects) == initial_effects + 1
+    record = rollback.RollbackJournal(journal).snapshot()["transaction"]
+    assert record["restored_revision"] == state.subnets["selected"].metadata.resource_version
+    if interruption in {"before_effect", "lost_ack"}:
+        assert (
+            state.submissions[initial_submissions:] == [("UpdateSubnetRequest", pending["key"])] * 2
+        )
+    else:
+        assert state.submissions[initial_submissions:] == [("UpdateSubnetRequest", pending["key"])]
+        assert state.subnet_polls[-1:] == [pending["operation_id"]]
+    rollback.require_no_pending_rollback(**scope)
+
+
+def test_export_refuses_same_attachment_at_an_unrelated_revision(completed_rollback, tmp_path):
+    from nebius_vpngw.deploy.ordinary_route_rollback import export_rollbacks
+
+    state, _ = completed_rollback
+    state.subnets["selected"].metadata.resource_version += 1
+    directory = tmp_path / "rollback"
+    with pytest.raises(RuntimeError, match="Subnet changed"):
+        export_rollbacks(directory, project="project", gateway="gateway")
+    assert not list(directory.glob("*.json"))
 
 
 @pytest.mark.parametrize("copying", ["default-egress"], indirect=True)
@@ -1140,8 +1463,8 @@ def test_ha_enforced_private_tables_receipts_restore_and_resume(
     monkeypatch.setattr(
         NebiusSDKRouteBackend,
         "_raw_routes",
-        lambda self, table: tuple(
-            clone(r) for r in state.routes.values() if r.metadata.parent_id == table
+        lambda self, table, **_kw: _routes(
+            r for r in state.routes.values() if r.metadata.parent_id == table
         ),
     )
     state.subnets["selected-two"] = clone(state.subnets["selected"])
@@ -1159,17 +1482,21 @@ def test_ha_enforced_private_tables_receipts_restore_and_resume(
             )
             for s in ("selected", "selected-two")
         )
+        routes = {}
+        for t in state.tables:
+            rows = []
+            for r in state.routes.values():
+                if r.metadata.parent_id == t:
+                    rows.append(r)
+            routes[t] = _routes(rows)
         return freeze(
             project="project",
             gateway="gateway",
             cluster="cluster",
             allocation="allocation",
             targets=targets,
-            subnets=state.subnets,
-            routes={
-                t: tuple(clone(r) for r in state.routes.values() if r.metadata.parent_id == t)
-                for t in state.tables
-            },
+            subnets=_seen(state.subnets),
+            routes=routes,
             consumers={
                 t: {s for s, obj in state.subnets.items() if obj.spec.route_table_id == t}
                 for t in state.tables
@@ -1205,7 +1532,7 @@ def test_ha_enforced_private_tables_receipts_restore_and_resume(
 
     assert private_table_creations({}) == 0
     assert pending_creations() == 2
-    owner = Transition(object(), journal, frozen, allocation="allocation")
+    owner = Transition(cloud_client(), journal, frozen, allocation="allocation")
     resume_state = _ha_table_resume_state(owner, state)
     state.lose = lost
     if lost in {"CreateRouteTableRequest", "CreateRouteRequest"}:
@@ -1245,7 +1572,7 @@ def test_ha_enforced_private_tables_receipts_restore_and_resume(
     assert state.effects == effects
     with pytest.raises(ValueError, match="journal authority"):
         Transition(
-            object(),
+            cloud_client(),
             TableJournal("project", "other-gateway", root=tmp_path / "wrong"),
             frozen,
             allocation="allocation",
@@ -1254,7 +1581,7 @@ def test_ha_enforced_private_tables_receipts_restore_and_resume(
     assert state.routes["foreign"].spec.next_hop.default_egress_gateway
     assert plan(wanted, bound) is None
     disabled = plan({}, bound)
-    owner = Transition(object(), journal, disabled, allocation="allocation")
+    owner = Transition(cloud_client(), journal, disabled, allocation="allocation")
     owner.prepare(admit=lambda: None)
     owner.cutover(quiescent=lambda: None)
     bound = owner.commit()
@@ -1286,8 +1613,8 @@ def test_ha_enforced_removal_rejects_foreign_replacement(copying):
             cluster="cluster",
             allocation="allocation",
             targets=(target,),
-            subnets=state.subnets,
-            routes={"source": tuple(state.routes.values())},
+            subnets=_seen(state.subnets),
+            routes={"source": _routes(state.routes.values())},
             consumers={"source": {"selected"}},
             desired={},
             previous={
@@ -1479,7 +1806,7 @@ def _ha_table_observation(owner, cloud):
         for r in cloud.routes.values():
             if r.metadata.parent_id != target["route_table_id"]:
                 continue
-            s = snapshot(r)
+            s = snapshot(observations.route(r))
             routes.append(
                 {
                     "route_id": s["id"],
@@ -1632,8 +1959,8 @@ def test_enforced_destroy_restores_original_after_fencing_with_receipt_replay(
     monkeypatch.setattr(
         NebiusSDKRouteBackend,
         "_raw_routes",
-        lambda self, table: tuple(
-            clone(r) for r in cloud.routes.values() if r.metadata.parent_id == table
+        lambda self, table, **_kw: _routes(
+            r for r in cloud.routes.values() if r.metadata.parent_id == table
         ),
     )
     journal = TableJournal("project", "gateway", root=tmp_path / "ha-tables")
@@ -1649,22 +1976,21 @@ def test_enforced_destroy_restores_original_after_fencing_with_receipt_replay(
         cluster="cluster",
         allocation="allocation",
         targets=(target,),
-        subnets=cloud.subnets,
-        routes={"source": tuple(cloud.routes.values())},
+        subnets=_seen(cloud.subnets),
+        routes={"source": _routes(cloud.routes.values())},
         consumers={"source": {"selected", "unrelated"}},
         desired={"selected": ["0.0.0.0/0"]},
         previous={},
     )
-    transition = Transition(object(), journal, frozen, allocation="allocation")
+    transition = Transition(cloud_client(), journal, frozen, allocation="allocation")
     transition.prepare(admit=lambda: None)
     transition.cutover(quiescent=lambda: None)
     transition.commit()
     backend = NS(
         project_id="project",
         spec=NS(name="gateway"),
-        client=object(),
-        routes=vpc.RouteServiceClient(object()),
-        _route_by_id=lambda r: clone(cloud.routes[r.route_id]),
+        client=cloud_client(),
+        _route_by_id=lambda r: observations.route(cloud.routes[r.route_id]),
         instance_fenced=lambda _: True,
         route_absent=lambda r: r.route_id not in cloud.routes,
     )
@@ -1777,13 +2103,13 @@ def test_ordinary_enforcement_converts_to_ha_with_original_egress_history(
         private_copies=("selected",),
     )
     initial = augment(convert(initial, original["conversions"]), observed, {})
-    execute(object(), ordinary, initial, approval="a" * 64, observe=observe)
+    execute(cloud_client(), ordinary, initial, approval="a" * 64, observe=observe)
     captured = {KEY: json.dumps({"schema": SCHEMA, "sources": {"node": ordinary.snapshot()}})}
     monkeypatch.setattr(
         NebiusSDKRouteBackend,
         "_raw_routes",
-        lambda self, table: tuple(
-            clone(r) for r in cloud.routes.values() if r.metadata.parent_id == table
+        lambda self, table, **_kw: _routes(
+            r for r in cloud.routes.values() if r.metadata.parent_id == table
         ),
     )
     journal = TableJournal("project", "gateway", root=tmp_path / "ha-tables")
@@ -1803,11 +2129,9 @@ def test_ordinary_enforcement_converts_to_ha_with_original_egress_history(
                     route_table_id=table,
                 ),
             ),
-            subnets=cloud.subnets,
+            subnets=_seen(cloud.subnets),
             routes={
-                table: tuple(
-                    clone(r) for r in cloud.routes.values() if r.metadata.parent_id == table
-                )
+                table: _routes(r for r in cloud.routes.values() if r.metadata.parent_id == table)
             },
             consumers={
                 table: {s for s, obj in cloud.subnets.items() if obj.spec.route_table_id == table}
@@ -1821,16 +2145,20 @@ def test_ordinary_enforcement_converts_to_ha_with_original_egress_history(
     frozen = plan({"selected": ["0.0.0.0/0"]} if retain else {}, {}, ordinary.snapshot())
     effects = deepcopy(cloud.effects)
     with pytest.raises(RuntimeError, match="handoff authority"):
-        Transition(object(), journal, frozen, allocation="ha-allocation")
+        Transition(cloud_client(), journal, frozen, allocation="ha-allocation")
     tampered = deepcopy(frozen)
     next(iter(tampered["ordinary_sources"].values()))["name"] = "changed"
     with pytest.raises(RuntimeError, match="creation receipts"):
         Transition(
-            object(), journal, tampered, allocation="ha-allocation", ordinary_bindings=captured
+            cloud_client(),
+            journal,
+            tampered,
+            allocation="ha-allocation",
+            ordinary_bindings=captured,
         )
     assert cloud.effects == effects
     owner = Transition(
-        object(), journal, frozen, allocation="ha-allocation", ordinary_bindings=captured
+        cloud_client(), journal, frozen, allocation="ha-allocation", ordinary_bindings=captured
     )
     old_table = cloud.subnets["selected"].spec.route_table_id
     owner.prepare(admit=lambda: None)
@@ -1840,7 +2168,7 @@ def test_ordinary_enforcement_converts_to_ha_with_original_egress_history(
     assert bound["retired_routes"]
     if retain:
         disabled = plan({}, bound)
-        owner = Transition(object(), journal, disabled, allocation="ha-allocation")
+        owner = Transition(cloud_client(), journal, disabled, allocation="ha-allocation")
         owner.prepare(admit=lambda: None)
         owner.cutover(quiescent=lambda: None)
         bound = owner.commit()
@@ -1872,8 +2200,8 @@ def test_ha_to_ordinary_preserves_original_predecessor_and_exact_copy_authority(
     monkeypatch.setattr(
         NebiusSDKRouteBackend,
         "_raw_routes",
-        lambda self, table: tuple(
-            clone(r) for r in cloud.routes.values() if r.metadata.parent_id == table
+        lambda self, table, **_kw: _routes(
+            r for r in cloud.routes.values() if r.metadata.parent_id == table
         ),
     )
     journal = TableJournal("project", "gateway", root=tmp_path / "ha-tables")
@@ -1890,13 +2218,13 @@ def test_ha_to_ordinary_preserves_original_predecessor_and_exact_copy_authority(
         cluster="cluster",
         allocation="ha-allocation",
         targets=(target,),
-        subnets=cloud.subnets,
-        routes={"source": tuple(cloud.routes.values())},
+        subnets=_seen(cloud.subnets),
+        routes={"source": _routes(cloud.routes.values())},
         consumers={"source": set(cloud.subnets)},
         desired={"selected": ["0.0.0.0/0"]},
         previous={},
     )
-    owner = Transition(object(), journal, frozen, allocation="ha-allocation")
+    owner = Transition(cloud_client(), journal, frozen, allocation="ha-allocation")
     owner.prepare(admit=lambda: None)
     owner.cutover(quiescent=lambda: None)
     bound = owner.commit()
@@ -1960,8 +2288,10 @@ def test_ha_to_ordinary_preserves_original_predecessor_and_exact_copy_authority(
             "routes": copy_inventory(first["routes"][target.route_table_id]),
             "subnets": {
                 "selected": request_record(
-                    vpc.UpdateSubnetRequest(
-                        metadata=clone(subnet.metadata), spec=clone(subnet.spec)
+                    PreparedRequest(
+                        vpc.UpdateSubnetRequest(
+                            metadata=clone(subnet.metadata), spec=clone(subnet.spec)
+                        )
                     )
                 )
             },
@@ -1983,7 +2313,7 @@ def test_ha_to_ordinary_preserves_original_predecessor_and_exact_copy_authority(
     )
     cloud.lose = "UpdateSubnetRequest"
     with pytest.raises(TimeoutError):
-        execute(object(), ordinary, plan, approval="c" * 64, observe=observation)
+        execute(cloud_client(), ordinary, plan, approval="c" * 64, observe=observation)
     interrupted = observation()
     assert (
         reverse.observe(
@@ -1995,7 +2325,7 @@ def test_ha_to_ordinary_preserves_original_predecessor_and_exact_copy_authority(
         )
         == authority
     )
-    execute(object(), ordinary, plan, approval="c" * 64, observe=observation)
+    execute(cloud_client(), ordinary, plan, approval="c" * 64, observe=observation)
     after = observation()
     assert (
         reverse.observe(
@@ -2025,7 +2355,7 @@ def test_ha_to_ordinary_preserves_original_predecessor_and_exact_copy_authority(
             infrastructure=after["infrastructure"],
         )
         disabled = augment(disabled, after, ordinary.enforced_predecessors())
-        execute(object(), ordinary, disabled, approval="d" * 64, observe=observation)
+        execute(cloud_client(), ordinary, disabled, approval="d" * 64, observe=observation)
     rows = {
         r.spec.destination.cidr: r for r in cloud.routes.values() if r.metadata.parent_id == current
     }
@@ -2056,8 +2386,8 @@ def test_ha_preparation_admits_only_receipted_allocation_revision(
     monkeypatch.setattr(
         NebiusSDKRouteBackend,
         "_raw_routes",
-        lambda self, table: tuple(
-            clone(r) for r in cloud.routes.values() if r.metadata.parent_id == table
+        lambda self, table, **_kw: _routes(
+            r for r in cloud.routes.values() if r.metadata.parent_id == table
         ),
     )
     journal = TableJournal("project", "gateway", root=tmp_path / "ha-tables")
@@ -2076,13 +2406,13 @@ def test_ha_preparation_admits_only_receipted_allocation_revision(
         cluster="cluster",
         allocation="allocation",
         targets=(target,),
-        subnets=cloud.subnets,
-        routes={"source": tuple(cloud.routes.values())},
+        subnets=_seen(cloud.subnets),
+        routes={"source": _routes(cloud.routes.values())},
         consumers={"source": set(cloud.subnets)},
         desired={"selected": ["198.18.0.0/24", "198.19.0.0/24"]},
         previous={},
     )
-    owner = Transition(object(), journal, plan, allocation="allocation")
+    owner = Transition(cloud_client(), journal, plan, allocation="allocation")
 
     def observe():
         value = _ha_table_observation(owner, cloud)
@@ -2111,7 +2441,7 @@ def test_ha_preparation_admits_only_receipted_allocation_revision(
     lifecycle.transition = transition
     manager = VMManager(project_id="project", region="eu-north1")
     manager._vm_ha_journal = lifecycle
-    monkeypatch.setattr(manager, "_get_client", lambda: object())
+    monkeypatch.setattr(manager, "_get_client", lambda: cloud_client())
     monkeypatch.setattr(manager, "observe_vm_ha_migration_state", lambda *args: observe())
     monkeypatch.setattr(manager, "_stable_vm_ha_effect_observation", observe)
     if lose_reply:
@@ -2128,7 +2458,7 @@ def test_ha_preparation_admits_only_receipted_allocation_revision(
                 cloud.lose = kind
 
         cloud.before = lose_first_reference
-        with pytest.raises(TimeoutError, match="response lost"):
+        with pytest.raises(TimeoutError, match="acknowledgement timed out"):
             owner.prepare(admit=lambda: manager._verify_vm_ha_transaction_preconditions(NS(), []))
         cloud.before = None
     owner.prepare(admit=lambda: manager._verify_vm_ha_transaction_preconditions(NS(), []))
@@ -2173,3 +2503,242 @@ def test_ha_preparation_admits_only_receipted_allocation_revision(
     with pytest.raises(RuntimeError, match="consumer"):
         preparation.reconcile(manager, observation)
     assert lifecycle.state == before
+
+
+def _fault_rollback_transport(
+    monkeypatch, *, update=None, get_operation=None, list_operations=None
+):
+    """Inject faults at the originating SubnetService SDK boundary."""
+    original = vpc.SubnetServiceClient
+
+    def service(sdk):
+        subnet = original(sdk)
+        if update is not None:
+            submit = subnet.update
+            subnet.update = lambda request, **options: update(submit, request, **options)
+        if get_operation is not None or list_operations is not None:
+            endpoint = subnet.operation_service()
+            if get_operation is not None:
+                endpoint.get = get_operation
+            if list_operations is not None:
+                listing = endpoint.list
+                endpoint.list = lambda request, **options: list_operations(
+                    listing, request, **options
+                )
+            subnet.operation_service = lambda: endpoint
+        return subnet
+
+    monkeypatch.setattr(vpc, "SubnetServiceClient", service)
+
+
+@pytest.mark.parametrize("failure", ["rejected", "failed", "failed-after-restart"])
+@pytest.mark.parametrize("drift", [False, True])
+def test_proven_rollback_failure_releases_writer_without_adopting_drift(
+    completed_rollback, monkeypatch, tmp_path, failure, drift
+):
+    import json
+
+    from nebius_vpngw.deploy import ordinary_route_rollback as rollback
+    from nebius_vpngw.nebius.errors import SubmissionRejected
+
+    state, journal = completed_rollback
+    scope = {"project": "project", "gateway": "gateway"}
+    (path,) = rollback.export_rollbacks(tmp_path / "rollback", **scope)
+    keys = []
+    effects = len(state.effects)
+    pending = failure == "failed-after-restart"
+
+    def update(submit, request, **options):
+        assert options["retries"] == 0
+        key = dict(options["metadata"])["x-idempotency-key"]
+        keys.append(key)
+        if key != keys[0]:
+            return submit(request, **options)
+        if drift:
+            state.subnets["selected"].metadata.resource_version += 1
+
+        def reject():
+            raise RequestError(NS(code=StatusCode.FAILED_PRECONDITION))
+
+        def interrupt():
+            raise KeyboardInterrupt
+
+        if failure == "rejected":
+            return NS(wait=reject)
+        operation = NS(
+            id="op-rollback-failed",
+            request=request,
+            resource_id="selected",
+            done=lambda: not pending,
+            successful=lambda: False,
+            sync_wait=interrupt,
+        )
+        state.operations[key] = operation
+        return NS(wait=lambda: operation)
+
+    _fault_rollback_transport(monkeypatch, update=update)
+    if pending:
+        with pytest.raises(KeyboardInterrupt):
+            rollback.restore(path, **scope)
+        pending = False
+        with pytest.raises(RuntimeError, match="did not succeed"):
+            rollback.restore(path, **scope)
+        assert state.subnet_polls[-1:] == ["op-rollback-failed"]
+    elif failure == "rejected":
+        with pytest.raises(SubmissionRejected):
+            rollback.restore(path, **scope)
+    else:
+        with pytest.raises(RuntimeError, match="did not succeed"):
+            rollback.restore(path, **scope)
+
+    ledger = rollback.RollbackJournal(journal)
+    failed = ledger.snapshot()
+    archives = list((ledger.root / "history").glob("*.json"))
+    assert len(state.effects) == effects
+    expected = "rejected" if failure == "rejected" else "superseded" if drift else "failed"
+    assert failed["transaction"]["failure"] == expected
+    assert failed["transaction"]["restored_revision"] is None
+    assert len(archives) == 1 and json.loads(archives[0].read_text()) == failed
+    rollback.require_no_pending_rollback(**scope)
+    if drift:
+        with pytest.raises(RuntimeError, match="revision changed"):
+            rollback.restore(path, **scope)
+        assert len(keys) == 1
+        return
+    assert rollback.restore(path, **scope) == "selected"
+    assert len(keys) == 2 and keys[0] != keys[1]
+    assert len(state.effects) == effects + 1
+
+
+def test_rollback_same_key_replay_rejection_cannot_close_legacy_uncertain_intent(
+    completed_rollback, monkeypatch, tmp_path
+):
+    from nebius_vpngw.deploy import ordinary_route_rollback as rollback
+    from nebius_vpngw.nebius.errors import SubmissionRejected
+
+    state, journal = completed_rollback
+    scope = {"project": "project", "gateway": "gateway"}
+    (path,) = rollback.export_rollbacks(tmp_path / "rollback", **scope)
+    keys = []
+    effects = len(state.effects)
+
+    def update(_submit, _request, **options):
+        keys.append(dict(options["metadata"])["x-idempotency-key"])
+
+        def wait():
+            if len(keys) == 1:
+                raise TimeoutError("no acknowledgement")
+            raise RequestError(NS(code=StatusCode.FAILED_PRECONDITION))
+
+        return NS(wait=wait)
+
+    _fault_rollback_transport(monkeypatch, update=update)
+    with pytest.raises(TimeoutError, match="acknowledgement"):
+        rollback.restore(path, **scope)
+    ledger = rollback.RollbackJournal(journal)
+    with ledger:
+        ledger.state["transaction"].pop("attempt")
+        ledger.save()
+    pending = ledger.snapshot()
+    with pytest.raises(SubmissionRejected):
+        rollback.restore(path, **scope)
+    assert keys == [pending["transaction"]["key"]] * 2
+    assert ledger.snapshot() == pending
+    assert len(state.effects) == effects
+    with pytest.raises(RuntimeError, match="Resume the pending"):
+        rollback.require_no_pending_rollback(**scope)
+
+
+@pytest.mark.parametrize(
+    ("evidence", "message"),
+    [
+        ("exact", None),
+        ("missing", "lacks exact terminal VPC history"),
+        ("wrong_resource", "lacks exact terminal VPC history"),
+        ("wrong_request", "lacks exact terminal VPC history"),
+        ("pending", "lacks exact terminal VPC history"),
+        ("failed", "did not succeed"),
+        ("duplicate", "operation history"),
+        ("no_readback", "restored attachment is unverified"),
+        ("lookup_timeout", "lookup timed out"),
+    ],
+)
+def test_rollback_unsupported_get_requires_exact_subnet_history_and_readback(
+    completed_rollback, monkeypatch, tmp_path, evidence, message
+):
+    from nebius_vpngw.deploy import ordinary_route_rollback as rollback
+
+    state, journal = completed_rollback
+    scope = {"project": "project", "gateway": "gateway"}
+    (path,) = rollback.export_rollbacks(tmp_path / "rollback", **scope)
+    original_subnet = clone(state.subnets["selected"])
+
+    def made_pending(operation):
+        def interrupt():
+            raise KeyboardInterrupt
+
+        operation.done = lambda: False
+        operation.sync_wait = interrupt
+
+    state.wait_on_subnet = made_pending
+    with pytest.raises(KeyboardInterrupt):
+        rollback.restore(path, **scope)
+    state.wait_on_subnet = None
+    ledger = rollback.RollbackJournal(journal)
+    pending = ledger.snapshot()
+    operation_id = pending["transaction"]["operation_id"]
+    submissions = list(state.submissions)
+    listed = []
+    looked_up = []
+
+    def get(request, **_options):
+        looked_up.append(request.id)
+
+        def wait():
+            if evidence == "lookup_timeout":
+                raise TimeoutError("operation lookup interrupted")
+            raise RequestError(NS(code=StatusCode.UNIMPLEMENTED))
+
+        return NS(wait=wait)
+
+    def list_history(listing, request, **options):
+        listed.append(request.resource_id)
+        response = listing(request, **options).wait()
+        row = next(item for item in response.operations if item.id == operation_id)
+        if evidence == "missing":
+            response.operations.remove(row)
+        elif evidence == "wrong_resource":
+            row.__pb2_message__.resource_id = "foreign-subnet"
+        elif evidence == "wrong_request":
+            wrong = vpc.UpdateSubnetRequest(
+                metadata=original_subnet.metadata, spec=original_subnet.spec
+            )
+            row.__pb2_message__.request.Pack(wrong.__pb2_message__)
+        elif evidence == "pending":
+            row.__pb2_message__.ClearField("status")
+        elif evidence == "failed":
+            row.__pb2_message__.status.code = 13
+        elif evidence == "duplicate":
+            response.operations.append(row)
+        return NS(wait=lambda: response)
+
+    _fault_rollback_transport(monkeypatch, get_operation=get, list_operations=list_history)
+    if evidence in {"no_readback", "failed"}:
+        state.subnets["selected"] = original_subnet
+    if message is None:
+        assert rollback.restore(path, **scope) == "selected"
+        rollback.require_no_pending_rollback(**scope)
+    elif evidence == "failed":
+        with pytest.raises(RuntimeError, match=message):
+            rollback.restore(path, **scope)
+        assert ledger.snapshot()["transaction"] == {**pending["transaction"], "failure": "failed"}
+        rollback.require_no_pending_rollback(**scope)
+    else:
+        with pytest.raises((RuntimeError, TimeoutError), match=message):
+            rollback.restore(path, **scope)
+        assert ledger.snapshot() == pending
+        with pytest.raises(RuntimeError, match="Resume the pending"):
+            rollback.require_no_pending_rollback(**scope)
+    assert looked_up == [operation_id]
+    assert listed == ([] if evidence == "lookup_timeout" else ["selected"])
+    assert state.submissions == submissions

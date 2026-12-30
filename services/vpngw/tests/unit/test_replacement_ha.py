@@ -11,11 +11,13 @@ from test_vm_ha_prepared_replacement import (
     plan,
     replacement_member,
 )
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy import replacement_ha as ha
 from nebius_vpngw.deploy.replacement_cloud import Cloud
 from nebius_vpngw.deploy.replacement_ha_runtime import Runtime
 from nebius_vpngw.deploy.vm_ha_lifecycle import VMHALifecycleStore
+from nebius_vpngw.nebius import observations
 
 
 @pytest.mark.parametrize("locked", [True, False, None])
@@ -66,14 +68,14 @@ def test_policy_comparison_excludes_only_generation_metadata_and_runtime_binding
 
 def test_cloud_source_digest_allows_only_exact_shared_alias_and_public_pin_changes():
     source = instance()
-    before = ha.spec_digest(source, "shared")
+    before = ha.spec_digest(observations.instance(source), "shared")
     source.spec.network_interfaces[0].aliases = [IPAlias(allocation_id="shared")]
-    assert ha.spec_digest(source, "shared") == before
+    assert ha.spec_digest(observations.instance(source), "shared") == before
     source.spec.network_interfaces[0].subnet_id = "foreign-subnet"
-    assert ha.spec_digest(source, "shared") != before
+    assert ha.spec_digest(observations.instance(source), "shared") != before
     source.spec.network_interfaces[0].aliases = [IPAlias(allocation_id="foreign-alias")]
     with pytest.raises(RuntimeError, match="unrelated secondary"):
-        ha.spec_digest(source, "shared")
+        ha.spec_digest(observations.instance(source), "shared")
 
 
 def test_ha_replacement_rejects_incompatible_wheel_before_planning(tmp_path, monkeypatch):
@@ -112,27 +114,42 @@ def ports(path):
     return obj
 
 
-def completed_journal():
-    base = active_state()
+def completed_journal(base=None, *, legacy=False):
+    base = base or active_state()
     journal = state_journal(base)
+    if base.transaction.approval_kind == ha.lifecycle.KIND:
+        journal.state["transaction"]["plan"]["operation_id"] = base.record_sha256
     state = ha.lifecycle.start(
         base,
         journal.state["transaction"]["plan"],
         current_members=base.members,
         desired_digest=journal.state["transaction"]["plan"]["configuration_sha256"],
     )
+    if legacy:
+        # Older v4 releases persisted only the immediately preceding membership.
+        bindings = dict(state.transaction.resource_bindings)
+        bindings.pop(ha.lifecycle.PRIMARY_ORIGIN)
+        state = replace(
+            state, transaction=replace(state.transaction, resource_bindings=tuple(bindings.items()))
+        )
     chain = [state.to_dict()]
-    owner, old = state.members
+    owner, old = sorted(state.members, key=lambda item: not item.alias_allocation_ids)
+
+    def ordered(*members):
+        return tuple(sorted(members, key=lambda item: item.instance_index))
+
     candidate = replacement_member(old)
     state = ha.lifecycle.advance(
-        state, members=(owner, candidate), evidence=membership_evidence(old, candidate, owner)
+        state,
+        members=ordered(owner, candidate),
+        evidence=membership_evidence(old, candidate, owner),
     )
     chain.append(state.to_dict())
     former = replace(owner, alias_allocation_ids=(), compute_revision="15")
     candidate = replace(candidate, alias_allocation_ids=("shared",), compute_revision="16")
     state = ha.lifecycle.advance(
         state,
-        members=(former, candidate),
+        members=ordered(former, candidate),
         evidence={
             "kind": "promotion",
             "owner_compute_id": candidate.compute_id,
@@ -143,7 +160,7 @@ def completed_journal():
     replacement = replacement_member(former)
     state = ha.lifecycle.advance(
         state,
-        members=(replacement, candidate),
+        members=ordered(replacement, candidate),
         evidence=membership_evidence(former, replacement, candidate),
     )
     chain.append(state.to_dict())
@@ -156,6 +173,14 @@ def completed_journal():
         },
     )
     chain.append(state.to_dict())
+    journal.state["bindings"] = {
+        m.instance_name: {
+            "compute_id": m.compute_id,
+            "disk_id": m.disk_id,
+            "operation_id": state.transaction.operation_id,
+        }
+        for m in state.members
+    }
     journal.state["transaction"].update(phase="complete", results={"ha-lifecycle": chain})
     return journal, state
 
@@ -272,7 +297,7 @@ def test_local_foreign_lifecycle_is_never_overwritten_by_bundle(tmp_path):
 
 def test_failed_pair_fence_cannot_stop_or_retire_source(monkeypatch):
     obj = ha.HAReplacement.__new__(ha.HAReplacement)
-    obj.sdk = object()
+    obj.services = cloud_client()
     obj._prepared = Mock(return_value={})
     cloud = Mock(spec=Cloud)
     cloud.completed.return_value = None
@@ -633,7 +658,7 @@ def final_pair(activated_pair, monkeypatch):
         },
     }
     runtime.journal.state = {"transaction": runtime.tx}
-    runtime.ports.sdk = object()
+    runtime.ports.services = cloud_client()
     monkeypatch.setattr(ordinary_apply, "remote", Mock(return_value={"status": "released"}))
     monkeypatch.setattr(replacement_ha_runtime.cli, "_finalize_vm_ha_managed_mtls", Mock())
     instances = {}
@@ -650,19 +675,27 @@ def final_pair(activated_pair, monkeypatch):
         IPAlias(allocation_id="shared")
     ]
 
-    def update(cloud, vm, label, edit):
+    def mutate(cloud, label, request):
+        assert request.request_type == "UpdateInstanceRequest"
+        vm = instances[request.resource_id]
+        assert request.facts.resource_version == vm.metadata.resource_version
         assert label == "complete-candidate"
         assert cloud.member_index == (0 if vm.metadata.id == owner.compute_id else 1)
         writes.append((vm.metadata.id, runtime.ports.ssh.clear_vm_ha_apply_lock.call_count))
-        edit(vm.metadata, vm.spec)
+        vm.metadata.name = request.name
+        vm.metadata.labels = dict(request.facts.labels)
         vm.metadata.resource_version += 1
         settled[cloud.member_index, label] = vm.metadata.id
 
-    monkeypatch.setattr(Cloud, "get_instance", lambda self, identifier: instances[identifier])
+    monkeypatch.setattr(
+        Cloud,
+        "get_instance",
+        lambda self, identifier, **kwargs: observations.instance(instances[identifier], **kwargs),
+    )
     monkeypatch.setattr(
         Cloud, "completed", lambda self, label: settled.get((self.member_index, label))
     )
-    monkeypatch.setattr(Cloud, "update", update)
+    monkeypatch.setattr(Cloud, "mutate", mutate)
     runtime.ports.owner = lambda members: replace(
         owner, compute_revision=str(instances[owner.compute_id].metadata.resource_version)
     )
@@ -676,10 +709,10 @@ def test_promoted_owner_publication_precedes_unlock_and_finish_only_updates_stan
     runtime.activate()
     assert writes == [(owner.compute_id, 0)]
     with pytest.raises(ReplacementPending):
-        admit(instances[standby.compute_id], standby.instance_name)
+        admit(observations.instance(instances[standby.compute_id]), standby.instance_name)
     # Final publication uses the original per-member receipt even on a retry.
     target = ha.HAReplacement.__new__(ha.HAReplacement)
-    target.sdk = runtime.ports.sdk
+    target.services = runtime.ports.services
     target._serving = Mock()
     target._verify_access = lambda journal, index: (
         None,
@@ -694,7 +727,7 @@ def test_promoted_owner_publication_precedes_unlock_and_finish_only_updates_stan
         ha.OrdinaryReplacement.finish(target, runtime.journal)
     assert writes == [(owner.compute_id, 0), (standby.compute_id, 2)]
     for member in (owner, standby):
-        admit(instances[member.compute_id], member.instance_name)
+        admit(observations.instance(instances[member.compute_id]), member.instance_name)
 
 
 @pytest.mark.parametrize("index", [0, 1])

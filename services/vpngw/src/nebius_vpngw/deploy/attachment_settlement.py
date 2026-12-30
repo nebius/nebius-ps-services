@@ -9,32 +9,33 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..apply_approval import digest
+from ..nebius import compute_requests
 from . import security_group_apply as attachments
 from .apply_plan import CommandPlan, Progress
 from .operator_guest import publish, read_file
 from .operator_keys import protected_directory
 from .recovery import ReplanRejected
-from .replacement import metadata_only
+from .replacement import metadata_only, same_receipt_request
 from .replacement_cloud import Cloud
 
 SCHEMA = "nebius-vpngw.attachment-settlement.v1"
 
 
 def admit_uncertain(manager, journal, member, record) -> None:
-    from nebius.api.nebius.compute.v1 import SecurityGroup
 
-    from .ordinary_route_conversion import readback_matches
-    from .replacement_cloud import message_digest, restore_compute_update
-    from .vm_ha_cloud import clone_nebius_sdk_message
+    from ..nebius.prepared import readback_matches
+    from .replacement_cloud import restore_compute_update
 
-    current = Cloud(manager._get_client(), journal).get_instance(member["compute_id"])
+    current = Cloud(manager._get_client(), journal).get_instance(
+        member["compute_id"], retain_source=True
+    )
     requested = restore_compute_update(record, current)
     continuity = journal.state["transaction"].get("owner_continuity")
     if continuity is not None and continuity["compute_id"] == member["compute_id"]:
         if (
-            str(requested.metadata.resource_version) != continuity["before_revision"]
-            or message_digest(requested.spec) != continuity["after_spec"]
-            or (str(current.metadata.resource_version), message_digest(current.spec))
+            str(requested.facts.resource_version) != continuity["before_revision"]
+            or requested.facts.spec_sha256 != continuity["after_spec"]
+            or (str(current.resource_version), current.fingerprint.spec_sha256)
             not in {
                 (continuity["before_revision"], continuity["before_spec"]),
                 (continuity["after_revision"], continuity["after_spec"]),
@@ -44,21 +45,14 @@ def admit_uncertain(manager, journal, member, record) -> None:
                 "Uncertain attachment owner lost its exact prepared revision and spec",
                 code="predecessor-infrastructure-changed",
             )
-    if current.metadata.resource_version > requested.metadata.resource_version and readback_matches(
+    if current.resource_version > requested.facts.resource_version and readback_matches(
         current, requested
     ):
         return
-    before = clone_nebius_sdk_message(requested)
-    interfaces = list(before.spec.network_interfaces)
     prior = {item["name"]: item["explicit_ids"] for item in member["before"]}
-    for interface in interfaces:
-        interface.security_groups = [
-            SecurityGroup(id=identifier) for identifier in prior[interface.name]
-        ]
-    before.spec.network_interfaces = interfaces
-    if (
-        current.metadata.resource_version != before.metadata.resource_version
-        or not readback_matches(current, before)
+    before = compute_requests.with_interface_groups(requested, prior)
+    if current.resource_version != before.facts.resource_version or not readback_matches(
+        current, before
     ):
         raise ReplanRejected(
             "Uncertain attachment request has unrelated Compute drift",
@@ -113,7 +107,6 @@ def require_operations(before: dict, after: dict) -> None:
     """Admit only monotonic outcomes of the unchanged submitted request set."""
     if set(before["operations"]) != set(after["operations"]):
         raise ReplanRejected("Attachment settlement changed its original request set")
-    mutable = {"status", "cloud_operation_id", "resource_id", "submission_count"}
     ranks = {"intent": 0, "accepted": 1, "settled": 2, "rejected": 2}
     for key, old in before["operations"].items():
         new = after["operations"][key]
@@ -123,8 +116,7 @@ def require_operations(before: dict, after: dict) -> None:
             or old["status"] == "rejected"
             and new != old
             or ranks[new["status"]] < ranks[old["status"]]
-            or {k: v for k, v in old.items() if k not in mutable}
-            != {k: v for k, v in new.items() if k not in mutable}
+            or not same_receipt_request(key, old, new)
             or any(old[k] and old[k] != new[k] for k in ("cloud_operation_id", "resource_id"))
             or new.get("submission_count", 1) < old.get("submission_count", 1)
         ):

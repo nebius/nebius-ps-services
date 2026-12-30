@@ -16,14 +16,26 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ..apply_approval import digest
+from ..nebius.prepared import PreparedRequest, restore_summary
+from ..nebius.services import CloudServices
 from .apply_command import CommandJournal
 from .apply_plan import CommandPlan, Progress
 from .credential_enrollment_schema import REQUESTS, _actions, validate
 from .replacement import Journal
-from .replacement_cloud import Cloud, message_digest
+from .replacement_cloud import Cloud, ReceiptTypeError, effect_key
 
 if TYPE_CHECKING:
     from ..vm_ha_managed_credentials import VMHAManagedCredentialPlan, VMHAManagedCredentialResult
+
+
+def enrollment_receipt_type(transaction: dict, key: str, record: dict) -> str:
+    """Each enrollment label creates exactly one IAM resource kind."""
+    label = record["label"]
+    if label not in REQUESTS or key != effect_key(
+        transaction["approval"], 0, label, transaction["execution_id"]
+    ):
+        raise ReceiptTypeError("Enrollment receipt does not bind its label")
+    return REQUESTS[label]
 
 
 class EnrollmentJournal(Journal):
@@ -39,6 +51,9 @@ class EnrollmentJournal(Journal):
 
     def validate(self, state: dict) -> None:
         validate(state, schema=self.schema, project=self.project, gateway=self.gateway)
+
+    def receipt_request_type(self, key: str, record: dict) -> str | None:
+        return enrollment_receipt_type(self.state["transaction"], key, record)
 
     def retire_settled(self, expected: dict, parent: dict) -> None:
         from .ordinary_replan import require_child_settled
@@ -230,43 +245,40 @@ class EnrollmentJournal(Journal):
             raise RuntimeError("Credential approval differs from its command")
         return self._admit_observation(observed, current)
 
-    def cloud(self, sdk: Any, public_key: str) -> Cloud:
+    def cloud(self, client: CloudServices, public_key: str) -> Cloud:
         self.select(public_key)
 
-        def restore(record: dict) -> Any:
-            import nebius.api.nebius.iam.v1 as iam
-            from google.protobuf.json_format import ParseDict  # type: ignore[import-untyped]
-
+        def restore(record: dict) -> PreparedRequest:
             if REQUESTS.get(record["label"]) != record["request_type"]:
                 raise RuntimeError("Enrollment request type changed")
-            request = getattr(iam, record["request_type"])()
-            ParseDict(record["request_metadata"], request.__pb2_message__)
+            key = None
             if record["label"] == "authorized-key":
                 if record["public_key_sha256"] != self.state["transaction"]["selected"]:
                     raise RuntimeError("Enrollment public key changed")
-                request.spec.data = public_key
-            if message_digest(request) != record["request_sha256"]:
+                key = public_key
+            request = restore_summary(
+                record["request_type"], record["request_metadata"], public_key=key
+            )
+            if request.sha256 != record["request_sha256"]:
                 raise RuntimeError("Enrollment request reconstruction changed")
             return request
 
         return Cloud(
-            sdk,
+            client,
             self,
             member_index=0,
             operation_scope=self.state["transaction"]["execution_id"],
             restore_request=restore,
-            admit_request=lambda request: self._admit_iam_request(sdk, request),
+            admit_request=lambda request: self._admit_iam_request(client, request),
         )
 
-    def _admit_iam_request(self, sdk: Any, request: Any) -> None:
+    def _admit_iam_request(self, client: CloudServices, request: Any) -> None:
         """Recheck the dedicated group immediately before a grant or its replay."""
-        import nebius.api.nebius.iam.v1 as iam
-
         from ..vm_ha_managed_credentials import vm_ha_ownership_labels
-        from ..vpngw_sa import _list_access_permits, _list_group_member_ids, _require_named_identity
-        from .vm_ha_cloud import vm_ha_request_kwargs
+        from ..vpngw_sa import _require_named_identity
+        from .vm_ha_cloud import VM_HA_EXACT_READ
 
-        kind = type(request).__name__
+        kind = request.request_type
         if kind not in {"CreateAccessPermitRequest", "CreateGroupMembershipRequest"}:
             return
         current = self.state["transaction"]
@@ -274,13 +286,10 @@ class EnrollmentJournal(Journal):
         records = {record["label"]: record for record in current["operations"].values()}
         group_id = actions["group"]["id"] or records["group"]["resource_id"]
         account_id = actions["service-account"]["id"] or records["service-account"]["resource_id"]
-        if not group_id or not account_id or request.metadata.parent_id != group_id:
+        if not group_id or not account_id or request.parent_id != group_id:
             raise RuntimeError("IAM grant has no exact approved parent identity")
-        group = (
-            iam.GroupServiceClient(sdk)
-            .get(iam.GetGroupRequest(id=group_id), **vm_ha_request_kwargs())
-            .wait()
-        )
+        iam = client.iam
+        group = iam.get_group(group_id, policy=VM_HA_EXACT_READ)
         if (
             _require_named_identity(
                 group,
@@ -296,16 +305,15 @@ class EnrollmentJournal(Journal):
             != group_id
         ):
             raise RuntimeError("IAM grant parent identity changed")
-        members = _list_group_member_ids(iam.GroupMembershipServiceClient(sdk), group_id)
-        permits = _list_access_permits(iam.AccessPermitServiceClient(sdk), group_id)
+        members = iam.list_group_member_ids(group_id)
+        permits = iam.list_access_permits(group_id)
         expected = ((self.project, "editor"),)
         if kind == "CreateAccessPermitRequest":
             attempted = records["permit"]["submission_count"] > 0
             valid = (
                 members == (account_id,)
                 and permits in (((), expected) if attempted else ((),))
-                and request.spec.resource_id == self.project
-                and request.spec.role == "editor"
+                and request.facts.grant == (self.project, "editor")
             )
         else:
             attempted = records["membership"]["submission_count"] > 0
@@ -313,7 +321,7 @@ class EnrollmentJournal(Journal):
             valid = (
                 members in (((), (account_id,)) if attempted else ((),))
                 and permits == expected_permits
-                and request.spec.member_id == account_id
+                and request.facts.member_id == account_id
             )
         if not valid:
             raise RuntimeError("Dedicated IAM group changed before permission submission")

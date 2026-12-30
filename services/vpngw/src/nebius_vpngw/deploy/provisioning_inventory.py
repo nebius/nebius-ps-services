@@ -6,90 +6,180 @@ the frozen predecessor or a successful creation receipt.
 
 from __future__ import annotations
 
-import hashlib
-from typing import Any
+from collections.abc import Mapping
+from typing import Literal, TypeVar, overload
 
+from ..nebius import provisioning
 from ..nebius.errors import NebiusIdentityError
+from ..nebius.observations import (
+    Observed,
+    ObservedAllocation,
+    ObservedDisk,
+    ObservedImage,
+    ObservedInstance,
+    ObservedNetwork,
+    ObservedPool,
+    ObservedRoute,
+    ObservedRouteTable,
+    ObservedSecurityGroup,
+    ObservedSubnet,
+)
 from ..nebius.policy import ReadPolicy
-from ..nebius.vpc import VPC_OBJECT_KINDS, get_vpc_object, list_routes_in, list_subnets_on
-from .replacement_cloud import message_digest
-from .vm_ha_cloud import vm_ha_request_kwargs
+from ..nebius.prepared import PreparedRequest
+from ..nebius.services import CloudServices
+from ..nebius.vpc import VPC_OBJECT_KINDS
+from .vm_ha_cloud import VM_HA_EXACT_READ, vm_ha_request_kwargs
+
+RESOURCE_KINDS = VPC_OBJECT_KINDS | {"allocation", "security-group", "disk", "compute", "image"}
+
+# The observation each provisioning kind reads as; ``read`` enforces it.
+KIND_TYPES: Mapping[str, type[Observed]] = {
+    "network": ObservedNetwork,
+    "pool": ObservedPool,
+    "subnet": ObservedSubnet,
+    "table": ObservedRouteTable,
+    "route": ObservedRoute,
+    "allocation": ObservedAllocation,
+    "security-group": ObservedSecurityGroup,
+    "disk": ObservedDisk,
+    "compute": ObservedInstance,
+    "image": ObservedImage,
+}
+
+_Observed = TypeVar("_Observed", bound=Observed)
 
 
-def resource_types() -> dict[str, tuple[Any, Any]]:
-    import nebius.api.nebius.compute.v1 as compute
-    import nebius.api.nebius.vpc.v1 as vpc
-
-    return {
-        "network": (vpc.GetNetworkRequest, vpc.NetworkServiceClient),
-        "pool": (vpc.GetPoolRequest, vpc.PoolServiceClient),
-        "subnet": (vpc.GetSubnetRequest, vpc.SubnetServiceClient),
-        "table": (vpc.GetRouteTableRequest, vpc.RouteTableServiceClient),
-        "route": (vpc.GetRouteRequest, vpc.RouteServiceClient),
-        "allocation": (vpc.GetAllocationRequest, vpc.AllocationServiceClient),
-        "security-group": (vpc.GetSecurityGroupRequest, vpc.SecurityGroupServiceClient),
-        "disk": (compute.GetDiskRequest, compute.DiskServiceClient),
-        "compute": (compute.GetInstanceRequest, compute.InstanceServiceClient),
-        "image": (compute.GetImageRequest, compute.ImageServiceClient),
-    }
+def narrowed(resource: Observed, kind: type[_Observed]) -> _Observed:
+    """``resource`` as the observation type its provisioning kind reads as."""
+    if not isinstance(resource, kind):
+        raise RuntimeError("Provisioning observation returned a different resource")
+    return resource
 
 
 def _policy() -> ReadPolicy:
     return ReadPolicy(request_kwargs=vm_ha_request_kwargs)
 
 
-def read(sdk: Any, kind: str, identifier: str) -> Any:
-    if kind in VPC_OBJECT_KINDS:
-        try:
-            return get_vpc_object(sdk, kind, identifier, policy=_policy())
-        except NebiusIdentityError as error:
-            raise RuntimeError("Provisioning observation returned a different resource") from error
-    request, service = resource_types()[kind]
-    resource = service(sdk).get(request(id=identifier), **vm_ha_request_kwargs()).wait()
-    if not identifier or resource.metadata.id != identifier:
-        raise RuntimeError("Provisioning observation returned a different resource")
-    return resource
+@overload
+def read(
+    services: CloudServices,
+    kind: Literal["allocation"],
+    identifier: str,
+    *,
+    include_user_data: bool = False,
+) -> ObservedAllocation: ...
 
 
-def snapshot(kind: str, resource: Any) -> dict:
-    from .vm_ha_cloud import clone_nebius_sdk_message
+@overload
+def read(
+    services: CloudServices,
+    kind: Literal["security-group"],
+    identifier: str,
+    *,
+    include_user_data: bool = False,
+) -> ObservedSecurityGroup: ...
 
-    if (
-        kind not in resource_types()
-        or not resource.metadata.id
-        or not resource.metadata.parent_id
-        or resource.metadata.resource_version <= 0
-    ):
+
+@overload
+def read(
+    services: CloudServices,
+    kind: Literal["disk"],
+    identifier: str,
+    *,
+    include_user_data: bool = False,
+) -> ObservedDisk: ...
+
+
+@overload
+def read(
+    services: CloudServices,
+    kind: Literal["compute"],
+    identifier: str,
+    *,
+    include_user_data: bool = False,
+) -> ObservedInstance: ...
+
+
+@overload
+def read(
+    services: CloudServices,
+    kind: Literal["image"],
+    identifier: str,
+    *,
+    include_user_data: bool = False,
+) -> ObservedImage: ...
+
+
+@overload
+def read(
+    services: CloudServices, kind: str, identifier: str, *, include_user_data: bool = False
+) -> Observed: ...
+
+
+def read(
+    services: CloudServices, kind: str, identifier: str, *, include_user_data: bool = False
+) -> Observed:
+    """Read one exact resource as its kind's observation; Compute may include its bootstrap."""
+    if include_user_data and kind != "compute":
+        raise ValueError("Only Compute has private bootstrap data")
+    return narrowed(
+        _read(services, kind, identifier, include_user_data), KIND_TYPES.get(kind, Observed)
+    )
+
+
+def _read(services: CloudServices, kind: str, identifier: str, include_user_data: bool) -> Observed:
+    try:
+        if kind == "allocation":
+            return services.vpc.get_allocation(allocation_id=identifier, policy=VM_HA_EXACT_READ)
+        if kind in VPC_OBJECT_KINDS:
+            return services.vpc.get_vpc_object(kind, identifier, policy=_policy())
+        if kind == "disk":
+            return services.compute.get_disk(disk_id=identifier, policy=VM_HA_EXACT_READ)
+        if kind == "compute":
+            return services.compute.get_instance(
+                instance_id=identifier, policy=VM_HA_EXACT_READ, include_user_data=include_user_data
+            )
+        if kind == "image":
+            return services.compute.get_image(image_id=identifier, policy=VM_HA_EXACT_READ)
+        if kind == "security-group":
+            return services.vpc.get_security_group(group_id=identifier, policy=VM_HA_EXACT_READ)
+    except NebiusIdentityError as error:
+        raise RuntimeError("Provisioning observation returned a different resource") from error
+    raise KeyError(kind)
+
+
+def snapshot(kind: str, resource: Observed) -> dict:
+    if kind not in RESOURCE_KINDS:
         raise RuntimeError("Provisioning requires an exact versioned resource observation")
-    # These output fields can advance without changing reviewed intent. Updates
-    # still submit the exact positive revision frozen in the original request.
-    metadata = clone_nebius_sdk_message(resource.metadata)
-    metadata.__pb2_message__.ClearField("resource_version")
-    metadata.__pb2_message__.ClearField("updated_at")
-    value = {
-        "kind": kind,
-        "id": resource.metadata.id,
-        "parent_id": resource.metadata.parent_id,
-        "metadata_sha256": message_digest(metadata),
-        "spec_sha256": message_digest(resource.spec),
-    }
-    if kind in {"allocation", "security-group"}:
-        value["status_sha256"] = message_digest(resource.status)
-    return value
+    return provisioning.snapshot(kind, resource, status=kind in {"allocation", "security-group"})
 
 
-def inventory(sdk: Any, kind: str, parent: str) -> tuple[Any, ...]:
+@overload
+def inventory(
+    services: CloudServices, kind: Literal["subnet"], parent: str
+) -> tuple[ObservedSubnet, ...]: ...
+
+
+@overload
+def inventory(
+    services: CloudServices, kind: Literal["route"], parent: str
+) -> tuple[ObservedRoute, ...]: ...
+
+
+@overload
+def inventory(services: CloudServices, kind: str, parent: str) -> tuple[Observed, ...]: ...
+
+
+def inventory(services: CloudServices, kind: str, parent: str) -> tuple[Observed, ...]:
     try:
         if kind == "subnet":
-            return list_subnets_on(
-                sdk,
+            return services.vpc.list_subnets_on(
                 network_id=parent,
                 policy=_policy(),
                 list_context="Provisioning inventory",
             )
         if kind == "route":
-            return list_routes_in(
-                sdk,
+            return services.vpc.list_routes_in(
                 route_table_id=parent,
                 policy=_policy(),
                 list_context="Provisioning inventory",
@@ -99,63 +189,6 @@ def inventory(sdk: Any, kind: str, parent: str) -> tuple[Any, ...]:
     raise ValueError("Unknown provisioning inventory")
 
 
-def _semantic_digest(message: Any) -> str:
-    """Compare intent with documented defaults, preserving unknown fields.
-
-    Subnet create/readback expands omitted pool inheritance and CIDR defaults:
-    https://docs.nebius.com/terraform-provider/reference/resources/vpc_v1_subnet
-    Allocation CIDRs default to /32:
-    https://docs.nebius.com/rest-api/vpc/v1/allocations/create
-    Normalize copies only; the original request remains the replay authority.
-    """
-    from copy import deepcopy
-
-    protobuf = deepcopy(message.__pb2_message__)
-
-    def normalize(value: Any) -> None:
-        if value.DESCRIPTOR.full_name == "nebius.vpc.v1.SubnetSpec":
-            for name in ("ipv4_private_pools", "ipv4_public_pools"):
-                if not value.HasField(name):
-                    getattr(value, name).use_network_pools = True
-        elif value.DESCRIPTOR.full_name == "nebius.vpc.v1.SubnetCidr":
-            if value.max_mask_length == 0:
-                value.max_mask_length = 32
-            if value.state == 0:
-                value.state = value.DESCRIPTOR.fields_by_name["state"].enum_type.values_by_name[
-                    "AVAILABLE"
-                ].number
-        elif value.DESCRIPTOR.full_name in {
-            "nebius.vpc.v1.IPv4PrivateAllocationSpec",
-            "nebius.vpc.v1.IPv4PublicAllocationSpec",
-        }:
-            if not value.cidr:
-                value.cidr = "/32"
-        for field, content in value.ListFields():
-            if field.message_type is None:
-                continue
-            if field.is_repeated:
-                if field.message_type.GetOptions().map_entry:
-                    continue
-                for item in content:
-                    normalize(item)
-            else:
-                normalize(content)
-                if content.ByteSize() == 0:
-                    value.ClearField(field.name)
-
-    normalize(protobuf)
-    return hashlib.sha256(protobuf.SerializeToString(deterministic=True)).hexdigest()
-
-
-def matches(resource: Any, request: Any) -> bool:
+def matches(resource: Observed, request: PreparedRequest) -> bool:
     """Verify submitted metadata/spec intent; operation settlement remains separate."""
-    return bool(
-        resource.metadata.id
-        and resource.metadata.parent_id == request.metadata.parent_id
-        and resource.metadata.name == request.metadata.name
-        and dict(resource.metadata.labels) == dict(request.metadata.labels)
-        and resource.metadata.resource_version > 0
-        and (not request.metadata.id or resource.metadata.id == request.metadata.id)
-        and _semantic_digest(resource.spec) == _semantic_digest(request.spec)
-        and not getattr(resource.status, "reconciling", False)
-    )
+    return provisioning.matches(resource, request)

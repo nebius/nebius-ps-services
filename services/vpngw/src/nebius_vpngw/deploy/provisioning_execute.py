@@ -9,14 +9,18 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any
 
 from ..apply_approval import digest
+from ..nebius.mutations import request_method
+from ..nebius.observations import Observed, ObservedAllocation
+from ..nebius.prepared import PreparedRequest
+from ..nebius.reads import metadata_text
+from ..nebius.services import CloudServices
 from .apply_command import CommandJournal
 from .apply_plan import CommandPlan, Progress
-from .provisioning_inventory import inventory, matches, read, snapshot
+from .provisioning_inventory import inventory, matches, narrowed, read, snapshot
 from .provisioning_journal import ProvisioningJournal, requests_from_plan
-from .provisioning_plan import Request, request_types
+from .provisioning_plan import PROVISIONING_ACTIONS, Request
 from .replacement_cloud import Cloud
 
 
@@ -50,9 +54,9 @@ def _parent(command: CommandJournal, plan: dict, key: str) -> dict:
     return transaction
 
 
-def _effects(sdk, journal, command, plan, approved_bootstrap, key):
+def _effects(services: CloudServices, journal, command, plan, approved_bootstrap, key):
     return resource_effects(
-        sdk,
+        services,
         journal,
         plan,
         authority=lambda: _parent(command, plan, key),
@@ -60,20 +64,26 @@ def _effects(sdk, journal, command, plan, approved_bootstrap, key):
     )
 
 
-def _read_created(sdk: Any, kind: str, identifier: str, request: Any, *, endpoint: bool) -> Any:
+def _read_created(
+    services: CloudServices, kind: str, identifier: str, request: PreparedRequest, *, endpoint: bool
+) -> Observed:
     """Compute needs the allocation ID. Pair binding also needs its public address."""
     for attempt in range(4):
-        resource = read(sdk, kind, identifier)
+        resource = read(services, kind, identifier)
         if not matches(resource, request):
             raise RuntimeError("Created resource differs from its approved request")
-        if not endpoint or kind != "allocation" or resource.spec.ipv4_public is None:
+        if (
+            not endpoint
+            or not isinstance(resource, ObservedAllocation)
+            or resource.family != "ipv4_public"
+        ):
             return resource
-        state = resource.status.state.name
+        state = resource.state
         if state not in {"CREATING", "ALLOCATED"}:
             return resource  # Assignment policy rejects unexpected states.
-        if state == "ALLOCATED" and resource.status.details.allocated_cidr:
+        if state == "ALLOCATED" and resource.allocated_cidr:
             return resource
-        if resource.status.assignment.__pb2_message__.ByteSize():
+        if resource.assigned:
             raise RuntimeError("Pending public allocation has an unexpected assignment")
         if attempt < 3:
             time.sleep(1)
@@ -82,19 +92,25 @@ def _read_created(sdk: Any, kind: str, identifier: str, request: Any, *, endpoin
 
 
 def resource_effects(
-    sdk, journal, plan, *, authority, approved_bootstrap=None, allocation_policy=None
+    services: CloudServices,
+    journal,
+    plan,
+    *,
+    authority,
+    approved_bootstrap=None,
+    allocation_policy=None,
 ):
     """Shared exact cloud receipt admission for provisioning and network preparation."""
     recipes = requests_from_plan(plan)
     parent = authority()
 
-    def resolve(recipe: Request) -> Any:
+    def resolve(recipe: Request) -> PreparedRequest:
         value = None
         if recipe.guest is not None:
             value = approved_bootstrap(recipe.guest)
         return recipe.resolve(journal.state["bindings"], bootstrap=value)
 
-    def restore(record: dict) -> Any:
+    def restore(record: dict) -> PreparedRequest:
         recipe = next((item for item in recipes if item.key == record["label"]), None)
         if recipe is None:
             raise RuntimeError("Cloud request has no approved provisioning recipe")
@@ -102,7 +118,9 @@ def resource_effects(
         journal.stage(recipe, request)
         return request
 
-    cloud = Cloud(sdk, journal, operation_scope=parent["execution_id"], restore_request=restore)
+    cloud = Cloud(
+        services, journal, operation_scope=parent["execution_id"], restore_request=restore
+    )
 
     def admit(*, uncertain: bool = False) -> None:
         authority()
@@ -118,35 +136,32 @@ def resource_effects(
             if record["status"] != "settled":
                 continue
             request = resolve(recipe)
-            for nic in request.spec.network_interfaces:
-                for address in (nic.ip_address, nic.public_ip_address):
-                    if address.allocation_id:
+            for nic in request.facts.interfaces:
+                for allocation_id in (nic.allocation_id, nic.public_allocation_id):
+                    if allocation_id:
                         owner = (record["resource_id"], nic.name)
-                        previous = allocation_owners.setdefault(address.allocation_id, owner)
+                        previous = allocation_owners.setdefault(allocation_id, owner)
                         if previous != owner:
                             raise RuntimeError("Provisioning allocation has multiple owners")
 
-        def allocation_admission(resource: Any) -> bool:
+        def allocation_admission(resource: ObservedAllocation) -> bool:
             """Return whether its assignment is a projected Compute effect."""
             if allocation_policy is not None:
                 return allocation_policy(resource)
-            owner = allocation_owners.get(resource.metadata.id)
-            state = getattr(resource.status.state, "name", "")
-            assignment = resource.status.assignment.network_interface
+            owner = allocation_owners.get(resource.id)
+            state = resource.state
+            assignment = resource.interface
             if owner is not None:
                 if (
                     state != "ASSIGNED"
-                    or (
-                        getattr(assignment, "instance_id", None),
-                        getattr(assignment, "name", None),
-                    )
-                    != owner
+                    or assignment is None
+                    or (assignment.instance_id, assignment.name) != owner
                 ):
                     raise RuntimeError("Provisioned allocation has a different Compute owner")
                 return True
             if uncertain and uncertain_compute:
                 return True  # Only exact operation settlement is admitted next.
-            if state != "ALLOCATED" or resource.status.assignment.__pb2_message__.ByteSize():
+            if state != "ALLOCATED" or resource.assigned:
                 raise RuntimeError("Provisioning allocation is not proven unassigned")
             return False
 
@@ -157,23 +172,24 @@ def resource_effects(
             if record is None:
                 continue
             request = resolve(recipe)
-            _, _, method, kind = request_types()[recipe.type]
+            method = request_method(recipe.type)
+            kind = PROVISIONING_ACTIONS[recipe.type]
             if method == "update":
-                updates[request.metadata.id] = (record, request)
+                updates[request.resource_id] = (record, request)
             else:
                 creations.append((kind, record, request))
                 if record["status"] == "settled":
                     resource = _read_created(
-                        sdk,
+                        services,
                         kind,
                         record["resource_id"],
                         request,
                         endpoint=allocation_policy is not None,
                     )
                     if kind == "allocation":
-                        allocation_admission(resource)
+                        allocation_admission(narrowed(resource, ObservedAllocation))
         for identifier, expected in plan["observed"].items():
-            resource = read(sdk, expected["kind"], identifier)
+            resource = read(services, expected["kind"], identifier)
             update = updates.get(identifier)
             if update is not None:
                 record, request = update
@@ -190,7 +206,9 @@ def resource_effects(
                     # operation; it never substitutes for its receipt.
                     continue
             actual_snapshot = snapshot(expected["kind"], resource)
-            if expected["kind"] == "allocation" and allocation_admission(resource):
+            if expected["kind"] == "allocation" and allocation_admission(
+                narrowed(resource, ObservedAllocation)
+            ):
                 actual_snapshot["status_sha256"] = expected["status_sha256"]
             if actual_snapshot != expected:
                 raise RuntimeError("Provisioning predecessor changed after approval")
@@ -207,7 +225,7 @@ def resource_effects(
                 if kind != scope["kind"]:
                     continue
                 resource_parent = (
-                    request.spec.network_id if kind == "subnet" else request.metadata.parent_id
+                    request.facts.network_id if kind == "subnet" else request.parent_id
                 )
                 if resource_parent != parent_id:
                     continue
@@ -219,7 +237,10 @@ def resource_effects(
                 # Only settle the exact previously dispatched request.
                 # No next effect is admitted until this inventory matches.
                 continue
-            actual = {resource.metadata.id for resource in inventory(sdk, scope["kind"], parent_id)}
+            actual = {
+                metadata_text(resource, "id")
+                for resource in inventory(services, scope["kind"], parent_id)
+            }
             if actual != expected_ids:
                 raise RuntimeError("Provisioning inventory changed outside approved effects")
 
@@ -227,7 +248,7 @@ def resource_effects(
 
 
 def execute(
-    sdk: Any,
+    services: CloudServices,
     journal: ProvisioningJournal,
     command: CommandJournal,
     plan: dict,
@@ -261,7 +282,7 @@ def execute(
             raise RuntimeError("Completed provisioning has no terminal child receipt")
         journal.begin(plan, approval=parent["approval"], execution_id=parent["execution_id"])
 
-        resolve, admit, cloud = _effects(sdk, journal, command, plan, approved_bootstrap, key)
+        resolve, admit, cloud = _effects(services, journal, command, plan, approved_bootstrap, key)
 
         admit(uncertain=True)
         cloud.settle()
@@ -270,8 +291,7 @@ def execute(
             request = resolve(recipe)
             journal.stage(recipe, request)
             admit()
-            _, service, method, _ = request_types()[recipe.type]
-            cloud.mutate(recipe.key, request, getattr(service(sdk), method))
+            cloud.mutate(recipe.key, request)
             admit()
             journal.verified(recipe, request)
         admit()
@@ -279,7 +299,7 @@ def execute(
 
 
 def settle_submitted(
-    sdk: Any,
+    services: CloudServices,
     journal: ProvisioningJournal,
     command: CommandJournal,
     *,
@@ -318,7 +338,7 @@ def settle_submitted(
     def no_bootstrap(_guest):
         raise ReplanRejected("Pre-Compute settlement cannot resolve a bootstrap")
 
-    resolve, admit, cloud = _effects(sdk, journal, command, plan, no_bootstrap, key)
+    resolve, admit, cloud = _effects(services, journal, command, plan, no_bootstrap, key)
     admit(uncertain=True)
     cloud.settle()
     admit()

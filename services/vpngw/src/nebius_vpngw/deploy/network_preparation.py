@@ -6,26 +6,33 @@ import uuid
 from pathlib import Path
 
 from ..apply_approval import digest
+from ..nebius.allocations import create_allocation_request
+from ..nebius.errors import NebiusRequestError
+from ..nebius.services import CloudServices
 from .provisioning_discovery import foundation
 from .provisioning_execute import resource_effects
 from .provisioning_inventory import read, snapshot
 from .provisioning_journal import ProvisioningJournal, requests_from_plan
-from .provisioning_network import create_allocation
-from .provisioning_plan import Reference, Request, request_types
+from .provisioning_plan import Reference, Request
 
 
 class NetworkDrift(RuntimeError):
     """A reviewed predecessor changed; inspect and review the remaining effects."""
 
 
-def inspect(manager, sdk, spec, *, configuration: str, artifact: str, profile: str | None) -> dict:
-    from nebius.api.nebius.vpc.v1 import AllocationServiceClient
-
-    network = foundation(manager, sdk, spec)
+def inspect(
+    manager,
+    services: CloudServices,
+    spec,
+    *,
+    configuration: str,
+    artifact: str,
+    profile: str | None,
+) -> dict:
+    network = foundation(manager, services, spec)
     requests = list(network.requests)
     observed = dict(network.observed)
-    instances = manager._preparation_instance_ids(sdk, spec)
-    service = AllocationServiceClient(sdk)
+    instances = manager._preparation_instance_ids(services, spec)
     endpoints = []
     used = set()
     for index in range(spec.instance_count):
@@ -34,7 +41,7 @@ def inspect(manager, sdk, spec, *, configuration: str, artifact: str, profile: s
         desired = ips[0] if ips else None
         attachment = (instances[index], "eth0") if instances[index] else None
         allocation, _ = manager._resolve_prepared_public_allocation(
-            service,
+            services,
             network.subnet,
             name,
             desired,
@@ -45,13 +52,13 @@ def inspect(manager, sdk, spec, *, configuration: str, artifact: str, profile: s
         key = f"public:{spec.name}-{index}"
         if allocation is not None:
             allocation, _ = manager._validate_prepared_public_allocation(
-                service,
+                services,
                 allocation,
                 subnet_id=network.subnet,
                 desired_ip=desired,
                 expected_attachment=attachment,
             )
-            identifier = allocation.metadata.id
+            identifier = allocation.id
             if identifier in used:
                 raise ValueError("Pair member endpoints must be distinct")
             used.add(identifier)
@@ -60,8 +67,8 @@ def inspect(manager, sdk, spec, *, configuration: str, artifact: str, profile: s
             requests.append(
                 Request.freeze(
                     key,
-                    create_allocation(
-                        manager.project_id, name, network.subnet, public=True, address=desired
+                    create_allocation_request(
+                        manager.project_id, name, network.subnet, public=True, cidr=desired or "/32"
                     ),
                     references=(
                         Reference("spec.ipv4_public.subnet_id", "gateway-subnet", "subnet"),
@@ -104,15 +111,13 @@ def _identifier(value: str, bindings: dict) -> str:
     return bindings[value[1:]]["resource_id"] if value.startswith("@") else value
 
 
-def verify(manager, sdk, review: dict, bindings: dict) -> list[list[str]]:
-    from nebius.api.nebius.vpc.v1 import AllocationServiceClient
-
+def verify(manager, services: CloudServices, review: dict, bindings: dict) -> list[list[str]]:
     subnet = _identifier(review["subnet"], bindings)
     result = []
     for endpoint in review["endpoints"]:
-        allocation = read(sdk, "allocation", _identifier(endpoint["allocation"], bindings))
+        allocation = read(services, "allocation", _identifier(endpoint["allocation"], bindings))
         _, address = manager._validate_prepared_public_allocation(
-            AllocationServiceClient(sdk),
+            services,
             allocation,
             subnet_id=subnet,
             desired_ip=endpoint["address"],
@@ -125,7 +130,14 @@ def verify(manager, sdk, review: dict, bindings: dict) -> list[list[str]]:
 
 
 def execute(
-    manager, sdk, review: dict, *, root: Path, approval: str, settle_only=False, guard=None
+    manager,
+    services: CloudServices,
+    review: dict,
+    *,
+    root: Path,
+    approval: str,
+    settle_only=False,
+    guard=None,
 ) -> dict:
     """Settle original operation receipts before any retry or predecessor recheck."""
     if (
@@ -134,8 +146,6 @@ def execute(
         or review["kind"] != "network"
     ):
         raise ValueError("Network approval differs from the reviewed effects")
-    from nebius.api.nebius.vpc.v1 import AllocationServiceClient
-
     plan = review["plan"]
     journal = ProvisioningJournal(plan["project_id"], plan["gateway_name"], root=root)
     with journal:
@@ -157,10 +167,10 @@ def execute(
                     e
                     for e in review["endpoints"]
                     if not e["allocation"].startswith("@")
-                    and e["allocation"] == resource.metadata.id
+                    and e["allocation"] == resource.id
                     or e["allocation"].startswith("@")
                     and journal.state["bindings"].get(e["allocation"][1:], {}).get("resource_id")
-                    == resource.metadata.id
+                    == resource.id
                 ),
                 None,
             )
@@ -172,7 +182,7 @@ def execute(
                     raise RuntimeError("Prepared allocation has unexpected assignment")
             else:
                 manager._validate_requested_public_allocation(
-                    AllocationServiceClient(sdk),
+                    services,
                     resource,
                     desired_ip=manager._allocation_ip_from_obj(resource),
                     alloc_name=manager._allocation_name(resource),
@@ -182,7 +192,7 @@ def execute(
             return False
 
         resolve, admit, cloud = resource_effects(
-            sdk,
+            services,
             journal,
             plan,
             authority=authority,
@@ -193,6 +203,8 @@ def execute(
             try:
                 admit(uncertain=uncertain)
             except RuntimeError as error:
+                if isinstance(error, NebiusRequestError) and error.code is not None:
+                    raise  # An unreadable predecessor is not observed drift.
                 if any(r["status"] in {"intent", "accepted"} for r in cloud.records.values()):
                     raise  # Preserve ambiguous receipts; never replan over unknown effects.
                 raise NetworkDrift(
@@ -215,10 +227,9 @@ def execute(
             request = resolve(recipe)
             journal.stage(recipe, request)
             checked_admission()
-            _, service, method, _ = request_types()[recipe.type]
-            cloud.mutate(recipe.key, request, getattr(service(sdk), method))
+            cloud.mutate(recipe.key, request)
             checked_admission()
             journal.verified(recipe, request)
         checked_admission()
-        addresses = verify(manager, sdk, review, journal.state["bindings"])
+        addresses = verify(manager, services, review, journal.state["bindings"])
         return {"receipt": journal.complete(), "addresses": addresses}

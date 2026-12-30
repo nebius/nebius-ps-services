@@ -1,7 +1,7 @@
 """Per-request policy for vpngw's Nebius API calls.
 
 The caller owns the deadline: it decides how much time a call may take.
-This module only supplies the per-request SDK options for that call.
+Each attempt applies the same error translation, independent of pacing.
 """
 
 from __future__ import annotations
@@ -9,6 +9,8 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, TypeVar
+
+from .errors import NebiusReadUnavailable, is_sdk_error, is_transport_error, sanitize_cause
 
 T = TypeVar("T")
 
@@ -42,15 +44,9 @@ class ReadPolicy:
     options) and decides the options and attempts itself, e.g.
     ``lambda call: read_vm_ha_cloud(call, timeout_provider=...)``. A policy has
     one or the other, never both, so a runner never silently drops options.
-    For single-object reads a runner is also the error authority: "has a
-    runner" means "raw errors". What it raises for a failed read reaches the
-    caller unchanged, never wrapped in ``NebiusReadUnavailable``, which is why
-    ``deploy.vm_ha_cloud.VM_HA_EXACT_READ`` is a pass-through runner: callers
-    that classify raw SDK errors keep them. A list is different: each page runs
-    through the paginator, which wraps whatever a page raises, a runner's error
-    and ``TimeoutError`` included, as ``NebiusPaginationError`` with the original
-    as ``__cause__``. (Design note for later stages: a caller that needs a
-    list's raw errors needs its own paging, not a runner.)
+    Every RPC attempt, including the wait, translates provider failures before
+    the runner sees them. A runner owns timing and pacing only. It can still
+    raise its own domain failure or deadline outside the call.
     """
 
     request_kwargs: Callable[[], Mapping[str, Any]] = _no_request_kwargs
@@ -60,17 +56,53 @@ class ReadPolicy:
         if self.runner is not None and self.request_kwargs is not _no_request_kwargs:
             raise ValueError("a read policy takes request_kwargs or a runner, not both")
 
-    def issue(self, call: Callable[[Mapping[str, Any]], T]) -> T:
-        """Run one SDK request: ``runner(call)`` when set, else ``call(request_kwargs())``.
+    def issue(
+        self,
+        call: Callable[[Mapping[str, Any]], T],
+        *,
+        kind: str = "Resource",
+        service: str | None = None,
+        action: str = "get",
+        resource_id: str | None = None,
+    ) -> T:
+        """Issue one call or hand it to the owner's runner. Never add retries."""
+        attempts = 0
 
-        Without a runner the call is made exactly once, with exactly the
-        options ``request_kwargs`` returns: no retries, nothing added.
-        """
+        def unavailable(error: Exception) -> NebiusReadUnavailable:
+            return NebiusReadUnavailable(
+                kind,
+                cause=error,
+                service=service,
+                action=action,
+                resource_id=resource_id,
+                attempts=attempts,
+            )
 
-        if self.runner is not None:
-            result: T = self.runner(call)
-            return result
-        return call(self.request_kwargs())
+        def attempt(options: Mapping[str, Any]) -> T:
+            nonlocal attempts
+            attempts += 1
+            try:
+                return call(options)
+            except TimeoutError as error:
+                sanitize_cause(error)
+                raise
+            except Exception as error:
+                if not is_transport_error(error):
+                    raise
+                raise unavailable(error) from error
+
+        try:
+            if self.runner is not None:
+                result: T = self.runner(attempt)
+                return result
+            return attempt(self.request_kwargs())
+        except Exception as error:
+            # An SDK credential source may fail before the RPC starts. A
+            # runner's own deadline or domain failure still belongs to it.
+            if not is_sdk_error(error):
+                raise
+            raise unavailable(error) from error
 
 
 WORKSTATION_READ = ReadPolicy()
+WORKSTATION_EXACT_READ = ReadPolicy(runner=lambda call: call({}))

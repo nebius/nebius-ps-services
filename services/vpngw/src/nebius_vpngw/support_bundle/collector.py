@@ -23,7 +23,7 @@ from .probe import bounded_command, read_regular, valid_remote_name
 from .projection import MAX_BYTES, project, project_journal, retention_priorities
 from .redaction import REDACTION_POLICY, redact_text, unsafe_text
 from .report import build_reports, collection_counts
-from .source_yaml import SourceYaml, unsafe_yaml
+from .source_yaml import SourceYaml, omitted_source_literals, unsafe_yaml
 from .worker import scope
 
 SCHEMA = "nebius-vpngw/support-bundle-v4"
@@ -422,7 +422,7 @@ def collect(
     config = scope(config_path, project_id, region, raw=raw_config)
     group = config["gateway_group"]
     connections = config.get("connections")
-    literals = tuple(
+    masking_values = {
         tunnel["psk"]
         for connection in (connections if isinstance(connections, list) else [])
         if isinstance(connection, dict) and isinstance(connection.get("tunnels"), list)
@@ -431,18 +431,22 @@ def collect(
         and isinstance(tunnel.get("psk"), str)
         and tunnel["psk"]
         and "${" not in tunnel["psk"]
-    )
+    }
     aliases = AddressAliases()
     config_outcome = "ok"
     config_redactions = 0
+    source = None
     try:
         source = SourceYaml.read(raw_config)
-        literals = tuple(set(literals) | set(source.literals))
+        masking_values.update(source.literals)
         config_data, config_redactions = source.redact(aliases)
-        if unsafe_yaml(config_data, literals):
+        if unsafe_yaml(config_data, tuple(masking_values)):
             raise ValueError("Unsafe YAML export.")
     except ValueError:
         config_data, config_outcome = b"", "invalid-data"
+        if source is None:
+            masking_values.update(omitted_source_literals(raw_config))
+    literals = tuple(sorted(masking_values, key=len, reverse=True))
 
     def notify(event: dict[str, Any]) -> None:
         if progress is not None:

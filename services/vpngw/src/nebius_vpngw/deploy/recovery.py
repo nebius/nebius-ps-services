@@ -14,6 +14,7 @@ from pathlib import Path
 
 import click
 
+from ..nebius.errors import FailureKind, failure_kind
 from .apply_diagnostics import (
     DiagnosticFailure,
     Failure,
@@ -132,6 +133,18 @@ class WriterBusy(DiagnosticFailure):
 
 class ApprovalMismatch(DiagnosticFailure):
     first = Failure("approval", "approval-mismatch")
+
+
+class GatewayReachabilityTimeout(DiagnosticFailure):
+    first = Failure("wait-compute", "gateway-reachability-timeout")
+
+
+class GatewayBootstrapTimeout(DiagnosticFailure):
+    first = Failure("wait-bootstrap", "gateway-bootstrap-timeout")
+
+
+class PairResumeConflict(DiagnosticFailure):
+    first = Failure("pair-admission", "pair-resume-conflict")
 
 
 class RegionalFailure(DiagnosticFailure):
@@ -877,10 +890,25 @@ CAUSES = {
         "Inspect the gateway's managed certificate diagnostics, resolve the blocker, then resume the same operation.",
         "Establish exact VM ownership, authenticated SSH access and no active deployment writer first.",
     ),
+    "pair-resume-conflict": (
+        "The pending pair has a different manifest identity, operator profiles or package artifact.",
+        "Restore the original pair manifest, profiles and exact agent wheel, then rerun pair apply.",
+        "Preserve the pair and regional journals. Resolve the pending pair before changing versions.",
+    ),
     "package-reservation-conflict": (
         "The package request differs from the interrupted operation's approved reservation.",
         "Verify the original configuration, artifact and retained operation before resuming; do not replace its reservation.",
         "Establish the existing package worker's outcome and exact retained VM ownership before repair.",
+    ),
+    "verified-ha-runtime-drift": (
+        "The pending apply already verified its HA runtime but cannot confirm unchanged state.",
+        "Check both VM identities, security groups and service health before reviewing apply --repair.",
+        "Confirm ownership and exclude active deployment writers before authorizing repair.",
+    ),
+    "provisioning-observation-changed": (
+        "Cloud state differs from the saved VM-HA provisioning checkpoint. A VM restart can change its Compute revision.",
+        "Keep the journal and compare the VM revisions, NICs, allocations and routes with the saved checkpoint. Review any external changes before retrying.",
+        "Confirm exact resource ownership and resolve the checkpoint mismatch before repair.",
     ),
     "ssh-bootstrap-conflict": (
         "The selected or published SSH trust differs from the deployment's verified receipt.",
@@ -1146,6 +1174,16 @@ CAUSES = {
         "A configured gateway's attached boot disk is unavailable.",
         "Restore authoritative access to the exact attached disk and verify its identity, then retry.",
         "Repair requires verified retained VMs and disks.",
+    ),
+    "gateway-reachability-timeout": (
+        "Timed out waiting for authenticated SSH access to all gateway VMs.",
+        "Check the configured management addresses, network reachability and pinned SSH identities before retrying apply.",
+        "Repair requires verified SSH access to the retained VMs.",
+    ),
+    "gateway-bootstrap-timeout": (
+        "At least one gateway VM did not become ready for configuration before the bootstrap timeout.",
+        "Check SSH access, cloud-init and kernel reboot status. Use apply --dry-run to review the current recovery plan.",
+        "A timeout alone does not authorize standby replacement. Verify the current plan and retained VM identities.",
     ),
     "gateway-targets-incomplete": (
         "Provisioning returned an incomplete gateway target set.",
@@ -1452,6 +1490,11 @@ CAUSES = {
         "Resolve the reported local fault, or use the repair command below to rebuild the retained VPN stack.",
         "Verify VM ownership and settle remaining deployment or provider work before reconstruction.",
     ),
+    "ssh-trust-preflight-unavailable": (
+        "HA planning could not establish exact pinned SSH trust for the gateway.",
+        "Verify the retained VM identity and restore its exact SSH trust before retrying apply.",
+        "Repair requires verified SSH trust for the retained VM and cannot establish its identity.",
+    ),
     "replacement-ssh-identity-unavailable": (
         "The original SSH host identity for the missing standby is unavailable.",
         "Restore its original private SSH host key matching the exact pin, then retry apply.",
@@ -1483,11 +1526,12 @@ def advice(
     from ..config_loader import MissingEnvironmentVariablesError
     from ..dependency_scope import DependencyFailure
     from ..ingress_policy import IngressCapabilityError, IngressPolicyError
-    from ..nebius_auth import error_chain_has_cli_authentication_failure
+    from ..nebius.auth import (
+        VMHACredentialIdentityError,
+        error_chain_has_cli_authentication_failure,
+    )
     from ..replay_window import ReplayWindowCapabilityError
-    from ..vm_ha_credentials import VMHACredentialIdentityError
     from .ssh_push import VMHAAgentArtifactError
-    from .vm_ha_cloud import nebius_request_error_code_is
 
     diagnostic = first_failure(error)
     candidates = ([diagnostic.predicate] if diagnostic else []) + list(codes)
@@ -1531,16 +1575,10 @@ def advice(
             ):
                 code = "artifact-unavailable"
                 break
-            if any(
-                nebius_request_error_code_is(item, value)
-                for value in (
-                    "UNAUTHENTICATED",
-                    "PERMISSION_DENIED",
-                )
-            ):
+            if failure_kind(item) in {FailureKind.AUTHENTICATION, FailureKind.PERMISSION}:
                 code = "authentication-or-provider-unavailable"
                 break
-            if nebius_request_error_code_is(item, "DEADLINE_EXCEEDED"):
+            if failure_kind(item) is FailureKind.PROVIDER_DEADLINE:
                 code = "operation-timeout"
                 break
             if isinstance(item, PreparationBlocked):
@@ -1600,13 +1638,13 @@ def advice(
                 if isinstance(item, paramiko.AuthenticationException):
                     code = "ssh-client-authentication-failed"
                     break
-                if nebius_request_error_code_is(item, "PERMISSION_DENIED"):
+                if failure_kind(item) is FailureKind.PERMISSION:
                     code = "provider-permission-denied"
                     break
-                if nebius_request_error_code_is(item, "UNAUTHENTICATED"):
+                if failure_kind(item) is FailureKind.AUTHENTICATION:
                     code = "provider-authentication-failed"
                     break
-                if nebius_request_error_code_is(item, "UNAVAILABLE"):
+                if failure_kind(item) is FailureKind.UNAVAILABLE:
                     code = "provider-unavailable"
                     break
     reason, action, prerequisite = CAUSES[code]

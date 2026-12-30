@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 from collections import deque
-from types import SimpleNamespace
 
 import pytest
+from tests import observed
 
 from nebius_vpngw.deploy.vm_ha_cloud import (
     AllocationOwner,
@@ -17,44 +17,41 @@ from nebius_vpngw.deploy.vm_ha_cloud import (
     compute_observation,
     instance_cloud_state,
 )
+from nebius_vpngw.nebius import observations
+from nebius_vpngw.nebius.observations import ObservedAllocation, ObservedInstance
 
 
 def _instance(
-    state: object,
+    state: str | int | None,
     *,
-    resource_version: object = "7",
+    resource_version: int = 7,
     attachments: tuple[tuple[str, str], ...] = (("eth0", ""),),
-) -> SimpleNamespace:
-    return SimpleNamespace(
-        metadata=SimpleNamespace(resource_version=resource_version),
-        spec=SimpleNamespace(
-            network_interfaces=[
-                SimpleNamespace(
-                    name=name,
-                    ip_address=SimpleNamespace(allocation_id=f"primary-{name}"),
-                    aliases=(
-                        [SimpleNamespace(allocation_id=allocation_id)] if allocation_id else []
-                    ),
-                )
-                for name, allocation_id in attachments
-            ]
+) -> ObservedInstance:
+    """A real Compute read; an integer state is a number this SDK does not name."""
+    message = observed.instance_message(
+        state=state if isinstance(state, str) else None,
+        resource_version=resource_version,
+        interfaces=tuple(
+            observed.nic(
+                name=name,
+                allocation_id=f"primary-{name}",
+                aliases=(allocation_id,) if allocation_id else (),
+            )
+            for name, allocation_id in attachments
         ),
-        status=SimpleNamespace(state=state),
     )
+    if isinstance(state, int):
+        message.status.__pb2_message__.state = state
+    return observations.instance(message)
 
 
-def _allocation(owner: AllocationOwner | None) -> SimpleNamespace:
-    network_interface = None
-    if owner is not None:
-        network_interface = SimpleNamespace(
-            instance_id=owner.instance_id,
-            name=owner.network_interface_name,
-        )
-    return SimpleNamespace(
-        status=SimpleNamespace(
-            state="ASSIGNED" if owner else "ALLOCATED",
-            assignment=SimpleNamespace(network_interface=network_interface, load_balancer=None),
-        )
+def _allocation(owner: AllocationOwner | None, *, resource_version: int = 1) -> ObservedAllocation:
+    return observed.allocation(
+        id="private-1",
+        family="ipv4_private",
+        state="ASSIGNED" if owner else "ALLOCATED",
+        owner=(owner.instance_id, owner.network_interface_name) if owner else None,
+        resource_version=resource_version,
     )
 
 
@@ -67,11 +64,13 @@ def _allocation(owner: AllocationOwner | None) -> SimpleNamespace:
         ("ERROR", InstanceCloudState.ERROR),
         ("STARTING", InstanceCloudState.TRANSITIONAL),
         ("UPDATING", InstanceCloudState.TRANSITIONAL),
-        ("something-new", InstanceCloudState.UNKNOWN),
+        (99, InstanceCloudState.UNKNOWN),
         (None, InstanceCloudState.UNKNOWN),
     ],
 )
-def test_instance_cloud_state_is_fail_closed(raw: object, expected: InstanceCloudState) -> None:
+def test_instance_cloud_state_is_fail_closed(
+    raw: str | int | None, expected: InstanceCloudState
+) -> None:
     assert instance_cloud_state(_instance(raw)) is expected
 
 
@@ -82,7 +81,7 @@ def test_transfer_enforces_fencing_and_exact_ownership_order() -> None:
     owner = former
     events: list[str] = []
 
-    def read_instance(instance_id: str) -> SimpleNamespace:
+    def read_instance(instance_id: str) -> ObservedInstance:
         if instance_id == "new":
             events.append("instance:new:RUNNING:8")
             return _instance(
@@ -98,7 +97,7 @@ def test_transfer_enforces_fencing_and_exact_ownership_order() -> None:
     def stop_instance(instance_id: str) -> None:
         events.append(f"stop:{instance_id}")
 
-    def read_allocation(allocation_id: str) -> SimpleNamespace:
+    def read_allocation(allocation_id: str) -> ObservedAllocation:
         assert allocation_id == "private-1"
         value = "absent" if owner is None else f"{owner.instance_id}/{owner.network_interface_name}"
         events.append(f"owner:{value}")
@@ -148,7 +147,7 @@ def test_transfer_enforces_fencing_and_exact_ownership_order() -> None:
 def test_ambiguous_or_transitional_state_never_reaches_allocation(state: str) -> None:
     allocation_reads = 0
 
-    def read_allocation(_: str) -> SimpleNamespace:
+    def read_allocation(_: str) -> ObservedAllocation:
         nonlocal allocation_reads
         allocation_reads += 1
         return _allocation(None)
@@ -346,9 +345,11 @@ def test_replay_with_exact_candidate_owner_is_read_only() -> None:
     assert setters == []
 
 
-@pytest.mark.parametrize("resource_version", [None, "", "0", "-1", "local-hash", True, 1.5])
+# The generated read types the revision as int64, so absent, textual, boolean
+# and fractional revisions cannot reach this boundary.
+@pytest.mark.parametrize("resource_version", [0, -1])
 def test_compute_observation_requires_positive_resource_revision(
-    resource_version: object,
+    resource_version: int,
 ) -> None:
     with pytest.raises(AmbiguousHACloudError, match="metadata.resource_version"):
         compute_observation(
@@ -363,8 +364,7 @@ def test_compute_observation_requires_positive_resource_revision(
 
 def test_candidate_compute_revision_is_ownership_epoch_not_allocation_revision() -> None:
     candidate = AllocationOwner("new", "eth0")
-    allocation = _allocation(candidate)
-    allocation.metadata = SimpleNamespace(resource_version="999")
+    allocation = _allocation(candidate, resource_version=999)
     adapter = VMHACloudAdapter(
         instance_reader=lambda instance_id: _instance(
             "RUNNING" if instance_id == "new" else "STOPPED",
@@ -395,14 +395,14 @@ def test_transfer_away_and_back_uses_each_candidate_compute_revision() -> None:
     revisions = {"old": 10, "new": 20}
     attachments = {"old": "private-1", "new": ""}
 
-    def read_instance(instance_id: str) -> SimpleNamespace:
+    def read_instance(instance_id: str) -> ObservedInstance:
         return _instance(
             "STOPPED",
             resource_version=revisions[instance_id],
             attachments=(("eth0", attachments[instance_id]),),
         )
 
-    def read_allocation(_: str) -> SimpleNamespace:
+    def read_allocation(_: str) -> ObservedAllocation:
         return _allocation(allocation_owner)
 
     def set_allocation(
@@ -495,7 +495,7 @@ def test_cloud_read_errors_are_typed_and_block_promotion(
     error: Exception,
     expected: type[Exception],
 ) -> None:
-    def failed_read(_: str) -> SimpleNamespace:
+    def failed_read(_: str) -> ObservedInstance:
         raise error
 
     adapter = VMHACloudAdapter(
@@ -512,23 +512,14 @@ def test_cloud_read_errors_are_typed_and_block_promotion(
 
 
 def test_incomplete_allocation_assignment_is_ambiguous() -> None:
-    allocation = SimpleNamespace(
-        status=SimpleNamespace(
-            state="ASSIGNED",
-            assignment=SimpleNamespace(
-                network_interface=SimpleNamespace(instance_id="old", name=""),
-                load_balancer=None,
-            ),
-        )
-    )
+    allocation = observed.allocation(family="ipv4_private", state="ASSIGNED", owner=("old", ""))
     with pytest.raises(AmbiguousHACloudError, match="incomplete assignment"):
         allocation_observation("private-1", allocation)
 
 
-@pytest.mark.parametrize("state", ["CREATING", "DELETING", "STATE_UNSPECIFIED", None])
+@pytest.mark.parametrize("state", ["CREATING", "DELETING", "STATE_UNSPECIFIED", 99])
 def test_transitional_or_unknown_allocation_state_is_ambiguous(state: object) -> None:
-    allocation = SimpleNamespace(
-        status=SimpleNamespace(state=state, assignment=None),
-    )
+    # 99 is an enum number this SDK does not name; it stays unknown, not stable.
+    allocation = observed.allocation(family="ipv4_private", state=state)
     with pytest.raises(AmbiguousHACloudError, match="not stable"):
         allocation_observation("private-1", allocation)

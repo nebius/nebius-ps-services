@@ -94,13 +94,13 @@ def _network(
         auth_token=cli._ensure_authentication(required=True, show_progress=False),
     )
     try:
-        sdk = manager._get_client()
-        if sdk is None:
+        services = manager._get_client()
+        if services is None:
             raise RuntimeError("Network inspection requires the configured SDK")
         if request["action"] == "network-inspect":
             return owner.inspect(
                 manager,
-                sdk,
+                services,
                 spec,
                 configuration=digest(config),
                 artifact=request["artifact"],
@@ -133,7 +133,7 @@ def _network(
                 or not retained["transaction"]
                 or retained["transaction"]["phase"] != "complete"
                 or retained["transaction"]["approval"] != request["approval"]
-                or matrix != owner.verify(manager, sdk, review, retained["bindings"])
+                or matrix != owner.verify(manager, services, review, retained["bindings"])
             ):
                 raise ValueError("Network endpoints changed before execution")
 
@@ -149,7 +149,7 @@ def _network(
         guard()
         result = owner.execute(
             manager,
-            sdk,
+            services,
             review,
             root=journal_root,
             approval=request["approval"],

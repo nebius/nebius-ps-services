@@ -16,26 +16,47 @@ import textwrap
 import time
 import typing as t
 from dataclasses import dataclass, replace
+from functools import partial
 from pathlib import Path
 
 import yaml
 
 from .. import boot_policy, ingress_policy
 from ..config_loader import GatewayGroupSpec
-from ..nebius.errors import NebiusIdentityError, NetworkResolutionError
-from ..nebius.policy import WORKSTATION_READ, ReadPolicy
+from ..nebius import compute_requests
+from ..nebius.allocations import create_allocation_request
+from ..nebius.auth import error_chain_has_cli_authentication_failure
+from ..nebius.client import CliProfile, NebiusClient
+from ..nebius.errors import FailureKind, NebiusIdentityError, NetworkResolutionError, failure_kind
+from ..nebius.observations import (
+    NetworkInterface,
+    Observed,
+    ObservedAllocation,
+    ObservedDisk,
+    ObservedInstance,
+    ObservedNetwork,
+    ObservedPool,
+    ObservedRoute,
+    ObservedRouteTable,
+    ObservedSubnet,
+)
+from ..nebius.operations import (
+    MissingCompletionInterface,
+    OperationIdentityError,
+    OperationOutcome,
+    accepted_resource_id,
+    operation_outcome,
+    wait_for_terminal_outcome,
+    wait_workstation,
+)
+from ..nebius.operations import operation_id as accepted_id
+from ..nebius.pagination import NebiusPaginationError, listing_failure
+from ..nebius.policy import WORKSTATION_EXACT_READ, WORKSTATION_READ, ReadPolicy
+from ..nebius.prepared import PreparedRequest
+from ..nebius.services import CloudServices
 from ..nebius.vpc import (
     Scope,
-    list_subnets_on,
-    other_network_names,
-    resolve_gateway_network,
-    verify_workload_tenants,
 )
-from ..nebius_auth import (
-    build_operator_sdk_client,
-    error_chain_has_cli_authentication_failure,
-)
-from ..nebius_pagination import NebiusPaginationError, collect_nebius_pages, nebius_resource_id
 from ..schema import (
     VMHAMigrationRouteBinding,
     VMHARole,
@@ -49,6 +70,7 @@ from ..vm_ha_credentials import (
     credential_bindings_from_runtime,
     installed_vm_ha_credential_path,
 )
+from .apply_diagnostics import ProvisioningObservationChanged, SSHBootstrapConflict
 from .ordinary_ssh_enrollment import (
     OrdinarySSHEnrollmentTarget,
     enroll_ordinary_ssh_host_key,
@@ -73,10 +95,10 @@ from .ssh_policy import (
 )
 from .vm_diff import VMDiffAnalyzer, VMSpec
 from .vm_ha_cloud import (
+    VM_HA_EXACT_READ,
     AllocationOwner,
+    allocation_observation,
     instance_cloud_state,
-    nebius_listing_error_code_is,
-    nebius_request_error_code_is,
     operation_status_lookup_unsupported,
     vm_ha_request_kwargs,
     wait_vm_ha_operation,
@@ -88,6 +110,7 @@ from .vm_ha_identity import (
     FormerVMHAProvenance,
     LegacyVMHAIdentity,
     classify_former_vm_ha_evidence,
+    cloud_init_text,
     compute_provisioning_provenance,
     parse_provisioning_marker,
     recover_product_host_key,
@@ -119,9 +142,6 @@ from .vm_ha_lifecycle import (
 
 if t.TYPE_CHECKING:
     from .vm_ha_cloud import VMHACloudAdapter
-
-
-_SDK_CLIENT_UNSET = object()
 
 
 def _read_firewall_setup_script() -> str:
@@ -189,20 +209,8 @@ class VMProvisioningResult(dict[str, str]):
         self.vm_ha_runtime_binding = vm_ha_runtime_binding
 
 
-def _protobuf_field_present(message: t.Any, field: str) -> bool:
-    if message is None:
-        return False
-    has_field = getattr(message, "HasField", None)
-    if callable(has_field):
-        try:
-            return bool(has_field(field))
-        except (TypeError, ValueError):
-            pass
-    return getattr(message, field, None) is not None
-
-
 def validate_vm_ha_shared_allocation(
-    allocation: t.Any,
+    allocation: ObservedAllocation,
     *,
     expected_allocation_id: str,
     expected_name: str,
@@ -212,21 +220,16 @@ def validate_vm_ha_shared_allocation(
 ) -> str:
     """Validate one shared allocation without using its name as authority."""
 
-    metadata = getattr(allocation, "metadata", None)
-    allocation_id = str(getattr(allocation, "id", None) or getattr(metadata, "id", None) or "")
+    allocation_id = allocation.id
     if not expected_allocation_id or allocation_id != expected_allocation_id:
         raise RuntimeError("VM-HA shared allocation identity does not match approval")
-    if str(getattr(metadata, "name", "") or "") != expected_name:
+    if allocation.name != expected_name:
         raise RuntimeError("VM-HA shared allocation name is not canonical")
-    if str(getattr(metadata, "parent_id", "") or "") != expected_project_id:
+    if allocation.parent_id != expected_project_id:
         raise RuntimeError("VM-HA shared allocation parent project changed")
-    spec = getattr(allocation, "spec", None)
-    if not _protobuf_field_present(spec, "ipv4_private") or _protobuf_field_present(
-        spec, "ipv4_public"
-    ):
+    if not allocation.private:
         raise RuntimeError("VM-HA shared allocation must be private and not public")
-    private = getattr(spec, "ipv4_private", None)
-    if str(getattr(private, "subnet_id", "") or "") != expected_subnet_id:
+    if allocation.requested_subnet_id != expected_subnet_id:
         raise RuntimeError("VM-HA shared allocation subnet does not match the gateway")
 
     from .vm_ha_cloud import AllocationOwner, allocation_observation
@@ -240,7 +243,7 @@ def validate_vm_ha_shared_allocation(
 
 def _vm_ha_retained_route_rows(
     backend: t.Any,
-    build_row: t.Callable[[t.Any, str], dict[str, object]],
+    build_row: t.Callable[[ObservedRoute, str], dict[str, object]],
     *,
     retained_route_tables: t.Collection[str],
     observed_tables: t.Collection[str],
@@ -259,7 +262,7 @@ def _vm_ha_retained_route_rows(
         try:
             routes = backend._raw_routes(table)
         except Exception as error:
-            if nebius_listing_error_code_is(error, "NOT_FOUND"):
+            if listing_failure(error) is FailureKind.NOT_FOUND:
                 continue
             raise
         rows.extend(build_row(route, table) for route in routes)
@@ -312,7 +315,7 @@ class VMManager:
         self._vm_ha_effect_prefixes: list[str] | None = None
         self._vm_ha_accepted_resource_ids: dict[str, str] = {}
         self._reported_gateway_network_messages: set[str] = set()
-        self._sdk_client: t.Any = _SDK_CLIENT_UNSET
+        self._nebius_client: NebiusClient | None = None
         self._closed = False
 
     def _require_ssh_client_auth(self) -> SSHClientAuth | None:
@@ -351,10 +354,11 @@ class VMManager:
         if self._closed:
             return
         self._closed = True
-        if self._sdk_client is _SDK_CLIENT_UNSET:
+        nebius_client, self._nebius_client = self._nebius_client, None
+        if nebius_client is None:
             return
         try:
-            self._sdk_client.sync_close()
+            nebius_client.close()
         except Exception:
             try:
                 sys.stderr.write("[VMManager] Warning: failed to close Nebius SDK resources.\n")
@@ -595,30 +599,28 @@ class VMManager:
         return values[0]
 
     @staticmethod
-    def _vm_ha_operation_service(client: t.Any, effect: str) -> t.Any:
-        """Bind accepted-operation lookup to the service that created it."""
-
-        if effect == "attach-shared-allocation-active" or (
-            effect.endswith("-compute")
-            and effect.startswith(("provision-", "replace-failed-", "replace-missing-"))
+    def _vm_ha_operation_request_name(effect: str) -> str:
+        """Map the admitted lifecycle effect to its original mutation request."""
+        if effect == "attach-shared-allocation-active":
+            request_name = "UpdateInstanceRequest"
+        elif re.fullmatch(r"(?:provision-.+|replace-(?:failed|missing)-.+-create)-compute", effect):
+            request_name = "CreateInstanceRequest"
+        elif re.fullmatch(r"replace-failed-.+-delete-compute", effect):
+            request_name = "DeleteInstanceRequest"
+        elif re.fullmatch(
+            r"(?:provision-.+|replace-(?:failed|missing)-.+-create)-boot-disk", effect
         ):
-            from nebius.api.nebius.compute.v1 import InstanceServiceClient  # type: ignore
-
-            return InstanceServiceClient(client).operation_service()
-        if effect.endswith("-boot-disk") and effect.startswith(
-            ("provision-", "replace-failed-", "replace-missing-")
-        ):
-            from nebius.api.nebius.compute.v1 import DiskServiceClient  # type: ignore
-
-            return DiskServiceClient(client).operation_service()
-        if effect == "provision-shared-allocation" or re.fullmatch(
+            request_name = "CreateDiskRequest"
+        elif re.fullmatch(r"replace-failed-.+-delete-boot-disk", effect):
+            request_name = "DeleteDiskRequest"
+        elif effect == "provision-shared-allocation" or re.fullmatch(
             r"provision-.+-eth[0-9]+-(?:public|primary)-allocation",
             effect,
         ):
-            from nebius.api.nebius.vpc.v1 import AllocationServiceClient  # type: ignore
-
-            return AllocationServiceClient(client).operation_service()
-        raise RuntimeError(f"VM-HA cloud effect {effect} has no operation service binding")
+            request_name = "CreateAllocationRequest"
+        else:
+            raise RuntimeError(f"VM-HA cloud effect {effect} has no operation service binding")
+        return request_name
 
     def _validate_vm_ha_effect_postcondition(
         self,
@@ -824,7 +826,22 @@ class VMManager:
         if after_aliases != before_aliases | {allocation_id}:
             raise RuntimeError("VM-HA shared-allocation attachment changed an unrelated alias")
 
-    def _begin_vm_ha_effect(self, effect: str) -> str | None:
+    def _vm_ha_effect_has_accepted_operation(self, effect: str) -> bool:
+        transaction = self._vm_ha_journal.state.transaction if self._vm_ha_journal else None
+        return bool(
+            transaction
+            and transaction.accepted_cloud_operation_effect == effect
+            and transaction.accepted_cloud_operation_id
+        )
+
+    def _begin_vm_ha_effect(
+        self,
+        effect: str,
+        *,
+        read_created: t.Callable[[CloudServices], str] | None = None,
+        target_id: str | None = None,
+        initial_bindings: t.Mapping[str, str] | None = None,
+    ) -> str | None:
         journal = self._vm_ha_journal
         if journal is None:
             return None
@@ -834,8 +851,20 @@ class VMManager:
             effect,
             observation=observation,
             permitted_paths=self._vm_ha_effect_permitted_paths(effect, observation),
+            initial_bindings=initial_bindings,
         )
         transaction = journal.state.transaction
+        if (
+            transaction is not None
+            and transaction.pending_effect == effect
+            and transaction.accepted_cloud_operation_id is None
+            and transaction.checkpoint != f"keyed-{effect}"
+            and effect not in {
+                "resolve-authoritative-route-targets",
+                "construct-authoritative-runtime-binding",
+            }
+        ):
+            raise RuntimeError("VM-HA pending write lacks keyed dispatch evidence")
         if (
             transaction is not None
             and transaction.accepted_cloud_operation_effect == effect
@@ -844,35 +873,71 @@ class VMManager:
             client = self._get_client()
             if client is None:
                 raise RuntimeError("VM-HA accepted cloud operation cannot be resumed")
-            from nebius.api.nebius.common.v1 import GetOperationRequest  # type: ignore
 
-            service = self._vm_ha_operation_service(client, effect)
+            request_name = self._vm_ha_operation_request_name(effect)
             try:
-                accepted = service.get(
-                    GetOperationRequest(id=transaction.accepted_cloud_operation_id),
-                    **vm_ha_request_kwargs(),
-                ).wait()
+                reference = client.operations.ref(
+                    request_name, transaction.accepted_cloud_operation_id
+                )
+                accepted = reference.poll_once(VM_HA_EXACT_READ)
             except Exception as error:
                 if not operation_status_lookup_unsupported(error):
                     raise
-                if re.fullmatch(
-                    r"(?:provision-.+|replace-(?:failed|missing)-.+-create)-compute", effect
-                ):
-                    from .compute_history import confirm_accepted
-
+                if target_id:
+                    # Successful resource readback alone cannot settle an accepted write.
+                    identifier = target_id
+                    history_context = (
+                        "Disk operation history"
+                        if request_name == "DeleteDiskRequest"
+                        else "Compute operation history"
+                    )
+                elif request_name == "CreateInstanceRequest":
                     index = self._vm_ha_effect_member_index(effect, observation)
-                    members = t.cast(list[dict[str, t.Any]], observation["members"])
-                    identifier = members[index].get("compute_id")
-                    if not isinstance(identifier, str) or not identifier:
+                    members = t.cast(list[dict[str, object]], observation["members"])
+                    compute_id = members[index].get("compute_id")
+                    if not isinstance(compute_id, str) or not compute_id:
                         raise RuntimeError(
                             "Compute operation history needs a visible member"
                         ) from None
-                    confirm_accepted(service, identifier, transaction.accepted_cloud_operation_id)
-                    self._vm_ha_accepted_resource_ids[effect] = identifier
+                    identifier = compute_id
+                    history_context = "Compute operation history"
+                elif read_created is not None and request_name in {
+                    "CreateDiskRequest",
+                    "CreateAllocationRequest",
+                }:
+                    identifier = read_created(client)
+                    history_context = (
+                        "Disk operation history"
+                        if request_name == "CreateDiskRequest"
+                        else "Allocation operation history"
+                    )
+                else:
+                    raise
+                records = client.operations.for_resource(request_name).list_for_resource(
+                    identifier,
+                    page_size=100,
+                    context=history_context,
+                    request_kwargs=vm_ha_request_kwargs,
+                )
+                matches = [
+                    record
+                    for record in records
+                    if record.id == transaction.accepted_cloud_operation_id
+                ]
+                if (
+                    len(matches) != 1
+                    or matches[0].status_code != 0
+                    or any(record.resource_id != identifier for record in records)
+                ):
+                    action = "operation" if target_id else "creation"
+                    raise RuntimeError(
+                        f"{history_context} cannot prove the accepted {action}"
+                    ) from None
+                if read_created is not None and read_created(client) != identifier:
+                    raise RuntimeError(f"{history_context} target changed identity") from None
+                self._vm_ha_accepted_resource_ids[effect] = identifier
             else:
-                if getattr(accepted, "id", None) != transaction.accepted_cloud_operation_id:
-                    raise RuntimeError("VM-HA accepted cloud operation identity changed")
-                self._settle_vm_ha_operation(effect, accepted)
+                self._settle_vm_ha_operation(effect, accepted, target_id=target_id)
         return operation_id
 
     def _vm_ha_creation_identity(self, effect: str, key: str) -> str | None:
@@ -992,7 +1057,9 @@ class VMManager:
                 if not partial_tables:
                     partial_tables = admit(journal.state, observation)
                 if not partial_tables:
-                    raise RuntimeError("VM-HA trusted cloud state changed before mutation")
+                    raise ProvisioningObservationChanged(
+                        "VM-HA trusted cloud state changed before mutation"
+                    )
         else:
             if transaction.observation_guard is None:
                 raise RuntimeError("VM-HA non-cloud effect cannot resume through provisioning")
@@ -1238,18 +1305,24 @@ class VMManager:
         observed_bindings = self._observation_resource_bindings(before)
         if self._vm_ha_credentials is not None:
             observed_bindings.update(self._vm_ha_credentials.resource_bindings())
-        for key, value in vm_ha_effective_resource_bindings(
-            dict(transaction.resource_bindings)
-        ).items():
+        from .rolling_upgrade import activation_bindings
+
+        try:
+            expected, rolling_owner = activation_bindings(
+                state, before, vm_ha_effective_resource_bindings(dict(transaction.resource_bindings))
+            )
+        except ValueError as error:
+            raise RuntimeError("VM-HA rolling transfer ownership is unverified") from error
+        for key, value in expected.items():
             if key == "route-runtime-id" or partial_tables and key == "route-targets-digest":
                 continue
             if observed_bindings.get(key) != value:
                 raise RuntimeError(f"VM-HA activation resource identity drifted: {key}")
 
-        client = self._build_sdk_client(spec.region)
+        client = self._get_client()
         if client is None:
             raise RuntimeError("VM-HA activation resume requires the Nebius SDK")
-        binding = self._build_vm_ha_runtime_binding(client, spec)
+        binding = self._build_vm_ha_runtime_binding(client, spec, rolling_owner=rolling_owner)
         if (
             binding.cluster_id != state.cluster_id
             or binding.shared_allocation_id != state.allocation_id
@@ -1277,23 +1350,16 @@ class VMManager:
             vm_ha_runtime_binding=binding,
         )
 
-    def get_ha_instance(self, instance_id: str) -> t.Any:
-        """Read one Compute instance without permissive provisioning fallback."""
+    def get_ha_instance(self, instance_id: str, *, retain_source: bool = False) -> ObservedInstance:
+        """Read one Compute instance without permissive provisioning fallback.
+
+        ``retain_source`` keeps the exact read for a same-read Compute update.
+        """
         client = self._get_client()
         if client is None:
             raise RuntimeError("Nebius SDK client is unavailable for VM-HA fencing")
-        from nebius.api.nebius.compute.v1 import (  # type: ignore
-            GetInstanceRequest,
-            InstanceServiceClient,
-        )
-
-        return (
-            InstanceServiceClient(client)
-            .get(
-                GetInstanceRequest(id=instance_id),
-                **vm_ha_request_kwargs(),
-            )
-            .wait()
+        return client.compute.get_instance(
+            instance_id=instance_id, policy=VM_HA_EXACT_READ, retain_source=retain_source
         )
 
     def _require_ha_compute_absent(self, instance_id: str) -> None:
@@ -1302,104 +1368,80 @@ class VMManager:
         try:
             self.get_ha_instance(instance_id)
         except Exception as error:
-            if nebius_request_error_code_is(error, "NOT_FOUND"):
+            if failure_kind(error) is FailureKind.NOT_FOUND:
                 return
             raise RuntimeError(
                 "VM-HA missing standby Compute identity could not be classified"
             ) from error
         raise RuntimeError("VM-HA lifecycle-bound standby Compute still exists")
 
-    def _get_ha_instance_by_name(self, client: t.Any, name: str) -> t.Any:
+    def _get_ha_instance_by_name(self, client: CloudServices, name: str) -> ObservedInstance:
         """Resolve one HA Compute identity without treating SDK errors as absence."""
         if not self.project_id:
             raise RuntimeError("VM-HA Compute lookup requires a project ID")
-        from nebius.api.nebius.common.v1 import GetByNameRequest  # type: ignore
-        from nebius.api.nebius.compute.v1 import InstanceServiceClient  # type: ignore
-
-        instance = (
-            InstanceServiceClient(client)
-            .get_by_name(
-                GetByNameRequest(parent_id=self.project_id, name=name),
-                **vm_ha_request_kwargs(),
+        try:
+            instance = client.compute.get_instance_by_name(
+                project_id=self.project_id,
+                name=name,
+                policy=VM_HA_EXACT_READ,
+                allow_absence=False,
             )
-            .wait()
-        )
-        metadata = getattr(instance, "metadata", None)
-        instance_id = self._resource_id(instance)
-        if (
-            not instance_id
-            or str(getattr(metadata, "name", "") or "") != name
-            or str(getattr(metadata, "parent_id", "") or "") != self.project_id
-        ):
+        except NebiusIdentityError:
+            raise RuntimeError(f"VM-HA Compute {name} returned an inexact identity") from None
+
+        if instance is None:
             raise RuntimeError(f"VM-HA Compute {name} returned an inexact identity")
-        authoritative = self.get_ha_instance(instance_id)
-        authoritative_metadata = getattr(authoritative, "metadata", None)
+        instance_id = instance.id
+        try:
+            authoritative = self.get_ha_instance(instance_id)
+        except NebiusIdentityError:
+            raise RuntimeError(f"VM-HA Compute {name} changed identity during re-read") from None
         if (
             self._resource_id(authoritative) != instance_id
-            or str(getattr(authoritative_metadata, "name", "") or "") != name
-            or str(getattr(authoritative_metadata, "parent_id", "") or "") != self.project_id
+            or authoritative.name != name
+            or authoritative.parent_id != self.project_id
         ):
             raise RuntimeError(f"VM-HA Compute {name} changed identity during re-read")
         return authoritative
 
-    def _get_ha_disk_by_name(self, client: t.Any, name: str) -> t.Any | None:
+    def _get_ha_disk_by_name(self, client: CloudServices, name: str) -> ObservedDisk | None:
         """Resolve one HA disk, treating only typed NOT_FOUND as absence."""
 
         if not self.project_id:
             raise RuntimeError("VM-HA disk lookup requires a project ID")
-        from nebius.api.nebius.common.v1 import GetByNameRequest  # type: ignore
-        from nebius.api.nebius.compute.v1 import DiskServiceClient  # type: ignore
-
         try:
-            disk = (
-                DiskServiceClient(client)
-                .get_by_name(
-                    GetByNameRequest(parent_id=self.project_id, name=name),
-                    **vm_ha_request_kwargs(),
-                )
-                .wait()
+            return client.compute.get_disk_by_name(
+                project_id=self.project_id, name=name, policy=VM_HA_EXACT_READ
             )
+        except NebiusIdentityError:
+            raise RuntimeError(f"VM-HA disk {name} returned an inexact identity") from None
         except Exception as error:
-            if nebius_request_error_code_is(error, "NOT_FOUND"):
-                return None
             raise RuntimeError(f"VM-HA disk {name} could not be classified") from error
-        metadata = getattr(disk, "metadata", None)
-        if (
-            not self._resource_id(disk)
-            or str(getattr(metadata, "name", "") or "") != name
-            or str(getattr(metadata, "parent_id", "") or "") != self.project_id
-        ):
-            raise RuntimeError(f"VM-HA disk {name} returned an inexact identity")
-        return disk
 
     def _require_retained_allocation(
         self,
-        allocation_client: t.Any,
+        cloud: CloudServices,
         allocation_id: str,
         *,
         require_detached: bool,
         expected_owner: AllocationOwner | None = None,
-    ) -> t.Any:
+    ) -> ObservedAllocation:
         """Reread one exact retained allocation without name-based adoption."""
 
         if require_detached and expected_owner is not None:
             raise ValueError("VM-HA retained allocation owner requirement is ambiguous")
 
-        from nebius.api.nebius.vpc.v1 import GetAllocationRequest  # type: ignore
-
         try:
-            allocation = allocation_client.get(
-                GetAllocationRequest(id=allocation_id),
-                **vm_ha_request_kwargs(),
-            ).wait()
+            allocation = cloud.vpc.get_allocation(
+                allocation_id=allocation_id, policy=VM_HA_EXACT_READ
+            )
+        except NebiusIdentityError:
+            raise RuntimeError("VM-HA retained allocation identity changed") from None
         except Exception as error:
             raise RuntimeError(
                 "VM-HA retained allocation disappeared during passive replacement"
             ) from error
-        if self._resource_id(allocation) != allocation_id:
-            raise RuntimeError("VM-HA retained allocation identity changed")
-        parent_id = str(getattr(getattr(allocation, "metadata", None), "parent_id", "") or "")
-        if parent_id and parent_id != (self.project_id or ""):
+        if allocation.parent_id and allocation.parent_id != (self.project_id or ""):
             raise RuntimeError("VM-HA retained allocation parent project changed")
         if expected_owner is not None:
             from .vm_ha_cloud import allocation_observation
@@ -1421,39 +1463,19 @@ class VMManager:
         client = self._get_client()
         if client is None:
             raise RuntimeError("Nebius SDK client is unavailable for VM-HA fencing")
-        from nebius.api.nebius.compute.v1 import (  # type: ignore
-            InstanceServiceClient,
-            StopInstanceRequest,
-        )
 
-        operation = (
-            InstanceServiceClient(client)
-            .stop(
-                StopInstanceRequest(id=instance_id),
-                **vm_ha_request_kwargs(operation_id),
-            )
-            .wait()
+        operation = client.operations.submit(
+            compute_requests.stop_instance(instance_id),
+            **vm_ha_request_kwargs(operation_id),
         )
         self._sync_vm_ha_operation(operation)
 
-    def get_ha_allocation(self, allocation_id: str) -> t.Any:
+    def get_ha_allocation(self, allocation_id: str) -> ObservedAllocation:
         """Read one allocation without converting access failure into absence."""
         client = self._get_client()
         if client is None:
             raise RuntimeError("Nebius SDK client is unavailable for VM-HA fencing")
-        from nebius.api.nebius.vpc.v1 import (  # type: ignore
-            AllocationServiceClient,
-            GetAllocationRequest,
-        )
-
-        return (
-            AllocationServiceClient(client)
-            .get(
-                GetAllocationRequest(id=allocation_id),
-                **vm_ha_request_kwargs(),
-            )
-            .wait()
-        )
+        return client.vpc.get_allocation(allocation_id=allocation_id, policy=VM_HA_EXACT_READ)
 
     def set_ha_private_alias(
         self,
@@ -1467,37 +1489,19 @@ class VMManager:
         client = self._get_client()
         if client is None:
             raise RuntimeError("Nebius SDK client is unavailable for VM-HA fencing")
-        from nebius.api.nebius.compute.v1 import (  # type: ignore
-            InstanceServiceClient,
-            IPAlias,
-            UpdateInstanceRequest,
-        )
 
-        from .vm_ha_cloud import (
-            clone_nebius_sdk_message,
-            network_interface_alias_allocation_ids,
-        )
+        from .vm_ha_cloud import network_interface_alias_allocation_ids
 
-        instance = self.get_ha_instance(instance_id)
-        original_spec = getattr(instance, "spec", None)
-        original_metadata = getattr(instance, "metadata", None)
-        if original_spec is None or original_metadata is None:
-            raise RuntimeError(f"Compute instance {instance_id} has no mutable spec metadata")
-        # Nebius SDK response messages are not deepcopy-safe: deserialized
-        # metadata and repeated NIC fields are cleared by deepcopy.
-        spec = clone_nebius_sdk_message(original_spec)
-        metadata = clone_nebius_sdk_message(original_metadata)
-        resource_version = str(getattr(metadata, "resource_version", "") or "")
-        if not resource_version.isdecimal() or int(resource_version) <= 0:
+        instance = self.get_ha_instance(instance_id, retain_source=True)
+        if instance.resource_version <= 0:
             raise RuntimeError(
                 f"Compute instance {instance_id} has no positive resource-version precondition"
             )
 
-        interfaces = list(getattr(spec, "network_interfaces", []) or [])
         matching = [
-            (index, interface)
-            for index, interface in enumerate(interfaces)
-            if str(getattr(interface, "name", "")) == network_interface_name
+            interface
+            for interface in instance.interfaces
+            if interface.name == network_interface_name
         ]
         if len(matching) != 1:
             raise RuntimeError(
@@ -1505,34 +1509,23 @@ class VMManager:
                 f"{network_interface_name}; found {len(matching)}"
             )
 
-        index, interface = matching[0]
         current_ids = network_interface_alias_allocation_ids(
-            interface,
+            matching[0],
             description=f"Compute instance {instance_id} NIC {network_interface_name}",
         )
         if (allocation_id in current_ids) is present:
             return
 
-        updated_interface = clone_nebius_sdk_message(interface)
         desired_ids = (
             (*current_ids, allocation_id)
             if present
             else tuple(current_id for current_id in current_ids if current_id != allocation_id)
         )
-        updated_interface.aliases = [
-            IPAlias(allocation_id=current_id) for current_id in desired_ids
-        ]
-        interfaces[index] = updated_interface
-        spec.network_interfaces = interfaces
-        operation = (
-            InstanceServiceClient(client)
-            .update(
-                UpdateInstanceRequest(metadata=metadata, spec=spec),
-                **vm_ha_request_kwargs(operation_id),
-            )
-            .wait()
+        operation = client.operations.submit(
+            compute_requests.set_interface_aliases(instance, network_interface_name, desired_ids),
+            **vm_ha_request_kwargs(operation_id),
         )
-        self._sync_vm_ha_operation(operation)
+        self._sync_vm_ha_operation(operation, target_id=instance_id)
 
     def vm_ha_cloud_adapter(
         self,
@@ -1720,8 +1713,10 @@ class VMManager:
 
     def _build_vm_ha_runtime_binding(
         self,
-        client: t.Any,
+        client: CloudServices,
         spec: GatewayGroupSpec,
+        *,
+        rolling_owner: VMHALifecycleMember | None = None,
     ) -> VMHARuntimeBinding:
         vm_ha = spec.vm_ha
         allocation_id = self._vm_ha_shared_allocation_id
@@ -1754,25 +1749,21 @@ class VMManager:
             compute_id = self._resource_id(instance)
             if not compute_id:
                 raise RuntimeError(f"VM-HA Compute identity unavailable for {instance_name}")
-            interfaces = list(
-                getattr(getattr(instance, "spec", None), "network_interfaces", []) or []
-            )
-            if len(interfaces) != 1 or not getattr(interfaces[0], "name", None):
+            interfaces = instance.interfaces
+            if len(interfaces) != 1 or not interfaces[0].name:
                 raise RuntimeError(f"VM-HA {instance_name} must have one authoritative NIC")
-            interface_name = str(interfaces[0].name)
+            interface_name = interfaces[0].name
             alias_allocation_ids = network_interface_alias_allocation_ids(
                 interfaces[0],
                 description=f"VM-HA {instance_name} NIC {interface_name}",
             )
             if allocation_id in alias_allocation_ids:
                 alias_owners.append(AllocationOwner(compute_id, interface_name))
-            status_interfaces = list(
-                getattr(getattr(instance, "status", None), "network_interfaces", []) or []
-            )
+            status_interfaces = instance.interface_status
             if len(status_interfaces) != 1:
                 raise RuntimeError(f"VM-HA {instance_name} has ambiguous runtime NIC state")
-            address = getattr(getattr(status_interfaces[0], "ip_address", None), "address", None)
-            endpoint_address = self._normalize_ip_value(str(address)) if address else None
+            address = status_interfaces[0].address
+            endpoint_address = self._normalize_ip_value(address) if address else None
             if not endpoint_address:
                 raise RuntimeError(f"VM-HA {instance_name} has no authoritative peer endpoint")
             nodes.append(
@@ -1800,7 +1791,12 @@ class VMManager:
             active.compute_id,
             active.network_interface_name,
         )
-        if allocation_owner != configured_active_owner and (
+        if rolling_owner is not None:
+            if allocation_owner != AllocationOwner(
+                rolling_owner.compute_id, rolling_owner.network_interface_name
+            ):
+                raise RuntimeError("VM-HA rolling owner changed during runtime binding")
+        elif allocation_owner != configured_active_owner and (
             allocation_owner is None
             or not self._is_retained_vm_ha_owner(allocation_id, allocation_owner)
         ):
@@ -1834,14 +1830,70 @@ class VMManager:
         )
 
     @staticmethod
-    def _instance_boot_disk_id(instance: t.Any) -> str:
-        boot_disk = getattr(getattr(instance, "spec", None), "boot_disk", None)
-        existing = getattr(boot_disk, "existing_disk", None)
-        return str(getattr(existing, "id", None) or getattr(boot_disk, "disk_id", None) or "")
+    def _instance_boot_disk_id(instance: ObservedInstance) -> str:
+        return instance.boot_disk_id
 
     @staticmethod
-    def _metadata_revision(resource: t.Any) -> str:
-        return str(getattr(getattr(resource, "metadata", None), "resource_version", "") or "")
+    def _metadata_revision(resource: Observed | None) -> str:
+        return "" if resource is None else str(resource.resource_version or "")
+
+    @staticmethod
+    def _public_allocation_id(interface: NetworkInterface) -> str:
+        return interface.public.allocation_id if interface.public is not None else ""
+
+    @staticmethod
+    def _shared_allocation_approval(
+        allocation_id: str, allocation: ObservedAllocation
+    ) -> dict[str, object]:
+        """The secret-free approval fields of the observed shared allocation."""
+        owner = allocation_observation(allocation_id, allocation).owner
+        return {
+            "allocation_id": allocation_id,
+            "parent_id": allocation.parent_id,
+            "private_subnet_id": allocation.requested_subnet_id if allocation.private else "",
+            "public_shape_present": allocation.public,
+            "resource_revision": VMManager._metadata_revision(allocation),
+            "owner": (
+                None
+                if owner is None
+                else {
+                    "compute_id": owner.instance_id,
+                    "network_interface_name": owner.network_interface_name,
+                }
+            ),
+        }
+
+    @staticmethod
+    def _approval_member(name: str, instance: ObservedInstance, public_ip: str) -> dict:
+        """The secret-free approval fields of one observed HA member."""
+        from .vm_ha_cloud import network_interface_alias_allocation_ids
+
+        if len(instance.interfaces) != 1:
+            raise RuntimeError(f"VM-HA approval found ambiguous NICs on {name}")
+        interface = instance.interfaces[0]
+        nic_name = interface.name
+        if not nic_name:
+            raise RuntimeError(f"VM-HA approval found an unnamed NIC on {name}")
+        return {
+            "aliases": list(
+                network_interface_alias_allocation_ids(
+                    interface,
+                    description=f"VM-HA approval {name} NIC {nic_name}",
+                )
+            ),
+            "boot_disk_id": instance.boot_disk_id,
+            "compute_id": VMManager._resource_id(instance),
+            "compute_revision": VMManager._metadata_revision(instance),
+            "instance_name": name,
+            "network_interface_name": nic_name,
+            "parent_id": instance.parent_id,
+            "primary_allocation_id": interface.primary_allocation_id,
+            "public_allocation_id": VMManager._public_allocation_id(interface),
+            "public_ip": public_ip,
+            "subnet_id": interface.subnet_id,
+            "state": instance_cloud_state(instance).value,
+            "present": True,
+        }
 
     def observe_vm_ha_migration_state(
         self,
@@ -1854,11 +1906,10 @@ class VMManager:
 
         if spec.vm_ha is None or not self.project_id:
             raise RuntimeError("VM-HA approval observation requires exact HA intent")
-        client = self._build_sdk_client(spec.region)
+        client = self._get_client()
         if client is None:
             raise RuntimeError("VM-HA approval observation requires the Nebius SDK")
         existing = self._discover_vm_ha_members(client, spec)
-        from .vm_ha_cloud import allocation_observation, network_interface_alias_allocation_ids
 
         members: list[dict[str, object]] = []
         for member in sorted(spec.vm_ha.members, key=lambda item: item.instance_index):
@@ -1868,52 +1919,10 @@ class VMManager:
                 members.append({"instance_name": name, "present": False})
                 continue
             instance, public_ip = observed
-            metadata = getattr(instance, "metadata", None)
-            interfaces = list(
-                getattr(getattr(instance, "spec", None), "network_interfaces", []) or []
-            )
-            if len(interfaces) != 1:
-                raise RuntimeError(f"VM-HA approval found ambiguous NICs on {name}")
-            interface = interfaces[0]
-            nic_name = str(getattr(interface, "name", "") or "")
-            if not nic_name:
-                raise RuntimeError(f"VM-HA approval found an unnamed NIC on {name}")
-            members.append(
-                {
-                    "aliases": list(
-                        network_interface_alias_allocation_ids(
-                            interface,
-                            description=f"VM-HA approval {name} NIC {nic_name}",
-                        )
-                    ),
-                    "boot_disk_id": self._instance_boot_disk_id(instance),
-                    "compute_id": self._resource_id(instance),
-                    "compute_revision": self._metadata_revision(instance),
-                    "instance_name": name,
-                    "network_interface_name": nic_name,
-                    "parent_id": str(getattr(metadata, "parent_id", "") or ""),
-                    "primary_allocation_id": str(
-                        getattr(getattr(interface, "ip_address", None), "allocation_id", "") or ""
-                    ),
-                    "public_allocation_id": str(
-                        getattr(
-                            getattr(interface, "public_ip_address", None),
-                            "allocation_id",
-                            "",
-                        )
-                        or ""
-                    ),
-                    "public_ip": public_ip,
-                    "subnet_id": str(getattr(interface, "subnet_id", "") or ""),
-                    "state": instance_cloud_state(instance).value,
-                    "present": True,
-                }
-            )
+            members.append(self._approval_member(name, instance, public_ip))
 
         allocation_name = f"{spec.name}-{spec.vm_ha.cluster_id}-shared-private-ip"
-        allocation = self._find_ha_allocation_by_name(
-            self._resolve_client_apis(client)[3], allocation_name
-        )
+        allocation = self._find_ha_allocation_by_name(self._optional_cloud(client), allocation_name)
         shared: dict[str, object] = {
             "allocation_name": allocation_name,
             "present": allocation is not None,
@@ -1922,28 +1931,7 @@ class VMManager:
             allocation_id = self._resource_id(allocation)
             if not allocation_id:
                 raise RuntimeError("VM-HA approval allocation has no identity")
-            metadata = getattr(allocation, "metadata", None)
-            allocation_spec = getattr(allocation, "spec", None)
-            private = getattr(allocation_spec, "ipv4_private", None)
-            public_present = _protobuf_field_present(allocation_spec, "ipv4_public")
-            owner = allocation_observation(allocation_id, allocation).owner
-            shared.update(
-                {
-                    "allocation_id": allocation_id,
-                    "parent_id": str(getattr(metadata, "parent_id", "") or ""),
-                    "private_subnet_id": str(getattr(private, "subnet_id", "") or ""),
-                    "public_shape_present": public_present,
-                    "resource_revision": self._metadata_revision(allocation),
-                    "owner": (
-                        None
-                        if owner is None
-                        else {
-                            "compute_id": owner.instance_id,
-                            "network_interface_name": owner.network_interface_name,
-                        }
-                    ),
-                }
-            )
+            shared.update(self._shared_allocation_approval(allocation_id, allocation))
 
         from .ha_enforced_inventory import observe as observe_enforced_tables
 
@@ -1961,7 +1949,7 @@ class VMManager:
         from ..apply_approval import digest as route_snapshot_digest
         from .ordinary_route_ownership import snapshot as route_snapshot
 
-        def route_row(route: t.Any, route_table_id: str) -> dict[str, object]:
+        def route_row(route: ObservedRoute, route_table_id: str) -> dict[str, object]:
             prefix = RouteManager._route_destination_network(route)
             labels = backend._route_labels(route)
             return {
@@ -2032,7 +2020,7 @@ class VMManager:
 
         if spec.vm_ha is None:
             raise RuntimeError("VM-HA lifecycle binding requires explicit HA")
-        client = self._build_sdk_client(spec.region)
+        client = self._get_client()
         if client is None:
             raise RuntimeError("VM-HA lifecycle binding requires the Nebius SDK")
         from .vm_ha_cloud import network_interface_alias_allocation_ids
@@ -2041,9 +2029,7 @@ class VMManager:
         for member in sorted(spec.vm_ha.members, key=lambda item: item.instance_index):
             name = f"{spec.name}-{member.instance_index}"
             instance = self._get_ha_instance_by_name(client, name)
-            interfaces = list(
-                getattr(getattr(instance, "spec", None), "network_interfaces", []) or []
-            )
+            interfaces = instance.interfaces
             if len(interfaces) != 1:
                 raise RuntimeError(f"VM-HA lifecycle found ambiguous NICs on {name}")
             interface = interfaces[0]
@@ -2054,22 +2040,13 @@ class VMManager:
                     node_id=member.node_id,
                     role=member.role.value,
                     compute_id=self._resource_id(instance) or "",
-                    network_interface_name=str(getattr(interface, "name", "") or ""),
+                    network_interface_name=interface.name,
                     public_ip=str(public_targets.get(name, "") or ""),
                     compute_revision=self._metadata_revision(instance),
                     disk_id=self._instance_boot_disk_id(instance),
-                    network_interface_subnet_id=str(getattr(interface, "subnet_id", "") or ""),
-                    primary_allocation_id=str(
-                        getattr(getattr(interface, "ip_address", None), "allocation_id", "") or ""
-                    ),
-                    public_allocation_id=str(
-                        getattr(
-                            getattr(interface, "public_ip_address", None),
-                            "allocation_id",
-                            "",
-                        )
-                        or ""
-                    ),
+                    network_interface_subnet_id=interface.subnet_id,
+                    primary_allocation_id=interface.primary_allocation_id,
+                    public_allocation_id=self._public_allocation_id(interface),
                     alias_allocation_ids=network_interface_alias_allocation_ids(
                         interface,
                         description=f"VM-HA lifecycle {name}",
@@ -2105,14 +2082,12 @@ class VMManager:
 
     def _vm_ha_enforced_source_bindings(
         self,
-        client: t.Any,
+        client: CloudServices,
         spec: GatewayGroupSpec,
         route_targets: t.Iterable[VMHARouteTarget],
     ) -> dict[str, tuple[str, ...]]:
         """Bind enforced sources to subnets: the gateway project's, and the
         targeted (selected) workload subnets of other projects (REQ-048)."""
-        from nebius.api.nebius.vpc.v1 import Subnet
-
         from ..enforced_routing import Policy, prefixes, resolve_sources
         from .route_manager import RouteManager
 
@@ -2134,11 +2109,10 @@ class VMManager:
         )
         if not policies:
             return {}
-        _, network_id, _, _ = self._resolve_gateway_network(client, spec)
+        _, network_id, _ = self._resolve_gateway_network(client, spec)
         scope = Scope(self.project_id or "")
         try:
-            raw_subnets: tuple[t.Any, ...] | None = list_subnets_on(
-                client,
+            raw_subnets = client.vpc.list_subnets_on(
                 network_id=network_id,
                 policy=ReadPolicy(request_kwargs=vm_ha_request_kwargs),
                 list_context="Enforced route sources",
@@ -2146,37 +2120,32 @@ class VMManager:
         except NebiusIdentityError:
             # A subnet listed on another network.
             raw_subnets = None
-        subnets = t.cast(tuple[Subnet, ...], raw_subnets or ())
+        subnets = raw_subnets or ()
         gateway_name = str(self._gateway_subnet_settings(spec)["name"])
-        gateway_ids = [
-            str(s.metadata.id) for s in subnets if scope.owns(s) and s.metadata.name == gateway_name
-        ]
+        gateway_ids = [s.id for s in subnets if scope.owns(s) and s.name == gateway_name]
         if raw_subnets is None or len(gateway_ids) != 1:
             raise RuntimeError(
                 "Enforced routing subnet inventory lacks exact project and gateway identity"
             )
         targeted = {target.workload_subnet_id for target in route_targets}
-        verify_workload_tenants(
-            client,
+        client.vpc.verify_workload_tenants(
             self.project_id or "",
-            (s for s in subnets if s.metadata.id in targeted),
+            (s for s in subnets if s.id in targeted),
             policy=ReadPolicy(request_kwargs=vm_ha_request_kwargs),
         )
         manager = RouteManager(project_id=self.project_id)
-        return resolve_sources(
-            policies,
-            {
-                str(s.metadata.id): tuple(str(p) for p in manager._effective_subnet_cidrs(s))
-                for s in subnets
-                if (scope.owns(s) or str(s.metadata.id) in targeted)
-                and not s.spec.ipv4_private_pools.use_network_pools
-            },
-            gateway_subnet_id=gateway_ids[0],
-        )
+        candidates: dict[str, tuple[str, ...]] = {}
+        for s in subnets:
+            if (scope.owns(s) or s.id in targeted) and not s.private_pools.use_network_pools:
+                cidrs = []
+                for p in manager._effective_subnet_cidrs(s):
+                    cidrs.append(str(p))
+                candidates[s.id] = tuple(cidrs)
+        return resolve_sources(policies, candidates, gateway_subnet_id=gateway_ids[0])
 
     def _resolve_vm_ha_route_targets(
         self,
-        client: t.Any,
+        client: CloudServices,
         spec: GatewayGroupSpec,
         local_prefixes: list[str] | None,
     ) -> tuple[VMHARouteTarget, ...]:
@@ -2184,7 +2153,7 @@ class VMManager:
             raise RuntimeError("VM-HA route targets require an exact project ID")
         if not local_prefixes:
             raise RuntimeError("VM-HA route targets require gateway.local_prefixes")
-        _, network_id, _, _ = self._resolve_gateway_network(client, spec)
+        _, network_id, _ = self._resolve_gateway_network(client, spec)
         from .route_manager import RouteManager
 
         route_manager = RouteManager(project_id=self.project_id)
@@ -2196,8 +2165,7 @@ class VMManager:
             # route table, and verify_target proves the subnet from that
             # table's subnet list without reading the subnet.
             try:
-                subnets = list_subnets_on(
-                    client,
+                subnets = client.vpc.list_subnets_on(
                     network_id=network_id,
                     policy=policy,
                     list_context="VM HA route subnet",
@@ -2218,10 +2186,9 @@ class VMManager:
             )
 
             selected = {target.workload_subnet_id for target in targets}
-            verify_workload_tenants(
-                client,
+            client.vpc.verify_workload_tenants(
                 self.project_id or "",
-                (s for s in subnets if s.metadata.id in selected),
+                (s for s in subnets if s.id in selected),
                 policy=policy,
             )
             return targets
@@ -2231,7 +2198,9 @@ class VMManager:
             raise RuntimeError("VM-HA route target membership changed during binding")
         return first
 
-    def _prepare_initial_enforced_tables(self, client: t.Any) -> tuple[VMHARouteTarget, ...] | None:
+    def _prepare_initial_enforced_tables(
+        self, client: CloudServices
+    ) -> tuple[VMHARouteTarget, ...] | None:
         """Prepare unattached receipt-bound targets for the first staged generation.
 
         Runtime writers cannot use them until the normal activation barrier has
@@ -2276,7 +2245,7 @@ class VMManager:
 
         expected = AllocationOwner(active_compute_id, active_network_interface_name)
         effect = "attach-shared-allocation-active"
-        operation_id = self._begin_vm_ha_effect(effect)
+        operation_id = self._begin_vm_ha_effect(effect, target_id=active_compute_id)
         observed = allocation_observation(
             allocation_id,
             self.get_ha_allocation(allocation_id),
@@ -2291,7 +2260,9 @@ class VMManager:
             )
             return
         if observed is not None:
-            if self._is_retained_vm_ha_owner(allocation_id, observed):
+            if not self._vm_ha_effect_has_accepted_operation(
+                effect
+            ) and self._is_retained_vm_ha_owner(allocation_id, observed):
                 self._complete_vm_ha_effect(
                     effect,
                     resource_updates={
@@ -2303,7 +2274,7 @@ class VMManager:
             raise RuntimeError(
                 "VM-HA shared allocation is already attached outside configured active"
             )
-        if effect in self._vm_ha_accepted_resource_ids:
+        if self._vm_ha_effect_has_accepted_operation(effect):
             raise RuntimeError("VM-HA accepted attachment is not visible on the active member")
         self.set_ha_private_alias(
             active_compute_id,
@@ -2372,7 +2343,6 @@ class VMManager:
         """
         print(f"[VMManager] Checking changes for {spec.instance_count} instance(s)...")
 
-        # Setup SDK client (reuse logic from ensure_group)
         client = self._get_client()
         if client is None:
             print("[VMManager] Cannot check changes: SDK not available")
@@ -2405,20 +2375,19 @@ class VMManager:
                 raise DeploymentPrerequisite("attached-boot-disk-unavailable")
 
             # Extract actual spec from live resources
-            from nebius.api.nebius.compute.v1 import GetImageRequest, ImageServiceClient
-
-            actual_image_id = str(
-                getattr(getattr(disk_obj, "status", None), "source_image_id", "") or ""
-            )
+            actual_image_id = disk_obj.source_image_id
             if not actual_image_id:
                 raise RuntimeError("Attached disk source-image authority is unavailable")
-            image = ImageServiceClient(client).get(GetImageRequest(id=actual_image_id)).wait()
-            if self._resource_id(image) != actual_image_id:
-                raise RuntimeError("Attached disk source-image identity changed")
+            try:
+                image = client.compute.get_image(
+                    image_id=actual_image_id, policy=WORKSTATION_EXACT_READ
+                )
+            except NebiusIdentityError:
+                raise RuntimeError("Attached disk source-image identity changed") from None
             actual_spec = VMSpec.from_live_vm(
                 vm_obj,
                 disk_obj,
-                image_family=str(getattr(getattr(image, "spec", None), "image_family", "") or ""),
+                image_family=image.image_family,
             )
 
             # Compare
@@ -2427,63 +2396,46 @@ class VMManager:
 
         return results
 
-    def _get_client(self) -> t.Any | None:
-        """Get Nebius SDK client (extracted from ensure_group for reuse)."""
-        return self._build_sdk_client(self.region or self.region_id or "")
-
-    def _get_vm_by_name(self, client: t.Any, name: str) -> t.Any | None:
+    def _get_vm_by_name(
+        self, client: CloudServices, name: str, *, include_user_data: bool = False
+    ) -> ObservedInstance | None:
         """Get one exact VM by name, treating only typed NOT_FOUND as absence."""
         if not self.project_id:
             raise RuntimeError("Gateway VM lookup requires an exact project ID")
         from .replacement_binding import admit, admit_absence
 
         try:
-            from nebius.api.nebius.common.v1 import GetByNameRequest  # type: ignore
-            from nebius.api.nebius.compute.v1 import InstanceServiceClient  # type: ignore
-
-            isc = InstanceServiceClient(client)
-            vm = isc.get_by_name(GetByNameRequest(parent_id=self.project_id, name=name)).wait()
+            vm = client.compute.get_instance_by_name(
+                project_id=self.project_id,
+                name=name,
+                policy=WORKSTATION_EXACT_READ,
+                include_user_data=include_user_data,
+            )
+        except NebiusIdentityError:
+            raise RuntimeError(f"Gateway VM {name!r} returned an inexact identity") from None
         except Exception as error:
-            if nebius_request_error_code_is(error, "NOT_FOUND"):
-                admit_absence(client, self.project_id, name)
-                return None
             raise RuntimeError(f"Gateway VM {name!r} could not be classified") from error
-        metadata = getattr(vm, "metadata", None)
-        if (
-            not self._resource_id(vm)
-            or str(getattr(metadata, "name", "") or "") != name
-            or str(getattr(metadata, "parent_id", "") or "") != self.project_id
-        ):
-            raise RuntimeError(f"Gateway VM {name!r} returned an inexact identity")
+        if vm is None:
+            admit_absence(client, self.project_id, name)
+            return None
         admit(vm, name)
         return vm
 
-    def _get_disk_by_id(self, client: t.Any, disk_id: str) -> t.Any | None:
+    def _get_disk_by_id(self, client: CloudServices, disk_id: str) -> ObservedDisk | None:
         """Resolve the attached disk, treating only typed NOT_FOUND as absence."""
         if not self.project_id:
             raise RuntimeError("Boot disk lookup requires an exact project ID")
         if not disk_id:
             raise ValueError("Boot disk lookup requires an exact ID")
         try:
-            from nebius.api.nebius.compute.v1 import (  # type: ignore
-                DiskServiceClient,
-                GetDiskRequest,
-            )
-
-            disk = (
-                DiskServiceClient(client)
-                .get(GetDiskRequest(id=disk_id), **vm_ha_request_kwargs())
-                .wait()
-            )
+            disk = client.compute.get_disk(disk_id=disk_id, policy=VM_HA_EXACT_READ)
+        except NebiusIdentityError:
+            raise RuntimeError("Boot disk returned an inexact identity") from None
         except Exception as error:
-            if nebius_request_error_code_is(error, "NOT_FOUND"):
+            if failure_kind(error) is FailureKind.NOT_FOUND:
                 return None
             raise RuntimeError("Boot disk identity could not be classified") from error
-        metadata = getattr(disk, "metadata", None)
-        if (
-            self._resource_id(disk) != disk_id
-            or str(getattr(metadata, "parent_id", "") or "") != self.project_id
-        ):
+        if not Scope(self.project_id).owns(disk):
             raise RuntimeError("Boot disk returned an inexact identity")
         return disk
 
@@ -2506,63 +2458,71 @@ class VMManager:
         return f"{subnet_name}-routing-table"[:63]
 
     @staticmethod
-    def _extract_explicit_subnet_networks(subnet_obj: t.Any) -> list[ipaddress.IPv4Network]:
-        subnet_spec = getattr(subnet_obj, "spec", None)
-        ipv4_private_pools = getattr(subnet_spec, "ipv4_private_pools", None)
-        if not ipv4_private_pools or getattr(ipv4_private_pools, "use_network_pools", False):
+    def _extract_explicit_subnet_networks(
+        subnet_obj: ObservedSubnet,
+    ) -> list[ipaddress.IPv4Network]:
+        pools = subnet_obj.private_pools
+        if pools.use_network_pools:
             return []
 
         networks: list[ipaddress.IPv4Network] = []
-        for pool in getattr(ipv4_private_pools, "pools", []) or []:
-            for cidr_obj in getattr(pool, "cidrs", []) or []:
-                cidr = getattr(cidr_obj, "cidr", None)
-                if not cidr:
+        for pool in pools.pools:
+            for block in pool:
+                if not block.cidr:
                     continue
-                network = _parse_ipv4_network(str(cidr))
+                network = _parse_ipv4_network(block.cidr)
                 if network is not None:
                     networks.append(network)
         return networks
 
+    @staticmethod
+    def _pool_networks(pool: ObservedPool) -> list[ipaddress.IPv4Network]:
+        return [
+            network
+            for block in pool.cidrs
+            if block.cidr and (network := _parse_ipv4_network(block.cidr)) is not None
+        ]
+
     def _get_network_private_pools(
-        self, client: t.Any, network_obj: t.Any
-    ) -> list[tuple[str, t.Any]]:
-        from nebius.api.nebius.vpc.v1 import GetPoolRequest, PoolServiceClient  # type: ignore
+        self, client: CloudServices, network_obj: ObservedNetwork
+    ) -> list[tuple[str, ObservedPool]]:
+        """Each referenced private pool, kept with its read for a same-read extension."""
+        return [
+            (
+                pool_id,
+                client.vpc.get_pool(
+                    pool_id=pool_id, policy=WORKSTATION_EXACT_READ, retain_source=True
+                ),
+            )
+            for pool_id in self._network_private_pool_ids(network_obj)
+            if pool_id
+        ]
 
-        net_spec = getattr(network_obj, "spec", None)
-        pool_refs = getattr(getattr(net_spec, "ipv4_private_pools", None), "pools", []) or []
-        pool_client = PoolServiceClient(client)  # type: ignore
-
-        pools: list[tuple[str, t.Any]] = []
-        for pool_ref in pool_refs:
-            pool_id = getattr(pool_ref, "pool_id", None) or getattr(pool_ref, "id", None)
-            if not pool_id:
-                continue
-            pool_id = str(pool_id)
-            pool_obj = pool_client.get(GetPoolRequest(id=pool_id)).wait()
-            pools.append((pool_id, pool_obj))
-        return pools
+    @staticmethod
+    def _network_private_pool_ids(network_obj: ObservedNetwork) -> tuple[str, ...]:
+        """Each private pool reference, preferring a legacy ``pool_id`` when defined."""
+        legacy = network_obj.legacy_private_pool_ids
+        if legacy is None:
+            return network_obj.private_pool_ids
+        return tuple(
+            older or current
+            for older, current in zip(legacy, network_obj.private_pool_ids, strict=True)
+        )
 
     def _ensure_network_pool_contains_cidr(
         self,
-        client: t.Any,
-        network_obj: t.Any,
+        client: CloudServices,
+        network_obj: ObservedNetwork,
         desired_network: ipaddress.IPv4Network,
         *,
         strict: bool = False,
     ) -> None:
-        from nebius.api.nebius.vpc.v1 import GetPoolRequest, PoolServiceClient
 
-        from .provisioning_network import extend_pool
+        from ..nebius.network_requests import extend_pool
 
         network_pools = self._get_network_private_pools(client, network_obj)
         for _, pool_obj in network_pools:
-            for pool_cidr_obj in getattr(getattr(pool_obj, "spec", None), "cidrs", []) or []:
-                pool_cidr = getattr(pool_cidr_obj, "cidr", None)
-                if not pool_cidr:
-                    continue
-                pool_network = _parse_ipv4_network(str(pool_cidr))
-                if pool_network is None:
-                    continue
+            for pool_network in self._pool_networks(pool_obj):
                 if desired_network.subnet_of(pool_network):
                     return
 
@@ -2575,40 +2535,35 @@ class VMManager:
             )
 
         pool_id, pool_obj = network_pools[0]
-        pool_client = PoolServiceClient(client)  # type: ignore
         if strict:
             try:
-                pool_obj = pool_client.get(GetPoolRequest(id=pool_id)).wait()
+                pool_obj = client.vpc.get_pool(
+                    pool_id=pool_id, policy=WORKSTATION_EXACT_READ, retain_source=True
+                )
             except Exception as error:
                 raise RuntimeError(
                     "Network private pool could not be reread before extension"
                 ) from error
-        pool_meta = getattr(pool_obj, "metadata", None)
-        pool_spec = getattr(pool_obj, "spec", None)
-        if not pool_meta or not pool_spec:
-            raise RuntimeError(f"Network private pool {pool_id} is missing metadata/spec.")
         if strict:
-            if self._resource_id(pool_obj) != pool_id:
+            if pool_obj.id != pool_id:
                 raise RuntimeError("Network private pool changed identity before extension")
-            if str(getattr(pool_meta, "parent_id", "") or "") != (self.project_id or ""):
+            if pool_obj.parent_id != (self.project_id or ""):
                 raise RuntimeError("Network private pool belongs to a different project")
-            if int(getattr(pool_meta, "resource_version", 0) or 0) < 1:
+            if pool_obj.resource_version < 1:
                 raise RuntimeError("Network private pool has no authoritative resource version")
 
-        preserved_cidrs = {
-            str(network)
-            for pool_cidr in getattr(pool_spec, "cidrs", []) or []
-            if (network := _parse_ipv4_network(str(getattr(pool_cidr, "cidr", "") or "")))
-            is not None
-        }
-        pool_name = getattr(pool_meta, "name", None) or pool_id
+        current_cidrs = self._pool_networks(pool_obj)
+        if strict and any(desired_network.subnet_of(network) for network in current_cidrs):
+            return
+        preserved_cidrs = {str(network) for network in current_cidrs}
+        pool_name = pool_obj.name or pool_id
         print(
             f"[VMManager] Extending network private pool '{pool_name}' with {desired_network} ..."
         )
 
-        update_operation = pool_client.update(
+        update_operation = client.operations.submit(
             extend_pool(pool_obj, self.project_id or "", str(desired_network))
-        ).wait()
+        )
         if not strict:
             return
         self._sync_preparation_operation(
@@ -2616,21 +2571,14 @@ class VMManager:
             action="Network private pool extension",
         )
         try:
-            verified_pool = pool_client.get(GetPoolRequest(id=pool_id)).wait()
+            verified_pool = client.vpc.get_pool(pool_id=pool_id, policy=WORKSTATION_EXACT_READ)
         except Exception as error:
             raise RuntimeError("Extended network private pool could not be reread") from error
-        if self._resource_id(verified_pool) != pool_id:
+        if verified_pool.id != pool_id:
             raise RuntimeError("Extended network private pool changed identity")
-        verified_meta = getattr(verified_pool, "metadata", None)
-        if str(getattr(verified_meta, "parent_id", "") or "") != (self.project_id or ""):
+        if verified_pool.parent_id != (self.project_id or ""):
             raise RuntimeError("Extended network private pool belongs to a different project")
-        verified_spec = getattr(verified_pool, "spec", None)
-        verified_cidrs = {
-            str(network)
-            for pool_cidr in getattr(verified_spec, "cidrs", []) or []
-            if (network := _parse_ipv4_network(str(getattr(pool_cidr, "cidr", "") or "")))
-            is not None
-        }
+        verified_cidrs = {str(network) for network in self._pool_networks(verified_pool)}
         required_cidrs = preserved_cidrs | {str(desired_network)}
         if not required_cidrs.issubset(verified_cidrs):
             raise RuntimeError(
@@ -2681,33 +2629,8 @@ class VMManager:
             if vm_obj is None:
                 return None
 
-            # Try to get public IP from status.network_interfaces first (actual assigned IP)
-            status = getattr(vm_obj, "status", None)
-            if status is not None:
-                network_interfaces = getattr(status, "network_interfaces", [])
-                if network_interfaces:
-                    first_nic = network_interfaces[0]
-                    pub_ip_addr = getattr(first_nic, "public_ip_address", None)
-                    if pub_ip_addr is not None:
-                        address = getattr(pub_ip_addr, "address", None)
-                        if address:
-                            # Strip CIDR suffix if present (e.g., "66.201.7.110/32" -> "66.201.7.110")
-                            ip_str = str(address).split("/")[0]
-                            return ip_str
-
-            # Fallback: check spec.network_interfaces (configured IP)
-            spec = getattr(vm_obj, "spec", None)
-            if spec is not None:
-                network_interfaces = getattr(spec, "network_interfaces", [])
-                if network_interfaces:
-                    first_nic = network_interfaces[0]
-                    pub_ip_addr = getattr(first_nic, "public_ip_address", None)
-                    if pub_ip_addr is not None:
-                        address = getattr(pub_ip_addr, "address", None)
-                        if address:
-                            # Strip CIDR suffix if present
-                            ip_str = str(address).split("/")[0]
-                            return ip_str
+            # The attached status address wins; the spec fallback is historical.
+            return self._vm_public_ip_from_object(vm_obj)
         except ReplacementPending:
             raise
         except Exception:
@@ -2728,17 +2651,8 @@ class VMManager:
             if client is None:
                 return None
 
-            from nebius.api.nebius.vpc.v1 import (
-                AllocationServiceClient,  # type: ignore
-                GetAllocationRequest,  # type: ignore
-            )
-
-            asc = AllocationServiceClient(client)
-            alloc = asc.get(GetAllocationRequest(id=allocation_id)).wait()
-
-            if self._resource_id(alloc) == allocation_id and getattr(
-                alloc.spec, "ipv4_public", None
-            ):
+            alloc = client.vpc.get_allocation(allocation_id=allocation_id)
+            if alloc.id == allocation_id and alloc.public:
                 return self._allocation_ip_from_obj(alloc)
         except Exception:
             pass
@@ -2840,17 +2754,9 @@ class VMManager:
                 return allocations
 
             # Extract allocation IDs from network interfaces
-            spec = getattr(vm_obj, "spec", None)
-            if spec is None:
-                return allocations
-
-            network_interfaces = getattr(spec, "network_interfaces", [])
-            for idx, nic in enumerate(network_interfaces):
-                pub_ip_addr = getattr(nic, "public_ip_address", None)
-                if pub_ip_addr:
-                    alloc_id = getattr(pub_ip_addr, "allocation_id", None)
-                    if alloc_id:
-                        allocations.append((idx, str(alloc_id)))
+            for idx, nic in enumerate(vm_obj.interfaces):
+                if nic.public is not None and nic.public.allocation_id:
+                    allocations.append((idx, nic.public.allocation_id))
         except Exception:
             pass
         return allocations
@@ -3040,28 +2946,14 @@ class VMManager:
 
         return result
 
-    @staticmethod
-    def _resolve_service_handle(obj: t.Any, name: str) -> t.Any:
-        if obj is None:
-            return None
-        attr = getattr(obj, name, None)
-        if attr is None:
-            return None
-        try:
-            return attr() if callable(attr) else attr
-        except Exception:
-            return attr
-
-    def _build_sdk_client(self, region: str) -> t.Any | None:
-        del region
+    def _get_client(self) -> NebiusClient | None:
         if self._closed:
             raise RuntimeError("VMManager is closed")
-        if self._sdk_client is not _SDK_CLIENT_UNSET:
-            return self._sdk_client
+        if self._nebius_client is not None:
+            return self._nebius_client
         try:
-            client = build_operator_sdk_client(explicit_token=self.auth_token)
-            self._sdk_client = client
-            return client
+            self._nebius_client = NebiusClient.open(CliProfile(explicit_token=self.auth_token))
+            return self._nebius_client
         except Exception as e:
             print(
                 "[VMManager] Nebius SDK not available; install with 'pip install nebius'. "
@@ -3069,49 +2961,16 @@ class VMManager:
             )
             return None
 
-    def _resolve_client_apis(self, client: t.Any) -> tuple[t.Any, t.Any, t.Any, t.Any]:
-        compute = self._resolve_service_handle(client, "compute") or self._resolve_service_handle(
-            getattr(client, "cloud", None),
-            "compute",
-        )
-        vpc = (
-            self._resolve_service_handle(client, "vpc")
-            or self._resolve_service_handle(getattr(client, "network", None), "vpc")
-            or self._resolve_service_handle(getattr(client, "cloud", None), "vpc")
-        )
+    @staticmethod
+    def _optional_cloud(client: CloudServices | None) -> CloudServices | None:
+        """Check availability without submitting an allocation request."""
+        if client is None:
+            return None
+        return client if client.vpc.has_allocation_service() else None
 
-        instance_api = None
-        if compute is not None:
-            for name in ("instance", "instances", "vm", "virtual_machine"):
-                instance_api = getattr(compute, name, None)
-                if instance_api is not None:
-                    break
-
-        disk_api = None
-        if compute is not None:
-            for name in ("disk", "disks", "storage_disk"):
-                disk_api = getattr(compute, name, None)
-                if disk_api is not None:
-                    break
-
-        alloc_api = None
-        alloc_client = None
-        try:
-            from nebius.api.nebius.vpc.v1 import AllocationServiceClient  # type: ignore
-
-            alloc_client = AllocationServiceClient(client)  # type: ignore
-        except Exception:
-            alloc_client = None
-
-        if alloc_client is None and vpc is not None:
-            for name in ("allocation", "allocations", "public_ip", "public_ips"):
-                alloc_api = getattr(vpc, name, None)
-                if alloc_api is not None:
-                    break
-
-        return instance_api, disk_api, alloc_api, alloc_client
-
-    def _discover_existing_instances(self, client: t.Any, spec: GatewayGroupSpec) -> list[t.Any]:
+    def _discover_existing_instances(
+        self, client: CloudServices, spec: GatewayGroupSpec
+    ) -> list[t.Any]:
         existing: list[t.Any] = []
         for i in range(spec.instance_count):
             inst_name = f"{spec.name}-{i}"
@@ -3122,29 +2981,30 @@ class VMManager:
 
     def _get_vm_by_name_for_ordinary_ssh_preflight(
         self,
-        client: t.Any,
+        client: CloudServices,
         name: str,
-    ) -> t.Any | None:
+    ) -> ObservedInstance | None:
         if not self.project_id:
             raise RuntimeError("Gateway SSH discovery requires an exact project ID")
         from .replacement_binding import admit, admit_absence
 
         try:
-            from nebius.api.nebius.common.v1 import GetByNameRequest  # type: ignore
-            from nebius.api.nebius.compute.v1 import InstanceServiceClient  # type: ignore
-
-            response = (
-                InstanceServiceClient(client)
-                .get_by_name(GetByNameRequest(parent_id=self.project_id, name=name))
-                .wait()
+            # SSH identity discovery reads the private bootstrap: host-key
+            # recovery and provenance come from the Compute-persisted cloud-init.
+            response = client.compute.get_instance_by_name(
+                project_id=self.project_id,
+                name=name,
+                policy=WORKSTATION_EXACT_READ,
+                include_user_data=True,
             )
+        except NebiusIdentityError as error:
+            if error.response_missing:
+                raise RuntimeError(f"Gateway SSH discovery returned no result for {name}") from None
+            raise RuntimeError(f"Gateway VM {name} returned an inexact identity") from None
         except Exception as error:
-            if nebius_request_error_code_is(error, "NOT_FOUND"):
-                admit_absence(client, self.project_id, name)
-                return None
-            if nebius_request_error_code_is(
-                error, "UNAUTHENTICATED"
-            ) or error_chain_has_cli_authentication_failure(error):
+            if failure_kind(
+                error
+            ) is FailureKind.AUTHENTICATION or error_chain_has_cli_authentication_failure(error):
                 raise RuntimeError(
                     "Gateway cloud authentication failed during SSH trust discovery"
                 ) from error
@@ -3152,20 +3012,14 @@ class VMManager:
                 f"Gateway VM {name} could not be classified as existing or fresh"
             ) from error
         if response is None:
-            raise RuntimeError(f"Gateway SSH discovery returned no result for {name}")
-        metadata = getattr(response, "metadata", None)
-        if (
-            not self._resource_id(response)
-            or str(getattr(metadata, "name", "") or "") != name
-            or str(getattr(metadata, "parent_id", "") or "") != self.project_id
-        ):
-            raise RuntimeError(f"Gateway VM {name} returned an inexact identity")
+            admit_absence(client, self.project_id, name)
+            return None
         admit(response, name)
         return response
 
     def inspect_ordinary_targets(self, names: t.Iterable[str]) -> dict[str, tuple[str, str]]:
         """Read exact Compute and transport identities; only typed absence is omitted."""
-        client = self._build_sdk_client(self.region or "")
+        client = self._get_client()
         if client is None:
             raise RuntimeError("Ordinary apply requires authoritative Compute discovery")
         targets = {}
@@ -3180,46 +3034,49 @@ class VMManager:
         return targets
 
     @staticmethod
-    def _vm_public_ip_from_object(vm_obj: t.Any) -> str | None:
-        for owner in (getattr(vm_obj, "status", None), getattr(vm_obj, "spec", None)):
-            interfaces = list(getattr(owner, "network_interfaces", []) or []) if owner else []
-            if not interfaces:
-                continue
-            public = getattr(interfaces[0], "public_ip_address", None)
-            address = getattr(public, "address", None) if public else None
+    def _vm_public_ip_from_object(vm_obj: ObservedInstance) -> str | None:
+        """The first NIC's attached public address, else its historical spec address."""
+        if vm_obj.interface_status:
+            address = vm_obj.interface_status[0].public_address
             if address:
-                return str(address).split("/", 1)[0]
+                return address.split("/", 1)[0]
+        if vm_obj.interfaces:
+            public = vm_obj.interfaces[0].public
+            legacy = public.legacy_address if public is not None else None
+            if legacy:
+                return legacy.split("/", 1)[0]
         return None
 
-    def _get_vm_by_name_for_vm_ha_preflight(self, client: t.Any, name: str) -> t.Any | None:
+    def _get_vm_by_name_for_vm_ha_preflight(
+        self, client: CloudServices, name: str
+    ) -> ObservedInstance | None:
         if not self.project_id:
             raise RuntimeError("VM-HA member discovery requires an exact project ID")
         from .authority_observation import AuthorityUnavailable, read_compute
         from .replacement_binding import admit, admit_absence
 
         try:
-            from nebius.api.nebius.common.v1 import GetByNameRequest  # type: ignore
-            from nebius.api.nebius.compute.v1 import InstanceServiceClient  # type: ignore
-
-            response = read_compute(
-                lambda options: (
-                    InstanceServiceClient(client)
-                    .get_by_name(GetByNameRequest(parent_id=self.project_id, name=name), **options)
-                    .wait()
-                )
+            response = client.compute.get_instance_by_name(
+                project_id=self.project_id,
+                name=name,
+                policy=ReadPolicy(runner=read_compute),
+                allow_absence=False,
+                include_user_data=True,
             )
+        except NebiusIdentityError:
+            raise RuntimeError(f"VM-HA member {name} returned an inexact identity") from None
         except Exception as error:
             cause = (
                 error.__cause__
                 if isinstance(error, AuthorityUnavailable) and error.__cause__ is not None
                 else error
             )
-            if nebius_request_error_code_is(cause, "NOT_FOUND"):
+            if failure_kind(cause) is FailureKind.NOT_FOUND:
                 admit_absence(client, self.project_id, name)
                 return None
-            if nebius_request_error_code_is(
-                cause, "UNAUTHENTICATED"
-            ) or error_chain_has_cli_authentication_failure(error):
+            if failure_kind(
+                cause
+            ) is FailureKind.AUTHENTICATION or error_chain_has_cli_authentication_failure(error):
                 raise RuntimeError(
                     "VM-HA cloud authentication failed while discovering gateway members"
                 ) from cause
@@ -3227,19 +3084,12 @@ class VMManager:
                 f"VM-HA member {name} could not be classified as existing or fresh"
             ) from cause
         if response is None:
-            raise RuntimeError(f"VM-HA member discovery returned no result for {name}")
-        metadata = getattr(response, "metadata", None)
-        if (
-            not self._resource_id(response)
-            or str(getattr(metadata, "name", "") or "") != name
-            or str(getattr(metadata, "parent_id", "") or "") != self.project_id
-        ):
             raise RuntimeError(f"VM-HA member {name} returned an inexact identity")
         admit(response, name)
         return response
 
     def _discover_vm_ha_members(
-        self, client: t.Any, spec: GatewayGroupSpec
+        self, client: CloudServices, spec: GatewayGroupSpec
     ) -> dict[str, tuple[t.Any, str]]:
         existing: dict[str, tuple[t.Any, str]] = {}
         for index in range(spec.instance_count):
@@ -3257,7 +3107,7 @@ class VMManager:
 
     def _require_vm_ha_member_snapshot(
         self,
-        client: t.Any,
+        client: CloudServices,
         spec: GatewayGroupSpec,
         expected: dict[str, tuple[t.Any, str]],
     ) -> None:
@@ -3276,7 +3126,7 @@ class VMManager:
 
         if spec.vm_ha is None:
             return {}
-        client = self._build_sdk_client(spec.region)
+        client = self._get_client()
         if client is None:
             raise RuntimeError("VM-HA member discovery requires the Nebius SDK")
         snapshot = self._discover_vm_ha_members(client, spec)
@@ -3288,10 +3138,10 @@ class VMManager:
 
         if spec.vm_ha is not None:
             raise RuntimeError("Ordinary SSH discovery cannot inspect a VM-HA plan")
-        client = self._build_sdk_client(spec.region)
+        client = self._get_client()
         if client is None:
             raise RuntimeError("Gateway SSH discovery requires the Nebius SDK")
-        snapshot: dict[str, tuple[t.Any, str]] = {}
+        snapshot: dict[str, tuple[ObservedInstance, str]] = {}
         for index in range(spec.instance_count):
             name = f"{spec.name}-{index}"
             vm_obj = self._get_vm_by_name_for_ordinary_ssh_preflight(client, name)
@@ -3306,21 +3156,17 @@ class VMManager:
 
     def _get_vm_by_id_for_ordinary_ssh_preflight(
         self,
-        client: t.Any,
+        client: CloudServices,
         compute_id: str,
-    ) -> t.Any:
+    ) -> ObservedInstance:
         try:
-            from nebius.api.nebius.compute.v1 import (  # type: ignore
-                GetInstanceRequest,
-                InstanceServiceClient,
+            return client.compute.get_instance(
+                instance_id=compute_id, policy=WORKSTATION_EXACT_READ, include_user_data=True
             )
-
-            response = InstanceServiceClient(client).get(GetInstanceRequest(id=compute_id)).wait()
+        except NebiusIdentityError:
+            raise RuntimeError("Gateway Compute identity changed after SSH preflight") from None
         except Exception as error:
             raise RuntimeError("Gateway Compute identity changed after SSH preflight") from error
-        if response is None:
-            raise RuntimeError("Gateway Compute identity changed after SSH preflight")
-        return response
 
     def ordinary_ssh_trust_bindings(
         self,
@@ -3338,7 +3184,7 @@ class VMManager:
         requested = set(retained_hosts)
         if requested - set(snapshot):
             raise RuntimeError("Ordinary gateway member set changed after discovery")
-        client = self._build_sdk_client(spec.region)
+        client = self._get_client()
         if client is None:
             raise RuntimeError("Ordinary SSH trust requires the Nebius SDK")
         assertions: dict[str, t.Callable[[], None]] = {}
@@ -3393,9 +3239,7 @@ class VMManager:
                 continue
             assertion()
             vm_obj, _public_ip = observed
-            cloud_init = str(
-                getattr(getattr(vm_obj, "spec", None), "cloud_init_user_data", "") or ""
-            )
+            cloud_init = cloud_init_text(vm_obj)
             if (
                 f"path: {VM_HA_SSH_HOST_KEY_PATH}" not in cloud_init
                 and f"HostKey {VM_HA_SSH_HOST_KEY_PATH}" not in cloud_init
@@ -3601,43 +3445,33 @@ class VMManager:
         )
         return policy
 
-    def _get_vm_by_id_for_vm_ha_preflight(self, client: t.Any, compute_id: str) -> t.Any:
-        from nebius.api.nebius.compute.v1 import GetInstanceRequest, InstanceServiceClient
-
+    def _get_vm_by_id_for_vm_ha_preflight(
+        self, client: CloudServices, compute_id: str
+    ) -> ObservedInstance:
         from .authority_observation import AuthorityUnavailable, read_compute
 
-        value = read_compute(
-            lambda options: (
-                InstanceServiceClient(client)
-                .get(GetInstanceRequest(id=compute_id), **options)
-                .wait()
+        try:
+            value = client.compute.get_instance(
+                instance_id=compute_id,
+                policy=ReadPolicy(runner=read_compute),
+                include_user_data=True,
             )
-        )
-        metadata = getattr(value, "metadata", None)
-        if not all(
-            isinstance(getattr(metadata, field, None), str) and getattr(metadata, field)
-            for field in ("id", "name", "parent_id")
-        ):
+        except NebiusIdentityError:
+            raise AuthorityUnavailable("compute-response-incomplete") from None
+        if not all((value.id, value.name, value.parent_id)):
             raise AuthorityUnavailable("compute-response-incomplete")
         return value
 
-    def _vm_ha_ssh_member_signature(self, vm_obj: t.Any) -> tuple[str, str, str, str, str, str]:
-        metadata = getattr(vm_obj, "metadata", None)
-        compute_id = self._resource_id(vm_obj) or ""
-        name = str(getattr(metadata, "name", "") or getattr(vm_obj, "name", "") or "")
-        parent_id = str(getattr(metadata, "parent_id", "") or "")
-        revision = str(
-            getattr(metadata, "resource_version", "") or getattr(metadata, "version", "") or ""
-        )
-        public_ip = self._vm_public_ip_from_object(vm_obj) or ""
-        cloud_init = str(getattr(getattr(vm_obj, "spec", None), "cloud_init_user_data", "") or "")
+    def _vm_ha_ssh_member_signature(
+        self, vm_obj: ObservedInstance
+    ) -> tuple[str, str, str, str, str, str]:
         return (
-            compute_id,
-            name,
-            parent_id,
-            revision,
-            public_ip,
-            hashlib.sha256(cloud_init.encode("utf-8")).hexdigest(),
+            self._resource_id(vm_obj) or "",
+            vm_obj.name,
+            vm_obj.parent_id,
+            str(vm_obj.resource_version or ""),
+            self._vm_public_ip_from_object(vm_obj) or "",
+            vm_obj.user_data_sha256,
         )
 
     def _validate_vm_ha_ssh_member_binding(
@@ -3800,7 +3634,7 @@ class VMManager:
         if lifecycle_snapshot_loader is not None:
             lifecycle_snapshot = lifecycle_snapshot_loader()
             self._vm_ha_ssh_lifecycle_snapshot = lifecycle_snapshot
-        client = self._build_sdk_client(spec.region)
+        client = self._get_client()
         if client is None:
             raise RuntimeError("VM-HA SSH recovery requires the Nebius SDK")
         assertions: dict[str, t.Callable[[], None]] = {}
@@ -3858,7 +3692,7 @@ class VMManager:
                     )
                 current = self._get_vm_by_id_for_vm_ha_preflight(client, expected[0])
                 if self._vm_ha_ssh_member_signature(current) != expected:
-                    raise RuntimeError(f"VM-HA SSH recovery evidence changed for {expected_name}")
+                    raise SSHBootstrapConflict("VM-HA SSH recovery evidence changed")
                 if expected_ordinary_migration:
                     self._validate_ordinary_to_vm_ha_ssh_member_binding(
                         name=expected_name,
@@ -3878,7 +3712,7 @@ class VMManager:
                         require_lifecycle_identity=require_lifecycle_identity,
                     )
                 if current_provenance is not expected_provenance:
-                    raise RuntimeError(f"VM-HA SSH recovery evidence changed for {expected_name}")
+                    raise SSHBootstrapConflict("VM-HA SSH recovery evidence changed")
                 if assertion_lifecycle_snapshot is not None and (
                     require_lifecycle_identity
                     or expected_ordinary_migration
@@ -3951,7 +3785,7 @@ class VMManager:
 
     def _classify_former_vm_ha_evidence(
         self,
-        client: t.Any,
+        client: CloudServices,
         spec: GatewayGroupSpec,
         legacy_identities: t.Mapping[str, LegacyVMHAIdentity | None] | None = None,
         lifecycle_state: VMHALifecycleState | None = None,
@@ -3979,7 +3813,7 @@ class VMManager:
         self._former_vm_ha_candidate_provenance = None
         if spec.vm_ha is not None or not self.project_id:
             return {}
-        client = self._build_sdk_client(spec.region)
+        client = self._get_client()
         if client is None:
             raise RuntimeError("Former VM-HA discovery requires the Nebius SDK")
         members = self._discover_vm_ha_members(client, replace(spec, instance_count=2))
@@ -3989,14 +3823,11 @@ class VMManager:
                 raise RuntimeError("Former VM-HA lifecycle member set changed")
             for name, (instance, public_ip) in members.items():
                 member = expected[name]
-                interfaces = list(
-                    getattr(getattr(instance, "spec", None), "network_interfaces", []) or []
-                )
+                interfaces = instance.interfaces
                 if (
                     self._resource_id(instance) != member.compute_id
                     or len(interfaces) != 1
-                    or str(getattr(interfaces[0], "name", "") or "")
-                    != member.network_interface_name
+                    or interfaces[0].name != member.network_interface_name
                     or public_ip != member.public_ip
                 ):
                     raise RuntimeError("Former VM-HA lifecycle member identity changed")
@@ -4040,7 +3871,7 @@ class VMManager:
         self._former_vm_ha_evidence = None
         if spec.vm_ha is not None or not self.project_id:
             return {}
-        client = self._build_sdk_client(spec.region)
+        client = self._get_client()
         if client is None:
             raise RuntimeError("Former VM-HA discovery requires the Nebius SDK")
         classified = self._classify_former_vm_ha_evidence(
@@ -4083,7 +3914,7 @@ class VMManager:
             or evidence is None
         ):
             raise RuntimeError("Former VM-HA discovery snapshot is unavailable or stale")
-        client = self._build_sdk_client(spec.region)
+        client = self._get_client()
         if client is None:
             raise RuntimeError("Former VM-HA identity recheck requires the Nebius SDK")
         if evidence.provenance is FormerVMHAProvenance.LEGACY_RUNTIME and legacy_identities is None:
@@ -4371,11 +4202,7 @@ class VMManager:
             f"[VMManager] Querying allocations from {len(existing)} existing VMs for preservation..."
         )
         for inst in existing:
-            vm_name = getattr(getattr(inst, "metadata", None), "name", None) or getattr(
-                inst,
-                "name",
-                None,
-            )
+            vm_name = inst.name or None
             if not vm_name:
                 continue
             allocs = self.get_vm_allocations(vm_name)
@@ -4386,7 +4213,7 @@ class VMManager:
             print(f"[VMManager] Preserved allocations for {vm_name}: {alloc_ids}")
         return preserved_allocations
 
-    def _instance_exists(self, client: t.Any, inst_name: str) -> bool:
+    def _instance_exists(self, client: CloudServices, inst_name: str) -> bool:
         return self._get_vm_by_name(client, inst_name) is not None
 
     @staticmethod
@@ -4410,14 +4237,14 @@ class VMManager:
 
     def _build_vm_provisioning_config(
         self,
-        client: t.Any,
+        client: CloudServices,
         spec: GatewayGroupSpec,
         local_prefixes: list[str] | None,
     ) -> VMProvisioningConfig:
         if spec.security_group_ids:
             from .security_groups import validate_groups
 
-            _, network_id, _, _ = self._resolve_gateway_network(client, spec, strict=True)
+            _, network_id, _ = self._resolve_gateway_network(client, spec, strict=True)
             validate_groups(client, network_id, spec.security_group_ids)
 
         subnet_id = self._ensure_vpngw_subnet(client, spec)
@@ -4460,89 +4287,71 @@ class VMManager:
         )
 
     @staticmethod
-    def _resource_id(resource: t.Any) -> str | None:
-        resource_id = getattr(resource, "id", None) or getattr(
-            getattr(resource, "metadata", None),
-            "id",
-            None,
-        )
-        return str(resource_id) if resource_id else None
+    def _resource_id(resource: Observed | None) -> str | None:
+        return None if resource is None else resource.id or None
 
     @staticmethod
     def _sync_operation(op: t.Any) -> None:
         try:
-            if hasattr(op, "sync_wait"):
-                op.sync_wait()
-                return
-            if hasattr(op, "wait"):
-                op.wait()
-                return
+            wait_workstation(op)
+        except (MissingCompletionInterface, OperationIdentityError):
+            raise
         except Exception as error:
             raise RuntimeError("Cloud operation did not complete successfully") from error
-        raise RuntimeError("Cloud operation returned no completion interface")
 
-    def _sync_vm_ha_operation(self, operation: t.Any) -> None:
+    def _sync_vm_ha_operation(self, operation: t.Any, *, target_id: str | None = None) -> None:
         """Synchronize an HA mutation without swallowing SDK ambiguity."""
         journal = self._vm_ha_journal
         effect: str | None = None
         if journal is not None and journal.state.transaction is not None:
             effect = journal.state.transaction.pending_effect
-            cloud_operation_id = str(getattr(operation, "id", "") or "")
+            cloud_operation_id = accepted_id(operation)
             if not effect or not cloud_operation_id:
                 raise RuntimeError("VM-HA mutation returned no durable operation identity")
             journal.record_cloud_operation(effect, cloud_operation_id)
         if effect is None:
             wait_vm_ha_operation(operation)
             return
-        self._settle_vm_ha_operation(effect, operation)
+        self._settle_vm_ha_operation(effect, operation, target_id=target_id)
 
-    def _settle_vm_ha_operation(self, effect: str, operation: t.Any) -> None:
+    def _settle_vm_ha_operation(
+        self, effect: str, operation: t.Any, *, target_id: str | None
+    ) -> None:
         wait_vm_ha_operation(operation)
-        successful = getattr(operation, "successful", None)
-        if not callable(successful) or not successful():
+        if operation_outcome(operation, resource_id=target_id) is not OperationOutcome.SUCCEEDED:
             raise RuntimeError("VM-HA accepted cloud operation did not succeed")
-        resource = getattr(getattr(operation, "result", None), "resource", None)
-        resource_id = self._resource_id(resource) or str(
-            getattr(operation, "resource_id", "") or ""
-        )
+        resource_id = accepted_resource_id(operation)
         if not resource_id:
             raise RuntimeError("VM-HA accepted operation has no resource identity")
         self._vm_ha_accepted_resource_ids[effect] = resource_id
 
     @staticmethod
-    def _resource_state(resource: t.Any) -> str | None:
-        status = getattr(resource, "status", None)
-        state = getattr(status, "status", None) if status else None
+    def _resource_state(resource: ObservedDisk | None) -> str | None:
+        # Historical ``status.status`` lookup; the supported disk schema has
+        # ``status.state`` instead, so this is ``None`` there.
+        state = resource.legacy_status if resource is not None else None
         return str(state) if state else None
 
-    def _get_disk_by_name_from_client(self, disk_client: t.Any, disk_name: str) -> t.Any | None:
-        if not self.project_id or not hasattr(disk_client, "get_by_name"):
+    def _get_disk_by_name_from_client(
+        self, cloud: CloudServices, disk_name: str
+    ) -> ObservedDisk | None:
+        if not self.project_id:
             raise RuntimeError("Boot disk lookup requires the exact-name SDK API")
         try:
-            from nebius.api.nebius.common.v1 import GetByNameRequest  # type: ignore
-
-            disk = disk_client.get_by_name(
-                GetByNameRequest(parent_id=self.project_id, name=disk_name)
-            ).wait()
+            return cloud.compute.get_disk_by_name(
+                project_id=self.project_id, name=disk_name, policy=WORKSTATION_EXACT_READ
+            )
+        except NebiusIdentityError:
+            raise RuntimeError(f"Boot disk {disk_name!r} returned an inexact identity") from None
         except Exception as error:
-            if nebius_request_error_code_is(error, "NOT_FOUND"):
-                return None
             raise RuntimeError(f"Boot disk {disk_name!r} could not be classified") from error
-        metadata = getattr(disk, "metadata", None)
-        if (
-            not self._resource_id(disk)
-            or str(getattr(metadata, "name", "") or "") != disk_name
-            or str(getattr(metadata, "parent_id", "") or "") != self.project_id
-        ):
-            raise RuntimeError(f"Boot disk {disk_name!r} returned an inexact identity")
-        return disk
 
-    def _lookup_boot_disk_id(self, disk_client: t.Any, disk_name: str) -> str | None:
-        disk_obj = self._get_disk_by_name_from_client(disk_client, disk_name)
+    def _lookup_boot_disk_id(self, cloud: CloudServices, disk_name: str) -> str | None:
+        disk_obj = self._get_disk_by_name_from_client(cloud, disk_name)
         return self._resource_id(disk_obj) or None
 
-    def _resolve_existing_boot_disk_id(self, disk_client: t.Any, disk_name: str) -> str | None:
-        disk_obj = self._get_disk_by_name_from_client(disk_client, disk_name)
+    def _resolve_existing_boot_disk_id(self, cloud: CloudServices, disk_name: str) -> str | None:
+        disk_obj = self._get_disk_by_name_from_client(cloud, disk_name)
         disk_id = self._resource_id(disk_obj)
         if not disk_id:
             return None
@@ -4556,7 +4365,7 @@ class VMManager:
             wait_interval = 5
             for wait_attempt in range(max_wait // wait_interval):
                 time.sleep(wait_interval)
-                disk_obj = self._get_disk_by_name_from_client(disk_client, disk_name)
+                disk_obj = self._get_disk_by_name_from_client(cloud, disk_name)
                 if disk_obj is None:
                     print(
                         f"[VMManager] Disk deletion complete after {(wait_attempt + 1) * wait_interval}s"
@@ -4577,7 +4386,7 @@ class VMManager:
 
     def _resolve_boot_image_id(
         self,
-        client: t.Any,
+        client: CloudServices,
         spec: GatewayGroupSpec,
         provisioning: VMProvisioningConfig,
     ) -> str | None:
@@ -4585,48 +4394,28 @@ class VMManager:
         if image_id or not provisioning.boot_image:
             return image_id
 
-        try:
-            from nebius.api.nebius.compute.v1 import (  # type: ignore
-                GetImageLatestByFamilyRequest,
-                ImageServiceClient,
-            )
+        routing_code = None
+        if self.project_id and self.project_id.startswith("project-"):
+            routing_code = self.project_id.split("-")[1][:3]
 
-            image_client = ImageServiceClient(client)  # type: ignore
-            routing_code = None
+        parents_to_try: list[str | None] = []
+        if routing_code:
+            parents_to_try.append(f"project-{routing_code}public-images")
+        parents_to_try.extend([None, "project-u00public-images"])
+
+        for parent in parents_to_try:
             try:
-                if self.project_id and self.project_id.startswith("project-"):
-                    routing_code = (self.project_id.split("-")[1] or "")[:3]
+                image = client.compute.get_latest_image_by_family(
+                    family=provisioning.boot_image,
+                    parent_id=parent,
+                    policy=WORKSTATION_EXACT_READ,
+                )
             except Exception:
-                routing_code = None
-
-            parents_to_try: list[str | None] = []
-            if routing_code:
-                parents_to_try.append(f"project-{routing_code}public-images")
-            parents_to_try.extend([None, "project-u00public-images"])
-
-            for parent in parents_to_try:
-                try:
-                    request = (
-                        GetImageLatestByFamilyRequest(
-                            image_family=provisioning.boot_image,
-                            parent_id=parent,
-                        )
-                        if parent
-                        else GetImageLatestByFamilyRequest(
-                            image_family=provisioning.boot_image,
-                        )
-                    )
-                    image = image_client.get_latest_by_family(request).wait()
-                    candidate_id = self._resource_id(image)
-                    if not candidate_id:
-                        continue
-                    if routing_code and not candidate_id.startswith(f"computeimage-{routing_code}"):
-                        continue
-                    return candidate_id
-                except Exception:
-                    continue
-        except Exception:
-            return None
+                continue
+            candidate_id = image.id
+            if routing_code and not candidate_id.startswith(f"computeimage-{routing_code}"):
+                continue
+            return candidate_id
 
         return None
 
@@ -4635,58 +4424,102 @@ class VMManager:
         disk_name: str,
         provisioning: VMProvisioningConfig,
         image_id: str,
-    ) -> t.Any:
-        from nebius.api.nebius.common.v1 import ResourceMetadata  # type: ignore
-        from nebius.api.nebius.compute.v1 import CreateDiskRequest, DiskSpec  # type: ignore
-
-        return CreateDiskRequest(
-            metadata=ResourceMetadata(
-                name=disk_name,
-                parent_id=self.project_id or "",
-                labels={
-                    "nebius-vpngw-member": disk_name.removesuffix("-boot"),
-                    "nebius-vpngw-resource-role": "boot",
-                },
-            ),
-            spec=DiskSpec(
-                block_size_bytes=provisioning.disk_block_bytes,
-                size_gibibytes=provisioning.disk_gb,
-                type=t.cast(t.Any, provisioning.disk_type),
-                source_image_id=image_id,
-            ),
+    ) -> PreparedRequest:
+        return compute_requests.boot_disk(
+            project=self.project_id or "",
+            name=disk_name,
+            image_id=image_id,
+            labels={
+                "nebius-vpngw-member": disk_name.removesuffix("-boot"),
+                "nebius-vpngw-resource-role": "boot",
+            },
+            size_gib=provisioning.disk_gb,
+            disk_type=provisioning.disk_type,
+            block_bytes=provisioning.disk_block_bytes,
         )
+
+    def _begin_vm_ha_boot_disk(
+        self,
+        client: CloudServices,
+        spec: GatewayGroupSpec,
+        provisioning: VMProvisioningConfig,
+        disk_name: str,
+        effect: str,
+        *,
+        bound_disk: str | None = None,
+    ) -> tuple[str | None, PreparedRequest | None]:
+        """Bind the resolved image and exact request before the first submission."""
+        journal = self._vm_ha_journal
+        if journal is None or journal.state.transaction is None:
+            raise RuntimeError("VM-HA boot disk creation requires a lifecycle transaction")
+        transaction = journal.state.transaction
+        bindings = dict(transaction.resource_bindings)
+        prefix = f"disk-intent:{journal.effect_operation_id(effect)}:"
+        image_key, digest_key = prefix + "image", prefix + "sha256"
+        image_id = bindings.get(image_key)
+        initial = None
+        request = None
+        if (
+            not bound_disk
+            and effect not in transaction.completed_effects
+            and not self._vm_ha_effect_has_accepted_operation(effect)
+        ):
+            if transaction.pending_effect == effect:
+                if not image_id or spec.vm_spec.get("image_id") not in (None, "", image_id):
+                    raise RuntimeError("VM-HA boot disk request lacks its original image")
+            else:
+                image_id = self._resolve_boot_image_id(client, spec, provisioning)
+                if not image_id:
+                    raise RuntimeError("VM-HA boot image could not be resolved")
+            request = self._build_boot_disk_create_request(disk_name, provisioning, image_id)
+            if transaction.pending_effect == effect:
+                if bindings.get(digest_key) != request.sha256:
+                    raise RuntimeError("VM-HA boot disk request differs from the original intent")
+            else:
+                initial = {image_key: image_id, digest_key: request.sha256}
+
+        key = self._begin_vm_ha_effect(
+            effect,
+            read_created=lambda cloud: self._read_vm_ha_created_disk(
+                cloud, disk_name, spec, provisioning, image_id=image_id
+            ),
+            initial_bindings=initial,
+        )
+        return key, request
 
     def _submit_boot_disk_create(
         self,
-        disk_client: t.Any,
+        cloud: CloudServices,
         create_request: t.Any,
         disk_name: str,
         operation_id: str | None = None,
     ) -> str | None:
-        operation = disk_client.create(
+        operation = cloud.operations.submit(
             create_request,
             **(
                 vm_ha_request_kwargs(operation_id)
                 if operation_id
                 else self._idempotency_kwargs(operation_id)
             ),
-        ).wait()
+        )
         if operation_id:
             self._sync_vm_ha_operation(operation)
+            disk_id = accepted_resource_id(operation)
+            if disk_id:
+                return disk_id
         else:
             self._sync_operation(operation)
-        resource = getattr(getattr(operation, "result", None), "resource", None)
-        return self._resource_id(resource) or self._lookup_boot_disk_id(disk_client, disk_name)
+        return self._lookup_boot_disk_id(cloud, disk_name)
 
-    def _wait_for_boot_disk_deletion(self, disk_client: t.Any, disk_name: str) -> bool:
-        if not self.project_id or not hasattr(disk_client, "get_by_name"):
+    def _wait_for_boot_disk_deletion(self, cloud: CloudServices, disk_name: str) -> bool:
+        if not self.project_id:
             return False
 
         max_wait = 60
         wait_interval = 5
         for wait_attempt in range(max_wait // wait_interval):
             time.sleep(wait_interval)
-            if self._get_disk_by_name_from_client(disk_client, disk_name) is not None:
+            if self._get_disk_by_name_from_client(cloud, disk_name) is not None:
                 print(
                     f"[VMManager] Disk still exists, waiting... ({(wait_attempt + 1) * wait_interval}s)"
                 )
@@ -4697,9 +4530,41 @@ class VMManager:
         print("[VMManager] Timeout waiting for disk deletion to complete")
         return False
 
+    def _read_vm_ha_created_disk(
+        self,
+        client: CloudServices,
+        disk_name: str,
+        spec: GatewayGroupSpec,
+        provisioning: VMProvisioningConfig,
+        *,
+        image_id: str | None = None,
+    ) -> str:
+        named = self._get_ha_disk_by_name(client, disk_name)
+        disk_id = self._resource_id(named)
+        if not disk_id:
+            raise RuntimeError("VM-HA disk operation history needs a visible boot disk")
+        disk = self._get_disk_by_id(client, disk_id)
+        pinned_image = image_id or spec.vm_spec.get("image_id")
+        if (
+            disk is None
+            or disk.id != disk_id
+            or disk.name != disk_name
+            or disk.parent_id != self.project_id
+            or disk.state != "READY"
+            or disk.type != provisioning.disk_type
+            or disk.size_bytes != provisioning.disk_gb * 1024**3
+            or disk.block_size_bytes != provisioning.disk_block_bytes
+            or not disk.source_image_id
+            or (pinned_image and disk.source_image_id != pinned_image)
+            or disk.read_write_attachment
+            or disk.read_only_attachments
+        ):
+            raise RuntimeError("VM-HA disk operation history target has a foreign resource shape")
+        return disk_id
+
     def _ensure_boot_disk(
         self,
-        client: t.Any,
+        client: CloudServices,
         spec: GatewayGroupSpec,
         inst_name: str,
         provisioning: VMProvisioningConfig,
@@ -4709,38 +4574,51 @@ class VMManager:
         boot_disk_id = None
         effect = f"provision-{inst_name}-boot-disk"
         binding_key = f"disk:{inst_name}"
-        operation_id = self._begin_vm_ha_effect(effect) if spec.vm_ha is not None else None
+        operation_id = None
+        create_request = None
+        if spec.vm_ha is not None:
+            operation_id, create_request = self._begin_vm_ha_boot_disk(
+                client,
+                spec,
+                provisioning,
+                boot_disk_name,
+                effect,
+                bound_disk=self._vm_ha_resource_binding(binding_key),
+            )
         expected_disk_id = self._vm_ha_creation_identity(effect, binding_key)
 
-        from nebius.api.nebius.compute.v1 import DiskServiceClient  # type: ignore
-
-        disk_client = DiskServiceClient(client)  # type: ignore
         if expected_disk_id:
-            boot_disk_id = self._resolve_existing_boot_disk_id(disk_client, boot_disk_name)
-            if boot_disk_id != expected_disk_id:
+            disk = self._get_disk_by_id(client, expected_disk_id)
+            if (
+                disk is None
+                or disk.id != expected_disk_id
+                or disk.name != boot_disk_name
+                or disk.state.rsplit(".", 1)[-1].upper() in {"DELETING", "DELETED"}
+            ):
                 raise RuntimeError(f"VM-HA boot disk identity changed for {inst_name}")
+            boot_disk_id = disk.id
         elif not recreate and spec.vm_ha is None:
-            boot_disk_id = self._resolve_existing_boot_disk_id(disk_client, boot_disk_name)
+            boot_disk_id = self._resolve_existing_boot_disk_id(client, boot_disk_name)
 
         if not boot_disk_id:
             print(
                 f"[VMManager] Creating boot disk {boot_disk_name} (project_id={self.project_id}) ..."
             )
-            image_id = self._resolve_boot_image_id(client, spec, provisioning)
-            if not image_id:
-                raise RuntimeError(
-                    f"[VMManager] Unable to resolve image id for family '{provisioning.boot_image}'. "
-                    "Ensure the image family exists or provide vm_spec.image_id."
+            if spec.vm_ha is None:
+                image_id = self._resolve_boot_image_id(client, spec, provisioning)
+                if not image_id:
+                    raise RuntimeError(
+                        f"[VMManager] Unable to resolve image id for family '{provisioning.boot_image}'. "
+                        "Ensure the image family exists or provide vm_spec.image_id."
+                    )
+                create_request = self._build_boot_disk_create_request(
+                    boot_disk_name, provisioning, image_id
                 )
-
-            create_request = self._build_boot_disk_create_request(
-                boot_disk_name,
-                provisioning,
-                image_id,
-            )
+            if create_request is None:
+                raise RuntimeError("VM-HA boot disk request has no approved creation intent")
             try:
                 boot_disk_id = self._submit_boot_disk_create(
-                    disk_client,
+                    client,
                     create_request,
                     boot_disk_name,
                     operation_id,
@@ -4748,15 +4626,21 @@ class VMManager:
             except Exception as error:
                 message = str(error)
                 print(f"[VMManager] Disk create exception: {message}")
-                already_exists = nebius_request_error_code_is(error, "ALREADY_EXISTS")
+                if self._vm_ha_effect_has_accepted_operation(effect):
+                    raise
+                already_exists = failure_kind(error) is FailureKind.ALREADY_EXISTS
+                if already_exists and spec.vm_ha is not None:
+                    raise RuntimeError(
+                        "VM-HA boot disk name is occupied without proven ownership"
+                    ) from error
                 if already_exists and recreate:
                     print(
                         f"[VMManager] Disk {boot_disk_name} still exists (likely deleting), waiting for deletion to complete..."
                     )
-                    if self._wait_for_boot_disk_deletion(disk_client, boot_disk_name):
+                    if self._wait_for_boot_disk_deletion(client, boot_disk_name):
                         try:
                             boot_disk_id = self._submit_boot_disk_create(
-                                disk_client,
+                                client,
                                 create_request,
                                 boot_disk_name,
                                 operation_id,
@@ -4767,7 +4651,7 @@ class VMManager:
                             ) from retry_error
                 elif already_exists and not recreate:
                     print("[VMManager] Disk already exists, refetching ID...")
-                    boot_disk_id = self._lookup_boot_disk_id(disk_client, boot_disk_name)
+                    boot_disk_id = self._lookup_boot_disk_id(client, boot_disk_name)
                 else:
                     raise RuntimeError(f"Boot disk {boot_disk_name!r} creation failed") from error
 
@@ -4796,68 +4680,50 @@ class VMManager:
 
     def _get_allocation_by_name(
         self,
-        alloc_client: t.Any,
+        cloud: CloudServices,
         alloc_name: str,
         *,
         strict: bool = False,
-    ) -> t.Any | None:
-        if alloc_client is None:
+    ) -> ObservedAllocation | None:
+        if cloud is None:
             raise RuntimeError("Public allocation lookup requires the exact-name SDK API")
         try:
-            from nebius.api.nebius.vpc.v1 import GetAllocationByNameRequest  # type: ignore
-
-            allocation = alloc_client.get_by_name(
-                GetAllocationByNameRequest(
-                    parent_id=self.project_id or "",
-                    name=alloc_name,
-                )
-            ).wait()
+            return cloud.vpc.get_allocation_by_name(
+                project_id=self.project_id or "",
+                name=alloc_name,
+                policy=WORKSTATION_EXACT_READ,
+            )
+        except NebiusIdentityError:
+            raise RuntimeError(
+                f"Public allocation {alloc_name!r} returned an inexact identity"
+            ) from None
         except Exception as error:
-            if nebius_request_error_code_is(error, "NOT_FOUND"):
-                return None
             raise RuntimeError(
                 f"Public allocation {alloc_name!r} could not be classified"
             ) from error
-        del strict
-        metadata = getattr(allocation, "metadata", None)
-        if (
-            not self._resource_id(allocation)
-            or str(getattr(metadata, "name", "") or "") != alloc_name
-            or str(getattr(metadata, "parent_id", "") or "") != (self.project_id or "")
-        ):
-            raise RuntimeError(f"Public allocation {alloc_name!r} returned an inexact identity")
-        return allocation
 
-    def _get_allocation_by_id(self, alloc_client: t.Any, allocation_id: str) -> t.Any | None:
-        if alloc_client is None:
+    def _get_allocation_by_id(
+        self, cloud: CloudServices, allocation_id: str
+    ) -> ObservedAllocation | None:
+        if cloud is None:
             raise RuntimeError("Public allocation lookup requires the exact-ID SDK API")
         try:
-            from nebius.api.nebius.vpc.v1 import GetAllocationRequest  # type: ignore
-
-            allocation = alloc_client.get(GetAllocationRequest(id=allocation_id)).wait()
+            allocation = cloud.vpc.get_allocation(
+                allocation_id=allocation_id, policy=WORKSTATION_EXACT_READ
+            )
+        except NebiusIdentityError:
+            raise RuntimeError("Public allocation lookup returned an inexact identity") from None
         except Exception as error:
-            if nebius_request_error_code_is(error, "NOT_FOUND"):
+            if failure_kind(error) is FailureKind.NOT_FOUND:
                 return None
             raise RuntimeError("Public allocation identity could not be classified") from error
-        if self._resource_id(allocation) != allocation_id or str(
-            getattr(getattr(allocation, "metadata", None), "parent_id", "") or ""
-        ) != (self.project_id or ""):
+        if allocation.parent_id != (self.project_id or ""):
             raise RuntimeError("Public allocation lookup returned an inexact identity")
         return allocation
 
     @staticmethod
-    def _allocation_name(alloc_obj: t.Any, fallback: str | None = None) -> str:
-        name = getattr(getattr(alloc_obj, "metadata", None), "name", None)
-        if name:
-            return str(name)
-        alloc_id = getattr(alloc_obj, "id", None) or getattr(
-            getattr(alloc_obj, "metadata", None),
-            "id",
-            None,
-        )
-        if alloc_id:
-            return str(alloc_id)
-        return fallback or "allocation"
+    def _allocation_name(alloc_obj: ObservedAllocation, fallback: str | None = None) -> str:
+        return alloc_obj.name or alloc_obj.id or fallback or "allocation"
 
     @staticmethod
     def _allocation_is_transitional(state: str | None) -> bool:
@@ -4865,20 +4731,32 @@ class VMManager:
             state and any(token in state.lower() for token in ("delet", "releas", "pending"))
         )
 
-    def _hydrate_allocation(self, alloc_client: t.Any, alloc_obj: t.Any | None) -> t.Any | None:
-        if alloc_client is None or alloc_obj is None:
+    @t.overload
+    def _hydrate_allocation(
+        self, cloud: CloudServices, alloc_obj: ObservedAllocation
+    ) -> ObservedAllocation: ...
+
+    @t.overload
+    def _hydrate_allocation(
+        self, cloud: CloudServices, alloc_obj: ObservedAllocation | None
+    ) -> ObservedAllocation | None: ...
+
+    def _hydrate_allocation(
+        self, cloud: CloudServices, alloc_obj: ObservedAllocation | None
+    ) -> ObservedAllocation | None:
+        if cloud is None or alloc_obj is None:
             return alloc_obj
         alloc_id = self._resource_id(alloc_obj)
         if not alloc_id:
             return alloc_obj
-        return self._get_allocation_by_id(alloc_client, alloc_id) or alloc_obj
+        return self._get_allocation_by_id(cloud, alloc_id) or alloc_obj
 
     def _resolve_known_allocation_ip(
-        self, alloc_client: t.Any, alloc_obj: t.Any | None
+        self, cloud: CloudServices, alloc_obj: ObservedAllocation | None
     ) -> str | None:
         if alloc_obj is None:
             return None
-        alloc_obj = self._hydrate_allocation(alloc_client, alloc_obj)
+        alloc_obj = self._hydrate_allocation(cloud, alloc_obj)
         alloc_ip = self._allocation_ip_from_obj(alloc_obj)
         if alloc_ip:
             return alloc_ip
@@ -4889,7 +4767,7 @@ class VMManager:
 
     def _validate_requested_public_allocation(
         self,
-        alloc_client: t.Any,
+        cloud: CloudServices,
         alloc_obj: t.Any,
         *,
         desired_ip: str,
@@ -4897,8 +4775,8 @@ class VMManager:
         require_resolved_ip: bool,
         expected_attachment: tuple[str, str] | None = None,
     ) -> t.Any:
-        alloc_obj = self._hydrate_allocation(alloc_client, alloc_obj)
-        resolved_ip = self._resolve_known_allocation_ip(alloc_client, alloc_obj)
+        alloc_obj = self._hydrate_allocation(cloud, alloc_obj)
+        resolved_ip = self._resolve_known_allocation_ip(cloud, alloc_obj)
         actual_name = self._allocation_name(alloc_obj, alloc_name)
 
         if require_resolved_ip and not resolved_ip:
@@ -4912,14 +4790,9 @@ class VMManager:
                 f"external_ips requested {desired_ip}."
             )
         if self._allocation_is_attached(alloc_obj):
-            assignment = getattr(
-                getattr(getattr(alloc_obj, "status", None), "assignment", None),
-                "network_interface",
-                None,
-            )
+            assignment = alloc_obj.interface
             observed_attachment = (
-                str(getattr(assignment, "instance_id", "") or ""),
-                str(getattr(assignment, "name", "") or ""),
+                (assignment.instance_id, assignment.name) if assignment is not None else ("", "")
             )
             if expected_attachment is None or observed_attachment != expected_attachment:
                 raise RuntimeError(
@@ -4931,7 +4804,7 @@ class VMManager:
 
     def _require_public_allocation_in_gateway_subnet(
         self,
-        alloc_client: t.Any,
+        cloud: CloudServices,
         alloc_obj: t.Any,
         target_subnet_id: str | None,
         desired_ip: str | None,
@@ -4939,23 +4812,18 @@ class VMManager:
         if not alloc_obj or not target_subnet_id:
             return alloc_obj
 
-        alloc_obj = self._hydrate_allocation(alloc_client, alloc_obj)
-        alloc_spec = getattr(alloc_obj, "spec", None)
-        ipv4_public = getattr(alloc_spec, "ipv4_public", None) if alloc_spec else None
-        if not ipv4_public:
+        alloc_obj = self._hydrate_allocation(cloud, alloc_obj)
+        if alloc_obj is None or not alloc_obj.public:
             return alloc_obj
 
-        current_subnet_id = getattr(ipv4_public, "subnet_id", None)
+        current_subnet_id = alloc_obj.requested_subnet_id
         if not current_subnet_id or current_subnet_id == target_subnet_id:
             if current_subnet_id == target_subnet_id:
                 print(f"[VMManager] Allocation {desired_ip} already in the gateway subnet")
             return alloc_obj
 
-        alloc_meta = getattr(alloc_obj, "metadata", None)
-        alloc_id = getattr(alloc_obj, "id", None) or getattr(alloc_meta, "id", None)
-        alloc_name = getattr(alloc_meta, "name", None) if alloc_meta else None
         raise RuntimeError(
-            f"Public IP allocation {alloc_name or alloc_id} is bound to subnet {current_subnet_id} "
+            f"Public IP allocation {alloc_obj.name or alloc_obj.id} is bound to subnet {current_subnet_id} "
             f"and cannot be moved to gateway subnet {target_subnet_id}. "
             "Nebius marks public allocation subnet binding as immutable. "
             "Options: (1) deploy the gateway in the original subnet/network so the IP matches, "
@@ -4966,7 +4834,7 @@ class VMManager:
 
     def _validate_vm_ha_public_allocation(
         self,
-        alloc_client: t.Any,
+        cloud: CloudServices,
         alloc_obj: t.Any,
         *,
         alloc_name: str,
@@ -4976,23 +4844,20 @@ class VMManager:
     ) -> t.Any:
         """Validate an exact unattached allocation selected by address or create name."""
 
-        alloc_obj = self._hydrate_allocation(alloc_client, alloc_obj)
-        metadata = getattr(alloc_obj, "metadata", None)
-        spec = getattr(alloc_obj, "spec", None)
-        ipv4_public = getattr(spec, "ipv4_public", None) if spec is not None else None
+        alloc_obj = self._hydrate_allocation(cloud, alloc_obj)
         if (
-            (require_name and self._allocation_name(alloc_obj) != alloc_name)
-            or str(getattr(metadata, "parent_id", "") or "") != (self.project_id or "")
-            or ipv4_public is None
-            or getattr(spec, "ipv4_private", None) is not None
-            or str(getattr(ipv4_public, "subnet_id", "") or "") != subnet_id
+            alloc_obj is None
+            or (require_name and self._allocation_name(alloc_obj) != alloc_name)
+            or alloc_obj.parent_id != (self.project_id or "")
+            or not alloc_obj.public
+            or alloc_obj.requested_subnet_id != subnet_id
         ):
             raise RuntimeError(f"VM-HA public allocation {alloc_name} has a foreign resource shape")
         state = self._allocation_state(alloc_obj)
         if not state or state.rsplit(".", 1)[-1].upper() != "ALLOCATED":
             raise RuntimeError(f"VM-HA public allocation {alloc_name} is not stably allocated")
         return self._validate_requested_public_allocation(
-            alloc_client,
+            cloud,
             alloc_obj,
             desired_ip=desired_ip,
             alloc_name=alloc_name,
@@ -5001,8 +4866,7 @@ class VMManager:
 
     def _find_requested_public_allocation(
         self,
-        alloc_client: t.Any,
-        alloc_api: t.Any,
+        cloud: CloudServices,
         alloc_name: str,
         desired_ip: str,
         allocations_by_ip: dict[str, t.Any] | None = None,
@@ -5016,32 +4880,24 @@ class VMManager:
 
         mapping = allocations_by_ip or {}
         alloc_obj = mapping.get(normalized_ip)
-        if alloc_obj is None and alloc_client is not None:
-            mapping = self._list_allocations_by_ip(alloc_client, fail_closed=strict)
+        if alloc_obj is None and cloud is not None:
+            mapping = self._list_allocations_by_ip(cloud, fail_closed=strict)
             alloc_obj = mapping.get(normalized_ip)
 
-        if alloc_obj is None and alloc_api is not None:
-            get_by_addr = getattr(alloc_api, "get_by_address", None)
-            if get_by_addr:
-                try:
-                    alloc_obj = get_by_addr(address=normalized_ip, project_id=self.project_id)
-                except Exception:
-                    alloc_obj = None
-
         if alloc_obj is not None:
-            alloc_obj = self._hydrate_allocation(alloc_client, alloc_obj)
+            alloc_obj = self._hydrate_allocation(cloud, alloc_obj)
             state = self._allocation_state(alloc_obj)
-            if alloc_client is not None and self._allocation_is_transitional(state):
+            if cloud is not None and self._allocation_is_transitional(state):
                 mapping = self._wait_for_allocation_release(
-                    alloc_client,
+                    cloud,
                     normalized_ip,
                     fail_closed=strict,
                 )
                 alloc_obj = mapping.get(normalized_ip)
-                alloc_obj = self._hydrate_allocation(alloc_client, alloc_obj)
+                alloc_obj = self._hydrate_allocation(cloud, alloc_obj)
             if alloc_obj is not None:
                 alloc_obj = self._validate_requested_public_allocation(
-                    alloc_client,
+                    cloud,
                     alloc_obj,
                     desired_ip=normalized_ip,
                     alloc_name=alloc_name,
@@ -5050,12 +4906,12 @@ class VMManager:
                 )
                 return alloc_obj, mapping
 
-        by_name = self._get_allocation_by_name(alloc_client, alloc_name, strict=strict)
+        by_name = self._get_allocation_by_name(cloud, alloc_name, strict=strict)
         if by_name is None:
             return None, mapping
 
         by_name = self._validate_requested_public_allocation(
-            alloc_client,
+            cloud,
             by_name,
             desired_ip=normalized_ip,
             alloc_name=alloc_name,
@@ -5066,65 +4922,39 @@ class VMManager:
 
     def _create_public_allocation_via_client(
         self,
-        alloc_client: t.Any,
+        cloud: CloudServices,
         alloc_name: str,
         subnet_id: str,
         desired_ip: str | None,
         operation_id: str | None = None,
     ) -> t.Any | None:
         try:
-            from .provisioning_network import create_allocation
-
-            request = create_allocation(
-                self.project_id or "", alloc_name, subnet_id, public=True, address=desired_ip
+            request = create_allocation_request(
+                self.project_id or "", alloc_name, subnet_id, public=True, cidr=desired_ip or "/32"
             )
-            operation = alloc_client.create(
-                request,
-                **(
-                    vm_ha_request_kwargs(operation_id)
-                    if operation_id
-                    else self._idempotency_kwargs(operation_id)
-                ),
-            ).wait()
+            options = (
+                vm_ha_request_kwargs(operation_id)
+                if operation_id
+                else self._idempotency_kwargs(operation_id)
+            )
+            operation = cloud.operations.submit(request, **options)
             if operation_id:
                 self._sync_vm_ha_operation(operation)
             else:
                 self._sync_operation(operation)
-            resource = getattr(getattr(operation, "result", None), "resource", None)
-            return (
-                resource
-                if resource is not None
-                else self._get_allocation_by_name(
-                    alloc_client,
-                    alloc_name,
-                )
-            )
+            # SDK operations carry no result resource; reread the exact name.
+            return self._get_allocation_by_name(cloud, alloc_name)
+        except OperationIdentityError:
+            raise
         except Exception as e:
             print(f"[VMManager] allocation create via client failed: {e}")
             if operation_id:
                 raise
-            return self._get_allocation_by_name(alloc_client, alloc_name)
-
-    def _create_public_allocation_via_api(
-        self,
-        alloc_api: t.Any,
-        alloc_name: str,
-        subnet_id: str,
-    ) -> t.Any | None:
-        create_args = {
-            "name": alloc_name,
-            "ipv_4_public_subnet_id": subnet_id,
-            **({"project_id": self.project_id} if self.project_id else {}),
-        }
-        try:
-            return alloc_api.create(**create_args)  # type: ignore
-        except TypeError:
-            return alloc_api.create(create_args)
+            return self._get_allocation_by_name(cloud, alloc_name)
 
     def _ensure_public_allocation(
         self,
-        alloc_api: t.Any,
-        alloc_client: t.Any,
+        cloud: CloudServices,
         inst_name: str,
         nic_name: str,
         subnet_id: str | None,
@@ -5137,18 +4967,18 @@ class VMManager:
         alloc_obj = None
 
         if approved_allocation_id:
-            alloc_obj = self._get_allocation_by_id(alloc_client, approved_allocation_id)
+            alloc_obj = self._get_allocation_by_id(cloud, approved_allocation_id)
             if self._resource_id(alloc_obj) != approved_allocation_id:
                 raise RuntimeError(
                     f"VM-HA approved public allocation changed identity for {inst_name}"
                 )
-            approved_ip = desired_ip or self._resolve_known_allocation_ip(alloc_client, alloc_obj)
+            approved_ip = desired_ip or self._resolve_known_allocation_ip(cloud, alloc_obj)
             if not subnet_id or not approved_ip:
                 raise RuntimeError(
                     f"VM-HA approved public allocation is incomplete for {inst_name}"
                 )
             alloc_obj = self._validate_vm_ha_public_allocation(
-                alloc_client,
+                cloud,
                 alloc_obj,
                 alloc_name=alloc_name,
                 subnet_id=subnet_id,
@@ -5159,12 +4989,12 @@ class VMManager:
             # The explicit address is the selection; an operator-reserved name
             # need not equal our generated create name. Fail closed on lookup
             # uncertainty, then bind the exact ID through the owning effect.
-            if alloc_client is None or not subnet_id:
+            if cloud is None or not subnet_id:
                 raise RuntimeError("VM-HA selected public allocation requires its SDK and subnet")
-            alloc_obj = self._list_allocations_by_ip(alloc_client, fail_closed=True).get(desired_ip)
+            alloc_obj = self._list_allocations_by_ip(cloud, fail_closed=True).get(desired_ip)
             if alloc_obj is not None:
                 alloc_obj = self._validate_vm_ha_public_allocation(
-                    alloc_client,
+                    cloud,
                     alloc_obj,
                     alloc_name=alloc_name,
                     subnet_id=subnet_id,
@@ -5173,15 +5003,14 @@ class VMManager:
                 )
         elif desired_ip and self._vm_ha_journal is None:
             alloc_obj, _ = self._find_requested_public_allocation(
-                alloc_client,
-                alloc_api,
+                cloud,
                 alloc_name,
                 desired_ip,
             )
             if alloc_obj is not None:
                 print(f"[VMManager] Found existing allocation with IP {desired_ip}")
                 alloc_obj = self._require_public_allocation_in_gateway_subnet(
-                    alloc_client,
+                    cloud,
                     alloc_obj,
                     subnet_id,
                     desired_ip,
@@ -5194,14 +5023,14 @@ class VMManager:
             and self._vm_ha_journal is None
         ):
             try:
-                alloc_obj = self._get_allocation_by_id(alloc_client, preserved_alloc_id)
+                alloc_obj = self._get_allocation_by_id(cloud, preserved_alloc_id)
                 if alloc_obj:
                     preserved_ip = self.get_allocation_ip(preserved_alloc_id)
                     print(
                         f"[VMManager] Reusing preserved allocation {preserved_alloc_id} ({preserved_ip}) for {inst_name} {nic_name}"
                     )
                     alloc_obj = self._require_public_allocation_in_gateway_subnet(
-                        alloc_client,
+                        cloud,
                         alloc_obj,
                         subnet_id,
                         preserved_ip,
@@ -5213,12 +5042,12 @@ class VMManager:
                 alloc_obj = None
 
         if alloc_obj is None and self._vm_ha_journal is None:
-            alloc_obj = self._get_allocation_by_name(alloc_client, alloc_name)
+            alloc_obj = self._get_allocation_by_name(cloud, alloc_name)
             if alloc_obj:
                 print(f"[VMManager] Found existing allocation by name: {alloc_name}")
-                by_name_ip = self._resolve_known_allocation_ip(alloc_client, alloc_obj)
+                by_name_ip = self._resolve_known_allocation_ip(cloud, alloc_obj)
                 alloc_obj = self._require_public_allocation_in_gateway_subnet(
-                    alloc_client,
+                    cloud,
                     alloc_obj,
                     subnet_id,
                     by_name_ip,
@@ -5242,55 +5071,42 @@ class VMManager:
                 f"[VMManager] Creating public IP allocation {alloc_name} for {nic_name} in the gateway subnet ..."
             )
 
+        if cloud is None:
+            return alloc_name, None
         try:
-            if alloc_client is not None:
-                created_alloc = self._create_public_allocation_via_client(
-                    alloc_client,
-                    alloc_name,
-                    subnet_id,
-                    desired_ip,
-                    operation_id,
+            created_alloc = self._create_public_allocation_via_client(
+                cloud,
+                alloc_name,
+                subnet_id,
+                desired_ip,
+                operation_id,
+            )
+            if desired_ip and created_alloc is not None:
+                created_alloc = self._validate_requested_public_allocation(
+                    cloud,
+                    created_alloc,
+                    desired_ip=desired_ip,
+                    alloc_name=alloc_name,
+                    require_resolved_ip=False,
                 )
-                if desired_ip and created_alloc is not None:
-                    created_alloc = self._validate_requested_public_allocation(
-                        alloc_client,
-                        created_alloc,
-                        desired_ip=desired_ip,
-                        alloc_name=alloc_name,
-                        require_resolved_ip=False,
-                    )
-                return alloc_name, created_alloc
-            if alloc_api is not None:
-                created_alloc = self._create_public_allocation_via_api(
-                    alloc_api,
-                    alloc_name,
-                    subnet_id,
-                )
-                if desired_ip and created_alloc is not None:
-                    created_alloc = self._validate_requested_public_allocation(
-                        alloc_client,
-                        created_alloc,
-                        desired_ip=desired_ip,
-                        alloc_name=alloc_name,
-                        require_resolved_ip=False,
-                    )
-                return alloc_name, created_alloc
+            return alloc_name, created_alloc
+        except OperationIdentityError:
+            raise
         except Exception as e:
             if self._vm_ha_journal is not None:
                 if (
                     not operation_id
                     or not desired_ip
-                    or alloc_client is None
-                    or not nebius_request_error_code_is(e, "ALREADY_EXISTS")
+                    or failure_kind(e) is not FailureKind.ALREADY_EXISTS
                 ):
                     raise
-                existing = self._find_ha_allocation_by_name(alloc_client, alloc_name)
+                existing = self._find_ha_allocation_by_name(cloud, alloc_name)
                 if existing is None:
                     raise RuntimeError(
                         f"VM-HA public allocation {alloc_name} was absent after create conflict"
                     ) from e
                 return alloc_name, self._validate_vm_ha_public_allocation(
-                    alloc_client,
+                    cloud,
                     existing,
                     alloc_name=alloc_name,
                     subnet_id=subnet_id,
@@ -5302,83 +5118,114 @@ class VMManager:
 
     def _create_private_allocation_via_client(
         self,
-        alloc_client: t.Any,
+        cloud: CloudServices,
         alloc_name: str,
         subnet_id: str,
         operation_id: str | None = None,
     ) -> t.Any | None:
         try:
-            from .provisioning_network import create_allocation
-
-            request = create_allocation(self.project_id or "", alloc_name, subnet_id, public=False)
-            operation = alloc_client.create(
-                request,
-                **(
-                    vm_ha_request_kwargs(operation_id)
-                    if operation_id
-                    else self._idempotency_kwargs(operation_id)
-                ),
-            ).wait()
+            request = create_allocation_request(
+                self.project_id or "", alloc_name, subnet_id, public=False
+            )
+            options = (
+                vm_ha_request_kwargs(operation_id)
+                if operation_id
+                else self._idempotency_kwargs(operation_id)
+            )
+            operation = cloud.operations.submit(request, **options)
             if operation_id:
                 self._sync_vm_ha_operation(operation)
             else:
                 self._sync_operation(operation)
-            resource = getattr(getattr(operation, "result", None), "resource", None)
-            return (
-                resource
-                if resource is not None
-                else self._get_allocation_by_name(
-                    alloc_client,
-                    alloc_name,
-                )
-            )
+            # SDK operations carry no result resource; reread the exact name.
+            return self._get_allocation_by_name(cloud, alloc_name)
+        except OperationIdentityError:
+            raise
         except Exception as e:
             print(f"[VMManager] private allocation create via client failed: {e}")
             if operation_id:
                 raise
-            return self._get_allocation_by_name(alloc_client, alloc_name)
+            return self._get_allocation_by_name(cloud, alloc_name)
 
-    def _find_ha_allocation_by_name(self, alloc_client: t.Any, alloc_name: str) -> t.Any | None:
+    def _find_ha_allocation_by_name(
+        self, cloud: CloudServices | None, alloc_name: str
+    ) -> ObservedAllocation | None:
         """Read one exact named HA allocation without translating failure to absence."""
-        if alloc_client is None or not self.project_id:
+        if cloud is None or not self.project_id:
             raise RuntimeError("VM-HA allocation lookup requires an SDK client and project ID")
-        from nebius.api.nebius.vpc.v1 import GetAllocationByNameRequest  # type: ignore
-
         try:
-            listed = alloc_client.get_by_name(
-                GetAllocationByNameRequest(
-                    parent_id=self.project_id,
-                    name=alloc_name,
-                ),
-                **vm_ha_request_kwargs(),
-            ).wait()
+            listed = cloud.vpc.get_allocation_by_name(
+                project_id=self.project_id,
+                name=alloc_name,
+                policy=VM_HA_EXACT_READ,
+            )
+        except NebiusIdentityError:
+            raise RuntimeError(
+                f"VM-HA allocation {alloc_name!r} returned an inexact identity"
+            ) from None
         except Exception as error:
-            if nebius_request_error_code_is(error, "NOT_FOUND"):
-                return None
             raise RuntimeError(
                 f"VM-HA allocation {alloc_name!r} could not be classified"
             ) from error
-        metadata = getattr(listed, "metadata", None)
-        allocation_id = self._resource_id(listed)
+        if listed is None:
+            return None
+        allocation_id = listed.id
+        try:
+            allocation = self.get_ha_allocation(allocation_id)
+        except NebiusIdentityError:
+            raise RuntimeError(
+                f"VM-HA allocation {alloc_name} changed identity during re-read"
+            ) from None
         if (
-            not allocation_id
-            or str(getattr(metadata, "name", "") or "") != alloc_name
-            or str(getattr(metadata, "parent_id", "") or "") != self.project_id
-        ):
-            raise RuntimeError(f"VM-HA allocation {alloc_name!r} returned an inexact identity")
-        allocation = self.get_ha_allocation(allocation_id)
-        reread_metadata = getattr(allocation, "metadata", None)
-        if (
-            self._resource_id(allocation) != allocation_id
-            or str(getattr(reread_metadata, "name", "") or "") != alloc_name
-            or str(getattr(reread_metadata, "parent_id", "") or "") != self.project_id
+            allocation.id != allocation_id
+            or allocation.name != alloc_name
+            or allocation.parent_id != self.project_id
         ):
             raise RuntimeError(f"VM-HA allocation {alloc_name} changed identity during re-read")
         return allocation
 
+    def _read_vm_ha_created_allocation(
+        self,
+        client: CloudServices,
+        *,
+        name: str,
+        subnet_id: str | None,
+        public: bool = False,
+        desired_ip: str | None = None,
+    ) -> str:
+        allocation = self._find_ha_allocation_by_name(client, name)
+        if allocation is None:
+            raise RuntimeError("VM-HA allocation operation history needs a visible allocation")
+        expected_family = "ipv4_public" if public else "ipv4_private"
+        try:
+            address = ipaddress.IPv4Interface(allocation.allocated_cidr).ip
+        except ValueError:
+            raise RuntimeError(
+                "VM-HA allocation operation history target has no allocated IPv4 address"
+            ) from None
+        if (
+            not allocation.id
+            or allocation.name != name
+            or allocation.parent_id != self.project_id
+            or allocation.family != expected_family
+            or not subnet_id
+            or allocation.requested_subnet_id != subnet_id
+            or (allocation.subnet_id and allocation.subnet_id != subnet_id)
+            or allocation.state != "ALLOCATED"
+            or allocation.assigned
+            or allocation.interface is not None
+            or allocation.load_balancer_id is not None
+            or address.is_unspecified
+            or (desired_ip and str(address) != self._normalize_ip_value(desired_ip))
+        ):
+            raise RuntimeError(
+                "VM-HA allocation operation history target has a foreign resource shape"
+            )
+        return allocation.id
+
     def _ensure_vm_ha_shared_allocation(
         self,
-        alloc_client: t.Any,
+        cloud: CloudServices | None,
         spec: GatewayGroupSpec,
         subnet_id: str | None,
     ) -> str:
@@ -5386,7 +5233,7 @@ class VMManager:
         vm_ha = spec.vm_ha
         if vm_ha is None:
             raise RuntimeError("VM-HA shared allocation requested without explicit VM HA")
-        if alloc_client is None or not subnet_id:
+        if cloud is None or not subnet_id:
             raise RuntimeError("VM-HA provisioning requires allocation SDK and resolved subnet")
 
         allocation_name = f"{spec.name}-{vm_ha.cluster_id}-shared-private-ip"
@@ -5399,7 +5246,12 @@ class VMManager:
             if approved_owner_compute and approved_owner_nic
             else None
         )
-        operation_id = self._begin_vm_ha_effect(effect)
+        operation_id = self._begin_vm_ha_effect(
+            effect,
+            read_created=partial(
+                self._read_vm_ha_created_allocation, name=allocation_name, subnet_id=subnet_id
+            ),
+        )
         approved_allocation_id = self._vm_ha_creation_identity(effect, binding_key)
         allocation = None
         if approved_allocation_id:
@@ -5414,40 +5266,22 @@ class VMManager:
             )
         else:
             try:
-                from nebius.api.nebius.common.v1 import ResourceMetadata  # type: ignore
-                from nebius.api.nebius.vpc.v1 import (  # type: ignore
-                    AllocationSpec,
-                    CreateAllocationRequest,
-                    IPv4PrivateAllocationSpec,
+                request = create_allocation_request(
+                    self.project_id or "", allocation_name, subnet_id, public=False
                 )
-
-                operation = alloc_client.create(
-                    CreateAllocationRequest(
-                        metadata=ResourceMetadata(
-                            name=allocation_name,
-                            parent_id=self.project_id or "",
-                        ),
-                        spec=AllocationSpec(
-                            ipv4_private=IPv4PrivateAllocationSpec(subnet_id=subnet_id)
-                        ),
-                    ),
-                    **vm_ha_request_kwargs(operation_id),
-                ).wait()
+                operation = cloud.operations.submit(request, **vm_ha_request_kwargs(operation_id))
                 self._sync_vm_ha_operation(operation)
-                created = getattr(getattr(operation, "result", None), "resource", None)
-                approved_allocation_id = self._resource_id(created) or str(
-                    getattr(operation, "resource_id", "") or ""
-                )
+                approved_allocation_id = accepted_resource_id(operation)
                 if not approved_allocation_id:
                     raise RuntimeError(
                         "VM-HA allocation create returned no authoritative resource identity"
                     )
             except Exception as create_error:
-                if not nebius_request_error_code_is(create_error, "ALREADY_EXISTS"):
+                if failure_kind(create_error) is not FailureKind.ALREADY_EXISTS:
                     raise RuntimeError(
                         f"VM-HA shared allocation {allocation_name} could not be created"
                     ) from create_error
-            allocation = self._find_ha_allocation_by_name(alloc_client, allocation_name)
+            allocation = self._find_ha_allocation_by_name(cloud, allocation_name)
             if allocation is None:
                 raise RuntimeError(
                     f"VM-HA shared allocation {allocation_name} was absent after create"
@@ -5475,7 +5309,7 @@ class VMManager:
 
     def _ensure_private_allocation(
         self,
-        alloc_client: t.Any,
+        cloud: CloudServices,
         inst_name: str,
         nic_name: str,
         subnet_id: str | None,
@@ -5484,7 +5318,7 @@ class VMManager:
     ) -> tuple[str, t.Any | None]:
         alloc_name = f"{inst_name}-{nic_name}-private-ip"
         alloc_obj = (
-            self._get_allocation_by_id(alloc_client, approved_allocation_id)
+            self._get_allocation_by_id(cloud, approved_allocation_id)
             if approved_allocation_id
             else None
         )
@@ -5493,12 +5327,12 @@ class VMManager:
                 f"VM-HA approved primary allocation changed identity for {inst_name}"
             )
         if alloc_obj is None and self._vm_ha_journal is None:
-            alloc_obj = self._get_allocation_by_name(alloc_client, alloc_name)
+            alloc_obj = self._get_allocation_by_name(cloud, alloc_name)
         if alloc_obj is not None:
             print(f"[VMManager] Found existing private allocation by name: {alloc_name}")
             return alloc_name, alloc_obj
 
-        if alloc_client is None:
+        if cloud is None:
             return alloc_name, None
 
         if not subnet_id:
@@ -5512,11 +5346,13 @@ class VMManager:
         )
         try:
             return alloc_name, self._create_private_allocation_via_client(
-                alloc_client,
+                cloud,
                 alloc_name,
                 subnet_id,
                 operation_id,
             )
+        except OperationIdentityError:
+            raise
         except Exception as e:
             print(f"[VMManager] private allocation create failed: {e}")
             if self._vm_ha_journal is not None:
@@ -5525,8 +5361,7 @@ class VMManager:
 
     def _ensure_instance_allocations(
         self,
-        alloc_api: t.Any,
-        alloc_client: t.Any,
+        cloud: CloudServices | None,
         spec: GatewayGroupSpec,
         inst_name: str,
         instance_index: int,
@@ -5538,7 +5373,7 @@ class VMManager:
         alloc_ids: list[str] = []
         self._private_alloc_ids[inst_name] = []
 
-        if alloc_api is None and alloc_client is None:
+        if cloud is None:
             return alloc_ids
 
         for nic_index in range(provisioning.num_nics):
@@ -5550,11 +5385,21 @@ class VMManager:
             public_effect = f"provision-{inst_name}-{nic_name}-public-allocation"
             public_key = f"public-allocation:{inst_name}:{nic_name}"
             public_operation_id = (
-                self._begin_vm_ha_effect(public_effect) if spec.vm_ha is not None else None
+                self._begin_vm_ha_effect(
+                    public_effect,
+                    read_created=partial(
+                        self._read_vm_ha_created_allocation,
+                        name=f"{inst_name}-{nic_name}-ip",
+                        subnet_id=provisioning.subnet_id,
+                        public=True,
+                        desired_ip=desired_ip,
+                    ),
+                )
+                if spec.vm_ha is not None
+                else None
             )
             alloc_name, alloc_obj = self._ensure_public_allocation(
-                alloc_api,
-                alloc_client,
+                cloud,
                 inst_name,
                 nic_name,
                 provisioning.subnet_id,
@@ -5582,10 +5427,19 @@ class VMManager:
             private_effect = f"provision-{inst_name}-{nic_name}-primary-allocation"
             private_key = f"primary-allocation:{inst_name}:{nic_name}"
             private_operation_id = (
-                self._begin_vm_ha_effect(private_effect) if spec.vm_ha is not None else None
+                self._begin_vm_ha_effect(
+                    private_effect,
+                    read_created=partial(
+                        self._read_vm_ha_created_allocation,
+                        name=f"{inst_name}-{nic_name}-private-ip",
+                        subnet_id=provisioning.subnet_id,
+                    ),
+                )
+                if spec.vm_ha is not None
+                else None
             )
             private_alloc_name, private_alloc_obj = self._ensure_private_allocation(
-                alloc_client,
+                cloud,
                 inst_name,
                 nic_name,
                 provisioning.subnet_id,
@@ -5622,70 +5476,30 @@ class VMManager:
         if not boot_disk_id or not boot_disk_id.strip():
             raise RuntimeError("Compute creation requires an authoritative boot disk identity")
         require_cloud_init_size(provisioning.cloud_init)
-        from nebius.api.nebius.common.v1 import ResourceMetadata
-        from nebius.api.nebius.compute.v1 import (
-            AttachedDiskSpec,
-            CreateInstanceRequest,
-            ExistingDisk,
-            InstanceSpec,
-            IPAddress,
-            NetworkInterfaceSpec,
-            PublicIPAddress,
-            ResourcesSpec,
-            SecurityGroup,
-        )
-
-        metadata = ResourceMetadata(name=inst_name, parent_id=self.project_id or "")
-        if provisioning.preset:
-            resources = ResourcesSpec(
-                platform=provisioning.platform,
-                preset=t.cast(t.Any, provisioning.preset),
-            )
-        else:
-            resources = ResourcesSpec(platform=provisioning.platform)
-        ni_msgs = []
-        for nic_idx in range(min(provisioning.num_nics, 1)):
-            nic_name = f"eth{nic_idx}"
-            pub = (
-                PublicIPAddress(allocation_id=alloc_ids[nic_idx], static=True)
-                if nic_idx < len(alloc_ids)
-                else PublicIPAddress()
-            )
-            priv = (
-                IPAddress(allocation_id=private_alloc_ids[nic_idx])
-                if nic_idx < len(private_alloc_ids)
-                else IPAddress()
-            )
-            ni_msgs.append(
-                NetworkInterfaceSpec(
-                    name=nic_name,
-                    ip_address=priv,
-                    public_ip_address=pub,
+        interfaces = []
+        if provisioning.num_nics > 0:
+            interfaces.append(
+                compute_requests.NetworkInterfaceIntent(
+                    name="eth0",
                     subnet_id=provisioning.subnet_id,
-                    security_groups=[
-                        SecurityGroup(id=value) for value in provisioning.security_group_ids
-                    ],
+                    public_allocation_id=alloc_ids[0] if alloc_ids else None,
+                    private_allocation_id=private_alloc_ids[0] if private_alloc_ids else None,
+                    security_group_ids=tuple(provisioning.security_group_ids),
                 )
             )
-
-        return CreateInstanceRequest(
-            metadata=metadata,
-            spec=InstanceSpec(
-                resources=resources,
-                network_interfaces=ni_msgs,
-                cloud_init_user_data=provisioning.cloud_init,
-                boot_disk=AttachedDiskSpec(
-                    attach_mode=t.cast(t.Any, "READ_WRITE"),
-                    device_id="boot",
-                    existing_disk=ExistingDisk(id=boot_disk_id),
-                ),
-            ),
+        return compute_requests.instance(
+            project=self.project_id or "",
+            name=inst_name,
+            disk_id=boot_disk_id,
+            platform=provisioning.platform,
+            preset=provisioning.preset or None,
+            cloud_init=provisioning.cloud_init,
+            interfaces=interfaces,
         )
 
     def _create_instance_with_fallback(
         self,
-        client: t.Any,
-        instance_api: t.Any,
+        client: CloudServices,
         inst_name: str,
         provisioning: VMProvisioningConfig,
         boot_disk_id: str | None,
@@ -5701,9 +5515,6 @@ class VMManager:
 
         created = False
         try:
-            from nebius.api.nebius.compute.v1 import InstanceServiceClient
-
-            isc = InstanceServiceClient(client)  # type: ignore
             print(
                 f"[VMManager] Creating instance {inst_name} via InstanceServiceClient (project_id={self.project_id}) ..."
             )
@@ -5715,14 +5526,14 @@ class VMManager:
                 self._private_alloc_ids.get(inst_name, []),
             )
             try:
-                op = isc.create(
+                op = client.operations.submit(
                     req,
                     **(
                         vm_ha_request_kwargs(operation_id)
                         if strict_vm_ha
                         else self._idempotency_kwargs(operation_id)
                     ),
-                ).wait()
+                )
                 if strict_vm_ha:
                     self._sync_vm_ha_operation(op)
                 else:
@@ -5763,10 +5574,8 @@ class VMManager:
 
     def _provision_instance(
         self,
-        client: t.Any,
-        instance_api: t.Any,
-        alloc_api: t.Any,
-        alloc_client: t.Any,
+        client: CloudServices,
+        cloud: CloudServices | None,
         spec: GatewayGroupSpec,
         instance_index: int,
         recreate: bool,
@@ -5839,8 +5648,7 @@ class VMManager:
                 recreate,
             )
             alloc_ids = self._ensure_instance_allocations(
-                alloc_api,
-                alloc_client,
+                cloud,
                 spec,
                 inst_name,
                 instance_index,
@@ -5853,7 +5661,6 @@ class VMManager:
             )
             if not self._create_instance_with_fallback(
                 client,
-                instance_api,
                 inst_name,
                 provisioning,
                 boot_disk_id,
@@ -5926,7 +5733,7 @@ class VMManager:
 
         if spec.vm_ha is None:
             raise RuntimeError("VM-HA missing standby replacement requires explicit HA intent")
-        client = self._build_sdk_client(spec.region)
+        client = self._get_client()
         if client is None:
             raise RuntimeError("VM-HA missing standby replacement requires the Nebius SDK")
         self._require_ha_compute_absent(retired_compute_id)
@@ -5934,16 +5741,16 @@ class VMManager:
             raise RuntimeError("VM-HA missing standby configured Compute name is occupied")
         if self._get_ha_disk_by_name(client, replacement_disk_name) is not None:
             raise RuntimeError("VM-HA fresh standby disk name is already occupied")
-        _instance_api, _disk_api, _alloc_api, allocation_client = self._resolve_client_apis(client)
-        if allocation_client is None:
+        cloud = self._optional_cloud(client)
+        if cloud is None:
             raise RuntimeError("VM-HA missing standby replacement requires the Allocation API")
         self._require_retained_allocation(
-            allocation_client,
+            cloud,
             primary_allocation_id,
             require_detached=True,
         )
         self._require_retained_allocation(
-            allocation_client,
+            cloud,
             public_allocation_id,
             require_detached=True,
         )
@@ -6029,7 +5836,7 @@ class VMManager:
         ):
             raise RuntimeError("VM-HA missing standby replacement bindings are incomplete")
 
-        client = self._build_sdk_client(spec.region)
+        client = self._get_client()
         if client is None:
             raise RuntimeError("VM-HA missing standby replacement requires the Nebius SDK")
         self._vm_ha_effect_spec = spec
@@ -6148,17 +5955,17 @@ class VMManager:
             self._build_vm_provisioning_config(client, spec, local_prefixes),
             cloud_init=target_cloud_init,
         )
-        instance_api, _disk_api, _alloc_api, allocation_client = self._resolve_client_apis(client)
-        if allocation_client is None:
+        cloud = self._optional_cloud(client)
+        if cloud is None:
             raise RuntimeError("VM-HA missing standby replacement requires the Allocation API")
         self._require_retained_allocation(
-            allocation_client,
+            cloud,
             t.cast(str, primary_id),
             require_detached=expected_allocation_owner is None,
             expected_owner=expected_allocation_owner,
         )
         self._require_retained_allocation(
-            allocation_client,
+            cloud,
             t.cast(str, public_id),
             require_detached=expected_allocation_owner is None,
             expected_owner=expected_allocation_owner,
@@ -6171,7 +5978,9 @@ class VMManager:
         )
         replacement_disk_id = bindings.get(replacement_disk_key)
         if create_disk_effect not in completed:
-            operation_id = self._begin_vm_ha_effect(create_disk_effect)
+            operation_id, disk_request = self._begin_vm_ha_boot_disk(
+                client, spec, provisioning, t.cast(str, replacement_disk_name), create_disk_effect
+            )
             transaction = t.cast(VMHAMigrationTransaction, journal.state.transaction)
             accepted_disk = bool(
                 transaction.accepted_cloud_operation_effect == create_disk_effect
@@ -6183,22 +5992,11 @@ class VMManager:
             )
             if replacement_disk is not None and not accepted_disk:
                 raise RuntimeError("VM-HA fresh standby disk name is occupied")
-            accepted_disk_id = self._vm_ha_accepted_resource_ids.get(create_disk_effect)
-            if not accepted_disk_id and (replacement_disk is None or accepted_disk):
-                from nebius.api.nebius.compute.v1 import DiskServiceClient  # type: ignore
-
-                image_id = self._resolve_boot_image_id(client, spec, provisioning)
-                if not image_id:
-                    raise RuntimeError("VM-HA missing standby boot image could not be resolved")
+            if not accepted_disk:
+                if disk_request is None or not operation_id:
+                    raise RuntimeError("VM-HA standby boot disk request is unavailable")
                 replacement_disk_id = self._submit_boot_disk_create(
-                    DiskServiceClient(client),
-                    self._build_boot_disk_create_request(
-                        t.cast(str, replacement_disk_name),
-                        provisioning,
-                        image_id,
-                    ),
-                    t.cast(str, replacement_disk_name),
-                    operation_id,
+                    client, disk_request, t.cast(str, replacement_disk_name), operation_id
                 )
                 replacement_disk = self._get_ha_disk_by_name(
                     client,
@@ -6241,16 +6039,14 @@ class VMManager:
             transaction.accepted_cloud_operation_effect == create_compute_effect
             and transaction.accepted_cloud_operation_id
         )
-        replacement_compute = self._get_vm_by_name_for_vm_ha_preflight(client, target_name)
-        if replacement_compute is not None and not accepted_compute:
+        occupant = self._get_vm_by_name_for_vm_ha_preflight(client, target_name)
+        if occupant is not None and not accepted_compute:
             raise RuntimeError("VM-HA missing standby Compute name is occupied")
         vm_ips: dict[str, str] = {}
         self._private_alloc_ids[target_name] = [t.cast(str, primary_id)]
-        accepted_compute_id = self._vm_ha_accepted_resource_ids.get(create_compute_effect)
-        if not accepted_compute_id and (replacement_compute is None or accepted_compute):
+        if not accepted_compute:
             created = self._create_instance_with_fallback(
                 client,
-                instance_api,
                 target_name,
                 provisioning,
                 replacement_disk_id,
@@ -6261,15 +6057,17 @@ class VMManager:
             )
             if not created:
                 raise RuntimeError("VM-HA missing standby Compute was not created")
-            replacement_compute = self._get_ha_instance_by_name(client, target_name)
-        replacement_compute_id = self._resource_id(replacement_compute)
+            occupant = self._get_ha_instance_by_name(client, target_name)
+        replacement_compute_id = self._resource_id(occupant)
         accepted_compute_id = self._vm_ha_accepted_resource_ids.get(create_compute_effect)
         if (
-            not replacement_compute_id
+            occupant is None
+            or not replacement_compute_id
             or replacement_compute_id == retired_compute_id
             or accepted_compute_id != replacement_compute_id
         ):
             raise RuntimeError("VM-HA fresh standby Compute identity is invalid")
+        replacement_compute = occupant
         from .security_groups import verify_desired
 
         verify_desired(client, replacement_compute, spec.security_group_ids)
@@ -6351,7 +6149,7 @@ class VMManager:
         if not retired_compute_id or not retired_disk_id:
             raise RuntimeError("VM-HA passive replacement lacks exact retired identities")
 
-        client = self._build_sdk_client(spec.region)
+        client = self._get_client()
         if client is None:
             raise RuntimeError("VM-HA passive replacement requires the Nebius SDK")
         self._vm_ha_effect_spec = spec
@@ -6420,20 +6218,20 @@ class VMManager:
             self._build_vm_provisioning_config(client, spec, local_prefixes),
             cloud_init=passive_cloud_init,
         )
-        instance_api, _disk_api, _alloc_api, allocation_client = self._resolve_client_apis(client)
-        if allocation_client is None:
+        cloud = self._optional_cloud(client)
+        if cloud is None:
             raise RuntimeError("VM-HA passive replacement requires the Allocation API")
         primary_id = self._vm_ha_resource_binding(f"primary-allocation:{passive_name}:eth0")
         public_id = self._vm_ha_resource_binding(f"public-allocation:{passive_name}:eth0")
         if not primary_id or not public_id:
             raise RuntimeError("VM-HA passive replacement lacks retained member allocations")
         self._require_retained_allocation(
-            allocation_client,
+            cloud,
             primary_id,
             require_detached=False,
         )
         self._require_retained_allocation(
-            allocation_client,
+            cloud,
             public_id,
             require_detached=False,
         )
@@ -6444,37 +6242,28 @@ class VMManager:
             "delete-compute",
         )
         if delete_compute_effect not in completed:
-            operation_id = self._begin_vm_ha_effect(delete_compute_effect)
+            operation_id = self._begin_vm_ha_effect(
+                delete_compute_effect, target_id=retired_compute_id
+            )
             current_passive = self._get_vm_by_name_for_vm_ha_preflight(client, passive_name)
             if current_passive is not None:
                 if self._resource_id(current_passive) != retired_compute_id:
                     raise RuntimeError("VM-HA passive replacement Compute identity changed")
-                if delete_compute_effect in self._vm_ha_accepted_resource_ids:
+                if self._vm_ha_effect_has_accepted_operation(delete_compute_effect):
                     raise RuntimeError("VM-HA retired passive Compute still exists after deletion")
-                from nebius.api.nebius.compute.v1 import (  # type: ignore
-                    DeleteInstanceRequest,
-                    InstanceServiceClient,
-                )
 
-                operation = (
-                    InstanceServiceClient(client)
-                    .delete(
-                        DeleteInstanceRequest(id=retired_compute_id),
-                        **vm_ha_request_kwargs(operation_id),
-                    )
-                    .wait()
+                operation = client.operations.submit(
+                    compute_requests.delete_instance(retired_compute_id),
+                    **vm_ha_request_kwargs(operation_id),
                 )
-                self._sync_vm_ha_operation(operation)
+                self._sync_vm_ha_operation(operation, target_id=retired_compute_id)
             if self._get_vm_by_name_for_vm_ha_preflight(client, passive_name) is not None:
                 raise RuntimeError("VM-HA retired passive Compute still exists after deletion")
+            self._require_ha_compute_absent(retired_compute_id)
             self._complete_vm_ha_effect(delete_compute_effect)
             completed.add(delete_compute_effect)
 
-        accepted_compute = (
-            transaction.pending_effect == create_compute_effect
-            and transaction.accepted_cloud_operation_effect == create_compute_effect
-            and bool(transaction.accepted_cloud_operation_id)
-        )
+        accepted_compute = self._vm_ha_effect_has_accepted_operation(create_compute_effect)
         resumed_operation_id = None
         expected_owner = None
         if accepted_compute:
@@ -6492,7 +6281,7 @@ class VMManager:
             expected_owner = AllocationOwner(identifier, passive_member.network_interface_name)
         for allocation_id in (primary_id, public_id):
             self._require_retained_allocation(
-                allocation_client,
+                cloud,
                 allocation_id,
                 require_detached=expected_owner is None,
                 expected_owner=expected_owner,
@@ -6505,35 +6294,28 @@ class VMManager:
             "delete-boot-disk",
         )
         if delete_disk_effect not in completed:
-            operation_id = self._begin_vm_ha_effect(delete_disk_effect)
+            operation_id = self._begin_vm_ha_effect(delete_disk_effect, target_id=retired_disk_id)
             disk = self._get_ha_disk_by_name(client, boot_disk_name)
             if disk is not None:
-                metadata = getattr(disk, "metadata", None)
                 if (
                     self._resource_id(disk) != retired_disk_id
-                    or str(getattr(metadata, "name", "") or "") != boot_disk_name
-                    or str(getattr(metadata, "parent_id", "") or "") != (self.project_id or "")
+                    or disk.name != boot_disk_name
+                    or disk.parent_id != (self.project_id or "")
                 ):
                     raise RuntimeError("VM-HA passive replacement boot disk identity changed")
-                if delete_disk_effect in self._vm_ha_accepted_resource_ids:
+                if self._vm_ha_effect_has_accepted_operation(delete_disk_effect):
                     raise RuntimeError(
                         "VM-HA retired passive boot disk still exists after deletion"
                     )
-                from nebius.api.nebius.compute.v1 import (  # type: ignore
-                    DeleteDiskRequest,
-                    DiskServiceClient,
-                )
 
-                operation = (
-                    DiskServiceClient(client)
-                    .delete(
-                        DeleteDiskRequest(id=retired_disk_id),
-                        **vm_ha_request_kwargs(operation_id),
-                    )
-                    .wait()
+                operation = client.operations.submit(
+                    compute_requests.delete_disk(retired_disk_id),
+                    **vm_ha_request_kwargs(operation_id),
                 )
-                self._sync_vm_ha_operation(operation)
+                self._sync_vm_ha_operation(operation, target_id=retired_disk_id)
             if self._get_ha_disk_by_name(client, boot_disk_name) is not None:
+                raise RuntimeError("VM-HA retired passive boot disk still exists after deletion")
+            if self._get_disk_by_id(client, retired_disk_id) is not None:
                 raise RuntimeError("VM-HA retired passive boot disk still exists after deletion")
             self._complete_vm_ha_effect(delete_disk_effect)
             completed.add(delete_disk_effect)
@@ -6543,32 +6325,28 @@ class VMManager:
             replacement_cycle,
             "create-boot-disk",
         )
-        operation_id = (
-            None
-            if create_disk_effect in completed
-            else self._begin_vm_ha_effect(create_disk_effect)
-        )
+        disk_request = None
+        operation_id = None
+        if create_disk_effect not in completed:
+            operation_id, disk_request = self._begin_vm_ha_boot_disk(
+                client, spec, provisioning, boot_disk_name, create_disk_effect
+            )
         replacement_disk = self._get_ha_disk_by_name(client, boot_disk_name)
         replacement_disk_id = self._resource_id(replacement_disk)
-        if (
-            replacement_disk is None
-            and create_disk_effect not in completed
-            and create_disk_effect not in self._vm_ha_accepted_resource_ids
-        ):
-            from nebius.api.nebius.compute.v1 import DiskServiceClient  # type: ignore
-
-            image_id = self._resolve_boot_image_id(client, spec, provisioning)
-            if not image_id:
-                raise RuntimeError("VM-HA passive replacement could not resolve the boot image")
+        if create_disk_effect in completed:
+            if not replacement_disk_id or (
+                self._vm_ha_resource_binding(f"disk:{passive_name}") != replacement_disk_id
+            ):
+                raise RuntimeError("VM-HA replacement passive boot disk identity drifted")
+        elif not self._vm_ha_effect_has_accepted_operation(create_disk_effect):
+            if replacement_disk is not None:
+                raise RuntimeError("VM-HA replacement passive boot disk name is occupied")
+            if not operation_id:
+                raise RuntimeError("VM-HA replacement passive disk lacks operation identity")
+            if disk_request is None:
+                raise RuntimeError("VM-HA replacement boot disk request is unavailable")
             replacement_disk_id = self._submit_boot_disk_create(
-                DiskServiceClient(client),
-                self._build_boot_disk_create_request(
-                    boot_disk_name,
-                    provisioning,
-                    image_id,
-                ),
-                boot_disk_name,
-                operation_id,
+                client, disk_request, boot_disk_name, operation_id
             )
             replacement_disk = self._get_ha_disk_by_name(client, boot_disk_name)
         if (
@@ -6576,11 +6354,11 @@ class VMManager:
             or replacement_disk is None
             or self._resource_id(replacement_disk) != replacement_disk_id
             or replacement_disk_id == retired_disk_id
-            or self._vm_ha_accepted_resource_ids.get(create_disk_effect, replacement_disk_id)
-            != replacement_disk_id
         ):
             raise RuntimeError("VM-HA replacement passive boot disk identity is invalid")
         if create_disk_effect not in completed:
+            if self._vm_ha_accepted_resource_ids.get(create_disk_effect) != replacement_disk_id:
+                raise RuntimeError("VM-HA accepted passive disk identity is invalid")
             self._complete_vm_ha_effect(
                 create_disk_effect,
                 resource_updates={
@@ -6591,25 +6369,22 @@ class VMManager:
                     ): replacement_disk_id
                 },
             )
-            completed.add(create_disk_effect)
-        elif self._vm_ha_resource_binding(f"disk:{passive_name}") != replacement_disk_id:
-            raise RuntimeError("VM-HA replacement passive boot disk identity drifted")
 
         operation_id = (
             resumed_operation_id
             if accepted_compute
             else self._begin_vm_ha_effect(create_compute_effect)
         )
-        replacement_compute = self._get_vm_by_name_for_vm_ha_preflight(client, passive_name)
+        occupant = self._get_vm_by_name_for_vm_ha_preflight(client, passive_name)
         vm_ips: dict[str, str] = {}
         self._private_alloc_ids[passive_name] = [primary_id]
-        if (
-            replacement_compute is None
-            and create_compute_effect not in self._vm_ha_accepted_resource_ids
-        ):
+        if not accepted_compute:
+            if occupant is not None:
+                raise RuntimeError("VM-HA replacement passive Compute name is occupied")
+            if not operation_id:
+                raise RuntimeError("VM-HA replacement passive Compute lacks operation identity")
             created = self._create_instance_with_fallback(
                 client,
-                instance_api,
                 passive_name,
                 provisioning,
                 replacement_disk_id,
@@ -6620,15 +6395,17 @@ class VMManager:
             )
             if not created:
                 raise RuntimeError("VM-HA replacement passive Compute was not created")
-            replacement_compute = self._get_ha_instance_by_name(client, passive_name)
-        replacement_compute_id = self._resource_id(replacement_compute)
+            occupant = self._get_ha_instance_by_name(client, passive_name)
+        replacement_compute_id = self._resource_id(occupant)
         if (
-            not replacement_compute_id
+            occupant is None
+            or not replacement_compute_id
             or replacement_compute_id == retired_compute_id
-            or self._vm_ha_accepted_resource_ids.get(create_compute_effect, replacement_compute_id)
+            or self._vm_ha_accepted_resource_ids.get(create_compute_effect)
             != replacement_compute_id
         ):
             raise RuntimeError("VM-HA replacement passive Compute identity is invalid")
+        replacement_compute = occupant
         from .security_groups import verify_desired
 
         verify_desired(client, replacement_compute, spec.security_group_ids)
@@ -6690,14 +6467,14 @@ class VMManager:
             )
         except Exception:
             pass
-        client = self._build_sdk_client(spec.region)
+        client = self._get_client()
         if spec.vm_ha is not None:
             self._vm_ha_effect_spec = spec
             self._vm_ha_effect_prefixes = local_prefixes
 
         try:
             if client is not None:
-                instance_api, _disk_api, alloc_api, alloc_client = self._resolve_client_apis(client)
+                cloud = self._optional_cloud(client)
                 vm_ha_existing: dict[str, tuple[t.Any, str]] = {}
                 gateway_ssh_cloud_inits: dict[str, str] = {}
                 if spec.vm_ha is not None:
@@ -6729,14 +6506,7 @@ class VMManager:
                 else:
                     existing = self._discover_existing_instances(client, spec)
                     if self._ssh_policy is not None:
-                        existing_names = {
-                            str(
-                                getattr(getattr(instance, "metadata", None), "name", "")
-                                or getattr(instance, "name", "")
-                                or ""
-                            )
-                            for instance in existing
-                        }
+                        existing_names = {instance.name for instance in existing}
                         gateway_ssh_cloud_inits = self._prepare_gateway_ssh_enrollment_cloud_inits(
                             spec,
                             local_prefixes,
@@ -6768,7 +6538,7 @@ class VMManager:
                         local_prefixes,
                     )
                     self._ensure_vm_ha_shared_allocation(
-                        alloc_client,
+                        cloud,
                         spec,
                         provisioning.subnet_id,
                     )
@@ -6811,9 +6581,7 @@ class VMManager:
                         )
                     self._provision_instance(
                         client,
-                        instance_api,
-                        alloc_api,
-                        alloc_client,
+                        cloud,
                         spec,
                         i,
                         recreate,
@@ -6827,12 +6595,10 @@ class VMManager:
                     active_name = f"{spec.name}-{active_index}"
                     active = self._get_ha_instance_by_name(client, active_name)
                     active_id = self._resource_id(active)
-                    active_interfaces = list(
-                        getattr(getattr(active, "spec", None), "network_interfaces", []) or []
-                    )
+                    active_interfaces = active.interfaces
                     if not active_id or len(active_interfaces) != 1:
                         raise RuntimeError("VM-HA active Compute/NIC identity is unavailable")
-                    active_nic_name = str(getattr(active_interfaces[0], "name", ""))
+                    active_nic_name = active_interfaces[0].name
                     if not active_nic_name or not self._vm_ha_shared_allocation_id:
                         raise RuntimeError("VM-HA active attachment identity is incomplete")
                     self._attach_vm_ha_shared_allocation_initially(
@@ -6856,6 +6622,8 @@ class VMManager:
 
         if spec.vm_ha is not None:
             try:
+                if client is None:
+                    raise RuntimeError("VM-HA provisioning requires the Nebius SDK")
                 binding_effect = "construct-authoritative-runtime-binding"
                 self._begin_vm_ha_effect(binding_effect)
                 binding = self._build_vm_ha_runtime_binding(client, spec)
@@ -6880,59 +6648,35 @@ class VMManager:
             return None
         return str(ip_value).strip().split("/")[0]
 
-    def _allocation_ip_from_obj(self, alloc_obj: t.Any) -> str | None:
-        try:
-            spec_obj = getattr(alloc_obj, "spec", None)
-            if spec_obj:
-                ipv4_public = getattr(spec_obj, "ipv4_public", None)
-                if ipv4_public:
-                    address = getattr(ipv4_public, "address", None)
-                    if address:
-                        normalized_address = self._normalize_ip_value(str(address))
-                        if normalized_address:
-                            return normalized_address
-                    cidr = getattr(ipv4_public, "cidr", None)
-                    if cidr:
-                        normalized_cidr = self._normalize_ip_value(str(cidr))
-                        if normalized_cidr:
-                            return normalized_cidr
-            status = getattr(alloc_obj, "status", None)
-            details = getattr(status, "details", None) if status else None
-            cidr = getattr(details, "allocated_cidr", None) if details else None
-            if cidr:
-                normalized_cidr = self._normalize_ip_value(str(cidr))
-                if normalized_cidr:
-                    return normalized_cidr
-        except Exception:
-            return None
+    def _allocation_ip_from_obj(self, alloc_obj: ObservedAllocation) -> str | None:
+        candidates = (
+            (alloc_obj.legacy_public_address or "") if alloc_obj.public else "",
+            alloc_obj.requested_cidr if alloc_obj.public else "",
+            alloc_obj.allocated_cidr,
+        )
+        for candidate in candidates:
+            if candidate:
+                normalized = self._normalize_ip_value(candidate)
+                if normalized:
+                    return normalized
         return None
 
     def _list_allocations_by_ip(
         self,
-        alloc_client: t.Any,
+        cloud: CloudServices,
         *,
         fail_closed: bool = False,
     ) -> dict[str, t.Any]:
         try:
-            from nebius.api.nebius.vpc.v1 import ListAllocationsRequest  # type: ignore
-
             mapping: dict[str, t.Any] = {}
-            allocations = collect_nebius_pages(
-                lambda page_token: alloc_client.list(
-                    ListAllocationsRequest(
-                        parent_id=self.project_id or "",
-                        page_size=1000,
-                        page_token=page_token,
-                    )
-                ),
-                context="Public allocation",
-                item_identity=nebius_resource_id,
+            allocations = cloud.vpc.list_allocations(
+                project_id=self.project_id or "", context="Public allocation"
             )
             for allocation in allocations:
                 full_allocation = allocation
                 ip_value = self._allocation_ip_from_obj(full_allocation)
                 if not ip_value:
-                    full_allocation = self._hydrate_allocation(alloc_client, allocation)
+                    full_allocation = self._hydrate_allocation(cloud, allocation)
                     ip_value = self._allocation_ip_from_obj(full_allocation)
                 if not ip_value:
                     continue
@@ -6949,34 +6693,11 @@ class VMManager:
             raise RuntimeError("Public allocations could not be listed") from error
 
     @staticmethod
-    def _allocation_state(alloc_obj: t.Any) -> str | None:
-        for path in (
-            ("status", "state"),
-            ("status", "state_name"),
-            ("status", "lifecycle_state"),
-            ("status", "phase"),
-            ("status", "details", "state"),
-            ("status", "details", "lifecycle_state"),
-        ):
-            current = alloc_obj
-            for key in path:
-                current = getattr(current, key, None)
-                if current is None:
-                    break
-            if not current:
-                continue
-            try:
-                if hasattr(current, "name"):
-                    current = current.name
-                elif hasattr(current, "value"):
-                    current = current.value
-            except Exception:
-                pass
-            return str(current)
-        return None
+    def _allocation_state(alloc_obj: ObservedAllocation) -> str | None:
+        return None if alloc_obj.state == "STATE_UNSPECIFIED" else alloc_obj.state
 
     @classmethod
-    def _allocation_has_stable_assignment_state(cls, alloc_obj: t.Any) -> bool:
+    def _allocation_has_stable_assignment_state(cls, alloc_obj: ObservedAllocation) -> bool:
         """Accept only provider-stable states with a matching assignment shape."""
 
         state = cls._allocation_state(alloc_obj)
@@ -6987,33 +6708,15 @@ class VMManager:
         )
 
     @staticmethod
-    def _allocation_is_attached(alloc_obj: t.Any) -> bool:
-        for path in (
-            ("status", "details", "attachments"),
-            ("status", "attachments"),
-            ("status", "assignment", "network_interface", "instance_id"),
-            ("status", "assignment", "load_balancer", "id"),
-            ("status", "details", "attached_to"),
-            ("status", "details", "instance_id"),
-            ("status", "details", "resource_id"),
-            ("spec", "ipv4_public", "attached_to"),
-            ("spec", "ipv4_public", "instance_id"),
-        ):
-            current = alloc_obj
-            for key in path:
-                current = getattr(current, key, None)
-                if current is None:
-                    break
-            if not current:
-                continue
-            if isinstance(current, list):
-                return len(current) > 0
-            return True
-        return False
+    def _allocation_is_attached(alloc_obj: ObservedAllocation) -> bool:
+        return bool(
+            (alloc_obj.interface is not None and alloc_obj.interface.instance_id)
+            or alloc_obj.load_balancer_id
+        )
 
     def _wait_for_allocation_release(
         self,
-        alloc_client: t.Any,
+        cloud: CloudServices,
         desired_ip: str,
         *,
         fail_closed: bool = False,
@@ -7025,7 +6728,7 @@ class VMManager:
         for _ in range(5):
             time.sleep(2)
             allocations_by_ip = self._list_allocations_by_ip(
-                alloc_client,
+                cloud,
                 fail_closed=fail_closed,
             )
             alloc_obj = allocations_by_ip.get(desired_ip)
@@ -7053,7 +6756,7 @@ class VMManager:
 
     def _resolve_prepared_public_allocation(
         self,
-        alloc_client: t.Any,
+        cloud: CloudServices,
         subnet_id: str,
         alloc_name: str,
         desired_ip: str | None,
@@ -7066,8 +6769,7 @@ class VMManager:
 
         if desired_ip:
             alloc_obj, allocations_by_ip = self._find_requested_public_allocation(
-                alloc_client,
-                None,
+                cloud,
                 alloc_name,
                 desired_ip,
                 allocations_by_ip,
@@ -7076,14 +6778,14 @@ class VMManager:
             )
             if alloc_obj is not None:
                 alloc_obj = self._require_public_allocation_in_gateway_subnet(
-                    alloc_client,
+                    cloud,
                     alloc_obj,
                     subnet_id,
                     desired_ip,
                 )
         else:
             by_name = self._get_allocation_by_name(
-                alloc_client,
+                cloud,
                 alloc_name,
                 strict=strict,
             )
@@ -7093,12 +6795,12 @@ class VMManager:
         if alloc_obj is None:
             return None, allocations_by_ip
 
-        alloc_ip = self._resolve_known_allocation_ip(alloc_client, alloc_obj)
+        alloc_ip = self._resolve_known_allocation_ip(cloud, alloc_obj)
         if not desired_ip:
             # The requested-IP branch above already verified this allocation
             # against the gateway subnet.
             alloc_obj = self._require_public_allocation_in_gateway_subnet(
-                alloc_client,
+                cloud,
                 alloc_obj,
                 subnet_id,
                 alloc_ip,
@@ -7112,86 +6814,72 @@ class VMManager:
 
     def _create_prepared_public_allocation(
         self,
-        alloc_client: t.Any,
+        cloud: CloudServices,
         subnet_id: str,
         alloc_name: str,
         desired_ip: str | None,
         allocations_by_ip: dict[str, t.Any],
         *,
         strict: bool = False,
-    ) -> t.Any:
-        from nebius.api.nebius.common.v1 import ResourceMetadata  # type: ignore
-        from nebius.api.nebius.vpc.v1 import (  # type: ignore
-            AllocationSpec,
-            CreateAllocationRequest,
-            IPv4PublicAllocationSpec,
+        expected_attachment: tuple[str, str] | None = None,
+    ) -> ObservedAllocation:
+        request = create_allocation_request(
+            self.project_id or "", alloc_name, subnet_id, public=True, cidr=desired_ip or "/32"
         )
-
-        request = CreateAllocationRequest(
-            metadata=ResourceMetadata(
-                name=alloc_name,
-                parent_id=self.project_id or "",
-            ),
-            spec=AllocationSpec(
-                ipv4_public=IPv4PublicAllocationSpec(
-                    subnet_id=subnet_id,
-                    cidr=desired_ip if desired_ip else "/32",
-                )
-            ),
-        )
+        create_error = None
         try:
-            operation = alloc_client.create(request).wait()
-            if strict:
-                self._sync_preparation_operation(operation, action="Public allocation creation")
-            else:
-                self._sync_operation(operation)
-        except Exception as e:
-            error_text = str(e).lower()
-            reconciled = self._get_allocation_by_name(
-                alloc_client,
-                alloc_name,
-                strict=strict,
-            )
-            if reconciled is not None:
-                return reconciled
-            if "already exists" not in error_text and "duplicate" not in error_text:
-                if desired_ip and ("immutable" in error_text or "subnet" in error_text):
-                    print(
-                        f"[VMManager] Requested IP {desired_ip} could not be allocated in the gateway subnet: {e}"
-                    )
-                else:
-                    raise RuntimeError(
-                        f"Failed to create public IP allocation {alloc_name}: {e}"
-                    ) from e
+            operation = cloud.operations.submit(request)
+            wait_workstation(operation, required=not strict)
+            if strict and operation_outcome(operation) is not OperationOutcome.SUCCEEDED:
+                raise RuntimeError("Public allocation creation operation reported failure")
+        except OperationIdentityError:
+            raise
+        except Exception as error:
+            create_error = error
 
-        alloc_obj = self._get_allocation_by_name(
-            alloc_client,
-            alloc_name,
-            strict=strict,
+        allocation = self._get_allocation_by_name(cloud, alloc_name, strict=strict)
+        if allocation is None and create_error is not None:
+            if failure_kind(create_error) is not FailureKind.ALREADY_EXISTS:
+                raise RuntimeError(
+                    f"Failed to create public IP allocation {alloc_name}"
+                ) from create_error
+            allocation = self._get_allocation_by_name(cloud, alloc_name, strict=strict)
+
+        expected_name = alloc_name
+        if allocation is None and desired_ip:
+            allocation = allocations_by_ip.get(desired_ip)
+            if allocation is not None:
+                expected_name = allocation.name
+        if allocation is None:
+            raise RuntimeError(
+                f"Failed to fetch allocation {alloc_name} after creation."
+            ) from create_error
+
+        allocation = self._require_public_allocation_in_gateway_subnet(
+            cloud, allocation, subnet_id, desired_ip
         )
-        if alloc_obj is not None:
-            if desired_ip:
-                alloc_obj = self._validate_requested_public_allocation(
-                    alloc_client,
-                    alloc_obj,
-                    desired_ip=desired_ip,
-                    alloc_name=alloc_name,
-                    require_resolved_ip=False,
-                )
-            return alloc_obj
-        if desired_ip and desired_ip in allocations_by_ip:
-            return self._validate_requested_public_allocation(
-                alloc_client,
-                allocations_by_ip[desired_ip],
+        if (
+            not allocation.id
+            or allocation.name != expected_name
+            or allocation.parent_id != (self.project_id or "")
+            or not allocation.public
+            or (create_error is not None and allocation.requested_subnet_id != subnet_id)
+        ):
+            raise RuntimeError(f"Public allocation {alloc_name} has a foreign resource shape")
+        if desired_ip:
+            allocation = self._validate_requested_public_allocation(
+                cloud,
+                allocation,
                 desired_ip=desired_ip,
                 alloc_name=alloc_name,
-                require_resolved_ip=False,
+                require_resolved_ip=create_error is not None,
+                expected_attachment=expected_attachment,
             )
-        raise RuntimeError(f"Failed to fetch allocation {alloc_name} after creation.")
+        return allocation
 
     def _resolve_prepared_public_ip(
         self,
-        alloc_client: t.Any,
+        cloud: CloudServices,
         alloc_obj: t.Any,
         alloc_name: str,
         desired_ip: str | None,
@@ -7206,14 +6894,12 @@ class VMManager:
         if alloc_ip:
             return alloc_ip
 
-        from nebius.api.nebius.vpc.v1 import GetAllocationRequest  # type: ignore
-
         for _ in range(3):
             alloc_ip = self.get_allocation_ip(alloc_id)
             if alloc_ip:
                 return alloc_ip
             try:
-                alloc_obj = alloc_client.get(GetAllocationRequest(id=alloc_id)).wait()
+                alloc_obj = cloud.vpc.get_allocation(allocation_id=alloc_id)
             except Exception:
                 alloc_obj = None
             alloc_ip = self._allocation_ip_from_obj(alloc_obj) if alloc_obj else None
@@ -7225,88 +6911,75 @@ class VMManager:
             return desired_ip
         raise RuntimeError(f"Allocation {alloc_name} returned no IP address (API may be delayed).")
 
-    def _strict_allocation_by_id(self, allocation_client: t.Any, allocation_id: str) -> t.Any:
-        from nebius.api.nebius.vpc.v1 import GetAllocationRequest  # type: ignore
-
+    def _strict_allocation_by_id(
+        self, cloud: CloudServices, allocation_id: str
+    ) -> ObservedAllocation:
         try:
-            allocation = allocation_client.get(GetAllocationRequest(id=allocation_id)).wait()
+            allocation = cloud.vpc.get_allocation(
+                allocation_id=allocation_id, policy=WORKSTATION_EXACT_READ
+            )
+        except NebiusIdentityError:
+            raise RuntimeError("Public allocation changed identity during reread") from None
         except Exception as error:
             raise RuntimeError("Public allocation could not be reread by identity") from error
-        if self._resource_id(allocation) != allocation_id or str(
-            getattr(getattr(allocation, "metadata", None), "parent_id", "") or ""
-        ) != (self.project_id or ""):
+        if allocation.parent_id != (self.project_id or ""):
             raise RuntimeError("Public allocation changed identity during reread")
         return allocation
 
     def _preparation_instance_ids(
         self,
-        client: t.Any,
+        client: CloudServices,
         spec: GatewayGroupSpec,
     ) -> dict[int, str | None]:
-        from nebius.api.nebius.common.v1 import GetByNameRequest  # type: ignore
-        from nebius.api.nebius.compute.v1 import InstanceServiceClient  # type: ignore
-
-        instance_client = InstanceServiceClient(client)
+        project_id = self.project_id or ""
         identities: dict[int, str | None] = {}
         for index in range(spec.instance_count):
             name = f"{spec.name}-{index}"
             try:
-                instance = instance_client.get_by_name(
-                    GetByNameRequest(parent_id=self.project_id or "", name=name)
-                ).wait()
+                instance = client.compute.get_instance_by_name(
+                    project_id=project_id, name=name, policy=WORKSTATION_EXACT_READ
+                )
+            except NebiusIdentityError:
+                raise RuntimeError(f"Gateway VM {name!r} returned an inexact identity") from None
             except Exception as error:
-                if nebius_request_error_code_is(error, "NOT_FOUND"):
-                    identities[index] = None
-                    continue
                 raise RuntimeError(
                     f"Gateway VM {name!r} could not be classified for allocation reuse"
                 ) from error
-            instance_id = self._resource_id(instance)
-            metadata = getattr(instance, "metadata", None)
-            if (
-                not instance_id
-                or str(getattr(metadata, "name", "") or "") != name
-                or str(getattr(metadata, "parent_id", "") or "") != (self.project_id or "")
-            ):
-                raise RuntimeError(f"Gateway VM {name!r} returned an inexact identity")
-            identities[index] = instance_id
+            identities[index] = instance.id if instance is not None else None
         return identities
 
     def _validate_prepared_public_allocation(
         self,
-        allocation_client: t.Any,
-        allocation: t.Any,
+        cloud: CloudServices,
+        allocation: ObservedAllocation,
         *,
         subnet_id: str,
         desired_ip: str | None,
         expected_attachment: tuple[str, str] | None,
         expected_resource_version: int | None = None,
-    ) -> tuple[t.Any, str]:
+    ) -> tuple[ObservedAllocation, str]:
         allocation_id = self._resource_id(allocation)
         if not allocation_id:
             raise RuntimeError("Public allocation has no authoritative identity")
-        allocation = self._strict_allocation_by_id(allocation_client, allocation_id)
-        metadata = getattr(allocation, "metadata", None)
-        allocation_spec = getattr(allocation, "spec", None)
-        ipv4_public = getattr(allocation_spec, "ipv4_public", None)
-        resource_version = int(getattr(metadata, "resource_version", 0) or 0)
+        allocation = self._strict_allocation_by_id(cloud, allocation_id)
+        resource_version = allocation.resource_version
         if expected_resource_version is not None and resource_version != expected_resource_version:
             raise RuntimeError("Selected public allocation changed after it was displayed")
-        if str(getattr(metadata, "parent_id", "") or "") != (self.project_id or ""):
+        if allocation.parent_id != (self.project_id or ""):
             raise RuntimeError("Public allocation belongs to a different project")
-        if ipv4_public is None or getattr(allocation_spec, "ipv4_private", None) is not None:
+        if not allocation.public:
             raise RuntimeError("Selected allocation is not exclusively public IPv4")
-        if str(getattr(ipv4_public, "subnet_id", "") or "") != subnet_id:
+        if allocation.requested_subnet_id != subnet_id:
             raise RuntimeError("Public allocation belongs to a different subnet")
         if not self._allocation_has_stable_assignment_state(allocation):
             raise RuntimeError("Public allocation is not stably allocated")
-        address = self._resolve_known_allocation_ip(allocation_client, allocation)
+        address = self._resolve_known_allocation_ip(cloud, allocation)
         if not address:
             raise RuntimeError("Public allocation address could not be resolved")
         if desired_ip and address != self._normalize_ip_value(desired_ip):
             raise RuntimeError("Public allocation address changed after selection")
         self._validate_requested_public_allocation(
-            allocation_client,
+            cloud,
             allocation,
             desired_ip=address,
             alloc_name=self._allocation_name(allocation),
@@ -7326,12 +6999,6 @@ class VMManager:
         client = self._get_client()
         if client is None:
             raise RuntimeError("Nebius SDK client not available; cannot list public allocations.")
-        from nebius.api.nebius.vpc.v1 import (  # type: ignore
-            AllocationServiceClient,
-            ListAllocationsRequest,
-        )
-
-        allocation_client = AllocationServiceClient(client)
         instance_ids = self._preparation_instance_ids(client, spec)
         index_by_instance_id = {
             instance_id: index
@@ -7339,50 +7006,34 @@ class VMManager:
             if instance_id is not None
         }
         candidates: list[PublicAllocationCandidate] = []
-        listed_allocations = collect_nebius_pages(
-            lambda page_token: allocation_client.list(
-                ListAllocationsRequest(
-                    parent_id=self.project_id or "",
-                    page_size=1000,
-                    page_token=page_token,
-                )
-            ),
-            context="Public allocation",
-            item_identity=nebius_resource_id,
+        listed_allocations = client.vpc.list_allocations(
+            project_id=self.project_id or "", context="Public allocation"
         )
         for listed in listed_allocations:
             allocation_id = self._resource_id(listed)
             if not allocation_id:
                 raise RuntimeError("Public allocation inventory contains an unidentified resource")
-            allocation = self._strict_allocation_by_id(allocation_client, allocation_id)
-            metadata = getattr(allocation, "metadata", None)
-            allocation_spec = getattr(allocation, "spec", None)
-            ipv4_public = getattr(allocation_spec, "ipv4_public", None)
+            allocation = self._strict_allocation_by_id(client, allocation_id)
             if (
-                str(getattr(metadata, "parent_id", "") or "") != (self.project_id or "")
-                or ipv4_public is None
-                or getattr(allocation_spec, "ipv4_private", None) is not None
-                or str(getattr(ipv4_public, "subnet_id", "") or "") != subnet_id
+                allocation.parent_id != (self.project_id or "")
+                or not allocation.public
+                or allocation.requested_subnet_id != subnet_id
             ):
                 continue
             if not self._allocation_has_stable_assignment_state(allocation):
                 continue
-            resource_version = int(getattr(metadata, "resource_version", 0) or 0)
+            resource_version = allocation.resource_version
             if resource_version < 1:
                 continue
-            address = self._resolve_known_allocation_ip(allocation_client, allocation)
+            address = self._resolve_known_allocation_ip(client, allocation)
             if not address:
                 continue
             assigned_instance_index: int | None = None
             assigned_nic_index: int | None = None
             if self._allocation_is_attached(allocation):
-                assignment = getattr(
-                    getattr(getattr(allocation, "status", None), "assignment", None),
-                    "network_interface",
-                    None,
-                )
-                assigned_instance_id = str(getattr(assignment, "instance_id", "") or "")
-                assigned_nic_name = str(getattr(assignment, "name", "") or "")
+                assignment = allocation.interface
+                assigned_instance_id = assignment.instance_id if assignment is not None else ""
+                assigned_nic_name = assignment.name if assignment is not None else ""
                 assigned_instance_index = index_by_instance_id.get(assigned_instance_id)
                 match = re.fullmatch(r"eth([0-9]+)", assigned_nic_name)
                 if assigned_instance_index is None or match is None:
@@ -7412,9 +7063,6 @@ class VMManager:
         client = self._get_client()
         if client is None:
             raise RuntimeError("Nebius SDK client not available; cannot verify allocations.")
-        from nebius.api.nebius.vpc.v1 import AllocationServiceClient  # type: ignore
-
-        allocation_client = AllocationServiceClient(client)
         instance_ids = self._preparation_instance_ids(client, spec)
         selected_ids: set[str] = set()
         for (instance_index, nic_index), candidate in selections.items():
@@ -7430,11 +7078,11 @@ class VMManager:
                 else None
             )
             allocation = self._strict_allocation_by_id(
-                allocation_client,
+                client,
                 candidate.allocation_id,
             )
             self._validate_prepared_public_allocation(
-                allocation_client,
+                client,
                 allocation,
                 subnet_id=subnet_id,
                 desired_ip=candidate.address,
@@ -7444,7 +7092,7 @@ class VMManager:
 
     def _prepare_public_allocations_for_subnet(
         self,
-        client: t.Any,
+        client: CloudServices,
         spec: GatewayGroupSpec,
         subnet_id: str,
         *,
@@ -7473,9 +7121,6 @@ class VMManager:
             )
             num_nics = 1
 
-        from nebius.api.nebius.vpc.v1 import AllocationServiceClient  # type: ignore
-
-        alloc_client = AllocationServiceClient(client)
         desired_matrix = desired_external_ips or []
         desired_any = any(
             self._desired_requested_ip(desired_matrix, index, nic_index)
@@ -7483,7 +7128,7 @@ class VMManager:
             for nic_index in range(num_nics)
         )
         allocations_by_ip = (
-            self._list_allocations_by_ip(alloc_client, fail_closed=strict) if desired_any else {}
+            self._list_allocations_by_ip(client, fail_closed=strict) if desired_any else {}
         )
         preparation_instance_ids = self._preparation_instance_ids(client, spec) if strict else {}
         allocated_by_instance: dict[int, list[str]] = {}
@@ -7503,7 +7148,7 @@ class VMManager:
                 )
                 if strict:
                     alloc_obj, allocations_by_ip = self._resolve_prepared_public_allocation(
-                        alloc_client,
+                        client,
                         subnet_id,
                         alloc_name,
                         desired_ip,
@@ -7513,7 +7158,7 @@ class VMManager:
                     )
                 else:
                     alloc_obj, allocations_by_ip = self._resolve_prepared_public_allocation(
-                        alloc_client,
+                        client,
                         subnet_id,
                         alloc_name,
                         desired_ip,
@@ -7522,16 +7167,17 @@ class VMManager:
                 if alloc_obj is None:
                     if strict:
                         alloc_obj = self._create_prepared_public_allocation(
-                            alloc_client,
+                            client,
                             subnet_id,
                             alloc_name,
                             desired_ip,
                             allocations_by_ip,
                             strict=True,
+                            expected_attachment=expected_attachment,
                         )
                     else:
                         alloc_obj = self._create_prepared_public_allocation(
-                            alloc_client,
+                            client,
                             subnet_id,
                             alloc_name,
                             desired_ip,
@@ -7539,35 +7185,31 @@ class VMManager:
                         )
 
                 resolved_ip = self._resolve_prepared_public_ip(
-                    alloc_client,
+                    client,
                     alloc_obj,
                     alloc_name,
                     desired_ip,
                 )
                 if strict:
                     alloc_obj, resolved_ip = self._validate_prepared_public_allocation(
-                        alloc_client,
+                        client,
                         alloc_obj,
                         subnet_id=subnet_id,
                         desired_ip=desired_ip or resolved_ip,
                         expected_attachment=expected_attachment,
                     )
                 if require_unattached:
-                    alloc_obj = self._hydrate_allocation(alloc_client, alloc_obj)
-                    metadata = getattr(alloc_obj, "metadata", None)
-                    allocation_spec = getattr(alloc_obj, "spec", None)
-                    ipv4_public = (
-                        getattr(allocation_spec, "ipv4_public", None)
-                        if allocation_spec is not None
-                        else None
-                    )
+                    alloc_obj = self._hydrate_allocation(client, alloc_obj)
+                    if alloc_obj is None:
+                        raise RuntimeError(
+                            f"Passive public allocation {alloc_name} has a foreign resource shape"
+                        )
                     state = self._allocation_state(alloc_obj)
                     if (
                         self._allocation_name(alloc_obj) != alloc_name
-                        or str(getattr(metadata, "parent_id", "") or "") != (self.project_id or "")
-                        or ipv4_public is None
-                        or getattr(allocation_spec, "ipv4_private", None) is not None
-                        or str(getattr(ipv4_public, "subnet_id", "") or "") != subnet_id
+                        or alloc_obj.parent_id != (self.project_id or "")
+                        or not alloc_obj.public
+                        or alloc_obj.requested_subnet_id != subnet_id
                     ):
                         raise RuntimeError(
                             f"Passive public allocation {alloc_name} has a foreign resource shape"
@@ -7577,7 +7219,7 @@ class VMManager:
                             f"Passive public allocation {alloc_name} is not stably allocated"
                         )
                     self._validate_requested_public_allocation(
-                        alloc_client,
+                        client,
                         alloc_obj,
                         desired_ip=resolved_ip,
                         alloc_name=alloc_name,
@@ -7673,21 +7315,18 @@ class VMManager:
 
     def _resolve_gateway_network(
         self,
-        client: t.Any,
+        client: CloudServices,
         spec: GatewayGroupSpec,
         *,
         report_selection: bool = False,
         strict: bool = False,
-    ) -> tuple[t.Any, str, str, t.Any]:
-        from nebius.api.nebius.vpc.v1 import SubnetServiceClient  # type: ignore
-
+    ) -> tuple[ObservedNetwork, str, str]:
         if not spec.network_id and report_selection:
             self._report_gateway_network_once(
                 "[VMManager] No gateway_group.network_id in YAML, auto-discovering network..."
             )
         try:
-            selection = resolve_gateway_network(
-                client,
+            selection = client.vpc.resolve_gateway_network(
                 project_id=self.project_id or "",
                 network_id=spec.network_id or None,
                 gateway_subnet_name=None,
@@ -7736,8 +7375,7 @@ class VMManager:
                 self._report_gateway_network_once(found_message)
                 if first_report:
                     try:
-                        others = other_network_names(
-                            client,
+                        others = client.vpc.other_network_names(
                             project_id=self.project_id or "",
                             selected_id=selection.network_id,
                             policy=WORKSTATION_READ,
@@ -7761,10 +7399,7 @@ class VMManager:
                 )
 
         if spec.additional_workload_project_ids:
-            from ..nebius.vpc import verify_workload_projects
-
-            verify_workload_projects(
-                client,
+            client.vpc.verify_workload_projects(
                 gateway_project=self.project_id or "",
                 additional_project_ids=spec.additional_workload_project_ids,
                 tenant_id=self.tenant_id or "",
@@ -7772,61 +7407,49 @@ class VMManager:
                 network=selection.network,
                 policy=WORKSTATION_READ,
             )
-        subnet_client = SubnetServiceClient(client)  # type: ignore
         return (
             selection.network,
             selection.network_id,
             selection.name or "default-network",
-            subnet_client,
         )
 
     def _find_gateway_subnet(
         self,
-        subnet_client: t.Any,
+        client: CloudServices,
         network_id: str,
         subnet_name: str,
         *,
         strict: bool = False,
-    ) -> t.Any | None:
-        from nebius.api.nebius.vpc.v1 import GetSubnetByNameRequest  # type: ignore
-
+    ) -> ObservedSubnet | None:
+        project_id = self.project_id or ""
         try:
-            candidate = subnet_client.get_by_name(
-                GetSubnetByNameRequest(parent_id=self.project_id or "", name=subnet_name)
-            ).wait()
+            candidate = client.vpc.get_subnet_by_name(
+                project_id=project_id, name=subnet_name, policy=WORKSTATION_EXACT_READ
+            )
+        except NebiusIdentityError:
+            raise RuntimeError(
+                f"Gateway subnet {subnet_name!r} returned an inexact identity."
+            ) from None
         except Exception as error:
-            if nebius_request_error_code_is(error, "NOT_FOUND"):
-                return None
             raise RuntimeError(
                 f"Failed to classify gateway subnet {subnet_name!r} by name."
             ) from error
         del strict
-        metadata = getattr(candidate, "metadata", None)
-        candidate_network_id = str(
-            getattr(getattr(candidate, "spec", None), "network_id", "") or ""
-        )
-        if (
-            not self._resource_id(candidate)
-            or str(getattr(metadata, "parent_id", "") or "") != (self.project_id or "")
-            or str(getattr(metadata, "name", "") or "") != subnet_name
-            or candidate_network_id != network_id
+        if candidate is not None and not Scope(project_id).includes_subnet(
+            candidate, network_id=network_id
         ):
             raise RuntimeError(f"Gateway subnet {subnet_name!r} returned an inexact identity.")
         return candidate
 
     def _validate_existing_gateway_subnet(
         self,
-        subnet_obj: t.Any,
+        subnet_obj: ObservedSubnet,
         subnet_name: str,
         desired_network: ipaddress.IPv4Network | None,
         desired_prefix_length: int,
     ) -> ipaddress.IPv4Network:
         subnet_networks = self._extract_explicit_subnet_networks(subnet_obj)
-        subnet_spec = getattr(subnet_obj, "spec", None)
-        subnet_uses_network_pools = bool(
-            getattr(getattr(subnet_spec, "ipv4_private_pools", None), "use_network_pools", False)
-        )
-        if subnet_uses_network_pools:
+        if subnet_obj.private_pools.use_network_pools:
             raise ValueError(
                 f"{subnet_name} exists but uses parent network pools (use_network_pools=true). "
                 "Dedicated gateway subnets must use explicit private pools. "
@@ -7852,32 +7475,18 @@ class VMManager:
 
     def _list_existing_subnet_networks(
         self,
-        subnet_client: t.Any,
+        client: CloudServices,
         network_id: str,
     ) -> list[ipaddress.IPv4Network]:
-        from nebius.api.nebius.vpc.v1 import ListSubnetsByNetworkRequest  # type: ignore
-
         existing_networks: list[ipaddress.IPv4Network] = []
-        subnets = collect_nebius_pages(
-            lambda page_token: subnet_client.list_by_network(
-                ListSubnetsByNetworkRequest(
-                    network_id=network_id,
-                    page_size=1000,
-                    page_token=page_token,
-                )
-            ),
-            context="Subnet",
-            item_identity=nebius_resource_id,
-        )
-        for subnet in subnets:
+        for subnet in client.vpc.list_subnets_on(network_id=network_id):
             existing_networks.extend(self._extract_explicit_subnet_networks(subnet))
         return existing_networks
 
     def _select_gateway_subnet_cidr(
         self,
-        client: t.Any,
-        network_obj: t.Any,
-        subnet_client: t.Any,
+        client: CloudServices,
+        network_obj: ObservedNetwork,
         network_id: str,
         desired_network: ipaddress.IPv4Network | None,
         desired_prefix_length: int,
@@ -7885,7 +7494,7 @@ class VMManager:
         *,
         strict: bool = False,
     ) -> str:
-        existing_subnet_networks = self._list_existing_subnet_networks(subnet_client, network_id)
+        existing_subnet_networks = self._list_existing_subnet_networks(client, network_id)
         if desired_network is not None:
             if any(desired_network.overlaps(existing) for existing in existing_subnet_networks):
                 raise RuntimeError(
@@ -7899,15 +7508,9 @@ class VMManager:
             )
             return str(desired_network)
 
-        network_pool_cidrs: list[ipaddress.IPv4Network] = []
+        network_pool_cidrs = []
         for _, pool_obj in self._get_network_private_pools(client, network_obj):
-            for pool_cidr_obj in getattr(getattr(pool_obj, "spec", None), "cidrs", []) or []:
-                pool_cidr = getattr(pool_cidr_obj, "cidr", None)
-                if not pool_cidr:
-                    continue
-                pool_network = _parse_ipv4_network(str(pool_cidr))
-                if pool_network is not None:
-                    network_pool_cidrs.append(pool_network)
+            network_pool_cidrs.extend(self._pool_networks(pool_obj))
 
         cidr_to_use = self._find_first_free_subnet_cidr(
             network_pool_cidrs,
@@ -7924,33 +7527,33 @@ class VMManager:
 
     def _create_gateway_subnet(
         self,
-        client: t.Any,
-        subnet_client: t.Any,
+        client: CloudServices,
         subnet_name: str,
         network_id: str,
         cidr_to_use: str,
-    ) -> t.Any | None:
-        from .provisioning_network import create_subnet
+    ) -> ObservedSubnet | None:
+        from ..nebius.network_requests import create_subnet
 
         print(f"[VMManager] Creating gateway subnet '{subnet_name}' with CIDR {cidr_to_use}")
         request = create_subnet(self.project_id or "", subnet_name, network_id, cidr_to_use)
-        operation = subnet_client.create(request)
-        self._sync_operation(operation)
+        # The submission's wait() reports acceptance only. Settle the accepted
+        # operation itself; the subnet is read back only after terminal success.
+        operation = client.operations.submit(request)
+        outcome = wait_for_terminal_outcome(
+            operation, wait=self._sync_operation, context="Gateway subnet creation"
+        )
+        if outcome is OperationOutcome.FAILED:
+            raise RuntimeError("Gateway subnet creation operation reported failure")
 
-        time.sleep(5)
         subnet = self._find_gateway_subnet(
-            subnet_client,
+            client,
             network_id,
             subnet_name,
             strict=True,
         )
         if subnet is not None:
             print(f"[VMManager] ✓ Subnet '{subnet_name}' created successfully")
-            subnet_spec = getattr(subnet, "spec", None)
-            private_pools = (
-                getattr(subnet_spec, "ipv4_private_pools", None) if subnet_spec else None
-            )
-            if private_pools and getattr(private_pools, "use_network_pools", True):
+            if subnet.private_pools.use_network_pools:
                 raise RuntimeError(
                     f"[VMManager] CRITICAL: Subnet '{subnet_name}' was created but use_network_pools=true! "
                     "This means the subnet will inherit the network's private pool instead of using the specified CIDR. "
@@ -7964,7 +7567,7 @@ class VMManager:
 
     def _ensure_vpngw_subnet(
         self,
-        client: t.Any,
+        client: CloudServices,
         spec: GatewayGroupSpec,
         *,
         strict: bool = False,
@@ -7985,32 +7588,28 @@ class VMManager:
                     f"gateway_group.subnet.cidr must be a valid IPv4 CIDR, got {desired_cidr!r}."
                 )
             if strict:
-                network_obj, network_id, network_name, subnet_client = (
-                    self._resolve_gateway_network(
-                        client,
-                        spec,
-                        report_selection=True,
-                        strict=True,
-                    )
+                network_obj, network_id, network_name = self._resolve_gateway_network(
+                    client,
+                    spec,
+                    report_selection=True,
+                    strict=True,
                 )
             else:
-                network_obj, network_id, network_name, subnet_client = (
-                    self._resolve_gateway_network(
-                        client,
-                        spec,
-                        report_selection=True,
-                    )
+                network_obj, network_id, network_name = self._resolve_gateway_network(
+                    client,
+                    spec,
+                    report_selection=True,
                 )
             if strict:
                 subnet_obj = self._find_gateway_subnet(
-                    subnet_client,
+                    client,
                     network_id,
                     subnet_name,
                     strict=True,
                 )
             else:
                 subnet_obj = self._find_gateway_subnet(
-                    subnet_client,
+                    client,
                     network_id,
                     subnet_name,
                 )
@@ -8031,7 +7630,6 @@ class VMManager:
                     cidr_to_use = self._select_gateway_subnet_cidr(
                         client,
                         network_obj,
-                        subnet_client,
                         network_id,
                         desired_network,
                         desired_prefix_length,
@@ -8040,14 +7638,13 @@ class VMManager:
                     )
                     subnet_obj = self._create_gateway_subnet(
                         client,
-                        subnet_client,
                         subnet_name,
                         network_id,
                         cidr_to_use,
                     )
                     if strict:
                         subnet_obj = self._find_gateway_subnet(
-                            subnet_client,
+                            client,
                             network_id,
                             subnet_name,
                             strict=True,
@@ -8074,13 +7671,9 @@ class VMManager:
                     ) from e
 
             if strict and subnet_obj is not None:
-                subnet_metadata = getattr(subnet_obj, "metadata", None)
-                subnet_network_id = str(
-                    getattr(getattr(subnet_obj, "spec", None), "network_id", "") or ""
-                )
-                if str(getattr(subnet_metadata, "parent_id", "") or "") != (self.project_id or ""):
+                if subnet_obj.parent_id != (self.project_id or ""):
                     raise RuntimeError("Gateway subnet belongs to a different project.")
-                if subnet_network_id != network_id:
+                if subnet_obj.network_id != network_id:
                     raise RuntimeError("Gateway subnet belongs to a different VPC network.")
             subnet_id = self._resource_id(subnet_obj)
             if strict and not subnet_id:
@@ -8097,121 +7690,87 @@ class VMManager:
         """Wait for one prep mutation without turning ambiguity into success."""
 
         try:
-            if hasattr(operation, "sync_wait"):
-                operation.sync_wait()
-            elif hasattr(operation, "wait"):
-                operation.wait()
-            successful = getattr(operation, "successful", None)
-            if callable(successful) and not successful():
+            wait_workstation(operation, required=False)
+            if operation_outcome(operation) is not OperationOutcome.SUCCEEDED:
                 raise RuntimeError(f"{action} operation reported failure")
+        except OperationIdentityError:
+            raise
         except Exception as error:
             raise RuntimeError(f"{action} did not complete successfully") from error
 
-    def _strict_route_table_by_name(self, route_table_client: t.Any, name: str) -> t.Any | None:
-        from nebius.api.nebius.vpc.v1 import GetRouteTableByNameRequest  # type: ignore
-
+    def _strict_route_table_by_name(
+        self, client: CloudServices, name: str
+    ) -> ObservedRouteTable | None:
         try:
-            route_table = route_table_client.get_by_name(
-                GetRouteTableByNameRequest(parent_id=self.project_id or "", name=name)
-            ).wait()
+            return client.vpc.get_route_table_by_name(
+                project_id=self.project_id or "", name=name, policy=WORKSTATION_EXACT_READ
+            )
+        except NebiusIdentityError:
+            raise RuntimeError(f"Route table {name!r} returned an inexact identity") from None
         except Exception as error:
-            if nebius_request_error_code_is(error, "NOT_FOUND"):
-                return None
             raise RuntimeError(f"Route table {name!r} could not be classified") from error
-        metadata = getattr(route_table, "metadata", None)
-        if (
-            not self._resource_id(route_table)
-            or str(getattr(metadata, "name", "") or "") != name
-            or str(getattr(metadata, "parent_id", "") or "") != (self.project_id or "")
-        ):
-            raise RuntimeError(f"Route table {name!r} returned an inexact identity")
-        return route_table
 
-    def _strict_route_table_by_id(self, route_table_client: t.Any, route_table_id: str) -> t.Any:
-        from nebius.api.nebius.vpc.v1 import GetRouteTableRequest  # type: ignore
-
+    def _strict_route_table_by_id(
+        self, client: CloudServices, route_table_id: str
+    ) -> ObservedRouteTable:
         try:
-            route_table = route_table_client.get(GetRouteTableRequest(id=route_table_id)).wait()
+            route_table = client.vpc.get_route_table(
+                route_table_id=route_table_id, policy=WORKSTATION_EXACT_READ
+            )
+        except NebiusIdentityError:
+            raise RuntimeError(
+                "Attached route table changed identity during verification"
+            ) from None
         except Exception as error:
             raise RuntimeError("Attached route table could not be read") from error
-        if self._resource_id(route_table) != route_table_id or str(
-            getattr(getattr(route_table, "metadata", None), "parent_id", "") or ""
-        ) != (self.project_id or ""):
+        if not Scope(self.project_id or "").owns(route_table):
             raise RuntimeError("Attached route table changed identity during verification")
         return route_table
 
     @staticmethod
-    def _route_destination_cidr(route: t.Any) -> str:
-        return str(
-            getattr(getattr(getattr(route, "spec", None), "destination", None), "cidr", "") or ""
-        )
+    def _route_destination_cidr(route: ObservedRoute) -> str:
+        return route.destination
 
     @staticmethod
-    def _route_uses_default_egress(route: t.Any) -> bool:
-        next_hop = getattr(getattr(route, "spec", None), "next_hop", None)
-        return bool(getattr(next_hop, "default_egress_gateway", False))
+    def _route_uses_default_egress(route: ObservedRoute) -> bool:
+        return route.next_hop.default_egress_gateway
 
-    def _list_route_table_routes(self, route_client: t.Any, route_table_id: str) -> list[t.Any]:
-        from nebius.api.nebius.vpc.v1 import ListRoutesRequest  # type: ignore
-
-        return list(
-            collect_nebius_pages(
-                lambda page_token: route_client.list(
-                    ListRoutesRequest(
-                        parent_id=route_table_id,
-                        page_size=1000,
-                        page_token=page_token,
-                    )
-                ),
-                context="Route table route",
-                item_identity=nebius_resource_id,
-            )
+    def _list_route_table_routes(
+        self, client: CloudServices, route_table_id: str
+    ) -> tuple[ObservedRoute, ...]:
+        return client.vpc.list_routes_in(
+            route_table_id=route_table_id, list_context="Route table route"
         )
 
     def _route_table_attached_subnets(
         self,
-        subnet_client: t.Any,
+        client: CloudServices,
         *,
         network_id: str,
         route_table_id: str,
     ) -> set[str]:
-        from nebius.api.nebius.vpc.v1 import ListSubnetsByNetworkRequest  # type: ignore
-
-        subnets = collect_nebius_pages(
-            lambda page_token: subnet_client.list_by_network(
-                ListSubnetsByNetworkRequest(
-                    network_id=network_id,
-                    page_size=1000,
-                    page_token=page_token,
-                )
-            ),
-            context="Route table subnet assignment",
-            item_identity=nebius_resource_id,
+        subnets = client.vpc.list_subnets_on(
+            network_id=network_id, list_context="Route table subnet assignment"
         )
         attached: set[str] = set()
         for subnet in subnets:
-            if (
-                str(getattr(getattr(subnet, "spec", None), "route_table_id", "") or "")
-                == route_table_id
-            ):
-                subnet_identity = self._resource_id(subnet)
-                if not subnet_identity:
+            if subnet.route_table_id == route_table_id:
+                if not subnet.id:
                     raise RuntimeError("An attached subnet has no authoritative identity")
-                attached.add(subnet_identity)
+                attached.add(subnet.id)
         return attached
 
     def _validate_preparation_route_table(
         self,
-        route_table: t.Any,
+        route_table: ObservedRouteTable,
         *,
         network_id: str,
     ) -> str:
-        route_table_id = self._resource_id(route_table)
-        metadata = getattr(route_table, "metadata", None)
-        table_network_id = str(getattr(getattr(route_table, "spec", None), "network_id", "") or "")
+        route_table_id = route_table.id
+        table_network_id = route_table.network_id
         if not route_table_id:
             raise RuntimeError("Route table has no authoritative identity")
-        if str(getattr(metadata, "parent_id", "") or "") != (self.project_id or ""):
+        if route_table.parent_id != (self.project_id or ""):
             raise RuntimeError("Route table belongs to a different project")
         if table_network_id != network_id:
             raise RuntimeError("Route table belongs to a different VPC network")
@@ -8219,9 +7778,8 @@ class VMManager:
 
     def _ensure_default_egress_route(
         self,
-        route_client: t.Any,
-        subnet_client: t.Any,
-        route_table: t.Any,
+        client: CloudServices,
+        route_table: ObservedRouteTable,
         *,
         network_id: str,
         subnet_id: str,
@@ -8229,7 +7787,7 @@ class VMManager:
     ) -> None:
         if require_exclusive_before_create:
             attached = self._route_table_attached_subnets(
-                subnet_client,
+                client,
                 network_id=network_id,
                 route_table_id=self._resource_id(route_table) or "",
             )
@@ -8238,7 +7796,7 @@ class VMManager:
                     "The attached route table is not exclusively assigned to the gateway subnet"
                 )
 
-        routes = self._list_route_table_routes(route_client, self._resource_id(route_table) or "")
+        routes = self._list_route_table_routes(client, self._resource_id(route_table) or "")
         default_routes = [
             route for route in routes if self._route_destination_cidr(route) == "0.0.0.0/0"
         ]
@@ -8250,23 +7808,25 @@ class VMManager:
             return
 
         for route in routes:
-            if str(getattr(getattr(route, "metadata", None), "name", "") or "") == "default-egress":
+            if route.name == "default-egress":
                 raise RuntimeError(
                     "Route name default-egress already exists with different semantics"
                 )
 
         route_table_id = self._resource_id(route_table) or ""
 
-        from .provisioning_network import create_default_route
+        from ..nebius.network_requests import create_default_route
 
         request = create_default_route(route_table_id)
         try:
-            operation = route_client.create(request).wait()
+            operation = client.operations.submit(request)
             self._sync_preparation_operation(operation, action="Default egress route creation")
+        except OperationIdentityError:
+            raise
         except Exception as error:
             # The result of an accepted create may be lost. Re-list once and accept only
             # the exact postcondition, which also prevents duplicate retry creation.
-            routes = self._list_route_table_routes(route_client, route_table_id)
+            routes = self._list_route_table_routes(client, route_table_id)
             exact = [
                 route
                 for route in routes
@@ -8276,7 +7836,7 @@ class VMManager:
             if len(exact) != 1:
                 raise RuntimeError("Default egress route creation could not be verified") from error
 
-        verified = self._list_route_table_routes(route_client, route_table_id)
+        verified = self._list_route_table_routes(client, route_table_id)
         exact = [
             route
             for route in verified
@@ -8292,68 +7852,60 @@ class VMManager:
         if len(exact) != 1 or conflicting:
             raise RuntimeError("Default egress route postcondition is not uniquely satisfied")
 
-    def _reconcile_vpngw_route_table(self, client: t.Any, subnet_id: str) -> None:
-        from nebius.api.nebius.vpc.v1 import (  # type: ignore
-            GetSubnetRequest,
-            RouteServiceClient,
-            RouteTableServiceClient,
-            SubnetServiceClient,
-        )
+    def _reconcile_vpngw_route_table(self, client: CloudServices, subnet_id: str) -> None:
 
-        from .provisioning_network import attach_table, create_table
+        from ..nebius.network_requests import attach_table, create_table
 
-        subnet_client = SubnetServiceClient(client)
-        route_table_client = RouteTableServiceClient(client)
-        route_client = RouteServiceClient(client)
         try:
-            subnet = subnet_client.get(GetSubnetRequest(id=subnet_id)).wait()
+            subnet = client.vpc.get_subnet(
+                subnet_id=subnet_id, policy=WORKSTATION_EXACT_READ, retain_source=True
+            )
+        except NebiusIdentityError:
+            raise RuntimeError("Gateway subnet changed identity during route preparation") from None
         except Exception as error:
             raise RuntimeError(
                 "Gateway subnet could not be read before route preparation"
             ) from error
-        if self._resource_id(subnet) != subnet_id:
-            raise RuntimeError("Gateway subnet changed identity during route preparation")
-        subnet_spec = getattr(subnet, "spec", None)
-        subnet_metadata = getattr(subnet, "metadata", None)
-        network_id = str(getattr(subnet_spec, "network_id", "") or "")
+        network_id = subnet.network_id
         if not network_id:
             raise RuntimeError("Gateway subnet has no VPC network identity")
-        attached_route_table_id = str(getattr(subnet_spec, "route_table_id", "") or "")
+        attached_route_table_id = subnet.route_table_id
 
         if attached_route_table_id:
-            route_table = self._strict_route_table_by_id(
-                route_table_client,
+            attached_table = self._strict_route_table_by_id(
+                client,
                 attached_route_table_id,
             )
-            self._validate_preparation_route_table(route_table, network_id=network_id)
+            self._validate_preparation_route_table(attached_table, network_id=network_id)
             self._ensure_default_egress_route(
-                route_client,
-                subnet_client,
-                route_table,
+                client,
+                attached_table,
                 network_id=network_id,
                 subnet_id=subnet_id,
                 require_exclusive_before_create=True,
             )
             return
 
-        subnet_name = str(getattr(subnet_metadata, "name", "") or "vpngw-subnet")
+        subnet_name = subnet.name or "vpngw-subnet"
         route_table_name = self._gateway_route_table_name(subnet_name)
-        route_table = self._strict_route_table_by_name(route_table_client, route_table_name)
+        route_table = self._strict_route_table_by_name(client, route_table_name)
         if route_table is None:
             request = create_table(self.project_id or "", route_table_name, network_id)
             try:
-                operation = route_table_client.create(request).wait()
+                operation = client.operations.submit(request)
                 self._sync_preparation_operation(operation, action="Route table creation")
+            except OperationIdentityError:
+                raise
             except Exception as error:
                 route_table = self._strict_route_table_by_name(
-                    route_table_client,
+                    client,
                     route_table_name,
                 )
                 if route_table is None:
                     raise RuntimeError("Route table creation could not be verified") from error
             if route_table is None:
                 route_table = self._strict_route_table_by_name(
-                    route_table_client,
+                    client,
                     route_table_name,
                 )
         if route_table is None:
@@ -8363,15 +7915,14 @@ class VMManager:
             network_id=network_id,
         )
         attached = self._route_table_attached_subnets(
-            subnet_client,
+            client,
             network_id=network_id,
             route_table_id=route_table_id,
         )
         if attached - {subnet_id}:
             raise RuntimeError("Canonical route table is already assigned to another subnet")
         self._ensure_default_egress_route(
-            route_client,
-            subnet_client,
+            client,
             route_table,
             network_id=network_id,
             subnet_id=subnet_id,
@@ -8379,25 +7930,20 @@ class VMManager:
         )
 
         update = attach_table(subnet, self.project_id or "", route_table_id)
-        operation = subnet_client.update(update).wait()
+        operation = client.operations.submit(update)
         self._sync_preparation_operation(operation, action="Route table attachment")
         try:
-            verified_subnet = subnet_client.get(GetSubnetRequest(id=subnet_id)).wait()
+            verified_subnet = client.vpc.get_subnet(
+                subnet_id=subnet_id, policy=WORKSTATION_EXACT_READ
+            )
         except Exception as error:
             raise RuntimeError("Route table attachment could not be reread") from error
-        verified_route_table_id = str(
-            getattr(getattr(verified_subnet, "spec", None), "route_table_id", "") or ""
-        )
-        if (
-            self._resource_id(verified_subnet) != subnet_id
-            or verified_route_table_id != route_table_id
-        ):
+        if verified_subnet.id != subnet_id or verified_subnet.route_table_id != route_table_id:
             raise RuntimeError("Route table attachment postcondition was not satisfied")
-        verified_table = self._strict_route_table_by_id(route_table_client, route_table_id)
+        verified_table = self._strict_route_table_by_id(client, route_table_id)
         self._validate_preparation_route_table(verified_table, network_id=network_id)
         self._ensure_default_egress_route(
-            route_client,
-            subnet_client,
+            client,
             verified_table,
             network_id=network_id,
             subnet_id=subnet_id,
@@ -8406,7 +7952,7 @@ class VMManager:
 
     def _ensure_vpngw_route_table(
         self,
-        client: t.Any,
+        client: CloudServices,
         subnet_id: str | None,
     ) -> None:
         """Converge and verify the gateway subnet's dedicated route table."""

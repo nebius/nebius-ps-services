@@ -7,88 +7,26 @@ included in this plan. Names cannot resolve a creation slot.
 
 from __future__ import annotations
 
-import base64
-import binascii
 import json
 import re
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from google.protobuf.message import DecodeError  # type: ignore[import-untyped]
+from ..nebius import provisioning
+from ..nebius.mutations import request_method
+from ..nebius.prepared import PreparedRequest
 
-from .replacement_cloud import message_digest
-
-
-def request_types() -> dict[str, tuple[Any, Any, str, str]]:
-    import nebius.api.nebius.compute.v1 as compute
-    import nebius.api.nebius.vpc.v1 as vpc
-
-    return {
-        "CreateSubnetRequest": (
-            vpc.CreateSubnetRequest,
-            vpc.SubnetServiceClient,
-            "create",
-            "subnet",
-        ),
-        "UpdateSubnetRequest": (
-            vpc.UpdateSubnetRequest,
-            vpc.SubnetServiceClient,
-            "update",
-            "subnet",
-        ),
-        "UpdatePoolRequest": (vpc.UpdatePoolRequest, vpc.PoolServiceClient, "update", "pool"),
-        "CreateRouteTableRequest": (
-            vpc.CreateRouteTableRequest,
-            vpc.RouteTableServiceClient,
-            "create",
-            "table",
-        ),
-        "CreateRouteRequest": (vpc.CreateRouteRequest, vpc.RouteServiceClient, "create", "route"),
-        "CreateDiskRequest": (
-            compute.CreateDiskRequest,
-            compute.DiskServiceClient,
-            "create",
-            "disk",
-        ),
-        "CreateAllocationRequest": (
-            vpc.CreateAllocationRequest,
-            vpc.AllocationServiceClient,
-            "create",
-            "allocation",
-        ),
-        "CreateInstanceRequest": (
-            compute.CreateInstanceRequest,
-            compute.InstanceServiceClient,
-            "create",
-            "compute",
-        ),
-    }
-
-
-# Only these identity fields may be derived from successful creation receipts.
-REFERENCE_FIELDS = {
-    "CreateRouteRequest": {"metadata.parent_id": "table"},
-    "UpdateSubnetRequest": {"spec.route_table_id": "table"},
-    "CreateSubnetRequest": {"spec.route_table_id": "table"},
-    "CreateAllocationRequest": {
-        "spec.ipv4_public.subnet_id": "subnet",
-        "spec.ipv4_private.subnet_id": "subnet",
-    },
-    "CreateInstanceRequest": {
-        "spec.boot_disk.existing_disk.id": "disk",
-        "spec.network_interfaces.0.subnet_id": "subnet",
-        "spec.network_interfaces.0.ip_address.allocation_id": "allocation",
-        "spec.network_interfaces.0.public_ip_address.allocation_id": "allocation",
-    },
+# Which mutations a provisioning plan can authorize and the binding each creates.
+PROVISIONING_ACTIONS = {
+    "CreateSubnetRequest": "subnet",
+    "UpdateSubnetRequest": "subnet",
+    "UpdatePoolRequest": "pool",
+    "CreateRouteTableRequest": "table",
+    "CreateRouteRequest": "route",
+    "CreateDiskRequest": "disk",
+    "CreateAllocationRequest": "allocation",
+    "CreateInstanceRequest": "compute",
 }
-
-
-def _field(request: Any, path: str) -> tuple[Any, str]:
-    value = request
-    parts = path.split(".")
-    for part in parts[:-1]:
-        value = value[int(part)] if part.isdecimal() else getattr(value, part)
-    return value, parts[-1]
 
 
 @dataclass(frozen=True)
@@ -110,20 +48,14 @@ class Request:
     def freeze(
         cls,
         key: str,
-        request: Any,
+        request: PreparedRequest,
         *,
         references: tuple[Reference, ...] = (),
         guest: str | None = None,
     ) -> Request:
-        value = cls(
-            key,
-            type(request).__name__,
-            base64.b64encode(
-                request.__pb2_message__.SerializeToString(deterministic=True)
-            ).decode(),
-            references,
-            guest,
-        )
+        if not isinstance(request, PreparedRequest):
+            raise TypeError("A provisioning template requires an adapter-prepared request")
+        value = cls(key, request.request_type, request.protobuf, references, guest)
         value.template()
         return value
 
@@ -151,55 +83,29 @@ class Request:
     def mapping(self) -> dict:
         return json.loads(json.dumps(asdict(self)))
 
-    def template(self) -> Any:
-        try:
-            if (
-                not isinstance(self.key, str)
-                or not self.key
-                or not isinstance(self.type, str)
-                or self.type not in request_types()
-                or not isinstance(self.protobuf, str)
-            ):
-                raise ValueError("Unknown provisioning request")
-            request = request_types()[self.type][0]()
-            request.__pb2_message__.ParseFromString(base64.b64decode(self.protobuf, validate=True))
-            if self.type == "CreateInstanceRequest":
-                if (
-                    request.spec.cloud_init_user_data
-                    or not isinstance(self.guest, str)
-                    or not self.guest
-                    or self.guest != request.metadata.name
-                ):
-                    raise ValueError("Compute plan must bind a guest without retaining user-data")
-            elif self.guest is not None:
-                raise ValueError("Only Compute may derive bootstrap data")
-            permitted = REFERENCE_FIELDS.get(self.type, {})
-            if len({r.field for r in self.references}) != len(self.references):
-                raise ValueError("Repeated provisioning reference")
-            for reference in self.references:
-                if (
-                    not isinstance(reference.field, str)
-                    or permitted.get(reference.field) != reference.kind
-                    or not isinstance(reference.slot, str)
-                    or not reference.slot
-                ):
-                    raise ValueError("Invalid typed provisioning reference")
-                owner, field = _field(request, reference.field)
-                if getattr(owner, field) != "@" + reference.slot:
-                    raise ValueError("Provisioning reference differs from its frozen template")
-            return request
-        except (
-            KeyError,
-            TypeError,
-            AttributeError,
-            IndexError,
-            binascii.Error,
-            DecodeError,
-        ) as error:
-            raise ValueError("Invalid provisioning request") from error
+    def template(self) -> PreparedRequest:
+        if (
+            not isinstance(self.key, str)
+            or not self.key
+            or not isinstance(self.type, str)
+            or self.type not in PROVISIONING_ACTIONS
+            or not isinstance(self.protobuf, str)
+        ):
+            raise ValueError("Unknown provisioning request")
+        return provisioning.template(
+            self.type,
+            self.protobuf,
+            guest=self.guest,
+            references=(
+                (reference.field, reference.slot, reference.kind) for reference in self.references
+            ),
+        )
 
-    def resolve(self, bindings: dict[str, dict], *, bootstrap: str | None = None) -> Any:
+    def resolve(
+        self, bindings: dict[str, dict], *, bootstrap: str | None = None
+    ) -> PreparedRequest:
         request = self.template()
+        identities = {}
         for reference in self.references:
             binding = bindings.get(reference.slot)
             if (
@@ -211,15 +117,13 @@ class Request:
                 or re.fullmatch(r"[a-f0-9]{64}", binding["request_sha256"]) is None
             ):
                 raise RuntimeError("Creation reference has no exact successful operation receipt")
-            owner, field = _field(request, reference.field)
-            setattr(owner, field, binding["resource_id"])
+            identities[reference.field] = binding["resource_id"]
         if self.guest is not None:
             if not bootstrap:
                 raise RuntimeError("Compute creation requires the approved bootstrap owner")
-            request.spec.cloud_init_user_data = bootstrap
         elif bootstrap is not None:
             raise ValueError("Bootstrap data cannot be supplied to another resource")
-        return request
+        return provisioning.resolve(request, identities, bootstrap=bootstrap)
 
 
 def validate_requests(requests: tuple[Request, ...]) -> None:
@@ -233,19 +137,21 @@ def validate_requests(requests: tuple[Request, ...]) -> None:
         for reference in request.references:
             if slots.get(reference.slot) != reference.kind:
                 raise ValueError("Provisioning references require an earlier typed creation slot")
-        _, _, method, kind = request_types()[request.type]
+        method = request_method(request.type)
+        kind = PROVISIONING_ACTIONS[request.type]
         if method == "create":
             slots[request.key] = kind
 
 
-def creation_receipt(request: Request, operation: dict, resolved: Any) -> dict:
+def creation_receipt(request: Request, operation: dict, resolved: PreparedRequest) -> dict:
     """Admit only the successful operation for this exact resolved create request."""
-    _, _, method, kind = request_types()[request.type]
+    method = request_method(request.type)
+    kind = PROVISIONING_ACTIONS[request.type]
     if (
         method != "create"
         or operation.get("label") != request.key
         or operation.get("status") != "settled"
-        or operation.get("request_sha256") != message_digest(resolved)
+        or operation.get("request_sha256") != resolved.sha256
         or not _identifier(operation.get("resource_id"))
         or not _identifier(operation.get("cloud_operation_id"))
     ):

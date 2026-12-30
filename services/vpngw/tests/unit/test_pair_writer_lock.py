@@ -72,6 +72,32 @@ def case(tmp_path, monkeypatch):
     return build
 
 
+@pytest.mark.parametrize("field", ["artifact", "profiles", "pair"])
+def test_pending_pair_reports_identity_mismatch_before_any_regional_work(case, monkeypatch, field):
+    path, manifest, request, execute, _ = case(True, resolved=True)
+    artifact = path.parent.parent / "candidate.whl"
+    monkeypatch.setattr(pair_apply, "artifact", lambda: artifact)
+    identity = {
+        "pair": manifest["identity"],
+        "profiles": manifest["operator_profiles"],
+        "artifact": request["artifact"],
+    }
+    identity[field] = "other-private-identity"
+    journal = path.parent / ".pair-orchestration.json"
+    pair_orchestration.atomic_write_json(journal, {"phase": "deploying", "identity": identity})
+    original = journal.read_bytes()
+    network = Mock(side_effect=AssertionError("regional work must not start"))
+    monkeypatch.setattr(pair_orchestration, "_network", network)
+    result = CliRunner().invoke(cli.app, ["pair", "apply", str(path)])
+    assert result.exit_code == 1, result.output
+    assert "pair-resume-conflict" in result.output
+    assert "original" in result.output and "profiles" in result.output
+    assert "other-private-identity" not in result.output
+    assert journal.read_bytes() == original
+    network.assert_not_called()
+    execute.assert_not_called()
+
+
 def writer(side="a"):
     return VMHAApplyLock(project_id=f"project-{side}", gateway_name=f"regional-{side}")
 

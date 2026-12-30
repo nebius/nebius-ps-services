@@ -1,17 +1,20 @@
 from copy import deepcopy
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
 from nebius.api.nebius.compute import v1 as compute
 from test_provisioning_journal import operation, plan
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.apply_approval import digest
 from nebius_vpngw.deploy.apply_command import CommandJournal
 from nebius_vpngw.deploy.apply_plan import CommandPlan, Effect
 from nebius_vpngw.deploy.provisioning_execute import Bootstrap, execute
 from nebius_vpngw.deploy.provisioning_journal import ProvisioningJournal
-from nebius_vpngw.deploy.replacement_cloud import message_digest
-from nebius_vpngw.deploy.vm_ha_cloud import clone_nebius_sdk_message
+from nebius_vpngw.nebius import observations
+from nebius_vpngw.nebius.mutations import clone_nebius_sdk_message, message_digest
+from nebius_vpngw.nebius.observations import Observed
 
 
 def parent(tmp_path, desired):
@@ -88,15 +91,15 @@ def test_resources_resume_from_receipts_and_complete_without_repeating_create(
         command.started("provisioning")
         monkeypatch.setattr(child, "verified", interruption)
         with pytest.raises(TimeoutError):
-            execute(object(), child, command, desired, bootstrap=bootstrap)
+            execute(cloud_client(), child, command, desired, bootstrap=bootstrap)
         assert list(resources) == ["disk-created"]
         assert child.state["bindings"] == {}
         monkeypatch.setattr(child, "verified", verified)
-        receipt = execute(object(), child, command, desired, bootstrap=bootstrap)
+        receipt = execute(cloud_client(), child, command, desired, bootstrap=bootstrap)
         command.verified("provisioning", receipt)
         command.complete()
         before = child.path.read_bytes(), command.path.read_bytes()
-        assert execute(object(), child, command, desired, bootstrap=bootstrap) == receipt
+        assert execute(cloud_client(), child, command, desired, bootstrap=bootstrap) == receipt
         assert before == (child.path.read_bytes(), command.path.read_bytes())
     assert [item[0] for item in submissions] == ["disk", "compute"]
     assert resources["compute-created"].spec.boot_disk.existing_disk.id == "disk-created"
@@ -114,7 +117,11 @@ def test_readback_failure_cannot_grant_creation_binding_or_continue(tmp_path, mo
     original = provisioning_execute.read
 
     def inconsistent(sdk, kind, identifier):
-        result = deepcopy(original(sdk, kind, identifier))
+        result = original(sdk, kind, identifier)
+        if isinstance(result, Observed):
+            return replace(result, parent_id="foreign-project")
+        # Families not yet observed still return generated reads.
+        result = deepcopy(result)
         result.metadata.parent_id = "foreign-project"
         return result
 
@@ -123,7 +130,7 @@ def test_readback_failure_cannot_grant_creation_binding_or_continue(tmp_path, mo
         command.begin(envelope, intents={"provisioning": desired})
         command.started("provisioning")
         with pytest.raises(RuntimeError, match="Created resource differs"):
-            execute(object(), child, command, desired, bootstrap=bootstrap)
+            execute(cloud_client(), child, command, desired, bootstrap=bootstrap)
     assert list(resources) == ["disk-created"]
     assert len(submissions) == 1 and not child.state["bindings"]
 
@@ -138,7 +145,7 @@ def test_changed_bootstrap_cannot_create_compute(tmp_path, monkeypatch):
         command.started("provisioning")
         with pytest.raises(RuntimeError, match="bootstrap or trust intent changed"):
             execute(
-                object(),
+                cloud_client(),
                 child,
                 command,
                 desired,
@@ -153,7 +160,7 @@ def test_unapproved_child_cannot_publish_or_mutate(tmp_path, monkeypatch):
     command, _ = parent(tmp_path, desired)
     child = ProvisioningJournal("project-a", "gateway", root=tmp_path / "child")
     with pytest.raises(RuntimeError, match="active command writer"):
-        execute(object(), child, command, desired, bootstrap=bootstrap)
+        execute(cloud_client(), child, command, desired, bootstrap=bootstrap)
     assert not child.path.exists() and not submissions
 
 
@@ -162,8 +169,8 @@ def test_uncertain_network_update_replays_exact_cas_with_opaque_fields(tmp_path,
     from nebius.api.nebius.vpc import v1 as vpc
 
     from nebius_vpngw.deploy.provisioning_inventory import snapshot
-    from nebius_vpngw.deploy.provisioning_network import extend_pool
     from nebius_vpngw.deploy.provisioning_plan import Request
+    from nebius_vpngw.nebius.network_requests import extend_pool
 
     pool = vpc.Pool(
         metadata=ResourceMetadata(
@@ -172,11 +179,12 @@ def test_uncertain_network_update_replays_exact_cas_with_opaque_fields(tmp_path,
         spec=vpc.PoolSpec(cidrs=[vpc.PoolCidr(cidr="192.0.2.0/24")]),
     )
     pool.spec.__pb2_message__.MergeFromString(b"\xf8\x07\x01")
-    recipe = Request.freeze("extend-pool", extend_pool(pool, "project-a", "198.51.100.0/24"))
+    seen = observations.pool(pool, retain_source=True)
+    recipe = Request.freeze("extend-pool", extend_pool(seen, "project-a", "198.51.100.0/24"))
     desired = {
         **plan(),
         "requests": [recipe.mapping()],
-        "observed": {"pool-a": snapshot("pool", pool)},
+        "observed": {"pool-a": snapshot("pool", seen)},
         "bootstraps": {},
     }
     requests = []
@@ -203,9 +211,9 @@ def test_uncertain_network_update_replays_exact_cas_with_opaque_fields(tmp_path,
         command.begin(envelope, intents={"provisioning": desired})
         command.started("provisioning")
         with pytest.raises(TimeoutError):
-            execute(object(), child, command, desired, bootstrap=bootstrap)
+            execute(cloud_client(), child, command, desired, bootstrap=bootstrap)
         assert child.state["transaction"]["phase"] == "pending"
-        execute(object(), child, command, desired, bootstrap=bootstrap)
+        execute(cloud_client(), child, command, desired, bootstrap=bootstrap)
     assert len(requests) == 2 and requests[0] == requests[1]
     assert child.state["bindings"] == {}  # An update never grants creation ownership.
     assert child.state["transaction"]["phase"] == "complete"
@@ -227,7 +235,7 @@ def test_new_foreign_inventory_member_blocks_every_cloud_submission(tmp_path, mo
         command.begin(envelope, intents={"provisioning": desired})
         command.started("provisioning")
         with pytest.raises(RuntimeError, match="inventory changed outside"):
-            execute(object(), child, command, desired, bootstrap=bootstrap)
+            execute(cloud_client(), child, command, desired, bootstrap=bootstrap)
     assert not submissions and child.state["transaction"]["operations"] == {}
 
 
@@ -244,7 +252,10 @@ def test_existing_allocation_must_still_be_unassigned_before_creation(
         metadata=ResourceMetadata(id="allocation-a", parent_id="project-a", resource_version=2)
     )
     allocation.status.state = "ALLOCATED"
-    desired = {**plan(), "observed": {"allocation-a": snapshot("allocation", allocation)}}
+    desired = {
+        **plan(),
+        "observed": {"allocation-a": snapshot("allocation", observations.allocation(allocation))},
+    }
     _, submissions = cloud_fixture(monkeypatch)
     allocation.status.state = state
     if assigned:
@@ -262,5 +273,5 @@ def test_existing_allocation_must_still_be_unassigned_before_creation(
         command.begin(envelope, intents={"provisioning": desired})
         command.started("provisioning")
         with pytest.raises(RuntimeError, match="not proven unassigned"):
-            execute(object(), child, command, desired, bootstrap=bootstrap)
+            execute(cloud_client(), child, command, desired, bootstrap=bootstrap)
     assert not submissions

@@ -83,7 +83,7 @@ from nebius_vpngw.deploy.ssh_push import (
     VMHAAgentArtifactProblem,
 )
 from nebius_vpngw.deploy.vm_ha_lifecycle import VMHALifecycleStatus
-from nebius_vpngw.nebius_auth import NebiusCLIAuthenticationError
+from nebius_vpngw.nebius.auth import NebiusCLIAuthenticationError, VMHACredentialIdentityError
 from nebius_vpngw.vm_ha_command import (
     VMHACommandClassification,
     VMHACommandHealth,
@@ -91,7 +91,6 @@ from nebius_vpngw.vm_ha_command import (
     VMHACommandOutcome,
     VMHACommandResult,
 )
-from nebius_vpngw.vm_ha_credentials import VMHACredentialIdentityError
 
 
 @pytest.fixture(autouse=True)
@@ -619,11 +618,17 @@ def test_vm_ha_result_text_never_claims_policy_success_for_nonterminal_outcome(
             "no gateway VM or disk is deleted",
         ),
         (
+            "migration",
+            False,
+            True,
+            "Retains the gateway VM. The handoff can stop VPN traffic before standby "
+            "provisioning. Allow a maintenance window through activation and verification.",
+        ),
+        (
             "failed-passive-replacement",
             True,
             False,
-            "Deletes and recreates the failed standby VM and boot disk; "
-            "VPN traffic is expected to remain available",
+            "Replaces only the failed standby VM and boot disk. Verify traffic after activation.",
         ),
         (
             "active-standby-replacement",
@@ -4991,10 +4996,26 @@ def test_vm_ha_agent_artifact_prerequisite_is_actionable_and_zero_effect(
     effect.assert_not_called()
 
 
+@pytest.mark.parametrize(
+    ("reason", "action"),
+    [
+        (
+            "replacement-ssh-identity-unavailable",
+            "restore the missing non-owner's original private SSH host key "
+            "matching its exact pin, then rerun apply",
+        ),
+        (
+            "ssh-trust-preflight-unavailable",
+            "restore exact pinned SSH trust and rerun apply",
+        ),
+    ],
+)
 @pytest.mark.usefixtures("ha_apply_admission")
-def test_vm_ha_replacement_ssh_identity_prerequisite_is_actionable_and_zero_effect(
+def test_vm_ha_ssh_identity_prerequisite_is_actionable_and_zero_effect(
     monkeypatch,
     tmp_path: Path,
+    reason: str,
+    action: str,
 ) -> None:
     config_path = tmp_path / "gateway.vm-ha.config.yaml"
     config_path.write_text("version: 1\n", encoding="utf-8")
@@ -5005,13 +5026,7 @@ def test_vm_ha_replacement_ssh_identity_prerequisite_is_actionable_and_zero_effe
             reasons=("route-next-hop-not-exact",),
         )
     )
-    failure = _VMHAApplyPlanningFailed(
-        reason="replacement-ssh-identity-unavailable",
-        next_action=(
-            "restore the missing non-owner's original private SSH host key "
-            "matching its exact pin, then rerun apply"
-        ),
-    )
+    failure = _VMHAApplyPlanningFailed(reason=reason, next_action=action)
     lock = Mock(return_value=_ContextManagedFake())
     effect = Mock(side_effect=AssertionError("SSH prerequisite executed apply"))
     monkeypatch.setattr(
@@ -5045,11 +5060,9 @@ def test_vm_ha_replacement_ssh_identity_prerequisite_is_actionable_and_zero_effe
     assert payload["ha"]["outcome"] == "action-required"
     assert payload["ha"]["classification"] == "external-prerequisite"
     assert payload["ha"]["health"] == "blocked"
-    assert payload["ha"]["reasons"] == ["replacement-ssh-identity-unavailable"]
-    assert payload["ha"]["next_action"] == (
-        "restore the missing non-owner's original private SSH host key "
-        "matching its exact pin, then rerun apply"
-    )
+    assert payload["ha"]["reasons"] == [reason]
+    assert payload["ha"]["next_action"] == action
+    assert payload["recovery"]["reason_code"] == reason
     assert "authentication" not in payload["ha"]["next_action"]
     lock.assert_called_once()
     effect.assert_not_called()
@@ -5061,12 +5074,58 @@ def test_vm_ha_replacement_ssh_identity_prerequisite_is_actionable_and_zero_effe
 
     assert text_result.exit_code == 1
     assert "Reason:" in text_result.stdout
-    assert "(replacement-ssh-identity-unavailable)" in text_result.stdout
-    assert (
-        "Next action: restore the missing non-owner's original private SSH host key "
-        "matching its exact pin, then rerun apply" in text_result.stdout
-    )
+    assert f"({reason})" in text_result.stdout
+    assert f"Next action: {action}" in text_result.stdout
+    assert "unknown-failure" not in text_result.stdout
+    effect.assert_not_called()
     assert "authentication-or-provider-unavailable" not in text_result.stdout
+
+
+@pytest.mark.parametrize("output_format", ["json", "text"])
+@pytest.mark.parametrize("specific", [False, True])
+@pytest.mark.usefixtures("ha_apply_admission")
+def test_explicit_passive_approval_preserves_ssh_preflight_failure(
+    monkeypatch, tmp_path: Path, output_format: str, specific: bool
+) -> None:
+    from nebius_vpngw.deploy.recovery import SSHAccessFailure
+
+    config = tmp_path / "gateway.vm-ha.config.yaml"
+    config.write_text("version: 1\n", encoding="utf-8")
+    reason = "ssh-trust-preflight-unavailable"
+    expected = "ssh-host-key-changed" if specific else reason
+
+    def reject(**options):
+        assert options["replace_failed_vm_ha_passive"] == "a" * 64
+        failure = _VMHAApplyPlanningFailed(
+            reason=reason,
+            next_action="restore exact pinned SSH trust and rerun apply",
+        )
+        failure.__cause__ = (
+            SSHAccessFailure(expected) if specific else RuntimeError("PRIVATE_HOST_DETAIL")
+        )
+        raise typer.Exit(code=1) from failure
+
+    monkeypatch.setattr(cli_module, "_apply_impl", reject)
+    result = CliRunner().invoke(
+        app,
+        [
+            "apply",
+            "-c",
+            str(config),
+            "--replace-failed-vm-ha-passive",
+            "a" * 64,
+            "--output-format",
+            output_format,
+        ],
+    )
+
+    assert result.exit_code == 1
+    assert "PRIVATE_HOST_DETAIL" not in result.output
+    if output_format == "json":
+        assert json.loads(result.stdout)["recovery"]["reason_code"] == expected
+    else:
+        assert f"({expected})" in result.stdout
+    assert "unknown-failure" not in result.stdout
 
 
 @pytest.mark.parametrize("replay", [False, True])
@@ -5387,6 +5446,58 @@ def test_vm_ha_interruption_returns_130_with_stable_json(
     payload = json.loads(result.stdout)
     assert payload["schema"] == "nebius-vpngw.apply-result.v1"
     assert payload["ha"]["reasons"] == ["interrupted"]
+
+
+@pytest.mark.usefixtures("ha_apply_admission")
+@pytest.mark.parametrize(
+    ("cause", "phase", "reason"),
+    [
+        (cli_module.GatewayBootstrapTimeout, "wait-bootstrap", "gateway-bootstrap-timeout"),
+        (cli_module.GatewayReachabilityTimeout, "wait-compute", "gateway-reachability-timeout"),
+    ],
+)
+def test_ha_apply_reports_readiness_timeout_without_granting_replacement(
+    monkeypatch, tmp_path, cause, phase, reason
+):
+    config = tmp_path / "gateway.vm-ha.config.yaml"
+    config.write_text("version: 1\n", encoding="utf-8")
+    report = _VMHAApplyPlanReport(
+        kind="apply-convergence",
+        digest="d" * 64,
+        engine_digest="e" * 64,
+        effects=("reconcile-managed-routes-through-apply-owner",),
+        has_destructive_changes=False,
+        managed_ssh_action=None,
+    )
+
+    def fail(**_kwargs):
+        raise typer.Exit(1) from cause("PRIVATE_PROVIDER_DETAIL")
+
+    monkeypatch.setattr(
+        "nebius_vpngw.deploy.ha_convergence.resolve_conversion",
+        lambda **_kwargs: _VMHAEffectiveConfig(config, ()),
+    )
+    drift = _inspection(
+        _snapshot(
+            overall="BLOCKED",
+            action="repair-route-authority",
+            reasons=("route-next-hop-not-exact",),
+        )
+    )
+    monkeypatch.setattr(cli_module, "_inspect_vm_ha_command_status", lambda *_a, **_k: drift)
+    monkeypatch.setattr(cli_module, "_plan_vm_ha_apply_convergence", lambda *_a, **_k: report)
+    monkeypatch.setattr(cli_module, "_apply_impl", fail)
+    result = CliRunner().invoke(
+        app, ["apply", "-c", str(config), "--approve", report.digest, "--output-format", "json"]
+    )
+    assert result.exit_code == 1
+    payload = json.loads(result.stdout)
+    assert payload["ha"]["outcome"] == "failed"
+    assert "phase-" + phase in payload["ha"]["reasons"]
+    assert "predicate-" + reason in payload["ha"]["reasons"]
+    assert payload["recovery"]["reason_code"] == reason
+    assert "PRIVATE_PROVIDER_DETAIL" not in result.output
+    assert "--replace-failed-vm-ha-passive" not in result.output
 
 
 @pytest.mark.usefixtures("ha_apply_admission")
@@ -6913,6 +7024,42 @@ def test_release_record_update_records_only_proven_versions():
     # Missing manifest version or missing plan leaves no record at all.
     assert _vm_ha_release_record_update(artifact, "gw-1", "node-1", "c" * 64) == {}
     assert _vm_ha_release_record_update(artifact, "gw-9", "node-9", "c" * 64) == {}
+
+
+@pytest.mark.parametrize("fault", [None, "missing", "malformed", "version", "wheel", "operation"])
+def test_completed_activation_reuses_only_exact_proven_release_record(fault):
+    from types import SimpleNamespace
+
+    from nebius_vpngw.cli import _vm_ha_release_record_update
+    from nebius_vpngw.deploy.rolling_upgrade import release_record
+
+    artifact = SimpleNamespace(
+        sha256="b" * 64,
+        dependency_plans=(("gw-0", SimpleNamespace(manifest={"version": "0.8.1"})),),
+    )
+    raw = release_record(
+        version="0.8.0" if fault == "version" else "0.8.1",
+        wheel_sha256="a" * 64 if fault == "wheel" else artifact.sha256,
+        operation_id="d" * 64 if fault == "operation" else "c" * 64,
+        verified_at="2026-01-01T00:00:00+00:00",
+    )
+    bindings = (
+        {}
+        if fault == "missing"
+        else {"runtime-release-record:node-0": "invalid" if fault == "malformed" else raw}
+    )
+    if fault:
+        with pytest.raises(ValueError):
+            _vm_ha_release_record_update(
+                artifact, "gw-0", "node-0", "c" * 64, completed_bindings=bindings
+            )
+    else:
+        assert (
+            _vm_ha_release_record_update(
+                artifact, "gw-0", "node-0", "c" * 64, completed_bindings=bindings
+            )
+            == bindings
+        )
 
 
 def test_rolling_plan_admission_requires_settled_active_pair_and_older_releases():

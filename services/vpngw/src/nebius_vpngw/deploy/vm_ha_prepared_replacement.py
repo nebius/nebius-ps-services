@@ -14,6 +14,7 @@ from typing import Any
 
 from .replacement import digest, metadata_only
 from .vm_ha_lifecycle import (
+    PRIMARY_ORIGIN,
     VMHALifecycleMember,
     VMHALifecycleState,
     VMHALifecycleStatus,
@@ -81,6 +82,117 @@ def bindings(state: VMHALifecycleState, members: tuple[VMHALifecycleMember, ...]
     return value
 
 
+def validate_primary_origin(state: VMHALifecycleState, raw: str) -> dict[str, str]:
+    """Return original IDs only within the same deployment and exact NIC scopes."""
+    origin = json.loads(raw)
+    ids: dict[str, str] = {}
+    for member in state.members:
+        name = member.instance_name
+        nic, subnet, identifier = origin["members"][name]
+        if (
+            nic != "eth0"
+            or nic != member.network_interface_name
+            or not subnet
+            or subnet != member.network_interface_subnet_id
+            or not isinstance(identifier, str)
+            or not identifier
+            or identifier == state.allocation_id
+            or identifier in ids.values()
+        ):
+            raise ValueError("Invalid HA primary ownership")
+        ids[name] = identifier
+    if (
+        origin["project"] != state.project_id
+        or origin["gateway"] != state.gateway_name
+        or origin["cluster"] != state.cluster_id
+        or origin["shared"] != state.allocation_id
+        or set(origin["members"]) != set(ids)
+    ):
+        raise ValueError("HA primary ownership changed deployment")
+    return ids
+
+
+def primary_origin(source: VMHALifecycleState) -> str:
+    """Keep the two original reservations, never a chain of implicit VM addresses."""
+    tx = source.transaction
+    if (
+        tx is None
+        or source.status is not VMHALifecycleStatus.ACTIVE
+        or tx.pending_effect
+        or tx.accepted_cloud_operation_id
+        or (
+            tx.approval_kind == KIND
+            and (tx.checkpoint != PREFIX + "complete" or tx.revision != len(PHASES))
+        )
+    ):
+        raise ValueError("Missing active HA source for primary ownership")
+    values = dict(tx.resource_bindings)
+    if PRIMARY_ORIGIN in values:
+        validate_primary_origin(source, values[PRIMARY_ORIGIN])
+        return values[PRIMARY_ORIGIN]
+
+    # A completed older staged replacement records its inspected sources in
+    # the approved membership plan and its exact cutovers in events 2 and 4.
+    # The next approved plan binds this whole lifecycle by digest.
+    original = {m.instance_name: m.primary_allocation_id for m in source.members}
+    if tx.approval_kind == KIND:
+        plan = json.loads(values[PLAN_KEY])
+        if (
+            not plan["vm_ha"]
+            or plan["project_id"] != source.project_id
+            or plan["gateway_name"] != source.gateway_name
+            or plan["operation_id"] != tx.operation_id
+            or plan["full_plan_sha256"] != tx.approval_digest
+            or len(plan["members"]) != 2
+            or {item["logical_name"] for item in plan["members"]} != set(original)
+        ):
+            raise ValueError("Incomplete HA primary ownership history")
+        final = json.loads(values[PREFIX + "event-5"])
+        if final != {
+            "kind": "complete",
+            "verified_member_ids": sorted(m.compute_id for m in source.members),
+        }:
+            raise ValueError("Incomplete HA replacement membership proof")
+        for index, item in enumerate(plan["members"]):
+            event = json.loads(values[PREFIX + f"event-{2 + 2 * index}"])
+            member = next(m for m in source.members if m.instance_name == item["logical_name"])
+            if (
+                event["kind"] != "membership"
+                or event["retired_state"] != "stopped"
+                or event["retired_compute_id"] != item["compute_id"]
+                or event["candidate_compute_id"] != member.compute_id
+                or event["candidate_disk_id"] != member.disk_id
+                or item["public_allocations"] != [member.public_allocation_id]
+            ):
+                raise ValueError("Disconnected HA primary ownership history")
+            if (
+                not isinstance(item["primary_allocations"], list)
+                or len(item["primary_allocations"]) != 1
+            ):
+                raise ValueError("Incomplete HA source allocation")
+            original[member.instance_name] = item["primary_allocations"][0]
+    if len(set(original.values())) != 2 or not all(original.values()):
+        raise ValueError("Ambiguous HA primary ownership")
+    raw = canonical(
+        {
+            "project": source.project_id,
+            "gateway": source.gateway_name,
+            "cluster": source.cluster_id,
+            "shared": source.allocation_id,
+            "members": {
+                m.instance_name: [
+                    m.network_interface_name,
+                    m.network_interface_subnet_id,
+                    original[m.instance_name],
+                ]
+                for m in source.members
+            },
+        }
+    )
+    validate_primary_origin(source, raw)
+    return raw
+
+
 def start(
     previous: VMHALifecycleState,
     plan: dict,
@@ -110,6 +222,7 @@ def start(
                 {
                     **bindings(previous, current_members),
                     PLAN_KEY: canonical(membership_plan),
+                    PRIMARY_ORIGIN: primary_origin(previous),
                 }.items()
             )
         ),
@@ -159,13 +272,14 @@ def advance(
     return successor
 
 
+def pending(state: VMHALifecycleState) -> bool:
+    tx = state.transaction
+    return tx is not None and tx.approval_kind == KIND and tx.checkpoint != PREFIX + "complete"
+
+
 def validate_successor(previous: VMHALifecycleState, successor: VMHALifecycleState) -> bool:
     before, after = previous.transaction, successor.transaction
-    if (
-        before is not None
-        and before.approval_kind == KIND
-        and before.checkpoint != PREFIX + "complete"
-    ):
+    if before is not None and pending(previous):
         if (
             after is None
             or after.approval_kind != KIND
@@ -243,13 +357,16 @@ def validate_successor(previous: VMHALifecycleState, successor: VMHALifecycleSta
             or after.current_state_digest != previous.record_sha256
             or after.completed_effects
             or current_owner.instance_name != plan["observed_owner"]
-            or {key for key in values if key.startswith(PREFIX)} != {PLAN_KEY}
+            or {key for key in values if key.startswith(PREFIX)} - {PRIMARY_ORIGIN} != {PLAN_KEY}
+            or (PRIMARY_ORIGIN in values and values[PRIMARY_ORIGIN] != primary_origin(previous))
+            or (PRIMARY_ORIGIN in dict(before.resource_bindings) and PRIMARY_ORIGIN not in values)
         ):
             raise ValueError("Prepared replacement start is not an exact active-pair approval")
         for item in plan["members"]:
             member = members[item["logical_name"]]
             if (
                 identity(member) != identity(previous_members[member.instance_name])
+                or item["primary_allocations"] != [member.primary_allocation_id]
                 or item["compute_id"] != member.compute_id
                 or item["disk_id"] != member.disk_id
                 or str(item["revision"]) != member.compute_revision

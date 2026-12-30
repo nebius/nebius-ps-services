@@ -5,7 +5,7 @@
 
 #### User Story
 
-Maintain the existing Python package, CLI, test, build, and release contracts while applying conservative project hardening for current users. Constraints: Preserve supported public import paths, console scripts, CLI syntax and exit behavior, Python 3.10 through 3.12 support, configuration schemas and defaults, persisted formats, packaged systemd assets, SCM-derived versions, release tags, and upgrade paths, except for the explicitly approved VM-HA clean break in REQ-008 and the explicitly approved region-terminology and pre-adoption VM-HA command cleanup in REQ-015, customer-owned SSH filtering in REQ-024, and the approved operator, replacement and review repairs in REQ-030 through REQ-036 and the shared path selection amendment in REQ-025. Keep one canonical implementation rather than adding compatibility shims. Non-goals: Replacing the established project scaffold, changing runtime cloud or networking behavior, raising the Python floor, adopting a new framework or build backend, or performing broad dependency upgrades.
+Maintain the existing Python package, CLI, test, build, and release contracts while applying conservative project hardening for current users. Constraints: Preserve supported public import paths, console scripts, CLI syntax and exit behavior, Python 3.10 through 3.12 support, configuration schemas and defaults, persisted formats, packaged systemd assets, SCM-derived versions, release tags, and upgrade paths, except for the explicitly approved VM-HA clean break in REQ-008 and the explicitly approved region-terminology and pre-adoption VM-HA command cleanup in REQ-015, customer-owned SSH filtering in REQ-024, and the approved operator, replacement and review repairs in REQ-030 through REQ-036 and the shared path selection and manual BGP failback ordering amendments in REQ-025. Keep one canonical implementation rather than adding compatibility shims. Non-goals: Replacing the established project scaffold, changing runtime cloud or networking behavior, raising the Python floor, adopting a new framework or build backend, or performing broad dependency upgrades.
 
 #### Acceptance Criteria
 
@@ -527,6 +527,19 @@ Prevent unauthorized VM-HA origination and all export of peer-learned routes, ma
 - Passive and blocked transition safety may prove zero exports before every peer establishes only when the live peer set is exact, every established peer has an empty Adj-RIB-Out, and the running FRR configuration binds every expected peer exclusively to the exact deny-all route-map. Missing or additional bindings, nonempty established-peer exports, unexpected peers, or unavailable running configuration still fail closed. Readiness and observational audit retain their existing `UNKNOWN` result for any non-established expected peer.
 - The periodic routing owner accepts either exact current-boot active readiness or an exact current-boot passive guard with forwarding disabled, then rechecks that authority under the routing lock. Its passive branch may remove table-220 rules/routes and the broad `169.254.0.0/16` route, flush changed routing state, and restore exact product-owned physical-interface routes under REQ-044. Basic underlay maintenance does not grant active authority; it must not enable forwarding, rewrite forwarding sysctls, render protocol services, or mutate cloud/VPC state. Blocked, stale, mismatched, or lock-contended authority skips or fails without routing mutation.
 - A DHCP/network renewal or other external writer that reintroduces table-220 state or the broad APIPA route after passive materialization is removed within the configured timer cadence. Route-only table-220 state is equivalent to a policy rule for cleanup and health. Until the exact postcondition is restored, local transfer/promotion readiness, heartbeat readiness, `standby_ready`, redundancy health, and operator status must remain degraded rather than reporting the member healthy. A broad APIPA route admitted by the DHCP renewal exception below does not degrade local transfer/promotion readiness, heartbeat readiness or `standby_ready`; cleanup still removes it on the timer cadence.
+- Before committing a routing safety decision, check the latest observation
+  after any tunnel recovery probe. Allow one verified DHCP cleanup per step,
+  with two seconds total for writer locks, forwarding checks and route commands.
+  Require an exact attached owner with a current or retained route receipt,
+  or an exact fenced standby with the peer attached. Require current boot
+  authority, intact destination protection, no competing writer, clean
+  table 220 and one unchanged main-table broad route matching the physical
+  interface's DHCP lease. During native path recovery, an owner retaining
+  forwarding can remove only this route while its local identity, ownership
+  epoch, route runtime and guard remain verified. General writer readiness
+  and periodic maintenance rules stay unchanged. Verify absence and repeat
+  the complete decision on fresh evidence. Any unresolved fault retains
+  its ordinary safety response. Observational probes never request cleanup.
 - A BGP-only VM-HA gateway in the active, warm passive or promotion phase may
   retain readiness when DHCP restores the broad APIPA route only if fresh
   native evidence proves it harmless: one exact networkd-owned DHCP route on
@@ -1355,6 +1368,10 @@ Expose generation parity, observed owner, promotion readiness, fencing progress,
   never moves the allocation, reconciles routes, or enables forwarding.
 - A v4 `PROVISIONING` transaction whose newly created passive cannot pass the SSH/bootstrap gate may expose one explicit passive-replacement preview and a domain-separated `--replace-failed-vm-ha-passive DIGEST` approval. The replacement must append exact intent, accepted-operation, retirement, and replacement receipts to the existing transaction; retain the active Compute, disk, NIC, revision, forwarding state, both members' primary/public allocations, the shared allocation and owner, route targets, desired generation, and original migration approval; delete only the receipt-bound passive Compute and task-created boot disk; and resume the ordinary passive-first provisioning path with the replacement identity. A stale or foreign digest, completed staging or activation effect, non-passive target, ambiguous resource, active/shared-allocation drift, or unrelated cloud change stops before mutation. Generic `--recreate-gw` is never this recovery path.
 - The failed-passive replacement preview additionally requires a cycle-specific completed bootstrap-timeout effect written only after final health reads prove the active ready and only the passive unready. A resumed `PROVISIONING` checkpoint without that evidence must reuse the exact existing passive and continue the normal readiness wait.
+- Only an unfinished replacement with intent recorded by the current
+  transaction can resume from its saved approval. Retaining a completed
+  cycle's identities in a later provisioning transaction grants no replacement
+  authority, including during interrupted migration recovery.
 - During ordinary route cutover, initial HA label synchronization may be deferred only for the exact migration-approval-bound predecessor whose identity, target, prefix, revision, and old ordinary-allocation next hop all match the lifecycle record. The mutation closure must reread and consume the ledger persisted by same-cycle migration adoption. The verified route plan must create the shared-allocation successor and then synchronize its complete authority labels before committing route state; every unrelated or partial mismatch fails closed.
 - Every VM-HA Compute create accepts only the submitted boot disk, single NIC, project, gateway subnet, primary/public allocations, and pre-existing alias set; unrelated alias or resource substitution inside the nominal create footprint fails closed. Every HA-only Compute, VPC, allocation, operation-resume, and route-target observation uses the finite request/auth/retry policy, and long-running operation polling owns only the SDK poll-specific timeout and retry arguments.
 - Direct explicit VM-HA `apply` suppresses only Nebius SDK diagnostics that
@@ -5580,16 +5597,17 @@ including VM-HA failover. Report local and live evidence separately.
 Maintainers must be able to tell where vpngw calls Nebius. VPC reads were spread
 over many modules in three client styles, with four gateway-network resolvers and
 two subnet-scoping rules. The VPC topology reads, one resolver and caller-owned
-request options are in `src/nebius_vpngw/nebius/`, delivered with REQ-048. The
-remaining reads, every write submission, SDK construction and operation settling
-still live in feature modules.
+request options introduced with REQ-048 belong in `src/nebius_vpngw/nebius/`
+alongside all other reads, write submissions, SDK construction and operation
+settling.
 
 #### Acceptance Criteria
 
 - All Nebius API calls (SDK construction, reads, write submission and operation
-  settling) live in `src/nebius_vpngw/nebius/`; source-audit tests enforce this.
-  The only allowlist entry left is the support bundle's single-page route
-  evidence (REQ-041). Plans, journals and receipts stay with their features and
+  settling) live in `src/nebius_vpngw/nebius/`. Source-audit tests enforce this
+  for every feature. For REQ-041 the package returns a single route evidence
+  page with its continuation token. Operational route inventory follows every
+  page. Plans, journals and receipts stay with their features and
   call into the package. The package imports no deploy, agent or CLI module.
 - One gateway-network resolver serves every caller and keeps REQ-009's order:
   explicit `network_id`, then `default-network`, then the only VPC, otherwise an
@@ -5597,29 +5615,62 @@ still live in feature modules.
   different VPC and warns when `default-network` is chosen while other VPCs exist.
 - Exact-name lookups validate id, name and parent. Reads stay uncached and never
   return a partial inventory.
-- One SDK factory replaces the workstation, credentials-file, read and agent
-  constructions, and one submit, wait and settle implementation replaces the
-  separate operation helpers.
-- The caller owns the time budget: the package forwards the caller's per-request
-  options, recomputed for every request and page, or runs each request through a
-  caller-supplied runner such as `read_vm_ha_cloud`. The package derives each
-  request timeout from its default and the time left, and retries only inside
-  that deadline.
-- Behavior is unchanged: journal and receipt formats, recorded request bytes,
-  idempotency keys, operation timeouts and poll intervals, and error
-  classification. REQ-009, REQ-017, REQ-026 and REQ-041 semantics are preserved,
-  and mutation settlement never enters the read-retry path.
+- One credential-aware factory, `NebiusClient.open(credentials)`, replaces the
+  workstation, credentials-file, read and agent SDK constructions. The credential
+  source is a `CliProfile`, a `BearerToken` or a `CredentialsFile`. A `CredentialsFile` can bind an expected service account,
+  project and optional account name, and the client proves them before it is
+  returned. One client owns one SDK for one lifecycle and is a context manager.
+  It closes exactly once, also after a failed construction, and rejects later use
+  with `NebiusClientClosedError`.
+- Features reach the provider only through `client.compute`, `client.vpc`,
+  `client.iam` and `client.operations`. Read policies are keyword-only
+  where supported. `nebius/services.py` defines the signatures. No `client.sdk`, `client.cloud`,
+  `ClientServices` or `CloudServices.over` remains. One submit, wait and settle
+  implementation replaces the separate operation helpers.
+- Services return only VPNGW-owned immutable values. These are frozen
+  dataclasses with tuples and frozensets that hold the fields a real workflow
+  consumes. Generated messages, enums, request classes, serialization and SDK
+  exceptions stay in the adapter. A mutation is built inside the adapter as a
+  `PreparedRequest`. It holds the request type, the exact serialized payload, its
+  SHA-256 digest and the few immutable facts a workflow reviews. The workflow
+  supplies the idempotency key when it submits. Features refuse an unprepared
+  request before any receipt or RPC.
+- The adapter translates provider failures to typed errors with safe context
+  and retains the original cause. `NebiusError` exposes a `FailureKind`.
+  Diagnostics exclude tokens, keys, PSKs, cloud-init and request bodies.
+  Preserve the catch semantics of `NebiusIdentityError`, `NebiusReadUnavailable`,
+  `NebiusClientClosedError` and `WorkloadProjectError`. Invalid local credential
+  files can raise `ValueError`. Local deadlines can raise `TimeoutError`.
+  Only a verified absence inside the caller's budget permits an optional miss.
+- The caller owns the time budget. The package obtains fresh request options
+  for each request and page or invokes the caller's runner. A bounded runner
+  such as `read_vm_ha_cloud` derives each timeout from the time left and retries
+  only within that deadline.
+- Journal replay reproduces the recorded request bytes, digest and idempotency key
+  unchanged. The accepted service and operation ID are persisted before waiting.
+  A cold reopen binds to that service and ID without a live registry or a second
+  submission. Replacement recovery verifies the approved request type
+  independently of the payload digest, including when two operations encode
+  identical bytes. A local timeout implies neither cancellation nor permission
+  to resubmit.
+- Preserve journal and receipt formats, recorded request bytes, idempotency
+  keys, operation timeouts and poll intervals, and provider error classification.
+  REQ-009, REQ-017, REQ-026 and REQ-041 semantics are preserved. Mutation
+  settlement never enters the read-retry path.
 
 #### Negative Criteria
 
-- No new command, persisted journal/runtime format, Terraform dependency, legacy
-  reader, alias or migration shim. The sole YAML addition is the opt-in list.
-- No write is retried where it was not before, and no in-flight journal stops
-  replaying.
+- Consolidation adds no command, journal or runtime format, Terraform dependency,
+  legacy reader, alias or migration shim. The sole YAML addition is the opt-in
+  list. REQ-050 separately governs recovery evidence and rollback artifacts.
+- Preserve approved retries and recovery of accepted operations. An ambiguous
+  submission without proof of its transmitted key requires reconciliation.
 
 #### Validation Method
 
-Source-audit and focused unit tests per service family, make check, integration
+Source-audit and focused unit tests per service family (including aliased and
+indirect registry access, raw SDK dispatch and SDK-free guest imports), the
+runnable `examples/nebius_client_daemon.py` against a fake provider, make check, integration
 tests including the systemd lane, and code review, then live runs.
 
 #### Test Method
@@ -5637,6 +5688,48 @@ interrupted-apply recovery in a scratch project. Report local and live evidence
 separately.
 
 <!-- /REQUIREMENT: REQ-049 -->
+
+<!-- REQUIREMENT: REQ-050 status=active priority=P1 type=feature -->
+### REQ-050: Recover interrupted writes and restore a swapped route table
+
+#### User Story
+
+Operators need to recover a lost cloud reply across an upgrade and restore a
+previous route-table attachment without risking a second unapproved change.
+
+#### Acceptance Criteria
+
+- Bind accepted HA deletes and attachments to the exact operation and target.
+  Require terminal success and independent readback before clearing the receipt.
+- For a submitted intent without an operation ID, retain the original request
+  and key. Permit automatic replay only with durable evidence that the sender
+  used that key. Recover a lost route creation from unique exact provider
+  evidence even when the sender predates this guarantee.
+- Support `add-routes-local --export-rollback`, `--rollback-file` and `--gateway`
+  for an approved ordinary swap. Bind the private export and separate restore
+  journal to the completed swap, gateway, subnet revision and exact request.
+
+#### Negative Criteria
+
+- No automatic key rotation, guess based on resource name, upgrade rewrite of
+  old receipts or bypass of the gateway lock, HA fencing or drift checks.
+
+#### Validation Method
+
+Test interrupted submissions, unavailable lookups, wrong resource IDs and
+successful cold recovery. Exercise export, restore and stale-file refusal.
+
+#### Test Method
+
+Compare submit counts, exact requests, journal contents and observed resource
+identities before and after restart. Verify that unrelated changes survive.
+
+#### Evaluation Method
+
+Check route ownership and bidirectional traffic after recovery. Report simulated
+failure cases separately from live changes.
+
+<!-- /REQUIREMENT: REQ-050 -->
 
 <!-- maintain-project-specs:requirements:end -->
 <!-- markdownlint-enable MD001 MD013 MD024 MD041 -->

@@ -190,6 +190,105 @@ class _Lock:
         self.calls.append("exit")
 
 
+@pytest.mark.parametrize(
+    "kind,label,disruption",
+    [
+        ("migration", "Migration plan digest", True),
+        ("recovery", "Recovery digest", True),
+        ("failed-passive-replacement", "Replacement digest", False),
+        ("apply-convergence", None, False),
+    ],
+)
+def test_ha_dry_run_exposes_only_the_matching_operation_approval(
+    conversion_files, monkeypatch, kind, label, disruption
+):
+    _, target = conversion_files
+    inspected = _inspection(_snapshot(overall="HEALTHY", action="none"))
+    monkeypatch.setattr(cli, "_inspect_vm_ha_status_with_region", lambda *a, **kw: inspected)
+    monkeypatch.setattr(cli, "_confirm_vm_ha_healthy", lambda path, value, **kw: value)
+    plan = cli._VMHAApplyPlanReport(
+        kind=kind,
+        digest="a" * 64,
+        engine_digest="b" * 64,
+        effects=("verify-members",),
+        has_destructive_changes=False,
+        managed_ssh_action=None,
+        managed_credential_action="reuse",
+        impact=cli.VMHACommandImpact("Review the retained pair", True, disruption, True),
+        failed_passive_name="gateway-1" if kind == "failed-passive-replacement" else None,
+    )
+    monkeypatch.setattr(cli, "_plan_vm_ha_convergence_with_region", lambda *a, **kw: plan)
+    monkeypatch.setattr(
+        cli, "_execute_vm_ha_convergence_with_region", Mock(side_effect=AssertionError("executed"))
+    )
+    args = ["apply", "-c", str(target), "--dry-run"]
+    result = CliRunner().invoke(cli.app, args)
+    assert result.exit_code == 0, (result.output, result.exception)
+    assert "--approve " + plan.digest in result.stdout
+    if label:
+        assert f"{label}: {plan.engine_digest}" in result.stdout
+        assert result.stdout.count(plan.engine_digest) == 1
+    else:
+        assert plan.engine_digest not in result.stdout
+    if kind == "migration":
+        assert "route alone does not prove forwarding" in result.stdout
+        assert "Keep the serving route" not in result.stdout
+    assert ("Passive only: gateway-1" in result.stdout) is (kind == "failed-passive-replacement")
+    assert ("Disruption plan digest: " + plan.digest in result.stdout) is disruption
+    structured = CliRunner().invoke(cli.app, [*args, "--output-format", "json"])
+    assert structured.exit_code == 0, structured.output
+    approval = json.loads(structured.stdout)["ha"]["approval"]
+    assert approval["digest"] == plan.digest
+    assert approval["kind"] == kind
+    assert plan.engine_digest not in structured.stdout
+
+
+@pytest.mark.parametrize(
+    "kind,prior,changed",
+    [
+        ("failed-passive-replacement", "provisioning", True),
+        ("failed-passive-replacement", "migration", True),
+        ("recovery", "apply-convergence", True),
+        ("recovery", "recovery", True),
+        ("migration", "migration", False),
+        ("resume-transaction", "provisioning", False),
+        ("apply-convergence", "apply-convergence", False),
+    ],
+)
+def test_pending_command_cannot_approve_new_ha_operation(kind, prior, changed):
+    planned = cli._VMHAApplyPlanReport(
+        kind=kind,
+        digest="a" * 64,
+        engine_digest="b" * 64,
+        effects=("current",),
+        has_destructive_changes=False,
+        managed_ssh_action=None,
+        managed_credential_action="reuse",
+        authorization_persisted=True,
+        failed_passive_name="gateway-1" if kind == "failed-passive-replacement" else None,
+    )
+    saved = {
+        "kind": prior,
+        "engine_digest": "c" * 64 if changed else planned.engine_digest,
+        "effects": ["retained"],
+    }
+    resumed = planned.resume_report(saved, current_digest="d" * 64)
+    if changed:
+        assert resumed.digest == "d" * 64
+        assert resumed.engine_digest == planned.engine_digest
+        assert resumed.kind == kind
+        assert resumed.effects == ("current",)
+        assert not resumed.authorization_persisted
+        assert resumed.automatic_admission is None
+        assert any(planned.engine_digest in line for line in resumed.operation_review())
+    else:
+        assert resumed.digest == "a" * 64
+        assert resumed.kind == prior
+        assert resumed.effects == ("retained",)
+        assert resumed.authorization_persisted
+    assert saved["effects"] == ["retained"]
+
+
 def test_healthy_ha_still_plans_desired_parity(conversion_files, monkeypatch):
     _, target = conversion_files
     calls = []
@@ -411,7 +510,7 @@ def test_ha_apply_failures_publish_once_with_selectors_and_repair(
     from nebius_vpngw.dependency_scope import DependencyFailure
     from nebius_vpngw.deploy import pair_phases
     from nebius_vpngw.deploy.apply_diagnostics import PreparationBlocked
-    from nebius_vpngw.nebius_auth import NebiusCLIAuthenticationError
+    from nebius_vpngw.nebius.auth import NebiusCLIAuthenticationError
 
     _source, target = conversion_files
     error, code = {

@@ -11,6 +11,102 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Omit the operator YAML from a support bundle and report partial evidence
+  when the scanner cannot identify a valid source range for every scalar.
+  Continue masking duplicate and aliased credentials in the other files.
+- Keep completed standby replacement approvals out of later interrupted
+  applies. Only the original unfinished replacement can reuse its approval.
+- Check for a renewed DHCP link-local route even when it arrives during a
+  Static tunnel probe. Allow a brief writer lock handoff and verify the
+  current owner's route receipt before cleanup during path recovery.
+  Bound both standby forwarding checks by the same deadline and recheck
+  all safety conditions before acting on the result.
+- Finish failed-standby replacement against the approved successor VM while
+  rechecking security groups on both members. A pending command that cannot
+  confirm its previously verified HA runtime now reports the specific block.
+- Keep uncertain repair requests pending after a rejected replay. Verify the
+  target VM before clearing HA operation receipts. Pin the original HA boot
+  image and disk request across retries and refuse unverified same-name disks.
+- Fix repair of a stopped gateway that needs network isolation. Retain the
+  complete Compute read when attaching and restoring security groups so
+  both updates preserve unrelated VM settings.
+- Distinguish initial SSH reachability timeouts from later gateway bootstrap
+  timeouts in apply failure reports. Replacement still requires a separate
+  approved plan and evidence that only the standby failed.
+- Report failed HA SSH trust preflight in both text and JSON recovery guidance,
+  including explicit replacement approvals. Keep a more specific host key
+  failure when the SSH client identified it.
+- Keep IPsec and BGP running during fresh HA standby provisioning when the
+  underlay setup service has finished and has no pending work. Stop it under
+  the routing lock before package installation.
+- Warn that an HA migration can interrupt traffic before standby provisioning.
+  A retained route or completed standby replacement cannot establish connectivity.
+- Keep a new lifecycle approval separate from the saved command when
+  resuming a deployment after a standby bootstrap timeout.
+- Show the exact migration, recovery or failed passive replacement digest
+  in the HA text preview, with a separate disruption digest when required.
+- Resume an interrupted rolling HA transfer when the verified standby has
+  taken ownership. Reject an unassigned address or inconsistent NIC aliases.
+- Explain how to resume an interrupted pair when the manifest, operator
+  profiles or agent wheel differ from the saved deployment.
+- Reject a changed operation ID during polling without raising the same
+  exception again when gRPC releases the call.
+- Report `provisioning-observation-changed` when live state diverges from
+  the saved HA provisioning checkpoint. Show how to investigate before retrying.
+- Keep accepted HA deletions and alias updates pending until the operation,
+  target and cloud state all match. Check retired VMs and disks by ID and name.
+- Prevent replay of an uncertain cloud write after upgrade when the SDK may
+  have replaced the original key. Recover lost route creations from exact
+  provider history without a second submission. Apply the same retry
+  safeguards to HA provisioning, route changes, controller operations and
+  interrupted ordinary and HA deletions.
+- Recover interrupted route-table restores through the original VPC operation.
+  Regenerate missing rollback JSON with `add-routes-local --export-rollback`.
+- Reuse accepted boot disks on restart and recognize delayed public allocation
+  creation through the typed Nebius error category.
+- Verify staged replacement security groups through the typed VPC service.
+  Reject mismatched allocation operations, malformed operation results and
+  incomplete quota identities. Keep provider request labels separate from
+  accepted-operation receipts during repair.
+- Resume an interrupted failed-passive replacement with its current approval.
+  Verify the full replacement history before completing the original HA apply.
+  Report SSH bootstrap identity changes and direct operators to resume pending
+  staged replacements before destroying HA gateways.
+- Complete peer-rotation continuation without changing the verified-release
+  receipts recorded during preparation. Freshly activate both members and use
+  the current command's verified progress to resume interrupted activation.
+- Let manual BGP failback wait for backup convergence until the original
+  deadline. Require two fresh healthy samples before reporting success.
+- Keep the original reserved private addresses through repeated staged HA
+  replacements. Verify the exact ownership receipts before cleanup.
+- Reuse a request key during recovery and issue a fresh one for a new
+  provisioning or route creation attempt on the same resource.
+- Keep `failover vm` and `failback vm` JSON output parseable by sending
+  authentication and other progress to stderr and emitting records without
+  terminal formatting, including already-owner and failed-wait outcomes.
+- Restore the prior subnet route table with `add-routes-local --rollback-file`.
+  VPNGW checks the private JSON against the completed swap journal and the
+  current subnet revision, preserving fields omitted from the SDK JSON.
+- Check temporary replacement candidates by physical name, operation labels
+  and the recorded boot disk after a lost create reply. Ordinary commands
+  still reject pending replacement members.
+- Consolidate Nebius SDK access behind one credential-aware factory
+  (`NebiusClient.open`) with direct `compute`, `vpc`, `iam` and `operations`
+  services. Services return minimal immutable VPNGW values and prepared
+  mutation requests. SDK translation, serialization and exceptions stay inside
+  `nebius_vpngw.nebius`, and typed provider and adapter errors replace raw SDK
+  classification in features. Workflows keep their read budgets, and journal
+  bytes and accepted-operation replay are unchanged. The raw SDK handoffs
+  (`client.sdk`, `client.cloud`, `ClientServices`, `CloudServices.over`) and the
+  feature-side provider classifiers and request helpers are removed. The source
+  audit now also rejects aliased and indirect registry or codec access. Add a
+  runnable client example.
+- Wait for successful gateway-subnet creation before reading the new subnet.
+  Keep support-bundle route evidence bounded to one explicitly marked page,
+  while operational route discovery follows every page.
+
 ## [nebius-vpngw-v0.9.4] - 2026-12-29
 
 ### Added

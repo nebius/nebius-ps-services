@@ -3,6 +3,7 @@ import json
 from types import SimpleNamespace as NS
 
 import pytest
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw import cli, repair_guest, vm_ha_managed_credentials
 from nebius_vpngw.deploy import repair_activation, vm_ha_lifecycle
@@ -83,7 +84,7 @@ def bound_repair(tmp_path, monkeypatch):
         resumed=False,
         directory=tmp_path,
         admission=admission,
-        cloud=NS(sdk=object()),
+        cloud=NS(services=cloud_client()),
         instances={"gateway-0": instance},
         context={
             "installed": {

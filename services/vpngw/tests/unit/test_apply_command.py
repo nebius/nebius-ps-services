@@ -145,6 +145,13 @@ def test_route_effect_depends_on_guests_and_keeps_its_own_scope(command_fixture)
     inputs["routes"].pending = {"approval": command.approval}
     assert inspect(journal, **inputs).approval == command.approval
 
+    # The recorded observation can only be reused with the original intent.
+    routes = inputs["routes"]
+    routes.intent["observed"]["route-id"] = {"revision": "2"}
+    routes.request_sha256 = apply_approval.digest(routes.intent)
+    with pytest.raises(RuntimeError, match="newly discovered"):
+        inspect(journal, **inputs)
+
 
 def test_pending_guest_approval_does_not_authorize_new_routes(command_fixture):
     journal, inputs = command_fixture

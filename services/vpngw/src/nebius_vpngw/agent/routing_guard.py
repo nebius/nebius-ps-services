@@ -59,12 +59,19 @@ import ipaddress
 import json
 import logging
 import os
+import subprocess
 import time
+from collections.abc import Callable, Iterator
+from contextlib import ExitStack, contextmanager
+from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from .local_commands import run
+from .local_commands import CURRENT, CommandBudget, run
 from .tunnel_iterator import iter_active_tunnels
+
+if TYPE_CHECKING:
+    from .vm_ha_controller import ControllerSnapshot
 
 logger = logging.getLogger(__name__)
 
@@ -324,51 +331,221 @@ def require_vm_ha_route_maintenance_ready(
     )
 
 
+def _renewal_mode(cfg: dict[str, Any], owner: ControllerSnapshot | None) -> str:
+    """Only a verified lease deletion may use a retained path-recovery owner."""
+    if owner is None:
+        return _vm_ha_route_maintenance_mode(cfg)
+    boot_id = BOOT_ID_PATH.read_text(encoding="utf-8").strip()
+    status = json.loads(VM_HA_STATUS_PATH.read_bytes())
+    guard = json.loads(VM_HA_STATUS_PATH.with_name("guard.json").read_bytes())
+    convergence = status.get("apply_convergence")
+    identity = {
+        "node_id": owner.local_node_id,
+        "generation_id": owner.local_generation_id,
+        "digests": owner.local_digests.to_dict(),
+        "allocation_id": owner.cloud.allocation_id,
+    }
+    if not (
+        boot_id == owner.boot_id
+        and vm_ha_controller_retains_forwarding(status, guard, boot_id=boot_id)
+        and guard.get("schema") == status["schema"]
+        and all(status.get(k) == guard.get(k) == v for k, v in identity.items())
+        and status.get("cluster_id") == owner.cluster_id
+        and status.get("ownership_epoch") == owner.cloud.ownership_epoch
+        and status.get("route_runtime_id") == owner.route_runtime_id
+        and isinstance(convergence, dict)
+        and convergence.get("boot_id") == boot_id
+        and convergence.get("authority_ready") is True
+        and convergence.get("quiescent") is True
+    ):
+        raise VMHAWriterNotReady("VM-HA renewal owner changed")
+    if (
+        status.get("state") in {"repairing", "degraded-path"}
+        and status.get("reasons") == ["native-path-recovery"]
+        and convergence.get("local_runtime") == "ready"
+        and convergence.get("coverage") == "degraded"
+    ):
+        # The remote path is down. The controller still retains this exact
+        # owner, but cannot grant readiness for general forwarding writers.
+        return "active"
+    return _vm_ha_route_maintenance_mode(
+        cfg, status_path=VM_HA_STATUS_PATH, boot_id_path=BOOT_ID_PATH
+    )
+
+
+@contextmanager
+def _vm_ha_maintenance(
+    cfg: dict[str, Any], *, deadline: float, renewal_owner: ControllerSnapshot | None = None
+) -> Iterator[str | None]:
+    """Share writer exclusion and role checks between timer and controller."""
+
+    from ..ha_repair import writer_locks
+    from .main import _vm_ha_writer_inhibition_operation_id
+    from .vm_ha.auto_healing import (
+        AutoHealingWriterActive,
+        require_auto_healing_writer_quiescent,
+    )
+    from .vm_ha.restoration import StandbyRestorationActive
+
+    state_dir = VM_HA_STATUS_PATH.parent
+    with ExitStack() as stack:
+        try:
+            stack.enter_context(writer_locks(state_dir, deadline=deadline))
+        except RuntimeError:
+            print("[RoutingGuard] HA writer lock held; skipping")
+            yield None
+            return
+        try:
+            require_auto_healing_writer_quiescent(state_dir)
+        except (StandbyRestorationActive, AutoHealingWriterActive) as error:
+            # Another exact writer (a restoration after a failover, or an
+            # auto-healing transaction) owns the node, like a held lock: skip
+            # this run, as the timer's next run rechecks. An unreadable or
+            # invalid record still raises.
+            print(f"[RoutingGuard] HA writer active ({error}); skipping")
+            yield None
+            return
+        ha = cfg["vm_ha"]
+        if (
+            _vm_ha_writer_inhibition_operation_id(
+                state_dir=state_dir,
+                cluster_id=ha["cluster_id"],
+                node_id=ha["node"]["node_id"],
+                generation_id=ha["generation"]["generation_id"],
+            )
+            is not None
+        ):
+            yield None
+            return
+        yield _renewal_mode(cfg, renewal_owner)
+
+
+def clean_vm_ha_dhcp_route(
+    config: dict[str, Any],
+    *,
+    snapshot: ControllerSnapshot,
+    interface: str,
+    config_current: Callable[[], bool],
+) -> bool:
+    """Try once before a safety decision. Only verified absence merits a new snapshot."""
+
+    from .vm_ha.apipa import APIPA, dhcp_owned
+
+    cfg = {"vm_ha": config}
+    mode = snapshot.data_plane_mode.value
+    owner = snapshot if mode == "active" else None
+    deadline = time.monotonic() + 2.0
+    inherited = CURRENT.get()
+    if inherited is not None:
+        deadline = min(deadline, inherited.deadline, inherited.effect_deadline or inherited.deadline)
+
+    def execute(*args: str) -> str:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("DHCP route cleanup deadline expired")
+        result = run(list(args), capture_output=True, text=True, timeout=remaining)
+        if result.returncode:
+            raise RuntimeError("DHCP route command failed")
+        return str(result.stdout)
+
+    def broad() -> Any:
+        return json.loads(
+            execute("ip", "-j", "-4", "route", "show", "table", "main", "exact", str(APIPA))
+        )
+
+    # Passive admission reads forwarding twice. Bound those subprocesses
+    # under the same deadline as lock handoff and the explicit route work.
+    token = CURRENT.set(
+        CommandBudget(deadline)
+        if inherited is None
+        else replace(inherited, deadline=deadline, effect_deadline=deadline)
+    )
+    try:
+        # A normal standby recheck may still hold rearm.lock after the
+        # selector yields. Share one bounded allowance with all commands.
+        with _vm_ha_maintenance(cfg, deadline=deadline, renewal_owner=owner) as authority:
+            if mode not in {"active", "passive"} or authority != mode or not config_current():
+                return False
+            rules = execute("ip", "-4", "rule", "show")
+            routes = execute("ip", "-j", "-4", "route", "show", "table", "all")
+            if (
+                not rules.strip()
+                or has_table_220_rule(rules)
+                or table_220_routes_from_all_json(routes) != []
+            ):
+                return False
+            rows = broad()
+            if rows == []:
+                return True  # The timer won the race. Recheck every safety condition.
+            if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
+                return False
+            route = rows[0]
+            if set(route) - {
+                "dst",
+                "table",
+                "type",
+                "dev",
+                "protocol",
+                "gateway",
+                "prefsrc",
+                "metric",
+                "flags",
+            }:
+                return False
+            network = json.loads(
+                execute("networkctl", "status", "--json=short", "--no-pager", interface)
+            )
+            if not dhcp_owned(network, route, interface) or broad() != rows:
+                return False
+            if _renewal_mode(cfg, owner) != mode or not config_current():
+                return False
+            execute(
+                "ip",
+                "-4",
+                "route",
+                "del",
+                str(APIPA),
+                "table",
+                "main",
+                "proto",
+                "dhcp",
+                "via",
+                route["gateway"],
+                "dev",
+                interface,
+                "src",
+                route["prefsrc"],
+                "metric",
+                str(route["metric"]),
+            )
+            if broad() != []:
+                return False
+            print(
+                "[RoutingGuard] Removed verified DHCP APIPA route before VM-HA decision", flush=True
+            )
+            return True
+    except (
+        OSError,
+        RuntimeError,
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+        subprocess.TimeoutExpired,
+    ):
+        return False
+    finally:
+        CURRENT.reset(token)
+
+
 def enforce_periodic_routing_invariants(cfg: dict[str, Any]) -> None:
     """Run the role-appropriate route repair under the shared routing lock."""
 
     if cfg.get("vm_ha") is not None:
-        from contextlib import ExitStack
-
-        from ..ha_repair import writer_locks
-        from .main import _vm_ha_writer_inhibition_operation_id
-        from .vm_ha.auto_healing import (
-            AutoHealingWriterActive,
-            require_auto_healing_writer_quiescent,
-        )
-        from .vm_ha.restoration import StandbyRestorationActive
-
-        state_dir = VM_HA_STATUS_PATH.parent
-        with ExitStack() as stack:
-            try:
-                # Controller observation can hold rearm.lock longer than 100 ms.
-                # Give transient writers a bounded handoff opportunity, then
-                # recheck all authority below; never bypass a contended lock.
-                stack.enter_context(writer_locks(state_dir, deadline=time.monotonic() + 5.0))
-            except RuntimeError:
-                print("[RoutingGuard] HA writer lock held; skipping")
+        # Allow a transient controller writer to hand off the lock to the timer.
+        with _vm_ha_maintenance(cfg, deadline=time.monotonic() + 5.0) as mode:
+            if mode is None:
                 return
-            try:
-                require_auto_healing_writer_quiescent(state_dir)
-            except (StandbyRestorationActive, AutoHealingWriterActive) as error:
-                # Another exact writer (a restoration after a failover, or an
-                # auto-healing transaction) owns the node, like a held lock: skip
-                # this run, as the timer's next run rechecks. An unreadable or
-                # invalid record still raises.
-                print(f"[RoutingGuard] HA writer active ({error}); skipping")
-                return
-            ha = cfg["vm_ha"]
-            if (
-                _vm_ha_writer_inhibition_operation_id(
-                    state_dir=state_dir,
-                    cluster_id=ha["cluster_id"],
-                    node_id=ha["node"]["node_id"],
-                    generation_id=ha["generation"]["generation_id"],
-                )
-                is not None
-            ):
-                return
-            mode = _vm_ha_route_maintenance_mode(cfg)
             if mode == "passive":
                 enforce_vm_ha_passive_routing_hygiene_locked(cfg)
             else:

@@ -113,6 +113,7 @@ def bind_ha(owner: Any) -> tuple[Any, Any, Any]:
     from ..vm_ha_managed_credentials import ensure_managed_vm_ha_credentials
     from . import ordinary_route_migration, repair_routes
     from .vm_ha_lifecycle import (
+        PRIMARY_ORIGIN,
         VMHALifecycleJournal,
         VMHALifecycleState,
         VMHALifecycleStatus,
@@ -147,7 +148,7 @@ def bind_ha(owner: Any) -> tuple[Any, Any, Any]:
     manager._vm_ha_route_targets = tuple(
         VMHARouteTarget.model_validate(item) for item in observed["route_targets"]
     )
-    binding = manager._build_vm_ha_runtime_binding(owner.cloud.sdk, plan.gateway_group)
+    binding = manager._build_vm_ha_runtime_binding(owner.cloud.services, plan.gateway_group)
     members = manager.build_vm_ha_lifecycle_members(plan.gateway_group, admission.targets)
     store = VMHALifecycleStore(admission.path)
     if not owner.context.get("lifecycle_bound"):
@@ -167,6 +168,30 @@ def bind_ha(owner: Any) -> tuple[Any, Any, Any]:
             resources = cli._vm_ha_initial_resource_bindings(
                 observed, credential_bindings=credentials.resource_bindings()
             )
+            # Preserve only the ownership proof for this same retained pair.
+            # After an interrupted archive the exact predecessor is in this run.
+            prior = previous
+            if prior is None:
+                raw = storage.read(owner.directory / "retired" / "lifecycle.json")
+                if raw is not None:
+                    try:
+                        prior = VMHALifecycleState.from_dict(json.loads(raw))
+                    except (KeyError, TypeError, ValueError, AttributeError):
+                        pass  # Damaged state is never cleanup authority.
+            if prior is not None and prior.transaction is not None:
+                from .vm_ha_prepared_replacement import identity, primary_origin
+
+                origin = dict(prior.transaction.resource_bindings).get(PRIMARY_ORIGIN)
+                if (
+                    origin
+                    and prior.status is VMHALifecycleStatus.ACTIVE
+                    and prior.project_id == manager.project_id
+                    and prior.gateway_name == plan.gateway_group.name
+                    and prior.cluster_id == binding.cluster_id
+                    and prior.allocation_id == binding.shared_allocation_id
+                    and [identity(m) for m in prior.members] == [identity(m) for m in members]
+                ):
+                    resources[PRIMARY_ORIGIN] = primary_origin(prior)
             route_source = ordinary_route_migration.capture(
                 manager.project_id,
                 plan.gateway_group.name,
@@ -278,7 +303,7 @@ def bind_ha(owner: Any) -> tuple[Any, Any, Any]:
     manager._vm_ha_effect_prefixes = plan.gateway.get("local_prefixes")
     # Recheck current Compute and allocation authority with the persisted route
     # observation attached, before publishing either member's runtime config.
-    binding = manager._build_vm_ha_runtime_binding(owner.cloud.sdk, plan.gateway_group)
+    binding = manager._build_vm_ha_runtime_binding(owner.cloud.services, plan.gateway_group)
     return binding, journal, admission.credential_plan
 
 
@@ -412,7 +437,9 @@ def activate_ordinary(owner: Any) -> None:
                 # A pending ordinary transaction already owns that policy and
                 # must resume unchanged, including its temporary inhibition.
                 owner.remote(instance.hostname, "prepare-activation")
-            with repair_progress.step(Phase.PLAN, repair_progress.member_index(owner, instance.hostname)):
+            with repair_progress.step(
+                Phase.PLAN, repair_progress.member_index(owner, instance.hostname)
+            ):
                 prepared = ordinary_apply.inspect_plan(
                     admission.ssh,
                     admission.targets[instance.hostname],

@@ -12,11 +12,11 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 
 from ..apply_approval import digest
+from ..nebius.network_requests import created_route_snapshot
 from ..schema import VMHARouteTarget
 from .ha_enforced_rebind import PLAN_KEY
 from .ha_enforced_tables import TableJournal, owner_bgp_labels, resolve_request, validate_plan
-from .ordinary_route_ownership import allocation_id
-from .replacement_cloud import effect_key, message_digest
+from .replacement_cloud import effect_key
 from .vm_ha_lifecycle import (
     VMHALifecycleStatus,
     normalize_vm_ha_observation,
@@ -174,7 +174,7 @@ def admit(state, observation, *, saved: dict | None = None) -> bool:
             op is None
             or op["label"] != label
             or op["request_type"] != row["type"]
-            or op["request_sha256"] != message_digest(request)
+            or op["request_sha256"] != request.sha256
             or op["status"] not in {"intent", "accepted", "settled"}
             or row["type"] != "UpdateSubnetRequest"
             and op["status"] != "settled"
@@ -240,15 +240,7 @@ def admit(state, observation, *, saved: dict | None = None) -> bool:
                 continue
             receipt = records[effect_key(digest(plan), 0, label)]
             request = resolve_request(plan, records, label, allocation=allocation)
-            snapshot = {
-                "id": receipt["resource_id"],
-                "parent_id": request.metadata.parent_id,
-                "name": request.metadata.name,
-                "labels": dict(request.metadata.labels),
-                "spec_sha256": message_digest(request.spec),
-                "destination": request.spec.destination.cidr,
-                "allocation_id": allocation_id(request),
-            }
+            snapshot = created_route_snapshot(request, receipt["resource_id"])
             from .route_manager import NebiusSDKRouteBackend
 
             expected_routes.append(

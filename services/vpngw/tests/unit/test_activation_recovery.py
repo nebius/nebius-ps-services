@@ -87,6 +87,37 @@ def test_missing_history_never_mints_resume_budget(recovery):
     owner.path.unlink()
     with pytest.raises(RuntimeError, match="missing"):
         owner.reserve("stage", Diagnosis("service", "c" * 64))
+    with pytest.raises(RuntimeError, match="missing"):
+        owner.verified("stage")
+
+
+@pytest.mark.parametrize("state", [None, "started", "waiting-authority", "verified"])
+def test_stage_verification_requires_this_commands_exact_initial_completion(recovery, state):
+    owner, _ = recovery
+    owner.initial("other", state="started")
+    owner.initial("other", state="verified")
+    if state is not None:
+        owner.initial("stage", state="started")
+        if state != "started":
+            owner.initial("stage", state=state)
+    assert owner.verified("stage") is (state == "verified")
+
+
+@pytest.mark.parametrize(
+    ("state", "cleaned"),
+    [("verified", False), ("verified", True), ("failed", True), ("uncertain", False)],
+)
+def test_stage_verification_requires_latest_repair_verification_and_cleanup(
+    recovery, state, cleaned
+):
+    owner, _ = recovery
+    owner.initial("stage", state="started")
+    owner.initial("stage", state="verified")
+    attempt = owner.transition(owner.reserve("stage", Diagnosis("service", "c" * 64)), "dispatched")
+    attempt = owner.transition(attempt, state)
+    if cleaned:
+        owner.cleaned(attempt)
+    assert owner.verified("stage") is (state == "verified" and cleaned)
 
 
 def test_exhausted_resume_never_reexecutes_initial_activation(recovery):

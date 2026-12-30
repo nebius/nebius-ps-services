@@ -89,7 +89,8 @@ def _duplicates_default(routes: list[dict[str, Any]], route: dict[str, Any]) -> 
     )
 
 
-def _dhcp_owned(data: Any, route: dict[str, Any], interface: str) -> bool:
+def dhcp_owned(data: Any, route: dict[str, Any], interface: str) -> bool:
+    """Match one broad main-table route to the interface's live DHCP lease."""
     if not (
         isinstance(data, dict)
         and data.get("Name") == interface
@@ -176,7 +177,7 @@ def harmless_dhcp_route(
         if not isinstance(broad, list) or len(broad) != 1 or not isinstance(broad[0], dict):
             return False
         network = read(networkctl_command, "status", "--json=short", "--no-pager", interface)
-        if not _dhcp_owned(network, broad[0], interface):
+        if not dhcp_owned(network, broad[0], interface):
             return False
         if overlaps and not _duplicates_default(routes, broad[0]):
             # A protected destination inside the block may be reachable only

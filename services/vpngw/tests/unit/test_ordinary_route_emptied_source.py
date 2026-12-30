@@ -25,6 +25,8 @@ from typing import Any
 import pytest
 from nebius.api.nebius.common.v1 import ResourceMetadata
 from nebius.api.nebius.vpc import v1 as vpc
+from tests.route_fixtures import simulated_route_is_redistributed, simulated_route_status
+from tests.sdk_boundary import cloud_client
 from tests.unit.test_ordinary_route_infrastructure_identity import (
     PROJECT,
     _cloud,
@@ -50,11 +52,14 @@ from nebius_vpngw.deploy.ordinary_route_execute import execute
 from nebius_vpngw.deploy.ordinary_route_ownership import RouteJournal
 from nebius_vpngw.deploy.ordinary_route_plan import inspect, intent, request_record
 from nebius_vpngw.deploy.route_manager import RouteManager
-from nebius_vpngw.deploy.vm_ha_cloud import clone_nebius_sdk_message as clone
+from nebius_vpngw.nebius import observations
+from nebius_vpngw.nebius.errors import SubmissionUncertain
+from nebius_vpngw.nebius.mutations import clone_nebius_sdk_message as clone
+from nebius_vpngw.nebius.pagination import NebiusPaginationError
+from nebius_vpngw.nebius.prepared import PreparedRequest
 
 SHARED = "table-wl1"
 PREFIXES = ("10.0.1.0/24", "10.0.3.0/24")
-REDISTRIBUTED = vpc.RouteStatus.Type.REDISTRIBUTED
 READY = vpc.RouteTableStatus.State.READY
 
 # ``apply_approval.digest`` of what the pre-4a planner produced in two of this
@@ -96,7 +101,7 @@ def as_selected_by_e0ddd8ba(plan: dict) -> dict:
             for key, value in record.items()
             if key not in {"type", "sha256", "protobuf", "request"}
         }
-        plan["requests"][label] = request_record(renamed, **scope)
+        plan["requests"][label] = request_record(PreparedRequest(renamed), **scope)
     return plan
 
 
@@ -126,7 +131,7 @@ def _redistributed(identifier: str, table: str, cidr: str = "10.200.0.0/16") -> 
             destination=vpc.DestinationMatch(cidr=cidr),
             next_hop=vpc.NextHop(default_egress_gateway=True),
         ),
-        status=vpc.RouteStatus(type=REDISTRIBUTED),
+        status=simulated_route_status("redistributed"),
     )
 
 
@@ -203,6 +208,7 @@ class _Platform:
             self.operations[key] = NS(
                 id="op-" + str(self.created),
                 resource_id=identifier,
+                done=lambda: True,
                 successful=lambda: True,
                 sync_wait=lambda **_kw: None,
             )
@@ -239,7 +245,7 @@ class _Platform:
                 route.spec.destination.cidr: route
                 for table_routes in cloud.routes.values()
                 for route in table_routes
-                if route.status.type == REDISTRIBUTED
+                if simulated_route_is_redistributed(route)
             }
             cloud.routes[identifier] = []
             for index, (_cidr, route) in enumerate(sorted(platform.items())):
@@ -321,7 +327,7 @@ def _discovery(
     manager = NS(
         project_id=PROJECT,
         auth_token=None,
-        _get_client=object,
+        _get_client=cloud_client,
         inspect_ordinary_targets=lambda names: {n: ("compute-1", "transport") for n in names},
         get_ha_instance=lambda _identifier: cloud.compute,
     )
@@ -348,7 +354,7 @@ def _plan(discovery: Discovery) -> dict:
 
 def _reconcile(discovery: Discovery, approval: str) -> dict:
     plan = _plan(discovery)
-    execute(object(), discovery.journal, plan, approval=approval, observe=discovery.observe)
+    execute(cloud_client(), discovery.journal, plan, approval=approval, observe=discovery.observe)
     return plan
 
 
@@ -446,7 +452,7 @@ def test_a_source_that_keeps_a_consumer_is_released_exactly_as_before(upgrade):
     assert not any(record.get("reason") for record in plan["requests"].values())
     before = _digests(upgrade.cloud, SHARED)
 
-    execute(object(), upgrade.journal, plan, approval="2" * 64, observe=discovery.observe)
+    execute(cloud_client(), upgrade.journal, plan, approval="2" * 64, observe=discovery.observe)
 
     assert "DeleteRouteRequest" not in upgrade.platform.kinds()
     assert _digests(upgrade.cloud, SHARED) == before
@@ -473,14 +479,21 @@ def swapped(upgrade, monkeypatch):
     discovery.force_copy = True
     _reconcile(discovery, "2" * 64)
     discovery.force_copy = False
-    service = vpc.RouteTableServiceClient(object())
-    service.list = lambda request, **kw: _Waitable(
-        NS(
-            items=[t for t in cloud.tables.values() if t.metadata.parent_id == PROJECT],
-            next_page_token="",
+    service = vpc.RouteTableServiceClient
+
+    def list_tables(request, **kwargs):
+        return _Waitable(
+            NS(
+                items=[
+                    t for t in cloud.tables.values() if t.metadata.parent_id == request.parent_id
+                ],
+                next_page_token="",
+            )
         )
+
+    monkeypatch.setattr(
+        vpc, "RouteTableServiceClient", lambda sdk: NS(**vars(service(sdk)), list=list_tables)
     )
-    monkeypatch.setattr(vpc, "RouteTableServiceClient", lambda sdk: service)
     return discovery, original, allocation
 
 
@@ -494,7 +507,9 @@ def test_reused_rollback_table_blocks_changes_for_unselected_subnet(upgrade, swa
         if action == "reconcile":
             _plan(discovery)
         else:
-            inventory(object(), PROJECT, {allocation}, gateway="gateway", journal=upgrade.journal)
+            inventory(
+                cloud_client(), PROJECT, {allocation}, gateway="gateway", journal=upgrade.journal
+            )
 
 
 def test_swap_and_rollback_keep_exact_route_receipts_for_replacement(upgrade, swapped):
@@ -504,7 +519,9 @@ def test_swap_and_rollback_keep_exact_route_receipts_for_replacement(upgrade, sw
     discovery, original, allocation = swapped
 
     def check():
-        approved = inventory(object(), PROJECT, {allocation}, gateway="gateway", journal=ledger)
+        approved = inventory(
+            cloud_client(), PROJECT, {allocation}, gateway="gateway", journal=ledger
+        )
         assert {item["id"] for item in approved} == set(ledger.inventory())
         assert len(approved) == 6
         assert all(ledger.inventory()[key] == original[key] for key in original)
@@ -516,10 +533,61 @@ def test_swap_and_rollback_keep_exact_route_receipts_for_replacement(upgrade, sw
     check()
     cloud.routes[SHARED].append(_route("foreign", SHARED, "172.18.0.0/16", allocation=allocation))
     with pytest.raises(RuntimeError, match="externally owned"):
-        inventory(object(), PROJECT, {allocation}, gateway="gateway", journal=ledger)
+        inventory(cloud_client(), PROJECT, {allocation}, gateway="gateway", journal=ledger)
 
 
 # --- execution ------------------------------------------------------------------
+
+
+def test_route_refresh_failure_after_first_write_stops_later_writes(tmp_path, monkeypatch):
+    scene = _world(tmp_path, monkeypatch.setattr, applied=False)
+    discovery = _discovery(scene.cloud, scene.journal, isolate_tables=False)
+    plan = _plan(discovery)
+    assert [record["type"] for record in plan["requests"].values()] == [
+        "CreateRouteRequest",
+        "CreateRouteRequest",
+    ]
+    client = vpc.RouteServiceClient
+    refresh_tokens = []
+
+    def interrupted_client(sdk):
+        service = client(sdk)
+        original_list = service.list
+
+        def list_routes(request, **kwargs):
+            if request.parent_id != SHARED or len(scene.platform.effects) != 1:
+                return original_list(request, **kwargs)
+
+            refresh_tokens.append(request.page_token)
+            if request.page_token == "page-2":
+                raise OSError("inventory unavailable")
+            page = original_list(request, **kwargs).wait()
+            return _Waitable(NS(items=page.items[:1], next_page_token="page-2"))
+
+        service.list = list_routes
+        return service
+
+    approval = "2" * 64
+    with monkeypatch.context() as patch:
+        patch.setattr(vpc, "RouteServiceClient", interrupted_client)
+        with pytest.raises(NebiusPaginationError, match="Ordinary route resource inventory"):
+            execute(
+                cloud_client(), scene.journal, plan, approval=approval, observe=discovery.observe
+            )
+
+    assert refresh_tokens == ["", "page-2"]
+    assert scene.platform.kinds() == ["CreateRouteRequest"]
+    transaction = scene.journal.transaction()
+    assert transaction["phase"] == "pending"
+    assert transaction["verified"] == []
+    (operation,) = transaction["operations"].values()
+    assert operation["status"] == "settled"
+    assert operation["submission_count"] == 1
+
+    execute(cloud_client(), scene.journal, plan, approval=approval, observe=discovery.observe)
+
+    assert scene.platform.kinds() == ["CreateRouteRequest", "CreateRouteRequest"]
+    assert scene.journal.transaction()["phase"] == "complete"
 
 
 def test_both_subnets_move_then_the_emptied_source_loses_only_vpngw_routes(upgrade):
@@ -574,7 +642,7 @@ def test_an_interrupted_retirement_resumes_and_settles(upgrade, point):
     elif point == "unsent":
         # The first deletion's transport failed before it reached the VPC.
         upgrade.platform.fail = "DeleteRouteRequest"
-        error = ConnectionError
+        error = SubmissionUncertain
     else:
         # Interrupted after both attachments, before any retirement.
         error = OSError
@@ -588,7 +656,7 @@ def test_an_interrupted_retirement_resumes_and_settles(upgrade, point):
             return discovery.observe()
 
     with pytest.raises(error):
-        execute(object(), upgrade.journal, plan, approval="2" * 64, observe=observe)
+        execute(cloud_client(), upgrade.journal, plan, approval="2" * 64, observe=observe)
     transaction = upgrade.journal.transaction()
     assert transaction["phase"] == "pending"
     deletes = [
@@ -639,7 +707,7 @@ def test_a_new_consumer_of_the_source_blocks_every_retirement(upgrade, consumer)
     # either way the source table's observed consumers changed.
     message = "Approved route infrastructure or gateway authority changed"
     with pytest.raises(RuntimeError, match=message):
-        execute(object(), upgrade.journal, plan, approval="2" * 64, observe=observe)
+        execute(cloud_client(), upgrade.journal, plan, approval="2" * 64, observe=observe)
 
     assert joined == [joining]
     assert "DeleteRouteRequest" not in upgrade.platform.kinds()
@@ -653,7 +721,7 @@ def test_a_new_consumer_of_the_source_blocks_every_retirement(upgrade, consumer)
     # Fail closed is not terminal: once the table is empty again, the reviewed
     # plan resumes and retires.
     _attach(cloud, joining, "table-gw" if consumer == "other-project" else "table-default")
-    execute(object(), upgrade.journal, plan, approval="2" * 64, observe=discovery.observe)
+    execute(cloud_client(), upgrade.journal, plan, approval="2" * 64, observe=discovery.observe)
     assert (
         sorted(
             identifier
@@ -672,13 +740,13 @@ def test_a_consumer_joining_during_the_routing_admission_blocks_the_deletion(upg
     def admit_request(request: Any) -> None:
         # The workstation's routing admission (an SSH probe) runs between the
         # last loop admission and the request itself.
-        if type(request).__name__ == "DeleteRouteRequest" and not joined:
+        if request.request_type == "DeleteRouteRequest" and not joined:
             _attach(upgrade.cloud, "wl-2", SHARED)
-            joined.append(request.id)
+            joined.append(request.resource_id)
 
     with pytest.raises(RuntimeError, match="infrastructure or gateway authority changed"):
         execute(
-            object(),
+            cloud_client(),
             upgrade.journal,
             plan,
             approval="2" * 64,
@@ -699,10 +767,10 @@ def test_a_consumer_joining_during_the_routing_admission_blocks_the_deletion(upg
     ]
     assert pending["status"] == "intent"
     with pytest.raises(RuntimeError, match="infrastructure or gateway authority changed"):
-        execute(object(), upgrade.journal, plan, approval="2" * 64, observe=discovery.observe)
+        execute(cloud_client(), upgrade.journal, plan, approval="2" * 64, observe=discovery.observe)
     assert "DeleteRouteRequest" not in upgrade.platform.kinds()
     _attach(upgrade.cloud, "wl-2", "table-default")
-    execute(object(), upgrade.journal, plan, approval="2" * 64, observe=discovery.observe)
+    execute(cloud_client(), upgrade.journal, plan, approval="2" * 64, observe=discovery.observe)
     deleted = [i for kind, i in upgrade.platform.effects if kind == "DeleteRouteRequest"]
     assert sorted(deleted) == upgrade.owned
 
@@ -719,7 +787,7 @@ def test_retirement_admission_requires_every_attachment_and_exact_ownership(upgr
     journal.state = journal.snapshot()
     # No attachment has settled: the source still has both consumers.
     with pytest.raises(RuntimeError, match="source with no consumer"):
-        _admit_emptied_retirement(journal, plan, {}, wanted, route)
+        _admit_emptied_retirement(journal, plan, {}, wanted, observations.route(route))
     # Once both attachments settled, the exact owned route is admitted ...
     operations = {
         key: {
@@ -733,22 +801,25 @@ def test_retirement_admission_requires_every_attachment_and_exact_ownership(upgr
         for key, record in plan["requests"].items()
         if record["type"] in {"CreateRouteTableRequest", "UpdateSubnetRequest"}
     }
-    _admit_emptied_retirement(journal, plan, operations, wanted, route)
+    seen = observations.route(route, retain_source=True)
+    _admit_emptied_retirement(journal, plan, operations, wanted, seen)
     # ... only while the plan lists its source as emptied (stage 4a's marker) ...
     unlisted = deepcopy(plan)
     del unlisted["options"][EMPTIED_SOURCES]
     with pytest.raises(RuntimeError, match="source with no consumer"):
-        _admit_emptied_retirement(journal, unlisted, operations, wanted, route)
+        _admit_emptied_retirement(journal, unlisted, operations, wanted, seen)
     # ... but a route vpngw no longer owns, or one the platform added, never is.
     for change in ("unbound", "redistributed"):
         changed = clone(route)
         if change == "unbound":
             journal.state["bindings"].pop(upgrade.owned[0])
         else:
-            changed.status = vpc.RouteStatus(type=REDISTRIBUTED)
+            changed.status = simulated_route_status("redistributed")
             journal.state = journal.snapshot()
         with pytest.raises(RuntimeError, match="exact ledger ownership"):
-            _admit_emptied_retirement(journal, plan, operations, wanted, changed)
+            _admit_emptied_retirement(
+                journal, plan, operations, wanted, observations.route(changed, retain_source=True)
+            )
 
 
 def test_an_attach_waits_until_the_copy_holds_the_sources_redistributed_routes(upgrade):
@@ -776,7 +847,7 @@ def test_an_attach_waits_until_the_copy_holds_the_sources_redistributed_routes(u
     before = _digests(upgrade.cloud, SHARED)
 
     def first() -> None:
-        execute(object(), upgrade.journal, plan, approval="2" * 64, observe=discovery.observe)
+        execute(cloud_client(), upgrade.journal, plan, approval="2" * 64, observe=discovery.observe)
 
     # The apply that creates the copies, then a rerun while the copies still lag.
     for attempt in (first, lambda: _prepare(discovery).finish("2" * 64)):
@@ -815,8 +886,10 @@ def test_a_redistributed_route_with_another_next_hop_does_not_satisfy_the_attach
     discovery = _discovery(upgrade.cloud, upgrade.journal, isolate_tables=True)
     plan = _plan(discovery)
     record = plan["requests"]["attach-wl-1"]
-    request = vpc.UpdateSubnetRequest(
-        metadata=ResourceMetadata(id="wl-1"), spec=vpc.SubnetSpec(route_table_id="copy")
+    request = PreparedRequest(
+        vpc.UpdateSubnetRequest(
+            metadata=ResourceMetadata(id="wl-1"), spec=vpc.SubnetSpec(route_table_id="copy")
+        )
     )
     observation = discovery.observe()
     source = plan["requests"][
@@ -826,14 +899,15 @@ def test_a_redistributed_route_with_another_next_hop_does_not_satisfy_the_attach
     other = _redistributed("copy-bgp", "copy")
     other.spec.next_hop = vpc.NextHop(allocation=vpc.AllocationNextHop(id="alloc-x"))
     for routes, held in (([], True), ([other], True), ([_redistributed("c", "copy")], False)):
-        current = {**observation, "routes": {**observation["routes"], "copy": routes}}
+        seen = tuple(observations.route(route, retain_source=True) for route in routes)
+        current = {**observation, "routes": {**observation["routes"], "copy": seen}}
         if held:
             with pytest.raises(RouteConversionBlocked):
                 _require_copy_populated(plan, request, lambda current=current: current)
         else:
             _require_copy_populated(plan, request, lambda current=current: current)
     # A subnet update that no conversion planned (and its observation) is never gated.
-    unrelated = vpc.UpdateSubnetRequest(metadata=ResourceMetadata(id="gw-subnet"))
+    unrelated = PreparedRequest(vpc.UpdateSubnetRequest(metadata=ResourceMetadata(id="gw-subnet")))
     _require_copy_populated(plan, unrelated, lambda: pytest.fail("no observation"))
 
 
@@ -862,7 +936,7 @@ def test_a_frozen_pre_4a_plan_releases_and_resumes_exactly_as_frozen(tmp_path, m
     # was lost.
     scene.platform.lose = "UpdateSubnetRequest"
     with pytest.raises(TimeoutError):
-        execute(object(), scene.journal, frozen, approval="2" * 64, observe=discovery.observe)
+        execute(cloud_client(), scene.journal, frozen, approval="2" * 64, observe=discovery.observe)
     # The upgraded apply resumes the frozen plan through the composed owner.
     prepared = _prepare(discovery, enforced=True)
     assert prepared.pending["plan"] == frozen and prepared.preview == frozen
@@ -1228,7 +1302,7 @@ def test_the_runtime_owner_never_executes_an_emptied_source_retirement(
         config_path=config,
         binding_path=path,
         root=root,
-        sdk_factory=lambda *a, **kw: NS(client=object(), close=lambda: None),
+        client_factory=lambda credentials: cloud_client(),
         discovery_factory=RuntimeDiscovery,
     )
     assert runtime.step()["cloud_routes"] == "verified"
@@ -1249,7 +1323,7 @@ def test_the_runtime_owner_never_executes_an_emptied_source_retirement(
         infrastructure=observed["infrastructure"],
     )
     plan["requests"]["emptied-" + identifier] = request_record(
-        DeleteRouteRequest(id=identifier),
+        PreparedRequest(DeleteRouteRequest(id=identifier)),
         before=plan["observed"][identifier],
         reason=SOURCE_EMPTIED,
         instance_index=0,
@@ -1304,9 +1378,9 @@ def test_replacement_rechecks_consumers_even_after_approval(upgrade, swapped, fa
 
     _, _, allocation = swapped
     approved = routes.inventory(
-        object(), PROJECT, {allocation}, gateway="gateway", journal=upgrade.journal
+        cloud_client(), PROJECT, {allocation}, gateway="gateway", journal=upgrade.journal
     )
-    routes.verify_consumers(object(), PROJECT, approved)
+    routes.verify_consumers(cloud_client(), PROJECT, approved)
     if fault == "missing-scope":
         approved[0]["create"].pop("table_scope")
     elif fault == "join":
@@ -1314,4 +1388,4 @@ def test_replacement_rechecks_consumers_even_after_approval(upgrade, swapped, fa
     else:
         _attach(upgrade.cloud, "wl-1", SHARED)
     with pytest.raises(RuntimeError, match="consumer"):
-        routes.verify_consumers(object(), PROJECT, approved)
+        routes.verify_consumers(cloud_client(), PROJECT, approved)

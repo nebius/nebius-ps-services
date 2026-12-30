@@ -1,0 +1,58 @@
+{
+  "schema": "nebius-vpngw.provisioning.v1",
+  "project_id": "project-a",
+  "gateway_name": "gateway",
+  "revision": 5,
+  "bindings": {},
+  "transaction": {
+    "plan": {
+      "project_id": "project-a",
+      "gateway_name": "gateway",
+      "configuration_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "artifact_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "requests": [
+        {
+          "key": "route",
+          "type": "CreateRouteRequest",
+          "protobuf": "ChISB3RhYmxlLWEaB3JvdXRlLWESDxINCgsxMC4wLjAuMC8yNA==",
+          "references": [],
+          "guest": null
+        }
+      ],
+      "observed": {},
+      "inventories": [],
+      "bootstraps": {}
+    },
+    "approval": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "execution_id": "ffffffffffffffffffffffffffffffff",
+    "phase": "pending",
+    "member": 0,
+    "operations": {
+      "42ac78887d41db233e99f535a472f1d8c7c261efc603773a7d150dca19d01266": {
+        "label": "route",
+        "request_sha256": "7d30bdc9b2e5936d7a506a1d87a07513b3c8bf241e4029def99b00db3009ab12",
+        "status": "accepted",
+        "cloud_operation_id": "accepted-route",
+        "resource_id": null,
+        "submission_count": 1,
+        "single_attempt": true,
+        "request_type": "CreateRouteRequest",
+        "request_metadata": {
+          "metadata": {
+            "parent_id": "table-a",
+            "name": "route-a"
+          },
+          "spec": {
+            "destination": {
+              "cidr": "10.0.0.0/24"
+            }
+          }
+        }
+      }
+    },
+    "verified": [],
+    "request_digests": {
+      "route": "7d30bdc9b2e5936d7a506a1d87a07513b3c8bf241e4029def99b00db3009ab12"
+    }
+  }
+}

@@ -212,6 +212,43 @@ Local validation can use native ARM64 Ubuntu. The `ubuntu-24.04` CI job
 provides the AMD64 runner lane. The fixture proves isolated encrypted packet paths;
 live gateway upgrades, cloud fencing and VM failover require separate live trials.
 
+## Ordinary cloud routes across interruption and BGP withdrawal
+
+Before a live trial, run the same installed-wheel check as the VPNGW CI package
+job from the service directory. Use a fresh report path for each run.
+
+```sh
+python3 tests/systemd/run.py --cloud-routes-only \
+  --candidate-wheel /path/to/candidate.whl --report /tmp/routes.json
+```
+
+Add `--predecessor-wheel /path/to/earlier.whl` to interrupt the earlier
+build and resume with a newer candidate. Both wheels must provide the typed
+client and ordinary route agent interfaces used by the driver. This option
+exercises a real wheel change within one container. The historical package
+matrix below covers older release installation and package recovery separately.
+
+Two FRR speakers in separate network namespaces establish a BGP session. A
+transient systemd service runs the installed `OrdinaryCloudRoutes` writer.
+It reads the gateway's FRR summary and RIB and sends Nebius SDK requests to
+a loopback gRPC service. The service retains operation receipts by key across
+processes and route deletion. The fixture supplies a fixed cloud topology,
+credential admission and tunnel health. It needs no Nebius account or IPsec.
+
+1. Advertise a prefix. Exit the writer after the request key is durable and
+   visible on the wire, before the simulated provider accepts the create.
+2. Start a new process, installing the candidate first if a predecessor was
+   supplied. Verify the original key and exactly one accepted creation.
+3. Withdraw the prefix with the peer established. Confirm three complete
+   absence observations precede deletion.
+4. Advertise the same prefix again. Require identical request bytes and fresh
+   key, operation ID and route ID. Check the ownership journal against cloud
+   readback and require a further unchanged tick to make no writes.
+
+The report's `cloud_route_lifecycle` entry includes wheel versions and hashes,
+attempted keys, accepted operations, resource IDs and ownership. A live trial
+still needs to check provider behavior, actual IPsec and workload traffic.
+
 ## Authentic historical package upgrades
 
 `run.py --historical-package-upgrades --candidate-wheel /path/to/candidate.whl

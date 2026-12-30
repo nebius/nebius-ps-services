@@ -19,8 +19,7 @@ from nebius_vpngw.deploy.recovery import (
     advice,
     repair_inspection,
 )
-from nebius_vpngw.nebius_auth import NebiusCLIAuthenticationError
-from nebius_vpngw.vm_ha_credentials import VMHACredentialIdentityError
+from nebius_vpngw.nebius.auth import NebiusCLIAuthenticationError, VMHACredentialIdentityError
 
 
 def provider_error(code):

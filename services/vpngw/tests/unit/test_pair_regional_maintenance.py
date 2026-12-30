@@ -15,6 +15,8 @@ from types import SimpleNamespace as NS
 import pytest
 from nebius.api.nebius.compute import v1 as compute
 from test_ordinary_apply import release_wheel as release_wheel
+from tests import observed
+from tests.sdk_boundary import cloud_client
 from tests.unit.test_pair_apply import prepared_pair
 from typer.testing import CliRunner
 
@@ -49,27 +51,23 @@ def regional_io(tmp_path, monkeypatch, release_wheel):
             for item in plan.iter_instance_configs():
                 name = item.hostname
                 if name not in cloud:
-                    cloud[name] = NS(
-                        metadata=NS(id="vm-" + name, name=name, parent_id=project_id),
-                        status=NS(state="RUNNING"),
-                        spec=NS(
-                            boot_disk=NS(existing_disk=NS(id="disk-" + name)),
-                            cloud_init_user_data=(
-                                PROVISIONING_MARKER_PREFIX
-                                + render_provisioning_marker(
-                                    plan.gateway_group, item.instance_index
-                                )
-                                if plan.vm_ha
-                                else ""
+                    cloud[name] = observed.instance(
+                        id="vm-" + name,
+                        name=name,
+                        parent_id=project_id,
+                        boot_disk_id="disk-" + name,
+                        user_data=(
+                            PROVISIONING_MARKER_PREFIX
+                            + render_provisioning_marker(plan.gateway_group, item.instance_index)
+                            if plan.vm_ha
+                            else ""
+                        ),
+                        interfaces=(
+                            observed.nic(
+                                subnet_id="subnet-" + project_id,
+                                allocation_id="private-" + name,
+                                public_allocation_id="public-" + name,
                             ),
-                            network_interfaces=[
-                                NS(
-                                    name="eth0",
-                                    subnet_id="subnet-" + project_id,
-                                    ip_address=NS(allocation_id="private-" + name),
-                                    public_ip_address=NS(allocation_id="public-" + name),
-                                )
-                            ],
                         ),
                     )
                 address = local["gateway_group"]["external_ips"][item.instance_index][0]
@@ -82,12 +80,8 @@ def regional_io(tmp_path, monkeypatch, release_wheel):
         def __exit__(self, *args):
             pass
 
-        def _build_sdk_client(self, region):
-            assert region == self.plan.gateway_group.region
-            return NS(project=self.project_id)
-
         def _get_client(self):
-            return None
+            return cloud_client(NS(project=self.project_id, sync_close=lambda: None))
 
         def discover_vm_ha_members(self, spec):
             assert spec.name == self.plan.gateway_group.name
@@ -102,9 +96,9 @@ def regional_io(tmp_path, monkeypatch, release_wheel):
         ordinary_ssh_trust_bindings = vm_ha_ssh_trust_bindings
 
         def _vm_ha_ssh_member_signature(self, instance):
-            name = instance.metadata.name
+            name = instance.name
             return (
-                instance.metadata.id,
+                instance.id,
                 name,
                 self.project_id,
                 "1",
@@ -116,7 +110,7 @@ def regional_io(tmp_path, monkeypatch, release_wheel):
             values = [
                 value
                 for value, _ in self._vm_ha_ssh_preflight_snapshot.values()
-                if value.metadata.id == identifier
+                if value.id == identifier
             ]
             assert len(values) == 1
             reads.append(identifier)
@@ -155,7 +149,11 @@ def regional_io(tmp_path, monkeypatch, release_wheel):
             reads.append(request.id)
             raise RuntimeError("fixture Compute read unavailable")
 
-        return NS(get=get)
+        def get_by_name(request, **kwargs):
+            assert request.parent_id == sdk.project
+            return observed.message_of(cloud[request.name])
+
+        return NS(get=get, get_by_name=get_by_name)
 
     monkeypatch.setattr(cli, "VMManager", Manager)
     monkeypatch.setattr(cli, "SSHPush", SSH)

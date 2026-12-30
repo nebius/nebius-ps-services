@@ -309,7 +309,7 @@ class Runtime:
             locked_status(owner, owner.compute_revision)
             self.ports.require_owner(self.journal, owner.compute_id)
 
-        cloud = Cloud(self.ports.sdk, self.journal, member_index=0, admit_request=admit)
+        cloud = Cloud(self.ports.services, self.journal, member_index=0, admit_request=admit)
         # Keep the second member pending until the whole pair proves service.
         cloud.require_binding(
             candidate.compute_id,
@@ -548,7 +548,7 @@ class Runtime:
                         # An interruption after mTLS finalization must not turn an
                         # old owner observation into permission to unlock.
                         current = ports.owner(ports.members(journal, candidate=True))
-                        cloud = Cloud(ports.sdk, journal, member_index=0)
+                        cloud = Cloud(ports.services, journal, member_index=0)
                         if (
                             current.compute_id != owner.compute_id
                             or current.compute_revision

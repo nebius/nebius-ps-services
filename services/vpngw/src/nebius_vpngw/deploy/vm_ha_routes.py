@@ -16,7 +16,9 @@ import math
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from enum import Enum
+from typing import TypeVar
 
+from ..nebius.identities import ActionOperationId, CloudOperationId
 from ..schema import VMHARouteTarget
 
 
@@ -381,15 +383,15 @@ class RouteMutation:
 
 @dataclass(frozen=True)
 class AcceptedRouteOperation:
-    action_operation_id: str
+    action_operation_id: ActionOperationId
     action: str
-    cloud_operation_id: str
+    cloud_operation_id: CloudOperationId
 
     def __post_init__(self) -> None:
-        if self.action not in {"create", "delete", "restore"} or not all(
-            (self.action_operation_id, self.cloud_operation_id)
-        ):
+        if self.action not in {"create", "delete", "restore"}:
             raise ValueError("VM-HA accepted route operation identity is invalid")
+        object.__setattr__(self, "action_operation_id", ActionOperationId(self.action_operation_id))
+        object.__setattr__(self, "cloud_operation_id", CloudOperationId(self.cloud_operation_id))
 
 
 @dataclass(frozen=True)
@@ -399,8 +401,27 @@ class PendingRouteMutation:
     phase: RouteMutationPhase = RouteMutationPhase.INTENT
     accepted_operation: AcceptedRouteOperation | None = None
     record_version: int = 2
+    dispatch_scope: str | None = None
+
+    @staticmethod
+    def scope(mutation: RouteMutation, context: RouteReconciliationContext) -> str:
+        """Bind the inputs shared by this intent's delete, create and restore keys."""
+        return hashlib.sha256(
+            f"{context.operation_id}\0{mutation.operation_id}".encode()
+        ).hexdigest()
+
+    @classmethod
+    def for_dispatch(
+        cls, mutation: RouteMutation, context: RouteReconciliationContext
+    ) -> PendingRouteMutation:
+        return cls(mutation, context, dispatch_scope=cls.scope(mutation, context))
 
     def __post_init__(self) -> None:
+        if self.dispatch_scope is not None and (
+            self.record_version != 2
+            or self.dispatch_scope != self.scope(self.mutation, self.context)
+        ):
+            raise ValueError("VM-HA route mutation dispatch scope is invalid")
         if self.record_version not in {1, 2}:
             raise ValueError("VM-HA route mutation intent version is invalid")
         if self.record_version == 1 and (
@@ -1065,13 +1086,16 @@ def execute_route_plan(
     )
 
 
+_Route = TypeVar("_Route")
+
+
 def owned_route_snapshots(
-    routes: Iterable[object],
+    routes: Iterable[_Route],
     *,
     ownership_by_route_id: Mapping[str, ManagedRouteOwnership],
-    route_id: Callable[[object], str],
-    route_prefix: Callable[[object], str | None],
-    route_allocation_id: Callable[[object], str | None],
+    route_id: Callable[[_Route], str],
+    route_prefix: Callable[[_Route], str | None],
+    route_allocation_id: Callable[[_Route], str | None],
 ) -> tuple[ManagedRouteSnapshot, ...]:
     """Normalize only routes present in the explicit management ledger."""
 
@@ -1097,14 +1121,14 @@ def owned_route_snapshots(
 
 
 def route_observation_snapshots(
-    routes: Iterable[object],
+    routes: Iterable[_Route],
     *,
     ownership_by_route_id: Mapping[str, ManagedRouteOwnership],
-    route_id: Callable[[object], str],
-    route_prefix: Callable[[object], str | None],
-    route_allocation_id: Callable[[object], str | None],
-    route_next_hop: Callable[[object], str],
-    route_rollback: Callable[[object, VMHARouteTarget], RouteRollbackSnapshot],
+    route_id: Callable[[_Route], str],
+    route_prefix: Callable[[_Route], str | None],
+    route_allocation_id: Callable[[_Route], str | None],
+    route_next_hop: Callable[[_Route], str],
+    route_rollback: Callable[[_Route, VMHARouteTarget], RouteRollbackSnapshot],
     route_target: VMHARouteTarget,
 ) -> tuple[ManagedRouteSnapshot | RouteOccupancySnapshot, ...]:
     """Normalize every route as mutable ledger ownership or read-only occupancy."""

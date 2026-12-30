@@ -128,6 +128,36 @@ dependencies remain installed; each operation freezes its required wheel hashes.
 Unknown installed identity requires investigation, except when the existing owner
 proves an exact interrupted package operation that can resume.
 
+**Resuming cloud mutations across an upgrade.** An accepted journal entry records the
+cloud operation ID. Keep the original journal and resume the operation through its
+originating service. If that service cannot look up a legacy operation, check its
+outcome before allowing a replay.
+
+Older clients could record an intended idempotency key that the Nebius SDK replaced
+before transmission. This was verified with SDK 0.3.40 and 0.3.101. If an older
+client stopped after submission and before saving the operation ID, retain the
+journal and establish the original outcome from provider operation history or the
+feature's exact resource evidence before retrying. The recorded key alone cannot
+deduplicate that earlier submission. The shared SDK adapter sends the recorded
+key on new keyed submissions and their retries. The deployment receipt
+records the dispatch key before the first attempt. If that evidence is missing
+on an uncertain write, the client stops. For a lost route creation, resume with
+the original journal after the exact route and successful creation become
+visible. Do not delete the journal or start a second creation.
+
+When HA provisioning resumes a passive deletion or shared alias attachment,
+it checks the accepted operation against the original target. If direct lookup
+is unsupported, the originating service must show one matching successful
+operation. A missing name or a matching allocation owner alone is insufficient.
+Retain the journal while history or resource readback is unavailable.
+
+The HA provisioning and route journals also track whether the original
+intent used the keyed adapter. An older pending write without an accepted
+ID can stop here. When operation lookup is unsupported, the controller
+requires the original request and key before it can retry a blocking call.
+Nonblocking receipts allow observation only. Keep the original journal
+and resolve the pending operation before issuing another change.
+
 Changing release during a completed-package initial activation or upgrade uses
 a new operation after the original owners settle. Original pins and receipts are
 retained. Expanded effects still require review; `apply` does not silently invoke
@@ -272,7 +302,12 @@ stopped-pair upgrade, which interrupts VPN traffic on both members until
 activation completes, and the plan states why. If the freshly upgraded standby
 renders divergent generation digests, the transaction completes through the
 disclosed coordinated tail. Interrupted rolling transitions resume with their
-original artifact through the same `apply`. After the planned transfer, apply
+original artifact through the same `apply`. If the controller moved the
+shared address before the CLI recorded completion, retry with both retained
+VMs and the original journals. The address must be assigned to exactly one
+of the two recorded interfaces and its alias must agree. If the address is
+detached or ownership is ambiguous, wait for the controller to settle and
+check ownership before retrying. After the planned transfer, apply
 verifies the exact retained Compute identities, allocation owner and restored
 standby before refreshing revision-bound SSH authority with the existing host
 keys. Cloud discovery, identity checks and guest readiness share the restoration
@@ -523,8 +558,18 @@ outcomes of previously accepted requests must still be verifiable.
 
 Settled cloud failures retain their receipts and do not permanently block a
 confirmed repair retry. Uncertain requests are settled under their original
-identity before a new attempt. A changed-release repair also restores any
+identity before a new attempt. If the first reply was lost and the provider
+rejects a replay, keep the repair journal and verify the original outcome
+with the provider. A rejected replay leaves the first request unresolved.
+A changed-release repair also restores any
 preceding temporary quarantine before downloading its new packages.
+
+For a stopped gateway without a verified boot guard, repair temporarily
+isolates each network interface. It preserves the VM and disk, checks the
+current Compute revision and restores the original security groups after
+verifying the boot guard. If repair stops during isolation, keep its records
+and resume `--repair`. Do not start the VM or edit its groups by hand.
+
 After a repair-owned boot, temporary SSH transport failures are retried within
 a bounded readiness window. Host identity and authentication failures still stop
 with their actual cause.
@@ -1854,8 +1899,17 @@ active member; a new VM becomes the passive member. VM-HA remains opt-in.
 
 Use `apply` as the preferred entry point. The walkthrough below separates
 configuration preparation from deployment approval so that you can review the
-complete plan. Migration can interrupt VPN traffic during activation; review its
-reported impact and schedule an appropriate maintenance window.
+complete plan. **Schedule a maintenance window for the entire migration.**
+The handoff can stop IPsec and BGP on the retained gateway before the new
+standby is provisioned. The original VM, addresses and cloud route can still
+exist during the interruption. Verify tunnel status, routing and workload
+traffic in both directions before ending the window.
+
+On a fresh conversion, a successfully completed underlay setup service can
+remain active while the standby is provisioned. The handoff checks that it
+has no processes or pending jobs. It stops the service under the routing
+lock before installing the HA package. If the initial checks cannot prove
+the service is idle, expect an earlier interruption.
 
 ### 1. Prepare the source and deployment artifact
 
@@ -1942,8 +1996,8 @@ nebius-vpngw validate-config my-vpn.vm-ha.config.yaml
 nebius-vpngw apply -c my-vpn.vm-ha.config.yaml --dry-run
 ```
 
-Review the proposed resources, effects and VPN impact. Copy the complete
-`Approval digest:` from this preview into:
+Review the proposed resources, effects and VPN impact. Copy the full digest
+after `--approve` in the next action.
 
 ```bash
 nebius-vpngw apply -c my-vpn.vm-ha.config.yaml --approve <approval-digest>
@@ -2004,6 +2058,13 @@ Plain `apply` on Single YAML retains Single intent and does not follow the locat
 Retain the original ordinary file as source history; do not apply it as an ad hoc rollback after HA
 activation has started. Preserve the candidate's lifecycle sidecar, SSH trust and
 runtime credential files.
+
+If planning reports `ssh-trust-preflight-unavailable`, verify the retained
+VM identity and its pinned SSH host key before retrying. Preserve the trust
+records. Software repair cannot establish the identity of a gateway.
+If you used an explicit approval such as `--replace-failed-vm-ha-passive`,
+preview the operation again after confirming access. A completed replacement
+can leave only normal provisioning to resume. Use the new plan and its approval.
 
 ### If migration is interrupted
 
@@ -2596,6 +2657,11 @@ members again and rebuilds the immutable SSH policy before the first staging
 connection, so product-owned Compute revision changes do not invalidate the
 pre-mutation evidence closure.
 
+If `apply` reports `gateway-reachability-timeout`, check authenticated SSH
+access to each gateway. For `gateway-bootstrap-timeout`, check current SSH
+access, cloud-init status and any pending kernel reboot. Use `apply --dry-run`
+with the same configuration to review recovery before retrying.
+
 An interrupted `provisioning` checkpoint does not by itself classify the
 passive as failed. The passive-replacement approval appears only after the
 current migration cycle records a completed bootstrap timeout in which the
@@ -2781,6 +2847,36 @@ pip install -e ".[dev]"
 ```
 
 - Confirm the CLI is reachable: `nebius-vpngw --help`. Developer extras include linting, tests, PyInstaller, and build tooling.
+
+### Nebius API access for new code
+
+All Nebius calls go through `nebius_vpngw.nebius`. Open one client for each owning
+lifecycle with `NebiusClient.open(credentials)`.
+
+```python
+from nebius_vpngw.nebius.client import CredentialsFile, NebiusClient
+
+credentials = CredentialsFile(
+    credentials_path,
+    expected_service_account_id=account_id,
+    expected_project_id=project_id,
+)
+with NebiusClient.open(credentials) as client:
+    instance = client.compute.get_instance_by_name(project_id=project_id, name=name)
+```
+
+`CliProfile` selects the operator CLI profile. `BearerToken` uses a fixed or
+environment token. A `CredentialsFile` can bind the expected service account and
+project, and the client proves that identity before it is returned. Read through
+`client.compute`, `client.vpc` and `client.iam`, and catch the typed errors in
+`nebius_vpngw.nebius.errors`. Services return immutable VPNGW values and never SDK
+objects. A failed read never proves absence. The caller owns the time budget
+through `ReadPolicy`.
+
+[`examples/nebius_client_daemon.py`](examples/nebius_client_daemon.py) is a
+runnable daemon-style example with a shrinking deadline. Register every new
+`NebiusClient.open` site in `PINNED_SDK_OWNERS` in
+`tests/unit/test_nebius_source_audit.py`.
 
 ## Architecture
 
@@ -3090,7 +3186,9 @@ apply or restart is local reconciliation, not a new ownership transfer, and
 does not create transfer lineage.
 
 For a real transfer, the default `--output-format text` suppresses raw request
-JSON. Existing authentication progress is unchanged. When the target agent
+JSON. Text-mode authentication progress is unchanged. With `--output-format json`,
+authentication and other progress messages go to stderr; stdout contains only the
+request or already-owner JSON record, without terminal formatting. When the target agent
 exposes exact request- and lineage-bound progress, each new phase is written to
 stderr immediately and the current phase repeats approximately every five
 seconds. The elapsed values vary:
@@ -3494,6 +3592,11 @@ It keeps the original release records and tracks service restarts separately.
 After interruption, retry normal apply with that same configuration to finish
 the remaining restarts and verify both members. Reconcile Security Group attachment
 changes before starting peer preparation.
+
+Continuation reactivates and freshly verifies both members while preserving their
+original verified-release receipts. An interrupted continuation resumes only the
+activation work still unfinished in that command; successful preparation alone
+does not establish that continuation activation completed.
 
 ```bash
 nebius-vpngw apply \
@@ -4123,6 +4226,11 @@ The generated YAMLs use the ordinary gateway schema. Immediately after creation,
 their peer public endpoints are placeholders; pair network preparation resolves
 these before ordinary configuration loading can succeed. Use `pair apply` for
 initial deployment and interrupted pair recovery so both sides are coordinated.
+If `pair apply` reports `pair-resume-conflict`, restore the original manifest,
+operator profiles and exact agent wheel before resuming. Keep the pair and
+regional journals. A new regional preview does not authorize a package change
+during an interrupted pair deployment.
+
 After a completed pair deployment, per-region inspection and maintenance can use:
 
 ```bash
@@ -4523,7 +4631,21 @@ nebius-vpngw list-routes-remote --local-config-file <file>
     - leaves the old route table in place for rollback
   - The live `add-routes-local --help` output now calls out that `--swap-route-table` validates the replacement table before cutover and prints a rollback command.
   - The command prompts for confirmation before a swap because reattaching a subnet to a different route table can briefly impact traffic if the replacement table is incomplete or subnet reassignment converges slowly.
-  - For each successful swap, the CLI writes a rollback spec file to `.nebius-vpngw-rollbacks/` next to the local config file and prints the exact `nebius vpc subnet update --file ...` rollback command.
+  - For each successful swap, the CLI writes a private JSON file to `.nebius-vpngw-rollbacks/` next to the local config and prints a `nebius-vpngw add-routes-local --rollback-file … --project-id … --gateway …` command. Run it from the operator state that holds the completed swap journal. VPNGW checks the file against that journal and restores only the prior route-table attachment through its Nebius client. A later subnet edit invalidates the recorded revision. Exact JSON requests keep their existing shape. When the SDK cannot preserve all fields in JSON, the file has a versioned wrapper and VPNGW uses the exact request retained by the journal.
+  - If export fails or the file is lost after a completed swap, run
+    `nebius-vpngw add-routes-local -c pair/b.config.yaml --export-rollback`
+    with the same project and operator state. Substitute the original config path.
+    VPNGW checks the completed journal and current subnet before writing the
+    private JSON again. For swaps involving multiple subnets, VPNGW reports
+    and skips subnets that have already been restored or changed. This command
+    makes no cloud changes.
+  - If restore is interrupted, keep the JSON and journal together. Rerun the
+    same `--rollback-file` command to resume the operation. A pending restore
+    blocks route changes, apply and destroy for that gateway. If another edit
+    supersedes a confirmed terminal operation, VPNGW records a failed restore
+    and releases the writer. Inspect the current attachment before proceeding.
+    After rollback,
+    run `add-routes-local` to reconcile the BGP writer before VM replacement.
   - `.nebius-vpngw-rollbacks/` is ignored in this repo because those files are local recovery artifacts, not source.
 
 - **Remote Routes (Remote → Nebius)**: Routes on the gateway VMs that direct traffic from remote sites to Nebius networks
@@ -4568,6 +4690,9 @@ nebius-vpngw failover tunnel gcp-ha-tunnel-2 --local-config-file <file>
 # Restore the preferred tunnel
 # - HA: restore the connection's configured preferred path on the current owner
 # - Single-VM: restore the configured Static path or normal BGP policy
+# - BGP: restores normal preference and advertisements first; success needs
+#   verified coverage on any healthy path, not on the preferred tunnel
+# - BGP: repeating a completed failback verifies the current state again
 # - Owner-side Static alternatives remain responder-ready; BGP keeps backups
 # - In multi-connection configs, this is the normal path: be explicit
 nebius-vpngw failback tunnel --local-config-file <file>
@@ -5421,8 +5546,10 @@ and proved absent as its fence. Exact current, replacement, and retired VMs
 recorded by the lifecycle are included, so an interrupted replacement cannot
 strand an old member. A terminally failed predecessor cloud operation is
 resolved and the current inventory is replanned; an unreadable or still-running
-operation remains blocked. When operation lookup is unavailable, the exact
-checkpoint-bound idempotency key is replayed. A submit, wait, or resume error is
+operation remains blocked. If lookup is unavailable, the client checks for
+the exact deletion or fence first. A retry requires proof that the original
+attempt used the checkpoint key. Keep older unproven attempts pending and
+retain the journal for investigation. A submit, wait, or resume error is
 accepted only if an authoritative reread proves the exact deletion/fence
 postcondition. If an accepted delete itself is proven terminally failed while
 the resource remains, the receipt records that failed attempt and retries the
@@ -5476,6 +5603,8 @@ or topology changes separately from infrastructure changes.
 
 Keep the recovery bundle and journal until verification completes. HA provisioning
 checks an accepted operation's ID, success and resource identity before using it.
+Each poll must return the accepted operation ID. A mismatch stops the wait
+and keeps the original receipt available for investigation.
 If Compute already attached the approved disk and addresses, resume verifies
 those bindings on that exact VM. Leave them attached and use the original
 configuration and recovery state.
@@ -5630,6 +5759,15 @@ gateway_group:
 
 ## Recovery and replacement
 
+When VM-HA creates a boot disk, it records the resolved image ID and the
+request digest before submission. A retry uses that image even if the image
+family has advanced. If a disk name is occupied without a verified creation
+receipt or an approved disk ID, apply stops. Preserve the journal and check
+the exact disk and operation IDs before proceeding.
+
+The HA controller also checks the target VM when settling a pending Compute
+operation. A missing or different target leaves the action pending.
+
 Choose the workflow from the observed failure and a fresh preview. Keep the
 deployment's configuration, lifecycle records, SSH trust and selected agent wheel;
 do not edit or delete recovery records to make a retry proceed. Ensure the previous
@@ -5669,7 +5807,7 @@ nebius-vpngw apply -c gateway.config.yaml --dry-run
 ```
 
 Review the reported approval kind, impact and effects. When approval is required,
-copy the complete `Approval digest:` value into:
+copy the full digest shown after `--approve` in the next action.
 
 ```bash
 nebius-vpngw apply -c gateway.config.yaml --approve <approval-digest>
@@ -5690,8 +5828,17 @@ Nebius console. Preview the same command and configuration you intend to execute
 
 | Preview output | Approval option |
 | --- | --- |
-| `Approval digest:` from `apply --dry-run` | `apply --approve DIGEST` |
-| `Disruption plan digest:` from a Single-VM apply preview | `apply --approve-disruption DIGEST` |
+| Combined HA approval in the next action or JSON `ha.approval.digest` | `apply --approve DIGEST` |
+| `Migration plan digest:` in an HA text preview | `apply --approve-vm-ha-migration DIGEST` |
+| `Recovery digest:` in an HA text preview | `apply --recover-vm-ha-migration DIGEST` |
+| `Replacement digest:` for a failed provisioning passive | `apply --replace-failed-vm-ha-passive DIGEST` |
+| `Disruption plan digest:` in a Single-VM or operation-specific HA preview | `apply --approve-disruption DIGEST` |
+
+When using an operation-specific HA option, include `--approve-disruption`
+with its printed digest if the text preview lists one. A saved provisioning
+approval cannot authorize a new passive replacement. Review the new target
+and digest even when resuming an existing deployment. For the combined HA
+approval, pass only `--approve` with the digest in the next action.
 
 Use the digest for the printed operation and option. HA `--approve` binds the
 combined plan, including its lifecycle and interruption effects. Existing
@@ -5722,6 +5869,13 @@ A changed predecessor may require separate settlement approval before a fresh
 plan can be approved. Follow the reported prerequisite; do not delete lifecycle
 records or substitute a migration, replacement or recreation flag.
 
+If apply stops with `provisioning-observation-changed`, preserve the
+provisioning journal. Compare the VM identities and Compute revisions, network
+interfaces, allocations and routes with the saved checkpoint. Stopping and
+starting the same VM can advance its revision. Investigate changes outside
+the approved operation before retrying. Editing the journal or requesting a
+passive replacement cannot establish that the deployment is safe to resume.
+
 ### Replace a failed provisioning passive
 
 This path is limited to a transaction-created passive that failed initial
@@ -5736,24 +5890,43 @@ nebius-vpngw apply -c gateway.config.yaml --dry-run
 An eligible preview includes:
 
 ```text
-Failed PROVISIONING passive replacement plan
-  Passive only: <passive-name>
-  Retained: active VM, all allocations, shared owner, and routes
-  Replacement digest: <replacement-digest>
+  - Passive only: <passive-name>
+  - Retained: active VM, all allocations, shared owner, and routes
+  - Replacement digest: <replacement-digest>
 ```
 
-Review that target and copy the full printed digest:
+Review the target and copy the full replacement digest. If the preview
+also lists a disruption digest, add `--approve-disruption` with that digest.
 
 ```bash
 nebius-vpngw apply -c gateway.config.yaml \
   --replace-failed-vm-ha-passive <replacement-digest>
 ```
 
-This deletes the exact failed passive Compute and its transaction-created boot
+If a paired deployment is waiting for coordinated activation, resume with
+`pair apply` and review both regional plans together. Standalone replacement
+can finish rebuilding a member while the other gateway is still fenced. If
+activation stops, check both sides and follow the reported recovery guidance
+before retrying. Never remove an apply lock by hand.
+
+Standalone replacement deletes the exact failed passive Compute and its transaction-created boot
 disk, creates replacements, and resumes provisioning. It retains the active VM
 and disk, primary/public allocations, shared owner and routes. It is not a general
 replacement flag for an established HA member and must not be combined with
 `--recreate-gw` or another migration/recovery approval.
+
+After an interruption, preview again. Use only the digest for the current
+unfinished replacement. A later apply retains the replacement history for
+resource tracking. An interruption before host configuration in that later
+apply cannot reopen a completed replacement. Once provisioning reaches
+`ACTIVE`, the original
+apply command checks each approved change of passive VM and boot disk before
+it records completion. A running replacement alone does not prove completion.
+It also checks security groups on both members against the approved policy,
+using the replacement VM's identity for the standby. If a pending apply
+reports `verified-ha-runtime-drift`, check VM identities, security groups and
+service health on both sides. Confirm that no deployment is still running
+before reviewing a repair.
 
 ### Resume a staged VM replacement
 
@@ -5770,6 +5943,16 @@ nebius-vpngw apply -c gateway.config.yaml \
 `PATH` is the existing recovery bundle, not a digest. Do not combine this resume
 with a fresh recreation or migration/recovery approval. Retain the transaction's
 resources and guards until the owning workflow completes.
+
+If HA `destroy` reports `destroy-replacement-pending`, finish the staged
+replacement with the command above before retrying destruction. Keep the
+original recovery bundle and the lifecycle journal intact.
+
+After repeated HA replacements, the originally reserved private addresses can
+remain detached. VPNGW keeps their IDs in the lifecycle record and checks the
+completed replacement receipts before deleting them. If an older journal no
+longer proves ownership, destroy stops. Preserve the journals and investigate
+the allocation IDs before retrying.
 
 ### Boot-disk rescue
 
@@ -6208,10 +6391,13 @@ including comments, formatting, duplicate keys, unknown fields and mistakes.
 Only secret/public-address spans are replaced; the collector does not reconstruct
 or normalize the YAML. Environment references remain unresolved. The source file
 is never modified. The manifest records its outcome, redaction count, sanitized
-checksum and any change detected during collection. An unsafe snapshot is omitted
-with an explicit evidence gap, never exported raw. Existing configuration-scope
-admission still applies. Treat the redacted snapshot as diagnostic evidence,
-not a deployable configuration.
+checksum and any change detected during collection. The collector omits
+unsafe snapshots and never exports raw YAML as a fallback. If a YAML scalar
+lacks valid source positions, the manifest records `invalid-data`. Other
+diagnostics still mask values from duplicate credential keys and aliases.
+If the collector cannot safely enumerate those values, it stops before
+collecting diagnostics. Existing configuration-scope admission still applies.
+Use the redacted snapshot only for diagnosis.
 
 Credential names include underscore, hyphen and camelCase spellings such as
 `secret_key`, `private-key` and `accessToken`. Reference metadata such as key paths
@@ -6510,6 +6696,17 @@ This is the **primary defense** against DHCP-added broad APIPA routes.
   routing mutation
 - Independent of agent lifecycle
 - Provides continuous enforcement between agent operations
+
+When DHCP restores the broad route, the VM-HA controller checks for it after
+any tunnel probe. The routing guard has two seconds to acquire the writer
+locks, check forwarding on a standby and remove only an exact match for the
+physical interface's DHCP lease.
+During remote path recovery the current owner must still prove its local
+attachment, route receipt and current boot guard. A fenced standby needs
+proof of peer ownership and disabled forwarding. The controller then checks
+all safety conditions again. If a lock stays busy or the route cannot be
+verified, the normal fencing rules apply. Status and heartbeat observations
+never run cleanup.
 
 If status reports `routing-hygiene-not-ready`, allow the next five-minute
 maintenance cycle and rerun status. If the condition persists, redeploy through

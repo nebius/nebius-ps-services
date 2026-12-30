@@ -8,17 +8,18 @@ from nebius.aio.service_error import RequestError, RequestStatusExtended
 from nebius.api.nebius.common import v1 as common
 from nebius.api.nebius.vpc import v1 as vpc
 from test_ordinary_route_plan import world  # noqa: F401
+from tests.sdk_boundary import cloud_client
 
 from nebius_vpngw.deploy import replacement_routes as routes
 from nebius_vpngw.deploy.ordinary_route_execute import execute
-from nebius_vpngw.deploy.replacement_cloud import Cloud
-from nebius_vpngw.deploy.vm_ha_cloud import clone_nebius_sdk_message as clone
+from nebius_vpngw.deploy.replacement_cloud import Cloud, replacement_receipt_type
+from nebius_vpngw.nebius.mutations import clone_nebius_sdk_message as clone
 
 
 @pytest.fixture
 def replacing(request, monkeypatch):
     state, ledger, _policy, plan, observe = request.getfixturevalue("world")
-    execute(object(), ledger, plan(), approval="a" * 64, observe=observe)
+    execute(cloud_client(), ledger, plan(), approval="a" * 64, observe=observe)
     service = vpc.RouteServiceClient(object())
 
     def get(request, **kwargs):
@@ -28,6 +29,7 @@ def replacing(request, monkeypatch):
             )
         return NS(wait=lambda: clone(state.routes[request.id]))
 
+    state.route_service = service
     service.get = get
     service.list = lambda request, **kwargs: NS(
         wait=lambda: NS(items=tuple(state.routes.values()), next_page_token="")
@@ -50,34 +52,35 @@ def replacing(request, monkeypatch):
         ),
     )
     monkeypatch.setattr(routes, "RouteJournal", lambda *_args: ledger)
+    transaction = {
+        "approval": "b" * 64,
+        "member": 0,
+        "operations": {},
+        "results": {},
+        # Inventory approves routes via the member's primary allocation.
+        "plan": {
+            "members": [{"compute_id": "source", "primary_allocations": ["allocation"]}],
+            "routes": [],
+        },
+    }
     replacement = NS(
         project="project",
         gateway="gateway",
-        state={"transaction": {"approval": "b" * 64, "member": 0, "operations": {}}},
+        state={"transaction": transaction},
         save=Mock(),
+        # The replacement owner's own label binding, as its journal provides.
+        receipt_request_type=lambda key, record: replacement_receipt_type(transaction, key, record),
     )
     from nebius_vpngw.deploy.replacement import SCHEMA
 
     replacement.state["schema"] = SCHEMA
-    cloud = Cloud(object(), replacement)
+    services = cloud_client()
+    cloud = Cloud(services, replacement)
     monkeypatch.setattr(routes, "candidate_primary", lambda *_: "candidate")
     monkeypatch.setattr(routes, "_table_scope", lambda *_: {"network": "network", "consumers": []})
-    approved = routes.inventory(object(), "project", {"allocation"}, gateway="gateway")
-    replacement.state["transaction"].update(
-        plan=dict(
-            routes=approved, members=[dict(compute_id="source", primary_allocations=["allocation"])]
-        ),
-        results={"0:prepare": {"compute_id": "vm"}},
-    )
+    approved = routes.inventory(services, "project", {"allocation"}, gateway="gateway")
+    transaction["plan"]["routes"] = list(approved)
     cloud.require_stopped = Mock()
-    cloud.get_instance = Mock(
-        return_value=NS(
-            spec=NS(network_interfaces=[NS(name="eth0")]),
-            status=NS(
-                network_interfaces=[NS(name="eth0", ip_address=NS(allocation_id="candidate"))]
-            ),
-        )
-    )
     return state, ledger, cloud, approved
 
 
@@ -111,7 +114,9 @@ def test_replacement_inventory_preserves_unrelated_default_egress(replacing):
             next_hop=vpc.NextHop(default_egress_gateway=True),
         ),
     )
-    assert routes.inventory(object(), "project", {"allocation"}, gateway="gateway") == approved
+    assert (
+        routes.inventory(cloud_client(), "project", {"allocation"}, gateway="gateway") == approved
+    )
     assert "default-egress" not in ledger.inventory()
 
 
@@ -123,20 +128,20 @@ def test_replacement_interruption_keeps_exact_cloud_receipts_and_resumes(
     if point == "delete":
         state.lost = True
     elif point == "create":
-        submit = vpc.RouteServiceClient(cloud.sdk).create
+        submit = state.route_service.create
 
         def lose_create(request, **kwargs):
             state.lost = True
             return submit(request, **kwargs)
 
-        vpc.RouteServiceClient(cloud.sdk).create = lose_create
+        state.route_service.create = lose_create
     else:
         original = ledger.replaced
         monkeypatch.setattr(ledger, "replaced", Mock(side_effect=OSError("ledger interrupted")))
     with pytest.raises((TimeoutError, OSError)):
         routes.rebind(cloud, approved, "allocation", "candidate")
     if point == "create":
-        vpc.RouteServiceClient(cloud.sdk).create = submit
+        state.route_service.create = submit
     elif point == "ledger":
         monkeypatch.setattr(ledger, "replaced", original)
     routes.rebind(cloud, approved, "allocation", "candidate")
@@ -152,7 +157,7 @@ def test_matching_legacy_route_name_never_grants_replacement_authority(replacing
     state.routes = {"unowned": route}
     before = deepcopy(state.effects)
     with pytest.raises(RuntimeError, match="externally owned"):
-        routes.inventory(object(), "project", {"allocation"}, gateway="gateway")
+        routes.inventory(cloud_client(), "project", {"allocation"}, gateway="gateway")
     assert state.effects == before
 
 
@@ -204,7 +209,7 @@ def test_portable_ledger_replays_only_owned_receipts(replacing, monkeypatch, tmp
     if point == "published":
         routes.rebind(cloud, approved, "allocation", "candidate")
     else:
-        service = vpc.RouteServiceClient(cloud.sdk)
+        service = state.route_service
         submit = service.create
 
         def lose(request, **kw):
@@ -226,15 +231,18 @@ def test_portable_ledger_replays_only_owned_receipts(replacing, monkeypatch, tmp
     assert len(state.effects) == 3
 
 
-def test_indirect_replay_cannot_retire_route_with_drifted_candidate(replacing, monkeypatch):
-    state, ledger, cloud, approved = replacing
+def test_only_the_route_owner_can_replay_and_must_recheck_candidate(replacing, monkeypatch):
+    state, _, cloud, approved = replacing
     state.lost = True
     with pytest.raises(TimeoutError):
         routes.rebind(cloud, approved, "allocation", "candidate")
     before = deepcopy(state.effects)
-    monkeypatch.setattr(
-        routes, "candidate_primary", Mock(side_effect=RuntimeError("candidate drift"))
-    )
+    admitted = routes.admit_replay(cloud, approved)
+    recheck = Mock(side_effect=RuntimeError("candidate drift"))
+    monkeypatch.setattr(routes, "candidate_primary", recheck)
+
+    assert cloud.completed("another") is None
+    recheck.assert_not_called()
     with pytest.raises(RuntimeError, match="candidate drift"):
-        cloud.completed("another")
+        cloud.settle(admitted=admitted)
     assert state.effects == before

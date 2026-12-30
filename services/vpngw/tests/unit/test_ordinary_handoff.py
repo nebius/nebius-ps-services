@@ -13,6 +13,100 @@ from nebius_vpngw.deploy.ordinary_handoff import Handoff
 pytestmark = pytest.mark.usefixtures("runtime_migration_guest")
 
 
+@pytest.mark.parametrize(
+    "case",
+    [
+        "ordinary",
+        "repair",
+        "resume",
+        "stop-only",
+        "unexpected-unit",
+        "executing",
+        "queued",
+        "other-cgroup",
+        "populated",
+        "unreadable",
+        "empty-cgroup",
+        "busy",
+        "stop-failed",
+        "late-job",
+        "activation-changed",
+        "foreign-type",
+        "missing-result",
+    ],
+)
+def test_handoff_preserves_only_an_idle_underlay_until_package_install(case, tmp_path, monkeypatch):
+    from nebius_vpngw.deploy import handoff_remote as guest
+
+    name = guest._UNDERLAY
+    operation = Mock()
+    manager = operation.manager
+    metadata = {
+        "Id": name,
+        "LoadState": "loaded",
+        "Type": "oneshot",
+        "RemainAfterExit": True,
+        "ActiveState": "active",
+        "SubState": "exited",
+        "Result": "success",
+        "MainPID": 0,
+        "ControlPID": 0,
+        "Job": [0, "/"],
+        "ControlGroup": "",
+    }
+    changes = {
+        "unexpected-unit": {"Id": "other.service"},
+        "executing": {"MainPID": 12},
+        "queued": {"Job": [2, "/job/2"]},
+        "other-cgroup": {"ControlGroup": "/system.slice/underlay.service"},
+        "foreign-type": {"Type": "simple"},
+        "missing-result": {"Result": None},
+    }
+    metadata.update(changes.get(case, {}))
+    if case in {"populated", "unreadable", "empty-cgroup"}:
+        metadata["ControlGroup"] = f"/system.slice/{name}"
+        group = tmp_path / "system.slice" / name
+        group.mkdir(parents=True)
+        if case != "unreadable":
+            (group / "cgroup.events").write_text(f"populated {int(case == 'populated')}\n")
+        monkeypatch.setattr(guest, "Path", lambda _: tmp_path)
+    stopped = set()
+    manager.stopped.side_effect = lambda key: key in stopped
+    manager.unit.side_effect = lambda key: dict(metadata) if key == name else {"missing": False}
+    manager.quiet.return_value = case != "busy"
+
+    def stop(action, key, **kwargs):
+        assert action == "stop"
+        if key != name or case != "stop-failed":
+            stopped.add(key)
+        if case == "activation-changed":
+            metadata["SubState"] = "running"
+
+    operation.service.side_effect = stop
+    request = {"observed": {"mode": "ordinary"}, "package": None if case == "stop-only" else {}}
+    if case == "activation-changed":
+        with pytest.raises(RuntimeError, match="underlay"):
+            guest._reserve_writers(operation, request, repairing=False, resuming=False)
+        return
+    guest._reserve_writers(operation, request, repairing=case == "repair", resuming=case == "resume")
+    assert set(guest.ops.MANAGEMENT) - {name} <= stopped
+    if case in {"late-job", "stop-failed"}:
+        assert name not in stopped
+        if case == "late-job":
+            metadata["Job"] = [1, "/job/1"]
+        with pytest.raises(RuntimeError, match="package writer is not stopped"):
+            guest._stop_reserved_underlay(operation)
+        assert name not in stopped
+    elif case in {"ordinary", "empty-cgroup"}:
+        assert name not in stopped
+        guest._stop_reserved_underlay(operation)
+        assert name in stopped
+    else:
+        assert name in stopped
+    if case == "repair":
+        assert set(guest.ops.HA_WRITERS) <= stopped
+
+
 def test_reserved_handoff_refreshes_transport_and_checkpoint_verifiers(tmp_path, monkeypatch):
     """An approved Compute revision must not leave a retained holder on old SSH evidence."""
     import hashlib
@@ -551,7 +645,16 @@ def test_package_install_is_journal_bound_after_admission(
 
     def stopped(name):
         events.append(name)
-        return True
+        return repairing or name != guest._UNDERLAY or "stop-underlay" in events
+
+    service = operation.service
+
+    def stop(action, name, *, timeout=45):
+        if name != guest._UNDERLAY:
+            return service(action, name, timeout=timeout)
+        assert action == "stop"
+        assert "locked" in events and "predecessor" not in events
+        events.append("stop-underlay")
 
     def predecessor_read(_manifest):
         events.append("predecessor")
@@ -565,6 +668,9 @@ def test_package_install_is_journal_bound_after_admission(
         if repairing:
             assert set(ops.HA_WRITERS).issubset(events) and "repair" in events
             assert "conversion-preflight" in events
+            assert "stop-underlay" not in events
+        else:
+            assert events.count("stop-underlay") == 1
         raise AptFailed("injected package failure")
 
     monkeypatch.setattr(guest.remote, "OPERATION", None)
@@ -572,6 +678,8 @@ def test_package_install_is_journal_bound_after_admission(
     monkeypatch.setattr(guest.remote, "routing_lock", locked)
     monkeypatch.setattr(guest.repair, "writer_locks", locked)
     monkeypatch.setattr(manager, "stopped", stopped)
+    monkeypatch.setattr(operation, "service", stop)
+    monkeypatch.setattr(guest, "_idle_underlay", lambda _: True)
     monkeypatch.setattr(holder, "require_repair", lambda _: events.append("repair"))
     monkeypatch.setattr(
         holder,

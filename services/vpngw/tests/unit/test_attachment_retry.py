@@ -15,6 +15,7 @@ from nebius_vpngw.deploy import attachment_command, attachment_retry
 from nebius_vpngw.deploy import security_group_apply as sg
 from nebius_vpngw.deploy.apply_command import CommandJournal
 from nebius_vpngw.deploy.replacement_cloud import CloudOperationRejected
+from nebius_vpngw.nebius import observations
 
 
 @pytest.fixture
@@ -181,15 +182,17 @@ def test_ha_rejected_owner_request_preserves_both_locks_and_settled_standby(
 
     from nebius_vpngw.deploy import vm_ha_cloud
     from nebius_vpngw.deploy.ssh_push import SSHPush
+    from nebius_vpngw.nebius.mutations import clone_nebius_sdk_message as clone
 
     state, manager = request.getfixturevalue("cloud")
-    clone = vm_ha_cloud.clone_nebius_sdk_message
     standby = clone(state.instance)
     standby.metadata.id, standby.metadata.name = "compute-b", "gateway-a-1"
     resources = {"compute-a": state.instance, "compute-b": standby}
     targets = {"gateway-a-0": ("compute-a", "target-a"), "gateway-a-1": ("compute-b", "target-b")}
     manager.inspect_ordinary_targets = lambda names: {name: targets[name] for name in names}
-    manager.get_ha_instance = lambda identifier: clone(resources[identifier])
+    manager.get_ha_instance = lambda identifier, retain_source=False: observations.instance(
+        clone(resources[identifier]), retain_source=retain_source
+    )
     manager.get_ha_allocation = lambda _: object()
     owner = vm_ha_cloud.AllocationOwner("compute-a", "eth0")
     monkeypatch.setattr(vm_ha_cloud, "allocation_observation", lambda *_: NS(owner=owner))
@@ -214,6 +217,7 @@ def test_ha_rejected_owner_request_preserves_both_locks_and_settled_standby(
                 id="operation-" + value.metadata.id,
                 resource_id=value.metadata.id,
                 sync_wait=lambda **kw: None,
+                done=lambda: True,
                 successful=lambda: True,
             )
         )

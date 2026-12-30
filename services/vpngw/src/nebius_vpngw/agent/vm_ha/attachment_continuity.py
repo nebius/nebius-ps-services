@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from ...deploy.replacement_cloud import message_digest
+from ...nebius.observations import ObservedInstance
 from .inhibition import standby_replacement_inhibition_operation_id
 from .store import atomic_write_json
 
@@ -96,20 +96,20 @@ def epoch_for(
     return revision
 
 
-def observe_epoch(instance: Any, *, state_dir: Path, binding: Any) -> str:
+def observe_epoch(instance: ObservedInstance, *, state_dir: Path, binding: Any) -> str:
     record = _load(state_dir / FILENAME)
     if record is not None and not any(
         node.node_id == record["owner_node_id"] and node.compute_id == record["compute_id"]
         for node in binding.nodes
     ):
-        return str(instance.metadata.resource_version)
+        return str(instance.resource_version)
     return epoch_for(
         path=state_dir / FILENAME,
         cluster_id=binding.cluster_id,
         generation_id=binding.generation_id,
-        compute_id=str(instance.metadata.id),
-        revision=str(instance.metadata.resource_version),
-        spec_digest=message_digest(instance.spec),
+        compute_id=instance.id,
+        revision=str(instance.resource_version),
+        spec_digest=instance.fingerprint.spec_sha256,
     )
 
 

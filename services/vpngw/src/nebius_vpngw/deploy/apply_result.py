@@ -94,11 +94,14 @@ class ApplyReport:
         )
         self.pending_reason = None
 
-    def failed(self, error: BaseException | None = None) -> None:
+    def failed(
+        self, error: BaseException | None = None, *, planning_codes: tuple[str, ...] = ()
+    ) -> None:
         context = CURRENT.get()
+        diagnostic = first_failure(error)
         if context is not None:
-            self.recovery = advice(context, error)
-        self.failure = self.failure or first_failure(error)
+            self.recovery = advice(context, error, codes=() if diagnostic else planning_codes)
+        self.failure = self.failure or diagnostic
         self.latest = latest_failure(error) or Failure("apply", "operation-failed")
         unavailable = unavailable_observation(error)
         pending = unavailable is not None and getattr(unavailable, "retryable", True)

@@ -9,10 +9,14 @@ import pytest
 from test_security_group_apply import cloud  # noqa: F401
 
 from nebius_vpngw.apply_approval import digest
-from nebius_vpngw.deploy import ha_command
+from nebius_vpngw.deploy import ha_command, ha_members
 from nebius_vpngw.deploy import security_group_apply as sg
 from nebius_vpngw.deploy.apply_command import CommandJournal
-from nebius_vpngw.deploy.vm_ha_lifecycle import VMHALifecycleStatus
+from nebius_vpngw.deploy.vm_ha_lifecycle import (
+    VMHALifecycleStatus,
+    vm_ha_passive_replacement_binding_key,
+    vm_ha_passive_replacement_effect,
+)
 
 
 @pytest.fixture
@@ -220,6 +224,217 @@ def test_historical_or_nonterminal_lifecycle_cannot_settle_runtime(context, muta
         assert command.journal.pending()["progress"]["runtime"] == "started"
 
 
+@pytest.mark.parametrize(
+    "drift",
+    [
+        None,
+        "timeout",
+        "approval",
+        "no-approvals",
+        "retired",
+        "missing-effect",
+        "foreign",
+        "gap",
+        "role",
+    ],
+)
+@pytest.mark.parametrize("kind", ["provisioning", "migration"])
+def test_provisioning_completes_only_for_exact_failed_passive_successors(context, drift, kind):
+    _, _, original, _, _ = context
+    nodes = tuple(
+        NS(
+            instance_name=f"gateway-a-{i}",
+            node_id=f"node-{i}",
+            instance_index=i,
+            role=role,
+            compute_id=None,
+            disk_id=None,
+            network_interface_name="eth0",
+            network_interface_subnet_id="subnet-a",
+            binding_complete=True,
+        )
+        for i, role in enumerate(("active", "passive"))
+    )
+    created = {node.instance_name for node in nodes}
+    if kind == "migration":
+        nodes[0].compute_id, nodes[0].disk_id = "vm-0", "disk-0"
+        created.remove(nodes[0].instance_name)
+    members = ha_members.intent(nodes, created=created)
+    command = ha_command.create(
+        original.journal,
+        scope="a" * 64,
+        artifact="f" * 64,
+        action_scope="b" * 64,
+        targets=ha_members.targets(members),
+        approval="c" * 64,
+        runtime_scope="d" * 64,
+        report={"kind": kind},
+        attachment_plan=None,
+        members=members,
+        artifact_key="heartbeat-initial-artifact",
+    )
+    with command.journal:
+        command.begin()
+        command.start_runtime()
+    command = resume(command, targets=ha_members.targets(members))
+    assert command is not None
+    with command.journal:
+        command.begin()
+        state = lifecycle(command)
+        state.record_version = 4
+        state.members = nodes
+        tx = state.transaction
+        tx.accepted_cloud_operation_id = tx.observation_guard = None
+        tx.approval_digest = "c" * 64
+        raw = tx.resource_bindings
+        raw["heartbeat-initial-artifact"] = raw.pop("heartbeat-upgrade-artifact")
+        effects = []
+        for i, node in enumerate(nodes):
+            name = node.instance_name
+            raw[f"compute:{name}"] = node.compute_id = f"vm-{i}"
+            raw[f"disk:{name}"] = node.disk_id = f"disk-{i}"
+            if name in created:
+                effects.extend([f"provision-{name}-boot-disk", f"provision-{name}-compute"])
+        target = nodes[0] if drift == "role" else nodes[1]
+        name = target.instance_name
+        for cycle in (1, 3 if drift == "gap" else 2):
+            effects.append(f"verify-{cycle}-bootstrap-timeout-{name}")
+            for action in (
+                "intent",
+                "delete-compute",
+                "delete-boot-disk",
+                "create-boot-disk",
+                "create-compute",
+            ):
+                effects.append(vm_ha_passive_replacement_effect(name, cycle, action))
+            fields = {
+                "approval": str(cycle) * 64,
+                "retired-compute": target.compute_id,
+                "retired-disk": target.disk_id,
+                "compute": f"new-vm-{cycle}",
+                "disk": f"new-disk-{cycle}",
+            }
+            for kind, value in fields.items():
+                raw[vm_ha_passive_replacement_binding_key(kind, name, cycle)] = value
+            target.compute_id, target.disk_id = fields["compute"], fields["disk"]
+        if drift == "timeout":
+            effects.remove(f"verify-1-bootstrap-timeout-{name}")
+        elif drift == "approval":
+            raw[vm_ha_passive_replacement_binding_key("approval", name, 1)] = tx.approval_digest
+        elif drift == "no-approvals":
+            for cycle in (1, 2):
+                del raw[vm_ha_passive_replacement_binding_key("approval", name, cycle)]
+        elif drift == "retired":
+            raw[vm_ha_passive_replacement_binding_key("retired-disk", name, 2)] = "foreign"
+        elif drift == "missing-effect":
+            effects.pop()
+        elif drift == "foreign":
+            target.compute_id = "foreign"
+        tx.completed_effects = tuple(effects)
+        assert not ha_members.verify_lineage(state, members)  # No extra replan authority.
+        if drift:
+            with pytest.raises(RuntimeError, match="terminal lifecycle"):
+                command.verify_runtime(state)
+            assert command.journal.pending()["progress"]["runtime"] == "started"
+        else:
+            command.verify_runtime(state)
+    if not drift:
+        _check_passive_attachments(state, context, command)
+
+
+def _check_passive_attachments(state, context, command):
+    from nebius_vpngw.deploy.apply_diagnostics import VerifiedRuntimeDrift
+
+    _, manager, _, child, observed = context
+    active, passive = state.members
+    template = deepcopy(observed["members"]["gateway-a-0"])
+    template["desired"] = deepcopy(template["before"])
+    frozen = {
+        "desired_ids": ["sg-a"],
+        "members": {
+            active.instance_name: {**deepcopy(template), "compute_id": active.compute_id},
+            passive.instance_name: {**deepcopy(template), "compute_id": "new-vm-1"},
+        },
+    }
+    current = deepcopy(frozen)
+    current["members"][passive.instance_name]["compute_id"] = passive.compute_id
+
+    def verify(plan, observation, approval="2" * 64, name=passive.instance_name):
+        def inspect(actual_manager, names, ids):
+            assert actual_manager is manager
+            assert set(names) == {active.instance_name, passive.instance_name}
+            assert ids == ("sg-a",)
+            return deepcopy(observation)
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(sg, "inspect_plan", inspect)
+            ha_members.require_provisioning_attachments(manager, plan, state, (name, approval))
+
+    original = deepcopy(frozen)
+    verify(frozen, current)
+    assert frozen == original
+    verify(current, current)
+    partial = deepcopy(frozen)
+    del partial["members"][passive.instance_name]
+    verify(partial, current)
+
+    with pytest.raises(RuntimeError, match="approved passive"):
+        verify(frozen, current, approval="1" * 64)
+    with pytest.raises(RuntimeError, match="approved passive"):
+        verify(frozen, current, name=active.instance_name)
+    invalid_reads = []
+    for member in (active, passive):
+        foreign = deepcopy(current)
+        foreign["members"][member.instance_name]["compute_id"] = "foreign"
+        with pytest.raises(RuntimeError, match="foreign Compute"):
+            verify(frozen, foreign)
+        missing = deepcopy(current)
+        del missing["members"][member.instance_name]
+        with pytest.raises(RuntimeError, match="inventory"):
+            verify(frozen, missing)
+        invalid_reads.extend((missing, foreign))
+    stale = deepcopy(frozen)
+    stale["members"][passive.instance_name]["compute_id"] = "vm-1"
+    with pytest.raises(RuntimeError, match="drifted"):
+        verify(stale, current)
+    for key in ("explicit_ids", "effective_ids", "subnet_id", "network_id", "name"):
+        drift = deepcopy(current)
+        nic = drift["members"][passive.instance_name]
+        nic["before"][0][key] = ["foreign"] if key.endswith("_ids") else "foreign"
+        with pytest.raises(RuntimeError, match="membership"):
+            verify(frozen, drift)
+        nic["desired"] = deepcopy(nic["before"])
+        with pytest.raises(RuntimeError, match="drifted"):
+            verify(frozen, drift)
+        with pytest.raises(RuntimeError, match="drifted"):
+            verify(partial, drift)
+    extra = deepcopy(current)
+    attachment = extra["members"][passive.instance_name]
+    attachment["before"].append({**attachment["before"][0], "name": "eth1"})
+    attachment["desired"] = deepcopy(attachment["before"])
+    with pytest.raises(RuntimeError, match="drifted"):
+        verify(partial, extra)
+
+    def settle(observation):
+        recovered = resume(command, targets=command.runtime.targets)
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(sg, "inspect_plan", lambda *_: deepcopy(observation))
+            recovered.execute_attachments(
+                manager, Mock(), {}, (), child, lifecycle=state, verify_ha=Mock(), observed=current
+            )
+
+    changed = deepcopy(current)
+    changed["members"][passive.instance_name]["before"][0]["explicit_ids"] = []
+    with pytest.raises(VerifiedRuntimeDrift):
+        command.attachment_plan(changed, None)
+    for final_read in (*invalid_reads, changed, extra):
+        with pytest.raises(RuntimeError):
+            settle(final_read)
+        assert command.journal.pending()["progress"]["runtime"] == "verified"
+    settle(current)
+    assert command.journal.pending() is None
+
+
 def test_uncertain_attachment_is_not_settled_by_desired_readback(context):
     state, manager, command, child, observed = context
     with command.journal:
@@ -249,13 +464,23 @@ def test_uncertain_attachment_is_not_settled_by_desired_readback(context):
 
 
 def test_verified_runtime_never_admits_new_runtime_drift(context):
+    from nebius_vpngw.deploy.recovery import Invocation, advice
+
     _state, _manager, command, _child, _observed = context
     with command.journal:
         command.begin()
         command.start_runtime()
         command.verify_runtime(lifecycle(command))
-    with pytest.raises(RuntimeError, match="separately reviewed"):
+    with pytest.raises(RuntimeError, match="separately reviewed") as caught:
         ha_command.require_runtime_scope(resume(command), command.intent["runtime_scope"])
+    invocation = Invocation(command="apply")
+    for report in (
+        advice(invocation, caught.value),
+        advice(invocation, codes=("predicate-verified-ha-runtime-drift",)),
+    ):
+        assert report.reason_code == "verified-ha-runtime-drift"
+        assert "apply --repair" in report.next_action
+    assert command.journal.pending()["progress"]["runtime"] == "verified"
 
 
 @pytest.mark.parametrize("publication_loss", [False, True])

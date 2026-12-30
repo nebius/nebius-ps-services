@@ -3808,6 +3808,190 @@ class _OwnerRefreshHarness:
         return self.runtime.step()
 
 
+@pytest.mark.parametrize("state", ["degraded-path", "repairing"])
+@pytest.mark.parametrize(
+    "drift",
+    [None, "boot", "epoch", "node", "receipt", "guard", "generation", "writer", "runtime", "reason"],
+)
+def test_path_loss_permits_only_exact_owner_renewal_cleanup(policy, tmp_path, monkeypatch, state, drift):
+    import json
+
+    from nebius_vpngw.agent import routing_guard
+
+    owner, checkpoint = _settled_owner(policy)
+    owner = replace(owner, readiness=replace(owner.readiness, static_ready=False))
+    assert policy.decide(owner, checkpoint).reasons == ("native-path-recovery",)
+    assert policy.owner_routes_confirmed(owner, checkpoint)
+    assert not policy.owner_routes_confirmed(
+        replace(owner, cloud=replace(owner.cloud, ownership_epoch="new")), checkpoint
+    )
+    guard = {
+        "schema": "nebius-vpngw/vm-ha-status-v1",
+        "guard_boot_id": owner.boot_id,
+        "data_plane_mode": "active",
+        "node_id": owner.local_node_id,
+        "allocation_id": owner.cloud.allocation_id,
+        "generation_id": owner.local_generation_id,
+        "digests": owner.local_digests.to_dict(),
+    }
+    status = {
+        **guard,
+        "state": state,
+        "reasons": ["native-path-recovery"],
+        "cluster_id": owner.cluster_id,
+        "observed_owner_node_id": owner.local_node_id,
+        "ownership_epoch": owner.cloud.ownership_epoch,
+        "route_runtime_id": owner.route_runtime_id,
+        "controller_ready_boot_id": None,
+        "promotion_ready": False,
+        "apply_convergence": {
+            "boot_id": owner.boot_id, "authority_ready": True, "quiescent": drift != "writer",
+            "coverage": "degraded", "local_runtime": "unknown" if drift == "runtime" else "ready",
+        },
+    }
+    if drift == "node":
+        status["node_id"] = owner.peer_node_id
+    if drift == "receipt":
+        status["route_runtime_id"] = "different"
+    if drift == "reason":
+        status["reasons"] = ["repair-health-verification-active"]
+    if drift == "guard":
+        guard["data_plane_mode"] = "passive"
+    if drift == "generation":
+        guard["generation_id"] = "f" * 64
+    if drift == "epoch":
+        status["ownership_epoch"] = "another"
+    boot = tmp_path / "boot"
+    boot.write_text("new" if drift == "boot" else owner.boot_id)
+    path = tmp_path / "status.json"
+    path.write_text(json.dumps(status))
+    (tmp_path / "guard.json").write_text(json.dumps(guard))
+    monkeypatch.setattr(routing_guard, "BOOT_ID_PATH", boot)
+    monkeypatch.setattr(routing_guard, "VM_HA_STATUS_PATH", path)
+    cfg = {"vm_ha": {"enabled": True}}
+    with pytest.raises(routing_guard.VMHAWriterNotReady):
+        routing_guard.require_vm_ha_current_boot_ready(cfg, status_path=path, boot_id_path=boot)
+    if drift:
+        with pytest.raises(routing_guard.VMHAWriterNotReady):
+            routing_guard._renewal_mode(cfg, owner)
+    else:
+        assert routing_guard._renewal_mode(cfg, owner) == "active"
+        with pytest.raises(routing_guard.VMHAWriterNotReady):
+            routing_guard.require_vm_ha_route_maintenance_ready(
+                cfg, status_path=path, boot_id_path=boot
+            )
+
+
+@pytest.mark.parametrize("persistent", [False, True])
+def test_renewal_during_native_path_check_gets_one_cleanup(policy, persistent):
+    from types import SimpleNamespace
+
+    from nebius_vpngw.agent.main import VMHAControllerRuntime
+
+    harness = _OwnerRefreshHarness(policy, failures=0)
+    owner, harness.checkpoint = _settled_owner(policy)
+    lost = replace(owner, readiness=replace(owner.readiness, static_ready=False))
+    dirty = replace(lost, readiness=replace(lost.readiness, routing_hygiene_ready=False))
+    harness.snapshot = lost
+    calls = []
+
+    def probe():
+        calls.append("probe")
+        harness.snapshot = dirty
+        return True
+
+    def cleanup(*args):
+        calls.append("cleanup")
+        harness.snapshot = dirty if persistent else lost
+        return True
+
+    runtime = SimpleNamespace(
+        controller=harness.runtime,
+        tunnel_runtime=SimpleNamespace(before_owner_repair=probe),
+        cleanup_dhcp_route=cleanup,
+    )
+    harness.runtime.decision_preflights = (
+        lambda *args: VMHAControllerRuntime._before_local_repair(runtime, *args),
+        lambda *args: VMHAControllerRuntime._before_routing_fence(runtime, *args),
+    )
+    actions = []
+    harness.runtime.effects = SimpleNamespace(apply=actions.append)
+    result = harness.runtime.step()
+    assert calls == ["probe", "cleanup"]
+    assert result.forwarding_enabled is not persistent
+    assert [a.kind for a in actions] == ([ActionKind.DISABLE_ACTIVE] if persistent else [])
+
+
+@pytest.mark.parametrize("after", ["clean", "persistent", "lost-owner", "busy"])
+def test_dhcp_cleanup_rechecks_the_entire_owner_before_avoiding_a_fence(policy, after):
+    from types import SimpleNamespace
+
+    from nebius_vpngw.agent.main import VMHAControllerRuntime
+
+    harness = _OwnerRefreshHarness(policy, failures=0)
+    healthy, harness.checkpoint = _settled_owner(policy)
+    dirty = replace(healthy, readiness=replace(healthy.readiness, routing_hygiene_ready=False))
+    harness.snapshot = dirty
+    attempts = []
+
+    def cleanup(owner):
+        assert owner is dirty
+        attempts.append(owner.data_plane_mode.value)
+        if after == "clean":
+            harness.snapshot = healthy
+        elif after == "lost-owner":
+            harness.snapshot = replace(healthy, cloud=replace(healthy.cloud, authoritative=False))
+        return after != "busy"
+
+    runtime = SimpleNamespace(controller=harness.runtime, cleanup_dhcp_route=cleanup)
+    harness.runtime.decision_preflights = (
+        lambda *args: VMHAControllerRuntime._before_routing_fence(runtime, *args),
+    )
+    actions = []
+    harness.runtime.effects = SimpleNamespace(apply=actions.append)
+    result = harness.runtime.step()
+    assert attempts == ["active"]
+    assert result.forwarding_enabled is (after == "clean")
+    assert [a.kind for a in actions] == ([] if after == "clean" else [ActionKind.DISABLE_ACTIVE])
+
+
+@pytest.mark.parametrize(
+    "defect",
+    ["none", "guard", "protection", "inhibition", "apply", "attachment", "owner", "pending"],
+)
+def test_only_exact_idle_fenced_passive_can_request_renewal_cleanup(policy, defect):
+    from types import SimpleNamespace
+
+    from nebius_vpngw.agent.main import VMHAControllerRuntime
+
+    base = _snapshot()
+    snapshot = replace(
+        base,
+        guard_boot_id="old" if defect == "guard" else base.boot_id,
+        apply_locked=defect == "apply",
+        transfer_inhibited=defect == "inhibition",
+        readiness=replace(
+            base.readiness, routing_hygiene_ready=False, protection_ready=defect != "protection"
+        ),
+        cloud=replace(
+            base.cloud,
+            former_attachment_exact=True,
+            candidate_attachment_absent=defect != "attachment",
+            authoritative=defect != "owner",
+        ),
+    )
+    checkpoint = ControllerCheckpoint()
+    if defect == "pending":
+        owner, previous = _settled_owner(policy)
+        checkpoint = policy.decide(_bgp_route_change(owner), previous).checkpoint
+        assert checkpoint.pending_action is not None
+    decision = policy.decide(snapshot, checkpoint)
+    calls = []
+    runtime = SimpleNamespace(cleanup_dhcp_route=calls.append)
+    VMHAControllerRuntime._before_routing_fence(runtime, snapshot, checkpoint, decision)
+    assert calls == ([snapshot] if defect == "none" else [])
+
+
 def test_failed_owner_route_refresh_is_contained_and_retried_with_backoff(
     policy: VMHAController,
 ) -> None:

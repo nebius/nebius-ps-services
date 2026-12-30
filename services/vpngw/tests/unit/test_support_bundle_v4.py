@@ -325,16 +325,68 @@ def test_comment_only_source_change_is_visible(tmp_path, monkeypatch):
     assert code == 1
 
 
-def test_unsupported_snapshot_is_omitted_with_explicit_partial_evidence(tmp_path, monkeypatch):
+@pytest.mark.parametrize("defect", ["utf16", "start_mark", "end_mark", "empty", "outside"])
+def test_unsupported_snapshot_is_omitted_with_explicit_partial_evidence(
+    tmp_path, monkeypatch, defect
+):
     path, original = config_file(tmp_path, monkeypatch)
-    path.write_bytes(original.decode().encode("utf-16"))
-    output, code = collector.collect(path, output=tmp_path / "unsupported.zip", runner=runner)
+    # The ordinary mapping retains only the last PSK. Diagnostics can still
+    # contain the first value without a credential-name prefix.
+    original = original.replace(
+        b"psk: synthetic-nested-psk", b"psk: synthetic-nested-psk\n        psk: synthetic-new-value"
+    )
+    original += (
+        b"seed: &hidden synthetic-aliased-value\n"
+        b"extension: {api_key: *hidden}\n"
+        b"# password=synthetic-comment-value\n"
+    )
+    path.write_bytes(original)
+    if defect == "utf16":
+        path.write_bytes(original.decode().encode("utf-16"))
+    else:
+        scan = yaml.scan
+
+        def damaged_scan(text, **kwargs):
+            for token in scan(text, **kwargs):
+                if isinstance(token, yaml.tokens.ScalarToken) and token.value == "all-values":
+                    if defect == "empty":
+                        token.end_mark = token.start_mark
+                    elif defect == "outside":
+                        token.end_mark.index = len(text) + 1
+                    else:
+                        setattr(token, defect, None)
+                yield token
+
+        monkeypatch.setattr(yaml, "scan", damaged_scan)
+    def diagnostic(request, timeout):
+        records, outcome = runner(request, timeout)
+        if request["action"] == "status":
+            records[0]["text"]["stdout"]["content"] += (
+                "context synthetic-aliased-value synthetic-comment-value synthetic-new-value\n"
+            )
+        return records, outcome
+
+    output, code = collector.collect(path, output=tmp_path / "unsupported.zip", runner=diagnostic)
     with zipfile.ZipFile(output) as archive:
         manifest = json.loads(archive.read("manifest.json"))
         row = next(r for r in manifest["probes"] if r["file"].endswith(".yaml"))
         assert row["outcome"] == "invalid-data"
         assert row["file"] not in archive.namelist()
+        assert b"context" in archive.read("operator/status.txt")
+        for name in archive.namelist():
+            data = archive.read(name)
+            for value in (b"nested-psk", b"aliased-value", b"comment-value", b"new-value"):
+                assert b"synthetic-" + value not in data
     assert code == 1
+
+
+def test_unbounded_credential_inventory_stops_before_diagnostic_collection(tmp_path, monkeypatch):
+    path, original = config_file(tmp_path, monkeypatch)
+    path.write_bytes(original + b"loop: &loop [*loop]\n")
+    target = tmp_path / "unsafe.zip"
+    with pytest.raises(ValueError, match="structure limit"):
+        collector.collect(path, output=target, runner=lambda *_: pytest.fail("unsafe collection"))
+    assert not target.exists()
 
 
 @pytest.mark.parametrize("value", ["null", "42", "wrong-type"])

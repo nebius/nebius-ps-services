@@ -2,6 +2,7 @@ from copy import deepcopy
 from types import SimpleNamespace as NS
 
 import pytest
+from tests.sdk_boundary import cloud_client
 from tests.unit.test_ordinary_route_plan import world  # noqa: F401
 from tests.unit.test_ordinary_route_runtime import bound
 
@@ -108,7 +109,7 @@ def scenario(request, tmp_path, monkeypatch):
         cp,
         runtime_enabled=variant != "retire",
     )
-    manager = NS(_get_client=lambda: object())
+    manager = NS(_get_client=cloud_client)
     discovery = Discovery(
         manager, NS(), {}, route_journal, NS(_gateway_subnet_name=lambda local: "gateway-subnet")
     )
@@ -117,7 +118,13 @@ def scenario(request, tmp_path, monkeypatch):
 
         historical = plan()
         historical["infrastructure"] = value["infrastructure"]
-        execute(object(), route_journal, historical, approval="d" * 64, observe=current_observation)
+        execute(
+            cloud_client(),
+            route_journal,
+            historical,
+            approval="d" * 64,
+            observe=current_observation,
+        )
     selected = plan(learned=learned)
     selected["infrastructure"] = value["infrastructure"]
     routes = PreparedRoutes(

@@ -8,6 +8,7 @@ import time
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import yaml
 
@@ -363,6 +364,23 @@ def main() -> None:
     if command == "health":
         print(effects.verify(policy, selector.state["selected"].get("site")).value)
         return
+    if command in {"start-failback", "step-operation"}:
+        # Let the peer change its advertisements between real controller passes.
+        # Observe the native reload command without replacing its effects.
+        if command == "start-failback":
+            selector.request("failback", sys.argv[3], authority, time.time())
+        with patch.object(effects, "run", wraps=effects.run) as commands:
+            selector.tick(authority, time.time())
+        print(
+            json.dumps(
+                {
+                    "operation": selector.state["operation"],
+                    "selected": selector.state["selected"],
+                    "reloads": sum(c.args[0] == ("vtysh", "-b") for c in commands.call_args_list),
+                }
+            )
+        )
+        return
     if command == "tick":
         selector.tick(authority, time.time())
         print(json.dumps(selector.state["selected"]))
@@ -467,15 +485,17 @@ def activate_retained_static(cfg, config_path, state_dir, *, checkpoint):
 
     before = (state_dir / "tunnel-selection.json").read_bytes()
     vm = cfg["vm_ha"]
-    ports = build_runtime_ports(
-        vm,
-        state_dir=state_dir,
-        replay_store=MemoryReplayStore(),
-        sdk_factory=lambda **kw: FakeSDK(),
-        credential_bundle_factory=lambda *a: FakeCredentialBundle(),
-        route_backend_factory=lambda sdk: FakeRouteBackend(),
-        candidate_preparer=lambda: agent._prepare_vm_ha_static_tunnels(config_path),
-    )
+    with patch(
+        "nebius_vpngw.nebius.sdk.build_credentials_file_sdk", side_effect=lambda **kw: FakeSDK()
+    ):
+        ports = build_runtime_ports(
+            vm,
+            state_dir=state_dir,
+            replay_store=MemoryReplayStore(),
+            credential_bundle_factory=lambda *a: FakeCredentialBundle(),
+            route_backend_factory=lambda _services: FakeRouteBackend(),
+            candidate_preparer=lambda: agent._prepare_vm_ha_static_tunnels(config_path),
+        )
     ports.cloud.observe = lambda: replace(
         _owned_cloud(),
         observed_owner_node_id="node-a",

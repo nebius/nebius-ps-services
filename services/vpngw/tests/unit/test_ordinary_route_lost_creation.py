@@ -14,6 +14,8 @@ from types import SimpleNamespace as NS
 
 import pytest
 from nebius.api.nebius.vpc import v1 as vpc
+from tests import observed
+from tests.sdk_boundary import cloud_client
 from tests.unit.test_ordinary_route_plan import world  # noqa: F401
 from tests.unit.test_ordinary_route_runtime import bound
 
@@ -23,6 +25,9 @@ from nebius_vpngw.apply_approval import digest
 from nebius_vpngw.deploy import ordinary_route_execute
 from nebius_vpngw.deploy.ordinary_route_execute import _lost_creation, execute
 from nebius_vpngw.deploy.replacement_cloud import CloudOperationRejected
+from nebius_vpngw.nebius.errors import NebiusOperationTimeout
+from nebius_vpngw.nebius.identities import CloudOperationIdError
+from nebius_vpngw.nebius.prepared import PreparedRequest
 
 APPROVAL = "a" * 64
 ALREADY_EXISTS = {"kind": "request", "code": "ALREADY_EXISTS"}
@@ -33,7 +38,7 @@ def _lose_reply(state, journal, approved, observe) -> None:
     state.lost = True
     state.replay_conflict = True
     with pytest.raises(TimeoutError):
-        execute(object(), journal, approved, approval=APPROVAL, observe=observe)
+        execute(cloud_client(), journal, approved, approval=APPROVAL, observe=observe)
     (record,) = journal.transaction()["operations"].values()
     assert record["status"] == "intent" and record["submission_count"] == 1
     assert len(state.routes) == 1
@@ -44,7 +49,7 @@ def _reject_replay(monkeypatch, journal, approved, observe) -> None:
     with monkeypatch.context() as patch:
         patch.setattr(ordinary_route_execute, "recover_lost_creations", lambda *args: None)
         with pytest.raises(CloudOperationRejected):
-            execute(object(), journal, approved, approval=APPROVAL, observe=observe)
+            execute(cloud_client(), journal, approved, approval=APPROVAL, observe=observe)
     (record,) = journal.transaction()["operations"].values()
     assert record["status"] == "rejected"
     assert record["failure"] == ALREADY_EXISTS
@@ -100,7 +105,7 @@ def test_a_lost_creation_settles_from_its_platform_record_without_replay(world):
         marks.append(len(state.effects))
         return observe()
 
-    execute(object(), journal, approved, approval=APPROVAL, observe=counted)
+    execute(cloud_client(), journal, approved, approval=APPROVAL, observe=counted)
 
     _assert_recovered(state, journal)
     (record,) = journal.transaction()["operations"].values()
@@ -110,17 +115,59 @@ def test_a_lost_creation_settles_from_its_platform_record_without_replay(world):
     assert marks == [1]
 
 
+@pytest.mark.parametrize("proof", [None, "another-key"])
+@pytest.mark.parametrize("invisible", [True, False])
+def test_unproven_dispatch_requires_original_route_evidence(
+    world,  # noqa: F811
+    monkeypatch,
+    proof,
+    invisible,
+):
+    state, journal, _policy, plan, observe = world
+    approved = plan()
+    _lose_reply(state, journal, approved, observe)
+    with journal:
+        (record,) = journal.state["transaction"]["operations"].values()
+        if proof is None:
+            record.pop("dispatch_key", None)
+        else:
+            record["dispatch_key"] = proof
+        journal.save()
+    before = journal.transaction()
+    # Model the pre-upgrade SDK using a different key. A replay with the
+    # journal key would consequently be a distinct provider submission.
+    (original,) = state.operations.values()
+    state.operations = {"other-wire-key": original}
+    with monkeypatch.context() as patch:
+        if not invisible:
+            _edit_listing(patch, lambda rows: [])
+
+        def incomplete():
+            current = observe()
+            if invisible:
+                current["routes"]["table"] = ()
+            return current
+
+        with pytest.raises(RuntimeError, match="original submission"):
+            execute(cloud_client(), journal, approved, approval=APPROVAL, observe=incomplete)
+    assert journal.transaction() == before
+    assert len(state.effects) == 1
+
+    execute(cloud_client(), journal, approved, approval=APPROVAL, observe=observe)
+    _assert_recovered(state, journal)
+
+
 def test_an_already_exists_rejection_of_a_replayed_creation_recovers(world, monkeypatch):  # noqa: F811
     state, journal, _policy, plan, observe = world
     approved = plan()
     _lose_reply(state, journal, approved, observe)
     _reject_replay(monkeypatch, journal, approved, observe)
 
-    execute(object(), journal, approved, approval=APPROVAL, observe=observe)
+    execute(cloud_client(), journal, approved, approval=APPROVAL, observe=observe)
 
     _assert_recovered(state, journal)
     before = journal.path.read_bytes()
-    execute(object(), journal, approved, approval=APPROVAL, observe=observe)
+    execute(cloud_client(), journal, approved, approval=APPROVAL, observe=observe)
     assert journal.path.read_bytes() == before
 
 
@@ -188,7 +235,7 @@ def test_a_rejection_stays_terminal_without_the_exact_creation_record(
     _edit_listing(monkeypatch, edit)
 
     with pytest.raises(CloudOperationRejected):
-        execute(object(), journal, approved, approval=APPROVAL, observe=observe)
+        execute(cloud_client(), journal, approved, approval=APPROVAL, observe=observe)
 
     assert journal.transaction() == before
     assert len(state.effects) == 1
@@ -203,7 +250,7 @@ def test_a_rejection_stays_terminal_when_its_route_is_gone(world, monkeypatch): 
     state.routes.clear()
 
     with pytest.raises(CloudOperationRejected):
-        execute(object(), journal, approved, approval=APPROVAL, observe=observe)
+        execute(cloud_client(), journal, approved, approval=APPROVAL, observe=observe)
 
     assert journal.transaction() == before
     assert state.listed == []
@@ -221,7 +268,7 @@ def test_a_creation_still_running_is_neither_replayed_nor_settled(world, monkeyp
 
     _edit_listing(monkeypatch, running)
     with pytest.raises(RuntimeError, match="still settling"):
-        execute(object(), journal, approved, approval=APPROVAL, observe=observe)
+        execute(cloud_client(), journal, approved, approval=APPROVAL, observe=observe)
 
     assert journal.transaction() == before
     assert len(state.effects) == 1
@@ -271,7 +318,7 @@ def _runtime(request, tmp_path, monkeypatch, learned):
             return {**observe(), "policy": policy, "active_tables": ("table",)}
 
         def learned(self, _policy):
-            return {"peer": learned}
+            return {"peer": tuple(learned)}
 
         def encrypted(self, selected):
             pass
@@ -284,13 +331,80 @@ def _runtime(request, tmp_path, monkeypatch, learned):
         config_path=config,
         binding_path=path,
         root=root,
-        sdk_factory=lambda *a, **kw: NS(client=object(), close=lambda: None),
+        client_factory=lambda credentials: cloud_client(),
         discovery_factory=Discovery,
     )
     return cloud, runtime, owner.journal(value), marks
 
 
 LEARNED = ("192.168.1.0/24", "192.168.2.0/24", "192.168.3.0/24")
+
+
+def test_relearning_after_withdrawal_creates_a_new_route_once(request, tmp_path, monkeypatch):
+    learned = [LEARNED[0]]
+    cloud, runtime, journal, _ = _runtime(request, tmp_path, monkeypatch, learned)
+    assert runtime.step()["cloud_routes"] == "verified"
+    original = journal.transaction()
+    learned.clear()
+    for _ in range(3):
+        runtime.step()
+    assert not cloud.routes and not journal.inventory()
+
+    # The same agent, boot, prefix and route table produce the same request.
+    learned.append(LEARNED[0])
+    assert runtime.step()["cloud_routes"] == "verified"
+    restored = journal.transaction()
+    ((old_key, old),) = original["operations"].items()
+    ((new_key, new),) = restored["operations"].items()
+    assert old["request_sha256"] == new["request_sha256"]
+    assert old_key != new_key
+    assert old["cloud_operation_id"] != new["cloud_operation_id"]
+    assert old["resource_id"] != new["resource_id"]
+    assert set(journal.inventory()) == set(cloud.routes) == {new["resource_id"]}
+    assert runtime.step()["cloud_routes"] == "verified"
+    assert len(cloud.effects) == 3
+    runtime.close()
+
+
+def test_cold_restart_reuses_the_pending_create_key(request, tmp_path, monkeypatch):
+    from nebius_vpngw.agent.ordinary_cloud_routes import OrdinaryCloudRoutes
+
+    cloud, runtime, journal, _ = _runtime(request, tmp_path, monkeypatch, LEARNED[:1])
+    client = vpc.RouteServiceClient
+    keys = []
+
+    def service(sdk):
+        routes = client(sdk)
+        create = routes.create
+
+        def submit(request, **options):
+            keys.append(dict(options["metadata"])["x-idempotency-key"])
+            if len(keys) == 1:
+                raise TimeoutError("disconnected before dispatch")
+            return create(request, **options)
+
+        routes.create = submit
+        return routes
+
+    monkeypatch.setattr(vpc, "RouteServiceClient", service)
+    with pytest.raises(NebiusOperationTimeout):
+        runtime.step()
+    pending = journal.transaction()
+    assert list(pending["operations"]) == keys and not cloud.effects
+    runtime.close()
+
+    restarted = OrdinaryCloudRoutes(
+        config_path=runtime.config_path,
+        binding_path=runtime.binding_path,
+        root=runtime.root,
+        client_factory=runtime.client_factory,
+        discovery_factory=runtime.discovery_factory,
+    )
+    assert restarted.step()["cloud_routes"] == "verified"
+    assert keys == [keys[0], keys[0]]
+    assert journal.transaction()["approval"] == pending["approval"]
+    assert len(cloud.effects) == 1
+    restarted.close()
 
 
 def test_an_agent_tick_spends_one_discovery_pass_per_route_change(request, tmp_path, monkeypatch):
@@ -311,7 +425,7 @@ def test_an_observation_admits_a_request_only_if_none_was_sent_since(
     from nebius_vpngw.agent import ordinary_cloud_routes as module
 
     _cloud, runtime, _journal, marks = _runtime(request, tmp_path, monkeypatch, LEARNED)
-    create = vpc.CreateRouteRequest()
+    create = PreparedRequest(vpc.CreateRouteRequest())
 
     def executor(_sdk, journal, plan, *, approval, observe, admit_request):
         with journal:
@@ -376,13 +490,13 @@ def test_discovery_reads_the_gateway_compute_once_per_pass(monkeypatch):
 
     def get(request, **kwargs):
         reads.append(request.id)
-        return NS(wait=lambda: NS(metadata=NS(id=request.id, name="gateway-0")))
+        return NS(wait=lambda: observed.instance_message(id=request.id, name="gateway-0"))
 
     monkeypatch.setattr(compute, "InstanceServiceClient", lambda sdk: NS(get=get))
-    manager = _BoundManager(object(), bound())
+    manager = _BoundManager(cloud_client(), bound())
 
     assert manager.inspect_ordinary_targets(["gateway-0"]) == {"gateway-0": ("compute", "")}
-    assert manager.get_ha_instance("compute").metadata.id == "compute"
+    assert manager.get_ha_instance("compute").id == "compute"
     assert reads == ["compute"]
     # The inspected read is used once; any other read is fresh.
     manager.get_ha_instance("compute")
@@ -398,6 +512,8 @@ def test_a_runtime_route_change_in_progress_refuses_workstation_planning_typed()
     from nebius_vpngw.deploy.recovery import CAUSES, RuntimeRoutesPending
 
     class Untouched:
+        project_id = "project"
+
         def __getattr__(self, name):
             raise AssertionError("planning read " + name)
 
@@ -410,7 +526,7 @@ def test_a_runtime_route_change_in_progress_refuses_workstation_planning_typed()
     with pytest.raises(RuntimeRoutesPending) as raised:
         prepare(
             Untouched(),
-            NS(vm_ha=None),
+            NS(vm_ha=None, gateway_group=NS(name="gateway")),
             {},
             ssh_policy=None,
             runtime_changes=False,
@@ -419,3 +535,21 @@ def test_a_runtime_route_change_in_progress_refuses_workstation_planning_typed()
 
     assert first_failure(raised.value) == Failure("planning", "runtime-routes-pending")
     assert "runtime-routes-pending" in CAUSES
+
+
+def test_lost_route_creation_refuses_a_malformed_listed_operation_id(world, monkeypatch) -> None:  # noqa: F811
+    state, journal, _, plan, observe = world
+    approved = plan()
+    _lose_reply(state, journal, approved, observe)
+
+    def bad_id(rows):
+        rows[0].__pb2_message__.id = "operation\nmalformed"
+        return rows
+
+    _edit_listing(monkeypatch, bad_id)
+    with pytest.raises(CloudOperationIdError):
+        execute(cloud_client(), journal, approved, approval=APPROVAL, observe=observe)
+
+    (record,) = journal.transaction()["operations"].values()
+    assert record["status"] != "settled"
+    assert "operation\nmalformed" not in str(journal.inventory())

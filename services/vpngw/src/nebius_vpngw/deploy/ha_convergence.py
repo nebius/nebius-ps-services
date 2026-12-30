@@ -14,6 +14,7 @@ from typing import Any
 
 import click
 
+from ..nebius.errors import FailureKind, has_failure
 from .apply_command import ReplanReady
 from .apply_plan import Evidence, Outcome, Result
 from .ha_composite import ResultReady
@@ -1085,9 +1086,10 @@ def converge(
             else (),
         )
     except api.typer.Exit as error:
-        if api._vm_ha_error_chain_has_sdk_code(
-            error, "UNAUTHENTICATED"
-        ) or api.error_chain_has_cli_authentication_failure(error):
+        if (
+            has_failure(error, FailureKind.AUTHENTICATION)
+            or api.error_chain_has_cli_authentication_failure(error)
+        ):
             reason = "authentication-or-provider-unavailable"
             next_action = "restore authentication and rerun apply"
         else:
