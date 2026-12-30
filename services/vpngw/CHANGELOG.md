@@ -11,6 +11,8 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+## [nebius-vpngw-v0.9.5] - 2026-12-30
+
 ### Fixed
 
 - Omit the operator YAML from a support bundle and report partial evidence
