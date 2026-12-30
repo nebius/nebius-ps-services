@@ -135,6 +135,14 @@ class ApprovalMismatch(DiagnosticFailure):
     first = Failure("approval", "approval-mismatch")
 
 
+class GatewayReachabilityTimeout(DiagnosticFailure):
+    first = Failure("wait-compute", "gateway-reachability-timeout")
+
+
+class GatewayBootstrapTimeout(DiagnosticFailure):
+    first = Failure("wait-bootstrap", "gateway-bootstrap-timeout")
+
+
 class PairResumeConflict(DiagnosticFailure):
     first = Failure("pair-admission", "pair-resume-conflict")
 
@@ -1161,6 +1169,16 @@ CAUSES = {
         "A configured gateway's attached boot disk is unavailable.",
         "Restore authoritative access to the exact attached disk and verify its identity, then retry.",
         "Repair requires verified retained VMs and disks.",
+    ),
+    "gateway-reachability-timeout": (
+        "Timed out waiting for authenticated SSH access to all gateway VMs.",
+        "Check the configured management addresses, network reachability and pinned SSH identities before retrying apply.",
+        "Repair requires verified SSH access to the retained VMs.",
+    ),
+    "gateway-bootstrap-timeout": (
+        "At least one gateway VM did not become ready for configuration before the bootstrap timeout.",
+        "Check SSH access, cloud-init and kernel reboot status. Use apply --dry-run to review the current recovery plan.",
+        "A timeout alone does not authorize standby replacement. Verify the current plan and retained VM identities.",
     ),
     "gateway-targets-incomplete": (
         "Provisioning returned an incomplete gateway target set.",

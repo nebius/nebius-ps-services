@@ -2579,11 +2579,14 @@ def test_ha_to_non_ha_destructive_abort_happens_before_teardown(
     assert teardown == []
 
 
-@pytest.mark.parametrize("identity_failure", [False, True])
+@pytest.mark.parametrize(
+    "scenario",
+    ["ready", "identity", "gateway-bootstrap-timeout", "gateway-reachability-timeout"],
+)
 def test_apply_waits_for_readiness_but_not_identity_failure(
     ordinary_deployment_boundary,
     tmp_path: Path,
-    identity_failure: bool,
+    scenario: str,
 ) -> None:
     config_path = tmp_path / "static.config.yaml"
     config_path.write_text("version: 1\n", encoding="utf-8")
@@ -2653,11 +2656,13 @@ def test_apply_waits_for_readiness_but_not_identity_failure(
 
         def wait_for_vm_network(self, vm_name, vm_ip, timeout=180, *, username="ubuntu") -> bool:
             assert username == "operator"
-            return True
+            return scenario != "gateway-reachability-timeout"
 
         def check_vm_health(self, vm_name, vm_ip, *, username="ubuntu") -> dict[str, object]:
             assert username == "operator"
-            if identity_failure:
+            if scenario == "gateway-bootstrap-timeout":
+                return pending_health
+            if scenario == "identity":
                 raise RuntimeError("SSH host identity verification failed for fixture")
             return health_results.pop(0)
 
@@ -2679,7 +2684,11 @@ def test_apply_waits_for_readiness_but_not_identity_failure(
     ):
         result = CliRunner().invoke(app, ["apply", "--local-config-file", str(config_path)])
 
-    if identity_failure:
+    if scenario.endswith("-timeout"):
+        assert result.exit_code == 1
+        assert f"({scenario})" in result.stdout
+        assert pushed_targets == []
+    elif scenario == "identity":
         assert result.exit_code == 1
         assert isinstance(result.exception, SystemExit)
         assert pushed_targets == []

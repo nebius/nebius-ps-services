@@ -5402,6 +5402,58 @@ def test_vm_ha_interruption_returns_130_with_stable_json(
 
 
 @pytest.mark.usefixtures("ha_apply_admission")
+@pytest.mark.parametrize(
+    ("cause", "phase", "reason"),
+    [
+        (cli_module.GatewayBootstrapTimeout, "wait-bootstrap", "gateway-bootstrap-timeout"),
+        (cli_module.GatewayReachabilityTimeout, "wait-compute", "gateway-reachability-timeout"),
+    ],
+)
+def test_ha_apply_reports_readiness_timeout_without_granting_replacement(
+    monkeypatch, tmp_path, cause, phase, reason
+):
+    config = tmp_path / "gateway.vm-ha.config.yaml"
+    config.write_text("version: 1\n", encoding="utf-8")
+    report = _VMHAApplyPlanReport(
+        kind="apply-convergence",
+        digest="d" * 64,
+        engine_digest="e" * 64,
+        effects=("reconcile-managed-routes-through-apply-owner",),
+        has_destructive_changes=False,
+        managed_ssh_action=None,
+    )
+
+    def fail(**_kwargs):
+        raise typer.Exit(1) from cause("PRIVATE_PROVIDER_DETAIL")
+
+    monkeypatch.setattr(
+        "nebius_vpngw.deploy.ha_convergence.resolve_conversion",
+        lambda **_kwargs: _VMHAEffectiveConfig(config, ()),
+    )
+    drift = _inspection(
+        _snapshot(
+            overall="BLOCKED",
+            action="repair-route-authority",
+            reasons=("route-next-hop-not-exact",),
+        )
+    )
+    monkeypatch.setattr(cli_module, "_inspect_vm_ha_command_status", lambda *_a, **_k: drift)
+    monkeypatch.setattr(cli_module, "_plan_vm_ha_apply_convergence", lambda *_a, **_k: report)
+    monkeypatch.setattr(cli_module, "_apply_impl", fail)
+    result = CliRunner().invoke(
+        app, ["apply", "-c", str(config), "--approve", report.digest, "--output-format", "json"]
+    )
+    assert result.exit_code == 1
+    payload = json.loads(result.stdout)
+    assert payload["ha"]["outcome"] == "failed"
+    assert "phase-" + phase in payload["ha"]["reasons"]
+    assert "predicate-" + reason in payload["ha"]["reasons"]
+    assert payload["recovery"]["reason_code"] == reason
+    assert "PRIVATE_PROVIDER_DETAIL" not in result.output
+    assert "--replace-failed-vm-ha-passive" not in result.output
+
+
+@pytest.mark.usefixtures("ha_apply_admission")
 @pytest.mark.parametrize("exit_wrapper", (False, True))
 @pytest.mark.parametrize("pending", (False, True))
 @pytest.mark.parametrize("output_format", ("text", "json"))

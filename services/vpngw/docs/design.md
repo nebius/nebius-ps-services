@@ -16567,6 +16567,13 @@ If the HA planner cannot establish pinned SSH trust, preserve its bounded
 guidance. Leave admission blocked. A diagnostic cannot establish identity,
 authorize a key change or grant a repair.
 
+The initial authenticated SSH wait reports `gateway-reachability-timeout`.
+A subsequent failure to reach the configuration gate within the bootstrap
+wait reports `gateway-bootstrap-timeout`. Preserve the failing phase and
+predicate through apply and HA convergence, without copying host output.
+Neither code authorizes replacement. Only the cycle-specific journal
+evidence and a verified plan can establish passive replacement eligibility.
+
 Before a new HA provisioning mutation, compare the live observation with
 the saved checkpoint. If no effect is pending and the existing preparation
 and resume checks cannot explain the difference, stop at `reconcile-compute`

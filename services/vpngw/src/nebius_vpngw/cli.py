@@ -81,7 +81,12 @@ from .deploy.apply_result import ApplyReport
 from .deploy.apply_result import OutputFormat as ApplyOutputFormat
 from .deploy.destroy import DestroyFailure, execute_destroy
 from .deploy.ha_composite import MissingCapability
-from .deploy.recovery import DeploymentPrerequisite, PackagePreparationFailure
+from .deploy.recovery import (
+    DeploymentPrerequisite,
+    GatewayBootstrapTimeout,
+    GatewayReachabilityTimeout,
+    PackagePreparationFailure,
+)
 from .deploy.route_manager import (
     NebiusSDKRouteBackend,
     RouteManagementError,
@@ -12288,7 +12293,7 @@ def _apply_impl(
                     print(
                         "[yellow]Rerun apply after cloud-init and any ESP4/kernel reboot finish.[/yellow]"
                     )
-                    raise typer.Exit(code=1)
+                    raise typer.Exit(code=1) from GatewayBootstrapTimeout()
             _emit_vm_ha_progress(
                 vm_ha_progress_sink,
                 _VMHAProgressPhase.WAIT_BOOTSTRAP,
@@ -12301,7 +12306,7 @@ def _apply_impl(
                 _VMHAProgressState.FAILED,
             )
             print("[yellow]Some VMs did not become reachable within timeout[/yellow]")
-            raise typer.Exit(code=1)
+            raise typer.Exit(code=1) from GatewayReachabilityTimeout()
 
     def _config_target(inst_cfg: t.Any) -> str:
         # Use discovered IP from vm_ips first, then fall back to config

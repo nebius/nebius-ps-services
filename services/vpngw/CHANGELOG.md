@@ -13,6 +13,9 @@ All notable changes to this project are tracked here. This changelog follows
 
 ### Fixed
 
+- Distinguish initial SSH reachability timeouts from later gateway bootstrap
+  timeouts in apply failure reports. Replacement still requires a separate
+  approved plan and evidence that only the standby failed.
 - Report failed HA SSH trust preflight in both text and JSON recovery guidance.
 - Keep IPsec and BGP running during fresh HA standby provisioning when the
   underlay setup service has finished and has no pending work. Stop it under

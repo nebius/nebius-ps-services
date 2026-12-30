@@ -2644,6 +2644,11 @@ members again and rebuilds the immutable SSH policy before the first staging
 connection, so product-owned Compute revision changes do not invalidate the
 pre-mutation evidence closure.
 
+If `apply` reports `gateway-reachability-timeout`, check authenticated SSH
+access to each gateway. For `gateway-bootstrap-timeout`, check current SSH
+access, cloud-init status and any pending kernel reboot. Use `apply --dry-run`
+with the same configuration to review recovery before retrying.
+
 An interrupted `provisioning` checkpoint does not by itself classify the
 passive as failed. The passive-replacement approval appears only after the
 current migration cycle records a completed bootstrap timeout in which the
