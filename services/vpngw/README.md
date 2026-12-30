@@ -6697,11 +6697,16 @@ This is the **primary defense** against DHCP-added broad APIPA routes.
 - Independent of agent lifecycle
 - Provides continuous enforcement between agent operations
 
-When a DHCP renewal restores the broad route, the VM-HA controller can request
-one immediate cleanup from the routing guard. This requires an idle, authorized
-owner or fenced standby and an exact match to the physical interface's DHCP
-lease. The guard removes only that route. The controller then checks ownership,
-fencing and routing again. Status and heartbeat observations never run cleanup.
+When DHCP restores the broad route, the VM-HA controller checks for it after
+any tunnel probe. The routing guard has two seconds to acquire the writer
+locks, check forwarding on a standby and remove only an exact match for the
+physical interface's DHCP lease.
+During remote path recovery the current owner must still prove its local
+attachment, route receipt and current boot guard. A fenced standby needs
+proof of peer ownership and disabled forwarding. The controller then checks
+all safety conditions again. If a lock stays busy or the route cannot be
+verified, the normal fencing rules apply. Status and heartbeat observations
+never run cleanup.
 
 If status reports `routing-hygiene-not-ready`, allow the next five-minute
 maintenance cycle and rerun status. If the condition persists, redeploy through

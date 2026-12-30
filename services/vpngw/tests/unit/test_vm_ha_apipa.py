@@ -124,6 +124,122 @@ def test_native_dhcp_renewal_with_exact_peer_paths_is_safe(evidence):
     assert evidence["calls"][-1][-4:] == ("get", PEER.peer, "from", PEER.source)
 
 
+@pytest.mark.parametrize("timeout_on", [1, 2])
+def test_passive_renewal_bounds_both_forwarding_reads(tmp_path, monkeypatch, evidence, timeout_on):
+    import subprocess
+    from functools import partial
+
+    from nebius_vpngw import ha_repair
+    from nebius_vpngw.agent import local_commands, routing_guard
+
+    fcntl = pytest.importorskip("fcntl")
+    (tmp_path / "mtls").mkdir(mode=0o700)
+    (tmp_path / "guard.json").write_text(
+        json.dumps({"guard_boot_id": "current", "data_plane_mode": "passive"})
+    )
+    boot = tmp_path / "boot"
+    boot.write_text("current")
+    status = tmp_path / "status.json"
+    monkeypatch.setattr(routing_guard, "VM_HA_STATUS_PATH", status)
+    monkeypatch.setattr(
+        routing_guard, "_vm_ha_route_maintenance_mode",
+        partial(routing_guard._vm_ha_route_maintenance_mode, status_path=status, boot_id_path=boot),
+    )
+    monkeypatch.setattr(ha_repair, "Path", lambda path: tmp_path / Path(path).name)
+    monkeypatch.setattr(
+        "nebius_vpngw.agent.main._vm_ha_writer_inhibition_operation_id", lambda **kw: None
+    )
+    checks = []
+
+    def command(argv, **kwargs):
+        assert "del" not in argv
+        if argv[0] == "sysctl":
+            assert "timeout" in kwargs
+            assert 0 < kwargs["timeout"] <= 2.0 - now
+            checks.append(kwargs["timeout"])
+            if len(checks) == timeout_on:
+                raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
+            return CommandResult(0, "0")
+        if "rule" in argv:
+            return CommandResult(0, "0: lookup local")
+        if argv[-1] == "all":
+            return CommandResult(0, "[]")
+        return reader(evidence)(*argv)
+
+    with (tmp_path / "rearm.lock").open("w") as contender:
+        fcntl.flock(contender, fcntl.LOCK_EX)
+        now = 0.0
+
+        def advance(seconds):
+            nonlocal now
+            now += seconds
+            if now >= 0.4:
+                fcntl.flock(contender, fcntl.LOCK_UN)
+
+        clock = SimpleNamespace(monotonic=lambda: now, sleep=advance)
+        for module in (ha_repair, routing_guard, local_commands):
+            monkeypatch.setattr(module, "time", clock)
+        monkeypatch.setattr(local_commands, "_bounded_run", command)
+        monkeypatch.setattr(local_commands, "subprocess", SimpleNamespace(run=command))
+        assert not routing_guard.clean_vm_ha_dhcp_route(
+            {"cluster_id": "gate", "node": {"node_id": "a"}, "generation": {"generation_id": "g"}},
+            snapshot=SimpleNamespace(data_plane_mode=DataPlaneMode.PASSIVE),
+            interface="eth0",
+            config_current=lambda: True,
+        )
+    assert len(checks) == timeout_on
+    assert local_commands.CURRENT.get() is None
+    with ha_repair.writer_locks(tmp_path, deadline=now):
+        pass
+
+
+@pytest.mark.parametrize("release", [True, False])
+def test_renewal_waits_for_rearm_under_the_shared_deadline(tmp_path, monkeypatch, release):
+    from nebius_vpngw import ha_repair
+    from nebius_vpngw.agent import routing_guard
+
+    # Use distinct open file descriptions and real flock, but advance the
+    # lock owner's clock deterministically instead of sleeping in the test.
+    fcntl = pytest.importorskip("fcntl")
+    (tmp_path / "mtls").mkdir(mode=0o700)
+    monkeypatch.setattr(ha_repair, "Path", lambda path: tmp_path / Path(path).name)
+    monkeypatch.setattr(routing_guard, "VM_HA_STATUS_PATH", tmp_path / "status.json")
+    monkeypatch.setattr(routing_guard, "_renewal_mode", lambda cfg, owner: "active")
+    monkeypatch.setattr(
+        "nebius_vpngw.agent.main._vm_ha_writer_inhibition_operation_id", lambda **kw: None
+    )
+    now = 0.0
+    reads = []
+
+    def command(argv, *, timeout, **kwargs):
+        assert 0 < timeout <= 2.0 - now
+        reads.append(argv)
+        return CommandResult(0, "0: lookup local" if "rule" in argv else "[]")
+
+    with (tmp_path / "rearm.lock").open("w") as contender:
+        fcntl.flock(contender, fcntl.LOCK_EX)
+
+        def advance(seconds):
+            nonlocal now
+            now += seconds
+            if release and now >= 0.4:
+                fcntl.flock(contender, fcntl.LOCK_UN)
+
+        clock = SimpleNamespace(monotonic=lambda: now, sleep=advance)
+        monkeypatch.setattr(ha_repair, "time", clock)
+        monkeypatch.setattr(routing_guard, "time", clock)
+        monkeypatch.setattr(routing_guard, "run", command)
+        cleaned = routing_guard.clean_vm_ha_dhcp_route(
+            {"cluster_id": "gate", "node": {"node_id": "a"}, "generation": {"generation_id": "g"}},
+            snapshot=SimpleNamespace(data_plane_mode=DataPlaneMode.ACTIVE),
+            interface="eth0",
+            config_current=lambda: True,
+        )
+    assert cleaned is release
+    assert bool(reads) is release
+    assert 0.4 <= now <= 2.05
+
+
 @pytest.mark.parametrize("mode", ["active", "passive"])
 @pytest.mark.parametrize(
     "case",
@@ -131,6 +247,7 @@ def test_native_dhcp_renewal_with_exact_peer_paths_is_safe(evidence):
         "clean",
         "removed",
         "busy",
+        "handoff",
         "other-writer",
         "stale-guard",
         "changed-guard",
@@ -160,7 +277,9 @@ def test_exact_renewal_cleanup_under_writer_exclusion(monkeypatch, evidence, mod
     @contextmanager
     def writer_locks(state, *, deadline):
         nonlocal held
-        if case == "busy":
+        if case == "busy" or (
+            case == "handoff" and deadline < routing_guard.time.monotonic() + 0.4
+        ):
             raise RuntimeError("busy")
         held = True
         try:
@@ -168,8 +287,9 @@ def test_exact_renewal_cleanup_under_writer_exclusion(monkeypatch, evidence, mod
         finally:
             held = False
 
-    def authority(_cfg):
+    def authority(_cfg, owner):
         assert held
+        assert (owner is snapshot) == (mode == "active")
         checks.append(mode)
         if case == "stale-guard":
             raise RuntimeError("stale")
@@ -216,16 +336,17 @@ def test_exact_renewal_cleanup_under_writer_exclusion(monkeypatch, evidence, mod
         "nebius_vpngw.agent.main._vm_ha_writer_inhibition_operation_id",
         lambda **kw: "busy" if case == "other-writer" else None,
     )
-    monkeypatch.setattr(routing_guard, "_vm_ha_route_maintenance_mode", authority)
+    monkeypatch.setattr(routing_guard, "_renewal_mode", authority)
     monkeypatch.setattr(routing_guard, "run", command)
+    snapshot = SimpleNamespace(data_plane_mode=DataPlaneMode(mode))
     reobserve = routing_guard.clean_vm_ha_dhcp_route(
-        config, mode=mode, interface="eth0", config_current=lambda: case != "changed-manifest"
+        config, snapshot=snapshot, interface="eth0", config_current=lambda: case != "changed-manifest"
     )
     assert not held
-    assert reobserve is (case in {"clean", "removed"})
+    assert reobserve is (case in {"clean", "removed", "handoff"})
     assert [" ".join(args) for args in deletions] == (
         ["ip -4 route del 169.254.0.0/16 table main proto dhcp via 10.0.0.1 dev eth0 src 10.0.0.2 metric 100"]
-        if case in {"clean", "permission", "returned"}
+        if case in {"clean", "handoff", "permission", "returned"}
         else []
     )
 

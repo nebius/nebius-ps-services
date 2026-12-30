@@ -63,11 +63,15 @@ import subprocess
 import time
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack, contextmanager
+from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from .local_commands import run
+from .local_commands import CURRENT, CommandBudget, run
 from .tunnel_iterator import iter_active_tunnels
+
+if TYPE_CHECKING:
+    from .vm_ha_controller import ControllerSnapshot
 
 logger = logging.getLogger(__name__)
 
@@ -327,8 +331,52 @@ def require_vm_ha_route_maintenance_ready(
     )
 
 
+def _renewal_mode(cfg: dict[str, Any], owner: ControllerSnapshot | None) -> str:
+    """Only a verified lease deletion may use a retained path-recovery owner."""
+    if owner is None:
+        return _vm_ha_route_maintenance_mode(cfg)
+    boot_id = BOOT_ID_PATH.read_text(encoding="utf-8").strip()
+    status = json.loads(VM_HA_STATUS_PATH.read_bytes())
+    guard = json.loads(VM_HA_STATUS_PATH.with_name("guard.json").read_bytes())
+    convergence = status.get("apply_convergence")
+    identity = {
+        "node_id": owner.local_node_id,
+        "generation_id": owner.local_generation_id,
+        "digests": owner.local_digests.to_dict(),
+        "allocation_id": owner.cloud.allocation_id,
+    }
+    if not (
+        boot_id == owner.boot_id
+        and vm_ha_controller_retains_forwarding(status, guard, boot_id=boot_id)
+        and guard.get("schema") == status["schema"]
+        and all(status.get(k) == guard.get(k) == v for k, v in identity.items())
+        and status.get("cluster_id") == owner.cluster_id
+        and status.get("ownership_epoch") == owner.cloud.ownership_epoch
+        and status.get("route_runtime_id") == owner.route_runtime_id
+        and isinstance(convergence, dict)
+        and convergence.get("boot_id") == boot_id
+        and convergence.get("authority_ready") is True
+        and convergence.get("quiescent") is True
+    ):
+        raise VMHAWriterNotReady("VM-HA renewal owner changed")
+    if (
+        status.get("state") in {"repairing", "degraded-path"}
+        and status.get("reasons") == ["native-path-recovery"]
+        and convergence.get("local_runtime") == "ready"
+        and convergence.get("coverage") == "degraded"
+    ):
+        # The remote path is down. The controller still retains this exact
+        # owner, but cannot grant readiness for general forwarding writers.
+        return "active"
+    return _vm_ha_route_maintenance_mode(
+        cfg, status_path=VM_HA_STATUS_PATH, boot_id_path=BOOT_ID_PATH
+    )
+
+
 @contextmanager
-def _vm_ha_maintenance(cfg: dict[str, Any], *, deadline: float) -> Iterator[str | None]:
+def _vm_ha_maintenance(
+    cfg: dict[str, Any], *, deadline: float, renewal_owner: ControllerSnapshot | None = None
+) -> Iterator[str | None]:
     """Share writer exclusion and role checks between timer and controller."""
 
     from ..ha_repair import writer_locks
@@ -369,13 +417,13 @@ def _vm_ha_maintenance(cfg: dict[str, Any], *, deadline: float) -> Iterator[str 
         ):
             yield None
             return
-        yield _vm_ha_route_maintenance_mode(cfg)
+        yield _renewal_mode(cfg, renewal_owner)
 
 
 def clean_vm_ha_dhcp_route(
     config: dict[str, Any],
     *,
-    mode: str,
+    snapshot: ControllerSnapshot,
     interface: str,
     config_current: Callable[[], bool],
 ) -> bool:
@@ -384,7 +432,12 @@ def clean_vm_ha_dhcp_route(
     from .vm_ha.apipa import APIPA, dhcp_owned
 
     cfg = {"vm_ha": config}
+    mode = snapshot.data_plane_mode.value
+    owner = snapshot if mode == "active" else None
     deadline = time.monotonic() + 2.0
+    inherited = CURRENT.get()
+    if inherited is not None:
+        deadline = min(deadline, inherited.deadline, inherited.effect_deadline or inherited.deadline)
 
     def execute(*args: str) -> str:
         remaining = deadline - time.monotonic()
@@ -400,8 +453,17 @@ def clean_vm_ha_dhcp_route(
             execute("ip", "-j", "-4", "route", "show", "table", "main", "exact", str(APIPA))
         )
 
+    # Passive admission reads forwarding twice. Bound those subprocesses
+    # under the same deadline as lock handoff and the explicit route work.
+    token = CURRENT.set(
+        CommandBudget(deadline)
+        if inherited is None
+        else replace(inherited, deadline=deadline, effect_deadline=deadline)
+    )
     try:
-        with _vm_ha_maintenance(cfg, deadline=time.monotonic() + 0.1) as authority:
+        # A normal standby recheck may still hold rearm.lock after the
+        # selector yields. Share one bounded allowance with all commands.
+        with _vm_ha_maintenance(cfg, deadline=deadline, renewal_owner=owner) as authority:
             if mode not in {"active", "passive"} or authority != mode or not config_current():
                 return False
             rules = execute("ip", "-4", "rule", "show")
@@ -435,7 +497,7 @@ def clean_vm_ha_dhcp_route(
             )
             if not dhcp_owned(network, route, interface) or broad() != rows:
                 return False
-            if _vm_ha_route_maintenance_mode(cfg) != mode or not config_current():
+            if _renewal_mode(cfg, owner) != mode or not config_current():
                 return False
             execute(
                 "ip",
@@ -472,6 +534,8 @@ def clean_vm_ha_dhcp_route(
         subprocess.TimeoutExpired,
     ):
         return False
+    finally:
+        CURRENT.reset(token)
 
 
 def enforce_periodic_routing_invariants(cfg: dict[str, Any]) -> None:

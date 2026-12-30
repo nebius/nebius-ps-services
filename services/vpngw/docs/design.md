@@ -1149,19 +1149,27 @@ Compile one explicit export decision per enabled BGP neighbor from connection po
 
 **Failure handling:** Missing peer output, malformed JSON, non-established expected sessions, an unexpected live peer, ambiguous ownership, lifecycle or member-local ownership-epoch transition, generation disagreement, forwarding/fencing disagreement, unavailable or inhibited writers, routing-lock failure, or unexpected operations produce `UNKNOWN`, proven `DRIFT`, or fail closed before an effect according to the evidence boundary. Listing reports but never repairs and downgrades mixed-time VM-HA observations and every corresponding gateway role to `UNKNOWN`. Explicit repair proceeds only from proven `DRIFT` under exact stable authority, refuses an absent, incomplete, stale, or concurrently inhibited on-node authority tuple, bypasses the unchanged-config short circuit without uploading configuration, and reports convergence only after every expected peer is re-observed exactly. Passive render, firewall, hygiene, export verification, or active pre-forward verification failure remains fenced and restores `BLOCKED` authority after re-proving deny-all; if that render cannot be proved, FRR is stopped until a required reload-or-restart reconcile succeeds.
 
-**Immediate cleanup of a renewed route.** The controller's decision preflight
-can ask the routing guard to remove a DHCP-restored broad route once before
-committing an owner safety fence or reporting an idle standby unhealthy.
-Keep the timer's lock order and authority checks. Allow 100 ms for lock
-handoff and bound the route commands by a shared two-second deadline. Check
-the installed manifest, guard, writer exclusions and table 220. Match a single
-plain main-table route to networkd's configured DHCPv4 route and address on
-the bound physical interface. Recheck the route and role before deleting by
-prefix, table, protocol, gateway, interface, preferred source and metric.
-Never run the full reconciler, rewrite sysctls or enable forwarding here.
-Only verified absence permits one new snapshot and policy decision. Any
-unresolved safety condition retains the original fencing rules. Snapshot,
-heartbeat and status collection remain observational.
+**Immediate cleanup of a renewed route.** Run the tunnel and routing checks
+in order, each at most once. A tunnel probe can span a DHCP renewal. Use the
+new snapshot after that probe for the routing check. The routing guard shares
+one two-second deadline across lock handoff, both passive forwarding
+checks and route commands. Respect any shorter inherited deadline. Acquire the
+same locks as periodic maintenance and check the installed manifest, current
+boot guard, writer exclusions and table 220. An active owner must prove its
+exact attachment and a current or retained route receipt for this ownership
+incarnation. While the owner is recovering a remote path, require its last
+quiescent controller status to confirm retained forwarding authority, healthy
+local runtime and the same identity, generation, digests, allocation, epoch
+and route runtime. This grants no general writer authority. Keep passive and
+periodic maintenance admission unchanged.
+
+Match one plain main-table route to networkd's configured DHCPv4 route and
+address on the bound physical interface. Recheck the route and role before
+deleting by prefix, table, protocol, gateway, interface, preferred source
+and metric. Never invoke the full reconciler, rewrite sysctls or enable
+forwarding here. Only verified absence permits a new snapshot and complete
+policy decision. Keep all fencing checks on contention, ambiguity or failed
+cleanup. Heartbeat and status observation remain read-only.
 
 **DHCP renewal safety refinement:** The approved #253 scope extends the
 observational exception to BGP-only active owners, warm passive members and

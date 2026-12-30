@@ -2487,6 +2487,14 @@ class VMHAController:
             and replace(retained, operation_id="") == self._route_context(snapshot, checkpoint)
         )
 
+    def owner_routes_confirmed(
+        self, snapshot: ControllerSnapshot, checkpoint: ControllerCheckpoint
+    ) -> bool:
+        """Require an exact live or retained receipt for this ownership incarnation."""
+        return self._routes_current(snapshot, checkpoint) or self._retained_routes_current(
+            snapshot, checkpoint
+        )
+
     def _owner_route_mutation_unfinished(
         self, snapshot: ControllerSnapshot, checkpoint: ControllerCheckpoint
     ) -> bool:
@@ -2553,9 +2561,9 @@ class RecoverableController:
         decision_observer: (
             Callable[[ControllerSnapshot, ControllerCheckpoint, ControllerResult], None] | None
         ) = None,
-        decision_preflight: (
-            Callable[[ControllerSnapshot, ControllerCheckpoint, ControllerResult], bool] | None
-        ) = None,
+        decision_preflights: tuple[
+            Callable[[ControllerSnapshot, ControllerCheckpoint, ControllerResult], bool], ...
+        ] = (),
     ) -> None:
         self.before_observe = before_observe or (lambda _checkpoint: None)
         self.policy = policy
@@ -2565,7 +2573,7 @@ class RecoverableController:
         self.decision_observer = decision_observer or (
             lambda _snapshot, _checkpoint, _decision: None
         )
-        self.decision_preflight = decision_preflight
+        self.decision_preflights = decision_preflights
         self._owner_refresh_retry_at: float | None = None
         self._owner_refresh_backoff = 0.0
         # Last failed in-place refresh, for the agent journal only.
@@ -2579,12 +2587,11 @@ class RecoverableController:
             return self._waiting_for_stop(self.snapshots.observe(), checkpoint)
         snapshot = self.snapshots.observe()
         decision = self.policy.decide(snapshot, checkpoint)
-        if self.decision_preflight is not None and self.decision_preflight(
-            snapshot, checkpoint, decision
-        ):
-            # A subordinate recovery may claim the loss detected by this very
-            # snapshot. Replan once before persisting a competing VM action;
-            # all authority, readiness and fencing checks still run afresh.
+        # A renewal can arrive during a tunnel probe. Give each owner one
+        # turn on the latest evidence, without looping or reusing authority.
+        for preflight in self.decision_preflights:
+            if not preflight(snapshot, checkpoint, decision):
+                continue
             checkpoint = self.checkpoints.load()
             snapshot = self.snapshots.observe()
             decision = self.policy.decide(snapshot, checkpoint)

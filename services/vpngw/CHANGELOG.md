@@ -18,9 +18,11 @@ All notable changes to this project are tracked here. This changelog follows
   Continue masking duplicate and aliased credentials in the other files.
 - Keep completed standby replacement approvals out of later interrupted
   applies. Only the original unfinished replacement can reuse its approval.
-- Let an idle VM-HA controller request immediate removal of a verified DHCP
-  link-local route before acting on a routing fault. Recheck all safety
-  conditions after cleanup, including on Static gateways.
+- Check for a renewed DHCP link-local route even when it arrives during a
+  Static tunnel probe. Allow a brief writer lock handoff and verify the
+  current owner's route receipt before cleanup during path recovery.
+  Bound both standby forwarding checks by the same deadline and recheck
+  all safety conditions before acting on the result.
 - Finish failed-standby replacement against the approved successor VM while
   rechecking security groups on both members. A pending command that cannot
   confirm its previously verified HA runtime now reports the specific block.

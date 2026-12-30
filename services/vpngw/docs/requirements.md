@@ -527,13 +527,18 @@ Prevent unauthorized VM-HA origination and all export of peer-learned routes, ma
 - Passive and blocked transition safety may prove zero exports before every peer establishes only when the live peer set is exact, every established peer has an empty Adj-RIB-Out, and the running FRR configuration binds every expected peer exclusively to the exact deny-all route-map. Missing or additional bindings, nonempty established-peer exports, unexpected peers, or unavailable running configuration still fail closed. Readiness and observational audit retain their existing `UNKNOWN` result for any non-established expected peer.
 - The periodic routing owner accepts either exact current-boot active readiness or an exact current-boot passive guard with forwarding disabled, then rechecks that authority under the routing lock. Its passive branch may remove table-220 rules/routes and the broad `169.254.0.0/16` route, flush changed routing state, and restore exact product-owned physical-interface routes under REQ-044. Basic underlay maintenance does not grant active authority; it must not enable forwarding, rewrite forwarding sysctls, render protocol services, or mutate cloud/VPC state. Blocked, stale, mismatched, or lock-contended authority skips or fails without routing mutation.
 - A DHCP/network renewal or other external writer that reintroduces table-220 state or the broad APIPA route after passive materialization is removed within the configured timer cadence. Route-only table-220 state is equivalent to a policy rule for cleanup and health. Until the exact postcondition is restored, local transfer/promotion readiness, heartbeat readiness, `standby_ready`, redundancy health, and operator status must remain degraded rather than reporting the member healthy. A broad APIPA route admitted by the DHCP renewal exception below does not degrade local transfer/promotion readiness, heartbeat readiness or `standby_ready`; cleanup still removes it on the timer cadence.
-- Before acting on routing hygiene loss, an idle VM-HA controller may request
-  a single immediate cleanup under the periodic owner's writer locks and
-  current-boot authority. Require exact attached ownership or a fenced passive
-  with the peer attached, intact destination protection, no competing writer,
-  clean table 220 and one unchanged main-table broad route proven to match the
-  physical interface's DHCP lease. Delete only that exact route. Verify absence
-  and repeat the full decision on fresh evidence. Any remaining fault retains
+- Before committing a routing safety decision, check the latest observation
+  after any tunnel recovery probe. Allow one verified DHCP cleanup per step,
+  with two seconds total for writer locks, forwarding checks and route commands.
+  Require an exact attached owner with a current or retained route receipt,
+  or an exact fenced standby with the peer attached. Require current boot
+  authority, intact destination protection, no competing writer, clean
+  table 220 and one unchanged main-table broad route matching the physical
+  interface's DHCP lease. During native path recovery, an owner retaining
+  forwarding can remove only this route while its local identity, ownership
+  epoch, route runtime and guard remain verified. General writer readiness
+  and periodic maintenance rules stay unchanged. Verify absence and repeat
+  the complete decision on fresh evidence. Any unresolved fault retains
   its ordinary safety response. Observational probes never request cleanup.
 - A BGP-only VM-HA gateway in the active, warm passive or promotion phase may
   retain readiness when DHCP restores the broad APIPA route only if fresh

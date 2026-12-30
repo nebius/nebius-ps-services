@@ -2307,7 +2307,7 @@ class VMHAControllerRuntime:
         self.repair_fence: Callable[[RepairAttempt], object] = lambda _repair: self.guard()
         self.tunnel_step: Callable[[], None] = lambda: None
         self.tunnel_runtime: Any = None
-        self.cleanup_dhcp_route: Callable[[str], bool] = lambda _mode: False
+        self.cleanup_dhcp_route: Callable[[ControllerSnapshot], bool] = lambda _snapshot: False
         # The owning runtime injects the heartbeat publisher's send-health
         # snapshot; status stays well-formed when no publisher exists.
         self.heartbeat_send_status: Callable[[], Mapping[str, Any]] = lambda: {}
@@ -2364,7 +2364,7 @@ class VMHAControllerRuntime:
             checkpoints=checkpoints,
             effects=effects,
             decision_observer=observe_decision,
-            decision_preflight=self._before_local_repair,
+            decision_preflights=(self._before_local_repair, self._before_routing_fence),
         )
 
     def _before_local_repair(
@@ -2373,44 +2373,55 @@ class VMHAControllerRuntime:
         checkpoint: ControllerCheckpoint,
         decision: ControllerResult,
     ) -> bool:
-        if checkpoint.pending_action is not None:
-            return False
-        if not snapshot.readiness.routing_hygiene_ready:
-            # Only the maintenance owner can remove a proven renewal. The
-            # controller must then observe and decide again from scratch.
-            if (
-                snapshot.guard_boot_id != snapshot.boot_id
-                or not snapshot.readiness.protection_ready
-                or snapshot.apply_locked
-                or snapshot.transfer_inhibited
-                or snapshot.standby_replacement_inhibited
-                or snapshot.transfer_intent is not None
-                or snapshot.transfer_effect_started
-                or snapshot.pending_route_mutation_context is not None
-                or checkpoint.repair_attempt is not None
-                or checkpoint.transfer_continuity is not None
-            ):
-                return False
-            if snapshot.data_plane_mode is DataPlaneMode.ACTIVE:
-                if decision.reasons == (
-                    "destination-protection-or-routing-safety-unproven",
-                ) and snapshot.cloud.local_attachment_exact(snapshot.local_node_id):
-                    return self.cleanup_dhcp_route("active")
-            elif (
-                snapshot.data_plane_mode is DataPlaneMode.PASSIVE
-                and decision.action is None
-                and snapshot.cloud.passive_attachment_exact(
-                    snapshot.local_node_id, snapshot.peer_node_id
-                )
-            ):
-                return self.cleanup_dhcp_route("passive")
-            return False
         if (
-            self.tunnel_runtime is None
+            checkpoint.pending_action is not None
+            or self.tunnel_runtime is None
             or snapshot.readiness.fault_category is not FaultCategory.COVERAGE_LOSS
         ):
             return False
         return bool(self.tunnel_runtime.before_owner_repair())
+
+    def _before_routing_fence(
+        self,
+        snapshot: ControllerSnapshot,
+        checkpoint: ControllerCheckpoint,
+        decision: ControllerResult,
+    ) -> bool:
+        """Request only verified DHCP cleanup, followed by a complete new decision."""
+        if (
+            snapshot.readiness.routing_hygiene_ready
+            or snapshot.guard_boot_id != snapshot.boot_id
+            or not snapshot.readiness.protection_ready
+            or snapshot.apply_locked
+            or snapshot.transfer_inhibited
+            or snapshot.standby_replacement_inhibited
+            or snapshot.transfer_intent is not None
+            or snapshot.transfer_effect_started
+            or snapshot.emergency_active_only
+            or snapshot.pending_route_mutation_context is not None
+            or checkpoint.pending_action is not None
+            or checkpoint.repair_attempt is not None
+            or checkpoint.transfer_continuity is not None
+        ):
+            return False
+        if snapshot.data_plane_mode is DataPlaneMode.ACTIVE:
+            if (
+                decision.reasons != ("destination-protection-or-routing-safety-unproven",)
+                or not snapshot.cloud.local_attachment_exact(snapshot.local_node_id)
+                or not snapshot.readiness.sample_complete
+                or not snapshot.readiness.service_healthy
+                or snapshot.readiness.local_defects
+                or not self.controller.policy.owner_routes_confirmed(snapshot, checkpoint)
+            ):
+                return False
+            return self.cleanup_dhcp_route(snapshot)
+        if (
+            snapshot.data_plane_mode is DataPlaneMode.PASSIVE
+            and decision.action is None
+            and snapshot.cloud.passive_attachment_exact(snapshot.local_node_id, snapshot.peer_node_id)
+        ):
+            return self.cleanup_dhcp_route(snapshot)
+        return False
 
     def _write_status(self, result: ControllerResult) -> dict[str, Any]:
         snapshot = self.snapshots.last_snapshot
@@ -3524,9 +3535,9 @@ def build_default_vm_ha_controller_runtime(
             checkpoint.pending_action
         )
         controller.repair_fence = lambda repair: ports.fence_repair_verification(repair)
-        controller.cleanup_dhcp_route = lambda mode: clean_vm_ha_dhcp_route(
+        controller.cleanup_dhcp_route = lambda snapshot: clean_vm_ha_dhcp_route(
             config,
-            mode=mode,
+            snapshot=snapshot,
             interface=ports.local.network_interface_name,
             config_current=lambda: _read_vm_ha_config(config_path) == config,
         )
