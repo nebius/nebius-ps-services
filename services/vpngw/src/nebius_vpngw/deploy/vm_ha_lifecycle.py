@@ -414,6 +414,8 @@ def vm_ha_effective_resource_bindings(
         if not key.startswith(
             (
                 *_PASSIVE_REPLACEMENT_AUDIT_PREFIXES,
+                # Exact request evidence belongs to the operation, not the live inventory.
+                "disk-intent:",
                 "prehost-superseded-",
                 "staged-replacement-",
                 "runtime-created-package-manifests:",

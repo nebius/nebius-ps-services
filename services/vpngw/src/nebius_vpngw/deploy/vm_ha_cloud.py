@@ -535,9 +535,11 @@ class NebiusSDKCloudClient:
             raise AmbiguousHACloudError("VM-HA cloud operation identity changed") from error
 
     @staticmethod
-    def _require_operation_success(operation: AcceptedOperation) -> None:
+    def _require_operation_success(operation: AcceptedOperation, resource_id: str) -> None:
         try:
-            outcome = operation_outcome(operation)
+            outcome = operation_outcome(operation, resource_id=resource_id)
+        except OperationIdentityError as error:
+            raise AmbiguousHACloudError("VM-HA cloud operation target changed") from error
         except Exception as error:
             raise AmbiguousHACloudError(
                 "VM-HA cloud operation success status is unavailable"
@@ -567,8 +569,8 @@ class NebiusSDKCloudClient:
         kind: str,
         request: PreparedRequest,
         request_options: t.Callable[[], dict[str, t.Any]],
+        expected_resource_id: str,
         wait_for_completion: bool = True,
-        expected_resource_id: str | None = None,
         retain_terminal_receipt: bool = False,
     ) -> None:
         journal = self.operation_journal
@@ -620,7 +622,7 @@ class NebiusSDKCloudClient:
                         "VM-HA idempotent replay returned a different cloud operation identity"
                     ) from error
             wait_vm_ha_operation(operation)
-            self._require_operation_success(operation)
+            self._require_operation_success(operation, expected_resource_id)
             journal.clear(accepted)
             return
         operation = self._submit(request, keyed_options())
@@ -648,7 +650,7 @@ class NebiusSDKCloudClient:
                 journal.clear(accepted)
             return
         wait_vm_ha_operation(operation)
-        self._require_operation_success(operation)
+        self._require_operation_success(operation, expected_resource_id)
         if journal is not None and accepted is not None:
             journal.clear(accepted)
 
@@ -694,7 +696,9 @@ class NebiusSDKCloudClient:
         if not retain_terminal_receipt:
             journal.clear(accepted)
 
-    def settle_pending_action(self, operation_id: str | None, kind: str | None) -> None:
+    def settle_pending_action(
+        self, operation_id: str | None, kind: str | None, expected_resource_id: str | None
+    ) -> None:
         """Settle acceptance before a controller can acknowledge cloud postconditions."""
         if self.operation_journal is None:
             return
@@ -705,9 +709,13 @@ class NebiusSDKCloudClient:
             raise PermanentHACloudError(
                 "accepted cloud receipt does not match the pending controller action"
             )
-        self.finalize_accepted_operation(accepted)
+        if not expected_resource_id:
+            raise PermanentHACloudError("accepted cloud receipt has no bound Compute target")
+        self.finalize_accepted_operation(accepted, expected_resource_id)
 
-    def finalize_accepted_operation(self, expected: AcceptedCloudOperation) -> None:
+    def finalize_accepted_operation(
+        self, expected: AcceptedCloudOperation, expected_resource_id: str
+    ) -> None:
         """Read and clear one exact terminal operation without resubmitting it."""
 
         journal = self.operation_journal
@@ -718,7 +726,7 @@ class NebiusSDKCloudClient:
             raise PermanentHACloudError("accepted VM-HA cloud operation identity changed")
         operation = self._resume_operation(accepted.cloud_operation_id, accepted.kind)
         wait_vm_ha_operation(operation)
-        self._require_operation_success(operation)
+        self._require_operation_success(operation, expected_resource_id)
         journal.clear(accepted)
 
     def get_instance(self, instance_id: str, *, retain_source: bool = False) -> ObservedInstance:
@@ -739,6 +747,7 @@ class NebiusSDKCloudClient:
             kind="stop-instance",
             request=compute_requests.stop_instance(instance_id),
             request_options=lambda: self._request_kwargs(operation_id),
+            expected_resource_id=instance_id,
         )
 
     def request_stop_instance(self, instance_id: str, operation_id: str) -> None:
@@ -761,6 +770,7 @@ class NebiusSDKCloudClient:
             kind="start-instance",
             request=compute_requests.start_instance(instance_id),
             request_options=lambda: {**self._request_kwargs(operation_id), "retries": 1},
+            expected_resource_id=instance_id,
         )
 
     def submit_start(self, instance_id: str, operation_id: str) -> None:
@@ -864,6 +874,7 @@ class NebiusSDKCloudClient:
                 require_positive_revision=False,
             ),
             request_options=lambda: self._request_kwargs(operation_id),
+            expected_resource_id=instance_id,
         )
 
 

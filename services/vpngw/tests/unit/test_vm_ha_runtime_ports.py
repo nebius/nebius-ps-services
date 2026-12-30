@@ -2610,7 +2610,14 @@ def test_bound_cloud_transfer_uses_one_candidate_revision_boundary(tmp_path: Pat
         def require_compute_attachment(self, *_args: object, **_kwargs: object) -> None:
             return None
 
-    runtime = BoundCloudRuntime(binding, local, peer, Adapter())  # type: ignore[arg-type]
+    targets = []
+    runtime = BoundCloudRuntime(
+        binding,
+        local,
+        peer,
+        Adapter(),  # type: ignore[arg-type]
+        settle_cloud_operation=lambda _id, _kind, target: targets.append(target),
+    )
     action = lambda kind: ControllerAction(  # noqa: E731
         kind,
         f"op-{kind.value}",
@@ -2633,6 +2640,9 @@ def test_bound_cloud_transfer_uses_one_candidate_revision_boundary(tmp_path: Pat
     runtime.detach_former(action(ActionKind.DETACH_FORMER_ATTACHMENT))
     assert runtime.observe().ownership_epoch == "3"
     runtime.attach_candidate(action(ActionKind.ATTACH_CANDIDATE))
+    assert targets == [peer.compute_id, peer.compute_id, local.compute_id]
+    runtime.settle_pending_action(action(ActionKind.DETACH_CANDIDATE_FOR_REPROOF))
+    assert targets[-1] == local.compute_id
     attached = runtime.observe()
     assert attached.ownership_epoch == "4"
     assert attached.ownership_re_read_exact is True

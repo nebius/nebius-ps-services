@@ -539,7 +539,9 @@ class BoundCloudRuntime:
         adapter: VMHACloudAdapter,
         *,
         peer_binding_provider: Callable[[], VMHARuntimeNodeBinding] | None = None,
-        settle_cloud_operation: Callable[[str | None, str | None], None] = lambda _id, _kind: None,
+        settle_cloud_operation: Callable[
+            [str | None, str | None, str | None], None
+        ] = lambda _id, _kind, _target: None,
         poll_stop_operation: Callable[[str, str], None] | None = None,
     ) -> None:
         self._settle_cloud_operation = settle_cloud_operation
@@ -569,9 +571,16 @@ class BoundCloudRuntime:
             ActionKind.DETACH_CANDIDATE_FOR_REPROOF: "set-alias-absent",
             ActionKind.ATTACH_CANDIDATE: "set-alias-present",
         }
+        target = None
+        if action is not None and action.kind in kinds:
+            if action.kind in {ActionKind.STOP_FORMER_OWNER, ActionKind.DETACH_FORMER_ATTACHMENT}:
+                target = self._current_peer().compute_id
+            else:
+                target = self.local.compute_id
         self._settle_cloud_operation(
             None if action is None else action.operation_id,
             None if action is None else kinds.get(action.kind),
+            target,
         )
 
     @property

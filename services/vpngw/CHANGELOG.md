@@ -13,6 +13,9 @@ All notable changes to this project are tracked here. This changelog follows
 
 ### Fixed
 
+- Keep uncertain repair requests pending after a rejected replay. Verify the
+  target VM before clearing HA operation receipts. Pin the original HA boot
+  image and disk request across retries and refuse unverified same-name disks.
 - Fix repair of a stopped gateway that needs network isolation. Retain the
   complete Compute read when attaching and restoring security groups so
   both updates preserve unrelated VM settings.

@@ -12649,7 +12649,11 @@ accepted cloud receipts and require their settlement before retirement.
 The repair cloud owner distinguishes terminal failure from uncertain execution.
 Settle accepted operations using their originating service, preserve failed
 receipts, and issue a new request identity only after terminal settlement and
-fresh resource observation. Failed quarantine creation additionally requires
+fresh resource observation. A request rejection can authorize a retry only
+for one proven submission with the recorded key and no accepted operation.
+Check this on entry and after settlement. A rejected replay leaves the
+original outcome uncertain and blocks new repair identities.
+Failed quarantine creation additionally requires
 authoritative absence of its exact operation-bound name; unresolved partial
 creation remains a real platform blocker. Verify typed absence independently
 when failed cleanup already removed an owned resource. Changed-intent successors
@@ -16510,6 +16514,18 @@ IDs and keys intact. Recover an exact route creation before considering replay.
 
 HA provisioning marks new guarded intents with a keyed checkpoint. A pending
 cloud write without that checkpoint needs an accepted operation ID to resume.
+
+For initial, missing-standby and failed-standby disk creation, record the
+resolved image and digest of the prepared request atomically with the
+operation-scoped intent. Exclude that evidence from the live resource
+inventory. Reconstruct only from the retained image and verify the digest
+before replay. Never adopt a disk by name after a creation conflict.
+
+For blocking agent operations, check the Compute target before clearing the
+accepted receipt, including after a restart or a same-key replay. Use the
+current authorized peer for former-owner actions and the local VM for
+candidate attachment and reproof.
+
 The runtime route journal binds the dispatch scope to the reconciliation
 and mutation identities when it creates the intent. Every phase preserves
 this evidence. The controller binds blocking receipts to a digest of the
@@ -16630,6 +16646,9 @@ Compare the regression tests on both revisions and check the SDK boundary.
 
 Cover unsupported and supported lookups, delayed visibility, renamed resources,
 missing dispatch proof, exact history, keyed restarts and interrupted restores.
+Include a moving image family, changed disk size, a foreign same-name disk,
+a rejected replay after a lost acknowledgment and a successful operation
+whose resource ID belongs to another VM.
 
 #### Evaluation Plan
 

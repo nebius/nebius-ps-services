@@ -566,6 +566,86 @@ def test_accepted_boot_disk_recovers_through_originating_disk_history(tmp_path, 
     service.create.assert_not_called()
 
 
+def _disk_intent_runner(tmp_path):
+    manager = VMManager(project_id="project-1", region="eu-north1")
+    journal = _install_vm_ha_journal(manager, tmp_path)
+    manager._stable_vm_ha_effect_observation = Mock(
+        return_value={
+            "members": [
+                {"instance_name": "gateway-0", "present": False},
+                {"instance_name": "gateway-1", "present": False},
+            ],
+            "route_targets": [],
+            "routes": [],
+            "shared_allocation": {"present": False},
+        }
+    )
+    manager._resolve_boot_image_id = Mock(return_value="image-first")
+    provisioning = Mock(
+        boot_image="ubuntu", disk_gb=20, disk_type="NETWORK_SSD", disk_block_bytes=4096
+    )
+    return manager, journal, provisioning
+
+
+@pytest.mark.parametrize("recreate", [False, True])
+def test_ha_disk_submission_conflict_cannot_bind_a_named_disk(tmp_path, recreate):
+    from tests.unit.test_vm_ha_cloud import _request_error
+
+    manager, journal, provisioning = _disk_intent_runner(tmp_path)
+    manager._wait_for_boot_disk_deletion = Mock(return_value=True)
+    service = Mock()
+    service.create.return_value.wait.side_effect = _request_error(StatusCode.ALREADY_EXISTS)
+    service.get_by_name.return_value.wait.return_value = observed.disk_message(id="disk-foreign")
+    with (
+        patch("nebius.api.nebius.compute.v1.DiskServiceClient", return_value=service),
+        pytest.raises(RuntimeError, match="name is occupied"),
+    ):
+        manager._ensure_boot_disk(cloud_client(), _ha_spec(), "gateway-0", provisioning, recreate)
+    assert manager._vm_ha_resource_binding("disk:gateway-0") is None
+    assert journal.state.transaction.pending_effect == "provision-gateway-0-boot-disk"
+    service.create.assert_called_once()
+    service.get_by_name.assert_not_called()
+    manager._wait_for_boot_disk_deletion.assert_not_called()
+
+
+@pytest.mark.parametrize("drift", [None, "size", "unproven"])
+def test_ha_disk_lost_acknowledgement_preserves_exact_request_on_reopen(tmp_path, drift):
+    manager, journal, provisioning = _disk_intent_runner(tmp_path)
+    effect = "provision-gateway-0-boot-disk"
+    attempts = []
+
+    def lost(_cloud, request, _name, key):
+        attempts.append((request.sha256, key))
+        raise TimeoutError("lost reply")
+
+    args = (cloud_client(), _ha_spec(), "gateway-0", provisioning, False)
+    if drift == "unproven":
+        manager._begin_vm_ha_effect(effect)
+    else:
+        manager._submit_boot_disk_create = lost
+        with pytest.raises(RuntimeError, match="creation failed"):
+            manager._ensure_boot_disk(*args)
+
+    state = journal.store.read(expected_project_id="project-1", expected_gateway_name="gateway")
+    resumed = VMManager(project_id="project-1", region="eu-north1")
+    resumed.set_vm_ha_lifecycle_journal(VMHALifecycleJournal(journal.store, state))
+    resumed._stable_vm_ha_effect_observation = manager._stable_vm_ha_effect_observation
+    resumed._resolve_boot_image_id = Mock(return_value="image-new")
+    resumed._submit_boot_disk_create = lost
+    if drift == "size":
+        provisioning.disk_gb += 1
+    if drift:
+        with pytest.raises(RuntimeError, match="boot disk request"):
+            resumed._ensure_boot_disk(*args)
+        assert len(attempts) == int(drift == "size")
+    else:
+        with pytest.raises(RuntimeError, match="creation failed"):
+            resumed._ensure_boot_disk(*args)
+        assert len(attempts) == 2 and attempts[0] == attempts[1]
+    resumed._resolve_boot_image_id.assert_not_called()
+    assert resumed._vm_ha_resource_binding("disk:gateway-0") is None
+
+
 def test_accepted_boot_disk_wait_conflict_cannot_adopt_by_name_or_create_again(tmp_path):
     from tests.unit.test_vm_ha_cloud import _request_error
 
@@ -654,7 +734,7 @@ def test_missing_standby_executor_creates_only_fresh_disk_and_non_owner_compute(
     manager._get_ha_disk_by_name = Mock(side_effect=[None, disk])
     manager._get_disk_by_id = Mock()
     manager._resolve_boot_image_id = Mock(return_value="image-1")
-    manager._build_boot_disk_create_request = Mock(return_value=object())
+    manager._build_boot_disk_create_request = Mock(wraps=manager._build_boot_disk_create_request)
 
     def submit_disk(*_args, **_kwargs) -> str:
         manager._vm_ha_accepted_resource_ids["replace-missing-gateway-1-create-boot-disk"] = (
@@ -748,7 +828,8 @@ def test_missing_standby_executor_rejects_foreign_disk_after_accepted_create(
     manager._optional_cloud = Mock(return_value=object())
     manager._require_retained_allocation = Mock()
 
-    def resume_disk_effect(_effect: str, *, read_created=None) -> str:
+    def resume_disk_effect(_effect: str, *, read_created=None, initial_bindings=None) -> str:
+        assert initial_bindings is None
         manager._vm_ha_accepted_resource_ids[create_disk_effect] = "disk-accepted"
         return "disk-operation"
 
@@ -3594,7 +3675,8 @@ def test_failed_passive_retry_uses_only_exact_creation_receipts(monkeypatch, cas
     )
     journal.begin(prefix + "delete-boot-disk")
     journal.complete(prefix + "delete-boot-disk")
-    journal.begin(disk_effect)
+    if case not in {"fresh", "unowned-disk"}:
+        journal.begin(disk_effect)
     if case in {"foreign-disk", "accepted-disk", "missing-accepted-disk"}:
         journal.record_cloud_operation(disk_effect, "disk-operation")
     elif case not in {"unowned-disk", "fresh"}:
@@ -3635,12 +3717,11 @@ def test_failed_passive_retry_uses_only_exact_creation_receipts(monkeypatch, cas
     manager._wait_for_vm_ha_member_ssh = Mock()
     manager._submit_boot_disk_create = Mock(side_effect=AssertionError("duplicate disk create"))
     manager._resolve_boot_image_id = Mock(return_value="image")
-    manager._build_boot_disk_create_request = Mock()
     manager._create_instance_with_fallback = Mock(side_effect=AssertionError("duplicate VM create"))
     manager._complete_vm_ha_effect = Mock()
     monkeypatch.setattr("nebius_vpngw.deploy.security_groups.verify_desired", Mock())
 
-    def resume(effect, *, read_created=None):
+    def resume(effect, *, read_created=None, initial_bindings=None):
         if journal.state.transaction.accepted_cloud_operation_effect == effect:
             manager._vm_ha_accepted_resource_ids[effect] = (
                 "disk-new" if effect == disk_effect else "vm-new"

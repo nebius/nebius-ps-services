@@ -94,7 +94,7 @@ def test_sdk_alias_update_preserves_live_message_fields_without_mutating_source(
     )
     request = MagicMock()
     request.wait.return_value = SimpleNamespace(
-        id="cloud-operation-a", done=lambda: True, successful=lambda: True
+        id="cloud-operation-a", resource_id="instance-a", done=lambda: True, successful=lambda: True
     )
     service = MagicMock()
     service.update.return_value = request
@@ -173,7 +173,7 @@ def test_ha_alias_update_submits_the_pre_boundary_request_bytes_once(
     before = message.__pb2_message__.SerializeToString(deterministic=True)
     request = MagicMock()
     request.wait.return_value = SimpleNamespace(
-        id="cloud-operation-a", done=lambda: True, successful=lambda: True
+        id="cloud-operation-a", resource_id="instance-a", done=lambda: True, successful=lambda: True
     )
     service = MagicMock()
     service.update.return_value = request
@@ -226,7 +226,9 @@ def test_ha_alias_update_with_unchanged_aliases_submits_nothing(
 
 
 def test_sdk_start_instance_uses_bounded_idempotent_mutation() -> None:
-    operation = SimpleNamespace(id="cloud-operation-a", done=lambda: True, successful=lambda: True)
+    operation = SimpleNamespace(
+        id="cloud-operation-a", resource_id="instance-a", done=lambda: True, successful=lambda: True
+    )
     request = MagicMock()
     request.wait.return_value = operation
     service = MagicMock()
@@ -262,7 +264,9 @@ def test_sdk_stop_encodes_provider_key_but_retains_action_journal_identity(
 ) -> None:
     controller_id = "boot-a:1:stop-former-owner:node-a"
     cloud_operation_id = "cloud-operation-a"
-    operation = SimpleNamespace(id=cloud_operation_id, done=lambda: True, successful=lambda: True)
+    operation = SimpleNamespace(
+        id=cloud_operation_id, resource_id="instance-a", done=lambda: True, successful=lambda: True
+    )
     request = MagicMock()
     request.wait.return_value = operation
     service = MagicMock()
@@ -313,7 +317,9 @@ def test_sdk_mutations_share_provider_key_encoding(
     )
 
     controller_id = "boot-a:1:stop-former-owner:node-a"
-    operation = SimpleNamespace(id="cloud-operation-a", done=lambda: True, successful=lambda: True)
+    operation = SimpleNamespace(
+        id="cloud-operation-a", resource_id="instance-a", done=lambda: True, successful=lambda: True
+    )
     request = MagicMock()
     request.wait.return_value = operation
     service = MagicMock()
@@ -441,6 +447,7 @@ def _mutate_stop(client: NebiusSDKCloudClient, accepted: AcceptedCloudOperation,
         kind=accepted.kind,
         request=PreparedRequest(compute.StopInstanceRequest(id="instance-a")),
         request_options=lambda: vm_ha_request_kwargs(accepted.action_operation_id),
+        expected_resource_id="instance-a",
         **kwargs,
     )
 
@@ -895,7 +902,10 @@ def test_cloud_mutation_replay_reuses_encoded_provider_key(
     journal = VMHACloudOperationJournal(tmp_path / "accepted.json")
     journal.save(accepted)
     operation = SimpleNamespace(
-        id=accepted.cloud_operation_id, done=lambda: True, successful=lambda: True
+        id=accepted.cloud_operation_id,
+        resource_id="instance-a",
+        done=lambda: True,
+        successful=lambda: True,
     )
     request = MagicMock()
     request.wait.return_value = operation
@@ -958,6 +968,7 @@ def test_cloud_mutation_persists_before_wait_and_resumes_without_resubmit(
     client = NebiusSDKCloudClient(cloud_client(), operation_journal=journal)
     submitted_operation = SimpleNamespace(
         id=accepted.cloud_operation_id,
+        resource_id="instance-a",
         done=lambda: True,
         successful=lambda: True,
     )
@@ -983,7 +994,10 @@ def test_cloud_mutation_persists_before_wait_and_resumes_without_resubmit(
 
     resumed_client = NebiusSDKCloudClient(cloud_client(), operation_journal=journal)
     resumed = SimpleNamespace(
-        id=accepted.cloud_operation_id, done=lambda: True, successful=lambda: True
+        id=accepted.cloud_operation_id,
+        resource_id="instance-a",
+        done=lambda: True,
+        successful=lambda: True,
     )
     service = _compute_service(lookup=resumed)
     with (
@@ -1030,6 +1044,7 @@ def test_cloud_mutation_replays_same_idempotent_request_when_lookup_is_unsupport
     client = NebiusSDKCloudClient(cloud_client(), operation_journal=journal)
     replayed_operation = SimpleNamespace(
         id=accepted.cloud_operation_id,
+        resource_id="instance-a",
         done=lambda: True,
         successful=lambda: True,
     )
@@ -1091,6 +1106,7 @@ def test_cloud_mutation_rejects_a_different_pending_operation(
             kind=kind,
             request=PreparedRequest(compute.StopInstanceRequest(id="instance-a")),
             request_options=lambda: {},
+            expected_resource_id="instance-a",
         )
 
     service.stop.assert_not_called()
@@ -1107,6 +1123,7 @@ def test_cloud_mutation_retains_receipt_when_operation_finishes_unsuccessfully(
 
     class FailedOperation:
         id = accepted.cloud_operation_id
+        resource_id = "instance-a"
 
         def sync_wait(self, **_kwargs: object) -> None:
             return None
@@ -1133,7 +1150,10 @@ def test_finalize_accepted_operation_uses_exact_lookup_and_compare_clear(
     journal.save(accepted)
     client = NebiusSDKCloudClient(cloud_client(), operation_journal=journal)
     operation = SimpleNamespace(
-        id=accepted.cloud_operation_id, done=lambda: True, successful=lambda: True
+        id=accepted.cloud_operation_id,
+        resource_id="instance-a",
+        done=lambda: True,
+        successful=lambda: True,
     )
     service = _compute_service(lookup=operation)
 
@@ -1141,7 +1161,7 @@ def test_finalize_accepted_operation_uses_exact_lookup_and_compare_clear(
         _sdk(service),
         patch("nebius_vpngw.deploy.vm_ha_cloud.wait_vm_ha_operation") as wait,
     ):
-        client.finalize_accepted_operation(accepted)
+        client.finalize_accepted_operation(accepted, "instance-a")
 
     lookup = service.operation_service.return_value.get
     lookup.assert_called_once()
@@ -1164,7 +1184,7 @@ def test_finalize_accepted_operation_never_adopts_changed_identity(tmp_path: Pat
 
     service = _compute_service()
     with _sdk(service), pytest.raises(PermanentHACloudError, match="identity changed"):
-        client.finalize_accepted_operation(changed)
+        client.finalize_accepted_operation(changed, "instance-a")
 
     service.operation_service.return_value.get.assert_not_called()
     assert journal.load() == accepted
@@ -1182,18 +1202,21 @@ def test_finalize_accepted_operation_retains_unavailable_or_failed_operation(
         _sdk(_compute_service(lookup_error=RuntimeError("unavailable"))),
         pytest.raises(RuntimeError, match="unavailable"),
     ):
-        client.finalize_accepted_operation(accepted)
+        client.finalize_accepted_operation(accepted, "instance-a")
     assert journal.load() == accepted
 
     failed = SimpleNamespace(
-        id=accepted.cloud_operation_id, done=lambda: True, successful=lambda: False
+        id=accepted.cloud_operation_id,
+        resource_id="instance-a",
+        done=lambda: True,
+        successful=lambda: False,
     )
     with (
         _sdk(_compute_service(lookup=failed)),
         patch("nebius_vpngw.deploy.vm_ha_cloud.wait_vm_ha_operation"),
         pytest.raises(PermanentHACloudError, match="finished unsuccessfully"),
     ):
-        client.finalize_accepted_operation(accepted)
+        client.finalize_accepted_operation(accepted, "instance-a")
     assert journal.load() == accepted
 
 
@@ -1239,22 +1262,39 @@ def test_pending_postcondition_settlement_preserves_exact_receipt(tmp_path, kind
             (accepted.action_operation_id, "start-instance"),
         ):
             with pytest.raises(PermanentHACloudError, match="pending controller action"):
-                client.settle_pending_action(action_id, action_kind)
+                client.settle_pending_action(action_id, action_kind, "instance-a")
             assert journal.load() == accepted
     service.operation_service.return_value.get.assert_not_called()
     with (
         _sdk(_compute_service(lookup_error=RuntimeError("not yet confirmed"))),
         pytest.raises(RuntimeError, match="not yet confirmed"),
     ):
-        client.settle_pending_action(accepted.action_operation_id, kind)
+        client.settle_pending_action(accepted.action_operation_id, kind, "instance-a")
     assert journal.load() == accepted
+    for wrong_target in ("another-vm", ""):
+        foreign = SimpleNamespace(
+            id=accepted.cloud_operation_id,
+            resource_id=wrong_target,
+            done=lambda: True,
+            successful=lambda: True,
+        )
+        with (
+            _sdk(_compute_service(lookup=foreign)),
+            patch("nebius_vpngw.deploy.vm_ha_cloud.wait_vm_ha_operation"),
+            pytest.raises(AmbiguousHACloudError),
+        ):
+            client.settle_pending_action(accepted.action_operation_id, kind, "instance-a")
+        assert journal.load() == accepted
     confirmed = SimpleNamespace(
-        id=accepted.cloud_operation_id, done=lambda: True, successful=lambda: True
+        id=accepted.cloud_operation_id,
+        resource_id="instance-a",
+        done=lambda: True,
+        successful=lambda: True,
     )
     service = _compute_service(lookup=confirmed)
     with _sdk(service), patch("nebius_vpngw.deploy.vm_ha_cloud.wait_vm_ha_operation"):
-        client.settle_pending_action(accepted.action_operation_id, kind)
-        client.settle_pending_action(accepted.action_operation_id, kind)
+        client.settle_pending_action(accepted.action_operation_id, kind, "instance-a")
+        client.settle_pending_action(accepted.action_operation_id, kind, "instance-a")
     lookup = service.operation_service.return_value.get
     lookup.assert_called_once()
     assert lookup.call_args.args[0].id == accepted.cloud_operation_id
@@ -1297,3 +1337,31 @@ def test_start_submission_has_one_sdk_attempt_and_no_completion_waiter(tmp_path)
     assert service.start.call_args.kwargs["retries"] == 1
     wait.assert_not_called()
     assert journal.load().cloud_operation_id == "cloud-a"
+
+
+def test_blocking_alias_update_must_match_its_compute_target(tmp_path):
+    journal = VMHACloudOperationJournal(tmp_path / "accepted.json")
+    accepted = replace(_accepted_operation(), kind="set-alias-present")
+    journal.save(accepted)
+    client = NebiusSDKCloudClient(cloud_client(), operation_journal=journal)
+    service = _compute_service(
+        lookup=SimpleNamespace(
+            id=accepted.cloud_operation_id,
+            resource_id="another-vm",
+            done=lambda: True,
+            successful=lambda: True,
+        )
+    )
+    with (
+        _sdk(service),
+        patch("nebius_vpngw.deploy.vm_ha_cloud.wait_vm_ha_operation"),
+        pytest.raises(AmbiguousHACloudError),
+    ):
+        client._mutate(
+            action_operation_id=accepted.action_operation_id,
+            kind=accepted.kind,
+            request=MagicMock(),
+            request_options=MagicMock(),
+            expected_resource_id="instance-a",
+        )
+    assert journal.load() == accepted

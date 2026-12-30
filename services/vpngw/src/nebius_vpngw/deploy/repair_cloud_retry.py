@@ -17,9 +17,25 @@ class RepairCloud(Cloud):
         current: tuple[str, PreparedRequest] | None = None,
         admitted: frozenset[str] = frozenset(),
     ) -> None:
-        # A terminal failure is settled evidence, not a successful effect. The
-        # repair owner independently rereads state before its next mutation.
+        # Check persisted receipts on entry and any new rejection from replay.
+        # A terminal operation failure still permits an independently verified retry.
+        self._require_definitive_rejections()
         super().settle(require_success=require_success, current=current, admitted=admitted)
+        self._require_definitive_rejections()
+
+    def _require_definitive_rejections(self) -> None:
+        for key, record in self.records.items():
+            if record["status"] == "rejected" and (
+                type(record.get("submission_count")) is not int
+                or record["submission_count"] != 1
+                or record.get("single_attempt") is not True
+                or record.get("dispatch_key") != key
+                or record.get("cloud_operation_id") is not None
+            ):
+                raise RuntimeError(
+                    "The original repair request may still have taken effect. "
+                    "Retain the receipt and verify its outcome before retrying."
+                )
 
     def _latest(self, label: str) -> tuple[str, dict | None, int]:
         prefix = label + "-repair-retry-"

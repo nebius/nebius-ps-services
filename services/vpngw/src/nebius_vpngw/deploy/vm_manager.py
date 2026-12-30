@@ -52,6 +52,7 @@ from ..nebius.operations import (
 from ..nebius.operations import operation_id as accepted_id
 from ..nebius.pagination import NebiusPaginationError, listing_failure
 from ..nebius.policy import WORKSTATION_EXACT_READ, WORKSTATION_READ, ReadPolicy
+from ..nebius.prepared import PreparedRequest
 from ..nebius.services import CloudServices
 from ..nebius.vpc import (
     Scope,
@@ -839,6 +840,7 @@ class VMManager:
         *,
         read_created: t.Callable[[CloudServices], str] | None = None,
         target_id: str | None = None,
+        initial_bindings: t.Mapping[str, str] | None = None,
     ) -> str | None:
         journal = self._vm_ha_journal
         if journal is None:
@@ -849,6 +851,7 @@ class VMManager:
             effect,
             observation=observation,
             permitted_paths=self._vm_ha_effect_permitted_paths(effect, observation),
+            initial_bindings=initial_bindings,
         )
         transaction = journal.state.transaction
         if (
@@ -4421,7 +4424,7 @@ class VMManager:
         disk_name: str,
         provisioning: VMProvisioningConfig,
         image_id: str,
-    ) -> t.Any:
+    ) -> PreparedRequest:
         return compute_requests.boot_disk(
             project=self.project_id or "",
             name=disk_name,
@@ -4434,6 +4437,55 @@ class VMManager:
             disk_type=provisioning.disk_type,
             block_bytes=provisioning.disk_block_bytes,
         )
+
+    def _begin_vm_ha_boot_disk(
+        self,
+        client: CloudServices,
+        spec: GatewayGroupSpec,
+        provisioning: VMProvisioningConfig,
+        disk_name: str,
+        effect: str,
+        *,
+        bound_disk: str | None = None,
+    ) -> tuple[str | None, PreparedRequest | None]:
+        """Bind the resolved image and exact request before the first submission."""
+        journal = self._vm_ha_journal
+        if journal is None or journal.state.transaction is None:
+            raise RuntimeError("VM-HA boot disk creation requires a lifecycle transaction")
+        transaction = journal.state.transaction
+        bindings = dict(transaction.resource_bindings)
+        prefix = f"disk-intent:{journal.effect_operation_id(effect)}:"
+        image_key, digest_key = prefix + "image", prefix + "sha256"
+        image_id = bindings.get(image_key)
+        initial = None
+        request = None
+        if (
+            not bound_disk
+            and effect not in transaction.completed_effects
+            and not self._vm_ha_effect_has_accepted_operation(effect)
+        ):
+            if transaction.pending_effect == effect:
+                if not image_id or spec.vm_spec.get("image_id") not in (None, "", image_id):
+                    raise RuntimeError("VM-HA boot disk request lacks its original image")
+            else:
+                image_id = self._resolve_boot_image_id(client, spec, provisioning)
+                if not image_id:
+                    raise RuntimeError("VM-HA boot image could not be resolved")
+            request = self._build_boot_disk_create_request(disk_name, provisioning, image_id)
+            if transaction.pending_effect == effect:
+                if bindings.get(digest_key) != request.sha256:
+                    raise RuntimeError("VM-HA boot disk request differs from the original intent")
+            else:
+                initial = {image_key: image_id, digest_key: request.sha256}
+
+        key = self._begin_vm_ha_effect(
+            effect,
+            read_created=lambda cloud: self._read_vm_ha_created_disk(
+                cloud, disk_name, spec, provisioning, image_id=image_id
+            ),
+            initial_bindings=initial,
+        )
+        return key, request
 
     def _submit_boot_disk_create(
         self,
@@ -4484,13 +4536,15 @@ class VMManager:
         disk_name: str,
         spec: GatewayGroupSpec,
         provisioning: VMProvisioningConfig,
+        *,
+        image_id: str | None = None,
     ) -> str:
         named = self._get_ha_disk_by_name(client, disk_name)
         disk_id = self._resource_id(named)
         if not disk_id:
             raise RuntimeError("VM-HA disk operation history needs a visible boot disk")
         disk = self._get_disk_by_id(client, disk_id)
-        pinned_image = spec.vm_spec.get("image_id")
+        pinned_image = image_id or spec.vm_spec.get("image_id")
         if (
             disk is None
             or disk.id != disk_id
@@ -4520,16 +4574,17 @@ class VMManager:
         boot_disk_id = None
         effect = f"provision-{inst_name}-boot-disk"
         binding_key = f"disk:{inst_name}"
-        operation_id = (
-            self._begin_vm_ha_effect(
+        operation_id = None
+        create_request = None
+        if spec.vm_ha is not None:
+            operation_id, create_request = self._begin_vm_ha_boot_disk(
+                client,
+                spec,
+                provisioning,
+                boot_disk_name,
                 effect,
-                read_created=lambda cloud: self._read_vm_ha_created_disk(
-                    cloud, boot_disk_name, spec, provisioning
-                ),
+                bound_disk=self._vm_ha_resource_binding(binding_key),
             )
-            if spec.vm_ha is not None
-            else None
-        )
         expected_disk_id = self._vm_ha_creation_identity(effect, binding_key)
 
         if expected_disk_id:
@@ -4549,18 +4604,18 @@ class VMManager:
             print(
                 f"[VMManager] Creating boot disk {boot_disk_name} (project_id={self.project_id}) ..."
             )
-            image_id = self._resolve_boot_image_id(client, spec, provisioning)
-            if not image_id:
-                raise RuntimeError(
-                    f"[VMManager] Unable to resolve image id for family '{provisioning.boot_image}'. "
-                    "Ensure the image family exists or provide vm_spec.image_id."
+            if spec.vm_ha is None:
+                image_id = self._resolve_boot_image_id(client, spec, provisioning)
+                if not image_id:
+                    raise RuntimeError(
+                        f"[VMManager] Unable to resolve image id for family '{provisioning.boot_image}'. "
+                        "Ensure the image family exists or provide vm_spec.image_id."
+                    )
+                create_request = self._build_boot_disk_create_request(
+                    boot_disk_name, provisioning, image_id
                 )
-
-            create_request = self._build_boot_disk_create_request(
-                boot_disk_name,
-                provisioning,
-                image_id,
-            )
+            if create_request is None:
+                raise RuntimeError("VM-HA boot disk request has no approved creation intent")
             try:
                 boot_disk_id = self._submit_boot_disk_create(
                     client,
@@ -4574,6 +4629,10 @@ class VMManager:
                 if self._vm_ha_effect_has_accepted_operation(effect):
                     raise
                 already_exists = failure_kind(error) is FailureKind.ALREADY_EXISTS
+                if already_exists and spec.vm_ha is not None:
+                    raise RuntimeError(
+                        "VM-HA boot disk name is occupied without proven ownership"
+                    ) from error
                 if already_exists and recreate:
                     print(
                         f"[VMManager] Disk {boot_disk_name} still exists (likely deleting), waiting for deletion to complete..."
@@ -5919,11 +5978,8 @@ class VMManager:
         )
         replacement_disk_id = bindings.get(replacement_disk_key)
         if create_disk_effect not in completed:
-            operation_id = self._begin_vm_ha_effect(
-                create_disk_effect,
-                read_created=lambda cloud: self._read_vm_ha_created_disk(
-                    cloud, t.cast(str, replacement_disk_name), spec, provisioning
-                ),
+            operation_id, disk_request = self._begin_vm_ha_boot_disk(
+                client, spec, provisioning, t.cast(str, replacement_disk_name), create_disk_effect
             )
             transaction = t.cast(VMHAMigrationTransaction, journal.state.transaction)
             accepted_disk = bool(
@@ -5937,18 +5993,10 @@ class VMManager:
             if replacement_disk is not None and not accepted_disk:
                 raise RuntimeError("VM-HA fresh standby disk name is occupied")
             if not accepted_disk:
-                image_id = self._resolve_boot_image_id(client, spec, provisioning)
-                if not image_id:
-                    raise RuntimeError("VM-HA missing standby boot image could not be resolved")
+                if disk_request is None or not operation_id:
+                    raise RuntimeError("VM-HA standby boot disk request is unavailable")
                 replacement_disk_id = self._submit_boot_disk_create(
-                    client,
-                    self._build_boot_disk_create_request(
-                        t.cast(str, replacement_disk_name),
-                        provisioning,
-                        image_id,
-                    ),
-                    t.cast(str, replacement_disk_name),
-                    operation_id,
+                    client, disk_request, t.cast(str, replacement_disk_name), operation_id
                 )
                 replacement_disk = self._get_ha_disk_by_name(
                     client,
@@ -6277,16 +6325,12 @@ class VMManager:
             replacement_cycle,
             "create-boot-disk",
         )
-        operation_id = (
-            None
-            if create_disk_effect in completed
-            else self._begin_vm_ha_effect(
-                create_disk_effect,
-                read_created=lambda cloud: self._read_vm_ha_created_disk(
-                    cloud, boot_disk_name, spec, provisioning
-                ),
+        disk_request = None
+        operation_id = None
+        if create_disk_effect not in completed:
+            operation_id, disk_request = self._begin_vm_ha_boot_disk(
+                client, spec, provisioning, boot_disk_name, create_disk_effect
             )
-        )
         replacement_disk = self._get_ha_disk_by_name(client, boot_disk_name)
         replacement_disk_id = self._resource_id(replacement_disk)
         if create_disk_effect in completed:
@@ -6299,18 +6343,10 @@ class VMManager:
                 raise RuntimeError("VM-HA replacement passive boot disk name is occupied")
             if not operation_id:
                 raise RuntimeError("VM-HA replacement passive disk lacks operation identity")
-            image_id = self._resolve_boot_image_id(client, spec, provisioning)
-            if not image_id:
-                raise RuntimeError("VM-HA passive replacement could not resolve the boot image")
+            if disk_request is None:
+                raise RuntimeError("VM-HA replacement boot disk request is unavailable")
             replacement_disk_id = self._submit_boot_disk_create(
-                client,
-                self._build_boot_disk_create_request(
-                    boot_disk_name,
-                    provisioning,
-                    image_id,
-                ),
-                boot_disk_name,
-                operation_id,
+                client, disk_request, boot_disk_name, operation_id
             )
             replacement_disk = self._get_ha_disk_by_name(client, boot_disk_name)
         if (

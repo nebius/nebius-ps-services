@@ -558,7 +558,10 @@ outcomes of previously accepted requests must still be verifiable.
 
 Settled cloud failures retain their receipts and do not permanently block a
 confirmed repair retry. Uncertain requests are settled under their original
-identity before a new attempt. A changed-release repair also restores any
+identity before a new attempt. If the first reply was lost and the provider
+rejects a replay, keep the repair journal and verify the original outcome
+with the provider. A rejected replay leaves the first request unresolved.
+A changed-release repair also restores any
 preceding temporary quarantine before downloading its new packages.
 
 For a stopped gateway without a verified boot guard, repair temporarily
@@ -5755,6 +5758,15 @@ gateway_group:
 - Preserved across VM recreation
 
 ## Recovery and replacement
+
+When VM-HA creates a boot disk, it records the resolved image ID and the
+request digest before submission. A retry uses that image even if the image
+family has advanced. If a disk name is occupied without a verified creation
+receipt or an approved disk ID, apply stops. Preserve the journal and check
+the exact disk and operation IDs before proceeding.
+
+The HA controller also checks the target VM when settling a pending Compute
+operation. A missing or different target leaves the action pending.
 
 Choose the workflow from the observed failure and a fresh preview. Keep the
 deployment's configuration, lifecycle records, SSH trust and selected agent wheel;

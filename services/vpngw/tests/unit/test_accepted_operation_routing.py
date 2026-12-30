@@ -235,6 +235,7 @@ def test_ha_accepted_compute_operation_uses_bound_read_only_lookup(tmp_path, mon
         kind=kind,
         request=Mock(),
         request_options=options,
+        expected_resource_id="exact-resource",
     )
     assert journal.load() is None
     generic.assert_not_called()
@@ -251,7 +252,7 @@ def test_ha_wrong_operation_response_retains_receipt(tmp_path, monkeypatch):
     journal.save(accepted)
     client = NebiusSDKCloudClient(cloud_client(), operation_journal=journal)
     with pytest.raises(AmbiguousHACloudError, match="operation identity"):
-        client.finalize_accepted_operation(accepted)
+        client.finalize_accepted_operation(accepted, "exact-resource")
     assert journal.load() == accepted
 
 

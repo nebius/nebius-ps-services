@@ -100,3 +100,54 @@ def test_uncertain_receipt_does_not_gain_new_retry_identity(tmp_path, monkeypatc
     assert keys[0] == keys[1]
     assert len(cloud.records) == 1
     assert next(iter(cloud.records.values()))["status"] == "intent"
+
+
+@pytest.mark.parametrize("code", [StatusCode.ABORTED, StatusCode.PERMISSION_DENIED])
+def test_rejected_replay_blocks_new_repair_identity_even_after_reopen(tmp_path, monkeypatch, code):
+    from tests.unit.test_replacement_cloud_recovery import request_error
+
+    keys = []
+    request = PreparedRequest(compute.StopInstanceRequest(id="compute-retained"))
+
+    def submit(_request, **kwargs):
+        keys.append(kwargs["metadata"])
+        if len(keys) == 1:
+            raise TimeoutError("lost acknowledgement")
+        if len(keys) == 2:
+            raise request_error(code)
+        return SimpleNamespace(wait=lambda: operation("unexpected-operation", success=True))
+
+    serve(monkeypatch, submit)
+    cloud = owner(tmp_path)
+    with pytest.raises(TimeoutError):
+        cloud.mutate("repair-stop-gateway-0-1", request)
+    with pytest.raises(RuntimeError, match="original repair request"):
+        cloud.mutate("repair-stop-gateway-0-1", request)
+    reopened = owner(tmp_path)
+    with pytest.raises(RuntimeError, match="original repair request"):
+        reopened.settle()
+    with pytest.raises(RuntimeError, match="original repair request"):
+        reopened.mutate("repair-stop-gateway-0-2", request)
+    assert len(keys) == 2 and keys[0] == keys[1]
+    (receipt,) = reopened.records.values()
+    assert receipt["status"] == "rejected" and receipt["submission_count"] == 2
+
+
+def test_proven_first_rejection_allows_fresh_repair_attempt(tmp_path, monkeypatch):
+    from tests.unit.test_replacement_cloud_recovery import request_error
+
+    keys = []
+    request = PreparedRequest(compute.StopInstanceRequest(id="compute-retained"))
+
+    def submit(_request, **kwargs):
+        keys.append(kwargs["metadata"])
+        if len(keys) == 1:
+            raise request_error(StatusCode.ABORTED)
+        return SimpleNamespace(wait=lambda: operation("retry", success=True))
+
+    serve(monkeypatch, submit)
+    cloud = owner(tmp_path)
+    with pytest.raises(CloudOperationRejected):
+        cloud.mutate("repair-stop-gateway-0-1", request)
+    assert owner(tmp_path).mutate("repair-stop-gateway-0-1", request) == "compute-retained"
+    assert len(keys) == 2 and keys[0] != keys[1]
